@@ -45,12 +45,24 @@ export interface LiveReplay {
   backToLive(): void;
 }
 
-interface Voice { tick: number; agent: string; text: string }
+export interface Voice { tick: number; agent: string; text: string }
 
-function sayVoices(voices: readonly Voice[], from: number, to: number): void {
+const say = (detail: { agent: string; text: string; instant?: boolean }): boolean =>
+  window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail }));
+const clearVoices = (): boolean => window.dispatchEvent(new CustomEvent("noopolis-mind-voice-reset"));
+
+/** Puts the recorded lines between two ticks back over the world: played through, each line in the order it was said;
+ * after a jump, what each agent was last saying, up at once. */
+export function sayVoices(voices: readonly Voice[], from: number, to: number, jumped: boolean): void {
+  const between = voices.filter((voice) => voice.tick > from && voice.tick <= to);
+  if (!jumped) {
+    for (const { agent, text } of between) say({ agent, text });
+    return;
+  }
+  clearVoices();
   const latest = new Map<string, string>();
-  for (const voice of voices) if (voice.tick > from && voice.tick <= to) latest.set(voice.agent, voice.text);
-  for (const [agent, text] of latest) window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent, text } }));
+  for (const voice of between) latest.set(voice.agent, voice.text);
+  for (const [agent, text] of latest) say({ agent, text, instant: true });
 }
 
 /** `prepare` readies a recorded frame for the world the way the dock readies a live one. */
@@ -68,12 +80,17 @@ export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply
     if (voices.current.length > VOICES_KEPT) voices.current.splice(0, voices.current.length - VOICES_KEPT);
   }), [projectId]);
   const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null, playing: boolean): void => {
-    const tick = recorded.frame.tick, from = viewRef.current && playing ? viewRef.current.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs);
-    sayVoices(voices.current, from, tick);
+    const before = playing ? viewRef.current : null, tick = recorded.frame.tick;
+    sayVoices(voices.current, before ? before.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs), tick, !before);
     setReplayTick(projectId, tick);
     setView({ tick, playing, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
   };
-  const backToLive = (): void => { token.current++; setReplayTick(projectId, undefined); setView(null); };
+  const backToLive = (): void => {
+    token.current++;
+    if (viewRef.current) clearVoices();
+    setReplayTick(projectId, undefined);
+    setView(null);
+  };
   const goTo = (tick: number, playing: boolean): void => {
     const mine = ++token.current;
     void store().read(tick).then((recorded) => { if (recorded && mine === token.current) land(recorded, null, playing); });

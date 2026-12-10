@@ -6,6 +6,7 @@ import { robotFaces } from "@noopolis/ui";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { BodyLookPicker, ModelPortrait, Portrait, confirmChange, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
+import { RecentLines } from "./RecentLines.tsx";
 
 // Applies a change to this agent in the open project.
 // Names, faces, homes and groups are drawn on the map and canvas, so those edits redraw them.
@@ -120,6 +121,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
     <PanelBody label="Profile" foot={
       <button type="button" className="button quiet insp-remove" onClick={remove}><Icon name="trash" />Remove agent</button>
     }>
+      <RecentLines society={society} person={person} />
       <Section title="Identity">
         <Card>
           <Row label={robotFaces ? "Call sign" : "Name"} htmlFor="agent-name">

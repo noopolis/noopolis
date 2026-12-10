@@ -1,0 +1,120 @@
+/* What agents say, over the world: a bubble per line with the speaker's name and a tail (and, when it had to move
+   aside, a thin line) to their head; far out, a small talking sign. Placed by city-speech.ts, tokens only. */
+.city-speech-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.city-pane .orbit-nodes .city-speech-bubble {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  width: max-content;
+  max-width: 260px;
+  padding: 5px 10px 6px;
+  border: 1px solid var(--speech-bubble-line);
+  border-radius: var(--radius-md);
+  background: var(--speech-bubble-fill);
+  box-shadow: 0 6px 16px var(--speech-bubble-shadow);
+  color: var(--speech-bubble-ink);
+  font: inherit;
+  text-align: left;
+  white-space: normal;
+  pointer-events: auto;
+  cursor: pointer;
+  transition: opacity 450ms ease, border-color 150ms ease;
+  animation: city-speech-in 220ms ease-out;
+}
+.city-pane .orbit-nodes .city-speech-bubble:is(.is-focused, :hover, :focus-visible) {
+  z-index: 1;
+  border-color: var(--speech-bubble-focus);
+}
+.city-pane .orbit-nodes .city-speech-bubble:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.city-pane .orbit-nodes .city-speech-bubble.is-leaving {
+  opacity: 0;
+  pointer-events: none;
+}
+.city-speech-name {
+  display: block;
+  color: var(--speech-bubble-name);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  line-height: var(--leading-tight);
+}
+.city-speech-text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-tight);
+  overflow-wrap: anywhere;
+}
+.city-speech-tail {
+  position: absolute;
+  bottom: -5px;
+  width: 9px;
+  height: 9px;
+  margin-left: -5px;
+  border-right: 1px solid var(--speech-bubble-line);
+  border-bottom: 1px solid var(--speech-bubble-line);
+  background: var(--speech-bubble-fill);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.city-speech-leader {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 2px;
+  margin-top: -1px;
+  border-radius: var(--radius-pill);
+  background: var(--speech-bubble-line);
+  box-shadow: 0 0 0 1px var(--speech-bubble-shadow);
+  transform-origin: 0 50%;
+  pointer-events: none;
+}
+.city-pane .orbit-nodes .city-speech-bubble.is-sign {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 18px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+}
+.city-speech-dots {
+  display: flex;
+  gap: 3px;
+}
+.city-speech-dots i {
+  width: 4px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--speech-bubble-ink);
+  animation: city-speech-talk 1.2s ease-in-out infinite;
+}
+.city-speech-dots i:nth-child(2) { animation-delay: 150ms; }
+.city-speech-dots i:nth-child(3) { animation-delay: 300ms; }
+.city-speech-bubble.is-sign .city-speech-tail {
+  bottom: -3px;
+  width: 6px;
+  height: 6px;
+  margin-left: -3px;
+}
+@keyframes city-speech-in {
+  from { opacity: 0; scale: 0.92; }
+}
+@keyframes city-speech-talk {
+  0%, 60%, 100% { opacity: 0.35; }
+  30% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-pane .orbit-nodes .city-speech-bubble { transition: none; animation: none; }
+  .city-speech-dots i { animation: none; }
+}

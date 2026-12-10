@@ -1,0 +1,109 @@
+// What agents say, paced for reading: lines from the mind run (narrator voices and LLM speech) wait their turn in the
+// order they were said, stay up as long as their length takes to read, then fade. One page-wide queue, fed by the
+// `noopolis-mind-voice` event, so a world mount never owns it and the timeline's replay feeds the same one.
+
+/** A line on screen, or fading out of it. */
+export interface ShownLine {
+  id: number;
+  agent: string;
+  text: string;
+  /** Wall-clock milliseconds it went up. */
+  since: number;
+  /** Wall-clock milliseconds it starts to fade. */
+  until: number;
+  leaving: boolean;
+}
+
+interface Waiting { id: number; agent: string; text: string; at: number }
+
+/** Reading time: about 15 characters a second on top of a glance, never too short to catch nor long enough to linger. */
+export const readMs = (text: string): number => Math.max(3500, Math.min(12000, 1600 + text.length * 65));
+/** How long a line takes to fade once read. */
+export const FADE_MS = 450;
+// Lines said in a burst go up one after another, so a conversation reads in order.
+const GAP_MS = 800;
+// A speaker's newer line may cut the one before short once that has been up this long.
+const MIN_UP_MS = 2400;
+// A line still waiting this long after it was said is no longer worth showing.
+const STALE_MS = 30000;
+const KEPT_WAITING = 24;
+
+export interface SpeechQueue {
+  /** Queues a line; `instant` puts it up at once (a replay seek showing what was being said). */
+  say(agent: string, text: string, now: number, instant?: boolean): void;
+  /** Drops every line, shown or waiting. */
+  clear(): void;
+  /** The lines up at `now`, oldest first, including those still fading. */
+  shown(now: number): readonly ShownLine[];
+  /** Whether anything is up or waiting. */
+  busy(): boolean;
+}
+
+export function createSpeechQueue(): SpeechQueue {
+  let next = 1, lastUp = -Infinity;
+  let waiting: Waiting[] = [];
+  let up: ShownLine[] = [];
+
+  const put = (line: Waiting, now: number): void => {
+    // The speaker's line before this one gives way: it fades as the new one goes up.
+    for (const old of up) if (old.agent === line.agent && old.until > now) old.until = now;
+    up.push({ id: line.id, agent: line.agent, text: line.text, since: now, until: now + readMs(line.text), leaving: false });
+    lastUp = now;
+  };
+
+  const release = (now: number): void => {
+    waiting = waiting.filter((line) => now - line.at < STALE_MS);
+    // A longer backlog shortens the gap so the queue catches up instead of falling further behind.
+    const gap = waiting.length > 4 ? GAP_MS / 3 : GAP_MS;
+    while (waiting.length && now - lastUp >= gap) {
+      const head = waiting[0]!;
+      const current = up.find((line) => line.agent === head.agent && line.until > now);
+      // First in, first up: the head waits for its speaker's current line to be read, and holds the rest behind it.
+      if (current && now - current.since < MIN_UP_MS) break;
+      waiting.shift();
+      put(head, now);
+    }
+  };
+
+  return {
+    say(agent, text, now, instant = false) {
+      const line = { id: next++, agent, text: text.trim(), at: now };
+      if (!line.text) return;
+      if (instant) put(line, now);
+      else {
+        waiting.push(line);
+        if (waiting.length > KEPT_WAITING) waiting.splice(0, waiting.length - KEPT_WAITING);
+      }
+    },
+    clear() {
+      waiting = [];
+      up = [];
+      lastUp = -Infinity;
+    },
+    shown(now) {
+      release(now);
+      up = up.filter((line) => now < line.until + FADE_MS);
+      for (const line of up) line.leaving = now >= line.until;
+      return up;
+    },
+    busy: () => up.length > 0 || waiting.length > 0,
+  };
+}
+
+const page = createSpeechQueue();
+const clock = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
+
+// One page-wide listener, added when the module loads. `instant` lines come from a replay seek; `reset` clears the
+// queue before a replay shows another moment, or when it goes back to live.
+if (typeof window !== "undefined") {
+  window.addEventListener("noopolis-mind-voice", (event: Event) => {
+    const detail = (event as CustomEvent<{ agent?: string; text?: string; instant?: boolean }>).detail;
+    if (detail.agent && detail.text) page.say(detail.agent, detail.text, clock(), detail.instant === true);
+  });
+  window.addEventListener("noopolis-mind-voice-reset", () => page.clear());
+}
+
+/** The lines up on the page now. */
+export const shownLines = (now = clock()): readonly ShownLine[] => page.shown(now);
+/** Whether any line is up or waiting its turn. */
+export const hasSpeech = (): boolean => page.busy();

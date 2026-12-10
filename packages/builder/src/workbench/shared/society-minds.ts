@@ -5,6 +5,7 @@ import {
   agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems,
   type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
+import { deedOf, noteDeed } from "./agent-lines.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
@@ -122,7 +123,11 @@ export function mindWorker(projectId: string): Worker {
       if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state") return;
       const event = data as MindEvent;
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
-      if (event.kind === "voice" || event.kind === "say") window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
+      if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
+        window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
+        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where);
+      }
+      if (event.kind === "act" && event.agent && event.text) noteDeed(projectId, event.agent, deedOf(event.text, !!event.go), event.text, event.time);
       for (const listener of listeners) listener(projectId, event);
     });
     workers.set(projectId, worker);
