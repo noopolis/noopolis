@@ -1,6 +1,7 @@
-// The page's side of a live session recording: hands each tick to the record worker and reads ticks back for
-// replay. Without workers (plain Node) the same store answers in place.
-import { attachRecordingPort, readRecordingLine, recordingLine, type RecordedTick, type RecordingPort, type RecordingReply, type RecordingRequest } from "./session-recording.ts";
+// The page's side of a live session recording: hands each tick to the record worker when the page is idle, as the
+// object itself (the worker writes and deflates its line, so the page builds no big string), and reads ticks back
+// for replay. Without workers (plain Node) the same store answers in place.
+import { attachRecordingPort, readRecordingLine, type RecordedTick, type RecordingPort, type RecordingReply, type RecordingRequest } from "./session-recording.ts";
 
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   add(tick: T): void;
@@ -35,6 +36,12 @@ function channel(): Channel {
   }
 }
 
+// Idle callbacks run first come, first served, so a clear never overtakes the ticks before it.
+const idle = (work: () => void): void => {
+  if (typeof requestIdleCallback === "function") requestIdleCallback(work, { timeout: 1000 });
+  else work();
+};
+
 export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): SessionRecorder<T> {
   const port = channel(), waiting = new Map<number, (line: string | null) => void>();
   let asked = 0, first = -1, last = -1;
@@ -44,7 +51,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): Se
       const at = tick.frame.tick;
       if (first < 0 || at <= first) first = at;
       last = at;
-      port.send({ type: "add", tick: at, line: recordingLine(tick) });
+      idle(() => port.send({ type: "add", tick }));
     },
     read(tick, after = false) {
       const id = ++asked;
@@ -53,7 +60,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): Se
         port.send({ type: "read", id, tick, after });
       });
     },
-    clear() { first = last = -1; port.send({ type: "clear" }); },
+    clear() { first = last = -1; idle(() => port.send({ type: "clear" })); },
     range: () => ({ first, last }),
     dispose() {
       port.close();
