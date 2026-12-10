@@ -1,0 +1,23 @@
+{
+  "kind": "society",
+  "slug": "scene-covid-couple",
+  "name": "Covid 2020 couple, Almagro",
+  "description": "Mara and Julián in their two-room flat with a small balcony on Avenida Rivadavia in Almagro, Buenos Aires, on Wednesday 25 March 2020, the first workday of Argentina's mandatory isolation.",
+  "version": "0.1.0",
+  "order": 70,
+  "tags": [
+    "scene",
+    "buenos-aires",
+    "household"
+  ],
+  "skin": "skin/city",
+  "layout": "layout/buenos-aires-almagro",
+  "behavior": "behavior/modern-city",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
+  "world": {
+    "file": "project.json"
+  }
+}

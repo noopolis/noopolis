@@ -1,0 +1,15 @@
+{
+  "kind": "blueprint",
+  "slug": "buenos-aires-almagro",
+  "name": "Buenos Aires, Almagro",
+  "description": "Modern city looks on the real map of Almagro in Buenos Aires, between Avenida Corrientes and Avenida Rivadavia, with its colectivo buses.",
+  "version": "0.1.0",
+  "order": 48,
+  "tags": [
+    "street",
+    "south-american"
+  ],
+  "layout": "layout/buenos-aires-almagro",
+  "skin": "skin/city",
+  "behavior": "behavior/modern-city"
+}

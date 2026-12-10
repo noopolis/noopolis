@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "buenos-aires-almagro",
+  "name": "Buenos Aires, Almagro",
+  "description": "The real map of Almagro in Buenos Aires from OpenStreetMap: the grid between Avenida Corrientes and Avenida Rivadavia, Plaza Almagro, the Subte A and B stations and the Caballito edge at Parque Rivadavia.",
+  "version": "0.1.0",
+  "order": 31,
+  "tags": [
+    "street",
+    "south-american",
+    "map"
+  ],
+  "engine": "street"
+}
