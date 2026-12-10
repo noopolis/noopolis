@@ -61,7 +61,7 @@ describe("banking in a run", () => {
     const { world, where, use, woken } = town();
     where["ana"] = { moving: true, to: "cafe" };
     expect(world.wakeInput("ana", { reach: [], posts: [], messages: 0 }).holding).toContain("phone (check balance or transfer {amount} to {person} or pay off card {amount})");
-    expect(world.targets("ana").dependent["use.action"]?.options["phone"]).toContain("transfer 20 to @max");
+    expect(world.targets("ana").dependent?.["use.action"]?.options["phone"]).toContain("transfer 20 to @max");
     expect(use("phone", "transfer 15 to @max")).toBe("Done: transfer 15 to Max Weber.");
     expect(use("phone", "transfer 15 to @nobody")).toBe("Nobody called @nobody to pay in this city.");
     expect(world.accounts.get("max")?.balance).toBe(15);

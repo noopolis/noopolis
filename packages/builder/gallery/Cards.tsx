@@ -100,6 +100,8 @@ function GalleryInventory(): React.JSX.Element {
         { id: "cash", icon: "coin", label: "cash", count: 10, showCount: true, tone: "gold", note: "Money", countable: true },
         { id: "phone", icon: "phone", label: "phone", tone: "blue", note: "Tool, reaches internet" },
         { id: "ticket", icon: "ticket", label: "ticket", count: 2, tone: "coral" },
+        { id: "debit", icon: "card", label: "debit card", tone: "coral", note: "Token, pays from the account" },
+        { id: "credit", icon: "credit", label: "credit card", tone: "coral", note: "Token, pays on credit" },
       ]}
       choices={[{ value: "laptop", label: "laptop", icon: "laptop" }, { value: "key", label: "key", icon: "key" }, { value: "newspaper", label: "newspaper", icon: "newspaper" }]}
       onCount={() => undefined} onRemove={() => undefined} />
