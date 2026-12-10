@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { Item, Senses } from "@noopolis/model";
+import type { BankingSettings, Item, Senses } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 import type { Riding, Transit } from "./society-transit.ts";
 
@@ -21,6 +21,8 @@ export interface AgentMindSpec {
   items?: Item[];
   /** Its body's hearing: a human when unset. */
   senses?: Senses;
+  /** What its bank account opens with, while Banking is installed. */
+  bank?: BankingSettings;
   /** The people it knows by sight and name (its ties and groups), so it names them when it half hears them. */
   knows?: string[];
   /** What the person does, as the profile says ("Student"). */
@@ -49,7 +51,8 @@ export type BodyAction =
   | { kind: "wait"; text: string; reason: string }
   | { kind: "talk"; with: string; text: string; reason: string };
 
-const hash = (text: string): number => {
+/** A stable 32-bit hash: seeded draws replay the same for the same seed. */
+export const hash = (text: string): number => {
   let h = 2166136261;
   for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
   return h >>> 0;

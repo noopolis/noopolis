@@ -56,12 +56,18 @@ export function personEntry(person: WakePerson, here: string | undefined): strin
 export function thingEntry(thing: ThingSetup, mayStaff: boolean): string {
   const open = thing.actions.filter((action) => action.who === "anyone" || mayStaff);
   const staffOnly = thing.actions.length > 0 && thing.actions.every((action) => action.who === "staff");
-  const actions = open.map((action) => action.name + (action.needs.length ? " (" + action.needs.map((need) => need.label + " " + need.count).join(", ") + ")" : ""));
+  const actions = open.map((action) => {
+    const needs = [...action.needs.map((need) => need.label + " " + need.count), ...(action.shows ?? []).map((shown) => "show " + shown.label)];
+    return action.name + (needs.length ? " (" + needs.join(", ") + ")" : "");
+  });
   return thing.label + (thing.at ? " at the " + thing.at : "") + (staffOnly ? " (staff only)" : "") + (actions.length ? ": " + actions.join(" or ") : "");
 }
 
-/** A held item in the Holding line, with what it can do: "flat white (drink)". */
-export const heldEntry = (item: Item): string => itemText(item) + (item.use ? " (" + item.use + ")" : "");
+/** A held item in the Holding line, with what it can do: "flat white (drink)", "phone (check balance or ...)". */
+export const heldEntry = (item: Item, actions: readonly string[] = []): string => {
+  const can = [...(item.use ? [item.use] : []), ...actions];
+  return itemText(item) + (can.length ? " (" + can.join(" or ") + ")" : "");
+};
 
 /** The wake's values, the shape of Daimon's `WorldWake` (daimon.world-verbs.v1): Daimon prints them in a mind run. */
 export interface WakeParts {

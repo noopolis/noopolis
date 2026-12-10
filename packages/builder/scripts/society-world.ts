@@ -3,8 +3,8 @@
 // the hearing rule once, when it is said. Every change is appended to the run's world record, so a replay with the
 // same seed and the same calls hears and holds the same.
 import {
-  addItem, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, madeItem, mergedGist, placeSetup, spotDistance, thingEntry,
-  type AttachedBundle, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
+  thingEntry, type Account, type ActionSetup, type AttachedBundle, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import type { DecisionTargets } from "./chat-decision.ts";
 import type { AgentMindSpec, MindPlace, WorldView } from "./society-bodies.ts";
@@ -13,10 +13,14 @@ import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, ty
 /** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
 export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
 
-export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }): WorldPlace => ({
+/** A place as the world runs it; bundles a package provides run only when `packages` lists it. */
+export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }, packages: readonly string[] = []): WorldPlace => ({
   ...place, label: place.label ?? (place.kind === "park" ? "park" : place.kind),
-  setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [] }),
+  setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [], packages }),
 });
+
+/** What a held item can do, by its bundles (a phone banks while Banking is installed). */
+export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
 
 /** A line one agent heard, kept until it reads. */
 export interface HeardLine extends Heard { line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
@@ -50,6 +54,8 @@ export interface WorldOptions {
   view: WorldView;
   /** Wakes an agent before its next beat. */
   wake: (agentId: string, why: string) => void;
+  /** The simulation packages installed ("banking"). */
+  packages?: readonly string[];
 }
 
 const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
@@ -73,6 +79,10 @@ export function createWorld(options: WorldOptions) {
   const handles = atNames(options.agents);
   const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], heard: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
+  const packages = options.packages ?? [];
+  // Every agent's bank account while Banking is installed, and each paid place's till ("place:<id>").
+  const accounts = new Map<string, Account>(options.agents.flatMap((agent) => (agent.bank && packages.includes(bankingPackage.id) ? [[agent.id, openAccount(agent.bank)] as const] : [])));
+  const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
   let left: Left[] = [];
   let making: Making[] = [];
@@ -115,6 +125,11 @@ export function createWorld(options: WorldOptions) {
     return !!pa && pa === pb && (of(a).spot ?? "") === (of(b).spot ?? "") && of(a).outside === of(b).outside;
   };
   const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
+  const heldThings = (id: string): HeldThing[] => of(id).items.flatMap((item) => {
+    const bundles = heldItemBundles(item, packages);
+    const actions = bundles.length ? placeSetup(bundles, { packages }).things.flatMap((thing) => thing.actions) : [];
+    return actions.length ? [{ label: item.label, item, actions }] : [];
+  });
   const newId = (label: string): string => "item-" + (itemCount += 1) + "-" + label.replace(/\W+/g, "-");
 
   /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
@@ -250,7 +265,7 @@ export function createWorld(options: WorldOptions) {
         ...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []),
         ...left0.map((entry) => heldEntry(entry.item) + " left here (take)"),
       ],
-      holding: agent.items.map(heldEntry),
+      holding: agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))),
       reach: extra.reach,
       news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”" },
       spots: targets.spots,
@@ -269,11 +284,14 @@ export function createWorld(options: WorldOptions) {
     const go = goTargets(id);
     const things = place?.setup.things ?? [];
     const byThing: Record<string, string[]> = {};
+    const everyone = options.agents.filter((other) => other.id !== id).slice(0, 8).map((other) => "@" + handles.get(other.id));
+    const said = (actions: readonly ActionSetup[]): string[] => actions.flatMap((action) => actionChoices(action.name, everyone));
     for (const thing of things) {
-      const open = thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as WorldPlace)).map((action) => action.name);
+      const open = said(thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as WorldPlace)));
       if (open.length) byThing[thing.label] = open;
     }
     for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
+    for (const thing of heldThings(id)) byThing[thing.label] = said(thing.actions);
     const near = options.agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
     const cash = agent.items.find((item) => item.kind === "money");
     const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
@@ -298,7 +316,14 @@ export function createWorld(options: WorldOptions) {
       const boarding = of(id).boarding;
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
     },
-    isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
+    isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    wake: options.wake,
+    /** The agent an @name or a name means. */
+    who: (name: string): string | undefined => {
+      const want = name.trim().toLowerCase().replace(/^@/, "");
+      for (const [id, handle] of handles) if (handle === want || nameOf(id).toLowerCase() === want || nameOf(id).split(" ")[0]?.toLowerCase() === want) return id;
+      return undefined;
+    },
     time: (): string => view.time,
     minute: (): number => view.minute,
     /** How many messages of a room an agent has read. */
