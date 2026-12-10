@@ -2,10 +2,11 @@
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
-import { findItem, hasNeeds, isVolume, readItemRef, reachableNetworks, removeItem, type Item, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { findItem, isVolume, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
+import { useThing } from "./society-use.ts";
 
 export const VERBS = ["read", "say", "go", "leave", "wait", "use", "hand", "take"] as const;
 export type Verb = (typeof VERBS)[number];
@@ -56,11 +57,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const token = { token: agentId + "-token" };
   const me = () => world.of(agentId);
   const reach = (): NetworkReach[] => reachableNetworks(options.networks, { id: agentId, items: me().items }, world.placeOf(agentId) ? { place: world.placeOf(agentId)?.id, moving: false } : { moving: true });
-  const who = (name: string): string | undefined => {
-    const want = name.trim().toLowerCase().replace(/^@/, "");
-    for (const [id, handle] of world.handles) if (handle === want || world.nameOf(id).toLowerCase() === want || world.nameOf(id).split(" ")[0]?.toLowerCase() === want) return id;
-    return undefined;
-  };
+  const who = world.who;
   const roomLines = async (room: string, from: number): Promise<{ lines: string[]; total: number }> => {
     const page = await transport.roomMessages(room, { limit: 200 }, token);
     const lines = page.messages.map((m) => (m.from?.id ? world.nameOf(m.from.id) : "Someone") + ": “" + m.parts.map((part) => part.text ?? "").join("") + "”");
@@ -200,39 +197,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       return until ? "You wait for " + until + "." : "You wait.";
     };
 
-  const use: Handler = (params) => {
-      const thingName = str(params, "thing"), actionName = str(params, "action");
-      const held = findItem(me().items, thingName);
-      if (held?.use) {
-        if (actionName.toLowerCase() !== held.use) return "You can " + held.use + " the " + held.label + ", nothing else.";
-        me().items = removeItem(me().items, held.label, 1).items;
-        world.log("used", { agent: agentId, item: held.label, action: held.use });
-        options.acted(agentId, (held.use === "drink" ? "drinks" : "eats") + " the " + held.label);
-        return "You " + held.use + " the " + held.label + ".";
-      }
-      const place = world.placeOf(agentId);
-      const thing = place && world.find(place.setup.things.map((entry) => entry.label), thingName);
-      const found = place?.setup.things.find((entry) => entry.label === thing);
-      if (!place || !found) return "There is no " + thingName + " here.";
-      const action = found.actions.find((entry) => entry.name.toLowerCase() === actionName.toLowerCase());
-      if (!action) return "The " + found.label + " can: " + found.actions.map((entry) => entry.name).join(", ") + ".";
-      if (action.who === "staff" && !world.isStaff(agentId, place)) return "Only staff use the " + found.label + ".";
-      if (found.at && (me().spot !== found.at || me().outside)) return "Go to the " + found.at + " to use the " + found.label + ".";
-      if (!hasNeeds(me().items, action.needs)) return "You need " + action.needs.map((need) => need.label + " " + need.count).join(", ") + " for that.";
-      for (const need of action.needs) me().items = removeItem(me().items, need.label, need.count).items;
-      if (!action.gives) {
-        me().sitting = action.name === "sit";
-        world.log("used", { agent: agentId, thing: found.label, action: action.name });
-        options.acted(agentId, action.name + "s" + (me().spot ? " at the " + me().spot : ""));
-        return "You " + action.name + ".";
-      }
-      const item: Item = world.madeItem(action.gives, world.newId(action.gives.label));
-      world.log("used", { agent: agentId, thing: found.label, action: action.name, gives: item.label, takes: action.takes });
-      options.acted(agentId, action.name.split(" ")[0] + "s a " + item.label + " at the " + found.label);
-      if (!action.takes) { world.addItem(agentId, item); return "You now hold " + item.label + "."; }
-      world.making = [...world.making, { agent: agentId, place: place.id, spot: found.at ?? me().spot, item, ready: world.minute() + action.takes, action: action.name }];
-      return "You start: " + action.name + ". It will be ready on the " + (found.at ?? "spot") + " in " + action.takes + " min.";
-    };
+  const use: Handler = (params) => useThing(world, agentId, str(params, "thing"), str(params, "action"), options.acted);
 
   const hand: Handler = (params) => {
       const near = [...world.state.keys()].filter((other) => other !== agentId && world.nextTo(agentId, other));

@@ -16,6 +16,7 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { bankErrand } from "./society-use.ts";
 import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
@@ -31,6 +32,8 @@ export interface SocietyOptions {
   marks?: SeedMarks;
   /** The places, each with its bundles (a plain room or open space when it has none). */
   places: (MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string })[];
+  /** The simulation packages installed ("banking"): their bundles run, and agents with a `bank` hold accounts. */
+  packages?: string[];
   /** The society's networks; an agent reads and writes those it reaches with read and say {on}. */
   networks?: NetworkSpec[];
   /** Each LLM body's model, by agent id; the narrator speaks on `narrator`. */
@@ -105,7 +108,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
 
   // The world layer: bundles at run time, spots, items, hearing. Wakes it asks for run on the next beat.
   const wakeNext = new Set<string>();
-  const world = createWorld({ seed: options.seed, agents, places: options.places.map(worldPlace), view, wake: (id) => { wakeNext.add(id); } });
+  const packages = options.packages ?? [];
+  const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); } });
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
   // raw training captures in its runtime home, all exportable with `files`.
@@ -228,7 +232,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const at = beat;
     beat += 1;
     for (const spec of agents) {
-      if (spec.body === "mechanical") acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+      if (spec.body === "mechanical") {
+        bankErrand(world, spec, at, options.seed, (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its errand", beat: at, time: view.time }); });
+        acted(spec, mechanicalAction(spec, view, at, options.seed), at);
+      }
       else if (!busy.has(spec.id) && (wakeNext.has(spec.id) || (at % 4 === 0 && !waitingTooLong(spec.id, at)))) {
         wakeNext.delete(spec.id);
         busy.add(spec.id);

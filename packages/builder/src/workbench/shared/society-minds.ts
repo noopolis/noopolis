@@ -1,7 +1,7 @@
 // Each agent's mind as its profile sets it, and the one mind worker per society that runs them.
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
-import { agentBody, mindPlaceTeams, placeMembers, readAgentModel, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
+import { agentBody, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, societyNetworks, type AgentBody, type AgentRules, type Person, type Society } from "@noopolis/model";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
@@ -198,12 +198,14 @@ export function agentModels(project: Society): { models: Record<string, RunModel
 /** Each agent whose mind was set in its profile, as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
 export function profileRunAgents(project: Society) {
   const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
+  const banking = readBanking(project);
   return project.people.filter((person) => person.mind).map((person) => ({
     id: person.id, name: person.name, role: person.role, brief: [person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
     ...agentMind(project, person),
     home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
     ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
     items: person.items ?? [],
+    ...(banking && { bank: openingBank(person, banking) }),
     ...(person.senses && { senses: person.senses }),
     knows: knownBy(project, person),
   }));
@@ -224,7 +226,7 @@ export function startProfileRun(project: Society): { started: number; missing: s
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500 };
+  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500 };
   if (local) {
     const port = localModelsPort();
     mindWorker(project.id).postMessage(message, [port]);

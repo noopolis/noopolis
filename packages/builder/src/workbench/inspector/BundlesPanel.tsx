@@ -3,7 +3,7 @@
 // and Save as template. Every agent gets the same eight verbs; the bundles decide what they reach here.
 import * as React from "react";
 import {
-  bundleById, checkBundles, defaultBundles, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
+  bundleById, checkBundles, defaultBundles, installedPackages, offeredBundles, previewWake, recipesFor, type AttachedBundle, type GraphNode, type ParamValue, type Society, type Team,
 } from "@noopolis/model";
 import { Action, AddRow, Card, Icon, Note, Row, Section } from "@noopolis/ui/react";
 import { placeTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
@@ -26,7 +26,7 @@ function editBundles(teamId: string, change: (bundles: AttachedBundle[]) => Atta
   });
 }
 
-function AddPicker({ team, templates }: { team: Team; templates: ReturnType<typeof placeTemplates> }): React.JSX.Element {
+function AddPicker({ team, templates, packages }: { team: Team; templates: ReturnType<typeof placeTemplates>; packages: readonly string[] }): React.JSX.Element {
   const attached = new Set((team.bundles ?? []).map((entry) => entry.bundle));
   const [choice, setChoice] = React.useState("");
   const add = (): void => {
@@ -45,7 +45,7 @@ function AddPicker({ team, templates }: { team: Team; templates: ReturnType<type
         <select aria-label="Add a bundle" value={choice} onChange={(event) => setChoice(event.target.value)}>
           <option value="">Add from the library...</option>
           <optgroup label="Bundles">
-            {offeredBundles("place").filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
+            {offeredBundles("place", packages).filter((bundle) => !attached.has(bundle.id)).map((bundle) => <option key={bundle.id} value={bundle.id}>{bundle.name}</option>)}
           </optgroup>
           {templates.length > 0 && (
             <optgroup label="My templates">
@@ -103,7 +103,7 @@ function PlaceBundles({ s, team, data }: { s: Society; team: Team; data: Library
           );
         })}
         {problems.length > 0 && <div role="group" aria-label="Bundle checks">{problems.map((problem, i) => <Note key={i} error>{problem.message}</Note>)}</div>}
-        <AddPicker team={team} templates={placeTemplates(data)} />
+        <AddPicker team={team} templates={placeTemplates(data)} packages={installedPackages(s)} />
       </Section>
       <WakePreview s={s} team={team} />
     </>

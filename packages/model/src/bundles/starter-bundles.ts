@@ -1,6 +1,7 @@
 // The starter bundles (TOOLS_DESIGN.md section 2). Data only: the eight verbs and the hearing rule are the only
 // code, and every action here is carried out by the one generic `use`.
 import { bundleSchema, type Bundle } from "./bundle-schema.ts";
+import { bankingBundles } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
   {
@@ -77,9 +78,11 @@ const starters: Bundle[] = [
 ];
 
 /** The starter bundles by id, each checked against the format. */
-export const starterBundles: ReadonlyMap<string, Bundle> = new Map(starters.map((bundle) => [bundle.id, bundleSchema.parse(bundle)]));
+export const starterBundles: ReadonlyMap<string, Bundle> = new Map([...starters, ...bankingBundles].map((bundle) => [bundle.id, bundleSchema.parse(bundle)]));
 
 export const bundleById = (id: string): Bundle | undefined => starterBundles.get(id);
 
-/** The bundles the editor offers for a place or an item: none that the run cannot carry out yet. */
-export const offeredBundles = (on: "place" | "item"): Bundle[] => [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.auto);
+/** The bundles the editor offers for a place or an item: none that the run cannot carry out yet, and those a package
+ * provides only while it is installed (`packages`). */
+export const offeredBundles = (on: "place" | "item", packages: readonly string[] = []): Bundle[] =>
+  [...starterBundles.values()].filter((bundle) => bundle.on.includes(on) && !bundle.auto && (!bundle.package || packages.includes(bundle.package)));

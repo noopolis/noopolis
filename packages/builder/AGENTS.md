@@ -214,7 +214,8 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   leave, wait, use, hand, take; contract `daimon.world-verbs.v1`, built by the payload's `createWorldVerbSpecs`) with
   `scripts/society-verbs.ts` as the world port behind them, over the world layer (`scripts/society-world.ts`): each
   place's bundles, spots, items, offers and the hearing rule, with every change in the world record
-  (`organization/raw/noopolis/world.jsonl` in the run export). The wake's values come from `@noopolis/model`
+  (`organization/raw/noopolis/world.jsonl` in the run export). `use` runs through `scripts/society-use.ts`, which mechanical
+  bodies' bank errands share, so every body moves money by the same rules (docs/banking.md). The wake's values come from `@noopolis/model`
   `bundles/wake.ts` and Daimon's `formatWorldWake` prints them. Riding (`scripts/society-transit.ts`): `go` to a line
   listed under Exits boards it through Simfile's `affordance:board`, the vehicle is a room while aboard, and `leave`
   gets off at the next stop that serves a place (`affordance:leave`); places with the transit-stop bundle get ride

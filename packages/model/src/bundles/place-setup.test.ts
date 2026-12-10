@@ -13,8 +13,9 @@ const cafe: AttachedBundle[] = [
 ];
 
 describe("bundles", () => {
-  it("lists the eight starters and offers only those a browser run carries out", () => {
-    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine"]);
+  it("lists the eight starters and the banking bundles, and offers only those a browser run carries out", () => {
+    expect([...starterBundles.keys()]).toEqual(["open-space", "room-with-rules", "counter-service", "seating", "transit-stop", "boardable-vehicle", "network-access", "machine",
+      "cash-machine", "card-payments", "phone-banking"]);
     expect(offeredBundles("place").map((b) => b.id)).toContain("transit-stop");
     expect(offeredBundles("place").map((b) => b.id)).not.toContain("boardable-vehicle");
     expect(offeredBundles("item").map((b) => b.id)).toEqual(["network-access"]);

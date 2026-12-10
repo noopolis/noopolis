@@ -2,11 +2,12 @@
 // its body's hearing, and the networks it reaches from where. Items move in a run only by hand, take and use.
 import * as React from "react";
 import {
-  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, itemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
+  BODY_KINDS, ITEM_KIND_NAMES, carriedNetworks, offeredItemPresets, societyNetworks, uid, type BodyKind, type Item, type Person, type Senses, type Society,
 } from "@noopolis/model";
 import { Card, Inventory, Note, Row, Section, ToggleSwitch, type InventoryTone } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
 import { editProject } from "../shared/index.ts";
+import { AgentBank } from "./AgentBank.tsx";
 
 const BODY_NOTES: Record<BodyKind, string> = {
   human: "Hears at 1: a normal voice carries 10 m in a calm room.",
@@ -34,16 +35,20 @@ function setSenses(person: Person, senses: Senses): void {
 }
 
 // How each item looks in the inventory: its own icon when it has one, else its kind's, in its kind's colour.
-const ITEM_ICONS: Record<string, IconName> = { cash: "coin", phone: "phone", laptop: "laptop", ticket: "ticket", key: "key", newspaper: "newspaper" };
+const ITEM_ICONS: Record<string, IconName> = {
+  cash: "coin", phone: "phone", laptop: "laptop", ticket: "ticket", key: "key", newspaper: "newspaper", "debit card": "card", "credit card": "credit",
+};
 const KIND_LOOKS: Record<Item["kind"], { icon: IconName; tone: InventoryTone }> = {
   money: { icon: "coin", tone: "gold" }, tool: { icon: "cog", tone: "blue" }, token: { icon: "ticket", tone: "coral" }, goods: { icon: "cube", tone: "green" },
 };
 const itemIcon = (item: Pick<Item, "kind" | "label">): IconName => ITEM_ICONS[item.label.toLowerCase()] ?? KIND_LOOKS[item.kind].icon;
 
-function Items({ person }: { person: Person }): React.JSX.Element {
+function Items({ s, person }: { s: Society; person: Person }): React.JSX.Element {
   const items = person.items ?? [];
   const [selected, setSelected] = React.useState<string | undefined>();
   const update = (change: (items: Item[]) => Item[]): void => editAgent(person.id, (agent) => setItems(agent, change(agent.items ?? [])));
+  // Base items always; a package's items only while it is installed. Items already held stay, offered or not.
+  const presets = offeredItemPresets(s);
   const note = (item: Item): string => ITEM_KIND_NAMES[item.kind] + (item.bundles?.length ? ", reaches " + carriedNetworks([item]).map((c) => c.recipe).join(", ") : "");
   return (
     <Inventory
@@ -52,9 +57,9 @@ function Items({ person }: { person: Person }): React.JSX.Element {
       selected={selected}
       onSelect={setSelected}
       addLabel="Add item"
-      choices={Object.entries(itemPresets).map(([name, make]) => ({ value: name, label: name, icon: itemIcon(make()) }))}
+      choices={Object.entries(presets).map(([name, make]) => ({ value: name, label: name, icon: itemIcon(make()) }))}
       onAdd={(name) => {
-        const make = itemPresets[name];
+        const make = presets[name];
         if (!make) return;
         const id = uid(name);
         update((list) => [...list, { id, ...make() }]);
@@ -102,9 +107,10 @@ export function AgentItems({ s, person }: { s: Society; person: Person }): React
   return (
     <>
       <Section title="Starting items" label="Starting items">
-        <Items person={person} />
+        <Items s={s} person={person} />
         <Note>Cash pays at a counter by hand. A phone reaches the internet anywhere and carries messages.</Note>
       </Section>
+      <AgentBank s={s} person={person} />
       <Section title="Body" label="Body"><Body person={person} /></Section>
       <Section title="Networks" label="Networks">
         {reach.length ? (
