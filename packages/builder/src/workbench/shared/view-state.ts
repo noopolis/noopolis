@@ -3,11 +3,11 @@
 import type { Position, SkinCamera } from "@noopolis/model";
 import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
-import type { Draft, Placing } from "./drafts.ts";
+import type { Draft, InspectorTab, Placing } from "./drafts.ts";
 import type { BuilderPage } from "./routes.ts";
 
 export type CanvasView = "map" | "3d" | "split";
-export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory" | "place" | "members" | "dynamics";
+export type { InspectorTab } from "./drafts.ts";
 
 // A port the user armed to draw a tie from.
 export interface PendingPort { id: string; side: "in" | "out"; flank?: string }

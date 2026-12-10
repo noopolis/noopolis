@@ -2,11 +2,11 @@
 // and the sidebar holds its short setup until it is confirmed, or cancelled, which takes it out again. A group whose
 // building is chosen on a real city's map (a new one, or one moving from its Place tab) makes the map a chooser.
 import { suggestRole, type RolePlace, type Society, type Team } from "@noopolis/model";
-import type { InspectorTab } from "./view-state.ts";
 import { mapBuildingChoice, placedBuilding, streetOnMap, type PlaceChoice } from "../../worlds/contract/index.ts";
 import { editProject } from "./project-edits.ts";
 
 // Where the sidebar goes back to when a draft is cancelled.
+export type InspectorTab = "about" | "live" | "relations" | "tools" | "simulation" | "routine" | "memory" | "place" | "members" | "dynamics";
 export interface DraftReturn { selected: string | null | undefined; tab: InspectorTab | undefined }
 
 export interface GroupDraft {
