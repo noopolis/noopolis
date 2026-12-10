@@ -276,6 +276,12 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { floor: { place: "lumen-household", index: 1 }, zoom: 1.4, tilt: 0.5 },
   },
   {
+    id: "preset-brewed-awakening",
+    ref: "team/brewed-awakening",
+    seed: 42,
+    camera: { floor: { place: "brewed-awakening", index: 0 }, zoom: 1.6, tilt: 0.5 },
+  },
+  {
     id: "preset-luna-mind",
     ref: "team/luna-mind",
     seed: 42,
