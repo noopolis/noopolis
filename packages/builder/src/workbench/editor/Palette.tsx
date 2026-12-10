@@ -64,9 +64,9 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   function navigate(event: React.KeyboardEvent<HTMLElement>): void {
     const element = event.target instanceof HTMLElement ? event.target : null;
     if (element?.getAttribute("role") === "tab") {
-      if (!["ArrowRight", "ArrowLeft"].includes(event.key)) return;
+      if (!["ArrowDown", "ArrowUp"].includes(event.key)) return;
       event.preventDefault();
-      const next = tabs.findIndex((t) => t.id === tab?.id) + (event.key === "ArrowRight" ? 1 : -1);
+      const next = tabs.findIndex((t) => t.id === tab?.id) + (event.key === "ArrowDown" ? 1 : -1);
       const picked = tabs[(next + tabs.length) % tabs.length];
       if (!picked) return;
       choose(picked.id);
@@ -124,34 +124,37 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
             : <Dropdown label={tab?.id === "skins" ? "Apply world to" : "Add groups inside"} value={target} options={places} onChange={retarget} />}
         </div>
       </div>
-      <nav className="tabs palette-tabs" role="tablist" aria-label="Component types">
-        {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id} className={t.id === tab?.id ? "current" : ""}
-            tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
-            {t.name}
-            {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
-          </button>
-        ))}
-      </nav>
-      <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
-        {kinds.length > 1 && tab && (
-          <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
-            {[[null, "All"] as const, ...kinds.map(([name]) => [name, name] as const)].map(([name, label]) => (
-              <button key={label} type="button" aria-pressed={kind === name} onClick={() => pick(name)}>{label}</button>
-            ))}
-          </div>
-        )}
-        {matches.map(([name, items]) => (
-          <section key={name} data-section={name}>
-            <h3 className="t-caption">{name}</h3>
-            {items.map((item) => (
-              <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
-            ))}
-          </section>
-        ))}
-        <p className="no-matches" hidden={matches.length > 0}>
-          No matching components.
-        </p>
+      <div className="palette-body">
+        <nav className="palette-rail" role="tablist" aria-orientation="vertical" aria-label="Component types">
+          {tabs.map((t) => (
+            <button key={t.id} type="button" role="tab" data-tab={t.id} aria-selected={t.id === tab?.id} className={t.id === tab?.id ? "current" : ""}
+              tabIndex={t.id === tab?.id ? 0 : -1} aria-controls="palette-results" onClick={() => choose(t.id)}>
+              <Icon name={t.icon} />
+              <span>{t.name}</span>
+              {needle && hits(t) > 0 && <small aria-label={hits(t) + " matches"}>{hits(t)}</small>}
+            </button>
+          ))}
+        </nav>
+        <div className="palette-results" id="palette-results" role="tabpanel" aria-label={tab?.name}>
+          {kinds.length > 1 && tab && (
+            <div className="palette-kinds" role="group" aria-label={"Filter " + tab.name}>
+              {[[null, "All"] as const, ...kinds.map(([name]) => [name, name] as const)].map(([name, label]) => (
+                <button key={label} type="button" aria-pressed={kind === name} onClick={() => pick(name)}>{label}</button>
+              ))}
+            </div>
+          )}
+          {matches.map(([name, items]) => (
+            <section key={name} data-section={name}>
+              <h3 className="t-caption">{name}</h3>
+              {items.map((item) => (
+                <PaletteButton key={item.action + "/" + item.id} item={item} target={wholeCity ? project.id : undefined} />
+              ))}
+            </section>
+          ))}
+          <p className="no-matches" hidden={matches.length > 0}>
+            No matching components.
+          </p>
+        </div>
       </div>
     </aside>
   );
