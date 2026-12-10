@@ -1,0 +1,266 @@
+// The world layer of a mind run (TOOLS_DESIGN.md sections 3 to 5): each place's bundles at run time, where each
+// agent stands inside a place, what it holds and holds out, what it heard and has not read yet. Speech goes through
+// the hearing rule once, when it is said. Every change is appended to the run's world record, so a replay with the
+// same seed and the same calls hears and holds the same.
+import {
+  addItem, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, madeItem, mergedGist, placeSetup, spotDistance, thingEntry,
+  type AttachedBundle, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+} from "@noopolis/model";
+import type { DecisionTargets } from "./chat-decision.ts";
+import type { AgentMindSpec, MindPlace, WorldView } from "./society-bodies.ts";
+
+/** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
+export interface WorldPlace extends MindPlace { setup: PlaceSetup; label: string }
+
+export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string }): WorldPlace => ({
+  ...place, label: place.label ?? (place.kind === "park" ? "park" : place.kind),
+  setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [] }),
+});
+
+/** A line one agent heard, kept until it reads. */
+export interface HeardLine extends Heard { line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
+export interface Offer { from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
+export interface Left { place: string; spot?: string | undefined; item: Item }
+export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
+
+export interface AgentState {
+  spot?: string | undefined;
+  since?: string | undefined;
+  outside: boolean;
+  sitting: boolean;
+  items: Item[];
+  heard: HeardLine[];
+  seenSigns: Set<string>;
+  waitingFor?: string | undefined;
+  place?: string | undefined;
+}
+
+
+export type WorldEntry = { minute: number; time: string; kind: string; agent?: string } & Record<string, unknown>;
+
+export interface WorldOptions {
+  seed: string;
+  agents: readonly AgentMindSpec[];
+  places: readonly WorldPlace[];
+  view: WorldView;
+  /** Wakes an agent before its next beat. */
+  wake: (agentId: string, why: string) => void;
+}
+
+const norm = (text: string): string => text.trim().toLowerCase().replace(/^@/, "").replace(/^the\s+/, "").replace(/\s+/g, " ");
+
+/** Short @names from first names, unique within the run. */
+export function atNames(agents: readonly { id: string; name: string }[]): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const agent of agents) {
+    const base = (agent.name.split(" ")[0] ?? agent.id).toLowerCase().replace(/[^a-z0-9]/g, "") || agent.id;
+    let name = base;
+    for (let n = 2; [...out.values()].includes(name); n += 1) name = base + n;
+    out.set(agent.id, name);
+  }
+  return out;
+}
+
+export function createWorld(options: WorldOptions) {
+  const { view, seed } = options;
+  const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
+  const places = new Map(options.places.map((place) => [place.id, place]));
+  const handles = atNames(options.agents);
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], heard: [], seenSigns: new Set() }]));
+  const record: WorldEntry[] = [];
+  let offers: Offer[] = [];
+  let left: Left[] = [];
+  let making: Making[] = [];
+  const voices: { speaker: string; place: string; at: Earshot; minute: number }[] = [];
+  const cursors = new Map<string, number>();
+  let lineCount = 0, itemCount = 0;
+
+  const log = (kind: string, fields: Record<string, unknown>): void => { record.push({ minute: view.minute, time: view.time, kind, ...fields }); };
+  const of = (id: string): AgentState => {
+    const found = state.get(id);
+    if (!found) throw Error("No agent " + id + " in this run.");
+    return found;
+  };
+  const nameOf = (id: string): string => specs.get(id)?.name ?? id;
+  const placeOf = (id: string): WorldPlace | undefined => {
+    const where = view.where(id);
+    return where.moving || !where.place ? undefined : places.get(where.place);
+  };
+  const earshot = (id: string): Earshot => ({ spot: of(id).spot, outside: of(id).outside });
+  /** Whether two agents stand next to each other: same place, same spot (or both just inside). */
+  const nextTo = (a: string, b: string): boolean => {
+    const pa = placeOf(a), pb = placeOf(b);
+    return !!pa && pa === pb && (of(a).spot ?? "") === (of(b).spot ?? "") && of(a).outside === of(b).outside;
+  };
+  const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
+  const newId = (label: string): string => "item-" + (itemCount += 1) + "-" + label.replace(/\W+/g, "-");
+
+  /** Follows the clock and the bodies: arrivals reset the spot and wake the agent, made items become ready. */
+  function settle(previous: ReadonlyMap<string, string | undefined>): void {
+    for (const [id, agent] of state) {
+      const now = placeOf(id)?.id;
+      if (now === previous.get(id)) continue;
+      agent.place = now;
+      agent.spot = undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
+      offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
+      if (now) { log("arrive", { agent: id, place: now }); options.wake(id, "arrived"); }
+    }
+    for (const made of making.filter((entry) => entry.ready <= view.minute)) {
+      left.push({ place: made.place, spot: made.spot, item: made.item });
+      log("ready", { agent: made.agent, place: made.place, spot: made.spot, item: made.item.label });
+      options.wake(made.agent, made.item.label + " is ready");
+    }
+    making = making.filter((entry) => entry.ready > view.minute);
+    offers = offers.filter((offer) => view.minute - offer.minute <= 2 && nextTo(offer.from, offer.to));
+    for (const [id, agent] of state) {
+      const goal = agent.waitingFor && /^\d{1,2}:\d{2}$/.test(agent.waitingFor) ? agent.waitingFor : undefined;
+      if (goal && view.time >= goal.padStart(5, "0")) { agent.waitingFor = undefined; options.wake(id, "it is " + goal); }
+    }
+  }
+
+  /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
+  function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[] } {
+    const place = placeOf(speaker);
+    if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
+    const id = "line-" + (lineCount += 1);
+    const at = earshot(speaker);
+    while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
+    voices.push({ speaker, place: place.id, at, minute: view.minute });
+    log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, volume, text, ...(to && { to }) });
+    const heardBy: string[] = [];
+    for (const [listenerId, listener] of state) {
+      if (listenerId === speaker || placeOf(listenerId) !== place) continue;
+      const spec = specs.get(listenerId);
+      const listenerAt = earshot(listenerId);
+      const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
+        && voice.speaker !== speaker && spotDistance(voice.at, listenerAt) <= 5).map((voice) => voice.speaker)).size;
+      const got = hear(
+        { id, text, volume, speaker: nameOf(speaker), at },
+        { id: listenerId, name: nameOf(listenerId), at: listenerAt, hearing: bodyHearing(spec?.senses), knows: (who) => who === nameOf(speaker) && ((spec?.knows ?? []).includes(speaker) || !listenerAt.outside) },
+        crowdQuiet(place.setup.quiet, near), seed,
+      );
+      if (!got) continue;
+      const handle = handles.get(listenerId) ?? "";
+      const called = got.band !== "gist" && (to === listenerId || new RegExp("@" + handle + "\\b", "i").test(got.text));
+      listener.heard.push({ ...got, line: id, minute: view.minute, place: place.id, called, read: false, ...(at.spot && { spot: at.spot }) });
+      if (listener.heard.length > 120) listener.heard.splice(0, listener.heard.length - 120);
+      log("heard", { agent: listenerId, line: id, band: got.band, text: got.text });
+      heardBy.push(listenerId);
+      const awaited = listener.waitingFor && !/^\d{1,2}:\d{2}$/.test(listener.waitingFor) && got.text.toLowerCase().includes(listener.waitingFor.toLowerCase().replace(/^@/, ""));
+      if (called || awaited) options.wake(listenerId, called ? "called" : "heard " + listener.waitingFor);
+    }
+    return { heardBy };
+  }
+
+  /** The heard lines an agent has not read, as read prints them; gist from one spot within a minute merged. */
+  function digest(heard: readonly HeardLine[]): string[] {
+    const out: string[] = [];
+    const gists = new Map<string, HeardLine[]>();
+    for (const line of heard) {
+      if (line.band !== "gist") { out.push((line.speaker ?? line.who) + (line.band === "partial" ? " (partly heard)" : "") + ": “" + line.text + "”"); continue; }
+      const key = (line.spot ?? "") + "/" + Math.floor(line.minute);
+      gists.set(key, [...gists.get(key) ?? [], line]);
+    }
+    for (const group of gists.values()) out.push("You hear " + mergedGist(group) + ".");
+    return out;
+  }
+
+  /** The signs an agent can read from where it stands: big ones anywhere inside, printed ones only at their spot. */
+  function signsInSight(id: string): string[] {
+    const place = placeOf(id);
+    if (!place) return [];
+    const at = of(id);
+    return place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot)).map((sign) => sign.text);
+  }
+
+  function people(id: string): WakePerson[] {
+    const place = placeOf(id);
+    if (!place) return [];
+    return options.agents.filter((agent) => agent.id !== id && placeOf(agent.id) === place).map((agent) => {
+      const other = of(agent.id);
+      const offer = offers.find((entry) => entry.from === agent.id && entry.to === id);
+      const at = other.spot ?? (other.outside ? "the door, outside" : undefined);
+      return { name: agent.name + " @" + handles.get(agent.id), staff: isStaff(agent.id, place), at, since: other.since, sitting: other.sitting, offers: offer && heldEntry(offer.item) };
+    });
+  }
+
+  /** What `go` reaches: spots here, then every other place by name. */
+  const goTargets = (id: string): { spots: string[]; places: string[] } => {
+    const here = placeOf(id);
+    return {
+      spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
+      places: options.places.filter((place) => place !== here).map((place) => place.name),
+    };
+  };
+
+  /** The wake for an agent now: counts only, plus the line that named it. */
+  function wakeInput(id: string, extra: Pick<WakeInput, "reach"> & { posts: WakeInput["news"]["posts"]; messages: number }): WakeInput {
+    const place = placeOf(id);
+    const agent = of(id);
+    const where = view.where(id);
+    const unread = agent.heard.filter((line) => !line.read);
+    const called = [...unread].reverse().find((line) => line.called);
+    const signs = signsInSight(id).filter((text) => !agent.seenSigns.has(text));
+    const left0 = place ? left.filter((entry) => entry.place === place.id && (entry.spot ?? "") === (agent.spot ?? "")) : [];
+    const targets = goTargets(id);
+    return {
+      time: view.time,
+      place: place && { name: place.name, kind: place.label },
+      walkingTo: where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
+      spot: agent.spot ?? (agent.outside ? "door, outside" : undefined),
+      rules: place?.setup.rules ?? "",
+      people: people(id),
+      things: [
+        ...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []),
+        ...left0.map((entry) => heldEntry(entry.item) + " left here (take)"),
+      ],
+      holding: agent.items.map(heldEntry),
+      reach: extra.reach,
+      news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”" },
+      spots: targets.spots,
+      places: targets.places,
+      leaveTo: place && place.setup.space !== "open" && !agent.outside ? "the street" : undefined,
+      waiting: agent.waitingFor,
+    };
+  }
+
+  /** The values a small model may pick for each verb field this turn: the decoding grammar's enums. */
+  function targets(id: string): DecisionTargets {
+    const place = placeOf(id);
+    const agent = of(id);
+    const go = goTargets(id);
+    const things = place?.setup.things ?? [];
+    const byThing: Record<string, string[]> = {};
+    for (const thing of things) {
+      const open = thing.actions.filter((action) => action.who === "anyone" || isStaff(id, place as WorldPlace)).map((action) => action.name);
+      if (open.length) byThing[thing.label] = open;
+    }
+    for (const item of agent.items) if (item.use) byThing[item.label] = [item.use];
+    const near = options.agents.filter((other) => other.id !== id && nextTo(id, other.id)).map((other) => "@" + handles.get(other.id));
+    const cash = agent.items.find((item) => item.kind === "money");
+    const handable = [...agent.items.filter((item) => item.kind !== "money").map((item) => item.label), ...(cash ? Array.from({ length: Math.min(cash.count, 20) }, (_, i) => cash.label + " " + (i + 1)) : [])];
+    const takable = [
+      ...offers.filter((offer) => offer.to === id).map((offer) => offer.item.kind === "money" ? offer.item.label + " " + offer.item.count : offer.item.label),
+      ...left.filter((entry) => entry.place === place?.id && (entry.spot ?? "") === (agent.spot ?? "")).map((entry) => entry.item.label),
+    ];
+    const none = (values: string[]): string[] => (values.length ? [...new Set(values)] : ["none"]);
+    return { fields: { "go.to": none([...go.spots, ...go.places]), "use.thing": none(Object.keys(byThing)), "hand.item": none(handable), "hand.to": none(near), "take.item": none(takable) }, dependent: { "use.action": { on: "thing", options: byThing } } };
+  }
+
+  return {
+    state, handles, record, places, log, of, nameOf, placeOf, nextTo, isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle,
+    time: (): string => view.time,
+    minute: (): number => view.minute,
+    /** How many messages of a room an agent has read. */
+    cursor: (agent: string, room: string): number => cursors.get(agent + "/" + room) ?? 0,
+    setCursor: (agent: string, room: string, read: number): void => { cursors.set(agent + "/" + room, read); },
+    get offers() { return offers; }, set offers(next: Offer[]) { offers = next; },
+    get left() { return left; }, set left(next: Left[]) { left = next; },
+    get making() { return making; }, set making(next: Making[]) { making = next; },
+    find: (list: readonly string[], text: string): string | undefined => list.find((entry) => norm(entry) === norm(text)) ?? list.find((entry) => norm(entry).startsWith(norm(text)) && norm(text).length > 2),
+    addItem: (id: string, item: Item) => { of(id).items = addItem(of(id).items, item); },
+    madeItem,
+  };
+}
+
+export type World = ReturnType<typeof createWorld>;

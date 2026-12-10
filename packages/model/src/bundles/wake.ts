@@ -56,7 +56,7 @@ export function thingEntry(thing: ThingSetup, mayStaff: boolean): string {
   const open = thing.actions.filter((action) => action.who === "anyone" || mayStaff);
   const staffOnly = thing.actions.length > 0 && thing.actions.every((action) => action.who === "staff");
   const actions = open.map((action) => action.name + (action.needs.length ? " (" + action.needs.map((need) => need.label + " " + need.count).join(", ") + ")" : ""));
-  return thing.label + (thing.at ? " at the " + thing.at : "") + (staffOnly ? " (staff only)" : "") + (actions.length ? ": " + actions.join("; ") : "");
+  return thing.label + (thing.at ? " at the " + thing.at : "") + (staffOnly ? " (staff only)" : "") + (actions.length ? ": " + actions.join(" or ") : "");
 }
 
 /** A held item in the Holding line, with what it can do: "flat white (drink)". */
@@ -69,15 +69,15 @@ function newsLine(news: WakeNews): string {
     ...news.posts.filter((post) => post.count > 0).map((post) => plural(post.count, "post") + " on " + post.network),
     ...(news.messages ? [plural(news.messages, "message") + " to your phone"] : []),
   ];
-  const called = news.called ? news.called + " " : "";
+  const called = news.called ? news.called + ". " : "";
   return parts.length ? called + parts.join(", ") + ". Use read." : news.called ? news.called : "none";
 }
 
 function exitsLine(input: WakeInput): string {
   const parts = [
-    ...(input.leaveTo ? ["leave to " + input.leaveTo] : []),
-    ...(input.spots.length ? ["spots here: " + input.spots.join(", ")] : []),
-    ...(input.places.length ? ["places: " + input.places.join(", ")] : []),
+    ...(input.leaveTo ? ["Leave to " + input.leaveTo] : []),
+    ...(input.spots.length ? ["Spots here: " + input.spots.join(", ")] : []),
+    ...(input.places.length ? ["Places: " + input.places.join(", ")] : []),
   ];
   return parts.length ? parts.join(". ") + "." : "none";
 }

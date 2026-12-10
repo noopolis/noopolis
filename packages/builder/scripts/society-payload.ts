@@ -52,7 +52,7 @@ export interface SocietyModule {
   createAssistantMessageEventStream: () => EventStream;
   fauxAssistantMessage: (content: unknown) => unknown;
   streamSimple: StreamFn;
-  Type: { Object: (properties: object) => unknown; String: (options?: object) => unknown };
+  Type: { Object: (properties: object) => unknown; String: (options?: object) => unknown; Optional: (schema: unknown) => unknown };
 }
 
 const need = (raw: Record<string, unknown>, name: string): unknown => {

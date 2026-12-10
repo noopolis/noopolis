@@ -1,10 +1,14 @@
 // How a small browser model acts: instead of hoping it writes a tool call, it fills in one decision, a JSON object
 // naming one action and its fields. WebLLM holds the reply to the decision's JSON schema; Transformers.js picks the
 // action and every listed value by constrained choice (`guidedDecision`) and writes only free text itself.
-// The "reply" action ends the turn with one sentence.
+// The "reply" action ends the turn with one sentence. The tools' schemas never change; this turn's targets (the
+// places, things and people in reach) reach the decoding grammar as enums, so the prompt stays the same every turn.
 import type { ChatTool } from "./chat-adapter.ts";
 
-export interface DecisionField { name: string; options?: string[] }
+/** A field's listed values, or values that depend on an earlier field (a thing's actions). */
+export interface DecisionField { name: string; options?: string[]; by?: { field: string; options: Record<string, string[]> } }
+/** This turn's targets by "tool.field", and fields whose values depend on another field's pick. */
+export interface DecisionTargets { fields: Record<string, string[]>; dependent?: Record<string, { on: string; options: Record<string, string[]> }> }
 export interface DecisionTool { name: string; description: string; fields: DecisionField[] }
 export interface Decision { name: string; arguments: Record<string, string> }
 
@@ -14,7 +18,7 @@ interface FieldSchema { type?: string; enum?: unknown[] }
 interface ObjectSchema { properties?: Record<string, FieldSchema>; required?: string[] }
 
 /** The tools a small model can fill in: their required fields, when every one is a string. Optional fields are left out. */
-export function decisionTools(tools: readonly ChatTool[]): DecisionTool[] {
+export function decisionTools(tools: readonly ChatTool[], targets?: DecisionTargets): DecisionTool[] {
   return tools.flatMap((tool) => {
     const schema = (tool.function.parameters ?? {}) as ObjectSchema;
     const fields = (schema.required ?? []).map((name) => ({ name, schema: schema.properties?.[name] }));
@@ -22,8 +26,11 @@ export function decisionTools(tools: readonly ChatTool[]): DecisionTool[] {
     return [{
       name: tool.function.name,
       description: tool.function.description,
-      fields: fields.map(({ name, schema: field }) => {
-        const options = field?.enum?.filter((value): value is string => typeof value === "string");
+      fields: fields.map(({ name, schema: field }): DecisionField => {
+        const key = tool.function.name + "." + name;
+        const dependent = targets?.dependent?.[key];
+        if (dependent) return { name, by: { field: dependent.on, options: dependent.options } };
+        const options = targets?.fields[key] ?? field?.enum?.filter((value): value is string => typeof value === "string");
         return options?.length ? { name, options } : { name };
       }),
     }];
@@ -32,23 +39,37 @@ export function decisionTools(tools: readonly ChatTool[]): DecisionTool[] {
 
 /** The decision as one JSON schema: an object per action, its name fixed and its listed values enumerated. */
 export function decisionSchema(tools: readonly DecisionTool[]): object {
-  return {
-    anyOf: tools.map((tool) => ({
-      type: "object",
-      properties: {
-        name: { type: "string", enum: [tool.name] },
-        arguments: {
-          type: "object",
-          properties: Object.fromEntries(tool.fields.map((field) => [field.name, field.options ? { type: "string", enum: field.options } : { type: "string" }])),
-          required: tool.fields.map((field) => field.name),
-          additionalProperties: false,
-        },
+  const variant = (tool: DecisionTool, fixed: Record<string, string[]>) => ({
+    type: "object",
+    properties: {
+      name: { type: "string", enum: [tool.name] },
+      arguments: {
+        type: "object",
+        properties: Object.fromEntries(tool.fields.map((field) => {
+          const options = fixed[field.name] ?? field.options;
+          return [field.name, options ? { type: "string", enum: options } : { type: "string" }];
+        })),
+        required: tool.fields.map((field) => field.name),
+        additionalProperties: false,
       },
-      required: ["name", "arguments"],
-      additionalProperties: false,
-    })),
+    },
+    required: ["name", "arguments"],
+    additionalProperties: false,
+  });
+  // A field that depends on another becomes one variant per value of that other field.
+  return {
+    anyOf: tools.flatMap((tool) => {
+      const by = tool.fields.find((field) => field.by);
+      if (!by?.by) return [variant(tool, {})];
+      const { field, options } = by.by;
+      return dependentKeys(options).map((key) => variant(tool, { [field]: [key], [by.name]: options[key] ?? ["none"] }));
+    }),
   };
 }
+
+const dependentKeys = (options: Record<string, string[]>): string[] => (Object.keys(options).length ? Object.keys(options) : ["none"]);
+const fieldOptions = (field: DecisionField, values: Record<string, string>): string[] | undefined =>
+  field.by ? field.by.options[values[field.by.field] ?? ""] ?? ["none"] : field.options;
 
 /** Tokens for a decision written in one go (WebLLM): `perField` for each field of the longest action, and room for
  * the JSON around them. A flat cap cut a message off mid-text, and the call was lost. */
@@ -71,7 +92,8 @@ export function readDecision(text: string, tools: readonly DecisionTool[]): Deci
     const values: Record<string, string> = {};
     for (const field of tool.fields) {
       const value = args[field.name];
-      if (typeof value !== "string" || (field.options && !field.options.includes(value))) return null;
+      const options = fieldOptions(field, values);
+      if (typeof value !== "string" || (options && !options.includes(value))) return null;
       values[field.name] = value;
     }
     return { name: tool.name, arguments: values };
@@ -97,9 +119,10 @@ export async function guidedDecision(generator: TextGenerator, tools: readonly D
   for (const [index, field] of tool.fields.entries()) {
     text += (index ? ", " : "") + JSON.stringify(field.name) + ": \"";
     let value: string;
-    if (field.options) {
-      const chosen = await generator.choose(text, field.options.map(quoted));
-      value = field.options.find((option) => quoted(option) === chosen) ?? field.options[0] ?? "";
+    const options = fieldOptions(field, values);
+    if (options) {
+      const chosen = await generator.choose(text, options.map(quoted));
+      value = options.find((option) => quoted(option) === chosen) ?? options[0] ?? "";
     } else {
       const written = await generator.write(text, maxTokens);
       value = (written.split("\"")[0] ?? "").replace(/\s+/g, " ").trim();

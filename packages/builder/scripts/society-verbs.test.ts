@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+import { wakeText } from "@noopolis/model";
+import { decisionSchema, decisionTools, readDecision } from "./chat-decision.ts";
+import type { AgentMindSpec, Whereabouts, WorldView } from "./society-bodies.ts";
+import type { MoltnetMessage } from "./society-payload.ts";
+import { VERBS, verbTools } from "./society-verbs.ts";
+import { createWorld, worldPlace } from "./society-world.ts";
+import { networkRoom } from "./society-networks.ts";
+
+const agent = (id: string, name: string, items: AgentMindSpec["items"] = []): AgentMindSpec => ({ id, name, body: "llm", rules: "deterministic", voice: false, home: "home", items });
+
+/** Brewed: Max behind the counter, Dev in front of it with cash and a phone, Gus on the terrace; a far park. */
+function cafe() {
+  const clock = { time: "16:00", minute: 960 };
+  const where: Record<string, Whereabouts> = { max: { place: "cafe", moving: false }, dev: { place: "cafe", moving: false }, gus: { place: "cafe", moving: false } };
+  const view: WorldView = { get time() { return clock.time; }, get minute() { return clock.minute; }, places: [], where: (id) => where[id] ?? { moving: false } };
+  const agents = [
+    agent("max", "Max Weber"),
+    agent("dev", "Dev Rao", [{ id: "c", kind: "money", label: "cash", count: 12 }, { id: "p", kind: "tool", label: "phone", count: 1, bundles: [{ bundle: "network-access", params: { networks: ["internet"] } }] }]),
+    agent("gus", "Gus"),
+  ];
+  const places = [
+    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", label: "cafe", members: ["max"], bundles: [
+      { bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }] } },
+      { bundle: "seating", params: { tables: 1, terrace: 1 } },
+    ] }),
+    worldPlace({ id: "park", name: "Park", kind: "park" }),
+  ];
+  const woken: string[] = [], log: string[] = [], gone: string[] = [];
+  const world = createWorld({ seed: "run-1", agents, places, view, wake: (id, why) => woken.push(id + ": " + why) });
+  const rooms = new Map<string, MoltnetMessage[]>();
+  const transport = {
+    roomMessages: async (id: string) => ({ messages: rooms.get(id) ?? [] }),
+    send: async (body: object) => {
+      const sent = body as { from: { id: string }; target: { room_id: string }; parts: { text: string }[] };
+      rooms.set(sent.target.room_id, [...rooms.get(sent.target.room_id) ?? [], { from: { id: sent.from.id }, parts: sent.parts }]);
+    },
+  };
+  // TypeBox's shape: optional fields are left out of `required`.
+  const type = {
+    Object: (properties: object) => ({ type: "object", properties, required: Object.entries(properties).filter(([, field]: [string, { optional?: boolean }]) => !field.optional).map(([key]) => key) }),
+    String: (options?: object) => ({ type: "string", ...options }),
+    Optional: (schema: unknown) => ({ ...(schema as object), optional: true }),
+  };
+  const networks = [{ id: "internet", recipe: "internet" as const, name: "Internet", places: ["cafe"], members: null }];
+  const tools = (id: string) => verbTools({
+    type, world, transport, networks, phoneRoom: (a, b) => [a, b].sort().join("--"),
+    goPlace: (who, to) => gone.push(who + " -> " + to), acted: (who, text) => log.push(who + " " + text), said: () => {}, wake: (who, why) => woken.push(who + ": " + why),
+  }, id);
+  const call = async (id: string, verb: string, params: object = {}): Promise<string> => {
+    const tool = tools(id).find((entry) => entry.name === verb);
+    if (!tool) throw Error("no verb " + verb);
+    return (await tool.execute("call", params)).content.map((part) => part.text ?? "").join("");
+  };
+  world.settle(new Map());
+  return { world, call, clock, woken, log, gone, tools, rooms };
+}
+
+async function scene() {
+  const run = cafe();
+  const { call, world, clock } = run;
+  await call("max", "go", { to: "counter" });
+  await call("dev", "go", { to: "counter" });
+  await call("gus", "go", { to: "terrace 1" });
+  const order = await call("dev", "say", { text: "@max one flat white please" });
+  const paid = await call("dev", "hand", { item: "cash 4", to: "@max" });
+  const took = await call("max", "take", { item: "cash 4" });
+  const made = await call("max", "use", { thing: "espresso machine", action: "make flat white" });
+  clock.minute += 1; clock.time = "16:01";
+  world.settle(new Map([...world.state].map(([id, state]) => [id, state.place])));
+  const served = await call("dev", "take", { item: "flat white" });
+  const drank = await call("dev", "use", { thing: "flat white", action: "drink" });
+  return { ...run, order, paid, took, made, served, drank };
+}
+
+describe("the eight verbs in a cafe", () => {
+  it("gives every agent the same eight verbs with the same schemas", () => {
+    const { tools } = cafe();
+    expect(tools("dev").map((tool) => tool.name)).toEqual([...VERBS]);
+    expect(JSON.stringify(tools("dev").map((tool) => tool.parameters))).toBe(JSON.stringify(tools("gus").map((tool) => tool.parameters)));
+  });
+
+  it("orders at the counter, pays cash, makes a flat white that the customer takes and drinks", async () => {
+    const { order, paid, took, made, served, drank, world, woken } = await scene();
+    expect(order).toBe("Said aloud. Within earshot: Max Weber, Gus.");
+    expect(woken).toContain("max: called");
+    expect(paid).toBe("You hold out cash 4 to Max Weber.");
+    expect(took).toBe("You take cash 4 from Dev Rao.");
+    expect(made).toBe("You start: make flat white. It will be ready on the counter in 1 min.");
+    expect(served).toBe("You take the flat white.");
+    expect(drank).toBe("You drink the flat white.");
+    expect(world.of("dev").items.map((item) => item.label + " " + item.count)).toEqual(["cash 8", "phone 1"]);
+    expect(world.of("max").items.map((item) => item.label + " " + item.count)).toEqual(["cash 4"]);
+  });
+
+  it("lets the far agent on the terrace hear only the gist", async () => {
+    const { call } = await scene();
+    expect(await call("gus", "read")).toBe("Heard:\n- You hear someone talking at the counter.");
+    expect(await call("max", "read")).toContain("Dev Rao: “@max one flat white please”");
+  });
+
+  it("answers out of reach instead of hiding a verb", async () => {
+    const { call } = cafe();
+    await call("dev", "go", { to: "counter" });
+    expect(await call("dev", "hand", { item: "cash 2", to: "@max" })).toBe("Nobody is close enough to hand that to.");
+    expect(await call("dev", "use", { thing: "espresso machine", action: "make flat white" })).toBe("Only staff use the espresso machine.");
+    expect(await call("max", "use", { thing: "espresso machine", action: "make flat white" })).toBe("Go to the counter to use the espresso machine.");
+    expect(await call("dev", "take", { item: "flat white" })).toBe("Nothing like that is held out to you or left where you stand.");
+    expect(await call("dev", "go", { to: "Park" })).toBe("On the way to Park.");
+  });
+
+  it("writes on a network it reaches and reads it back", async () => {
+    const { call, rooms } = cafe();
+    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Internet" })).toBe("Posted on Internet.");
+    expect(rooms.get(networkRoom("internet"))).toHaveLength(1);
+    expect(await call("gus", "read")).toContain("On Internet:\n- Dev Rao: “Brewed has oat milk again”");
+    expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
+  });
+
+  it("prints the wake with fixed headings and the line that named the agent", async () => {
+    const { world } = await scene();
+    const text = wakeText(world.wakeInput("max", { reach: ["Internet"], posts: [], messages: 0 }));
+    expect(text).toContain("16:01. You are in Brewed (cafe), at the counter.");
+    expect(text).toContain("Rules: Say your order at the counter.");
+    expect(text).toContain("People: Dev Rao @dev (next to you), Gus @gus (at terrace 1 since 16:00)");
+    expect(text).toContain("Things: espresso machine at the counter (staff only): make flat white, chair: sit or stand");
+    expect(text).toContain("New: Dev Rao said: “@max one flat white please”");
+    expect(text.split("\n").map((row) => /^([A-Z]\w+):/.exec(row)?.[1]).filter(Boolean)).toEqual(["Rules", "People", "Things", "Holding", "Reach", "New", "Exits"]);
+  });
+
+  it("hands a small model this turn's targets through the decoding grammar", async () => {
+    const { world, tools } = await scene();
+    const chat = tools("max").map((tool) => ({ type: "function" as const, function: { name: tool.name, description: tool.description, parameters: tool.parameters } }));
+    const decisions = decisionTools(chat, world.targets("max"));
+    expect(decisions.find((tool) => tool.name === "go")?.fields).toEqual([{ name: "to", options: ["table 1", "terrace 1", "Park"] }]);
+    expect(decisions.find((tool) => tool.name === "hand")?.fields).toEqual([{ name: "item", options: ["cash 1", "cash 2", "cash 3", "cash 4"] }, { name: "to", options: ["@dev"] }]);
+    expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"espresso machine\",\"action\":\"make flat white\"}}", decisions)).not.toBeNull();
+    expect(readDecision("{\"name\":\"use\",\"arguments\":{\"thing\":\"chair\",\"action\":\"make flat white\"}}", decisions)).toBeNull();
+    expect(JSON.stringify(decisionSchema(decisions))).toContain("\"enum\":[\"sit\",\"stand\"]");
+  });
+
+  it("records the scene so a replay with the same seed hears and holds the same", async () => {
+    const first = await scene(), second = await scene();
+    expect(second.world.record).toEqual(first.world.record);
+    expect(first.world.record.filter((entry) => entry.kind === "heard").map((entry) => entry["agent"] + ":" + entry["band"])).toEqual(["max:clear", "gus:gist"]);
+  });
+});

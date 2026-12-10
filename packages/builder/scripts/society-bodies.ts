@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { Item } from "@noopolis/model";
+import type { Item, Senses } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 
 export type MindBody = "mechanical" | "llm";
@@ -18,6 +18,10 @@ export interface AgentMindSpec {
   home: string;
   /** What it holds when the run starts; a phone reaches the internet anywhere. */
   items?: Item[];
+  /** Its body's hearing: a human when unset. */
+  senses?: Senses;
+  /** The people it knows by sight and name (its ties and groups), so it names them when it half hears them. */
+  knows?: string[];
   /** What the person does, as the profile says ("Student"). */
   role?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
@@ -88,7 +92,9 @@ export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in yo
   spec.soul?.trim() ? "\n\n" + lead + ":\n" + spec.soul.trim() : "";
 
 /** An LLM body's system prompt: who it is, what its profile asks of it, how it acts and how it speaks. */
-export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, network: string, contacts: string): string =>
+export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, contacts: string): string =>
   "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
-  + " Each wake, decide what to do and do it: walk somewhere with world_go, or stay. Talk to people on Moltnet network " + network + ": "
-  + contacts + ". Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)
+  + " Each wake tells you where you are: the rules, the people, the things, what you hold, what you reach and what is new."
+  + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
+  + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."
+  + (contacts ? " People in the city: " + contacts + "." : "") + " Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

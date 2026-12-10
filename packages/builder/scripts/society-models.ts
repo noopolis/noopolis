@@ -3,7 +3,7 @@
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { chatStream, parseToolCalls, textOnly, toolRounds, TOOL_ROUNDS, type ChatReply, type Complete } from "./chat-adapter.ts";
-import { decisionPrompt, decisionTools, REPLY, type Decision } from "./chat-decision.ts";
+import { decisionPrompt, decisionTools, REPLY, type Decision, type DecisionTargets } from "./chat-decision.ts";
 import { fakeStream } from "./society-fake.ts";
 import type { SocietyModule, StreamFn } from "./society-payload.ts";
 
@@ -69,13 +69,13 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
 
 /** One turn on a browser model: while tools are offered it fills in one decision (an action and its fields), else it
  * writes its closing line. */
-export function localComplete(ask: LocalAsk, run: Extract<RunModel, { source: "browser" }>): Complete {
+export function localComplete(ask: LocalAsk, run: Extract<RunModel, { source: "browser" }>, targets?: () => DecisionTargets): Complete {
   let turn = 0;
   const model = { engine: run.engine, model: run.model, kind: "chat", dtype: run.dtype };
   return async (request, _signal, hooks): Promise<ChatReply> => {
     turn += 1;
     const sent = async (body: object): Promise<object> => (hooks ? hooks.payload(body) : body);
-    const actions = toolRounds(request.messages) < TOOL_ROUNDS ? decisionTools(request.tools) : [];
+    const actions = toolRounds(request.messages) < TOOL_ROUNDS ? decisionTools(request.tools, targets?.()) : [];
     if (!actions.length) {
       const text = await ask(await sent({ op: "chat", ...model, messages: textOnly(request), maxTokens: 80 }));
       return { text: typeof text === "string" ? text.trim() : "", calls: [] };
@@ -94,7 +94,7 @@ const endpointModel = (run: { provider: string; model: string; baseUrl?: string 
 });
 
 /** The Pi model, key and stream function for one configured model. */
-export async function modelSource(mind: SocietyModule, run: RunModel, world: { agents: readonly AgentMindSpec[]; places: readonly MindPlace[] }, local: LocalAsk | null): Promise<ModelSource> {
+export async function modelSource(mind: SocietyModule, run: RunModel, world: { agents: readonly AgentMindSpec[]; places: readonly MindPlace[]; targets?: (agentId: string) => DecisionTargets }, local: LocalAsk | null): Promise<ModelSource> {
   switch (run.source) {
     case "test":
       return { model: mind.registerFauxProvider().getModel(), key: "", stream: (spec) => fakeStream(mind, spec, world.agents, world.places) };
@@ -109,7 +109,7 @@ export async function modelSource(mind: SocietyModule, run: RunModel, world: { a
       if (!local) throw Error("Browser models need the models worker; start the run from the page.");
       return {
         model: endpointModel(run), key: "",
-        stream: () => chatStream(mind, { api: "browser", provider: run.provider, model: run.model }, localComplete(local, run)),
+        stream: (spec) => chatStream(mind, { api: "browser", provider: run.provider, model: run.model }, localComplete(local, run, spec && world.targets ? () => world.targets?.(spec.id) ?? { fields: {} } : undefined)),
       };
     }
   }

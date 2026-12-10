@@ -52,7 +52,11 @@ describe("society capture", () => {
     const exchanges = files.filter((file) => file.path.endsWith("/provider-exchange.json")).map((file) => JSON.parse(file.text) as { requests: { response?: { status: number } }[] });
     expect(exchanges.length).toBeGreaterThan(0);
     for (const exchange of exchanges) expect(exchange.requests.every((request) => request.response?.status === 200) && exchange.requests.length > 0).toBe(true);
-    expect(paths.filter((entry) => !/^organization\/(raw\/(daimon|mneme)|private\/daimon)\/[a-z]+\/(causal\.jsonl|events\.jsonl|private-training\/pi\/raw\/turns\/<turn>\/)/.test(entry))).toEqual([]);
+    expect(paths.filter((entry) => !/^organization\/(raw\/(daimon|mneme)|private\/daimon)\/[a-z]+\/(causal\.jsonl|events\.jsonl|private-training\/pi\/raw\/turns\/<turn>\/)/.test(entry))).toEqual(["organization/raw/noopolis/world.jsonl"]);
+    // The world record: the verbs each agent called and what every listener heard of each line.
+    const world = lines(files.find((file) => file.path === "organization/raw/noopolis/world.jsonl"));
+    expect(world).toContainEqual(expect.objectContaining({ kind: "verb", verb: "say", agent: "nora" }));
+    expect(world).toContainEqual(expect.objectContaining({ kind: "heard", agent: "ari", band: "clear" }));
     for (const event of lines(files.find((file) => file.path === "organization/raw/daimon/nora/causal.jsonl"))) expect(event).toMatchObject({ version: "noopolis.causal-event.v1", principal_id: "agent:nora" });
     expect(lines(files.find((file) => file.path === "organization/raw/mneme/nora/events.jsonl")).length).toBeGreaterThan(0);
     expect(JSON.stringify(files)).not.toContain("sk-");
