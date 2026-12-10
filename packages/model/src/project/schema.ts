@@ -3,6 +3,7 @@
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
 import { z } from "zod";
 import { NETWORK_RECIPES, attachedBundleSchema, itemSchema, sensesSchema } from "../bundles/bundle-schema.ts";
+import { personBankSchema } from "../bundles/banking.ts";
 import { behaviorRefSchema, behaviorSettingsSchema } from "../behavior/behavior.ts";
 import { civicsSchema } from "../civics/civics-schema.ts";
 import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
@@ -178,6 +179,8 @@ export const personSchema = z.looseObject({
   items: z.array(itemSchema).optional(),
   // Its body's hearing (bundles/hearing.ts); a human when unset.
   senses: sensesSchema.optional(),
+  // Its own bank account settings over the Banking package's defaults (bundles/banking.ts).
+  bank: personBankSchema.optional(),
   // Read only to migrate: a phone item with network-access replaces it (bundles/bundle-migration.ts).
   phone: z.boolean().optional(),
   // The role the agent holds in the project's role catalog (civics.roles, or the default catalog). The role sets
@@ -242,6 +245,8 @@ export const liveSessionSchema = z.looseObject({
   publicTransport: publicTransportSchema.optional(),
   // Which private vehicles residents own or share, their looks and rules (personal-transport.ts).
   personalTransport: z.unknown().optional(),
+  // The Banking package's defaults; set while it is installed (bundles/banking.ts).
+  banking: z.unknown().optional(),
   parking: z.record(z.string(), record).optional(),
   checks: z.array(z.unknown()).optional(),
   // Residents a mind steers: Simfile agents moved only by their own go acts, not the resident planner.

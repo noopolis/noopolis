@@ -1,13 +1,24 @@
 // A place's attached bundles with their params filled in: the one resolved setup the run, the wake and the editor's
 // preview read. Text naming "{param}" takes the param's value; an action naming "{menu.item}" repeats per menu row.
-import { ITEM_KINDS, NETWORK_RECIPES, type AttachedBundle, type Bundle, type ItemKind, type MenuRow, type NetworkRecipe, type ParamField, type ParamValue, type Space } from "./bundle-schema.ts";
+import {
+  ITEM_KINDS, NETWORK_RECIPES, type AttachedBundle, type Bundle, type ItemKind, type MenuRow, type MoneySource, type MoneyTarget, type NetworkRecipe,
+  type ParamField, type ParamValue, type Space,
+} from "./bundle-schema.ts";
 import { bundleById } from "./starter-bundles.ts";
 
 export interface SpotSetup { name: string; outside: boolean }
 export interface SignSetup { text: string; at?: string; big: boolean }
 export interface ItemSpec { label: string; kind: ItemKind; use?: string }
 export interface NeedSpec { label: string; count: number }
-export interface ActionSetup { name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec }
+/** Money an action moves; `sum` "amount" is the sum the agent names. */
+export interface MoveSetup { from: MoneySource; to: MoneyTarget; sum: number | "amount"; max?: number }
+export interface ActionSetup {
+  name: string; who: "staff" | "anyone"; takes: number; needs: NeedSpec[]; gives?: ItemSpec;
+  /** Items shown, not used up ("debit card"). */
+  shows?: NeedSpec[];
+  moves?: MoveSetup;
+  tells?: "balance";
+}
 export interface ThingSetup { id: string; label: string; at?: string; actions: ActionSetup[] }
 
 export interface PlaceSetup {
@@ -53,11 +64,14 @@ const valueText = (value: ParamValue | undefined): string =>
   value === undefined ? "" : typeof value === "string" ? value : typeof value === "number" ? String(value) : isRows(value) ? rowText(value) : value.join(", ");
 
 const FIELD = /\{([a-z]+)(?:\.([a-z]+))?\}/gi;
+/** What an agent fills in when it acts ("withdraw {amount}", "transfer {amount} to {person}"): never a param. */
+export const ACTION_ARGS = ["amount", "person"] as const;
 
-/** `text` with each "{param}" (or "{param.column}" of `row`) filled in. */
+/** `text` with each "{param}" (or "{param.column}" of `row`) filled in; "{amount}" and "{person}" stay for the agent. */
 export function fill(text: string, params: Params, row?: MenuRow): string {
-  return text.replace(FIELD, (_whole, name: string, column?: string) => {
+  return text.replace(FIELD, (whole, name: string, column?: string) => {
     if (column) return row ? String(row[column as keyof MenuRow] ?? "") : "";
+    if ((ACTION_ARGS as readonly string[]).includes(name) && !(name in params)) return whole;
     return valueText(params[name]);
   }).trim();
 }
@@ -91,22 +105,41 @@ export function readNeeds(text: string): NeedSpec[] {
 
 const isItemKind = (value: unknown): value is ItemKind => typeof value === "string" && (ITEM_KINDS as readonly string[]).includes(value);
 
+const sumOf = (value: number | string, params: Params, row?: MenuRow): number | "amount" | undefined => {
+  if (typeof value === "number") return value;
+  const text = fill(value, params, row);
+  if (text === "{amount}") return "amount";
+  const n = Number(text);
+  return text && Number.isFinite(n) ? n : undefined;
+};
+
+function moveOf(move: NonNullable<Bundle["things"]>[string]["actions"][string]["moves"], params: Params, row?: MenuRow): MoveSetup | undefined {
+  if (!move) return undefined;
+  const sum = sumOf(move.sum, params, row);
+  const max = move.max === undefined ? undefined : sumOf(move.max, params, row);
+  return sum === undefined ? undefined : { from: move.from, to: move.to, sum, ...(typeof max === "number" && { max }) };
+}
+
 function actionsOf(bundle: Bundle, key: string, params: Params): ActionSetup[] {
   const thing = bundle.things?.[key];
   if (!thing) return [];
   return Object.entries(thing.actions).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
-    const over = rowsParam([name, action.needs, gives?.label, gives?.use]);
+    const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined]);
     const rowsValue = over ? params[over] : undefined;
     const rows: (MenuRow | undefined)[] = over ? (isRows(rowsValue) ? rowsValue : []) : [undefined];
     return rows.map((row): ActionSetup => {
       const use = gives?.use ? fill(gives.use, params, row) : "";
       const label = gives ? fill(gives.label, params, row) : "";
       const kind = isItemKind(gives?.kind) ? gives.kind : use ? "goods" : "token";
+      const moves = moveOf(action.moves, params, row);
       return {
         name: fill(name, params, row), who: action.who ?? "anyone", takes: Number(action.takes?.slice(0, -1) ?? 0),
         needs: action.needs ? readNeeds(fill(action.needs, params, row)) : [],
         ...(label && { gives: { label, kind, ...(use && { use }) } }),
+        ...(action.shows && { shows: readNeeds(fill(action.shows, params, row)) }),
+        ...(moves && { moves }),
+        ...(action.tells && { tells: action.tells }),
       };
     });
   });
@@ -122,6 +155,8 @@ const networksOf = (bundle: Bundle, params: Params): NetworkRecipe[] => {
 export interface SetupOptions {
   /** Staff when a counter names none: the people who work at the place. */
   members?: readonly string[];
+  /** The simulation packages installed; a bundle a package provides is skipped without it. Unset: every bundle runs. */
+  packages?: readonly string[];
 }
 
 /** One place's setup from its attached bundles, in order. Unknown bundle ids are skipped (checks report them). */
@@ -131,7 +166,7 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
   let staffed = false;
   for (const entry of attached) {
     const bundle = bundleById(entry.bundle);
-    if (!bundle) continue;
+    if (!bundle || (bundle.package && options.packages && !options.packages.includes(bundle.package))) continue;
     const params = bundleParams(bundle, entry);
     setup.bundles.push(bundle.id);
     if (bundle.space) {

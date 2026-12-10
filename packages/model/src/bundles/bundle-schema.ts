@@ -45,13 +45,30 @@ export const signSchema = z.union([z.string(), z.object({ text: label, at: z.str
 /** What an action gives: a goods label, or a full item. */
 export const givesSchema = z.union([z.string(), z.object({ label, kind: z.enum(ITEM_KINDS).optional(), use: z.string().optional() })]);
 
-/** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"); `takes`
- * is world time ("1m") before what it gives is ready. A name, needs or gives naming "{menu.item}" repeats per row. */
+/** Where money an action moves comes from: held cash, the actor's account (shown with `shows`), its debit card (the
+ * account) or its credit card (the credit line). */
+export const MONEY_SOURCES = ["cash", "account", "debit", "credit"] as const;
+/** Where it goes: held cash, the actor's account, its credit card's debt, the person the action names, or this place's till. */
+export const MONEY_TARGETS = ["cash", "account", "credit", "person", "place"] as const;
+export type MoneySource = (typeof MONEY_SOURCES)[number];
+export type MoneyTarget = (typeof MONEY_TARGETS)[number];
+
+/** Money an action moves (docs/banking.md): `sum` is a number, a "{param}", "{menu.price}" or "{amount}", the sum the
+ * agent names; `max` caps it. */
+export const moneyMoveSchema = z.object({ from: z.enum(MONEY_SOURCES), to: z.enum(MONEY_TARGETS), sum: z.union([z.number(), z.string()]), max: z.union([z.number(), z.string()]).optional() });
+
+/** One action on a thing. `who` is enforced (staff only); `needs` items are used up ("cash {menu.price}"), `shows`
+ * items are only shown ("debit card"); `takes` is world time ("1m") before what it gives is ready. A name, needs or gives
+ * naming "{menu.item}" repeats per row. A name naming "{amount}" or "{person}" takes them from the agent ("withdraw 20").
+ * `moves` moves money; `tells` reads the actor's account back. */
 export const actionSchema = z.object({
   who: z.enum(["staff", "anyone"]).optional(),
   takes: z.string().regex(/^\d+m$/).optional(),
   needs: z.string().optional(),
+  shows: z.string().optional(),
   gives: givesSchema.optional(),
+  moves: moneyMoveSchema.optional(),
+  tells: z.literal("balance").optional(),
 });
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });
@@ -80,6 +97,8 @@ export const bundleSchema = z.object({
   capacity: numberish.optional(),
   /** Set when the world adds it by itself (every city vehicle carries the vehicle bundle): the editor does not offer it. */
   auto: z.string().optional(),
+  /** The simulation package that provides it ("banking"): offered and run only while that package is installed. */
+  package: z.string().optional(),
 });
 export type Bundle = z.infer<typeof bundleSchema>;
 
