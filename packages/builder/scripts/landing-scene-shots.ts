@@ -77,8 +77,8 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
     keyframes: [
-      { t: 0, anchor: [152.9, 0.88, -102], yaw: 0.22, tilt: 0.055, zoom: 66 },
-      { t: 1, anchor: [152.9, 0.88, -102], yaw: 0.22, tilt: 0.055, zoom: 66 },
+      { t: 0, anchor: [154.5, 1.0, -102.4], yaw: 0.28, tilt: 0.05, zoom: 66 },
+      { t: 1, anchor: [154.5, 1.0, -102.4], yaw: 0.28, tilt: 0.05, zoom: 66 },
     ],
     expectLightChange: false,
     minWorldTravel: 0,
