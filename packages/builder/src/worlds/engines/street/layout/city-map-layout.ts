@@ -17,6 +17,7 @@ import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
+import { landmarkFootprint } from "./city-landmark-types.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
 import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
@@ -169,10 +170,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       const own = landmark.plan(map, site.building, plan.floors);
       const lift = map.hasTerrain ? site.building.base : 0;
       const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
-        scale: RESIDENT_SCALE, floors: own.floors, spare: own.spare, storeys: own.storeys, rows: 2,
-        ...(own.fill !== undefined && { fill: own.fill }), axis: own.axis, hall: own.hall,
-        fixtures: own.fixtures, ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
-        ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }) }, floorsOnTheWay);
+        scale: RESIDENT_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }
     const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1

@@ -1,6 +1,6 @@
 // What a bespoke landmark builder is (city-map-landmarks.ts finds them, city-landmark-builders.ts lists them).
 import type {
-  CitySolids, InteriorFinish, FloorFixtures, PlaceFrame, VerticalLink,
+  CitySolids, FootprintInput, InteriorFinish, FloorFixtures, PlaceFrame, VerticalLink,
 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -33,6 +33,9 @@ export interface LandmarkPlan {
   ceilings?: readonly number[];
   lifts?: readonly VerticalLink[];
   guestFloor?: number;
+  // Halls open through several storeys (a chamber under its galleries) and each floor's own name.
+  wells?: FootprintInput<StreetRoom>["wells"];
+  levelNames?: readonly string[];
   axis: Point2;
   hall: { width: number; through: Point2 };
   finish: InteriorFinish;
@@ -65,3 +68,13 @@ export interface MapLandmark {
   trackDeck?(map: CityMap, b: MapBuilding, x: number, z: number): boolean;
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[]): LandmarkPlan;
 }
+
+/** What a landmark's plan sets of its footprint's planning, beside the outline, door, height and scale. */
+export const landmarkFootprint = (own: LandmarkPlan): Pick<FootprintInput<StreetRoom>, "floors" | "spare" | "storeys" | "fill" | "axis"
+  | "hall" | "fixtures" | "levels" | "ceilings" | "lifts" | "guestFloor" | "wells" | "levelNames"> => ({
+  floors: own.floors, spare: own.spare, storeys: own.storeys, ...(own.fill !== undefined && { fill: own.fill }),
+  axis: own.axis, hall: own.hall, fixtures: own.fixtures,
+  ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
+  ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),
+  ...(own.wells && { wells: own.wells }), ...(own.levelNames && { levelNames: own.levelNames }),
+});
