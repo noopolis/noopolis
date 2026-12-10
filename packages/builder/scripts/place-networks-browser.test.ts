@@ -38,16 +38,18 @@ test("a housemate reads what another posted on the home network", { skip: !drive
   const { page, close } = await open(society, "world");
   t.onTestFinished(close);
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
-  // The clock stays where it starts, everyone at home, so the run shows the network and not the commute.
-  const pause = page.getByRole("button", { name: "Pause live simulation" });
-  if (await pause.count()) await pause.first().click();
+  const play = page.getByRole("button", { name: "Play live simulation" });
+  if (await play.count()) await play.first().click();
   await page.getByRole("button", { name: "Open mind run" }).click();
   await page.locator("form[aria-label='Mind run']").waitFor();
-  await page.getByRole("radio", { name: "Model" }).click();
+  await page.getByRole("radio", { name: "Profiles" }).click();
+  // The clock waits while the housemates think, so they are still home when they wake.
+  await page.locator("input[name=wait]").check();
   await page.getByRole("button", { name: "Start mind run" }).click();
   const lines = page.locator("[data-mind-lines]");
   await lines.filter({ hasText: "posts on Household 4 home network" }).waitFor({ timeout: 90000 });
   await lines.filter({ hasText: "We are out of milk. Can someone pick some up?" }).filter({ hasText: "reads Household 4 home network" }).waitFor({ timeout: 90000 });
+  await lines.filter({ hasText: "reads Household 4 home network" }).first().scrollIntoViewIfNeeded();
   await page.locator("section[aria-label='Mind run']").screenshot({ path: shot("run-post-and-read.png") });
   assert.match(await lines.innerText(), /posts on Household 4 home network/);
 });
