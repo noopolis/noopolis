@@ -45,7 +45,7 @@ test("an empty society gets its first household and people from the add steps", 
   assert.deepEqual(afterGroup?.people.map((p) => [p.teamIds, p.name.endsWith(family)]), [[[home?.id], true], [[home?.id], true]]);
 
   // A new agent opens its short step first, prefilled for the household it joins.
-  await page.getByRole("button", { name: "Add to sim" }).first().click();
+  await page.getByRole("button", { name: "Add", exact: true }).first().click();
   await page.locator('.component-palette .palette-entry[data-action="new-person"]').click();
   assert.ok(await form.getByRole("textbox", { name: "Name", exact: true }).inputValue());
   const agent = await createAgent(page, { role: "Student" });

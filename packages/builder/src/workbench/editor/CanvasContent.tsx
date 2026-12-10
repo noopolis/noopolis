@@ -80,7 +80,7 @@ function GroupFrame({ society: s, view, scene, frame: b }: FrameProps): React.JS
 export function MapContent({ society: s, view, scene }: { society: Society; view: CanvasMarkupView; scene: CanvasScene }): React.JSX.Element {
   const roots = scene.frames.filter((frame) => !frame.parent || !scene.byId.has(frame.parent.id));
   return <>
-    <div className={"viewport " + (view.tool === "pan" ? "pan-mode" : "")} tabIndex={0} aria-label="Project node editor"><div className="world">
+    <div className={"viewport " + (view.tool === "pan" ? "pan-mode" : "")} tabIndex={0} aria-label="Project canvas"><div className="world">
       {roots.map((frame) => <GroupFrame key={frame.id} society={s} view={view} scene={scene} frame={frame} />)}
       <svg className="wires" aria-hidden="true" width="1" height="1" />
       <div className="wire-labels">{scene.edges.flatMap(({ rel }) => rel ? [rel] : []).map((rel) =>
@@ -88,6 +88,6 @@ export function MapContent({ society: s, view, scene }: { society: Society; view
           title={entity(s, rel.from)?.name + " → " + rel.type + " → " + entity(s, rel.to)?.name}>{rel.type}<span>›</span></button>)}</div>
     </div></div>
     {!scene.frames.length && <div className="empty-canvas"><i><CanvasIcon name="nodes" /></i><h2>Empty canvas</h2>
-      <Action action="shelf" label="Add your first node" icon="plus" className="button outline" canvas /></div>}
+      <Action action="shelf" label="Add your first agent or group" icon="plus" className="button outline" canvas /></div>}
   </>;
 }

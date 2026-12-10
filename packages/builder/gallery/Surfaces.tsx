@@ -50,7 +50,7 @@ export function Surfaces(): React.JSX.Element {
         </Item>
         <Item label="Panel · RailTabs">
           <Panel className="gallery-rail" aria-label="Sample rail panel">
-            <PanelHeader title="Add to sim" subtitle="Click, or drag into place" icon="plus" />
+            <PanelHeader title="Add" subtitle="Click, or drag into place" icon="plus" />
             <div className="gallery-rail-body">
               <RailTabs label="Sample kinds" tabs={railTabs} current={rail} onPick={setRail} />
               <div className="gallery-rail-list">The list for {rail} scrolls here.</div>

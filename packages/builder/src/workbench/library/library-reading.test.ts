@@ -80,7 +80,7 @@ test("each skin card opens its own interactive World renderer offline without a 
     await world.waitFor();
     const space = world.locator(".orbit-space");
     assert.ok(((await space.boundingBox())?.height ?? 0) > 260, skin.name);
-    assert.equal(await dialog.getByRole("button", { name: "Add to sim" }).count(), 0);
+    assert.equal(await dialog.getByRole("button", { name: "Add", exact: true }).count(), 0);
     const badge = dialog.locator("[data-zoom]");
     const zoom = await badge.innerText();
     await dialog.getByRole("button", { name: "Zoom in" }).click();

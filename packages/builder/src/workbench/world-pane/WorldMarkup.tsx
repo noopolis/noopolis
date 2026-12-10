@@ -167,7 +167,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   return <>
     {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}>
-      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add to sim" icon="plus" className="button coral-action" canvas />
+      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add" icon="plus" className="button coral-action" canvas />
         <NextAddition society={s} /></div>}
       <OrbitView
         card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}
