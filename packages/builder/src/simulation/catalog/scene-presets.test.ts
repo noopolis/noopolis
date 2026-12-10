@@ -20,7 +20,21 @@ test("every scene preset starts with clothing and banking, and dresses and equip
       assert.ok(person.clothes?.preset || Object.keys(person.clothes?.worn ?? {}).length, entry.slug + " dresses " + person.id);
       assert.ok(person.items?.length, entry.slug + " gives " + person.id + " items");
     }
+    project.population = undefined;
+    const session = Object.entries(compileProject(project, liveSessionFiles)).find(([name]) => name.endsWith("live-session.json"))?.[1];
+    assert.deepEqual((JSON.parse(String(session)) as { warnings: string[] }).warnings, [], entry.slug + " compiles every trip");
   }
+});
+
+test("Office day puts eight coworkers at their desks in the NDSM-loods hall, with a kitchen and its coffee machine", () => {
+  const project = validateSociety(registryDocument("society/scene-office-day"));
+  project.population = undefined;
+  const office = cityMapScene(project, false, false).buildings.get("slipway-office");
+  assert.equal(office?.plan.floors[0]?.[0]?.name, "Shipyard Nave", "the office takes the NDSM-loods hall");
+  assert.equal(project.people.filter((person) => person.teamIds.includes("slipway-office")).length, 8);
+  const bundles = project.teams.find((team) => team.id === "slipway-office")?.bundles ?? [];
+  assert.deepEqual(bundles.map((b) => b.bundle), ["room-with-rules", "machine", "network-access"]);
+  assert.deepEqual(bundles[0]?.params?.["spots"], ["desks", "kitchen"]);
 });
 
 test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and Max, and Gus rides the lift up by 07:30", () => {

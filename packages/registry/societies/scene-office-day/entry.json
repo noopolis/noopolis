@@ -1,0 +1,24 @@
+{
+  "kind": "society",
+  "slug": "scene-office-day",
+  "name": "Office day, NDSM Amsterdam",
+  "description": "A scene: eight coworkers in an open-plan office inside the NDSM-loods shipyard hall on the day of an incident review, with a kitchen, a coffee machine and the free ferry across the IJ.",
+  "version": "0.1.0",
+  "order": 9,
+  "tags": [
+    "scene",
+    "office",
+    "amsterdam"
+  ],
+  "skin": "skin/amsterdam",
+  "layout": "layout/amsterdam-ndsm",
+  "behavior": "behavior/amsterdam-cycle",
+  "population": "population/amsterdam-ndsm",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
+  "world": {
+    "file": "project.json"
+  }
+}
