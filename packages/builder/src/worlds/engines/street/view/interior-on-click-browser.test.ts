@@ -63,8 +63,9 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     await page.locator('.city-pane[data-cutaway="quill-household"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
     await closeControl.click();
-    await painted(page);
-    assert.equal(await pane.getAttribute("data-cutaway"), "");
+    // Closing flies out to frame the neighbourhood, the interior fading as it goes.
+    await page.locator('.city-pane[data-cutaway=""]').waitFor();
+    await page.locator(".orbit-pane:not([data-camera-transition])").waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
 
     // Reframe Lakeside, press Enter on the building button to open, then click outside to close.
