@@ -65,6 +65,14 @@
 .mind-message-head small { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-message-head time { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-message p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.mind-decision .mind-message-head b { white-space: normal; }
+.mind-saw { margin-top: 4px; }
+.mind-saw summary { width: max-content; font-size: var(--text-sm); color: var(--text-faint); cursor: pointer; }
+.mind-saw summary:hover, .mind-saw[open] summary { color: var(--text-muted); }
+.mind-saw pre {
+  margin: 4px 0 0; padding: var(--space-2); max-height: 220px; overflow: auto; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--text-muted); font: var(--text-sm) / var(--leading-normal) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 .mind-add {
   display: flex; align-items: center; gap: var(--space-1); padding: 3px; border: var(--border-width) solid var(--line-subtle);

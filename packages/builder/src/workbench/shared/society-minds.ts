@@ -37,9 +37,11 @@ export interface MindEvent {
 }
 
 export interface MindHistory {
-  // dir: said or heard; to: who it was said to; time: when, on the clock.
-  messages: { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string }[];
+  // dir: said or heard; to: who it was said to; time: when, on the clock; why: what the speaker saw when it chose to.
+  messages: { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string; why?: string }[];
   contacts: string[];
+  // Its AI turns, newest first: what it saw, what it chose and what it said on the way.
+  decisions?: { beat: number; time: string; saw: string; chose: string; said: string[] }[];
 }
 
 // secret: held as sensitive or secret in its Mneme ledger.

@@ -1,4 +1,5 @@
-// What a mind did in this browser's runs, read from its run: who it talked to and what was said (the Talk tab),
+// What a mind did in this browser's runs, read from its run: who it talked to, what was said and each decision with
+// what the person saw (the Talk tab),
 // and the memories it learned (read by the Memory tab). Loaded on demand.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
@@ -40,6 +41,11 @@ function Who({ society, id }: { society: Society; id: string }): React.JSX.Eleme
 
 type Line = MindHistory["messages"][number];
 
+// What the person saw when its model chose this: the wake it answered, folded until asked for.
+function Saw({ who, text }: { who: string; text: string }): React.JSX.Element {
+  return <details className="mind-saw"><summary>What {who} saw</summary><pre>{text}</pre></details>;
+}
+
 // "said to Jan", "heard it", or the chat room it was written in.
 const where = (room: string): string => (room.startsWith("said:") || room.startsWith("heard:") ? "" : " in " + room);
 // A chat message carries its full date; a line said aloud only the clock time.
@@ -47,6 +53,7 @@ const clock = (time: string): string => /T(\d{2}:\d{2})/u.exec(time)?.[1] ?? tim
 
 export function TalkTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const { history, error } = useMindHistory(society, person);
+  const decisions = history.decisions ?? [];
   const name = (id: string): string => society.people.find((p) => p.id === id)?.name ?? id;
   const heading = (line: Line): string => line.dir === "said"
     ? (line.to?.length ? "said to " + line.to.map(name).join(", ") : "said, no one heard") + where(line.room)
@@ -76,12 +83,29 @@ export function TalkTab({ society, person }: { society: Society; person: Person 
                     {message.time && <time>{clock(message.time)}</time>}
                   </div>
                   <p>{message.text}</p>
+                  {message.why && <Saw who={name(message.from)} text={message.why} />}
                 </div>
               </li>
             ))
             : <li><Empty icon="relation">No messages yet. What {person.name} says and hears during a run shows here.</Empty></li>}
         </ol>
       </Section>
+      {person.mind?.body === "llm" && <Section title={decisions.length ? "Decisions · " + decisions.length : "Decisions"}>
+        <ol className="mind-messages" data-mind-decisions aria-label="Decisions">
+          {decisions.length
+            ? decisions.map((turn) => (
+              <li key={turn.beat} className="mind-message mind-decision">
+                <Who society={society} id={person.id} />
+                <div>
+                  <div className="mind-message-head"><b className="t-clip" title={turn.chose}>{turn.chose}</b>{turn.time && <time>{clock(turn.time)}</time>}</div>
+                  {turn.said.map((line, index) => <p key={index}>Said: {line}</p>)}
+                  <Saw who={person.name} text={turn.saw} />
+                </div>
+              </li>
+            ))
+            : <li><Empty icon="agent">No decisions yet. Each time {person.name}'s model chooses what to do during a run, it shows here with what they saw.</Empty></li>}
+        </ol>
+      </Section>}
       {error && <p className="ds-error" role="alert">{error}</p>}
     </PanelBody>
   );

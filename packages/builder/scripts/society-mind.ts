@@ -16,6 +16,7 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
@@ -56,10 +57,10 @@ export interface SocietyOptions {
  * One line an agent said or heard: dir says which, to names who it was said to (or who heard it), time is the clock
  * time, room the chat room or "said:"/"heard:" and the place where it was spoken aloud.
  */
-export interface HistoryMessage { from: string; text: string; room: string; dir?: "said" | "heard"; to?: string[]; time?: string }
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
-export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
+export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; decisions: Decision[] }
+export type { Decision, HistoryMessage };
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
@@ -224,8 +225,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       me.notes = [];
       decided.delete(spec.id);
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
-      const choice = decided.get(spec.id);
-      if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
+      const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
+      // What it chose, beside the wake it answered, so its profile shows each decision with what it saw.
+      world.log("decided", { agent: spec.id, beat: at, text: choice.text });
+      if (!stopped) acted(spec, choice, at);
     } finally {
       holdings.note();
       shareWorn();
@@ -336,25 +339,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         }
         if (page.messages.length) for (const member of room.members) if (member !== agentId) contacts.add(member);
       }
-      // Talk aloud, from the world record, so both the speaker and everyone who heard it keep the line after it is read.
-      const said = new Map<string, { entry: (typeof world.record)[number]; heardBy: string[] }>();
-      for (const entry of world.record) {
-        if (entry.kind === "say" && typeof entry["line"] === "string") said.set(entry["line"], { entry, heardBy: [] });
-        if (entry.kind === "heard" && typeof entry["line"] === "string" && entry.agent) said.get(entry["line"])?.heardBy.push(entry.agent);
-      }
-      for (const entry of world.record) {
-        const line = typeof entry["line"] === "string" ? said.get(entry["line"]) : undefined;
-        if (!line) continue;
-        const text = String(entry["text"] ?? "");
-        if (entry.kind === "say" && entry.agent === agentId) {
-          messages.push({ from: agentId, text, room: "said:" + String(entry["place"] ?? ""), dir: "said", to: line.heardBy, time: entry.time });
-          for (const who of line.heardBy) contacts.add(who);
-        } else if (entry.kind === "heard" && entry.agent === agentId && line.entry.agent) {
-          messages.push({ from: line.entry.agent, text: entry["band"] === "gist" ? "(" + text + ")" : text, room: "heard:" + String(line.entry["place"] ?? ""), dir: "heard", time: entry.time });
-          contacts.add(line.entry.agent);
-        }
-      }
-      return { messages, contacts: [...contacts] };
+      // Talk aloud and its AI turns, from the world record, so the speaker and everyone who heard it keep the line.
+      const aloud = talkFromRecord(world.record, agentId);
+      for (const who of aloud.contacts) contacts.add(who);
+      return { messages: [...messages, ...aloud.messages], contacts: [...contacts], decisions: aloud.decisions };
     },
   };
 }
