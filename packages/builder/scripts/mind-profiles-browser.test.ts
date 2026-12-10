@@ -113,15 +113,14 @@ test("profiles set each agent's body and voice, and show its messages and memori
   // The narrator line shows in the bubble over the agent with the voice.
   await profile(page, narrated.id, narrated.name);
   await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Follow " + narrated.name }).click();
-  const bubble = page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + narrated.id + "']:not([hidden])");
-  await bubble.waitFor({ timeout: 60000 });
-  assert.match(await bubble.innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,.]+\.$/);
-  const clipped = await bubble.evaluate((el) => !el.firstElementChild || el.firstElementChild.scrollWidth > el.firstElementChild.clientWidth
-    || el.firstElementChild.scrollHeight > el.firstElementChild.clientHeight);
+  const bubble = page.locator(".city-speech-bubble:not(.is-sign)[data-speech-agent='" + narrated.id + "'] .city-speech-text");
+  await bubble.first().waitFor({ timeout: 60000 });
+  assert.match(await bubble.first().innerText(), /^At \d\d:\d\d Tomas (stays at|walks from|keeps walking to) [A-Z][^,.]+\.$/);
+  const clipped = await bubble.first().evaluate((el) => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight);
   assert.equal(clipped, false);
-  assert.equal(await page.locator(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + plain.id + "']:not([hidden])").count(), 0);
+  assert.equal(await page.locator(".city-speech-bubble[data-speech-agent='" + plain.id + "']").count(), 0);
   await page.waitForFunction((id) => {
-    const line = document.querySelector(".city-sentiment-bubble.is-voice[data-sentiment-agent='" + id + "']:not([hidden])")?.getBoundingClientRect();
+    const line = document.querySelector(".city-speech-bubble[data-speech-agent='" + id + "']")?.getBoundingClientRect();
     const hud = document.querySelector(".world-hud")?.getBoundingClientRect();
     return !!line && (!hud || line.left >= hud.right || line.top >= hud.bottom);
   }, narrated.id, { timeout: 30000 });
