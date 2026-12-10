@@ -38,7 +38,7 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   }
   if (person && ui.tab !== "tools") return <ProfileTab society={s} person={person} />;
   if (ui.tab === "simulation" && (n === s || n.id === s.rootGroupId)) return <TabFrame><SimulationPanel s={s} /><BodyLooksCard s={s} /></TabFrame>;
-  if (ui.tab === "tools") return <TabFrame><ToolsPanel s={s} n={n} /></TabFrame>;
+  if (ui.tab === "tools") return <TabFrame><ToolsPanel s={s} n={n} data={data} /></TabFrame>;
   return <TabFrame><Overview s={s} n={n} folder={ui.folder} showInterior={ui.view !== "map"} /></TabFrame>;
 }
 

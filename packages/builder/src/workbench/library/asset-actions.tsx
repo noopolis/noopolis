@@ -1,9 +1,9 @@
-// Library asset actions: create or edit a voice or memory preset and add one to an agent, and install a network
-// recipe on a place.
+// Library asset actions: create or edit a voice or memory preset and add one to an agent, add a bundle or a place
+// template to a place, and save a place's bundles as a template.
 import * as React from "react";
-import { assetKinds, entity, isAssetKind, isNetworkRecipe, isProfileAsset, networkRecipes, recipesFor, setPlaceNetwork, uid, type GraphNode, type Society } from "@noopolis/model";
-import { catalog, saveAsset, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { SelectField, type Choices } from "../../ui/components.ts";
+import { assetKinds, bundleById, defaultBundles, entity, isAssetKind, isProfileAsset, mindPlaceTeams, uid, type GraphNode, type Society } from "@noopolis/model";
+import { catalog, placeTemplates, saveAsset, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { Field, SelectField, type Choices } from "../../ui/components.ts";
 import { modal, type ViewState } from "../shared/index.ts";
 import { AssetFields } from "./AssetFields.tsx";
 
@@ -37,27 +37,49 @@ function editAsset(data: LibraryWorkspace, entry: CatalogItem | undefined, kind:
   );
 }
 
-// Installs a network recipe on a place the user picks, then shows that place's Tools tab.
-function installNetwork(recipe: string, { s, ui, persist, toast }: LibraryContext): void {
+// Adds a bundle (or applies a saved place template) to a place the user picks, then shows that place's Tools tab.
+function addBundle(ref: string, { s, data, ui, persist, toast }: LibraryContext): void {
   if (!s) throw Error("Open a project first.");
-  if (!isNetworkRecipe(recipe)) throw TypeError("No network " + recipe + ".");
-  const places = s.teams.filter((t) => recipesFor(s, t).includes(recipe));
+  const template = ref.startsWith("template:") ? placeTemplates(data).find((entry) => "template:" + entry.id === ref) : undefined;
+  const bundle = template ? undefined : bundleById(ref);
+  if (!template && !bundle) throw TypeError("No bundle " + ref + ".");
+  const places = mindPlaceTeams(s);
   if (!places.length) throw Error("Add a home or an organization first.");
-  const { name, does, reach } = networkRecipes[recipe];
+  const name = template?.name ?? bundle?.name ?? ref;
   modal(
-    "Install " + name.toLowerCase(),
+    "Add " + name.toLowerCase(),
     <>
-      <p>{does} {reach}</p>
+      <p>{template ? "Replaces the place's bundles with this template's." : bundle?.description}</p>
       <SelectField title="Place" name="place" choices={choices(places)} value={places.some((p) => p.id === ui.selected) ? ui.selected : places[0]?.id} />
     </>,
-    "Install",
+    "Add",
     (f) => {
       const place = places.find((p) => p.id === f.get("place"));
       if (!place) throw Error("Choose a place.");
-      setPlaceNetwork(s, place, recipe, true);
+      const current = place.bundles?.length ? place.bundles : defaultBundles(false);
+      place.bundles = template ? template.bundles.map((entry) => ({ ...entry })) : current.some((entry) => entry.bundle === ref) ? current : [...current, { bundle: ref }];
       Object.assign(ui, { selected: place.id, tab: "tools", inspectorOpen: true, shelf: false });
       persist();
-      toast(name + " installed at " + place.name + ".");
+      toast(name + " added to " + place.name + ".");
+    },
+  );
+}
+
+// Saves a place's bundles to My library as a template under a name the user gives.
+function saveTemplate(teamId: string, { s, data, persist, toast }: LibraryContext): void {
+  const place = s?.teams.find((team) => team.id === teamId);
+  if (!place) throw Error("Choose a place first.");
+  const bundles = place.bundles?.length ? place.bundles : defaultBundles(false);
+  modal(
+    "Save as template",
+    <Field title="Name" name="name" value={place.name} />,
+    "Save to My library",
+    (f) => {
+      const name = String(f.get("name") || "").trim();
+      if (!name) throw Error("Enter a name.");
+      data.placeTemplates = [...data.placeTemplates ?? [], { id: uid("template"), name, bundles: bundles.map((entry) => ({ ...entry })) }];
+      persist(false);
+      toast(name + " saved to My library.");
     },
   );
 }
@@ -84,7 +106,8 @@ export function catalogAction(
     persist();
     toast(asset.name + " added to " + target.name + ".");
   };
-  if (name === "install-network") return installNetwork(id ?? "", context);
+  if (name === "add-bundle") return addBundle(id ?? "", context);
+  if (name === "save-place-template") return saveTemplate(id ?? "", context);
   if (name === "configure-asset" || name === "create-asset") {
     editAsset(data, builtin ? { ...builtin, id: uid("asset") } : a, a?.kind || id || "", () => {
       persist(false);

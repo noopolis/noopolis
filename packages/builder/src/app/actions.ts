@@ -68,7 +68,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       });
     }
     if (["apply-blueprint", "apply-skin", "set-layout", "add-place"].includes(name)) return edit(name, id, options.target);
-    if (["assign-asset", "install-network", "detach-asset", "create-asset", "configure-asset"].includes(name))
+    if (["assign-asset", "add-bundle", "save-place-template", "detach-asset", "create-asset", "configure-asset"].includes(name))
       return catalogAction(
         name,
         id,

@@ -1,7 +1,7 @@
 // The details of a Library entry built on Base UI Modal: readable headings with filename tags,
 // copyable code/prompt blocks, primary footer actions, and safe scroll padding with zero clipping.
 import * as React from "react";
-import { isAssetKind, networkRecipes, yamlText, type LibraryAsset, type NetworkRecipe, type LibraryDefinition, type Person, type Team } from "@noopolis/model";
+import { bundleById, isAssetKind, yamlText, type LibraryAsset, type LibraryDefinition, type Person, type Team } from "@noopolis/model";
 import { libraryDesign, libraryKind, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { CopyButton, Icon, Modal } from "../../ui/components.ts";
 import { count } from "../../ui/index.ts";
@@ -101,12 +101,11 @@ function AssetDetails({ asset }: { asset: LibraryAsset }): React.JSX.Element {
   />;
 }
 
-function NetworkDetails({ recipe }: { recipe: NetworkRecipe }): React.JSX.Element {
-  const { does, reach } = networkRecipes[recipe];
+function BundleDetails({ id }: { id: string }): React.JSX.Element {
+  const fields = Object.values(bundleById(id)?.params ?? {}).map((field) => field.label);
   return <section className="detail-stack">
-    <h3>What it does</h3><p>{does}</p>
-    <h3>Who reaches it</h3><p>{reach}</p>
-    <p>Agents who reach it get two tools, post and read. They lose them when they leave.</p>
+    {fields.length > 0 && <><h3>What you set</h3><p>{fields.join(", ")}.</p></>}
+    <p>Every agent keeps the same eight verbs: read, say, go, leave, wait, use, hand and take. A bundle only changes what they reach at the place.</p>
   </section>;
 }
 
@@ -183,9 +182,9 @@ export function LibraryEntryDialog({
           <Icon name="settings" />{personal ? "Edit item" : "Customize in My library"}
         </button>
       )}
-      {item.recipe && hasProject && (
-        <button type="button" className="button ink" onClick={() => { onClose(); onAction("install-network", item.recipe); }}>
-          <Icon name="plus" />Install on a place
+      {item.bundle && hasProject && (
+        <button type="button" className="button ink" onClick={() => { onClose(); onAction("add-bundle", item.bundle); }}>
+          <Icon name="plus" />Add to a place
         </button>
       )}
       {profile && (
@@ -223,7 +222,7 @@ export function LibraryEntryDialog({
         <>
           {item.description && <p className="detail-summary">{item.description}</p>}
           {isAssetKind(asset.kind) && <AssetDetails asset={{ ...asset, kind: asset.kind }} />}
-          {item.recipe && <NetworkDetails recipe={item.recipe} />}
+          {item.bundle && <BundleDetails id={item.bundle} />}
           {tab === "simulation" && <SimulationDetails item={item} />}
         </>
       )}
