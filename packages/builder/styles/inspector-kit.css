@@ -46,6 +46,9 @@ select.insp-inline { padding-right: var(--space-8); cursor: pointer; }
 .insp-switches > * + * { border-top: var(--border-width) solid var(--line-subtle); }
 .insp-card .ui-switch-row { border: 0; border-radius: 0; background: transparent; padding: 10px var(--space-3); }
 .insp-card .ui-switch-row:hover:not(.is-disabled) { background: var(--surface-hover); }
+.inspector .network-reach { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; font-size: var(--text-sm); line-height: var(--leading-normal); }
+.inspector .network-reach strong { display: block; font-size: var(--text-sm); font-weight: 600; }
+.inspector .network-reach small { display: block; font-size: var(--text-xs); color: var(--text-faint); }
 .inspector .insp-note { margin: 0; font-size: var(--text-xs); color: var(--text-faint); line-height: var(--leading-normal); }
 .inspector .insp-error { margin: 0; padding: var(--space-2) var(--space-3); font-size: var(--text-sm); color: var(--negative); }
 .inspector .insp-empty {
