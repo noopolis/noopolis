@@ -140,7 +140,7 @@ export function usePageVisible(): boolean {
 
 // The session's default speed until the viewer picks one.
 export function usePlaybackSpeed(project: Society, input: PreparedInput["input"] | undefined): [number, (next: number) => void] {
-  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed());
+  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed(project));
   const speedOverridden = React.useRef(false);
   const setSpeed = (next: number): void => {
     speedOverridden.current = true;
@@ -148,7 +148,7 @@ export function usePlaybackSpeed(project: Society, input: PreparedInput["input"]
   };
   React.useEffect(() => {
     if (!speedOverridden.current && input) {
-      setSpeedState(defaultPlaybackSpeed(input));
+      setSpeedState(defaultPlaybackSpeed(project, input));
     }
   }, [project, input]);
   return [speed, setSpeed];
