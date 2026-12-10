@@ -1,5 +1,7 @@
 // The fake model a test runs on. A body's first wake talks aloud, notes it and walks to the market; later wakes stay.
 // While its wake says it reaches a network, a wake starts there (the first agent posts a note once, the others read).
+// A body whose profile instructions hold a "Script:" plays it instead, one verb per wake: steps are
+// `verb {json}` joined by " | ", and a step the world refuses ("Nobody is close enough...") is tried again next wake.
 // The narrator reads the time, place and action it was given and says them back in one line.
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
@@ -26,11 +28,33 @@ export function reached(wake: string): string | undefined {
   return line === "none" ? undefined : line.split(",")[0]?.replace(/\s*\(.*\)$/, "").trim();
 }
 
+/** The steps of a "Script:" in an agent's instructions. */
+export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
+  const script = /Script:\s*(.*)$/s.exec(brief ?? "")?.[1] ?? "";
+  return script.split(" | ").map((step) => step.trim()).filter(Boolean).map((step) => {
+    const space = step.indexOf(" ");
+    const name = space < 0 ? step : step.slice(0, space);
+    const args: unknown = space < 0 ? {} : JSON.parse(step.slice(space + 1));
+    return { name, arguments: args && typeof args === "object" ? args : {} };
+  });
+}
+
+/** A verb's answer that means it did not happen, so a script tries the step again. */
+const REFUSED = /^(Nobody|Nothing|You do not|You need|Go to the|Only staff|There is no|No place|You are on the move|.* no longer holds|.* is not close enough)/;
+
+const lastToolText = (context: { messages?: { role: string; content: unknown }[] }): string | null => {
+  const last = context.messages?.at(-1);
+  if (last?.role !== "toolResult") return null;
+  return Array.isArray(last.content) ? last.content.map((part: { text?: string }) => part.text ?? "").join("") : String(last.content ?? "");
+};
+
 export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agents: readonly AgentMindSpec[], places: readonly MindPlace[]): StreamFn {
   let turn = 0;
   let posted = false;
   const peer = spec ? agents.find((agent) => agent.id !== spec.id) ?? null : null;
   const market = places.find((place) => /market/i.test(place.name)) ?? places.find((place) => place.kind === "shop");
+  const steps = scriptSteps(spec?.brief);
+  let step = 0;
   return (model, context, options) => {
     // Like a provider, it shows Pi the request it answers, so Daimon's raw training capture records it.
     const seams = (options ?? {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
@@ -42,6 +66,15 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
         .then(() => { stream.push({ type: "done", reason: "stop", message }); stream.end(message); });
       return stream;
     };
+    if (spec && steps.length) {
+      const result = lastToolText(context);
+      if (result !== null) {
+        if (!REFUSED.test(result)) step += 1;
+        return reply([{ type: "text", text: REFUSED.test(result) ? "Not yet." : "Done." }]);
+      }
+      const next = steps[step];
+      return reply(next ? [{ type: "toolCall", id: next.name + "-" + step + "-" + (turn += 1), name: next.name, arguments: next.arguments }] : [{ type: "text", text: "Staying here for now." }]);
+    }
     const network = spec ? reached(lastUserText(context)) : undefined;
     if (spec && network && context.messages?.at(-1)?.role === "user") {
       const first = agents[0]?.id === spec.id;
