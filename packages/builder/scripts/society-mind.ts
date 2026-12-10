@@ -16,7 +16,8 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
-import { bankErrand } from "./society-use.ts";
+import { bankErrand, shopErrand } from "./society-use.ts";
+import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
@@ -118,6 +119,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const wakeNext = new Set<string>();
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
+  // The world clock pays wages from every till with payroll, the same for every body.
+  const payday = payroll(world);
   // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
@@ -211,6 +214,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const news = await unread(spec.id, reach);
       const ask = mind.formatWorldWake(wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => n.name + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news })));
       world.log("wake", { agent: spec.id, beat: at, text: ask });
+      me.notes = [];
       decided.delete(spec.id);
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
       const choice = decided.get(spec.id);
@@ -255,7 +259,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     beat += 1;
     for (const spec of agents) {
       if (spec.body === "mechanical") {
-        bankErrand(world, spec, at, options.seed, (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its errand", beat: at, time: view.time }); });
+        const errand = (id: string, text: string): void => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its errand", beat: at, time: view.time }); };
+        if (!bankErrand(world, spec, at, options.seed, errand)) shopErrand(world, spec, at, options.seed, errand);
         dress(spec, at);
         acted(spec, mechanicalAction(spec, view, at, options.seed), at);
       }
@@ -284,6 +289,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       observed = next;
       transit = next.transit ?? transit;
       world.settle(before);
+      if (!stopped) payday(next.minute);
       for (const spec of agents) {
         const now = world.placeOf(spec.id);
         if (first || !now || now.id === before.get(spec.id) || stopped) continue;

@@ -4,7 +4,7 @@
 // same seed and the same calls hears and holds the same.
 import {
   actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, type Account, type ActionSetup, type AttachedBundle, type Clothes, type DressRules, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type Clothes, type DressRules, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
@@ -38,6 +38,8 @@ export interface AgentState {
   /** What it wears, while the Clothing package is installed. */
   clothes: Clothes;
   heard: HeardLine[];
+  /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
+  notes: string[];
   seenSigns: Set<string>;
   waitingFor?: string | undefined;
   place?: string | undefined;
@@ -82,11 +84,16 @@ export function createWorld(options: WorldOptions) {
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
   const places = new Map(options.places.map((place) => [place.id, place]));
   const handles = atNames(options.agents);
-  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], seenSigns: new Set() }]));
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], notes: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
   const packages = options.packages ?? [];
-  // Every agent's bank account while Banking is installed, and each paid place's till ("place:<id>").
-  const accounts = new Map<string, Account>(options.agents.flatMap((agent) => (agent.bank && packages.includes(bankingPackage.id) ? [[agent.id, openAccount(agent.bank)] as const] : [])));
+  // Every agent's bank account while Banking is installed, and each place's till ("place:<id>"): a payroll's opens with
+  // the owner's money, one paid only by card opens at 0 on its first sale.
+  const banking = packages.includes(bankingPackage.id);
+  const accounts = new Map<string, Account>([
+    ...options.agents.flatMap((agent) => (agent.bank && banking ? [[agent.id, openAccount(agent.bank)] as const] : [])),
+    ...options.places.flatMap((place) => (place.setup.till !== undefined && banking ? [[tillOf(place.id), openAccount({ balance: place.setup.till, creditLimit: 0 })] as const] : [])),
+  ]);
   const opening = new Map([...accounts].map(([id, account]) => [id, { ...account }]));
   let offers: Offer[] = [];
   let left: Left[] = [];
@@ -272,7 +279,7 @@ export function createWorld(options: WorldOptions) {
       ],
       holding: agent.items.map((item) => heldEntry(item, heldThings(id).find((thing) => thing.item === item)?.actions.map((action) => action.name))),
       reach: extra.reach,
-      news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”" },
+      news: { heard: unread.length - (called ? 1 : 0), notices: signs.length, posts: extra.posts, messages: extra.messages, called: called && (called.speaker ?? called.who) + " said: “" + called.text + "”", notes: agent.notes },
       spots: targets.spots,
       places: targets.places,
       lines: targets.lines,
@@ -324,6 +331,13 @@ export function createWorld(options: WorldOptions) {
     },
     isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     wake: options.wake,
+    /** Tells an agent what happened to its money in its next wake, and wakes it. The last 12 notes are kept. */
+    notify: (id: string, text: string): void => {
+      const agent = state.get(id);
+      if (!agent) return;
+      agent.notes = [...agent.notes, text].slice(-12);
+      options.wake(id, text);
+    },
     /** Puts a garment on or takes one off through a place's action, in the world record: "You put on the coat." */
     dress: (id: string, dress: Dress, thing: string): string => {
       const done = dressAgent(of(id).clothes, dress);

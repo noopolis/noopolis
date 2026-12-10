@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { replayAccounts, type Item } from "@noopolis/model";
 import type { AgentMindSpec, MindRules, Whereabouts, WorldView } from "./society-bodies.ts";
-import { bankErrand, useThing } from "./society-use.ts";
+import { bankErrand, shopErrand, useThing } from "./society-use.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 
 const card = (label: string): Item => ({ id: label, kind: "token", label, count: 1 });
 const phone: Item = { id: "p", kind: "tool", label: "phone", count: 1, bundles: [{ bundle: "network-access" }] };
-const bank = { balance: 50, creditLimit: 100 };
 
-/** A bank lobby with a cash machine, a cafe that takes cards with Max behind the counter, and Ana with cards and a phone. */
-function town(options: { packages?: string[]; rules?: MindRules; cash?: number } = {}) {
+/** A bank lobby with a cash machine, a cafe whose counter takes cards with Max behind it, a ticket machine at the
+ * station, and Ana with cards and a phone. */
+function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number } = {}) {
   const packages = options.packages ?? ["banking"];
   const where: Record<string, Whereabouts> = { ana: { place: "lobby", moving: false }, max: { place: "cafe", moving: false } };
+  const bank = { balance: options.balance ?? 50, creditLimit: 100 };
   const view: WorldView = { time: "10:00", minute: 600, places: [], where: (id) => where[id] ?? { moving: false } };
   const agents: AgentMindSpec[] = [
     { id: "ana", name: "Ana Lima", body: "mechanical", rules: options.rules ?? "deterministic", voice: false, home: "home", bank,
@@ -20,7 +21,8 @@ function town(options: { packages?: string[]; rules?: MindRules; cash?: number }
   ];
   const places = [
     worldPlace({ id: "lobby", name: "Bank lobby", kind: "work", bundles: [{ bundle: "room-with-rules" }, { bundle: "cash-machine", params: { limit: 40 } }] }, packages),
-    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service" }, { bundle: "card-payments" }] }, packages),
+    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 90 }] } }] }, packages),
+    worldPlace({ id: "station", name: "Station", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "machine", params: { menu: [{ item: "ticket", price: 3 }, { item: "map", price: 2 }] } }] }, packages),
   ];
   const woken: string[] = [], log: string[] = [];
   const world = createWorld({ seed: "run-1", agents, places, view, packages, wake: (id, why) => woken.push(id + ": " + why) });
@@ -45,16 +47,72 @@ describe("banking in a run", () => {
     expect(cash()).toBe(12);
   });
 
-  it("pays by card where a place takes cards, into its till, and tells the staff", () => {
+  it("pays by card at a counter, into its till, and tells the staff in their wake", () => {
     const { world, where, use, woken } = town();
     where["ana"] = { place: "cafe", moving: false };
     world.settle(new Map([["ana", "lobby"]]));
-    expect(use("card reader", "pay 4 by debit card")).toBe("Done: pay 4 by debit card.");
-    expect(use("card reader", "pay 90 by credit card")).toBe("Done: pay 90 by credit card.");
-    expect(use("card reader", "pay 20 by credit card")).toBe("Your credit card has 10 left to spend.");
+    world.of("ana").spot = "counter";
+    expect(use("card reader", "pay for flat white by debit card")).toBe("Done: pay for flat white by debit card.");
+    expect(use("card reader", "pay for cake by credit card")).toBe("Done: pay for cake by credit card.");
+    expect(use("card reader", "pay for cake by credit card")).toBe("Your credit card has 10 left to spend.");
     expect(world.accounts.get("ana")).toEqual({ balance: 46, owed: 90, limit: 100 });
     expect(world.accounts.get("place:cafe")?.balance).toBe(94);
     expect(woken).toContain("max: Ana Lima paid 4 by card");
+    expect(world.wakeInput("max", { reach: [], posts: [], messages: 0 }).news.notes).toEqual(["Ana Lima paid 4 by card", "Ana Lima paid 90 by card"]);
+  });
+
+  it("buys at a counter by card in one action: the item comes and the money moves to the till", () => {
+    const { world, where, use } = town();
+    where["ana"] = { place: "station", moving: false };
+    world.settle(new Map([["ana", "lobby"]]));
+    expect(use("ticket machine", "buy ticket by debit card")).toBe("Done: buy ticket by debit card. You now hold ticket.");
+    expect(use("ticket machine", "buy map by credit card")).toBe("Done: buy map by credit card. You now hold map.");
+    expect(world.of("ana").items.map((item) => item.label)).toEqual(expect.arrayContaining(["ticket", "map"]));
+    expect(world.accounts.get("ana")).toEqual({ balance: 47, owed: 2, limit: 100 });
+    expect(world.accounts.get("place:station")?.balance).toBe(5);
+    expect(replayAccounts(world.opening, world.record)).toEqual(world.accounts);
+  });
+
+  it("refuses a card sale without funds or without the card, and hands nothing over", () => {
+    const { world, where, use } = town({ balance: 2 });
+    where["ana"] = { place: "station", moving: false };
+    world.settle(new Map([["ana", "lobby"]]));
+    expect(use("ticket machine", "buy ticket by debit card")).toBe("Your account holds only 2.");
+    world.of("ana").items = world.of("ana").items.filter((item) => item.label !== "credit card");
+    expect(use("ticket machine", "buy ticket by credit card")).toBe("You have no credit card.");
+    expect(world.of("ana").items.some((item) => item.label === "ticket")).toBe(false);
+    expect(world.accounts.get("place:station")).toBeUndefined();
+  });
+
+  it("sells only for cash at a counter while Banking is not installed", () => {
+    const { world, where, use } = town({ packages: [], cash: 5 });
+    where["ana"] = { place: "station", moving: false };
+    world.settle(new Map([["ana", "lobby"]]));
+    expect(use("ticket machine", "buy ticket by debit card")).toBe("The ticket machine can: buy ticket, buy map.");
+    expect(use("ticket machine", "buy ticket")).toBe("You now hold ticket.");
+    expect(world.wakeInput("ana", { reach: [], posts: [], messages: 0 }).things).toEqual(["ticket machine: buy ticket (cash 3) or buy map (cash 2)"]);
+  });
+
+  it("sends mechanical bodies shopping by card: fixed rules buy the first item they lack, seeded rules replay their draw", () => {
+    const at = (rules: MindRules) => {
+      const run = town({ rules });
+      run.where["ana"] = { place: "station", moving: false };
+      run.world.settle(new Map([["ana", "lobby"]]));
+      return run;
+    };
+    const spec = (rules: MindRules) => ({ id: "ana", name: "Ana Lima", body: "mechanical" as const, rules, voice: false, home: "home" });
+    const fixed = at("deterministic");
+    expect(shopErrand(fixed.world, spec("deterministic"), 0, "run-1", () => {})).toBe("Done: buy ticket by debit card. You now hold ticket.");
+    expect(shopErrand(fixed.world, spec("deterministic"), 1, "run-1", () => {})).toBe("Done: buy map by debit card. You now hold map.");
+    expect(shopErrand(fixed.world, spec("deterministic"), 2, "run-1", () => {})).toBeUndefined();
+    const draw = (seed: string): unknown => {
+      const run = at("stochastic");
+      shopErrand(run.world, spec("stochastic"), 3, seed, () => {});
+      return run.world.record.filter((entry) => entry.kind === "bank").map((entry) => [entry["from"], entry["sum"]]);
+    };
+    expect(draw("seed-a")).toEqual(draw("seed-a"));
+    expect(draw("seed-a")).toHaveLength(1);
+    expect(shopErrand(town({ packages: [] }).world, spec("deterministic"), 0, "run-1", () => {})).toBeUndefined();
   });
 
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {
@@ -95,7 +153,8 @@ describe("banking in a run", () => {
     use("cash machine", "withdraw 20");
     where["ana"] = { place: "cafe", moving: false };
     world.settle(new Map([["ana", "lobby"]]));
-    use("card reader", "pay 30 by credit card");
+    world.of("ana").spot = "counter";
+    use("card reader", "pay for flat white by credit card");
     use("phone", "transfer 10 to @max");
     expect(replayAccounts(world.opening, world.record)).toEqual(world.accounts);
   });

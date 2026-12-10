@@ -54,7 +54,7 @@ export function AgentBank({ s, person }: { s: Society; person: Person }): React.
           </Row>
         )}
       </Card>
-      <Note>Cards pay where a place takes cards. With a phone it checks its balance, sends money and pays off its card anywhere.</Note>
+      <Note>Cards pay at every counter, and wages from a place with payroll land in the account. With a phone it checks its balance, sends money and pays off its card anywhere.</Note>
     </Section>
   );
 }
