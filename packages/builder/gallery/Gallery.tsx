@@ -1,12 +1,13 @@
 import * as React from "react";
 import { Buttons, Strays } from "./Buttons.tsx";
+import { Cards } from "./Cards.tsx";
 import { Controls } from "./Controls.tsx";
 import { Foundations } from "./Foundations.tsx";
 import { Surfaces } from "./Surfaces.tsx";
 
 const sections = [
-  ["colors", "Colours"], ["type", "Type"], ["space", "Space"], ["icons", "Icons"], ["buttons", "Buttons"], ["cards", "Dock cards"],
-  ["controls", "Controls"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings and tables"],
+  ["colors", "Colours"], ["type", "Type"], ["space", "Space"], ["glass", "Glass"], ["icons", "Icons"], ["buttons", "Buttons"],
+  ["controls", "Controls"], ["cards", "Cards"], ["panels", "Panels"], ["text-parts", "Section text"], ["settings", "Settings and tables"],
   ["dialogs", "Dialogs"], ["strays", "Not shared yet"],
 ] as const;
 
@@ -26,6 +27,7 @@ export function Gallery(): React.JSX.Element {
         <Foundations />
         <Buttons />
         <Controls />
+        <Cards />
         <Surfaces />
         <Strays />
       </main>

@@ -9,6 +9,8 @@
 @import "./display/Empty/Empty.css";
 @import "./display/Kicker/Kicker.css";
 @import "./display/Note/Note.css";
+@import "./primitives/Switch/Switch.css";
+@import "./forms/Select/Select.css";
 @import "./forms/InlineText/InlineText.css";
 @import "./primitives/LinkButton/LinkButton.css";
 @import "./layout/Panel/PanelTabs.css";

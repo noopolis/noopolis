@@ -2,9 +2,9 @@
 // open world's mix. Looks only.
 import * as React from "react";
 import { bodyFamilies, bodyLook, isBodyLookId, isSimulation, type Society } from "@noopolis/model";
-import { Icon } from "@noopolis/ui/react";
+import { Icon, PresetCard } from "@noopolis/ui/react";
 import type { LibraryItem } from "../../simulation/catalog/index.ts";
-import { BodyMixEditor, ModelPortrait, PresetCard, addToBodyMix } from "../shared/index.ts";
+import { BodyMixEditor, ModelPortrait, addToBodyMix } from "../shared/index.ts";
 
 export function BodyCard({ item, project }: { item: LibraryItem; project: Society | null | undefined }): React.JSX.Element | null {
   if (!isBodyLookId(item.id)) return null;

@@ -109,7 +109,6 @@ summary {
   color: var(--forms-span-ink);
 }
 .field input,
-.field select,
 .field textarea {
   width: 100%;
   color: var(--ink);
@@ -137,14 +136,19 @@ summary {
   flex-wrap: wrap;
   gap: 6px;
 }
+/* A yes or no choice reads like a ToggleSwitch row: the words, then the toggle. */
 .form-body label.choice {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
-  gap: 4px;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
   font-size: var(--text-md);
-  background: var(--surface-hover);
-  padding: 3px 6px;
-  border-radius: 4px;
+  cursor: pointer;
 }
 .name-suggestion {
   color: var(--brand);

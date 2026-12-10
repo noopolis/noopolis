@@ -35,12 +35,13 @@ export function Controls(): React.JSX.Element {
       <Item label="InlineText (inside a row)">
         <InlineText label="Call sign" value={name} onCommit={setName} />
       </Item>
-      <Item label="Field · SelectField · Choice">
+      <Item label="Field · SelectField · Choice (a checkbox, drawn as a toggle)">
         <div className="form-body gallery-form">
           <Field title="Name" name="name" value="Bakery" />
           <Field title="About" name="about" area value="Bread before seven, cake after noon." />
           <SelectField title="Kind" name="kind" choices={[["shop", "Shop"], ["home", "Home"]]} value="shop" />
           <Choice name="open" value="sunday" defaultChecked>Open on Sundays</Choice>
+          <label className="gallery-check"><input type="checkbox" defaultChecked /> A plain checkbox is drawn as a toggle too</label>
         </div>
       </Item>
       <Item label="CodeEditor" wide>

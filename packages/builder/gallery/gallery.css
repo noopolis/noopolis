@@ -31,3 +31,13 @@
 .gallery-rail-body { display: flex; flex: 1 1 0; min-height: 0; border-top: var(--border-width) solid var(--line-subtle); }
 .gallery-rail-list { flex: 1; padding: var(--space-3); color: var(--text-muted); font-size: var(--text-md); }
 .gallery-stats { display: flex; gap: var(--space-2); margin: 0; }
+.gallery-stage { padding: var(--space-6); border-radius: var(--radius-lg); background: var(--world-stage-edge) url("../src/assets/welcome-city.webp") center / cover; }
+.gallery-glass { display: grid; gap: var(--space-1); width: 220px; padding: var(--space-4); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg); box-shadow: var(--glass-shadow); backdrop-filter: blur(16px) saturate(1.15); font-size: var(--text-md); }
+.gallery-glass span { color: var(--text-muted); font-size: var(--text-sm); }
+.gallery-check { display: flex; gap: var(--space-2); align-items: center; font-size: var(--text-md); }
+.gallery-cover { width: 100%; aspect-ratio: 16 / 9; background: url("../src/assets/welcome-city.webp") center / cover; }
+.gallery-library { width: 300px; }
+.gallery-people { width: 420px; }
+.gallery-starts { width: 100%; }
+.gallery-recent { width: 280px; }
+.gallery-sim { width: 320px; }

@@ -37,26 +37,10 @@ p {
 }
 button,
 input,
-textarea,
-select {
+textarea {
   font: inherit;
 }
+/* Its size and weight come from the shared select look in @noopolis/ui. */
 select {
-  appearance: none;
-  min-height: var(--control-md);
-  padding: 0 var(--space-8) 0 var(--space-3);
-  border: var(--border-width) solid var(--line-subtle);
-  border-radius: var(--radius-sm);
-  background-color: var(--surface-base);
-  background-image: linear-gradient(45deg, transparent 50%, var(--text-muted) 50%), linear-gradient(135deg, var(--text-muted) 50%, transparent 50%);
-  background-position: calc(100% - 14px) 50%, calc(100% - 9px) 50%;
-  background-size: 5px 5px, 5px 5px;
-  background-repeat: no-repeat;
-  color: var(--text-strong);
-  font-size: var(--text-sm);
-  cursor: pointer;
-  transition: border-color .12s, background-color .12s;
-}
-select:hover {
-  border-color: var(--line-control);
+  font-family: inherit;
 }

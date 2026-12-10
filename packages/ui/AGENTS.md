@@ -19,10 +19,10 @@ src/
   tokens/                colors.css, app-colors.css, world-colors.css, tokens.css, canvas-colors.ts, index.css
   icons/                 outlines (icons.ts) and the React icons (Icon.tsx)
   foundations/           text helpers, tones, themes, tooltips
-  primitives/<Name>/     controls on Base UI: Action, CopyButton, Dialog, Menu, Segmented, Switch
-  layout/<Name>/         Panel, Settings
-  display/<Name>/        DataTable, DockCard, SkyArt
-  forms/<Name>/          Field, CodeEditor
+  primitives/<Name>/     controls on Base UI: Action, CopyButton, Dialog, LinkButton, Menu, Segmented, Switch
+  layout/<Name>/         Panel, RailTabs, Section, Card, Row, Settings
+  display/<Name>/        DataTable, DocRow, DockCard, Empty, Kicker, Note, PresetCard, SkyArt
+  forms/<Name>/          Field, InlineText, Select, CodeEditor
 ```
 
 Each component folder holds `index.ts` (its public barrel), `<Name>.tsx`, the sub-components it is built from, its
@@ -34,6 +34,9 @@ through its `index.ts`; the builder imports only the package entries.
 - Every font size, weight, colour, space and radius is a token from `tokens/`. The builder's
   `styles/stylesheets.test.ts` rejects raw colours and type in any other stylesheet; `tokens/colors.test.ts` holds the
   colour roles to WCAG 2.2 AA and apart under simulated colour blindness.
+- Every native select and checkbox in the app takes the shared look (`forms/Select`, `primitives/Switch`): a select
+  matches the Dropdown, a checkbox is drawn as a toggle. Text is never smaller than 12px.
+- The sample page shows every part: `pnpm --filter @noopolis/builder gallery`.
 - The agent profile sidebar is the reference look: its sections, cards, rows and tabs are the canonical parts. The
   Add to sim panel's left rail is the canonical vertical tab list.
 - No imports of other workspace packages (ESLint). Behaviour and keyboard handling come from Base UI.

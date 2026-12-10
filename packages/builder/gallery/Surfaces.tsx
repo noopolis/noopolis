@@ -23,7 +23,7 @@ export function Surfaces(): React.JSX.Element {
   const form = React.useRef<HTMLDialogElement>(null);
   return (
     <>
-      <Group id="panels" title="Panels" intro="Every side window is a Panel: header, tabs, body. The agent profile is the reference look.">
+      <Group id="panels" title="Panels" stage intro="Every side window is a Panel: a glass sheet with a header, tabs and a body, floating over the world. The agent profile is the reference look.">
         <Item label="Panel · PanelHeader · PanelTabs · PanelBody">
           <Panel className="gallery-panel" aria-label="Sample panel">
             <PanelHeader title="Pieter de Vries" subtitle="Window host" icon="agent"><LinkButton icon="eye">Follow</LinkButton></PanelHeader>

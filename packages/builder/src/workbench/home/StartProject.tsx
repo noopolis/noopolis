@@ -7,9 +7,9 @@ import {
   type LibraryWorkspace, type ProjectKind,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
-import { PresetCard, SkinPreview, SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
+import { SkinPreview, SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
 import { OpenFolder } from "./OpenFolder.tsx";
 
 // Creates a blank project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone).

@@ -1,4 +1,4 @@
-// Shared card component for the Preset Chooser (clickable button) and the Library grid (article with actions).
+// A library and chooser card: cover, title row, description, counts and actions. A button when it is a choice, an article with actions in the Library grid.
 import * as React from "react";
 
 export interface PresetCardProps {

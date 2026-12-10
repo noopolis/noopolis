@@ -3,9 +3,9 @@ import * as React from "react";
 import { blueprintRegistry, isAssetKind, type Person, type Society } from "@noopolis/model";
 import { libraryDesign, libraryKind, presetStats, skinExample, type LibraryItem } from "../../simulation/catalog/index.ts";
 import { transportAction } from "../../simulation/world/index.ts";
-import { Action, Icon } from "@noopolis/ui/react";
+import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { count, iconPaths, type IconName } from "@noopolis/ui";
-import { Portrait, PresetCard, SkinPreview } from "../shared/index.ts";
+import { Portrait, SkinPreview } from "../shared/index.ts";
 import { LibraryCover } from "./LibraryCover.tsx";
 
 const symbols: Partial<Record<string, IconName>> = { agent: "agent", bundle: "nodes", personality: "person", memory: "memory", simulation: "globe" };

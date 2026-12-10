@@ -136,12 +136,6 @@
   font-weight: var(--weight-medium);
 }
 
-.world-builder-drawer input[type="checkbox"] {
-  accent-color: var(--brand);
-  flex-shrink: 0;
-  margin: 0;
-}
-
 .travel-choices {
   display: flex;
   align-items: center;

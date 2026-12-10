@@ -37,7 +37,6 @@
 .live-settings details label { margin-top: var(--space-2); }
 .live-form details summary { cursor: pointer; }
 .live-form :is(input:not([type="checkbox"]), select, textarea), .live-transport button { color: var(--ink-strong); background: var(--well); border: 1px solid var(--glass-line); border-radius: var(--radius-sm); min-height: 32px; box-sizing: border-box; padding: 0 var(--space-2); min-width: 0; width: 100%; font: inherit; font-weight: var(--weight-regular); }
-.live-form input[type="checkbox"] { accent-color: var(--live-progress-fill); }
 .live-fields > * { flex: 1; }
 .live-transport { justify-content: space-between; flex-wrap: wrap; }
 .live-transport button { width: auto; }

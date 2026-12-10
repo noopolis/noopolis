@@ -30,18 +30,16 @@ export function Buttons(): React.JSX.Element {
             <CopyButton text="noopolis" className="button outline" />
           </div>
         </Item>
+        <Item label="DockCard (a dock list entry)">
+          <div className="gallery-dock">
+            <DockCard art={<Icon name="home" />} title="Bakery" detail="A place people buy bread on the way to work." />
+            <DockCard art={<Icon name="agent" />} title="A very long agent name that has to wrap" detail="Detail clamps at two lines so nothing in a card overflows at any width, however long." />
+          </div>
+        </Item>
         <Item label="Disabled">
           <div className="gallery-wrap">
             <button type="button" className="button ink" disabled>Main action</button>
             <button type="button" className="button outline" disabled>Second action</button>
-          </div>
-        </Item>
-      </Group>
-      <Group id="cards" title="Dock cards" intro="One entry of a dock list: art, a title, detail and a hover mark.">
-        <Item label="DockCard">
-          <div className="gallery-dock">
-            <DockCard art={<Icon name="home" />} title="Bakery" detail="A place people buy bread on the way to work." />
-            <DockCard art={<Icon name="agent" />} title="A very long agent name that has to wrap" detail="Detail clamps at two lines so nothing in a card overflows at any width, however long." />
           </div>
         </Item>
       </Group>

@@ -16,6 +16,7 @@ const sizes = ["sm", "md", "lg", "xl", "2xl"] as const;
 const weights = ["regular", "medium", "strong", "heavy"] as const;
 const spaces = ["1", "2", "3", "4", "5", "6", "8", "10"] as const;
 const radii = ["xs", "sm", "md", "lg", "pill"] as const;
+const glass = [["glass", "Panels and docks"], ["glass-strong", "Menus and popovers"], ["surface-panel", "Solid, for comparison"]] as const;
 const icons = Object.keys(iconPaths) as IconName[];
 
 // Colours, type, space, radius and icons: the tokens every part is built from.
@@ -46,6 +47,11 @@ export function Foundations(): React.JSX.Element {
         <Item label="Corners (--radius-*)">
           <div className="gallery-wrap">{radii.map((radius) => <span key={radius} className="gallery-radius" style={{ borderRadius: `var(--radius-${radius})` }}>{radius}</span>)}</div>
         </Item>
+      </Group>
+      <Group id="glass" title="Glass" stage intro="Floating panels are glass over the world: a see-through fill, a blur and a thin light edge.">
+        {glass.map(([fill, label]) => (
+          <div key={fill} className="gallery-glass" style={{ background: `var(--${fill})` }}><strong>--{fill}</strong><span>{label}</span></div>
+        ))}
       </Group>
       <Group id="icons" title={`Icons (${icons.length})`}>
         <div className="gallery-icons">{icons.map((name) => <span key={name}><Icon name={name} />{name}</span>)}</div>
