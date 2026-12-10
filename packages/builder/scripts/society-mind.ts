@@ -165,7 +165,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     used: ({ network, op, text }: { network: { name: string; how: string }; op: string; text: string }): void => {
       if (stopped) return;
       const said = op === "post" ? "posts on " + network.name + ": \u201c" + text + "\u201d" : "reads " + network.name + (text ? ": \u201c" + text + "\u201d" : ", nothing new");
-      post({ kind: "act", agent: spec.id, body: spec.body, text: said, reason: network.how === "phone" ? "on a phone" : "at " + placeName(view, view.where(spec.id).place), beat: at, time: view.time });
+      post({ kind: "act", agent: spec.id, body: spec.body, text: said, reason: network.how === "item" ? "on a phone" : "at " + placeName(view, view.where(spec.id).place), beat: at, time: view.time });
     },
   });
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {

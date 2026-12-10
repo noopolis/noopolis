@@ -1,5 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
+import type { Item } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 
 export type MindBody = "mechanical" | "llm";
@@ -15,8 +16,8 @@ export interface AgentMindSpec {
   rules: MindRules;
   voice: boolean;
   home: string;
-  /** A phone reaches the internet anywhere. */
-  phone?: boolean;
+  /** What it holds when the run starts; a phone reaches the internet anywhere. */
+  items?: Item[];
   /** What the person does, as the profile says ("Student"). */
   role?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */

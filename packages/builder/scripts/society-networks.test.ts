@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { emptySociety, setPlaceNetwork, societyNetworks, teamFields, type Person, type Society, type Team } from "@noopolis/model";
+import { emptySociety, itemPresets, setPlaceNetwork, societyNetworks, teamFields, type Person, type Society, type Team } from "@noopolis/model";
 import type { Whereabouts } from "./society-bodies.ts";
 import { networkRoom, networkTurn } from "./society-networks.ts";
 import type { MoltnetMessage } from "./society-payload.ts";
 
-const person = (id: string, teamIds: string[], phone = false): Person =>
-  ({ id, name: id[0]?.toUpperCase() + id.slice(1), role: "", story: "", goal: "", instructions: "", tools: [], teamIds, ...(phone && { phone }) });
+const phone = itemPresets.phone?.();
+const person = (id: string, teamIds: string[], carries = false): Person =>
+  ({ id, name: id[0]?.toUpperCase() + id.slice(1), role: "", story: "", goal: "", instructions: "", tools: [], teamIds, ...(carries && phone && { items: [{ id: id + "-phone", ...phone }] }) });
 
 /** A home of two (Ada, Bo), an office with its clerk (Cy) and a café with a computer; Di carries a phone. */
 function town(): Society {
