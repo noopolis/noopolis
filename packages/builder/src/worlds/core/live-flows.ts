@@ -1,7 +1,7 @@
 // Flow, per-link load, temporal fidelity, and coarse-jump progress normalization for live frames.
 
-/** Values per ridden cycle link: from x, from z, to x, to z, riders, offset, held at the end (1/0), bridge (1/0). */
-export const CYCLE_ROW_STRIDE = 8;
+/** Values per ridden cycle link and vehicle: from x, from z, to x, to z, riders, offset, held at the end (1/0), bridge (1/0), vehicle slot. */
+export const CYCLE_ROW_STRIDE = 9;
 
 export type LiveFidelity = "full" | "coarse" | "summary";
 

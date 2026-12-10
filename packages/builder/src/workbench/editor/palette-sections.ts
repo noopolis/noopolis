@@ -41,7 +41,7 @@ const model = (art: ModelArt): EntryArt => ({ kind: "model", model: art });
 const landmark = (name: string, color?: string): EntryArt => model({ kind: "landmark", model: name, color });
 // The landmark the hierarchy view draws for each kind of preset.
 const landmarks: Partial<Record<string, string>> = { society: "society", organization: "office", team: "team", family: "house" };
-const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-service": "train" };
+const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-service": "train", "personal-transport": "bicycle" };
 
 // The palette rail groups sections by what they add; a tab with nothing to add is hidden.
 export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[] }[] = [

@@ -33,7 +33,7 @@ import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
-import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, type ServiceBody } from "./street-live-helpers.ts";
+import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
 import { createIdlePreparer } from "./street-idle-prepare.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 
@@ -92,7 +92,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
-  const roadVehicles = city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined;
+  const roadVehicles = withCarLook(city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined, project);
   let lastSessionTraffic: unknown;
   let roadView: ViewRoadTraffic | null = null;
   const syncRoadView = (traffic: unknown): void => {

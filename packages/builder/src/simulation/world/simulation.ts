@@ -1,10 +1,11 @@
 import { isMap, parseDocument, type Document } from "yaml";
 import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, weatherClock, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
-  type Forecast, type SimWorld, type Society } from "@noopolis/model";
+  personalTransportPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
 import type { IconName } from "../../ui/index.ts";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.ts";
+import { installPersonalTransport, personalTransportAvailable, personalTransportInstalled, removePersonalTransport } from "./personal-transport.ts";
 
 export const simulationSections = ["variables", "generators", "rules"] as const;
 export type SimulationSection = (typeof simulationSections)[number];
@@ -14,7 +15,7 @@ export const worldPackages = [{
 }, {
   id: "daylight", name: "Day and night", description: "Follow dawn, daylight, dusk and night on the simulation clock.",
   ...daylightDeclarations(undefined),
-}, ...transportPackages];
+}, ...transportPackages, personalTransportPackage];
 const duration = /^(?:0|[1-9]\d*)(?:\.\d+)?(?:ms|s|m|h|d|w)$/;
 function mapping(source: string, label: string): Document {
   const doc = parseDocument(source);
@@ -67,6 +68,7 @@ export function updateSimulation(s: Society, values: SimulationValues): void {
 export function installWorldPackage(s: Society, id: string): void {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
+  if (id === personalTransportPackage.id) return installPersonalTransport(s);
   const kind = transportPackageKind(id);
   if (kind) {
     if (effectivePublicTransport(s)[kind]) throw Error(item.name + " is already installed.");
@@ -84,6 +86,7 @@ export function installWorldPackage(s: Society, id: string): void {
 }
 
 export function removeTransportPackage(project: Society, id: string): void {
+  if (id === personalTransportPackage.id) return removePersonalTransport(project);
   const kind = transportPackageKind(id);
   if (!kind) throw Error("Choose a public transport package.");
   Object.assign(project, applyWorldTransport(project, { [kind]: kind === "buses" ? { enabled: false } : { mode: null } }));
@@ -97,6 +100,11 @@ export function editorTransitCapacity(project: Society): TransitCapacity {
 export type TransportAction = { note: string } | { action: string; label: string; icon: IconName };
 
 export function transportAction(project: Society | null | undefined, id: string, capacity?: TransitCapacity): TransportAction | undefined {
+  if (project && id === personalTransportPackage.id) {
+    if (!personalTransportAvailable(project)) return { note: "Needs a modern city on a real map" };
+    return personalTransportInstalled(project) ? { action: "remove-world-package", label: "Remove from city", icon: "minus" }
+      : { action: "world-package", label: "Add to city", icon: "plus" };
+  }
   const kind = transportPackageKind(id);
   if (!project || !kind) return;
   if (authoredTransportModes(project)[kind]) return { note: "Defined in your Simfile" };

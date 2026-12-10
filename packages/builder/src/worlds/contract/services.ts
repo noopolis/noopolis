@@ -1,7 +1,7 @@
 // The DOM-free services the live session, the world builder and the CLI use from the street engine.
 import type { Society } from "@noopolis/model";
 import {
-  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
+  createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
 } from "../engines/street/layout/index.ts";
 import type {
   StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity,
@@ -41,6 +41,12 @@ export const cityTransitLineSpecs: typeof cityTransitSpecs = cityTransitSpecs;
 export const hasCityTransitLines = (project: Society): boolean => !!resolveCityTransit(project);
 export const installCityTransit: typeof installCityTransitLines = installCityTransitLines;
 export const installCityTraffic: typeof installCityRoadTraffic = installCityRoadTraffic;
+// The personal vehicles a real-map city runs: the package's choice, or the city's own bicycles and cars.
+export const personalTransportOf: typeof cityPersonalTransport = cityPersonalTransport;
+export const defaultTransportOf: typeof cityDefaultTransport = cityDefaultTransport;
+export const personalVehiclesOf: typeof cityPersonalVehicles = cityPersonalVehicles;
+export const vehicleDefaultsOf: typeof cityVehicleDefaults = cityVehicleDefaults;
+export const onRealMap = (project: Society): boolean => !!cityOfProject(project);
 export const buildSessionRoadTraffic: typeof buildRoadTraffic = buildRoadTraffic;
 export const appendRoadTrafficPoses: typeof appendRoadTraffic = appendRoadTraffic;
 export const sampleSmoothedRoadTrail: typeof smoothRoadTrail = smoothRoadTrail;

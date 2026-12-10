@@ -25,7 +25,7 @@ export interface RiderPlacementInput {
  * One placed rider. `pose` holds x, y, z, heading and a stride of 0 and is the same array every call, so read it
  * before returning: numbers handed over one by one would each be a heap number.
  */
-export type RiderEmit = (pose: Float64Array, moving: boolean, id: string) => void;
+export type RiderEmit = (pose: Float64Array, moving: boolean, id: string, slot: number) => void;
 
 const placed = new Float64Array(5);
 
@@ -44,10 +44,11 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
     if (Math.max(ax, bx) < minX || Math.min(ax, bx) > maxX || Math.max(az, bz) < minZ || Math.min(az, bz) > maxZ) continue;
     const dx = bx - ax, dz = bz - az, length = Math.hypot(dx, dz);
     if (length < 1e-3) continue;
-    const ux = dx / length, uz = dz / length, offset = rows[i + 5]!, held = rows[i + 6] === 1;
+    const ux = dx / length, uz = dz / length, offset = rows[i + 5]!, held = rows[i + 6] === 1, slot = rows[i + 8]!;
     // Right of travel in the x/z plane, as the lowering offsets riders.
     const nx = -uz, nz = ux, heading = Math.atan2(dz, dx);
-    const linkSeed = Math.round(ax * 7 + az * 13 + bx * 17 + bz * 19);
+    // Each vehicle on a link starts its riders at its own place along it.
+    const linkSeed = Math.round(ax * 7 + az * 13 + bx * 17 + bz * 19) + slot * 101;
     const stopAt = Math.max(0, length - Math.min(length * 0.35, 3.2 * metre));
     // A link shows the riders that fit on it without overlapping: three abreast rolling, two abreast queued.
     const room = held ? 2 * (Math.floor(stopAt / gap) + 1) : 3 * Math.max(1, Math.floor(length / gap));
@@ -65,7 +66,7 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
       }
       const x = ax + ux * along + nx * (offset + side), z = az + uz * along + nz * (offset + side);
       placed[0] = x; placed[1] = y; placed[2] = z; placed[3] = heading; placed[4] = 0;
-      emit(placed, !held, `cycle.${linkSeed}.${k}`);
+      emit(placed, !held, `cycle.${linkSeed}.${k}`, slot);
       drawn++;
     }
   }

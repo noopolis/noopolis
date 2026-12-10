@@ -1,0 +1,66 @@
+/* Personal transport editor: one card per vehicle kind, its look and preset, then its rules. */
+.pt-body {
+  overflow-y: auto;
+}
+
+.pt-vehicle {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 10px 12px;
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-sm);
+  background: var(--soft);
+}
+
+.pt-vehicle.is-on {
+  border-color: var(--brand-line);
+}
+
+.pt-vehicle-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.pt-vehicle-head > small,
+.pt-off {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-faint);
+}
+
+.pt-vehicle-head > small {
+  margin-left: auto;
+}
+
+.pt-vehicle-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pt-rules {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2) var(--space-3);
+}
+
+.pt-preset-note {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+
+.sim-pkg-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+@media (max-width: 520px) {
+  .pt-rules {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

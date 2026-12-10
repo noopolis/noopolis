@@ -1,6 +1,6 @@
 // The Simulation tab and its settings form.
 import * as React from "react";
-import { daylightState, forecastState, type Society } from "@noopolis/model";
+import { daylightState, forecastState, personalTransportPackage, type Society } from "@noopolis/model";
 import { count, type IconName } from "../../ui/index.ts";
 import { Action, CodeEditor, Icon, SegmentedTabs, countCodeEntries, type TabOption } from "../../ui/components.ts";
 import {
@@ -23,6 +23,7 @@ function packageIcon(id: string): IconName {
   if (id === "daylight") return "sun";
   if (id === "bus-service") return "bus";
   if (id === "rail-service") return "train";
+  if (id === personalTransportPackage.id) return "car";
   return "layers";
 }
 
@@ -79,7 +80,7 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
                   note = transit.note;
                 }
               } else if (transit.action === "remove-world-package") {
-                control = (
+                const remove = (
                   <Action
                     action={transit.action}
                     label="Remove"
@@ -89,6 +90,12 @@ export function SimulationPanel({ s }: { s: Society }): React.JSX.Element {
                     title={transit.label}
                   />
                 );
+                control = item.id === personalTransportPackage.id ? (
+                  <span className="sim-pkg-actions">
+                    <Action action="personal-transport-settings" label="Edit" icon="settings" className="sim-pill-btn" title="Edit personal transport" />
+                    {remove}
+                  </span>
+                ) : remove;
               } else {
                 control = (
                   <Action
