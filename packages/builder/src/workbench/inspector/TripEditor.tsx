@@ -21,12 +21,19 @@ function fresh(society: Society, person: Person): Trip {
     departure: last ? "17:30" : "08:00", minutes: 15, mode: "Walk", channels: [] };
 }
 
-/** Saves `next` (or removes the trip with `removeId`) into the agent's own trips, taking its planned day as a start. */
-function save(personId: string, next: Trip | null, removeId?: string): void {
+const clock = (minute: number): string => String(Math.floor(minute / 60) % 24).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+const STAYS = [[30, "after 30 minutes"], [60, "after an hour"], [120, "after two hours"], [0, "no, it stays"]] as const;
+
+/** Saves `next` (or removes the trip with `removeId`) into the agent's own trips, taking its planned day as a start.
+ * A visit (`back` minutes there) also gets its way home. */
+function save(personId: string, next: Trip | null, removeId?: string, back = 0): void {
   editProject((draft) => {
     const agent = draft.people.find((p) => p.id === personId);
     if (!agent) throw Error("This agent is no longer in the project.");
     setTrip(draft, agent, next, removeId);
+    const home = livesAt(draft, agent)?.id, [h = 0, m = 0] = (next?.departure ?? "").split(":").map(Number);
+    if (next && back && home && next.to !== home)
+      setTrip(draft, agent, { ...next, id: uid("trip"), from: next.to, to: home, departure: clock(h * 60 + m + next.minutes + back), party: undefined });
   });
   closeTripEditor();
 }
@@ -39,6 +46,10 @@ export function TripEditor({ society, person, tripId }: { society: Society; pers
     return { ...base, from: tripPlace(base.from, person, sites) ?? base.from, to: tripPlace(base.to, person, sites) ?? base.to };
   });
   const [error, setError] = React.useState("");
+  const home = livesAt(society, person)?.id, jobs = new Set(workPlaces(society).filter((team) => worksAt(society, person)?.id === team.id).map((team) => team.id));
+  // A new trip somewhere other than home or work is a visit: it comes back home by itself unless told to stay.
+  const visit = !existing && !!home && trip.to !== home && !jobs.has(trip.to);
+  const [back, setBack] = React.useState(30);
   const groups = placeGroups(society);
   const set = (patch: Partial<Trip>): void => setTrip((current) => ({ ...current, ...patch }));
   const modes = [...new Set([...TRAVEL_MODES, trip.mode].filter((mode): mode is string => !!mode))];
@@ -46,7 +57,7 @@ export function TripEditor({ society, person, tripId }: { society: Society; pers
     event.preventDefault();
     if (!trip.from || !trip.to || trip.from === trip.to) return setError("Pick two different places.");
     if (!validTrip(trip)) return setError("Pick a departure time.");
-    try { save(person.id, trip); } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
+    try { save(person.id, trip, undefined, visit ? back : 0); } catch (problem) { setError(problem instanceof Error ? problem.message : String(problem)); }
   }
   return (
     <form className="trip-editor" aria-label={existing ? "Edit daily trip" : "New daily trip"} onSubmit={submit}>
@@ -65,6 +76,13 @@ export function TripEditor({ society, person, tripId }: { society: Society; pers
             {modes.map((mode) => <option key={mode}>{mode}</option>)}
           </select>
         </Row>
+        {visit && (
+          <Row label="Comes home" htmlFor="trip-back">
+            <select id="trip-back" className="ds-inline" value={back} onChange={(event) => setBack(Number(event.currentTarget.value))}>
+              {STAYS.map(([minutes, label]) => <option key={minutes} value={minutes}>{label}</option>)}
+            </select>
+          </Row>
+        )}
       </Card>
       {error && <Note>{error}</Note>}
       <div className="trip-editor-actions">
