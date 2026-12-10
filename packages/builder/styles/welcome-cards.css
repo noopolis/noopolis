@@ -1,6 +1,6 @@
 .welcome-center:not(.choosing) { gap: clamp(20px, 3.7vh, 38px); padding-top: clamp(42px, 11vh, 120px); }
-.canvas-greeting h1 { font-size: clamp(45px, 7.8cqi, 99px); }
-.canvas-greeting p { max-width: 56ch; font-size: clamp(15px, 1.8cqi, 19px); margin-top: 17px; }
+.canvas-greeting h1 { font-size: var(--text-hero-sm); }
+.canvas-greeting p { max-width: 56ch; font-size: var(--text-lead); margin-top: 17px; }
 .canvas-greeting a {
   color: var(--welcome-cards-a-ink);
   text-decoration: underline;
@@ -36,9 +36,9 @@
   background-image: url("../src/assets/welcome-city.webp"); background-size: 94% auto; background-position: -235% 80%;
 }
 .start-copy { display: grid; gap: 6px; align-content: start; padding: 14px 15px 17px; }
-.start-copy strong { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: clamp(15px, 1.7cqi, 19px); }
+.start-copy strong { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: var(--text-lead); }
 .start-copy strong .icon { color: var(--accent); width: 14px; height: 14px; }
-.start-copy small { color: var(--welcome-cards-small-ink); font-size: var(--text-label); line-height: 1.45; font-weight: 430; }
+.start-copy small { color: var(--welcome-cards-small-ink); font-size: var(--text-md); line-height: 1.45; font-weight: var(--weight-regular); }
 .welcome-tools .start-card:hover, .welcome-tools .start-card:focus-visible { border-color: var(--accent); background: var(--welcome-cards-start-card-fill-2); }
 .welcome-secondary {
   display: flex;
@@ -51,7 +51,7 @@
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
   gap: 3px 18px; flex: none; width: min(100%, 890px); margin-top: auto;
   padding-top: 12px; border-top: 1px solid var(--line);
-  font-size: var(--text-label); color: var(--muted);
+  font-size: var(--text-md); color: var(--muted);
 }
 .ecosystem-footer nav { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; }
 .ecosystem-footer a { display: inline-flex; align-items: center; min-height: 28px; color: var(--ink); }
@@ -60,7 +60,7 @@
 }
 .welcome-github {
   display: inline-flex; align-items: center; gap: 7px; margin-left: auto; padding: 3px 7px;
-  min-height: 32px; color: var(--muted); font-size: var(--text-label); white-space: nowrap;
+  min-height: 32px; color: var(--muted); font-size: var(--text-md); white-space: nowrap;
 }
 .welcome-github .icon { width: 16px; height: 16px; }
 .welcome-github:hover, .welcome-github:focus-visible { color: var(--lime); }
@@ -74,7 +74,7 @@
 }
 .about-hero { display: grid; gap: var(--space-3); }
 .about-story h1 {
-  font-size: clamp(2rem, 4.5vw, 3.25rem);
+  font-size: var(--text-display-lg);
   font-weight: var(--weight-strong);
   line-height: 1.05;
   letter-spacing: -0.03em;

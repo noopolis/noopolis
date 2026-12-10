@@ -66,12 +66,12 @@
   }
   .orbit-pane > .orbit-space { position: relative; inset: auto; flex: 1; min-height: 0; margin-bottom: 58px; }
   .world-hud-footer { padding-top: 6px; gap: 6px; }
-  .world-card .canvas-heading { font-size: var(--text-label); }
+  .world-card .canvas-heading { font-size: var(--text-md); }
   .world-card > p { display: inline; margin: 0 0 0 6px; }
   .world-card .title-line { display: inline-flex; }
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
-  .world-kpis b { font-size: var(--text-label); }
+  .world-kpis b { font-size: var(--text-md); }
   .world-kpis small, .world-kpis-foot { display: none; }
   .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
   /* Intervene opens over the render, so the render never resizes under the pointer. */
@@ -122,12 +122,12 @@
 @media (max-height: 520px) {
   .world-hud { gap: 6px; padding: 8px; top: 8px; }
   .world-hud-footer { padding-top: 6px; gap: 4px; }
-  .world-card .canvas-heading { font-size: var(--text-label); }
+  .world-card .canvas-heading { font-size: var(--text-md); }
   .world-card > p { display: inline; margin: 0 0 0 6px; }
   .world-card .title-line { display: inline-flex; }
   .world-kpis { margin-top: 6px; }
   .world-kpis > div { padding: 4px 8px; }
-  .world-kpis b { font-size: var(--text-label); }
+  .world-kpis b { font-size: var(--text-md); }
   .world-kpis small, .world-kpis-foot { display: none; }
   .world-hud .city-toolbar { padding-top: 6px; gap: 6px; }
   /* Intervene actions sit side by side, without their hints. */

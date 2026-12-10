@@ -175,7 +175,7 @@
 .no-projects,
 .form-hint {
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   line-height: 1.5;
 }
 .no-projects {
@@ -192,7 +192,7 @@
   color: var(--muted);
   border-radius: 6px;
   padding: 8px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .sidebar-action:hover,
 .recent-project:hover {

@@ -20,14 +20,14 @@ dialog:has(.replay-panel) {
   padding: 20px 22px 14px;
 }
 .replay-header h2 {
-  font-size: clamp(22px, 3vw, 32px);
+  font-size: var(--text-display);
   letter-spacing: -0.045em;
   line-height: 1.14;
 }
 .replay-panel small,
 .replay-bottom span,
 .replay-splits span {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .replay-header small {
@@ -67,7 +67,7 @@ dialog:has(.replay-panel) {
   border: 1px solid var(--replay-button-line);
   border-radius: 6px;
   padding: 5px 8px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .replay-days button[aria-pressed="true"],
 .replay-checks label:has(:checked) {
@@ -95,13 +95,13 @@ dialog:has(.replay-panel) {
 }
 .replay-dispatch h3,
 .replay-record h3 {
-  font-size: 19px;
+  font-size: var(--text-xl);
   line-height: 1.25;
   letter-spacing: -0.025em;
   margin: 4px 0;
 }
 .replay-panel p {
-  font-size: 14px;
+  font-size: var(--text-md);
   line-height: 1.5;
   color: var(--replay-p-ink);
   overflow-wrap: anywhere;
@@ -110,7 +110,7 @@ dialog:has(.replay-panel) {
   color: var(--lime);
   text-decoration: underline;
   text-underline-offset: 3px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .replay-dispatch footer,
 .replay-bottom {
@@ -128,8 +128,8 @@ dialog:has(.replay-panel) {
 .replay-leader {
   display: grid;
   gap: 6px;
-  font-size: var(--text-label);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .replay-leader select,
 .replay-leader textarea {
@@ -144,7 +144,7 @@ dialog:has(.replay-panel) {
 }
 .replay-leader textarea {
   resize: vertical;
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .replay-prior summary {
   cursor: pointer;
@@ -198,7 +198,7 @@ dialog:has(.replay-panel) {
   gap: 6px;
 }
 .replay-splits strong {
-  font-size: 24px;
+  font-size: var(--text-2xl);
 }
 @media (max-width: 600px) {
   .replay-header,

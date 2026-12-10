@@ -1,10 +1,10 @@
 .shell { --header-height: 48px; grid-template-rows: var(--header-height) minmax(0, 1fr); }
 .topbar { padding-inline: 15px; gap: 14px; }
 .topbar .brand { flex: none; }
-.topbar .brand b { font-size: 17px; }
+.topbar .brand b { font-size: var(--text-lg); }
 .project-nameplate {
   min-width: 0; max-width: 30ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  border-left: 1px solid var(--line); padding-left: 14px; color: var(--editor-project-nameplate-ink); font-size: var(--text-label); font-weight: 600;
+  border-left: 1px solid var(--line); padding-left: 14px; color: var(--editor-project-nameplate-ink); font-size: var(--text-md); font-weight: var(--weight-strong);
 }
 .header-actions { gap: 5px; }
 .topbar-project .project-action,
@@ -46,8 +46,8 @@
 .editor-deck .canvas-heading, .editor-deck .map-title p {
   display: block; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
-.editor-deck .canvas-heading { font-size: var(--text-label); font-weight: 620; letter-spacing: 0; }
-.editor-deck .map-title p { color: var(--editor-p-ink); font-size: var(--text-label); }
+.editor-deck .canvas-heading { font-size: var(--text-md); font-weight: var(--weight-strong); letter-spacing: 0; }
+.editor-deck .map-title p { color: var(--editor-p-ink); font-size: var(--text-md); }
 .editor-deck .title-line { flex-shrink: 0; max-width: 62%; }
 .editor-deck .title-line > button { min-height: 21px; max-width: 50%; overflow: hidden; }
 .editor-deck .cast-strip { min-height: 43px; padding: 3px 12px; gap: 10px; }
@@ -95,7 +95,7 @@
 
 .inspector .world-sections { display: grid; gap: 12px; }
 .inspect-content .field { display: grid; gap: 6px; margin: 10px 0 12px; }
-.inspect-content .field > span { font-size: var(--text-label); font-weight: 560; color: var(--muted); }
+.inspect-content .field > span { font-size: var(--text-md); font-weight: var(--weight-medium); color: var(--muted); }
 .inspect-content .field select { width: 100%; }
 .simulation-field { padding-block: 5px; }
 .simulation-field summary { cursor: pointer; margin-bottom: 8px; }

@@ -39,7 +39,7 @@ summary:focus-visible {
 }
 b,
 strong {
-  font-weight: 640;
+  font-weight: var(--weight-strong);
 }
 .icon {
   display: inline-block;
@@ -63,8 +63,8 @@ strong {
   min-height: 34px;
   padding: 7px 12px;
   border-radius: 7px;
-  font-weight: 640;
-  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-md);
   white-space: nowrap;
   transition: background-color 0.14s, border-color 0.14s, color 0.14s;
 }
@@ -96,10 +96,10 @@ strong {
 }
 .kicker {
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  font-weight: 720;
+  font-weight: var(--weight-heavy);
   line-height: 1.4;
 }
 .blue {
@@ -146,7 +146,7 @@ strong {
   place-items: center;
   background: var(--icon-bg, var(--base-initials-fill));
   color: var(--hue, var(--lime));
-  font-weight: 650;
+  font-weight: var(--weight-strong);
 }
 .avatar {
   display: block;

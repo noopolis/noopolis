@@ -12,7 +12,7 @@
     padding: 17px 20px;
   }
   .gesture-hint {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
   }
   .cast-strip {
     gap: 10px;
@@ -66,7 +66,7 @@
     gap: 5px;
   }
   .brand b {
-    font-size: 16px;
+    font-size: var(--text-lg);
   }
   .brand::before {
     width: 25px;
@@ -78,14 +78,14 @@
     display: none;
   }
   .project-button {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
     gap: 3px;
   }
   .header-actions {
     gap: 3px;
   }
   .header-actions .button {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
     padding: 5px 7px;
     min-height: 29px;
     gap: 3px;
@@ -136,11 +136,11 @@
     padding: 13px 12px;
   }
   .map-title p {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
     gap: 5px;
   }
   .view-picker button {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
     padding: 4px 7px;
     gap: 4px;
   }
@@ -149,7 +149,7 @@
     height: 12px;
   }
   h1 {
-    font-size: 22px;
+    font-size: var(--text-2xl);
   }
   .stage-tools {
     left: 10px;
@@ -173,7 +173,7 @@
     gap: 8px;
   }
   .cast-caption {
-    font-size: var(--text-label);
+    font-size: var(--text-md);
     gap: 4px;
   }
   .cast-caption > .icon,

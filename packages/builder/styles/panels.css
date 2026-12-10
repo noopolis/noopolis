@@ -175,7 +175,7 @@
   background: transparent;
 }
 .hero-art .initials {
-  font-size: 69px;
+  font-size: var(--text-art);
 }
 .hero-shade {
   position: absolute;
@@ -207,15 +207,15 @@
   bottom: 13px;
 }
 .identity-name h2 {
-  font-size: clamp(25px, 2.2vw, 32px);
-  font-weight: 650;
+  font-size: var(--text-display);
+  font-weight: var(--weight-strong);
   line-height: 1.08;
   letter-spacing: -0.055em;
   color: var(--panels-h2-ink);
   text-shadow: 0 1px 6px var(--panels-h2-glow);
 }
 .identity-name p {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--panels-p-ink);
   margin-top: 3px;
 }

@@ -21,7 +21,7 @@
   height: 60px;
   gap: 6px;
   padding: 0 16px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--hue);
 }
 .group-summary span {
@@ -42,7 +42,7 @@
   border-radius: 16px;
 }
 .container-frame > .group-head .group-title b {
-  font-size: 17px;
+  font-size: var(--text-lg);
   max-width: 240px;
 }
 .group-meta {
@@ -87,7 +87,7 @@
   height: 15px;
 }
 .group-title b {
-  font-size: 14px;
+  font-size: var(--text-md);
   letter-spacing: -0.025em;
   max-width: 160px;
   white-space: nowrap;
@@ -96,7 +96,7 @@
 }
 .group-title small {
   color: var(--hue);
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
   opacity: 0.82;
 }
 .group-count {
@@ -104,7 +104,7 @@
   align-items: center;
   gap: 4px;
   color: var(--hue);
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
 }
 .group-count .icon {
   width: 13px;
@@ -167,7 +167,7 @@
   bottom: 15px;
   z-index: 2;
   color: var(--hue);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .actor {
   z-index: 4;
@@ -215,14 +215,14 @@
   border-color: var(--lime);
 }
 .actor-select > b {
-  font-size: 15px;
+  font-size: var(--text-lg);
   color: var(--text-strong);
   line-height: 1.2;
   margin: 8px 2px 0;
   letter-spacing: -0.02em;
 }
 .actor-select > small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   line-height: 1.25;
   margin: 3px 2px 0;
   color: var(--text-muted);
@@ -257,7 +257,7 @@
   border: 1px solid var(--nodes-lead-marker-line);
   border-radius: 5px;
   font-style: normal;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   line-height: 15px;
   text-align: center;
   width: 16px;
@@ -287,11 +287,11 @@
   text-overflow: ellipsis;
 }
 .shared-node b {
-  font-size: var(--text-label);
-  font-weight: 650;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .shared-node small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--nodes-small-ink);
   margin-top: 2px;
 }
@@ -308,7 +308,7 @@
   border: 1px solid var(--group-border);
   border-radius: 5px;
   padding: 3px 6px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .subgroup-link .icon {
   width: 13px;

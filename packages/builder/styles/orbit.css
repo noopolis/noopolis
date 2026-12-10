@@ -24,7 +24,7 @@
 }
 .orbit-space .camera-cut-veil[hidden] { display: none !important; }
 .orbit-space .map-credit {
-  position: absolute; right: 14px; bottom: 74px; font: 500 11px var(--sans, sans-serif); color: var(--text-faint);
+  position: absolute; right: 14px; bottom: 74px; font: var(--weight-medium) var(--text-xs) var(--sans, sans-serif); color: var(--text-faint);
   pointer-events: none; text-shadow: 0 1px 3px var(--city-district-shadow);
 }
 .orbit-space[data-mode="pan"], .orbit-space[data-mode="pan"] .orbit-hit { cursor: move; }
@@ -78,10 +78,10 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
-.orbit-caption { font-size: var(--text-label); }
-.orbit-caption b { font-weight: 650; }
-.orbit-caption small { font-size: var(--text-label); color: var(--orbit-small-ink); }
-.orbit-hit.is-person b { font-size: var(--text-label); font-weight: 550; }
+.orbit-caption { font-size: var(--text-md); }
+.orbit-caption b { font-weight: var(--weight-strong); }
+.orbit-caption small { font-size: var(--text-md); color: var(--orbit-small-ink); }
+.orbit-hit.is-person b { font-size: var(--text-md); font-weight: var(--weight-medium); }
 .orbit-hit.is-person small { display: none; }
 .orbit-hit:is(:hover,.is-active,:focus-visible) .orbit-caption { color: var(--orbit-hit-ink); background: var(--orbit-hit-fill); }
 .orbit-path {
@@ -96,7 +96,7 @@
   overflow-x: auto;
   white-space: nowrap;
   scrollbar-width: thin;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .orbit-path > * { flex: none; }
 .orbit-path button { font: inherit; color: var(--orbit-button-ink); padding: 4px 5px; }
@@ -122,7 +122,7 @@
   min-height: 31px;
   padding: 3px 11px;
   border-radius: 6px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--orbit-button-ink-3);
 }
 .orbit-tools button[aria-pressed="true"] { background: var(--soft-hover); color: var(--ink-strong); }
@@ -130,7 +130,7 @@
 .orbit-pages { right: 17px; bottom: 14px; padding: 1px; }
 .orbit-pages button { padding: 5px; }
 .orbit-pages .icon { width: 14px; height: 14px; }
-.orbit-pages output { font: var(--text-label) var(--mono); margin: 0 3px; color: var(--orbit-output-ink); }
+.orbit-pages output { font: var(--text-md) var(--mono); margin: 0 3px; color: var(--orbit-output-ink); }
 .orbit-pages button:disabled { opacity: 0.35; }
 .map-stage:has(.orbit-pages:not([hidden])) .gesture-hint { display: none; }
 @container orbit-stage (max-width: 570px) {

@@ -27,8 +27,8 @@
   padding: 7px 12px;
   gap: 7px;
   border-radius: 6px;
-  font-size: var(--text-label);
-  font-weight: 610;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   white-space: nowrap;
 }
 .welcome-action .icon {
@@ -67,16 +67,16 @@
   text-align: center;
 }
 .canvas-greeting h1 {
-  font-size: clamp(52px, 13.5cqi, 144px);
+  font-size: var(--text-hero);
   line-height: 0.96;
   letter-spacing: -0.03em;
-  font-weight: 650;
+  font-weight: var(--weight-strong);
   text-wrap: balance;
 }
 .canvas-greeting p {
   max-width: 48ch;
   margin: clamp(16px, 3vh, 28px) auto 0;
-  font-size: clamp(15px, 2.1cqi, 21px);
+  font-size: var(--text-lead);
   line-height: 1.5;
   text-wrap: pretty;
   color: var(--muted);
@@ -99,7 +99,7 @@
   flex: none;
 }
 .starter-card h1 {
-  font-size: 23px;
+  font-size: var(--text-2xl);
 }
 .starter-card.preset-chooser {
   width: min(100%, 1040px);
@@ -112,8 +112,8 @@
 .project-name {
   display: grid;
   gap: 7px;
-  font-size: var(--text-label);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .create-actions,
 .starter-tabs {
@@ -131,7 +131,7 @@
   border: 1px solid var(--line);
   border-radius: 6px;
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .starter-tabs [aria-pressed="true"] {
   color: var(--lime);

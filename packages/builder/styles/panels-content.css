@@ -14,8 +14,8 @@
 .tabs button {
   align-self: stretch;
   position: relative;
-  font-size: var(--text-label);
-  font-weight: 620;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--faint);
   gap: 3px;
   padding: 0 1px;
@@ -35,7 +35,7 @@
   bottom: -1px;
 }
 .tabs small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   padding: 1px 4px;
 }
 .inspect-content {
@@ -46,7 +46,7 @@
 .inspect-content section > p,
 .memory-entry p,
 .directory p {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--panels-p-ink-2);
   line-height: 1.55;
   margin-top: 6px;
@@ -67,7 +67,7 @@
   margin-top: 7px;
 }
 .trait-list span {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   padding: 3px 8px;
   color: var(--panels-span-ink);
   border: 1px solid var(--panels-span-line);
@@ -123,10 +123,10 @@
   display: block;
 }
 .member-row b {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .member-row small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-top: 1px;
   color: var(--faint);
 }
@@ -139,7 +139,7 @@
 .mode-chip,
 .memory-scope {
   gap: 7px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-top: 8px;
   color: var(--muted);
 }
@@ -170,7 +170,7 @@
 }
 .memory-entry p {
   margin: 0;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .inspect-content section > .button {
   margin-top: 10px;

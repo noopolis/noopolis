@@ -32,7 +32,7 @@ a.button,
   height: 2.25rem;
 }
 .asset-mark > span:last-child {
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
 }
 .setting-note,
 .profile-details summary {
@@ -44,7 +44,7 @@ a.button,
 .field textarea[name="prompt"],
 .field textarea[name="soul"],
 .field textarea[name="seed"] {
-  font: var(--text-label)/1.6 var(--mono);
+  font: var(--text-md)/1.6 var(--mono);
   min-height: 120px;
   tab-size: 2;
 }
@@ -64,7 +64,7 @@ a.button,
   min-width: 0;
 }
 .tool-list legend {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   padding: 0 5px;
   color: var(--muted);
 }
@@ -82,7 +82,7 @@ a.button,
   align-items: center;
   gap: 7px;
   min-height: 28px;
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
   overflow-wrap: anywhere;
 }
 .inspect-content .tool-list {
@@ -95,7 +95,7 @@ a.button,
 }
 .agent-memory .setting-note {
   width: 100%;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
   line-height: 1.5;
 }

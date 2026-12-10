@@ -40,8 +40,8 @@
   color: var(--workspace-brand-ink);
 }
 .brand b {
-  font-size: 20px;
-  font-weight: 710;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-heavy);
   letter-spacing: -0.055em;
 }
 .brand::before {
@@ -62,7 +62,7 @@
   min-width: 0;
 }
 .crumb-root {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--faint);
   gap: 13px;
 }
@@ -72,8 +72,8 @@
 .project-button {
   border-radius: 5px;
   padding: 5px 4px;
-  font-weight: 620;
-  font-size: var(--text-label);
+  font-weight: var(--weight-strong);
+  font-size: var(--text-md);
   gap: 9px;
   overflow: hidden;
   white-space: nowrap;
@@ -95,7 +95,7 @@
 .save-state {
   gap: 7px;
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-right: 8px;
 }
 .status-dot {
@@ -119,8 +119,8 @@
   z-index: 15;
 }
 .popover h3 {
-  font-size: var(--text-label);
-  font-weight: 630;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .project-menu {
   top: 36px;
@@ -130,7 +130,7 @@
   overflow: auto;
 }
 .project-menu h3 {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
@@ -233,16 +233,16 @@
   align-items: center;
 }
 h1 {
-  font-size: clamp(22px, 2vw, 30px);
+  font-size: var(--text-display);
   line-height: 1.12;
   letter-spacing: -0.05em;
-  font-weight: 580;
+  font-weight: var(--weight-medium);
 }
 .map-title p,
 .directory header p {
   gap: 7px;
   margin-top: 6px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .map-title p i,
@@ -270,8 +270,8 @@ h1 {
   border-radius: 5px;
   padding: 5px 10px;
   color: var(--muted);
-  font-size: var(--text-label);
-  font-weight: 590;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
 }
 .view-picker button.chosen {
   background: var(--line-subtle);
@@ -300,15 +300,15 @@ h1 {
 .cast-caption {
   gap: 8px;
   flex: none;
-  font-weight: 640;
-  font-size: 14px;
+  font-weight: var(--weight-strong);
+  font-size: var(--text-md);
 }
 .cast-caption .icon {
   color: var(--muted);
 }
 .cast-caption small,
 .tabs small {
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
   color: var(--workspace-small-ink);
   background: var(--surface-hover);
   border-radius: 4px;
@@ -349,7 +349,7 @@ h1 {
 }
 .view-all {
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   margin-left: auto;
   white-space: nowrap;
   flex-direction: row-reverse;

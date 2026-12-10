@@ -86,8 +86,8 @@
   border-radius: 5px;
   background: var(--map-wire-label-fill);
   color: var(--map-wire-label-ink);
-  font-size: var(--text-label);
-  font-weight: 550;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   padding: 2px 6px;
   gap: 4px;
   line-height: 1.2;
@@ -96,7 +96,7 @@
   text-overflow: ellipsis;
 }
 .wire-label span {
-  font: 14px/9px var(--sans);
+  font: var(--text-md)/9px var(--sans);
   opacity: 0.75;
 }
 .wire-label[data-direction="left"] {
@@ -179,13 +179,13 @@
   gap: 0;
 }
 .canvas-tools [data-zoom] {
-  font: var(--text-label) var(--mono);
+  font: var(--text-md) var(--mono);
   min-width: 40px;
   padding: 0;
   color: var(--map-canvas-tools-ink);
 }
 .gesture-hint {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   gap: 7px;
   color: var(--faint);
   background: var(--map-gesture-hint-fill);
@@ -208,7 +208,7 @@
 }
 .empty-canvas h2,
 .empty-state h2 {
-  font-size: 20px;
+  font-size: var(--text-xl);
   letter-spacing: -0.035em;
   margin: 7px 0;
 }
@@ -218,8 +218,8 @@
   margin: 6px 0 14px;
 }
 .canvas-heading {
-  font-size: clamp(22px, 2vw, 30px);
-  font-weight: 580;
+  font-size: var(--text-display);
+  font-weight: var(--weight-medium);
   letter-spacing: -0.05em;
   line-height: 1.12;
 }

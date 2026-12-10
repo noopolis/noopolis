@@ -62,14 +62,14 @@
   border-radius: 6px;
 }
 .directory-card > b {
-  font-size: 15px;
+  font-size: var(--text-lg);
 }
 .directory-card > span:not(.avatar),
 .directory-card small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
 }
 .directory-card small {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--faint);
 }

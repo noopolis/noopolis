@@ -99,8 +99,8 @@ dialog:has(.agent-edit-form) {
   gap: var(--space-2);
 }
 .field-head label {
-  font-size: var(--text-label);
-  font-weight: 620;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--forms-span-ink);
 }
 .agent-section-hint {

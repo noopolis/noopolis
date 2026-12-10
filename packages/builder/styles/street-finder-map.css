@@ -40,9 +40,9 @@
 .atlas-district.is-active { fill: var(--street-finder-map-is-active-fill); stroke: var(--street-finder-map-is-active-stroke); fill-opacity: .42; stroke-width: 2; stroke-dasharray: none; }
 .atlas-building.is-active { fill: var(--street-finder-map-is-active-fill-2); stroke: var(--street-finder-map-is-active-stroke-2); stroke-width: 2.2; opacity: 1; }
 .atlas-drawing [data-finder-place]:focus-visible { outline: none; }
-.atlas-symbol { font: 650 13px var(--sans,system-ui); fill: var(--street-finder-map-atlas-symbol-fill); }
+.atlas-symbol { font: var(--weight-strong) var(--text-sm) var(--sans,system-ui); fill: var(--street-finder-map-atlas-symbol-fill); }
 .atlas-name { paint-order: stroke fill; stroke: var(--street-finder-map-atlas-name-stroke); stroke-width: 3.7px; stroke-linejoin: round; }
-.atlas-symbol[data-kind="neighborhood"], .atlas-symbol[data-kind="region"] { font: 750 14px var(--sans,system-ui); letter-spacing: .035em; fill: var(--street-finder-map-atlas-symbol-fill-2); }
+.atlas-symbol[data-kind="neighborhood"], .atlas-symbol[data-kind="region"] { font: var(--weight-heavy) var(--text-md) var(--sans,system-ui); letter-spacing: .035em; fill: var(--street-finder-map-atlas-symbol-fill-2); }
 .atlas-symbol[data-kind="transit"] { color: var(--street-finder-map-atlas-symbol-ink); }
 .atlas-symbol[data-mode="train"],.atlas-symbol[data-mode="tram"] { color: var(--street-finder-map-atlas-symbol-ink-2); }
 .atlas-symbol[data-kind="transit"] circle:not(.atlas-target) { fill: currentColor; stroke: var(--street-finder-map-circle-stroke); stroke-width: 1.4; }
@@ -54,7 +54,7 @@
 .atlas-symbol[data-kind="region"] circle:not(.atlas-target) { fill:var(--street-finder-map-circle-fill-3);stroke:var(--street-finder-map-circle-stroke-4);stroke-width:1.6; }
 .atlas-symbol.is-active .atlas-name { fill: var(--street-finder-map-atlas-name-fill); stroke: var(--street-finder-map-atlas-name-stroke-2); }
 .atlas-symbol.is-active rect, .atlas-symbol.is-active circle:not(.atlas-target) { stroke: var(--street-finder-map-rect-stroke-2); stroke-width: 2.5; }
-.atlas-north { pointer-events: none; fill: var(--street-finder-map-atlas-north-fill); font: 700 11px var(--sans,system-ui); }
+.atlas-north { pointer-events: none; fill: var(--street-finder-map-atlas-north-fill); font: var(--weight-heavy) var(--text-xs) var(--sans,system-ui); }
 .atlas-north path { fill: var(--street-finder-map-path-fill); stroke: var(--street-finder-map-path-stroke-2); stroke-width: .7; }
 .atlas-controls { position: absolute; bottom: 9px; right: 9px; display: flex; align-items: center; padding: 2px; border: 1px solid var(--street-finder-map-atlas-controls-line); border-radius: 7px; background: var(--street-finder-map-atlas-controls-fill); }
 .atlas-controls button { padding: 4px; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 4px; color: var(--street-finder-map-button-ink); }

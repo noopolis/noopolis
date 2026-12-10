@@ -5,20 +5,28 @@
   --sans: "DM Sans", "DM Sans Fallback", system-ui, sans-serif;
   --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
 
-  /* Type scale: caption, meta, label, body, title, figure, display. */
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-label: 0.875rem;
-  --text-md: 14px;
+  /* Type scale. Every font size in every stylesheet is one of these; ui/type.test.ts rejects any other. */
+  --text-2xs: 10px; /* dense data: timeline ticks, calendar cells, map badges */
+  --text-xs: 11px; /* captions and meta */
+  --text-sm: 12px; /* secondary text */
+  --text-md: 14px; /* body, labels and titles */
   --text-lg: 16px;
   --text-xl: 20px;
   --text-2xl: 24px;
+  /* Display sizes for page and panel heroes, fluid with the viewport or their container. */
+  --text-lead: clamp(15px, 1.8cqi, 20px);
+  --text-display: clamp(22px, 2.2vw, 32px);
+  --text-display-lg: clamp(2rem, 4.5vw, 3.25rem);
+  --text-hero-sm: clamp(45px, 7.8cqi, 99px);
+  --text-hero: clamp(52px, 13.5cqi, 144px);
+  --text-art: 69px; /* initials drawn as a portrait */
   --leading-tight: 1.2;
   --leading-normal: 1.45;
   --leading-relaxed: 1.6;
   --weight-regular: 400;
   --weight-medium: 560;
   --weight-strong: 650;
+  --weight-heavy: 720;
   --tracking-caps: 0.06em;
 
   /* Spacing & padding scale on a 4px grid. */

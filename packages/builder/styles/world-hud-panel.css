@@ -234,7 +234,7 @@
   border-radius: 0;
   background: transparent;
   color: var(--ink-soft);
-  font: var(--weight-medium) 16px / 1 var(--sans, sans-serif);
+  font: var(--weight-medium) var(--text-lg) / 1 var(--sans, sans-serif);
   cursor: pointer;
   transition: background .15s, color .15s;
 }

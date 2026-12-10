@@ -104,8 +104,8 @@ dialog .app-settings-form {
 .field > span,
 fieldset legend,
 summary {
-  font-size: var(--text-label);
-  font-weight: 620;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
   color: var(--forms-span-ink);
 }
 .field input,
@@ -141,7 +141,7 @@ summary {
   display: flex;
   align-items: center;
   gap: 4px;
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   background: var(--surface-hover);
   padding: 3px 6px;
   border-radius: 4px;
@@ -164,7 +164,7 @@ summary {
   gap: 10px;
   margin-bottom: 13px;
   color: var(--muted);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .form-robot .avatar {
   width: 48px;
@@ -211,14 +211,14 @@ summary {
 .form-error,
 .form-foot .danger {
   color: var(--forms-form-error-ink);
-  font-size: var(--text-label);
+  font-size: var(--text-md);
 }
 .danger {
   margin-right: auto;
 }
 .form-note,
 .form-body > p {
-  font-size: var(--text-label);
+  font-size: var(--text-md);
   color: var(--muted);
   line-height: 1.45;
   margin: 0 0 12px;

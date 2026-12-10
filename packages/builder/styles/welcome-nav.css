@@ -35,8 +35,8 @@
   padding: 5px 9px;
   border-radius: 6px;
   color: var(--muted);
-  font-size: var(--text-label);
-  font-weight: 600;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
 }
 .workspace-link .icon { width: 16px; height: 16px; }
 .workspace-link:hover { color: var(--ink); background: var(--surface-raised); }
@@ -81,6 +81,6 @@
 }
 @media (max-width: 420px) {
   .workspace-links { gap: 1px; padding-inline: 4px; }
-  .workspace-link { gap: 4px; padding-inline: 2px; font-size: var(--text-label); }
+  .workspace-link { gap: 4px; padding-inline: 2px; font-size: var(--text-md); }
   .workspace-link .icon { width: 14px; height: 14px; flex: none; }
 }
