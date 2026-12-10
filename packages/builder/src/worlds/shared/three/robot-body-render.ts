@@ -2,7 +2,7 @@ import { detailedRobotParts } from "./robot-body.ts";
 import { lookModel, lookPose, type LookModel } from "./body-look-models.ts";
 import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import type { Point, SceneCamera, RobotHardware } from "../layout/index.ts";
+import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
@@ -46,6 +46,7 @@ export interface BodyTraffic {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  palette?: Palette | undefined;
   roomLight?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
@@ -66,6 +67,7 @@ export interface BodyPart {
   turn: readonly number[];
   step: number;
   ink: readonly number[];
+  palette?: Palette | undefined;
   roomLight?: number | undefined;
   deformation?: readonly number[] | undefined;
   alpha?: number | undefined;
@@ -160,8 +162,11 @@ function bodyParts<K>({ body, item, idle, id, at, scale }: Candidate<K>, tick: n
   const step = body.posture === "standing" ? item.step || 0 : 0;
   // A seated furnishing carries no look of its own; the scene's looks dress it by id.
   const look = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture)) : undefined);
-  if (look) return [{ mesh: look.near, id, at, scale: body.look ? scale : scale * Math.min(1, look.scale), turn, step,
-    ink: body.look ? body.ink ?? item.ink ?? look.ink : look.ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}) }];
+  if (look) {
+    const size = body.look ? scale : scale * Math.min(1, look.scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
+    return look.near.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
+      ...(item.roomLight ? { roomLight: item.roomLight } : {}) }));
+  }
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
@@ -246,7 +251,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
   const frame = { ...(base && { base }), layers: keyed, idleVisible };
-  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy));
+  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];
   for (const item of traffic ?? []) {
@@ -255,7 +260,13 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       expanded.push(...parts);
       continue;
     }
-    expanded.push(item);
+    const look = item.body?.look;
+    if (look) {
+      // A body look draws its plain model and its parts at the same place, in its own colours.
+      const dressed = { ...item, palette: look.palette };
+      expanded.push(dressed);
+      if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
+    } else expanded.push(item);
     if (item.alpha === 0) continue;
     let focused = !!selectedId && (item.id === selectedId || item.driver === selectedId);
     if (item.riders?.length) {
@@ -266,7 +277,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
         else expanded.push({
           mesh: rider.fallbackMesh, id: rider.id, at: rider.at, scale: rider.scale,
           turn: rider.heading === undefined ? item.turn : [Math.cos(rider.heading), Math.sin(rider.heading)],
-          step: 0, ink: rider.ink, ...(item.alpha !== undefined && { alpha: item.alpha }),
+          step: 0, ink: rider.ink, ...(rider.look && { palette: rider.look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
         });
       }
     }

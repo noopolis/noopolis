@@ -133,7 +133,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     (items ?? []).filter((item) => onScreen(item, camera)).map((item) => ({
       shape: vertices(item.mesh), at: vec3(item.at), scale: item.scale, turn: [item.turn[0] ?? 1, item.turn[1] ?? 0], step: item.step,
       ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: item.deformation ? vec3(item.deformation) : null,
-      ...(item.mesh.gait && { gait: item.mesh.gait }),
+      ...(item.mesh.gait && { gait: item.mesh.gait }), ...(item.palette && { palette: item.palette }),
     }));
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>
     end <= first ? [] : hidden?.size && mesh.figures?.size

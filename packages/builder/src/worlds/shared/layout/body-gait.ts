@@ -25,6 +25,8 @@ export const gaitKinds = Object.freeze({
   waddle: 6,
   // Six legs below 0.2 at |z| >= 0.15 in two tripods (front and back pairs against the middle).
   hexapod: 7,
+  // A person: legs below the hips (0.44), arms (and what they hold) at |z| >= tune, so every build walks in one frame.
+  person: 8,
 });
 
 export const robotGait: BodyGait = [0, 0];
@@ -43,6 +45,12 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
     const legSwing = legs * Math.sign(z) * s, armSwing = -arms * Math.sign(z) * s;
     const bob = clamp((y - .32) / .14) * walkStepBob * Math.abs(s);
     return [x + walkLegSwing * legSwing + walkArmSwing * armSwing, y + walkFootLift * Math.max(0, legSwing) + bob, z];
+  }
+  if (kind === 8) {
+    const arm = Math.abs(z) >= tune ? 1 : 0, legs = clamp((.44 - y) / .36) * (1 - arm), arms = arm * clamp((.8 - y) / .36);
+    const swing = legs * Math.sign(z) * s;
+    return [x + walkLegSwing * swing - .19 * arms * Math.sign(z) * s,
+      y + walkFootLift * Math.max(0, swing) + clamp((y - .32) / .14) * walkStepBob * Math.abs(s), z];
   }
   if (kind === 1) {
     const arm = Math.abs(z) >= .15 && y >= .4 ? 1 : 0;
@@ -92,6 +100,14 @@ vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
     float armSwing=-arms*sign(p.z)*s;
     float bob=clamp((p.y-.32)/.14,0.,1.)*${walkStepBob}*abs(s);
     p.xy+=vec2(${walkLegSwing}*legSwing+${walkArmSwing}*armSwing,${walkFootLift}*max(0.,legSwing)+bob);
+    return p;
+  }
+  if(k>7.5){
+    float arm=step(tune,abs(p.z));
+    float legs=gaitClamp((.44-p.y)/.36)*(1.-arm), arms=arm*gaitClamp((.8-p.y)/.36), swing=legs*sign(p.z)*s;
+    float y=p.y;
+    p.x+=${walkLegSwing}*swing-.19*arms*sign(p.z)*s;
+    p.y+=${walkFootLift}*max(0.,swing)+gaitClamp((y-.32)/.14)*${walkStepBob}*abs(s);
     return p;
   }
   if(k<1.5){

@@ -1,40 +1,101 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookIds, bodyLookResolver } from "@noopolis/model";
+import type { SceneCamera } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
+import { personOf } from "./look-person-traits.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
+import type { CityMesh } from "./city-mesh.ts";
 
-test("every look but the robot has a plain and a near model with its gait, on its feet", () => {
+const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
+const top = (meshes: readonly CityMesh[]): number => Math.max(...meshes.flatMap((mesh) => mesh.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0))));
+const robotHeight = (): number => {
+  const [robot] = trafficInstances([{ id: "a", mode: "walk", at: [0, 0, 0] }]);
+  assert.ok(robot);
+  return top([robot.mesh]);
+};
+
+test("every look but the robot has plain and near models with its gait, on its feet", () => {
   for (const look of bodyLookIds) {
     const model = lookModel(look, "agent-7");
     if (look === "robot") { assert.equal(model, undefined); continue; }
     assert.ok(model, look);
-    assert.ok(model.mid.gait && model.near.gait, look + " has a gait");
-    assert.ok(model.near.faces.length >= model.mid.faces.length, look + " is more detailed close up");
-    assert.ok(model.mid.faces.length < 220, look + " stays light for crowds: " + model.mid.faces.length + " faces");
-    const lowest = Math.min(...model.mid.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0)));
+    const plain = [model.mid, ...model.parts];
+    assert.ok(plain.every((mesh) => mesh.gait) && model.near.every((mesh) => mesh.gait), look + " has a gait");
+    assert.ok(faces(model.near) >= faces(plain), look + " is more detailed close up");
+    assert.ok(faces(plain) < 420, look + " stays light for crowds: " + faces(plain) + " faces");
+    const lowest = Math.min(...plain.flatMap((mesh) => mesh.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0))));
     assert.ok(lowest > -.02, look + " stands on the ground");
     for (const pose of ["seated", "sleeping"] as const) assert.ok(lookModel(look, "agent-7", pose)?.mid.faces.length, look + " " + pose);
   }
 });
 
-test("the same id always wears the same variant, and people vary", () => {
+test("people vary in every trait from their seed, and the same id is always the same person", () => {
+  assert.deepEqual(personOf("a", false), personOf("a", false));
   assert.equal(lookModel("person", "a")?.mid, lookModel("person", "a")?.mid);
-  const shapes = new Set(Array.from({ length: 200 }, (_, i) => lookModel("person", "p" + i)?.mid));
-  assert.ok(shapes.size >= 20 && shapes.size <= 24, String(shapes.size));
-  const paints = new Set(Array.from({ length: 200 }, (_, i) => String(lookModel("dog", "d" + i)?.ink)));
-  assert.ok(paints.size >= 5);
+  const people = Array.from({ length: 3000 }, (_, i) => personOf("p" + i, i % 7 === 0));
+  const seen = (key: keyof ReturnType<typeof personOf>): number => new Set(people.map((p) => String(p[key]))).size;
+  assert.equal(seen("age"), 3);
+  assert.equal(seen("build"), 6);
+  assert.equal(seen("garment"), 7);
+  assert.equal(seen("hair"), 15);
+  assert.equal(seen("hat"), 5);
+  assert.equal(seen("beard"), 4);
+  for (const key of ["eyes", "nose", "mouth"] as const) assert.equal(seen(key), 5, key);
+  assert.ok(seen("palette") > 2950, "colourways barely repeat: " + seen("palette"));
+  assert.ok(people.some((p) => p.cane) && people.some((p) => p.glasses !== "none") && people.some((p) => p.bag === "backpack"));
 });
 
-test("walkers wear the world's looks; without a mix they stay robots", () => {
+test("a crowd of different people draws from a bounded set of shared parts", () => {
+  const meshes = new Set<CityMesh>();
+  for (let i = 0; i < 5000; i++) {
+    const model = lookModel("person", "crowd-" + i, "standing", i % 8 === 0);
+    assert.ok(model);
+    for (const mesh of [model.mid, ...model.parts]) meshes.add(mesh);
+  }
+  assert.ok(meshes.size < 160, "shared plain parts: " + meshes.size);
+});
+
+test("adults stand at least as tall as the classic robot, children smaller", () => {
+  const robot = robotHeight();
+  for (let i = 0; i < 400; i++) {
+    const adult = lookModel("person", "tall-" + i);
+    assert.ok(adult);
+    if (personOf("tall-" + i, false).age === "adult") assert.ok(top([adult.mid, ...adult.parts]) * adult.scale >= robot, "person " + i);
+  }
+  const [kid] = trafficInstances([{ id: "k", mode: "walk", at: [0, 0, 0], child: true }], "modern", {}, undefined,
+    bodyLookResolver({ id: "w", people: [{ id: "k", bodyLook: "person" }] }));
+  assert.ok(kid && top([kid.mesh]) * kid.scale < robot);
+});
+
+test("dogs and cats come in breeds and coats", () => {
+  const dogs = new Set<CityMesh>(), coats = new Set<string>(), cats = new Set<CityMesh>();
+  for (let i = 0; i < 400; i++) {
+    const dog = lookModel("dog", "d" + i), cat = lookModel("cat", "c" + i);
+    assert.ok(dog && cat);
+    dogs.add(dog.mid);
+    cats.add(cat.mid);
+    coats.add(String(dog.ink) + dog.palette.join());
+  }
+  assert.equal(dogs.size, 11);
+  assert.equal(cats.size, 6);
+  assert.ok(coats.size >= 25, "dog coats: " + coats.size);
+});
+
+test("walkers wear the world's looks in their own colours; without a mix they stay robots", () => {
   const poses = [{ id: "a", mode: "walk", at: [0, 0, 0] as [number, number, number], moving: true, stride: .4 }];
   const [robot] = trafficInstances(poses);
   assert.equal(robot?.body?.look, undefined);
-  const looks = bodyLookResolver({ id: "w", people: [{ id: "a", bodyLook: "cat" }] });
-  const [cat] = trafficInstances(poses, "modern", {}, undefined, looks);
-  assert.equal(cat?.body?.look?.look, "cat");
-  assert.equal(cat?.mesh, cat?.body?.look?.mid);
-  assert.ok((cat?.scale ?? 1) < .5 && cat?.step !== 0);
+  const looks = bodyLookResolver({ id: "w", people: [{ id: "a", bodyLook: "person" }] });
+  const [person] = trafficInstances(poses, "modern", {}, undefined, looks);
+  const look = person?.body?.look;
+  assert.ok(person && look?.look === "person" && person.mesh === look.mid && person.step !== 0);
+  const camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> = { w: 200, h: 200, scale: 2, down: [0, -1, 0],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: 100 + x * 2, y: 100 - y * 2, depth: z }) };
+  const drawn = robotBodyFrame(camera, trafficInstances([])[0]?.mesh ?? look.mid, null, [person], 0).traffic ?? [];
+  assert.equal(drawn.length, 1 + look.parts.length);
+  assert.ok(drawn.every((part) => part.palette === look.palette));
 });
 
 test("a person rides a bike in the robot's place, and a dog leaves the robot on it", () => {

@@ -1,5 +1,5 @@
 import {
-  trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS,
+  trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS, unpackRgb,
 } from "../layout/index.ts";
 import type { AtmosphereSource, SceneCamera } from "../layout/index.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
@@ -76,7 +76,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
       });
       const a = pts[0];
       if (!a) return;
-      const ink = item && face.tint ? item.ink : undefined;
+      const ink = item && face.tint ? face.slot && item.palette ? unpackRgb(item.palette[face.slot - 1] ?? 0) : item.ink : undefined;
       const rgb = ink ? ink.map(v => Math.round(v * (face.tint ?? 0) * 255)) : face.paint.rgb.map(v => Math.round(v * 255));
       for (let i = 1; i + 1 < pts.length; i++) {
         const b = pts[i], c = pts[i + 1];

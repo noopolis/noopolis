@@ -32,10 +32,11 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   return p;
 }`;
 
-// Per-instance attributes of a moving body (16 floats) and the transform from its model to the world: place and
-// size, heading and stride, paint, room light, breathing, and the look's gait (body-gait.ts).
+// Per-instance attributes of a moving body (24 floats) and the transform from its model to the world: place and
+// size, heading and stride, paint, room light, breathing, the look's gait (body-gait.ts) and its own palette
+// (eight colours packed as 24-bit integers: a person's skin, hair, clothes and shoes; look-kit.ts).
 // The identity transforms are also used for the street and building assets.
-export const trafficInstanceFloats = 16;
+export const trafficInstanceFloats = 24;
 export const trafficAttributes = `
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
@@ -43,6 +44,8 @@ in vec3 itemInk;
 in float itemRoom;
 in vec3 itemDeformation;
 in vec2 itemGait;
+in vec4 itemPaletteA;
+in vec4 itemPaletteB;
 uniform bool trafficPass;
 ${robotMotionShader}
 ${bodyGaitShader}
@@ -53,16 +56,23 @@ vec3 worldPoint(vec3 p) {
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;
 
-// A vertex colour: a negative red asks for the body's paint, a negative blue marks a lamp (below -2.5 glows in its own colour).
+// A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
+// slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour).
 // Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
 out vec3 inkBase;
 flat out float lampFlag;
 flat out vec3 roomLampDir;
+vec3 paletteRgb(float slot) {
+  float k=floor(slot+.5);
+  float v=k<4.5?(k<2.5?(k<1.5?itemPaletteA.x:itemPaletteA.y):(k<3.5?itemPaletteA.z:itemPaletteA.w))
+    :(k<6.5?(k<5.5?itemPaletteB.x:itemPaletteB.y):(k<7.5?itemPaletteB.z:itemPaletteB.w));
+  return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
+}
 void sceneInk(vec3 color) {
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
-  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):vec3(color.rg,blue);
+  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g):vec3(color.rg,blue);
   inkBase=base;
   lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && itemRoom>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);

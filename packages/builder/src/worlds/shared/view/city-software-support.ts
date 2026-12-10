@@ -1,14 +1,15 @@
 import { lamplight, type CityLight } from "../layout/index.ts";
-import type { DistrictMark, Rect, Surface, Point, ScreenPoint, TrafficPlacement } from "../layout/index.ts";
+import type { DistrictMark, Palette, Rect, Surface, Point, ScreenPoint, TrafficPlacement } from "../layout/index.ts";
 import type { MeshFace, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
 export interface PixelImage { width: number; height: number; data: Uint8ClampedArray }
 
 // A face the robot builders tinted: red carries the instance's enamel shade.
-export type PaintedFace = MeshFace & { tint?: number };
+export type PaintedFace = MeshFace & { tint?: number; slot?: number };
 
 // What paintFace places a face with: a traffic body, or a label that projects its own points.
-export type PaintItem = (TrafficPlacement & { ink: readonly number[] }) | { project(point: Point): ScreenPoint; ink?: undefined };
+export type PaintItem = (TrafficPlacement & { ink: readonly number[]; palette?: Palette | undefined })
+  | { project(point: Point): ScreenPoint; ink?: undefined; palette?: undefined };
 
 // A district title as the street's district view prepares it.
 export interface TitleLabel { mesh: SceneMesh; accent: SceneMesh; project(point: Point): ScreenPoint; x: number; y: number; width: number; height: number }
