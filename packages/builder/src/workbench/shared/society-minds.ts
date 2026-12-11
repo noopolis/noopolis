@@ -142,10 +142,10 @@ export function mindWorker(projectId: string): Worker {
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
-        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where);
+        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where, frames.get(projectId)?.tick);
       }
       const deed = event.kind === "act" && event.agent && event.text ? deedOf(event.text, !!event.go) : null;
-      if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time);
+      if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time, undefined, frames.get(projectId)?.tick);
       for (const listener of listeners) listener(projectId, event);
     });
     workers.set(projectId, worker);
@@ -310,7 +310,7 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
 
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
  * waits for them. Returns how many woke and who has no model. */
-export function startProfileRun(project: Society): { started: number; missing: string[]; quiet: string[] } {
+export function startProfileRun(project: Society, paused = false): { started: number; missing: string[]; quiet: string[] } {
   clearWorn(project.id);
   const { models, missing, quiet } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
@@ -320,7 +320,7 @@ export function startProfileRun(project: Society): { started: number; missing: s
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
+  const message = { type: "society", paused, agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
     ...(clothingRules(project) && { clothing: clothingRules(project) }) };
   if (local) {
     const port = localModelsPort();

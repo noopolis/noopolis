@@ -9,17 +9,18 @@ import type { ViewState } from "../shared/index.ts";
 
 function ProjectRow({ project, active, onOpen }: { project: Society; active: boolean; onOpen?: () => void }): React.JSX.Element {
   const kind = projectKindOf(project);
+  const [opening, setOpening] = React.useState(false);
   return (
     <div className={"project-row" + (active ? " is-active" : "")}>
       <DockCard
         className="recent-project"
         art={<Icon name={kind.icon} />}
         title={project.name}
-        detail={kind.name + " · " + count(project.people.length, "agent")}
+        detail={opening ? "Opening project…" : kind.name + " · " + count(project.people.length, "agent")}
         mark="right"
         aria-current={active ? "true" : undefined}
         data={{ "data-action": "open-society", "data-id": project.id }}
-        onClick={onOpen}
+        onClick={() => { setOpening(true); onOpen?.(); }}
       />
       <Action
         action="delete-project"

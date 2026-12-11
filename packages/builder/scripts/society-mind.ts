@@ -22,6 +22,7 @@ import { talkFromRecord, type Decision, type HistoryMessage } from "./society-hi
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
+import { restoreWallets } from "./society-wallets.ts";
 import { trackHoldings } from "./society-loadout.ts";
 import type { Transit } from "./society-transit.ts";
 
@@ -39,6 +40,7 @@ export interface SocietyOptions {
   agents: AgentMindSpec[];
   /** Each agent's starting memory by agent id, planted in its Mneme bank before the first beat. */
   seeds?: Record<string, string>;
+  savedProject?: string;
   marks?: SeedMarks;
   /** The places, each with its bundles (a plain room or open space when it has none). */
   places: (MindPlace & { bundles?: AttachedBundle[]; members?: string[]; label?: string })[];
@@ -131,12 +133,14 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
   // The world clock pays wages from every till with payroll, the same for every body.
+  const saveWallets = await restoreWallets(options.savedProject, world);
   const payday = payroll(world, (staff, text) => {
     const spec = agents.find((agent) => agent.id === staff);
     if (!stopped && spec) post({ kind: "act", agent: staff, body: spec.body, text, reason: "payday", beat, time: view.time });
   });
   // What each agent holds, wears and carries in cards: operator edits and the run's own changes, in the record.
   const holdings = trackHoldings(world, !!options.clothing);
+  saveWallets(holdings, 0);
   const shareWorn = (): void => { for (const change of holdings.worn()) if (!stopped) post({ kind: "worn", ...change }); };
   const decided = new Map<string, BodyAction>();
   // Each LLM body is a Daimon agent on the core turn loop, as in a local run: memory, causal stamps, turn traces and
@@ -243,6 +247,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       if (!stopped) acted(spec, choice, at);
     } finally {
       holdings.note();
+      saveWallets(holdings, view.tick ?? 0);
       shareWorn();
       state("thought");
     }
@@ -300,6 +305,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
     talk?.(at);
     holdings.note();
+    saveWallets(holdings, view.tick ?? 0);
     shareWorn();
   };
   // Starting memories land before the first beat, so the first wake already recalls them.
@@ -320,7 +326,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         || Object.keys(was?.closed ?? {}).join() !== Object.keys(next.civic?.closed ?? {}).join())) wakeNext.add(spec.id);
       transit = next.transit ?? transit;
       world.settle(before);
+      const beforePay = world.record.length;
       if (!stopped) payday(next.minute);
+      if (world.record.length !== beforePay) { holdings.note(); saveWallets(holdings, view.tick ?? 0); }
       for (const spec of agents) {
         const now = world.placeOf(spec.id);
         if (first || !now || now.id === before.get(spec.id) || stopped) continue;
@@ -342,6 +350,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     edit(agentId: string, edit: LiveEdit): Holding {
       if (!holdings.has(agentId)) throw Error("This agent is not in the run.");
       const holding = holdings.edit(agentId, edit);
+      saveWallets(holdings, view.tick ?? 0);
       shareWorn();
       return holding;
     },

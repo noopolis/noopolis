@@ -94,11 +94,19 @@ export function usePageVisible(): boolean {
   return visible;
 }
 
+const preference = (project: string, key: string): string | null => {
+  try { return localStorage.getItem("noopolis.playback." + key + "." + project); } catch { return null; }
+};
+function storePreference(project: string, key: string, value: string): void {
+  try { localStorage.setItem("noopolis.playback." + key + "." + project, value); } catch { /* private browsing */ }
+}
+
 // The session's default speed until the viewer picks one.
 export function usePlaybackSpeed(project: Society, input: PreparedInput["input"] | undefined): [number, (next: number) => void] {
-  const [speed, setSpeedState] = React.useState(() => defaultPlaybackSpeed(project));
-  const speedOverridden = React.useRef(false);
+  const [speed, setSpeedState] = React.useState(() => Number(preference(project.id, "speed")) || defaultPlaybackSpeed(project));
+  const speedOverridden = React.useRef(!!preference(project.id, "speed"));
   const setSpeed = (next: number): void => {
+    storePreference(project.id, "speed", String(next));
     speedOverridden.current = true;
     setSpeedState(next);
   };
@@ -119,11 +127,12 @@ export const startsSky = (frame: { tick: number; sought?: boolean | undefined },
 
 // Projects the viewer paused in this page. Leaving the world for another view and coming back keeps them paused.
 const pausedProjects = new Set<string>();
-export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && !pausedProjects.has(projectId);
+export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && preference(projectId, "paused") !== "true" && !pausedProjects.has(projectId);
 /** Whether a world plays as it opens: only once someone lives in it. An empty city waits, so its clock does not run
  *  while the first home is placed and the first Play is the user's. */
 export const playsOnOpen = (people: number): boolean => people > 0;
 export function rememberRunning(projectId: string, running: boolean): void {
+  storePreference(projectId, "paused", String(!running));
   if (running) pausedProjects.delete(projectId);
   else pausedProjects.add(projectId);
 }

@@ -1,7 +1,10 @@
 // What the agents' minds said and decided in this browser's runs, newest last: each agent's lines (narrator voice and
 // LLM speech) and acts (where it went, what it used or read, when it waited), and the conversations its lines were in.
+import { putRunValue, savedRunValue } from "../../simulation/live/index.ts";
+import { replayTick } from "./replay-tick.ts";
+
 export type MindDeed = "said" | "went" | "used" | "read" | "waited" | "did";
-export interface SaidLine { id: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined }
+export interface SaidLine { id: number; tick: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined }
 
 const KEPT = 24, TALK_KEPT = 120;
 const deeds = new Map<string, SaidLine[]>();
@@ -41,20 +44,38 @@ const keep = (lines: SaidLine[], line: SaidLine, kept: number): SaidLine[] => {
 };
 
 /** Notes something an agent said or did in a society's run. */
-export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string, time?: string, where?: string): void {
+export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string, time?: string, where?: string, tick = 0): void {
   listen();
-  const line: SaidLine = { id: next++, agent, deed, text, ...(time && { time }), ...(where && { where }) };
-  deeds.set(key(projectId, agent), keep(deeds.get(key(projectId, agent)) ?? [], line, KEPT));
+  const line: SaidLine = { id: next++, tick, agent, deed, text, ...(time && { time }), ...(where && { where }) };
+  deeds.set(key(projectId, agent), keep(deeds.get(key(projectId, agent)) ?? [], line, 256));
   if (deed === "said") talk.set(projectId, keep(talk.get(projectId) ?? [], line, TALK_KEPT));
+  void putRunValue("mindFeed", [projectId, agent], deeds.get(key(projectId, agent))).catch(() => {});
+  if (deed === "said") void putRunValue("mindFeed", [projectId, "talk", "lines"], talk.get(projectId)).catch(() => {});
   changed();
 }
 
+export async function restoreDeeds(project: string, ids: string[]): Promise<void> {
+  const restore = async (target: Map<string, SaidLine[]>, name: string, key: string[]): Promise<void> => {
+    const rows = await savedRunValue<SaidLine[]>("mindFeed", key);
+    if (!rows) return;
+    target.set(name, rows);
+    for (const row of rows) next = Math.max(next, row.id + 1);
+  };
+  await Promise.all([restore(talk, project, [project, "talk", "lines"]),
+    ...ids.map(id => restore(deeds, key(project, id), [project, id]))]);
+  changed();
+}
+const atMoment = (project: string, lines: SaidLine[]): SaidLine[] => {
+  const tick = replayTick(project);
+  return tick === undefined ? lines : lines.filter(line => line.tick <= tick);
+};
+
 /** The agent's recent lines and decisions, oldest first. */
-export const recentDeeds = (projectId: string, agent: string): readonly SaidLine[] => deeds.get(key(projectId, agent)) ?? [];
+export const recentDeeds = (projectId: string, agent: string): readonly SaidLine[] => atMoment(projectId, deeds.get(key(projectId, agent)) ?? []).slice(-KEPT);
 
 /** The conversations the agent's lines were in, oldest first: its own lines and what others said where it spoke. */
 export function conversation(projectId: string, agent: string): readonly SaidLine[] {
-  const lines = talk.get(projectId) ?? [];
+  const lines = atMoment(projectId, talk.get(projectId) ?? []);
   const places = new Set(lines.filter((line) => line.agent === agent && line.where).map((line) => line.where));
   return lines.filter((line) => line.agent === agent || (line.where && places.has(line.where))).slice(-KEPT);
 }

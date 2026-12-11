@@ -123,7 +123,10 @@ const report = (error: unknown): void => toast(message(error));
 // soon as the chunk draws a page, so the sidebar's inline edits work before any action.
 let dispatch: Dispatch | undefined;
 const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
-const action: Dispatch = async (name, id, options) => handlers(await loadWorkbench())(name, id, options);
+const action: Dispatch = async (name, id, options) => {
+  if (name === "open-society") await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  return handlers(await loadWorkbench())(name, id, options);
+};
 const createBlank = (name: string, type: string, world: string, template?: string): void =>
   void (template ? action("start-template", template, { name })
     : loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world)))).catch(report);

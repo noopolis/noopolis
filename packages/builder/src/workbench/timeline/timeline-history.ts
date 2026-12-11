@@ -177,6 +177,23 @@ export class TimelineHistory {
     this.rev++;
   }
 
+  restore(snapshot: TimelineSnapshot, tick: number, loop: number): void {
+    this.reset(snapshot.startMinute);
+    for (const bucket of snapshot.buckets) this.byKey.set(bucketKeyOf(bucket.minute), bucket);
+    this.spansList = snapshot.spans.map((span) => ({ ...span }));
+    this.eventsList = [...snapshot.events];
+    this.curMin = snapshot.currentMinute;
+    this.maxMin = snapshot.horizonMinute;
+    this.curFid = snapshot.currentFidelity;
+    this.day = snapshot.day;
+    this.lastTick = tick;
+    this.lastLoop = loop;
+    this.lastRain = (this.byKey.get(bucketKeyOf(this.curMin))?.weather?.rain ?? 0) >= 0.25;
+    this.hasWeatherSeen = snapshot.hasWeather;
+    this.hasProfileSeen = snapshot.hasProfileSplit;
+    this.rev = snapshot.version;
+  }
+
   record(
     frame: LiveFrame,
     minute: number | undefined,

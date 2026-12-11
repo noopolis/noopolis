@@ -3,7 +3,7 @@
 // warning: it holds until the minds wake again.
 import type { MindEvent } from "../shared/index.ts";
 
-export interface MindLine { agent: string; text: string; kind: string }
+export interface MindLine { tick?: number | undefined; agent: string; text: string; kind: string }
 
 export interface MindRun {
   /** "running" while minds are awake, "idle" otherwise; empty when no agent has a mind. */
@@ -27,12 +27,12 @@ export function wakeWarning(missing: readonly string[], quiet: readonly string[]
 const quote = (text: string | undefined): string => "“" + (text ?? "") + "”";
 
 /** The run after one event from the mind worker; `name` turns an agent id into its name. */
-export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string) => string): MindRun {
+export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string) => string, tick?: number): MindRun {
   if (event.kind === "state") return { ...run, phase: event.phase === "idle" ? "idle" : "running", note: event.note ?? run.note };
   const who = name(event.agent ?? "");
   const text = event.kind === "council" ? "inner council: followed " + (event.council?.winner || "no one") + " (" + (event.council?.pushes.map((push) => push.part).join(", ") ?? "") + " spoke)"
     : event.kind === "voice" ? quote(event.text)
       : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
         : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
-  return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind }].slice(-30) };
+  return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind, ...(tick !== undefined && { tick }) }].slice(-30) };
 }

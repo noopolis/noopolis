@@ -30,7 +30,7 @@ function browse(page: ShellPage): ReactElement {
         }, glyph(name), h("span", null, label)))),
       h("div", { className: "sidebar-footer" },
         h("span", { className: "workspace-link sidebar-settings-btn" }, glyph("cog"), h("span", null, "Settings")))),
-    h("main", { className: "work-area" }));
+    h("main", { className: "work-area" }, page === "home" && h("p", { className: "projects-opening", role: "status" }, "Loading projects…")));
 }
 
 // The project actions with their real labels and an empty icon each, so the app's buttons land on the same pixels.

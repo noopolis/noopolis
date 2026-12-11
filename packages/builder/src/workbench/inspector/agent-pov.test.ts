@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person, Society } from "@noopolis/model";
-import { getAgentPov, recordLiveFrame, resetAgentPov } from "./agent-pov.ts";
+import { getAgentPov, recordLiveFrame, resetAgentPov, showProfileReplay } from "./agent-pov.ts";
 import { type PovInput } from "./agent-pov-activity.ts";
 
 const kit: Person = {
@@ -114,4 +114,22 @@ test("recordLiveFrame attaches structured agent and place mentions without match
   assert.deepEqual(pov.nearbyParts, [
     { kind: "agent", id: "mara", label: "Pica-4", action: "follow-agent" },
   ]);
+});
+
+test("an earlier frame shows the original location, needs and thoughts, then returns to the live profile", () => {
+  resetAgentPov();
+  const frame = (tick: number, minute: number, place: string) => ({
+    type: "frame" as const, simTime: tick * 60, localMinute: minute, frame: { tick, loop: 0, agents: [{ id: kit.id, place }] },
+    events: [], messages: [{ from: kit.id, text: "At " + place, status: "delivered" }], actResults: [], done: false, warnings: [],
+  });
+  const first = frame(3, 543, "stop1"), second = frame(103, 643, "desk");
+  recordLiveFrame(first, society, input);
+  const atStop = getAgentPov(society, kit);
+  recordLiveFrame(second, society, input);
+  const atDesk = getAgentPov(society, kit);
+  assert.notDeepEqual(atStop, atDesk);
+  showProfileReplay(first);
+  assert.deepEqual(getAgentPov(society, kit), atStop);
+  showProfileReplay(null);
+  assert.deepEqual(getAgentPov(society, kit), atDesk);
 });

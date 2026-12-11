@@ -58,13 +58,18 @@ let decks = 0;
 export function EditorSurface({ project, ui, tools, revision, liveRevision, keepWorld, inspect, onMount, overlay }: EditorSurfaceProps): React.JSX.Element {
   const deck = React.useMemo(() => String(++decks), [project, ui, inspect, tools, onMount]);
   const panes = React.useRef<{ canvas: CanvasGraph | null; world: WorldMount | null; frame: object | null }>({ canvas: null, world: null, frame: null });
+  const host = React.useRef<HTMLElement | null>(null);
+  const [liveMount, setLiveMount] = React.useState<HTMLElement | null>(null);
+  const attachDock = React.useCallback((element: HTMLDivElement | null) => { host.current = element; setLiveMount(element); }, []);
+  const previousProject = React.useRef(project.id);
   const handle = React.useRef<EditorHandle | null>(null);
   const editor = React.useMemo((): EditorHandle => {
-    panes.current = { canvas: null, world: null, frame: null };
+    panes.current = { canvas: null, world: null, frame: previousProject.current === project.id ? panes.current.frame : null };
+    previousProject.current = project.id;
     const target = (pane?: Pane): Pane => pane || (ui.view === "map" ? "canvas" : "world");
     return {
       project,
-      liveMount: () => panes.current.world?.liveMount ?? null,
+      liveMount: () => host.current,
       setLiveFrame: (frame, animate) => {
         panes.current.frame = frame;
         recordSessionFrame(project, frame);
@@ -88,7 +93,6 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       },
     };
   }, [deck]);
-  const [liveMount, setLiveMount] = React.useState<HTMLElement | null>(null);
   const onCanvas = React.useCallback((graph: CanvasGraph | null) => { panes.current.canvas = graph; }, []);
   const onWorld = React.useCallback((mount: WorldMount | null) => {
     panes.current.world = mount;
@@ -102,11 +106,11 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       onMount(null);
     };
   }, [editor, onMount]);
-  React.useLayoutEffect(() => setLiveMount(editor.liveMount()));
   const worldHidden = hidden(ui.view, "world"), canvasHidden = hidden(ui.view, "canvas");
   return <>
     <div className="editor-deck" data-view={ui.view}>
       <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
+        {!worldHidden && <div className="live-mount" ref={attachDock} />}
         {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
           actions={tools} onMount={onWorld} />}
         {!worldHidden && overlay}

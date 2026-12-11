@@ -1,12 +1,13 @@
 // One observed tick, as the world worker posts it. Shared so the dock and the agent stream
 // agree on the shape without either feature importing the other.
-import type { LiveFrame, SimEvent } from "../../simulation/live/index.ts";
+import type { ContinuationEdit, LiveFrame, SimEvent } from "../../simulation/live/index.ts";
 
 export interface WorkerMessage { from: string; text: string; status: string; reason?: string }
 export interface ActResult { status: string; reason?: string; code?: string }
 
 export interface FrameReply {
   type: "frame";
+  continuation?: ContinuationEdit[];
   frame: LiveFrame & { localMinute?: number };
   simTime: number;
   localMinute: number | undefined;

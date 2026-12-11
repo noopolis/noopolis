@@ -23,22 +23,13 @@ import {
   type UtilityDecision,
 } from "./agent-needs.ts";
 
-export type PovKind = "perception" | "feeling" | "thought" | "speech" | "action" | "tool";
-
-export interface PovEntry {
-  id: string;
-  tick: number;
-  time: string;
-  kind: PovKind;
-  label: string;
-  text: string;
-  parts?: readonly FeedPart[] | undefined;
-  detail?: string | undefined;
-}
+import { readProfileHistory, saveProfileHistory, type AgentMemoryState, type PovEntry } from "./pov-history.ts";
+export type { PovEntry, PovKind } from "./pov-history.ts";
 
 export interface AgentPovSnapshot {
   live: boolean;
   tick: number;
+  agent?: FrameAgent | undefined;
   time: string;
   weather: string;
   place: string;
@@ -54,17 +45,6 @@ export interface AgentPovSnapshot {
   feed: PovEntry[];
 }
 
-interface AgentMemoryState {
-  lastStageKey: string;
-  waitTicks: number;
-  lastRainNoted: boolean;
-  lastUtilityId: string;
-  lowEnergyNoted: boolean;
-  highHungerNoted: boolean;
-  lastBudget?: number | undefined;
-  entries: PovEntry[];
-}
-
 interface LiveStoreState {
   projectId: string;
   lastTick: number;
@@ -76,6 +56,19 @@ interface LiveStoreState {
 const store: LiveStoreState = { projectId: "", lastTick: -1, frame: null, input: null, agents: new Map() };
 const listeners = new Set<() => void>();
 let seq = 0;
+let replay: FrameReply | null = null;
+export function showProfileReplay(frame: FrameReply | null): void {
+  replay = frame;
+  for (const fn of listeners) fn();
+}
+
+export async function resumeProfiles(project: Society, frame: FrameReply, input: PovInput): Promise<void> {
+  const saved = await readProfileHistory(project.id);
+  Object.assign(store, { projectId: project.id, lastTick: frame.frame.tick, frame, input, agents: saved.agents });
+  seq = Math.max(seq, saved.seq);
+  setLiveNeedsFrame(project.id, toNeedsFrame(frame), input.settings.anchors);
+  for (const fn of listeners) fn();
+}
 // One tick's vitals, worked out once: the frame carries them to the view, the points of view read them.
 let enrichCache: { key: string; records: Map<string, BodyVitalsRecord>; vitals: LiveFrame["vitals"]; economy: LiveFrame["economy"] } | null = null;
 const vitalsKey = (project: Society, frame: Pick<LiveFrame, "tick" | "loop" | "daylight"> & { localMinute?: number | undefined }): string =>
@@ -87,6 +80,7 @@ export function subscribeAgentPov(listener: () => void): () => void {
 }
 
 export function resetAgentPov(): void {
+  replay = null;
   store.projectId = "";
   store.lastTick = -1;
   store.frame = null;
@@ -103,7 +97,7 @@ const pushEntry = (state: AgentMemoryState, entry: Omit<PovEntry, "id">): void =
   const prev = state.entries[0];
   if (prev && prev.kind === entry.kind && prev.text === entry.text && prev.tick === entry.tick) return;
   state.entries.unshift({ ...entry, id: `pov-${++seq}` });
-  if (state.entries.length > 60) state.entries.length = 60;
+  if (state.entries.length > 1024) state.entries.length = 1024;
 };
 
 const toNeedsFrame = (data: FrameReply): LiveNeedsFrameInput => ({
@@ -135,8 +129,8 @@ export function enrichLiveFrame<T extends LiveFrame & { localMinute?: number | u
 }
 
 export function recordLiveFrame(data: FrameReply, project: Society, input: PovInput): void {
-  const tick = data.frame.tick;
-  if (store.projectId !== project.id || tick === 0 || data.sought || tick < store.lastTick) {
+  const previous = store.lastTick, tick = data.frame.tick;
+  if (store.projectId !== project.id || tick === 0 || tick < store.lastTick) {
     store.projectId = project.id;
     store.agents.clear();
   }
@@ -166,7 +160,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     if (!mem) {
       mem = {
         lastStageKey: "",
-        waitTicks: 0,
+        waitTicks: 0, waits: [],
         lastRainNoted: false,
         lastUtilityId: "",
         lowEnergyNoted: false,
@@ -186,12 +180,15 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     if (waitingTransit) {
       mem.waitTicks += 1;
       if (mem.waitTicks === 3) {
+        mem.waits.push({ start: tick, end: Infinity });
+        if (mem.waits.length > 512) mem.waits.shift();
         const waitParts: FeedPart[] = ["Still waiting at ", placePart ?? place, "; transit is running behind schedule."];
         pushEntry(mem, { tick, time: clock, kind: "perception", label: "Saw", text: feedText(waitParts), parts: waitParts });
         pushEntry(mem, { tick, time: clock, kind: "feeling", label: "Felt", text: "Annoyed by the delay and checking the clock." });
         pushEntry(mem, { tick, time: clock, kind: "thought", label: "Thought", text: person.goal ? `If this bus doesn't show soon, I'll fall behind on: ${person.goal}` : "This delay is eating into the morning." });
       }
     } else {
+      if (mem.waitTicks >= 3 && mem.waits.length) mem.waits.at(-1)!.end = tick;
       mem.waitTicks = 0;
     }
 
@@ -288,6 +285,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     }
   }
 
+  void saveProfileHistory(project.id, tick, previous, store.agents, seq).catch(() => {});
   data.frame.sentiments = recordAgentSentiments(
     project,
     {
@@ -309,7 +307,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
 }
 
 export function getAgentPov(society: Society, person: Person): AgentPovSnapshot {
-  const frame = store.projectId === society.id ? store.frame : null;
+  const frame = store.projectId === society.id ? replay ?? store.frame : null;
   const input = store.projectId === society.id ? store.input : null;
   const mem = store.projectId === society.id ? store.agents.get(person.id) : undefined;
   const fa = frame?.frame.agents.find((a) => a.id === person.id);
@@ -347,7 +345,7 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
   }).top;
 
   let mood = "Focused";
-  if (mem && mem.waitTicks >= 3) mood = "Impatient";
+  if (mem && (replay ? mem.waits.some(wait => wait.start <= frame!.frame.tick && frame!.frame.tick < wait.end) : mem.waitTicks >= 3)) mood = "Impatient";
   else if (frame?.frame.weather && frame.frame.weather.rain >= 0.35 && fa?.to) mood = "Hurried";
   else if (frame && needs.mood < 35) mood = "Drained";
   else if (frame && needs.mood < 52) mood = "Tense";
@@ -362,12 +360,12 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
   const connections = availableConnections(society, person);
   const tools = connections.map((c) => ({ name: c.name, summary: c.tools?.join(" · ") || "All server tools" }));
 
-  const feed: PovEntry[] = [...(mem?.entries || [])];
+  const feed: PovEntry[] = (mem?.entries ?? []).filter((entry) => !frame || entry.tick <= frame.frame.tick).slice(0, 60);
   if (!feed.length) {
     if (person.goal) feed.push({ id: "init-desire", tick: 0, time: clock, kind: "feeling", label: "Wants", text: person.goal });
     if (person.instructions) feed.push({ id: "init-thought", tick: 0, time: clock, kind: "thought", label: "Mindset", text: person.instructions });
     for (const t of tools) feed.push({ id: "init-tool-" + t.name, tick: 0, time: clock, kind: "tool", label: "Tool", text: `${t.name} connected`, detail: t.summary });
   }
 
-  return { live: Boolean(frame), tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, nearbyParts, tools, feed };
+  return { live: Boolean(frame), agent: fa, tick: frame?.frame.tick ?? 0, time: clock, weather, place, activity, mode, mood, desire, needs, utility, nearby, nearbyParts, tools, feed };
 }

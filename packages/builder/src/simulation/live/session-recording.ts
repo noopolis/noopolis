@@ -1,6 +1,7 @@
 // A live session's recording: one line per tick, kept deflated in memory within a byte budget. Each line is a
 // `noopolis.world-live-frame.v1` line (version, tick, frame first), the same line a local Simfile run writes to
 // `raw/noopolis-world-live-frames.jsonl`, with the tick's events, messages and act results beside the frame.
+import { sessionDisk } from "./session-disk.ts";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
 export const WORLD_FRAME_VERSION = "noopolis.world-live-frame.v1";
@@ -44,17 +45,24 @@ export class RecordingStore {
 
   constructor(budget = RECORDING_BUDGET_BYTES) { this.budget = budget; }
 
-  add(tick: number, line: string): void {
+  add(tick: number, line: string) {
+    const packed = deflateSync(strToU8(line), { level: 1 });
+    const removed = this.insert(tick, packed);
+    return { packed, removed };
+  }
+
+  insert(tick: number, packed: Uint8Array): number[] {
+    const removed: number[] = [];
     const cut = this.firstAtOrAfter(tick);
     if (cut < this.ticks.length) {
       for (const dropped of this.lines.splice(cut)) this.size -= dropped.length;
-      this.ticks.length = cut;
+      for (const old of this.ticks.splice(cut)) removed.push(old);
     }
-    const packed = deflateSync(strToU8(line), { level: 1 });
     this.ticks.push(tick);
     this.lines.push(packed);
     this.size += packed.length;
-    while (this.size > this.budget && this.ticks.length > 2) this.thin();
+    while (this.size > this.budget && this.ticks.length > 2) this.thin(removed);
+    return removed;
   }
 
   /**
@@ -78,12 +86,12 @@ export class RecordingStore {
     this.size = 0;
   }
 
-  private thin(): void {
+  private thin(removed: number[]): void {
     const half = Math.max(2, Math.floor(this.ticks.length / 2));
     const ticks: number[] = [], lines: Uint8Array[] = [];
     this.ticks.forEach((tick, index) => {
       const line = this.lines[index]!;
-      if (index < half && index % 2 === 1) { this.size -= line.length; return; }
+      if (index < half && index % 2 === 1) { this.size -= line.length; removed.push(tick); return; }
       ticks.push(tick);
       lines.push(line);
     });
@@ -105,7 +113,7 @@ export class RecordingStore {
 /** A tick the live world worker sends straight to the recording, on the port the page gave it. */
 export interface RecordingAdd { type: "add"; tick: RecordedTick }
 export type RecordingRequest =
-  | { type: "source"; port: MessagePort }
+  | { type: "source"; port: MessagePort; project?: string | undefined }
   | { type: "read"; id: number; tick: number; after?: boolean };
 export interface RecordingReply { id: number; found: { tick: number; line: string } | null }
 export interface RecordingPort { onmessage: ((event: { data: RecordingRequest }) => void) | null; postMessage(reply: RecordingReply): void }
@@ -115,8 +123,42 @@ export interface RecordingPort { onmessage: ((event: { data: RecordingRequest })
  * each source port sends and reads ticks back. A new session's tick 0 starts the recording again.
  */
 export function attachRecordingPort(port: RecordingPort, store = new RecordingStore()): void {
+  let source: MessagePort | undefined, ready = Promise.resolve();
+  let active: string | undefined, db: IDBDatabase | null = null;
   port.onmessage = ({ data }) => {
-    if (data.type === "source") data.port.onmessage = ({ data: add }: MessageEvent<RecordingAdd>) => store.add(add.tick.frame.tick, recordingLine(add.tick));
-    else port.postMessage({ id: data.id, found: store.read(data.tick, data.after) });
+    if (data.type === "read") {
+      void ready.then(() => port.postMessage({ id: data.id, found: store.read(data.tick, data.after) }));
+      return;
+    }
+    source?.close();
+    source = data.port;
+    const project = data.project;
+    if (project && project !== active) {
+      active = project;
+      ready = sessionDisk().then(async (disk) => {
+        db = disk;
+        if (!disk) return;
+        await new Promise<void>((resolve, reject) => {
+          const cursor = disk.transaction("frames").objectStore("frames").openCursor(IDBKeyRange.bound([project], [project, []]));
+          cursor.onerror = () => reject(cursor.error);
+          cursor.onsuccess = () => {
+            const row = cursor.result;
+            if (!row) return resolve();
+            store.insert((row.key as [string, number])[1], row.value as Uint8Array);
+            row.continue();
+          };
+        });
+      }).catch(() => {});
+    }
+    data.port.onmessage = ({ data: add }: MessageEvent<RecordingAdd>) => {
+      void ready.then(() => {
+        const tick = add.tick.frame.tick;
+        const { packed, removed } = store.add(tick, recordingLine(add.tick));
+        if (!project || !db) return;
+        const rows = db.transaction("frames", "readwrite").objectStore("frames");
+        for (const old of removed) rows.delete([project, old]);
+        rows.put(packed, [project, tick]);
+      });
+    };
   };
 }

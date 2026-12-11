@@ -68,3 +68,18 @@ test("a world worker's frames reach the recording over the channel the page hand
   world?.close();
   recorder.dispose();
 });
+
+test("reopening packed rows preserves the same bounded history through a rewind", () => {
+  const disk = new Map<number, Uint8Array>();
+  const live = new RecordingStore(4096);
+  for (const tick of [...Array.from({ length: 150 }, (_, i) => i), 120]) {
+    const { removed, packed } = live.add(tick, recordingLine(recorded(tick)));
+    for (const old of removed) disk.delete(old);
+    disk.set(tick, packed);
+  }
+  const reopened = new RecordingStore(4096);
+  for (const [tick, packed] of disk) reopened.insert(tick, packed);
+  assert.deepEqual(reopened.stats(), live.stats());
+  assert.ok(disk.size < 120);
+  for (let tick = 0; tick < 150; tick++) assert.deepEqual(reopened.read(tick), live.read(tick));
+});

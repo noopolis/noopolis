@@ -23,3 +23,6 @@ export * from "./session-recorder.ts";
 export { readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
 export { boardingLines, type BoardingLines } from "./live-steered.ts";
 export { afterCivicEdit, civicDay, onCivicDay } from "./live-civic.ts";
+export { sessionDisk, savedRunValue, putRunValue, forgetRun } from "./session-disk.ts";
+export { readHoldings, saveHoldings, noteHolding, type SavedHoldings } from "./session-holdings.ts";
+export { continuationEdits, type ContinuationEdit } from "./session-continuation.ts";

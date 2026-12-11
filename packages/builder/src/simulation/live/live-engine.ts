@@ -113,17 +113,35 @@ const RECORD_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
-  let record = null;
+  let record = null, at = -1, coarse = null, edits = [];
+  let lastFrame = null;
   self.onmessage = (event) => {
     const data = event && event.data;
-    if (data && data.type === "record-to") { record = data.port; return; }
+    if (data && data.type === "record-to") {
+      record?.close();
+      record = data.port;
+      if (lastFrame && !data.resume) record.postMessage({ type: "add", tick: lastFrame });
+      return;
+    }
+    if (data?.type === "act") edits.push({ at, acts: data.acts });
+    if (data?.type === "seek" && data.fidelity === "coarse") coarse = data.restart ? 0 : at;
+    if (data?.type === "open" || data?.type === "restart" || data?.type === "loop") {
+      lastFrame = null; edits = []; at = -1; coarse = null;
+    }
     return orig.call(self, event);
   };
   self.postMessage = (message, transfer) => {
-    post(message, transfer);
-    if (!record || !message || message.type !== "frame") return;
+    if (message?.type !== "frame") {
+      if (message?.type === "seek-progress") at = message.tick;
+      return post(message, transfer);
+    }
+    at = message.frame.tick;
+    if (coarse !== null) { edits.push({ at: coarse, until: at }); coarse = null; }
+    post(edits.length ? { ...message, continuation: edits } : message, transfer);
+    edits = [];
     const { frame, simTime, localMinute, events, messages, actResults } = message;
-    record.postMessage({ type: "add", tick: { frame, simTime, localMinute, events, messages, actResults } });
+    lastFrame = { frame, simTime, localMinute, events, messages, actResults };
+    if (record) record.postMessage({ type: "add", tick: lastFrame });
   };
 })();\n`;
 

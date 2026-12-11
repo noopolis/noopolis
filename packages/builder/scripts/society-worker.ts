@@ -8,7 +8,7 @@ import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
+  | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
   | { type: "society-stop" }
   | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }
@@ -28,6 +28,8 @@ const loadSociety = (): Promise<SocietyModule> => {
 let society: Awaited<ReturnType<typeof startSociety>> | null = null;
 // Bumped by every start and stop, so a society that finishes starting after a newer request stops at once.
 let generation = 0;
+let starting: Promise<void> | null = null;
+let observation: WorldObservation | undefined, paused = false;
 /** The last society stopped, kept until the next starts so its run can still be exported. */
 let stopped: Awaited<ReturnType<typeof startSociety>> | null = null;
 let local: LocalAsk | null = null;
@@ -37,6 +39,7 @@ const isRequest = (data: unknown): data is SocietyRequest =>
 
 async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promise<unknown> {
   const loaded = await loadSociety();
+  if (starting) await starting;
   switch (request.op) {
     case "history": return society ? society.history(request.agent) : { messages: [], contacts: [] };
     case "memories": return listMemories(loaded, request.agent);
@@ -56,11 +59,13 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
 export function handleSociety(data: unknown, post: (message: object) => void, ports: readonly MessagePort[] = []): boolean {
   if (!isRequest(data)) return false;
   if (data.type === "society-world") {
+    observation = data.observation;
     society?.observe(data.observation);
     return true;
   }
   if (data.type === "society-pause") {
-    society?.pause(data.paused);
+    paused = data.paused;
+    society?.pause(paused);
     return true;
   }
   if (data.type === "society-stop") {
@@ -73,19 +78,26 @@ export function handleSociety(data: unknown, post: (message: object) => void, po
   if (data.type === "society") {
     generation += 1;
     const mine = generation;
+    paused = data.paused ?? false;
+    observation = undefined;
     society?.stop();
     society = null;
     stopped = null;
     const port = ports[0];
     if (port) local = portAsk(port);
     const keys = [...Object.values(data.models), data.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
-    void loadSociety()
-      .then((loaded) => startSociety(loaded, { ...data, local, post }))
-      .then((started) => { if (mine === generation) society = started; else started.stop(); })
+    starting = loadSociety()
+      .then((loaded) => startSociety(loaded, { ...data, savedProject: data.seed, local, post }))
+      .then((started) => {
+        if (mine !== generation) return started.stop();
+        society = started;
+        society.pause(paused);
+        if (observation) society.observe(observation);
+      })
       .catch((error: unknown) => {
         const text = error instanceof Error ? error.message : String(error);
         post({ kind: "state", phase: "idle", note: keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text) });
-      });
+      }).finally(() => { if (mine === generation) starting = null; });
     return true;
   }
   void answer(data).then(
