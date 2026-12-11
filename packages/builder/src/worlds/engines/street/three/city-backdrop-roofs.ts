@@ -1,12 +1,11 @@
 // Data-driven roof resolver and platform/mansard ("Berliner Dach") roof builder for real cities whose city.json
 // declares `roofs` rules and per-typology roof styles. Cities without `roofs` rules (Amsterdam, Florence, Paris,
 // Tokyo) bypass this module so their geometry remains byte-identical.
-import type { RoofStyle } from "@noopolis/model";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
-import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById, type City } from "../layout/city-registry.ts";
+import { cityRoofStyle } from "../layout/city-roof-style.ts";
 import { BERLIN_ROOF_SKIN, type CityRoofSkin } from "../layout/skin-berlin.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 
@@ -56,8 +55,6 @@ const ROOF_SKINS: Readonly<Record<string, CompiledRoofSkin>> = {
 };
 
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
-const POINTED = new Set(["pyramidal", "dome", "round"]);
-const GABLED = new Set(["gabled", "gambrel", "skillion"]);
 
 const ringArea = (ring: readonly Point2[]): number => {
   let sum = 0;
@@ -75,28 +72,6 @@ function cityWithRoofs(cityId: string): City | undefined {
   } catch {
     return undefined;
   }
-}
-
-function resolveStyle(city: City, building: MapBuilding, outline: MapBuilding): RoofStyle | "spire" {
-  const { roof } = building;
-  if (roof !== "unknown") {
-    if (roof === "flat") return "flat";
-    if (POINTED.has(roof)) return "spire";
-    if (roof === "mansard") return "berliner-dach";
-    if (roof === "hipped") return "hipped";
-    if (GABLED.has(roof)) return building.rings.length === 1 ? "gabled" : "hipped";
-  }
-  const rules = city.definition.roofs;
-  if (!rules) return "flat";
-  const year = outline.year >= 1200 ? outline.year : 0;
-  if (rules.historicBefore !== undefined && rules.historicRoof && year > 0 && year < rules.historicBefore && building.use !== "church") {
-    return rules.historicRoof;
-  }
-  if (rules.typologyUses?.includes(building.use)) {
-    const typo = typologyOf(city, outline);
-    if (typo?.roof) return typo.roof;
-  }
-  return rules.byUse?.[building.use] ?? "flat";
 }
 
 function slopePalette(skin: CompiledRoofSkin, use: string): readonly Rgb[] {
@@ -143,7 +118,7 @@ export function resolveDataDrivenRoof(
   const skin = roofSkinFor(city);
   if (building.use === "houseboat") return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
   const height = top - floor;
-  const style = resolveStyle(city, building, outline);
+  const style = cityRoofStyle(city, building, outline);
   const pitchedBlock = style === "berliner-dach" || style === "mansard" || style === "hipped";
   if (style === "flat" || ((height < 1.8 || size < 3.5) && !pitchedBlock)) {
     return { kind: "flat", roof: pick(skin.flat, seed >>> 5) };
