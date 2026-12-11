@@ -33,8 +33,10 @@ ${skyDeckChunk()}
 void main(){
   vec2 px=vec2(screen.x*skyScreen.x,(1.-screen.y)*skyScreen.y);
   vec3 ray=normalize(-skyFront+(px.x-skyScreen.x*.5)/skyScreen.z*skyRight+(px.y-skyScreen.y*.5)/skyScreen.z*skyDown);
-  // Under the horizon, past the map's edge: land seen through the haze, darker the nearer it lies.
-  vec3 c=skyLookup(ray)*mix(.6,1.,exp(min(ray.y,0.)*14.));
+  // Under the horizon, past the map's edge: grey land seen through the haze, darker and duller the nearer it lies.
+  vec3 c=skyLookup(ray);
+  float land=1.-exp(min(ray.y,0.)*14.);
+  c=mix(c,vec3(dot(c,vec3(.2126,.7152,.0722))),.5*land)*(1.-.3*land);
   if(skyDeck.z>0.){
     float y=skyEye.w>.5 ? skyEye.y : 1e5;
     if(y<skyDeck.x && ray.y>0.){
