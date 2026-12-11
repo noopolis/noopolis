@@ -95,6 +95,22 @@ describe("cityBackdrop", () => {
     });
   });
 
+  it("keeps a houseboat's close fittings inside their tile and in the boat's cutaway span", () => {
+    const boat = map.buildings.find(b => b.use === "houseboat" && !skippedBuilding(b, none))!;
+    const detail = full.tiles.levels[3]!;
+    const column = Math.floor((boat.centre[0] - full.tiles.left) / detail.size);
+    const row = Math.floor((boat.centre[1] - full.tiles.near) / detail.size);
+    const [l, r, n, f] = detail.box(column, row)!;
+    const { flats, spans } = detail.build(column, row);
+    const [start, end] = spans!.get(boat.index)!;
+    expect(end).toBeGreaterThan(start);
+    for (let vertex = start; vertex < end; vertex++) {
+      const [x, y, z] = flats.subarray(vertex * 6, vertex * 6 + 3);
+      if (x! < l || x! > r || z! < n || z! > f || y! < detail.floor || y! > detail.ceiling)
+        throw new Error("houseboat fitting outside its tile");
+    }
+  });
+
   it("draws windows without adding vertices, and the far blocks with a fraction of the houses' walls and roofs", () => {
     // Before facades the backdrop held 2,587,113 six-float vertices, and windows added under a tenth. Real roofs fitted
     // close to the 3D BAG's faces (each wing, dormer and set-back, and the party walls that follow them) brought it to
