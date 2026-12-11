@@ -9,6 +9,19 @@ import { trafficInstances } from "./traffic-models.ts";
 const points = (mesh: CityMesh) => mesh.faces.flatMap((face) => face.points);
 const files = ["robot", "robot-far"];
 
+test("distant riders meet the same saddle as close riders", async () => {
+  await preloadBodyModels(files);
+  for (const mode of ["cycle", "cart", "horse"]) {
+    const [item] = trafficInstances([{ id: "spindle-003", mode, at: [0, 0, 0] }]);
+    const seat = item?.body?.at;
+    assert.ok(item && seat, mode);
+    const height = seat[1]! + robotSeatHeight;
+    const pad = item.mesh.faces.find((face) => face.points.every(([x, y]) =>
+      Math.abs(y! - height) < .00005 && Math.abs(x! - seat[0]!) < .12));
+    assert.ok(pad, mode);
+  }
+});
+
 test("authored shells share geometry across enamel colours and keep the seeded displays and aerials", async () => {
   await preloadBodyModels(files);
   for (const [id, lights, stems] of [["spindle-003", 2, 1], ["dimple-008", 30, 2], ["patch-004", 15, 3]] as const) {

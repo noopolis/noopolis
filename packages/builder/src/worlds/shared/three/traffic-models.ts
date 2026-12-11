@@ -185,8 +185,6 @@ function railcar(m: MeshSink, { mode }: Pick<Style, "mode">): void {
 }
 
 function robot(m: MeshSink, { hardware: h, enamel }: Pick<Style, "hardware" | "enamel">, x = 0, y = 0, seated = false): void {
-  const file = bodyModels("robot-far");
-  if (file) return distantMachine(m, file, h, seated ? "riding" : "standing", x, y);
   const width = h.chassis === "armoured" ? .48 : h.chassis === "scout" ? .36 : .42;
   const hip = seated ? .14 : .44;
   for (const side of [-1, 1]) {
@@ -285,20 +283,26 @@ function seatedRobotMesh(hardware: RobotHardware): CityMesh {
 }
 
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
-  const hasRider = model === "robot" || !!saddles[model];
+  const saddle = saddles[model], hasRider = model === "robot" || !!saddle;
+  const machine = hasRider && !bare && !parked && bodyModels("robot-far");
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
   const roadTag = model === "car" || model === "van" || model === "taxi" || model === "bus" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
   const key = open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
     : bare ? model + "/carrier" : hasRider
-      ? [model, !parked && !!bodyModels("robot-far"), hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
-        (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
+      ? [model, !!machine, hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
+        !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length + roadTag;
   let mesh = templates.get(key);
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
     mesh = riggedModel((sink) => {
       if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body, roadVehicles);
-      else { build[model](sink, style); if (model === "robot" && guide) drawTourGuideFlag(sink); }
+      else if (machine && saddle) {
+        build[model](sink, { ...style, bare: true });
+        distantMachine(sink, machine, hardware, "riding", saddle[0], saddle[1] - robotSeatHeight);
+      } else if (machine) distantMachine(sink, machine, hardware, "standing", 0, 0);
+      else build[model](sink, style);
+      if (model === "robot" && guide) drawTourGuideFlag(sink);
     }, (sink) => finishTintedMesh(sink, .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0)));
     templates.set(key, mesh);
   }
