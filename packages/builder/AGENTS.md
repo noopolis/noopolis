@@ -221,7 +221,13 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   listed under Exits boards it through Simfile's `affordance:board`, the vehicle is a room while aboard, and `leave`
   gets off at the next stop that serves a place (`affordance:leave`); places with the transit-stop bundle get ride
   routes to each other (`simulation/live/live-steered.ts`). Voiced agents who share a place talk on the narrator's model, each
-  line answering what the speaker heard and said through the same hearing rule (`scripts/society-talk.ts`). Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
+  line answering what the speaker heard and said through the same hearing rule (`scripts/society-talk.ts`). A person may have an
+  inner mind (`person.mind.parts`, edited in the Mind tab's Inner mind section, `workbench/inspector/InnerMind.tsx`): bodiless
+  parts, such as the Jungian Persona, Ego, Shadow, Self and Anima or Animus, that each advise once in private before the
+  person says one line (`scripts/society-council.ts`), all on one model (an LLM body's own, else the one picked for the
+  parts, else the first chat model in Providers; with none the parts stay quiet and the feed says so). Councils reach
+  only the observer (the profile's Inner council, the feed), never the world. In a place, whoever said the last line
+  waits for a reply, and a line that repeats one said there is turned down and named in the next try's prompt. Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
   Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
   their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,
   and ONNX Runtime's WebAssembly comes from its CDN path. WebLLM's model list is the committed
