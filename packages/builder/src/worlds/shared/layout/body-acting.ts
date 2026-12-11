@@ -161,7 +161,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   out.head[0] += nod * glance;
   // Talking: the free hand comes up and moves on the words, the head bobs a little.
   if (talking) {
-    const lead = (s2 < .5 ? 0 : 1) as 0 | 1, s = lead ? 1 : -1, on = .6 + .4 * Math.max(0, wander(t, .4, s2 + 5));
+    const lead = (s2 < .5 ? 0 : 1) as 0 | 1, on = .6 + .4 * Math.max(0, wander(t, .4, s2 + 5));
     // Beats on the stressed words, the hand opening outward; on emphasis the other hand joins, mirrored.
     const stress = Math.max(0, beat(t, 1.6, s2)), both = Math.max(0, wander(t, .23, s2 + 9) - .35) / .65;
     for (const [i, k] of [[lead, on], [lead ? 0 : 1, on * both]] as const) {
