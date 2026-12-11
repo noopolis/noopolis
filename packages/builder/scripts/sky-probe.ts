@@ -47,7 +47,7 @@ const list = (name: string, all: readonly string[]): string[] => (process.env[na
 
 function society(city: City, state: string): Society {
   const project = city.society();
-  const step = process.env["PROBE_LEGACY"] ? LEGACY[state] ?? "sun" : state === "clear" ? "sun" : state;
+  const step = process.env["PROBE_LEGACY"] ? LEGACY[state] ?? "sun" : ({ clear: "sun", hazy: "haze" } as Record<string, string>)[state] ?? state;
   configureWeather(project, { mode: "scripted", pattern: [step], interval: 1440, chance: 0 });
   return project;
 }
