@@ -34,26 +34,32 @@ function face(sink: BackdropSink, a: Point2, b: Point2, bottom: number, top: num
   sink.vertex(a[0], top, a[1], high, light);
 }
 
-/** The quay walls round the given water areas, for a city whose water lies below its streets. */
-export function drawQuayWalls(sink: BackdropSink, map: CityMap, water: readonly MapRings[]): void {
-  const level = waterLevel(map.city);
-  if (map.hasTerrain || level >= WATER_Y) return;
-  const bottom = level - FOOT, band = TOP - STONE_BAND;
+/** Each edge of the given water areas with land behind it (a quay), with the unit normal pointing out over the water,
+ *  for a city whose water lies below its streets; none for any other. */
+export function* quayEdges(map: CityMap, water: readonly MapRings[]): Generator<[a: Point2, b: Point2, nx: number, nz: number]> {
+  if (map.hasTerrain || waterLevel(map.city) >= WATER_Y) return;
   for (const rings of water)
-    rings.forEach((ring, r) => {
-      if (ring.length < 3) return;
+    for (const [r, ring] of rings.entries()) {
+      if (ring.length < 3) continue;
       // Water lies to the left of an outline running anticlockwise and to the right of an island's.
       const inward = (signedArea(ring) > 0) === (r === 0) ? 1 : -1;
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
         if (len < 1e-4) continue;
         const nx = -dz / len * inward, nz = dx / len * inward, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-        if (onWater(map, mx - nx * PROBE, mz - nz * PROBE)) continue;
-        const light = wallLight(nx, nz);
-        face(sink, a, b, bottom, band, STAIN, BRICK, light);
-        face(sink, a, b, band, TOP, STONE, STONE, light);
+        if (!onWater(map, mx - nx * PROBE, mz - nz * PROBE)) yield [a, b, nx, nz];
       }
-    });
+    }
+}
+
+/** The quay walls round the given water areas, for a city whose water lies below its streets. */
+export function drawQuayWalls(sink: BackdropSink, map: CityMap, water: readonly MapRings[]): void {
+  const bottom = waterLevel(map.city) - FOOT, band = TOP - STONE_BAND;
+  for (const [a, b, nx, nz] of quayEdges(map, water)) {
+    const light = wallLight(nx, nz);
+    face(sink, a, b, bottom, band, STAIN, BRICK, light);
+    face(sink, a, b, band, TOP, STONE, STONE, light);
+  }
 }
 
 /** The arches under the given bridge ways, for a city whose water lies below its streets. */
