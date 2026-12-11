@@ -5,13 +5,13 @@
 // other page is loaded when a tile of it comes into view, decoded, indexed a step a frame and drawn by a backdrop of
 // its own. While a page loads, is out of reach or its tiles are over the tile budget, the overview's tile stands in
 // for it. The least recently drawn pages go past MAX_PAGES. Buildings outside the working map are drawn but never
-// opened, so their tiles keep no spans. Everything the view asks of a backdrop besides its tiles (opening a building,
-// ghosts, the night light) is the working map's.
+// opened, so their tiles keep no spans. Opening a building and ghosts belong to the working map.
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview } from "../layout/city-overview-format.ts";
-import { pageKey } from "../layout/city-pages.ts";
-import type { Backdrop, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
+import { pageKey, pageOf } from "../layout/city-pages.ts";
+import { screenToPlane } from "../../../shared/layout/index.ts";
+import type { Backdrop, LightMap, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { groundPalette } from "./city-ground-layers.ts";
@@ -144,8 +144,23 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
   land.polygon([overview.outline], GROUND_Y, groundPalette(city).land.color);
   const [l, r, n, f] = overview.bounds, top = Math.max(...overview.towers.map((tower) => tower.top), 0);
   let planted = -1, field: ReturnType<typeof joinedTrees> = null;
+  // Bake just the page under the night camera. Never retain a texture per visited page.
+  let visiting: {key: string; light: LightMap | null} | undefined;
   return {
     ...inner,
+    light(view) {
+      if (view && city === "buenos-aires" && view.scale >= PAGES_FROM) {
+        const [x,,z] = view.perspective?.eye ?? screenToPlane(view,view.w / 2,view.h / 2);
+        const key = pageKey(...pageOf(grid,[x ?? 0,z ?? 0]));
+        const page = pages.get(key);
+        if (page?.state === "ready") {
+          if (visiting?.key !== key) visiting = {key, light: page.backdrop.light?.(view) ?? null};
+          return visiting.light;
+        }
+      }
+      visiting = undefined;
+      return inner.light?.() ?? null;
+    },
     trees() {
       if (planted !== generation) {
         const workingTrees = inner.trees?.();

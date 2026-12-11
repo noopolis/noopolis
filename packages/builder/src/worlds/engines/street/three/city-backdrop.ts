@@ -30,6 +30,7 @@ import { drawCaminito } from "./city-caminito.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
+import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
@@ -185,7 +186,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     },
     ghosts: (focus, view, opened) => backdropGhosts(index, focus, view, new Set(opened)),
     ghostLines: (buildings) => ghostLines(index, buildings),
-    light: () => index.light,
+    light: view => view && options.streamed ? bakeLight(map, index.red) : index.light,
   };
 }
 
