@@ -141,6 +141,9 @@ interface Candidate<K> {
 // for at most `closeBodies` of them, the largest first. The near and close models share their outline and joints, so
 // the swap at that size changes only what is a few pixels across.
 const detailHeight = 24;
+// A real eye down a long street sees hundreds of people a few pixels tall, each its own model and so its own draw: under
+// `standInHeight` they share one stand-in body of their look in their own colours, drawn together.
+const standInHeight = 16;
 export const closeHeight = 64, closeBodies = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
@@ -223,19 +226,26 @@ function closest<K>(candidates: readonly Candidate<K>[]): Set<Candidate<K>> {
 // Choose across moving agents and all visible floor sections before asking for any body geometry.
 // The baked figure remains the distant shape and the pick target. Only its draw spans are replaced.
 // A section is keyed by its overlay layer, or by the base mesh itself (also reached through `base`).
-export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h">,
+export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective">,
   mesh: CityMesh, overlay: FrameOverlay<L> | null | undefined, traffic: readonly BodyTraffic[] | undefined, limit: number,
   selectedId?: string | null, motion?: unknown): BodyFrame<L> {
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
   let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
   let idleVisible = false;
   const worn = wornOf(motion);
+  // How tall a body stands on the screen to a real eye, from its depth.
+  const tiny = (at: Point, scale: number): boolean => {
+    const eye = camera.perspective;
+    return !!eye && eye.focal * scale * 1.44 < standInHeight * Math.max(eye.near, -camera.project(at).depth);
+  };
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
-    const scale = body.scale ?? item.scale, unit = camera.scale * scale;
+    const at = body.at ?? item.at, p = camera.project(at);
+    // A real eye sees each body at its own size: the focal length over its depth, not the view's one scale.
+    const eye = camera.perspective, scale = body.scale ?? item.scale;
+    const unit = (eye ? eye.focal / Math.max(eye.near, -p.depth) : camera.scale) * scale;
     const pixels = unit * 1.2;
     if (pixels < detailHeight && !(rider && selectedId && id === selectedId)) return;
-    const at = body.at ?? item.at, p = camera.project(at);
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;
     const rx = (sleeping ? .92 : .62) * unit, ry = Math.abs(height) / 2 + rx * Math.hypot(camera.down[0], camera.down[2]);
@@ -313,7 +323,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const look = item.body?.look;
     if (look) {
       // A body look draws its plain model and its parts at the same place, in its own colours.
-      const dressed = { ...item, palette: look.palette };
+      const far = !!camera.perspective && !item.body?.carrierMesh && tiny(item.at, item.scale);
+      const dressed = { ...item, palette: look.palette, ...(far && { mesh: lookModel(look.look, "", look.pose, look.child)?.mid ?? item.mesh }) };
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
     } else expanded.push(item);

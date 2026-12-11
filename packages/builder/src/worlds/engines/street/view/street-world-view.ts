@@ -3,8 +3,8 @@ import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../cor
 import { word, onLookChange } from "../../../core/index.ts";
 import {
   cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom, zoomReadout,
+  type Bounds4,
 } from "../../../shared/layout/index.ts";
-import type { Bounds4 } from "../../../shared/layout/index.ts";
 import { cameraFlight, framingPose, panKeeper, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
@@ -16,6 +16,7 @@ import { mountCityDirector } from "./city-director-view.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
 import { followFraming } from "./street-follow-framing.ts";
+import { streetCameraModes } from "./street-camera-modes.ts";
 import { occludingBuildings } from "./street-occluders.ts";
 import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
@@ -71,8 +72,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
-    start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
-  const story = city.mapCity ? mountCityDirector({ pane, space, ui, project, city, follow, flight, trackingPose, vehicles: () => live.vehicles(),
+    start: mark => shots.low || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
+  const shots = streetCameraModes({ pane, ui, city, people: project.people.map(p => p.id), building: id => buildings.get(id) ?? visits.get(id), follow,
+    trackingPose, agentPose, vehicles: () => live.vehicles(), draw, chosen: () => director?.viewerShot(), touring: () => !!director?.active, signal });
+  const story = city.mapCity ? mountCityDirector({ pane, space, ui, project, city, follow, flight, shots, trackingPose, vehicles: () => live.vehicles(),
     camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf, tell: actions.tell }) : undefined, director = story?.director;
   const halt = (): void => { tour?.stop(); director?.stop(); }; // anything else that moves the camera ends a tour
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
@@ -190,9 +193,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
-    const base = keepPan(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
+    const sky = (): SceneCamera => keepPan(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
     const agentPt = follow.agentPoint() ?? story?.focus();
-    const { view, sections, moving } = framePeople(base, agentPt, live.walkers(), pointed?.id ?? target?.id);
+    // A street eye (a real perspective) passes the follow's framing by; the sky's axis camera is framed round the people.
+    const { view, sections, moving } = framePeople(shots.view(w, h, sky) ?? sky(), agentPt, live.walkers(), pointed?.id ?? target?.id);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit
@@ -210,7 +214,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const forceOpen = !!near && !leaving && !flight.active && !tour?.active;
     const drawnFloor = floors.drawFloor(near, leaving ? leaving.inside.index : floorIndex(near), view, streetScale, forceOpen, agentPt);
     const activeFocus = agentPt ? null : drawnFloor?.focus;
-    const occluders = occludingBuildings(buildings, view, activeFocus, drawnFloor?.id);
+    const occluders = occludingBuildings(buildings, view, shots.low ? null : activeFocus, drawnFloor?.id); // a street eye stands in front of them
     fadedIds = occluders.spans.length ? occluders.ids : undefined;
     overlay = drawnFloor && occluders.spans.length
       ? { ...drawnFloor, ghostSpans: occluders.spans, ghostIds: occluders.ids }
@@ -337,10 +341,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     draw();
     return true;
   }
-  function up(): boolean {
-    if (landmark && !lock.locked) return go(project.id);
-    return lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
-  }
+  const up = (): boolean => landmark && !lock.locked ? go(project.id)
+    : lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
   function fit(): void {
     follow.stop(); halt();
     if (lock.place && lock.locked) { go(lock.place, null, null, false, lock.floor); return; }
@@ -352,7 +354,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
     follow, flight, tip, live, floors,
     getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
-    zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => ({ stop: halt }), touring: () => !!director?.active,
+    zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour, touring: () => !!director?.active, lowCamera: () => shots.low,
     floorIndex, setScope, go, open, closeInterior, up, fit, draw, inspectDriver,
   });
 

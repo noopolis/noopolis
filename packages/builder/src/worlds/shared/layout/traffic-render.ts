@@ -30,6 +30,9 @@ export function trafficVisible(item: { at: Point; scale: number; mesh: { radius?
   return p.x + r >= 0 && p.y + r >= 0 && p.x - r <= camera.w && p.y - r <= camera.h;
 }
 
+// Across its bounding sphere, which is about twice a walker's height: a walker under three pixels tall.
+const tinyPixels = 6;
+
 // An eye camera sees a body whose bounding sphere reaches into its view, even while the body's anchor stands
 // beside or behind it: a train pulling out past a platform camera fills the frame after its nose has passed.
 function sphereInView(at: Point, reach: number, eye: EyeProjection, camera: EyeView): boolean {
@@ -37,6 +40,7 @@ function sphereInView(at: Point, reach: number, eye: EyeProjection, camera: EyeV
   const x = dot(at, camera.right) - dot(eye.eye, camera.right), y = dot(at, camera.down) - dot(eye.eye, camera.down);
   const a = camera.w / (2 * eye.focal), b = camera.h / (2 * eye.focal);
   // Signed distances outside the near and far planes and the four sides; the sphere is seen if none exceeds its reach.
-  return depth + reach >= eye.near && depth - reach <= eye.far &&
+  // A body too far to span a few pixels is left out: a street-level view down a long street sees hundreds of them.
+  return depth + reach >= eye.near && depth - reach <= eye.far && 2 * reach * eye.focal >= tinyPixels * depth &&
     (Math.abs(x) - a * depth) / Math.hypot(1, a) <= reach && (Math.abs(y) - b * depth) / Math.hypot(1, b) <= reach;
 }

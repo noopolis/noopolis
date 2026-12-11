@@ -16,6 +16,7 @@ export interface OrbitActions {
   orbit?(): void;
   minTilt?: number | undefined;
   panOnly?(): boolean;
+  orbitOnly?(): boolean;
 }
 interface Drag { id: number; x: number; y: number; moved: boolean; button: number; action: "pan" | "orbit" | null }
 
@@ -34,7 +35,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     return { x: x - r.left, y: y - r.top };
   };
   const other = (): string => u.cameraTool === "orbit" ? "pan" : "orbit";
-  const tool = (): string => actions.panOnly?.() ? "pan" : meta ? other() : u.cameraTool || "pan";
+  const tool = (): string => actions.panOnly?.() ? "pan" : actions.orbitOnly?.() ? "orbit" : meta ? other() : u.cameraTool || "pan";
   const hint = controls.closest(".map-stage")?.querySelector("[data-camera-hint]");
   const clampViewTilt = (tilt: number): number => {
     const clamped = clampTilt(tilt);

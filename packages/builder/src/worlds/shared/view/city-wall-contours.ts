@@ -15,7 +15,8 @@ export function cityWallContours(space: HTMLElement): (camera: SceneCamera, sect
   svg.setAttribute("aria-hidden", "true");
   space.insertBefore(svg, space.querySelector(".orbit-nodes"));
   return (camera, sections) => {
-    const visible = (sections || []).filter((section) => section.outlineOpacity > 0);
+    // A real eye stands among the walls themselves: the plan's outlines are for the eye in the sky.
+    const visible = camera.perspective ? [] : (sections || []).filter((section) => section.outlineOpacity > 0);
     svg.style.display = visible.length ? "" : "none";
     const line = (points: readonly Point[]): string =>
       "M" +

@@ -76,10 +76,10 @@ export function orbitAbout(view: SceneCamera, pivot: Point, turn: number, rise: 
 }
 
 // The locked capture views use a camera at an actual point in the world.
-export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number): SceneCamera {
+export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number, far = 240): SceneCamera {
   const basis = axes(yaw, tilt);
   const focal = h / (2 * Math.tan(fov * Math.PI / 360));
-  const perspective = { eye, focal, near: 0.08, far: 240 };
+  const perspective = { eye, focal, near: 0.08, far };
   const scale = focal / 18;
   return { ...basis, perspective, w, h, ox: w / 2, oy: h / 2, scale, fit: scale, center: eye,
     project(point) {

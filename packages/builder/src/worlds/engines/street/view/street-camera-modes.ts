@@ -1,0 +1,234 @@
+// The street view's camera shots beyond the eye in the sky: over the shoulder, street level and close-up of a body it
+// follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
+// middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
+// viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
+import { eyeCamera, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import type { TrafficPose } from "../../../shared/three/index.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import { roomLevels, shotWorld, type ShotObstacle, type ShotRoom } from "../layout/street-shot-world.ts";
+import {
+  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, type ShotMode, type ShotPose, type ShotSubject, type Vec3,
+} from "../layout/street-shot.ts";
+import type { StreetBuilding } from "../layout/street-scene.ts";
+import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { shotSwitch } from "./street-shot-switch.ts";
+import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
+
+// The eye in the sky as a real eye sees it: far up and narrow, so the glide from it starts on the very same picture.
+const SKY_FOV = 14, GLIDE_MS = 1100, FAR = 420, SETTLED = 1e-3;
+// Length, half width and height of each kind of vehicle, in units, for shots of it and for keeping the eye out of it.
+const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
+  tram: [10, .55, 1.5], bus: [5.2, .55, 1.45], train: [26, .6, 1.8], rail: [26, .6, 1.8], subway: [22, .6, 1.7], ferry: [9, 1.2, 1.4],
+  drive: [1.9, .42, .65], taxi: [1.9, .42, .65], van: [2.2, .45, .9], cycle: [.8, .2, .6],
+};
+const ease = (t: number): number => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
+const vec = (p: Point): Vec3 => [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
+const minus = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const plus = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+
+export interface StreetCameraDeps {
+  pane: HTMLElement;
+  ui: StreetUi;
+  city: DrawnStreetScene;
+  people: readonly string[];
+  building(id: string): StreetBuilding | undefined;
+  follow: { readonly active: boolean; entry(): FollowEntry | undefined; place(): { id: string; floor: number } | undefined };
+  trackingPose(entry: FollowEntry): ActorPose | undefined;
+  agentPose(id: string): ActorPose | undefined;
+  vehicles(): ReadonlyMap<string, TrafficPose>;
+  draw(): void;
+  /** The viewer picked a shot (the switch or a key), not the tour. */
+  chosen?(): void;
+  /** While a tour plays, Escape also reaches it (and ends it) after the eye heads back up. */
+  touring?(): boolean;
+  signal: AbortSignal;
+}
+export interface StreetCamera {
+  /** The camera to draw with now, or undefined for the eye in the sky. */
+  view(w: number, h: number, sky: () => SceneCamera): SceneCamera | undefined;
+  /** Change shot; the tour calls it for each chapter, the switch for the viewer. */
+  shot(mode: ShotMode): void;
+  /** Stand a camera on a platform (its edge and the track beside it) and watch; null takes it away. */
+  place(platform: { walk: Point; ride: Point } | null): void;
+  /** Back up to the sky; false when already there. */
+  escape(): boolean;
+  readonly mode: ShotMode;
+  /** True while an eye stands in the street (or glides to or from it): the axis camera's tools do not apply. */
+  readonly low: boolean;
+  readonly gliding: boolean;
+}
+
+export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
+  const { ui, city, signal } = d, scale = city.residentScale ?? 1;
+  const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+  let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
+  let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: { turn: number; reach: number } | undefined;
+  let glide: { from: ShotPose; start: number; ms: number } | null = null;
+  let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
+  let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } }, sky: SceneCamera | undefined;
+  const switcher = shotSwitch(d.pane, (m) => { set(m); d.chosen?.(); }, (back) => { const m = nextShot(mode === "platform" ? "sky" : mode, back); set(m); d.chosen?.(); }, signal);
+
+  function skyPose(camera: SceneCamera): ShotPose {
+    const { w, h, scale: s, right, down, front } = camera, c = camera.project(camera.center);
+    const across = (w / 2 - c.x) / s, along = (h / 2 - c.y) / s, centre = vec(camera.center);
+    const look: Vec3 = [centre[0] + right[0] * across + down[0] * along, centre[1] + right[1] * across + down[1] * along,
+      centre[2] + right[2] * across + down[2] * along];
+    const reach = h / (2 * Math.tan(SKY_FOV * Math.PI / 360)) / s;
+    return { eye: [look[0] + front[0] * reach, look[1] + front[1] * reach, look[2] + front[2] * reach], look, fov: SKY_FOV };
+  }
+  function room(): ShotRoom | undefined {
+    const inside = d.follow.place();
+    const building = inside && d.building(inside.id);
+    return building && inside ? { building, floor: inside.floor } : undefined;
+  }
+  // The followed body as a shot sees it: its feet, the way it goes, its size, and who it talks with.
+  function subject(dt: number): { id: string; shot: ShotSubject; room: ShotRoom | undefined; vehicle?: string } | undefined {
+    if (mode === "platform" && placed) {
+      const at: Vec3 = [(placed.walk[0] + placed.ride[0]) / 2, placed.walk[1], (placed.walk[2] + placed.ride[2]) / 2];
+      return { id: "platform/" + placements, shot: { at, heading: 0, height: scale, platform: placed }, room: undefined };
+    }
+    const entry = d.follow.active ? d.follow.entry() : undefined, pose = entry && d.trackingPose(entry);
+    if (!entry || !pose?.at || pose.offstage) return undefined;
+    const at = vec(pose.at), id = entry.type + "/" + entry.id, vehicle = entry.type === "vehicle" ? d.vehicles().get(entry.vehicleId ?? entry.id) : undefined;
+    if (id !== subjectId) { heading = null; lastAt = null; }
+    const moved = lastAt ? Math.hypot(at[0] - lastAt[0], at[2] - lastAt[2]) : 0;
+    if (lastAt && moved > 3) heading = null; // a jump (in at a door, onto a vehicle): start afresh
+    if (lastAt && moved > .004 * scale && moved <= 3) {
+      const raw = Math.atan2(at[0] - lastAt[0], at[2] - lastAt[2]);
+      heading = heading === null ? raw : turnToward(heading, raw, 1 - Math.exp(-dt / .7));
+    }
+    lastAt = at;
+    if (heading === null && vehicle?.heading !== undefined) heading = Math.PI / 2 - vehicle.heading;
+    heading ??= ui.yaw + Math.PI;
+    const size = vehicle ? SIZES[String(vehicle.mode)] : undefined, inside = room();
+    const shot: ShotSubject = { at, heading, height: size ? size[2] : (pose.scale ?? scale), ...(size && { length: size[0] }),
+      ...(inside && { ceiling: roomLevels(inside).ceiling }) };
+    if (mode === "closeup" && entry.type === "agent") shot.partner = partner(entry.id, at, shot.height);
+    return { id, shot, room: inside, ...(vehicle?.mode && { vehicle: entry.vehicleId ?? entry.id }) };
+  }
+  // The nearest other person within talking distance on the same floor, in body heights (indoors people stand smaller).
+  function partner(self: string, at: Vec3, height: number): Vec3 | undefined {
+    let best: Vec3 | undefined, near = 4 * height;
+    for (const id of d.people) {
+      if (id === self) continue;
+      const p = d.agentPose(id)?.at;
+      if (!p || Math.abs((p[1] ?? 0) - at[1]) > height) continue;
+      const far = Math.hypot((p[0] ?? 0) - at[0], (p[2] ?? 0) - at[2]);
+      if (far < near && far > .2 * height) { near = far; best = vec(p); }
+    }
+    return best;
+  }
+  // The vehicles near the subject as rows of discs the eye keeps out of; the one followed or ridden is the shot's own.
+  function obstacles(at: Vec3, own: string | undefined): ShotObstacle[] {
+    const out: ShotObstacle[] = [];
+    for (const [id, v] of d.vehicles()) {
+      const size = SIZES[String(v.mode)], p = v.at;
+      if (!size || !p || id === own || Math.hypot((p[0] ?? 0) - at[0], (p[2] ?? 0) - at[2]) > 40) continue;
+      const [length, half, top] = size, c = Math.cos(v.heading ?? 0), s = Math.sin(v.heading ?? 0), steps = Math.max(1, Math.round(length / (half * 1.6)));
+      for (let i = 0; i <= steps; i++) {
+        const k = (i / steps - .5) * length;
+        out.push({ x: (p[0] ?? 0) + c * k, z: (p[2] ?? 0) + s * k, r: half + .25, top: (p[1] ?? 0) + top });
+      }
+    }
+    return out;
+  }
+  function offset(): { yaw: number; tilt: number; zoom: number } {
+    return { yaw: ui.yaw - entered.yaw, tilt: ui.tilt - entered.tilt, zoom: ui.zoom / Math.max(1e-6, entered.zoom) };
+  }
+  let showing = "";
+  function shown(): void {
+    const options: ShotMode[] | null = mode === "platform" ? ["sky", "platform"] : d.follow.active ? [...FOLLOW_SHOTS] : null;
+    const key = mode + (glide ? "~" : "") + (options?.join() ?? "");
+    if (key === showing) return;
+    showing = key;
+    switcher.show(options, mode);
+    d.pane.toggleAttribute("data-camera-low", mode !== "sky" || !!glide);
+  }
+  function tick(): void {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => { frame = 0; d.draw(); });
+  }
+  function set(next: ShotMode): void {
+    if (next === "platform" && !placed) return;
+    if (next === mode) return;
+    const now = performance.now();
+    if (mode === "sky" && !glide) {
+      entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
+      prefer = undefined;
+    } else Object.assign(ui, { yaw: entered.yaw, tilt: entered.tilt, zoom: entered.zoom, orbitPan: { ...entered.orbitPan } });
+    const from = pose ?? (sky ? skyPose(sky) : null);
+    if (next !== "platform") placed = null;
+    mode = next;
+    rel = null;
+    prefer = undefined;
+    glide = from ? { from, start: now, ms: GLIDE_MS } : null;
+    d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
+    shown();
+    tick();
+  }
+  function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
+    const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
+    last = now;
+    if (mode === "sky" && !glide) { pose = null; sky = undefined; shown(); return undefined; }
+    sky = makeSky();
+    const target = mode === "sky" ? undefined : subject(dt);
+    if (!target && mode !== "sky") { set("sky"); return view(w, h, makeSky); }
+    let goal: ShotPose;
+    if (!target) goal = skyPose(sky);
+    else {
+      if (target.id !== subjectId) {
+        // A new subject: glide over to it from wherever the eye is.
+        if (subjectId !== null && pose) glide = { from: pose, start: now, ms: GLIDE_MS + Math.min(1500, Math.hypot(...minus(pose.eye, target.shot.at)) * 12) };
+        subjectId = target.id;
+        rel = null;
+        prefer = undefined;
+      }
+      const world = shotWorld(map, target.room, obstacles(target.shot.at, target.vehicle));
+      const shot = shotPose(mode, target.shot, world, offset(), prefer);
+      prefer = shot.reach ? { turn: shot.turn, reach: shot.reach } : undefined;
+      const at = target.shot.at, aim: ShotPose = { eye: minus(shot.eye, at), look: minus(shot.look, at), fov: shot.fov };
+      rel = rel ? dampPose(rel, aim, dt, .35) : aim;
+      goal = { eye: plus(rel.eye, at), look: plus(rel.look, at), fov: rel.fov };
+      if (Math.hypot(...minus(rel.eye, aim.eye)) > SETTLED || Math.hypot(...minus(rel.look, aim.look)) > SETTLED) tick();
+    }
+    if (glide) {
+      const t = (now - glide.start) / glide.ms;
+      if (t >= 1) glide = null;
+      else { pose = blendPose(glide.from, goal, ease(t)); tick(); }
+    }
+    if (!glide) {
+      if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; shown(); return undefined; }
+      pose = goal;
+    }
+    d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
+    shown();
+    const { yaw, tilt } = poseAngles(pose!), reach = Math.hypot(...minus(pose!.eye, pose!.look));
+    return eyeCamera(pose!.eye, yaw, tilt, pose!.fov, w, h, Math.max(FAR, reach + FAR));
+  }
+  // Escape glides back up to the sky before it does anything else (stop following, close a building); during a tour
+  // the same press also ends the tour.
+  window.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !d.pane.isConnected || (e.target instanceof Element && e.target.closest("input, textarea, select, dialog"))) return;
+    if (!escape()) return;
+    e.preventDefault();
+    if (!d.touring?.()) e.stopPropagation();
+  }, { capture: true, signal });
+  function escape(): boolean { if (mode === "sky" && !glide) return false; set("sky"); return true; }
+  signal.addEventListener("abort", () => { cancelAnimationFrame(frame); delete d.pane.dataset["cameraShot"]; delete d.pane.dataset["cameraGlide"]; d.pane.removeAttribute("data-camera-low"); }, { once: true });
+  return {
+    view,
+    shot: set,
+    place(platform) {
+      if (!platform) { placed = null; if (mode === "platform") set("sky"); return; }
+      placed = { walk: vec(platform.walk), ride: vec(platform.ride) };
+      placements++;
+      if (mode === "platform") return;
+      set("platform");
+    },
+    escape,
+    get mode() { return mode; },
+    get low() { return mode !== "sky" || !!glide; },
+    get gliding() { return !!glide; },
+  };
+}

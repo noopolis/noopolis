@@ -1,6 +1,7 @@
 // The real-map tour as the viewer meets it: a chapter told on the story card only over a landed shot of its subject, a
 // subject the camera cannot see skipped, the clock slowed while it plays, the storyteller asked ahead and its late reply
-// swapped in, six chapters and an end, and only a deliberate act (a drag, Escape, Stop) ending it, never a stray click;
+// swapped in, six chapters and an end, a shot asked for each chapter, a viewer free to move the camera meanwhile, and
+// only Escape or Stop ending it, never a drag or a stray click;
 // no card over a story that opens on its subject and nothing over the world builder. Run on the real Amsterdam frame of
 // city-moments.fixture.json, over a stub page.
 import assert from "node:assert/strict";
@@ -12,6 +13,7 @@ import { amsterdamMoments } from "./city-moments-test-support.ts";
 import type { MomentSubject } from "./city-moments.ts";
 import type { StoryAsk, StoryTeller } from "./city-story-voice.ts";
 import type { StreetUi } from "./street-view-types.ts";
+import type { ShotMode } from "../layout/street-shot.ts";
 
 type Listener = (event: StubEvent) => void;
 interface StubEvent { type?: string; target?: StubElement; clientX?: number; clientY?: number; key?: string; detail?: unknown;
@@ -68,8 +70,9 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); Object.assign(globalThis, saved); });
 
-interface Setup { visible?: (subject: MomentSubject) => boolean; ui?: StreetUi; offer?: boolean; focused?: boolean; tell?: StoryTeller }
-function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false, tell }: Setup = {}) {
+interface Setup { visible?: (subject: MomentSubject) => boolean; ui?: StreetUi; offer?: boolean; focused?: boolean; tell?: StoryTeller;
+  shot?: (mode: ShotMode) => void }
+function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false, tell, shot }: Setup = {}) {
   const pane = new StubElement("div", "orbit-pane"), space = new StubElement("div", "orbit-space"), canvas = new StubElement("canvas", "world-canvas");
   space.append(canvas);
   pane.append(space);
@@ -77,7 +80,7 @@ function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetU
   const society = focused ? { ...project, worldFocus: { place: project.teams[0]?.id ?? "", lock: false } } : project;
   const director = cityDirector({ pane: pane as unknown as HTMLElement, ui, project: society, transit, offer, signal: controller.signal,
     follow: { follow: entry => aims.push(entry.id), stop: () => {} }, look: subject => aims.push(subject.id), visible,
-    flying: () => false, drawn: () => true, tell });
+    flying: () => false, drawn: () => true, tell, ...(shot && { shot }) });
   director.frame(fixture);
   const story = pane.querySelector(".city-story"), end = pane.querySelector(".city-story-stop"), card = pane.querySelector(".city-story-card");
   assert.ok(story && card);
@@ -117,21 +120,27 @@ test("a stray click on the world neither ends the tour nor reaches what it hit",
   assert.equal(director.active, true);
   assert.equal(click.defaultPrevented, true, "the click does not open a building or pick a walker");
   fire("keydown", { target: canvas, key: " " });
-  assert.equal(director.active, true, "a key that is not Escape or an arrow leaves it playing");
+  assert.equal(director.active, true, "a key other than Escape leaves it playing");
   dispose();
 });
 
-test("a drag, Escape or the Stop button ends the tour and hands the camera back", () => {
-  const drag = setup();
-  drag.fire("pointerdown", { target: drag.canvas, clientX: 400, clientY: 300 });
-  drag.fire("pointermove", { target: drag.canvas, clientX: 420, clientY: 300 });
-  assert.equal(drag.director.active, false);
-  assert.equal(drag.pane.dataset["tour"], "stopped");
-  assert.deepEqual(paces(), [10, null]);
-  drag.dispose();
+test("a drag, the wheel or an arrow moves the camera while the tour plays on; Escape or the Stop button ends it", () => {
+  const moved = setup({ visible: () => false });
+  moved.fire("pointerdown", { target: moved.canvas, clientX: 400, clientY: 300 });
+  moved.fire("pointermove", { target: moved.canvas, clientX: 420, clientY: 300 });
+  moved.fire("wheel", { target: moved.canvas });
+  moved.fire("keydown", { target: moved.canvas, key: "ArrowLeft" });
+  assert.equal(moved.director.active, true);
+  assert.equal(moved.pane.dataset["tour"], "playing");
+  assert.deepEqual(paces(), [10], "the clock stays slowed for the tour");
+  vi.advanceTimersByTime(1000);
+  assert.equal(moved.pane.dataset["tourFraming"], "framed", "the viewer's own shot tells the moment, whatever it shows");
+  assert.equal(moved.blocks().length, 1);
+  moved.dispose();
   const key = setup();
   key.fire("keydown", { target: key.canvas, key: "Escape" });
   assert.equal(key.director.active, false);
+  assert.equal(key.pane.dataset["tour"], "stopped");
   key.dispose();
   const button = setup();
   assert.ok(button.end, "the card offers a Stop button");
@@ -140,6 +149,15 @@ test("a drag, Escape or the Stop button ends the tour and hands the camera back"
   assert.equal(button.story.hidden, true, "stopped, the card folds away");
   assert.equal(button.pane.querySelector(".city-story-resume")?.hidden, false, "to a Resume button");
   button.dispose();
+});
+
+test("each chapter asks the camera for its shot as it heads for the subject", () => {
+  const shots: ShotMode[] = [], { pane, dispose } = setup({ shot: mode => shots.push(mode) });
+  assert.equal(shots.length, 1);
+  const kind = pane.dataset["tourChapter"];
+  assert.ok(kind);
+  assert.ok(["shoulder", "street", "closeup", "platform"].includes(shots[0] ?? ""), `${kind} asks for a known shot`);
+  dispose();
 });
 
 test("a subject the landed camera cannot see is skipped without a word", () => {

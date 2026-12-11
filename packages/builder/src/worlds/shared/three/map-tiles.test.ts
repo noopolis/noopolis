@@ -39,6 +39,18 @@ describe("MapTiles", () => {
     expect(tiles.frame(plan(10, 55, 55)).tiles.every((tile) => tile.level === 1)).toBe(true);
   });
 
+  it("gives a real eye fine tiles only near it, where their zoom range holds, and the coarse level out to its far plane", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("ground", 10, 0, log, 10), level("detail", 10, 20, log)]), { slice: 1e9 });
+    // At (5, 1, 4) looking along +z, 100 pixels of focal length: detail (20 pixels a unit) holds within 5 units of it.
+    const eye: AxisView = { right: [-1, 0, 0], down: [0, -1, 0], front: [0, 0, -1], scale: 5, ox: 100, oy: 100, w: 200, h: 200,
+      perspective: { eye: [5, 1, 4], focal: 100, near: .1, far: 90 } };
+    settle(tiles, eye);
+    const drawn = tiles.frame(eye).tiles;
+    const rows = (lvl: number): number[] => [...new Set(drawn.filter((tile) => tile.level === lvl).map((tile) => tile.row))].sort((a, b) => a - b);
+    expect(rows(0)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(rows(1)).toEqual([0]);
+  });
+
   it("builds the tiles in view nearest the middle first, a time slice a frame, and draws them from the next frame", () => {
     const log: string[] = [], clock = { now: 0, cost: 5 };
     const tiles = new MapTiles(square([level("near", 10, 4, log, 100, {}, clock)]), { slice: 12, now: () => clock.now });

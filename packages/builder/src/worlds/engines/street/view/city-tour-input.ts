@@ -1,9 +1,10 @@
 // A press that moves this far is a drag.
 const DRAG_PX = 6;
 
-// What the viewer's hands do to a playing tour: Escape, an arrow, the wheel or a drag on the world stop it and keep the camera
-// where it is; a click on the world without a drag is swallowed, so it neither stops the tour nor opens what it hit.
-export function bindTourInput(pane: HTMLElement, playing: () => boolean, stop: () => void, signal: AbortSignal): void {
+// What the viewer's hands do to a playing tour: Escape stops it and keeps the camera where it is; a drag, the wheel or an
+// arrow moves the camera and leaves the tour telling; a click on the world without a drag is swallowed, so it neither
+// stops the tour nor opens what it hit.
+export function bindTourInput(pane: HTMLElement, playing: () => boolean, stop: () => void, moved: () => void, signal: AbortSignal): void {
   const space = pane.querySelector(".orbit-space") ?? pane;
   const onWorld = (target: EventTarget | null): boolean => target instanceof Element && space.contains(target) &&
     !target.closest("button, a, input, select, textarea, [role=dialog], .city-story");
@@ -14,7 +15,7 @@ export function bindTourInput(pane: HTMLElement, playing: () => boolean, stop: (
     if (!press || !playing() || Math.hypot(e.clientX - press.x, e.clientY - press.y) < DRAG_PX) return;
     dragged = true;
     press = null;
-    stop();
+    moved();
   }, opts);
   window.addEventListener("pointerup", () => { press = null; }, opts);
   window.addEventListener("click", (e) => {
@@ -22,7 +23,11 @@ export function bindTourInput(pane: HTMLElement, playing: () => boolean, stop: (
     e.preventDefault();
     e.stopPropagation();
   }, opts);
-  window.addEventListener("wheel", (e) => { if (playing() && onWorld(e.target)) stop(); }, { ...opts, passive: true });
-  // Escape, and the arrows that pan or turn the camera; other keys (a pause, a speed) leave the tour playing.
-  window.addEventListener("keydown", (e) => { if (playing() && (e.key === "Escape" || e.key.startsWith("Arrow"))) stop(); }, opts);
+  window.addEventListener("wheel", (e) => { if (playing() && onWorld(e.target)) moved(); }, { ...opts, passive: true });
+  // Other keys (a pause, a speed) leave the tour as it is.
+  window.addEventListener("keydown", (e) => {
+    if (!playing()) return;
+    if (e.key === "Escape") stop();
+    else if (e.key.startsWith("Arrow")) moved();
+  }, opts);
 }
