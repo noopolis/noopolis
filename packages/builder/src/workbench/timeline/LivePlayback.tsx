@@ -218,7 +218,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           return;
         }
         pending(false);
-        resuming.current = false;
+        const resumed = resuming.current; resuming.current = false;
         setSeeking(false);
         clearSeekTimer();
         setSeekingLabel("");
@@ -228,7 +228,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         roads.current.preview = null;
         const design = projectRef.current, tick = data.frame.tick;
         data.frame = readyFrame(data, input);
-        const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
+        const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && !resumed && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });

@@ -27,7 +27,8 @@ function joined(names: readonly FeedPart[], shown = 4): FeedPart[] {
  * the last frame, then rules that started or stopped holding, with who heads home or leaves.
  */
 export function createCivicFeed() {
-  let versions: Map<string, CivicRule> | null = null;
+  // Copies, since the design is edited in place while it plays.
+  let versions: Map<string, { title: string; version: number }> | null = null;
   let holding = new Set<string>();
   return function lines(project: Society, agents: readonly FrameAgent[], absoluteMinute: number, tick: number, time: string | undefined): LogLine[] {
     const rules = project.civics?.rulebook.rules ?? [];
@@ -42,7 +43,7 @@ export function createCivicFeed() {
       }
       for (const [id, old] of versions) if (!rules.some((rule) => rule.id === id)) out.push(["Rule removed: " + old.title + "."]);
     }
-    versions = new Map(rules.map((rule) => [rule.id, rule]));
+    versions = new Map(rules.map((rule) => [rule.id, { title: rule.title, version: rule.version }]));
     const view = civicView(project, civicMoment(absoluteMinute), sentence);
     const where = new Map(agents.map((agent) => [agent.id, placeOf(agent)]));
     const now = new Set(rules.filter((rule) => rule.effect && (rule.effect.kind === "home" ? Object.values(view.home).includes(rule.title)
@@ -57,7 +58,11 @@ export function createCivicFeed() {
         continue;
       }
       if (effect.kind === "home") {
-        const away = project.people.filter((person) => view.home[person.id] === rule.title && where.has(person.id) && where.get(person.id) !== homeOf(project, person));
+        // Only people with a home to go to, who are somewhere else in this frame.
+        const away = project.people.filter((person) => {
+          const home = homeOf(project, person);
+          return home !== undefined && view.home[person.id] === rule.title && where.has(person.id) && where.get(person.id) !== home;
+        });
         out.push(away.length ? [rule.title + " began: ", ...joined(away.map((person) => name(person.id))), " head" + (away.length === 1 ? "s" : "") + " home."]
           : [rule.title + " began: everyone it applies to is home."]);
       } else {

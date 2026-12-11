@@ -32,10 +32,14 @@ test("the Feed names who heads home when quiet hours begin, and says when they e
   assert.deepEqual(texts(feed(project, agents, 1440 + at(7), 4, "07:00")), ["Quiet hours ended."]);
 });
 
-test("changing a rule while the city plays says the new version and starts it at once", () => {
-  const feed = createCivicFeed(), agents = [{ id: "marco", place: "cafe" }];
-  feed(street([quiet("22:00")]), agents, at(20), 1, "20:00");
-  assert.deepEqual(texts(feed(street([quiet("20:00", 2)]), agents, at(20, 1), 2, "20:01")), [
+test("changing a rule in place while the city plays says the new version and starts it at once", () => {
+  const feed = createCivicFeed(), agents = [{ id: "marco", place: "cafe" }, { id: "nomad", place: "cafe" }];
+  const project = street([quiet("22:00")]);
+  project.people.push({ id: "nomad", name: "Nomad", role: "", story: "", goal: "", instructions: "", teamIds: ["cafe"], tools: [] });
+  feed(project, agents, at(20), 1, "20:00");
+  // The editor saves into the same design object the session plays.
+  Object.assign(project.civics?.rulebook.rules[0] ?? {}, quiet("20:00", 2));
+  assert.deepEqual(texts(feed(project, agents, at(20, 1), 2, "20:01")), [
     "Rule changed: Quiet hours is now version 2. Everyone must be home from 20:00 to 07:00.",
     "Quiet hours began: Marco Bakker heads home.",
   ]);
