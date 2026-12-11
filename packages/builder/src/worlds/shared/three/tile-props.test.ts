@@ -26,7 +26,15 @@ test("a repeated prop uses one instanced draw, changes detail and releases the p
   assert.equal(transform.getX(0), 1);
   assert.equal(transform.getY(0), 1);
   assert.equal(transform.getZ(0), 0, "treePoint must leave the entire pole above its fork at ground level");
+  const generation = draws.generation;
+  for (const x of [1, 1.5, 2]) {
+    const perspective = { eye: [x, 2, 4], focal: 140, near: .1, far: 100 };
+    assert.equal(draws.visible(tiles, { ...view, perspective }), near);
+    assert.equal(draws.generation, generation);
+  }
   near[0]!.addEventListener("dispose", () => disposed++);
+  const perspective = { eye: [8, 2, 4], focal: 140, near: .1, far: 100 };
+  assert.equal(draws.visible(tiles, { ...view, perspective })[0]!.getAttribute("position").count, 3);
   draws.dispose();
   assert.equal(disposed, 2);
 });

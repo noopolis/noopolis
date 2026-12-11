@@ -8,35 +8,53 @@ const source = { stride: trafficInstanceFloats };
 
 export class TileProps extends TreeDraws {
   private prior: readonly TileDraw[] = [];
-  private detail = false;
+  private selected: Vertices[] = [];
   private batch: InstanceFrame | null = null;
   private eye = "";
 
   visible(tiles: readonly TileDraw[], view: AxisView) {
     const perspective = view.perspective, near = view.scale >= NEAR_SCALE;
-    const eye = perspective ? [...perspective.eye, perspective.focal].join(",") : "";
-    if (eye === this.eye && near === this.detail && tiles.length === this.prior.length &&
-      tiles.every(({ tile }, index) => tile === this.prior[index]!.tile)) return this.draw(this.batch);
-    this.prior = tiles;
-    this.detail = near;
+    const eye = perspective ? [...perspective.eye, perspective.focal].join(",") : String(near);
+    const same = tiles.length === this.prior.length && tiles.every(({ tile }, i) => tile === this.prior[i]!.tile);
+    if (same && eye === this.eye) return this.draw(this.batch);
     this.eye = eye;
-    let count = 0;
-    for (const { tile } of tiles) count += tile.props.length;
-    if (!count) {
+    this.prior = tiles;
+    const instances = same ? this.batch?.instances : this.transforms(tiles);
+    if (!instances?.length) {
+      this.selected = [];
       this.batch = null;
       return this.draw(null);
     }
-    const instances = new Float32Array(count * trafficInstanceFloats);
-    const groups = new Map<Vertices, number[]>();
-    let index = 0;
+    const distance = perspective ? (perspective.focal / NEAR_SCALE) ** 2 : 0;
+    let changed = !same, index = 0;
     for (const { tile } of tiles) for (const prop of tile.props) {
-      const [east, up, south] = prop.at;
-      const close = perspective ? Math.hypot(east - perspective.eye[0]!, up - perspective.eye[1]!, south - perspective.eye[2]!) <
-        perspective.focal / NEAR_SCALE : near;
+      let close = near;
+      if (perspective) {
+        const [x, y, z] = prop.at, origin = perspective.eye;
+        close = (x - origin[0]!) ** 2 + (y - origin[1]!) ** 2 + (z - origin[2]!) ** 2 < distance;
+      }
       const model = close ? prop.near : prop.far;
+      if (model !== this.selected[index]) changed = true;
+      this.selected[index++] = model;
+    }
+    if (!changed) return this.draw(this.batch);
+    this.selected.length = index;
+    const groups = new Map<Vertices, number[]>();
+    this.selected.forEach((model, i) => {
       let group = groups.get(model);
       if (!group) groups.set(model, group = []);
-      group.push(index);
+      group.push(i);
+    });
+    this.batch = { instances, source, groups: [...groups].map(([model, ids]) => ({ model, trees: Int32Array.from(ids) })) };
+    return this.draw(this.batch);
+  }
+
+  private transforms(tiles: readonly TileDraw[]): Float32Array {
+    let count = 0;
+    for (const { tile } of tiles) count += tile.props.length;
+    const instances = new Float32Array(count * trafficInstanceFloats);
+    let index = 0;
+    for (const { tile } of tiles) for (const prop of tile.props) {
       const offset = index++ * trafficInstanceFloats;
       instances.set(prop.at, offset);
       instances[offset + 3] = prop.scale;
@@ -46,12 +64,12 @@ export class TileProps extends TreeDraws {
       instances[offset + 11] = prop.widthScale ?? 1;
       instances[offset + 12] = 1;
     }
-    this.batch = { instances, source, groups: [...groups].map(([model, ids]) => ({ model, trees: Int32Array.from(ids) })) };
-    return this.draw(this.batch);
+    return instances;
   }
 
   override dispose(): void {
     this.prior = [];
+    this.selected = [];
     this.batch = null;
     super.dispose();
   }
