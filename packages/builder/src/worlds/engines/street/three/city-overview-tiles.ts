@@ -2,8 +2,8 @@
 // tiles of one page each. A tile draws the land inside the city's outline, the water and the parks over it, the avenues
 // and the rails as bands, every block as one plain mass and every tall building on its own, through the same block
 // drawing as a map's far level (city-backdrop-blocks.ts), so the city keeps its walls' look and lights after dusk.
-// Each mass, ring and line belongs to the tile holding the middle of its box (a long line is cut where it crosses
-// into another tile), and a tile's box grows to hold what overhangs it.
+// Each mass and ring belongs to the tile holding the middle of its box, each line is cut at the tiles' edges, and a
+// tile's box grows to hold what overhangs it.
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { clipPolygonPieces } from "../layout/city-map-clip.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -29,19 +29,29 @@ const boxOf = (points: readonly Point2[], pad = 0): Box => {
   return [l - pad, r + pad, n - pad, f + pad];
 };
 
-/** Cuts a line where it crosses from one tile of `size` into another: each piece ends on the first point past its
- *  tile, where the next one starts. */
+/** Cuts a line at the edges of tiles of `size`, so each piece lies in one tile. */
 export function cutLine(points: readonly Point2[], left: number, near: number, size: number): Point2[][] {
-  const tile = ([x, z]: Point2): string => Math.floor((x - left) / size) + "," + Math.floor((z - near) / size);
   if (points.length < 2) return [];
   const pieces: Point2[][] = [];
-  let piece: Point2[] = [points[0]!], at = tile(points[0]!);
-  for (const point of points.slice(1)) {
-    piece.push(point);
-    const here = tile(point);
-    if (here === at) continue;
-    pieces.push(piece);
-    [piece, at] = [[point], here];
+  let piece: Point2[] = [points[0]!], at: string | undefined;
+  for (let i = 1; i < points.length; i++) {
+    const [ax, az] = points[i - 1]!, [bx, bz] = points[i]!;
+    // Where the segment crosses a tile edge in x, then in z, each cut point exactly on its edge.
+    const cuts: [t: number, axis: number, at: number][] = [[1, -1, 0]];
+    ([[ax, bx, left], [az, bz, near]] as const).forEach(([from, to, origin], axis) => {
+      const [lo, hi] = [Math.min(from, to), Math.max(from, to)];
+      for (let edge = Math.floor((lo - origin) / size) + 1; origin + edge * size < hi; edge++)
+        cuts.push([(origin + edge * size - from) / (to - from), axis, origin + edge * size]);
+    });
+    let previous: Point2 = [ax, az];
+    for (const [t, axis, on] of cuts.sort((a, b) => a[0] - b[0])) {
+      const point: Point2 = t === 1 ? [bx, bz] : axis ? [ax + (bx - ax) * t, on] : [on, az + (bz - az) * t];
+      const here = Math.floor(((previous[0] + point[0]) / 2 - left) / size) + "," + Math.floor(((previous[1] + point[1]) / 2 - near) / size);
+      if (at !== undefined && here !== at && piece.length >= 2) { pieces.push(piece); piece = [previous]; }
+      at = here;
+      piece.push(point);
+      previous = point;
+    }
   }
   if (piece.length >= 2) pieces.push(piece);
   return pieces;
@@ -77,7 +87,7 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
   for (const ring of overview.water) place(boxOf(ring)).water.push(ring);
   for (const ring of overview.green) place(boxOf(ring)).green.push(ring);
   for (const road of overview.roads)
-    for (const points of cutLine(road.points, grid.left, grid.near, size)) place(boxOf(points, road.width)).roads.push({ width: road.width, points });
+    for (const points of cutLine(road.points, grid.left, grid.near, size)) place(boxOf(points, road.width / 2)).roads.push({ width: road.width, points });
   for (const rail of overview.rails)
     for (const points of cutLine(rail.points, grid.left, grid.near, size)) place(boxOf(points, 3)).rails.push({ kind: rail.kind, points });
   const palette = groundPalette(city);
