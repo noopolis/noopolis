@@ -16,7 +16,7 @@ import { launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-interface Pose { anchor: [number, number, number]; yaw: number; tilt: number; zoom: number; captureFov?: number }
+export interface Pose { anchor: [number, number, number]; yaw: number; tilt: number; zoom: number; captureFov?: number }
 const poses: Record<string, Pose> = {
   street: { anchor: [-20, 1.7, 0], yaw: 0, tilt: 0.05, zoom: 1, captureFov: 60 },
   mid: { anchor: [-150, 4, -38], yaw: -0.12, tilt: 0.2, zoom: 30 },
@@ -97,7 +97,7 @@ export const arm = (): void => {
   });
 };
 
-async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: boolean): Promise<void> {
+export async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: boolean): Promise<void> {
   const project = amsterdamSociety();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
     cityAnchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 }, outline: false,
@@ -110,10 +110,10 @@ async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: bo
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 180000 });
 }
 
-const setPose = (page: Page, pose: Pose): Promise<void> => page.evaluate((p) => {
+export const setPose = (page: Page, pose: Pose): Promise<void> => page.evaluate((p) => {
   window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor: p.anchor, yaw: p.yaw, tilt: p.tilt, zoom: p.zoom, captureFov: p.captureFov, orbitPan: { x: 0, y: 0 } } }));
 }, pose);
-const settled = (page: Page): Promise<unknown> => page.waitForFunction(
+export const settled = (page: Page): Promise<unknown> => page.waitForFunction(
   () => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0", undefined, { timeout: 60000 });
 
 async function shots(origin: string, out: string): Promise<void> {
