@@ -1,6 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
+import { withinBuildBudget } from "./look-kit.ts";
 import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
@@ -25,6 +26,8 @@ export interface BodyFrame<K> {
   layers: Map<K, BodySection>;
   traffic?: (BodyTraffic | BodyPart)[];
   idleVisible: boolean;
+  // Bodies drawn plainer this frame while their detailed parts wait for a later frame's build budget.
+  pending: boolean;
 }
 
 export interface FrameLayer {
@@ -70,6 +73,9 @@ const detailHeight = 24;
 const standInHeight = 16;
 export const closeHeight = 64, closeBodies = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
+// Milliseconds a drawn frame spends building body parts it has not drawn before (look-kit.ts withinBuildBudget);
+// the rest wait for later frames. Without a budget (stills, tests) a frame builds all it needs.
+export const bodyBuildBudget = 3;
 
 
 // How many screen pixels a metre of a body at this projected point spans: a real eye sees each body at its own size, the
@@ -187,7 +193,7 @@ function closest<K>(candidates: readonly Candidate<K>[]): Set<Candidate<K>> {
 // A section is keyed by its overlay layer, or by the base mesh itself (also reached through `base`).
 export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective">,
   mesh: CityMesh, overlay: FrameOverlay<L> | null | undefined, traffic: readonly BodyTraffic[] | undefined, limit: number,
-  selectedId?: string | null, motion?: unknown): BodyFrame<L> {
+  selectedId?: string | null, motion?: unknown, budget = Infinity): BodyFrame<L> {
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
   let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
   let idleVisible = false;
@@ -232,18 +238,27 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   }
   if (!overlay?.replaceAll) considerFurnishings(mesh);
   for (const layer of overlay?.layers || []) if (layer.alpha > 0) considerFurnishings(layer.mesh, layer);
-  if (candidates.length > limit) {
-    candidates.sort(priority);
-    candidates.length = limit;
-  }
+  // The largest first: they are the first built when the frame's build budget runs short.
+  candidates.sort(priority);
+  if (candidates.length > limit) candidates.length = limit;
   const close = closest(candidates), face = faceOf(motion);
   const acting: FrameActing = { talking: (id) => face?.(id) === "talking",
     mates: matesOf(candidates.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
+  const until = performance.now() + budget;
+  let pending = false;
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const tick = motionTick(motion);
-    const parts = bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn),
-      close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined, acting);
+    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(until, () =>
+      bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting));
+    // A close body whose parts are not built yet shows its near model meanwhile, or its plain figure.
+    const shown = close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined;
+    let parts = build(shown);
+    if (!parts) {
+      pending = true;
+      if (shown) parts = build(undefined);
+      if (!parts) continue;
+    }
     idleVisible ||= candidate.idle;
     if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
     if (rider) {
@@ -274,7 +289,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   }
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
-  const frame = { ...(base && { base }), layers: keyed, idleVisible };
+  const frame = { ...(base && { base }), layers: keyed, idleVisible, pending };
   const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.travel !== undefined));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];

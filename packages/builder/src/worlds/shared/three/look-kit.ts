@@ -20,6 +20,23 @@ export type LookDraw = (m: MeshSink, near: boolean) => void;
 
 const models = new Map<string, CityMesh>();
 
+// Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
+// bodies sets a deadline (`withinBuildBudget`); a part not yet built past it is not built but refused, and the frame
+// draws that body plainer until a later frame builds it. The first part always builds, so every frame makes progress.
+let deadline = Infinity;
+
+const pending = new Error("look part pending");
+
+/** Runs `draw` with look parts built only until `until` (performance.now()); undefined if a part was refused. */
+export function withinBuildBudget<T>(until: number, draw: () => T): T | undefined {
+  const outer = deadline;
+  deadline = Math.min(outer, until);
+  try { return draw(); } catch (error) {
+    if (error === pending) return undefined;
+    throw error;
+  } finally { deadline = outer; }
+}
+
 /** A finished look model: instance paint and palette slots marked for the painters, with its reach and gait. */
 export function finishLookMesh(sink: CityMesh, gait: BodyGait, reach?: number): CityMesh {
   const radius = reach ?? .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map((p) => Math.hypot(...p))), 0);
@@ -41,6 +58,7 @@ export function finishLookMesh(sink: CityMesh, gait: BodyGait, reach?: number): 
 export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth = false): CityMesh {
   let mesh = models.get(key);
   if (!mesh) {
+    if (deadline !== Infinity && performance.now() > deadline) throw pending;
     const sink = cityMesh();
     draw(sink);
     mesh = finishLookMesh(sink, gait);

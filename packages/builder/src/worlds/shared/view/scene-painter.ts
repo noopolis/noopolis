@@ -7,7 +7,7 @@ import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -51,12 +51,12 @@ export interface ScenePainter {
 }
 
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
-interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean }
+interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
-  limit: number, selected: string | null | undefined, motion: unknown) => BodyFrame = robotBodyFrame;
+  limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
 const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, first: number, end: number) => (readonly number[])[] = visibleSpans;
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
@@ -174,7 +174,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
       const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion, bodyBuildBudget);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -233,7 +233,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         water: waterFrame(traffic, motion, c),
       };
       renderer.paint(frame);
-      return bodies.idleVisible;
+      // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
+      return bodies.idleVisible || bodies.pending;
     },
     prepare: renderer.prepare,
     warm: renderer.warm,
