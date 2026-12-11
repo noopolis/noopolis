@@ -46,6 +46,9 @@ const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 const firstName = (name: string): string => name.split(/\s+/)[0] || name;
 
 /** The public vehicles of a frame with their stop, counts and riders. */
+/** "1 person", "12 people". */
+export const people = (count: number): string => count === 1 ? "1 person" : count + " people";
+
 export function frameVehicles(frame: unknown): MomentVehicle[] {
   const list = frame && typeof frame === "object" ? (frame as { vehicles?: unknown }).vehicles : undefined;
   const out: MomentVehicle[] = [];
@@ -96,8 +99,8 @@ function boardings(vehicles: readonly MomentVehicle[], world: MomentWorld): Mome
   return vehicles.filter(v => v.stop && !v.underground && v.boarding + v.alighting >= 2 && !world.edge(v.service, v.stop)).map(v => {
     const stop = (v.stop && world.stop(v.service, v.stop)) ?? "the stop", line = lineLabel(world, v);
     const off = v.alighting, on = v.boarding;
-    const caption = off && on ? off + " people step off " + line + " at " + stop + " and " + on + " get on"
-      : off ? off + " people step off " + line + " at " + stop : on + " people board " + line + " at " + stop;
+    const caption = off && on ? people(off) + " step off " + line + " at " + stop + " and " + on + " get on"
+      : off ? people(off) + " step off " + line + " at " + stop : people(on) + " board " + line + " at " + stop;
     return { kind: "board" as const, key: "board/" + v.id + "/" + v.stop, caption, subject: vehicleSubject(world, v),
       score: (off + on) * (RAIL.has(v.mode) ? 4 : 1) };
   });
@@ -151,7 +154,7 @@ function journeys(vehicles: readonly MomentVehicle[], world: MomentWorld): Momen
     out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
       // Trains first: their riders change to the street's trams and buses, which the camera can follow.
       score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20),
-      caption: v.riders.length + " people ride " + lineLabel(world, v) + " toward " + station });
+      caption: people(v.riders.length) + " ride " + lineLabel(world, v) + " toward " + station });
   }
   return out;
 }

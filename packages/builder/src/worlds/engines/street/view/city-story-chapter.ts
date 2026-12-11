@@ -2,7 +2,7 @@
 // over. A journey follows a vehicle to the stop where its riders get off, then whichever of them the frames show
 // boarding another vehicle, and hands over once they get off again. Wall-clock time bounds each chapter.
 import { normalizeLiveFrame } from "../../../core/index.ts";
-import { agentCaption, frameVehicles, vehicleSubject, type Moment, type MomentKind, type MomentSubject, type MomentWorld } from "./city-moments.ts";
+import { agentCaption, frameVehicles, people, vehicleSubject, type Moment, type MomentKind, type MomentSubject, type MomentWorld } from "./city-moments.ts";
 
 /** What a chapter shows now: `subject` null holds the camera where it is. */
 export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean }
@@ -11,7 +11,7 @@ export interface Chapter { readonly kind: MomentKind; readonly key: string; step
 const MIN_MS = 10000;
 const MAX_MS: Readonly<Record<MomentKind, number>> = { board: 18000, chat: 15000, ride: 20000, commute: 18000, journey: 50000 };
 // How long a finished moment stays on screen, and how long a journey waits for a rider to turn up on another vehicle.
-const LINGER_MS = 3500, CHANGE_MS = 15000, UNDERGROUND_MS = 8000;
+const LINGER_MS = 3500, CHANGE_MS = 18000, UNDERGROUND_MS = 12000;
 // A rider seen aboard a vehicle further than this from where they got off is someone else under a reused crowd id:
 // a change of line at one stop stays within it (Amsterdam Centraal's platforms to its tram stops are about 70 apart).
 const CHANGE_NEAR = 100;
@@ -78,7 +78,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
           offZ = v.z;
           offService = v.service;
         }
-        if (firstOff) caption = off.size + " people get off" + (stopName ? " at " + stopName : "");
+        if (firstOff) caption = people(off.size) + " get off" + (stopName ? " at " + stopName : "");
       }
       // Once the vehicle pulls away, the camera stays at the stop the riders got off at, wherever the vehicle goes.
       if (firstOff && !v?.stop) { subject = null; leg = ""; }
