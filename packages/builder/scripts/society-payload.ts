@@ -123,3 +123,10 @@ export function lastUserText(context: { messages?: { role: string; content: unkn
   if (!Array.isArray(last.content)) return "";
   return last.content.map((part: { text?: string }) => part.text ?? "").join("");
 }
+
+export async function promptFor(session: PiSession, text: string): Promise<string> {
+  let reply = "";
+  const stop = session.subscribe((event) => { const said = assistantText(event); if (said) reply = said; });
+  try { await session.prompt(text); } finally { stop(); }
+  return reply;
+}

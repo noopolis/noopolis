@@ -10,7 +10,7 @@ import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
-import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
+import { promptFor, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { networkRoom, networkRooms } from "./society-networks.ts";
 import { HEARD, placeRoom, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
@@ -72,13 +72,6 @@ export type { Decision, HistoryMessage };
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
-
-async function promptFor(session: PiSession, text: string): Promise<string> {
-  let reply = "";
-  const stop = session.subscribe((event) => { const said = assistantText(event); if (said) reply = said; });
-  try { await session.prompt(text); } finally { stop(); }
-  return reply;
-}
 
 export async function startSociety(mind: SocietyModule, options: SocietyOptions) {
   const { agents, post } = options;
