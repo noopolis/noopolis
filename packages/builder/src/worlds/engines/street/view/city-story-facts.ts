@@ -3,6 +3,7 @@
 // they are heading) and the authored narration those facts make. A storyteller model gets the same facts
 // (city-story-voice.ts); the authored narration is what the card shows when no model answers in time.
 import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
+import { lifeFacts, type LifeLink } from "./city-life-facts.ts";
 import { capital, frameVehicles, namedAt, type Moment, type MomentKind, type MomentVehicle, type MomentWorld } from "./city-moments.ts";
 
 export interface StoryFacts {
@@ -20,8 +21,9 @@ export interface StoryFacts {
 /** The time of day and the sky, once per part of the day. */
 export interface StoryClock { part: string; sentence: string }
 
-/** How the chapter joins the story: the first opens it, later ones follow on. */
-export interface StoryLink { city: string; index: number; clock?: StoryClock | undefined }
+/** How the chapter joins the story: the first opens it, later ones follow on; for a followed person's day, who the tour
+ *  met before and whom the last chapter was about (city-life-facts.ts). */
+export interface StoryLink extends LifeLink { city: string; index: number; clock?: StoryClock | undefined }
 
 const first = (name: string): string => name.split(/\s+/)[0] || name;
 const both = (names: readonly string[]): string => names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names.at(-1) : names[0] ?? "";
@@ -149,7 +151,7 @@ export function storyFacts(moment: Moment, frame: unknown, world: MomentWorld, l
   const agents = normalizeLiveFrame(frame)?.agents ?? [];
   const vehicle = moment.vehicle ?? moment.subject.vehicleId, v = vehicle ? frameVehicles(frame, world).find(item => item.id === vehicle) : undefined;
   const scene = moment.caption.replace(/^Meanwhile, /, "");
-  const parts = moment.kind === "chat" ? chatFacts(moment, agents, world, link)
+  const parts = moment.who ? lifeFacts(moment, agents, world, link) : moment.kind === "chat" ? chatFacts(moment, agents, world, link)
     : moment.kind === "board" ? boardFacts(moment, v, agents, world, link)
       : moment.kind === "journey" ? journeyFacts(moment, v, agents, world, link)
         : travelFacts(moment, agents, world, link);
