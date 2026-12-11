@@ -53,6 +53,8 @@ function paintOf(coat: Coat, part: string, fields: readonly number[]): Material 
     case "pupil": return "#0c0a09";
     case "glint": return glint;
     case "nose": return coat.nose ?? "#1d1a18";
+    case "nostril": return "#100e10";
+    case "whisker": return "#efe6d6";
     case "earin": return coat.earIn ?? tinted;
     case "collar": return collar;
     case "mane": return coat.mane ?? second;

@@ -49,7 +49,7 @@ def fitted(name):
     s = dict(SPECIES[name])
     scale = s["length"] / METRES / LENGTH
     unit = METRES * scale
-    f = {k: (v / unit if isinstance(v, float) and k not in ("leanness",) else v) for k, v in s.items()}
+    f = {k: (v / unit if isinstance(v, float) and k not in ("leanness", "drop") else v) for k, v in s.items()}
     f["scale"], f["name"] = round(scale, 4), name
     f["depth"] = f["withers"] - f["leg"]
     return f
@@ -150,8 +150,8 @@ def _tail(f, low, sleeping):
     if kind == "stub":
         return [Lump("tail", (root[0] - r * .4, root[1] + r * .3, 0), (r * 1.2, r, r))]
     if kind == "cat":
-        pts = [(root[0], root[1], 0, r * 1.25), (-.46, root[1] + n * .12, 0, r * 1.05), (-.52, root[1] + n * .45, 0, r * .95),
-               (-.5, root[1] + n * .78, 0, r * .85), (-.45, root[1] + n * .92, 0, r * .75)]
+        pts = [(root[0], root[1], 0, r * 1.25), (-.48, root[1] + n * .12, .016, r * 1.05), (-.56, root[1] + n * .45, .05, r * .91),
+               (-.55, root[1] + n * .78, .061, r * .78), (-.51, root[1] + n * .9, .044, r * .71), (-.45, root[1] + n * .92, .012, r * .59)]
     elif kind == "curl":
         pts = [(root[0], root[1], 0, r), (-.48, root[1] + n * .35, 0, r * 1.1), (-.42, root[1] + n * .62, 0, r * 1.05),
                (-.32, root[1] + n * .55, 0, r * .9)]
@@ -165,8 +165,9 @@ def _tail(f, low, sleeping):
     else:
         # Hanging tails: an otter tail thick at the root, a bushy one low and full, a thin whip.
         k = {"otter": (1.25, .7), "bushy": (1.5, 1.3), "thin": (1.0, .45)}[kind]
-        pts = [(root[0], root[1], 0, r * k[0]), (-.47, root[1] - n * .25, 0, r * (k[0] + k[1]) / 2), (-.52, root[1] - n * .6, 0, r * k[1]),
-               (-.5, root[1] - n * .92, 0, r * k[1] * .7)]
+        pts = [(root[0], root[1], 0, r * k[0]), (-.48, root[1] - n * .15, .01, r * (k[0] + k[1]) / 2),
+               (-.59, root[1] - n * .48, .032, r * k[1]), (-.67, root[1] - n * .69, .046, r * k[1] * .78),
+               (-.727, root[1] - n * .74, .044, r * k[1] * .45)]
     lumps = chain("tail", pts, step=.45)
     if kind == "pompon":
         lumps.append(Lump("tail", (-.45, root[1] + n * .8, 0), (r * 2.4, r * 2.4, r * 2.4)))
