@@ -197,6 +197,8 @@
 .new-simulation-chosen strong { color: var(--text-strong); font-size: var(--text-md); }
 .new-simulation-chosen > .new-simulation-about { max-width: 60ch; }
 .new-simulation-start { flex-wrap: wrap; }
+.new-simulation-area { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
+.new-simulation-area > select { min-height: var(--control-md); max-width: 28ch; }
 .create-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .create-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
 .empty-town-art {

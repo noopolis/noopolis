@@ -1,7 +1,8 @@
 // The New simulation picker's groups, DOM-free: our picks first, then real cities, one card per city, with the other
 // ready-made simulations on that city's map as ways to start it; then the made-up worlds; then the ready-made
-// simulations on no city's map. A pick shows only among the picks, so each story has one way in.
-import { blueprintRegistry, ownLayout, type Society } from "@noopolis/model";
+// simulations on no city's map. A pick shows only among the picks, so each story has one way in. A map that is part of
+// a larger one (Almagro of Buenos Aires) has no card of its own: what runs on it starts the whole city's card.
+import { blueprintRegistry, layoutRegistry, ownLayout, type Society } from "@noopolis/model";
 import { isPlaceStart, libraryKind, pickedPresets, placeStarts, presetCoverId, projectFromTemplate, projectTemplates, type LibraryWorkspace, type Template } from "../../simulation/catalog/index.ts";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 
@@ -11,9 +12,13 @@ export interface WorldOption { id: string; name: string; description: string; ta
 export interface PresetOption { id: string; name: string; description: string; layout: string | undefined; people: number; design?: Society; coverId?: string | undefined }
 export interface CityCard extends WorldOption { starts: PresetOption[] }
 
-/** Each city once, in order, with the presets laid out on its map; presets on no city's map stay apart. */
-export function groupStarts(cities: readonly WorldOption[], presets: readonly PresetOption[]): { cities: CityCard[]; rest: PresetOption[] } {
-  const cards = cities.map((city): CityCard => ({ ...city, starts: presets.filter((preset) => preset.layout === city.layout) }));
+const layoutPartOf = (layout: string | undefined): string | undefined => layoutRegistry.get(layout)?.partOf;
+
+/** Each city once, in order, with the presets laid out on its map or a part of it; presets on no city's map stay apart. */
+export function groupStarts(cities: readonly WorldOption[], presets: readonly PresetOption[], partOf = layoutPartOf): { cities: CityCard[]; rest: PresetOption[] } {
+  const whole = (layout: string | undefined): string | undefined => partOf(layout) ?? layout;
+  const cards = cities.filter((city) => !partOf(city.layout))
+    .map((city): CityCard => ({ ...city, starts: presets.filter((preset) => whole(preset.layout) === city.layout) }));
   const placed = new Set(cards.flatMap((card) => card.starts.map((start) => start.id)));
   return { cities: cards, rest: presets.filter((preset) => !placed.has(preset.id)) };
 }

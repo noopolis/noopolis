@@ -13,7 +13,8 @@ export const libraryKind = (template: LibraryItem): string => template.libraryKi
 
 // A blank project in a world preset (blueprint), a place to start in (world-starts.ts) or a skin; the preset sets
 // layout and skin together.
-export function blankProject(name: string, type = "society", world = ""): Society {
+/** A new project of a kind on a world, laid out in one `area` of a real city's map when given. */
+export function blankProject(name: string, type = "society", world = "", area?: string): Society {
   if (!isProjectKind(type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
   project.projectType = type;
@@ -26,6 +27,7 @@ export function blankProject(name: string, type = "society", world = ""): Societ
   if (knownBlueprint(world)) applyBlueprint(project, project, world);
   else if (type !== "team" && isPlaceStart(world)) startInPlace(project, world);
   else if (world) setSkin(project, project, world);
+  if (area && type === "society") project.mapArea = { area };
   // A new simulation's people look like people unless its world picks other bodies.
   if (type === "society") project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };
   return project;

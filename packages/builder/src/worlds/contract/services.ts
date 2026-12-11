@@ -25,6 +25,12 @@ export const streetContext: (project: Society) => StreetContextReader = context;
 export const mapAreas = (layout: string | undefined): { id: string; name: string }[] =>
   (cityOfLayout(layout)?.areas ?? []).filter((area) => area.role === "district" || area.role === "neighbourhood")
     .map(({ id, name }) => ({ id, name }));
+/** The areas a new simulation on a layout's city may start in, by name: a paged city's districts, else none. */
+export const startAreas = (layout: string | undefined): { id: string; name: string }[] =>
+  cityOfLayout(layout)?.definition.map.pages
+    ? mapAreas(layout).filter((area) => cityOfLayout(layout)?.areas.find((each) => each.id === area.id)?.role === "district")
+      .sort((a, b) => a.name.localeCompare(b.name, "es"))
+    : [];
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
 export const loadStreetData: (project: Society) => Promise<void> = loadData;
 export const offlineStreetData: (project: Society) => { city: string; text: string } | null = offlineData;

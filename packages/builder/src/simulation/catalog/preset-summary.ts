@@ -3,6 +3,7 @@ import { registryEntries } from "#registry";
 import {
   effectivePublicTransport,
   entryTemplateId,
+  layoutRules,
   parseEntryRef,
   projectPopulation,
   resolvePopulationGroups,
@@ -77,6 +78,11 @@ export function layoutCoverId(layout: string): string | undefined {
   for (const entry of registryEntries) {
     const id = "layout" in entry && entry.layout === ref ? entryTemplateId(entry) : undefined;
     if (id && registryCoverIds().has(id)) return id;
+  }
+  // A whole city with no picture of its own shows one of a part of it (Buenos Aires, Almagro's).
+  for (const part of layoutRules) if (part.partOf === layout) {
+    const id = layoutCoverId(part.id);
+    if (id) return id;
   }
   return undefined;
 }

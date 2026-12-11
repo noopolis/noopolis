@@ -128,9 +128,9 @@ const action: Dispatch = async (name, id, options) => {
   if (name === "open-society") await new Promise<void>(done => requestAnimationFrame(() => requestAnimationFrame(() => done())));
   return handlers(await loadWorkbench())(name, id, options);
 };
-const createBlank = (name: string, type: string, world: string, template?: string): void =>
+const createBlank = (name: string, type: string, world: string, template?: string, area?: string): void =>
   void (template ? action("start-template", template, { name })
-    : loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world)))).catch(report);
+    : loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world, area)))).catch(report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
