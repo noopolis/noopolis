@@ -13,7 +13,7 @@ export function useMindMemories(society: Society, person: Person): { memories: M
   const [memories, setMemories] = React.useState<MindMemory[] | null>(null);
   const [error, setError] = React.useState("");
   const reload = React.useCallback(() => {
-    void askMind(society.id, { op: "memories", agent: person.id }).then((value) => setMemories(value as MindMemory[]), (failure: unknown) => setError(String(failure)));
+    void askMind(society.id, { op: "memories", agent: person.id }).then((value) => { setMemories(value as MindMemory[]); setError(""); }, (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
   React.useEffect(reload, [reload]);
   React.useEffect(() => onMindEvent((projectId, event) => {
@@ -28,7 +28,7 @@ function useMindHistory(society: Society, person: Person): { history: MindHistor
   const [history, setHistory] = React.useState<MindHistory>({ messages: [], contacts: [] });
   const [error, setError] = React.useState("");
   const load = React.useCallback(() => {
-    void askMind(society.id, { op: "history", agent: person.id }).then((value) => setHistory(value as MindHistory), (failure: unknown) => setError(String(failure)));
+    void askMind(society.id, { op: "history", agent: person.id }).then((value) => { setHistory(value as MindHistory); setError(""); }, (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
   React.useEffect(load, [load]);
   React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && (event.kind === "act" || event.kind === "say")) load(); }), [society.id, load]);

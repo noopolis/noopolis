@@ -11,8 +11,11 @@ const shortened = (line: string): string => {
 /** One line as said aloud: its first line, without a "Name:" lead or quotes, shortened to a whole sentence or word. */
 export function spokenLine(text: string, name: string): string {
   const line = text.split("\n").map((part) => part.trim()).find(Boolean) ?? "";
-  const spoken = line.replace(new RegExp("^\\**" + name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\**\\s*:\\s*", "i"), "")
-    .replace(/^["“']+|["”']+$/g, "").trim();
+  const own = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const spoken = line.replace(new RegExp("^\\**" + own + "\\**\\s*:\\s*", "i"), "")
+    .replace(/^["“']+|["”']+$/g, "").trim()
+    // A speaker never calls itself by name: "Mara, did you..." said by Mara is "Did you...".
+    .replace(new RegExp("^" + own + "\\s*,\\s*(\\S)", "i"), (_all: string, first: string) => first.toUpperCase());
   return shortened(spoken);
 }
 
