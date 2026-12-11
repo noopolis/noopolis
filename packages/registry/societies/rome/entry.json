@@ -13,6 +13,7 @@
   "layout": "layout/rome",
   "behavior": "behavior/historical-rome",
   "population": "population/imperial-rome",
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "generator": "rome"
   }

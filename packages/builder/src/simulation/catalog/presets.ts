@@ -161,7 +161,7 @@ export function registryWorld(ref: string): Society {
 let builtSocietyPresets: Template[] | undefined;
 
 /** What a world's Library template takes from its entry. */
-export type WorldPresetEntry = Pick<WorldEntry, "kind" | "slug" | "skin" | "layout" | "behavior" | "population" | "packages">;
+export type WorldPresetEntry = Pick<WorldEntry, "kind" | "slug" | "skin" | "layout" | "behavior" | "population" | "packages" | "bodyLooks">;
 
 /** A world as the Library offers it: its entry's skin, layout, behavior, population and packages, and its daily routines. */
 export function worldPreset(entry: WorldPresetEntry, s: Society): Template {
@@ -170,6 +170,8 @@ export function worldPreset(entry: WorldPresetEntry, s: Society): Template {
   if (layout) setLayout(s, s, layout);
   if (entry.behavior) s.behavior = entry.behavior;
   if (entry.population) s.population = entry.population;
+  // The entry's bodies, unless the world already dresses its own.
+  if (entry.bodyLooks) s.bodyLooks ??= structuredClone(entry.bodyLooks);
   for (const id of entry.packages ?? []) installWorldPackage(s, id);
   s.projectType ??= "society";
   applyDailyRoutines(s);

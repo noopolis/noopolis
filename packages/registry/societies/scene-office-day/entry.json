@@ -18,6 +18,7 @@
     "clothing",
     "banking"
   ],
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "file": "project.json"
   }

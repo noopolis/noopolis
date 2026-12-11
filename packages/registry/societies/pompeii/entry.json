@@ -14,6 +14,7 @@
   "layout": "layout/pompeii",
   "behavior": "behavior/pompeii-ad79",
   "population": "population/pompeii-ad79",
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "generator": "pompeii"
   }

@@ -14,6 +14,7 @@
   "skin": "skin/evian",
   "layout": "layout/evian",
   "behavior": "behavior/modern-city",
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "generator": "summit-world",
     "params": {
