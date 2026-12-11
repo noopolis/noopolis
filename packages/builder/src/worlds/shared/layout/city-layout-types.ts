@@ -7,7 +7,11 @@ export interface FloorPlan { rooms: FloorRoom[]; floors: FloorRoom[][]; bedrooms
 export interface EmptyPlan { rooms: never[]; floors: never[][] }
 export type PlacePlan = FloorPlan | BuildingLayout | EmptyPlan;
 // What floorPlan reads from a place. Callers pass a city place or a hand-built hall.
-export interface FloorPlace { kind: string; members: Person[]; use?: string | undefined; name?: string | undefined; cityArchitecture?: string | undefined }
+export interface FloorPlace {
+  kind: string; members: Person[]; use?: string | undefined; name?: string | undefined; cityArchitecture?: string | undefined;
+  // The teams inside a workplace, in order, with the members each seats: each gets rooms of its own, named after it.
+  departments?: readonly { name: string; people: readonly Person[] }[] | undefined;
+}
 
 export interface CityPlace {
   id: string;
@@ -15,6 +19,7 @@ export interface CityPlace {
   kind: string;
   use: string;
   members: Person[];
+  departments?: { name: string; people: Person[] }[];
   district: string;
   plan: PlacePlan;
   x: number;
