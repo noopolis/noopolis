@@ -95,18 +95,15 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       p.hands = [hand(r, 0, .13, -.2, .1, [-.2, -1, -.6], [-.3, 0, .6]), { thigh: 1, u: .4 }];
       break;
     case "armrest": {
-      // Slid over to the sofa's arm and leaning on it: the elbow on its top and the head on that hand, or the forearm
-      // along it.
+      // Slid over to the sofa's arm and leaning on it, the forearm along its top and the head tipped toward it or away.
       settle(.12, 0);
       const shift = Math.max(0, Math.min(.32, size.arm - .2)), propped = k < .5, on = top + size.armTop + .03;
       p.root = [p.root[0], .005, arm * shift];
       p.pelvis = [.1, arm * .1, -arm * .08];
       p.chest = [.02, arm * (propped ? .3 : .2), -arm * .1];
       p.head = [-.12, propped ? arm * .25 : -arm * .05, arm * .12];
-      const rested: HandGoal = propped ? { on: "head", offset: [.06, -.01, arm * .1], pole: [.1, -1, arm * .5], turn: [-1.2, 0, -arm * .3] }
-        : { at: abs(r, .13, on, arm * (size.arm + .02)), pole: [-.6, -1, arm * .5], turn: [0, 0, 0] };
-      p.hands[ai] = rested;
-      p.hands[1 - ai] = { thigh: (1 - ai) as 0 | 1, u: .4 };
+      p.hands[ai] = { at: abs(r, .13, on, arm * (size.arm + .02)), pole: [-.6, -1, arm * .5], turn: [0, 0, 0] };
+      p.hands[1 - ai] = { thigh: (1 - ai) as 0 | 1, u: .5 + .08 * k };
       p.feet = [foot(r, 0, .1, 0, -.04 + arm * shift * .6), foot(r, 1, .04, 0, .04 + arm * shift * .6)];
       break;
     }
@@ -126,7 +123,7 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       const s = side(lead), knee = r.joints[bone.shin[other]!]!;
       p.feet[lead] = { at: [knee[0] - .02, knee[1] + .07, knee[2] - s * .02], pole: [.15, .4, s], turn: [0, s * .5, -s * .5] };
       p.feet[other] = foot(r, other, .06, 0, -s * .03);
-      p.hands = [{ thigh: lead, u: .75, lift: .02 }, { thigh: other, u: .6 }];
+      p.hands = [{ thigh: lead, u: .75, lift: .02 }, { thigh: other, u: .7 }];
       if (lead) p.hands = [p.hands[1]!, p.hands[0]!];
       break;
     }
@@ -139,7 +136,7 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       p.head = [-.15, 0, -s * .1];
       p.feet[ai] = { at: abs(r, .02, .4 - .065 + .04, s * .12), pole: [.6, .3, -s], turn: [0, 0, s * 1.2] };
       p.feet[1 - ai] = foot(r, 1 - ai, .06, 0, 0);
-      p.hands = [{ thigh: 0, u: .5 }, { thigh: 1, u: .5 }];
+      p.hands = [{ thigh: 0, u: .62 }, { thigh: 1, u: .62 }];
       break;
     }
     case "curl": {

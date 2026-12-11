@@ -2,7 +2,7 @@
 // frame strips through what they do there, and the frame times of the close-up. Run against a dev server:
 //   node --conditions=noopolis-source scripts/couple-shots.ts --origin=http://localhost:56700/ --out=<dir>
 //   [--times=07:10,10:30,19:10,21:00,23:30] [--frames=8] [--span=20] [--measure=10] [--zoom=1.6] [--tilt=.5] [--yaw=]
-//   [--pan=x,y] (an orbit pan to another room) [--tag=] (added to the file names) [--crop=w:h:x:y]
+//   [--anchor=x,y,z] (the world point to look at) [--pan=x,y] (an orbit pan to another room) [--tag=] (added to the file names) [--crop=w:h:x:y]
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -17,6 +17,11 @@ import { painted } from "./time-driver.ts";
 const run = promisify(execFile);
 const arg = (name: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+
+const anchorArg = (): [number, number, number] => {
+  const [x = 0, y = 0, z = 0] = arg("anchor", "").split(",").map(Number);
+  return [x, y, z];
+};
 
 // Frame gaps and the main-thread work inside each animation frame, recorded from the page's own clock.
 const arm = (): void => {
@@ -65,6 +70,11 @@ async function shoot(browser: Browser, origin: string, time: string, out: string
       camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: Number(arg("zoom", "1.6")), tilt: Number(arg("tilt", ".5")),
         ...(arg("yaw", "") && { yaw: Number(arg("yaw", "0")) }),
         ...(arg("pan", "") && { orbitPan: { x: Number(arg("pan", "0,0").split(",")[0]), y: Number(arg("pan", "0,0").split(",")[1]) } }) }, readyTimeoutMs: 180_000 });
+    if (arg("anchor", "")) {
+      await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail })),
+        { cityAnchor: anchorArg(), zoom: Number(arg("zoom", "1.6")), tilt: Number(arg("tilt", ".5")), ...(arg("yaw", "") && { yaw: Number(arg("yaw", "0")) }), orbitPan: { x: 0, y: 0 } });
+      await painted(page);
+    }
     await painted(page);
     const close = path.join(out, `${name}-close.png`);
     await page.screenshot({ path: close });
