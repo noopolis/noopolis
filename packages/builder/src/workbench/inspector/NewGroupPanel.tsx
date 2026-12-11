@@ -1,13 +1,13 @@
 // Setting up a new group in the sidebar, beside a live world. The group is already on the map and the canvas: its type
 // as four buttons, a name and purpose that fit it, how many people it starts with, and where it goes (click a
-// highlighted building on the map, pick one from the list, or let the city choose). Add keeps it; Cancel or Escape
-// takes it out again.
+// highlighted building on the map, pick one from the list, or let the city choose). Add keeps it; Cancel takes
+// it out again, and Escape never does.
 import * as React from "react";
 import { ADDED_GROUP_TYPES, familyMemberName, sceneLayout, type AddedGroupType, type Society, type Team } from "@noopolis/model";
 import { Card, ChoiceTiles, PanelBody, Row, Section, type ChoiceTile } from "@noopolis/ui/react";
 import { BuildingPicker, type GroupDraft, type ViewState } from "../shared/index.ts";
 import { changeGroup, confirmDraft } from "./draft-actions.ts";
-import { DraftFoot, LiveText, Stepper, useDraftKeys } from "./draft-fields.tsx";
+import { DraftFoot, LiveText, Stepper, useDraftLeave } from "./draft-fields.tsx";
 import { joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup } from "./group-draft.ts";
 import { JoinSomeone } from "./GroupMembers.tsx";
 import { ChosenBuilding, LotKind, placeMode } from "./GroupPlace.tsx";
@@ -48,7 +48,7 @@ function Where({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): Reac
 }
 
 export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; draft: GroupDraft }): React.JSX.Element | null {
-  useDraftKeys(ui);
+  useDraftLeave(ui);
   const team = s.teams.find((group) => group.id === draft.id);
   if (!team) return null;
   const parent = s.teams.find((group) => group.id === team.parentId);

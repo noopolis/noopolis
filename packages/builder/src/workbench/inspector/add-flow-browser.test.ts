@@ -6,6 +6,7 @@ import { STORAGE, emptyWorkspace, type Society, type Workspace } from "@noopolis
 import { blankProject } from "../../simulation/catalog/index.ts";
 import { createAgent, createGroup, draftPanel } from "../../../scripts/add-flow-driver.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
+import { painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const saved = async (page: import("playwright-core").Page, id: string): Promise<Society | undefined> =>
@@ -33,6 +34,14 @@ test("an empty society gets its first household and people from the add steps", 
   assert.match(await form.getByRole("textbox", { name: "Purpose" }).inputValue(), /live/);
   assert.equal(await form.getByLabel("Layout").count(), 0);
   assert.equal(await form.getByLabel("Parent group").count(), 0);
+  // Escape never loses the draft: not from a field, not from the page.
+  const named = form.getByRole("textbox", { name: "Name", exact: true });
+  const draftName = await named.inputValue();
+  await named.press("Escape");
+  await page.keyboard.press("Escape");
+  await painted(page);
+  assert.equal(await page.locator("#inspector[data-draft=group]").count(), 1);
+  assert.equal(await named.inputValue(), draftName);
   // Switching type renames an untouched name and purpose.
   await form.getByRole("radio", { name: /^Organization/ }).click();
   assert.doesNotMatch(await form.getByRole("textbox", { name: "Name", exact: true }).inputValue(), / family$/);

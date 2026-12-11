@@ -1,26 +1,17 @@
 // The parts the setup panels share: text that saves as it is typed, a count with minus and plus, the Cancel and Add
-// buttons, and the keys (Escape cancels, Enter in a text field adds).
+// buttons, and Enter in a text field adds. Only Cancel takes a draft out; Escape never does.
 import * as React from "react";
 import { Icon, inlineControl } from "@noopolis/ui/react";
 import type { ViewState } from "../shared/index.ts";
 import { cancelDraft, confirmDraft } from "./draft-actions.ts";
 
-/** Escape anywhere cancels the open draft, unless something else (a dialog, a menu) took it first; so does leaving the page. */
-export function useDraftKeys(ui: ViewState): void {
+/** Leaving the page before adding the draft takes it out, as Cancel does, so it is not saved half set up. Escape never
+ *  takes it out: it only closes the open list or menu, so a draft is never lost to a key press. */
+export function useDraftLeave(ui: ViewState): void {
   React.useEffect(() => {
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape" || event.defaultPrevented || document.querySelector("dialog[open]")) return;
-      event.preventDefault();
-      cancelDraft(ui);
-    };
-    // Leaving the page before adding it takes it out, as Cancel does, so it is not saved half set up.
     const onLeave = (): void => cancelDraft(ui);
-    window.addEventListener("keydown", onKey);
     window.addEventListener("pagehide", onLeave);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pagehide", onLeave);
-    };
+    return () => window.removeEventListener("pagehide", onLeave);
   }, [ui]);
 }
 
