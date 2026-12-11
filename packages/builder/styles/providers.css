@@ -50,6 +50,9 @@ dialog .providers-search { display: flex; flex-direction: row; flex-wrap: wrap; 
 
 @media (max-width: 480px) {
   .app-settings-form .app-settings-body { padding: var(--space-3) var(--space-4); }
+  .app-settings-form[data-settings-tab="general"] .ui-row { padding-block: var(--space-2); row-gap: var(--space-1); }
+  .app-settings-form[data-settings-tab="general"] .ui-row:has([role="switch"]) { grid-template-columns: minmax(0, 1fr) auto; }
+  .app-settings-form[data-settings-tab="general"] .ui-section + .ui-section { margin-top: var(--space-2); }
   .providers-sources, .providers-sources .ui-tabs-list { width: 100%; }
   .providers-sources .ui-tab { flex: 1; padding: 0 var(--space-2); }
 }
