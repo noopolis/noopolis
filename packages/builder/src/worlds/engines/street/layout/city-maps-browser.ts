@@ -5,6 +5,7 @@ import amsterdamMap from "@noopolis/registry/cities/amsterdam/map.json?url";
 import amsterdamSettled from "@noopolis/registry/cities/amsterdam/settled.json?url";
 import amsterdamTransit from "@noopolis/registry/cities/amsterdam/transit.json?url";
 import amsterdamTraffic from "@noopolis/registry/cities/amsterdam/traffic.json?url";
+import amsterdamRoofs from "@noopolis/registry/cities/amsterdam/roofs.json?url";
 import florenceMap from "@noopolis/registry/cities/florence/map.json?url";
 import florenceSettled from "@noopolis/registry/cities/florence/settled.json?url";
 import florenceTransit from "@noopolis/registry/cities/florence/transit.json?url";
@@ -49,13 +50,14 @@ import buenosAiresAlmagroTransit from "@noopolis/registry/cities/buenos-aires-al
 import buenosAiresAlmagroTraffic from "@noopolis/registry/cities/buenos-aires-almagro/traffic.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
+import type { CityRoofsFile } from "./city-map-roof-model.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
 import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
-const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string; traffic?: string }>> = {
-  amsterdam: { map: amsterdamMap, settled: amsterdamSettled, transit: amsterdamTransit, traffic: amsterdamTraffic },
+const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string; traffic?: string; roofs?: string }>> = {
+  amsterdam: { map: amsterdamMap, settled: amsterdamSettled, transit: amsterdamTransit, traffic: amsterdamTraffic, roofs: amsterdamRoofs },
   florence: { map: florenceMap, settled: florenceSettled, transit: florenceTransit, traffic: florenceTraffic },
   paris: { map: parisMap, settled: parisSettled, transit: parisTransit, traffic: parisTraffic },
   berlin: { map: berlinMap, settled: berlinSettled, transit: berlinTransit, traffic: berlinTraffic },
@@ -116,9 +118,10 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
         fetchJson<SettledMap>(urls.settled),
         urls.transit ? fetchJson<CityTransitFile>(urls.transit).catch(() => undefined) : Promise.resolve(undefined),
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
+        urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
       ]).then(
-        ([map, settled, transit, traffic]) => {
-          const files: CityMapFiles = { map, settled, ...(transit && { transit }), ...(traffic && { traffic }) };
+        ([map, settled, transit, traffic, roofs]) => {
+          const files: CityMapFiles = { map, settled, ...(transit && { transit }), ...(traffic && { traffic }), ...(roofs && { roofs }) };
           loaded.set(id, files);
           return files;
         },

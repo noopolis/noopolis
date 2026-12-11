@@ -1,9 +1,11 @@
-// The far level of a real-city backdrop: every settled building as one plain block with a flat roof at its top,
-// keeping its courtyard holes. Each ring is simplified inward only (convex corners within STRAY of the chord between
-// their neighbours are cut off), so no simplified block ever reaches outside its settled footprint into a neighbour.
+// The far level of a real-city backdrop: every settled building as one plain block with a flat roof at its top (its
+// real roof where the city's 3D building model gives one), keeping its courtyard holes. Each ring is simplified inward
+// only (convex corners within STRAY of the chord between their neighbours are cut off), so no simplified block ever
+// reaches outside its settled footprint into a neighbour.
 // Walls still go through the facade shader, which draws a far wall as its windows' average colour, so the whole city
 // keeps its look and its lights after dusk when the nearer levels take over.
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
+import { simplerRoof } from "../layout/city-map-roof-model.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
@@ -11,10 +13,14 @@ import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } from "./city-backdrop-sink.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { shellOf, type OutlineOf } from "./city-backdrop-buildings.ts";
+import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
 
 // How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
 // and the most of an outer ring's area inward cuts may trim away.
 const STRAY = 0.7, MAX_SHRINK = 0.2;
+// From afar a real roof is its largest part over the whole footprint when that part covers this share of it, else
+// only its parts over the least share given.
+const FAR_MAIN = 0.5, FAR_PIECE = 0.2;
 
 const area = (ring: readonly Point2[]): number => {
   let sum = 0;
@@ -119,24 +125,32 @@ export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: r
     const rings = ringsOf(building), outer = rings[0] ?? [];
     if (outer.length < 3) continue;
     const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
+    // From afar a real roof keeps only its main forms.
+    const model = shell.model && simplerRoof(shell.model, size, FAR_MAIN, FAR_PIECE);
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {
         const a = ring[i]!, b = ring[(i + 1) % ring.length]!, dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
         if (length < 1e-6) continue;
         const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false);
-        const vertex = (p: Point2, y: number): void =>
-          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, top - floor, code);
-        vertex(a, floor);
-        vertex(b, floor);
-        vertex(b, top);
-        vertex(a, floor);
-        vertex(b, top);
-        vertex(a, top);
+        const vertex = (p: Point2, y: number, roof: number): void =>
+          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, roof - floor, code);
+        // Up to the real roof's line where the building has one, else to its top.
+        const points = model ? realRoofBreaks(model, a, b) : [a, b];
+        for (let k = 0; k + 1 < points.length; k++) {
+          const p = points[k]!, r = points[k + 1]!, [hp, hr] = model ? realRoofRun(model, p, r) : [top, top];
+          vertex(p, floor, hp);
+          vertex(r, floor, hr);
+          vertex(r, hr, hr);
+          vertex(p, floor, hp);
+          vertex(r, hr, hr);
+          vertex(p, hp, hp);
+        }
       }
     }
     if (map?.hasTerrain) drawBuildingPlinth(facades, rings, floor, seed, map);
-    for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
+    if (model) drawRealRoof(sink, model, rings, shell.wall, shell.roof, shell.flatRoof ?? shell.roof);
+    else for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
     spans.set(building.index, [flats, sink.floats / 6, walls, facades.floats / 10]);
   }
 }
