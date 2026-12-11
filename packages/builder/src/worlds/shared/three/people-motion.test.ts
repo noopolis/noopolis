@@ -3,6 +3,8 @@ import { Ray, Vector3 } from "three";
 import { beforeAll, test } from "vitest";
 import { act, bone, markedSlot, robotSeatHeight, skinMatrices, skinPoint, trafficPoint, type MeshSkin, type Point } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
+import { BodyDraws } from "./body-draws.ts";
+import type { BodyInstance } from "./scene-frame.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import { peopleMotion } from "./people-motion.ts";
@@ -41,6 +43,28 @@ test("both Blender levels bind all four frames, hands, knees and shoes to the po
       assert.equal(mesh.normals?.length, mesh.vertexCount * 3);
     }
   }
+});
+
+test("256 walkers instance their parts with just one texture row per person", () => {
+  const person = lookModel("person", "walk-29")!, draws = new BodyDraws();
+  const parts = person.near.slice(0, 4).map((mesh) =>
+    ({ shape: new Float32Array(mesh.vertices), bones: mesh.skin!.buffer, normals: mesh.normals }));
+  const people = Array.from({ length: 256 }, (_, i) => {
+    const pose = peopleMotion(person.near[0]!.skin!, Math.sin(i), Math.cos(i), [], person.carry!);
+    return parts.map((part): BodyInstance => ({ ...part, pose, at: [i, 0, 0], turn: [1, 0], scale: 1, step: 0,
+      ink: person.ink, deformation: null }));
+  });
+  draws.begin();
+  const groups = draws.draw(people.flat());
+  assert.equal(groups.length, parts.length);
+  for (const group of groups) {
+    assert.equal(group.instanceCount, people.length);
+    assert.equal(group.getAttribute("bones").count, group.getAttribute("position").count);
+    for (let i = 0; i < people.length; i++) assert.equal(group.getAttribute("itemPose").getX(i), i + 1);
+  }
+  assert.equal(draws.uniforms.bodyPoses.value.image.height, people.length);
+  draws.end();
+  draws.dispose();
 });
 
 test("open eyes clear the Blender sockets and sleeping faces have no exposed irises", () => {
