@@ -99,8 +99,8 @@ function boardings(vehicles: readonly MomentVehicle[], world: MomentWorld): Mome
   return vehicles.filter(v => v.stop && !v.underground && v.boarding + v.alighting >= 2 && !world.edge(v.service, v.stop)).map(v => {
     const stop = (v.stop && world.stop(v.service, v.stop)) ?? "the stop", line = lineLabel(world, v);
     const off = v.alighting, on = v.boarding;
-    const caption = off && on ? people(off) + " step off " + line + " at " + stop + " and " + on + " get on"
-      : off ? people(off) + " step off " + line + " at " + stop : people(on) + " board " + line + " at " + stop;
+    const stepOff = people(off) + (off === 1 ? " steps off " : " step off ") + line + " at " + stop;
+    const caption = off && on ? stepOff + " and " + on + " get on" : off ? stepOff : people(on) + (on === 1 ? " boards " : " board ") + line + " at " + stop;
     return { kind: "board" as const, key: "board/" + v.id + "/" + v.stop, caption, subject: vehicleSubject(world, v),
       score: (off + on) * (RAIL.has(v.mode) ? 4 : 1) };
   });

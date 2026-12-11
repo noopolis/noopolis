@@ -17,6 +17,8 @@ export interface CityDirectorOptions {
   /** Offer the card if the project was just opened new (`ui.cityTourOffer`): the whole city is in view. */
   offer: boolean;
   follow: { follow(entry: FollowEntry): void; stop(): void };
+  /** Whether the camera is still flying to what it follows: a hold waits for it to land. */
+  flying(): boolean;
   signal: AbortSignal;
 }
 export interface CityDirector { frame(raw: unknown): void; stop(): void; readonly active: boolean }
@@ -34,7 +36,7 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 const entryOf = (subject: MomentSubject): FollowEntry =>
   ({ id: subject.id, name: subject.name, type: subject.type, ...(subject.vehicleId ? { vehicleId: subject.vehicleId } : {}) });
 
-export function cityDirector({ pane, ui, project, transit, offer, follow, signal }: CityDirectorOptions): CityDirector {
+export function cityDirector({ pane, ui, project, transit, offer, follow, flying, signal }: CityDirectorOptions): CityDirector {
   const world = momentWorld(project, transit), title = project.name;
   const card = el("div", "city-story-card"), strip = el("div", "city-story");
   card.setAttribute("role", "dialog");
@@ -62,7 +64,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, signal
   }
   function aim(subject: MomentSubject | null): void {
     const id = subject ? subject.type + "/" + subject.id : null;
-    if (id === following) return;
+    // Held mid-flight, the camera would stop far above the city: it lands on what it followed first.
+    if (id === following || (!subject && flying())) return;
     following = id;
     if (subject) follow.follow(entryOf(subject));
     else follow.stop();
