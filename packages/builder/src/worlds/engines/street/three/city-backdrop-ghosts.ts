@@ -7,7 +7,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import type { Point2, AxisView } from "../../../shared/layout/index.ts";
 import {
-  floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism,
+  floorFocusHull, ghostReach, prismHullOnce, prismOccludesFloor, rayOccludesPrism, PERSON_CLEARANCE,
 } from "../../../shared/layout/index.ts";
 import type { BackdropFocus } from "../../../shared/three/index.ts";
 import type { BackdropIndex } from "./city-backdrop-index.ts";
@@ -29,8 +29,8 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
   const subRegions = regions?.filter((r) => r.ring.length >= 3);
   if (!subRegions?.length && ring.length < 3 && !agent) return [];
   const targets = subRegions?.length
-    ? subRegions.map((r) => ({ floor: r.floor, ...floorFocusHull(r.ring, r.floor, view, STOREY) }))
-    : ring.length >= 3 ? [{ floor: focus.floor, ...floorFocusHull(ring, focus.floor, view, STOREY) }] : [];
+    ? subRegions.map((r) => floorFocusHull(r.ring, r.floor, view, STOREY))
+    : ring.length >= 3 ? [floorFocusHull(ring, focus.floor, view, STOREY)] : [];
   const seed: readonly (readonly [number, number])[] = subRegions?.length
     ? subRegions.flatMap((r) => r.ring)
     : ring.length ? ring : agent ? [[agent[0], agent[2]]] : [];
@@ -42,8 +42,8 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
     if (opened.has(building.index)) continue;
     const [low, high] = heights(building), outer = building.rings[0] ?? [];
     const hull = prismHullOnce(outer, low, high, view);
-    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, building.centre, low, high, outer, view, hull));
-    const blocksAgent = !!agent && rayOccludesPrism(agent, low, high, outer, view, 1.8);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t, low, high, outer, view, hull));
+    const blocksAgent = !!agent && rayOccludesPrism(agent, low, high, outer, view, PERSON_CLEARANCE);
     if (!blocksFloor && !blocksAgent) continue;
     found.add(building.index);
     if (building.partOf !== undefined) found.add(building.partOf);
