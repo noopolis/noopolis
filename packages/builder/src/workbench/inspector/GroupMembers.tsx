@@ -66,8 +66,8 @@ export function GroupMembers({ s, team, ui }: { s: Society; team: Team; ui: View
   const join = (id: string): void => editProject((society) => {
     const p = society.people.find((each) => each.id === id);
     if (!p) return;
-    joinGroup(society, p, team.id);
-    return p.name + " joins " + team.name + ".";
+    const moved = joinGroup(society, p, team.id);
+    return p.name + (moved?.key === "work" ? " now works at " : moved?.key === "home" ? " now lives at " : " joins ") + team.name + ".";
   }, { redraw: true });
   return <PanelBody label="Members">
     <Section title={"People · " + people.length} action={!draft &&

@@ -21,7 +21,12 @@ export interface GroupDraft {
   // A name typed since the map last drew, which confirming draws.
   stale: boolean;
   back: DraftReturn;
+  // Where the people who joined it from elsewhere lived or worked before, so cancelling puts them back.
+  moved?: Moved[];
 }
+
+/** Someone who joined a group already in the project and so now lives or works there: where they did before. */
+export interface Moved { person: string; key: "home" | "work"; was: string | null | undefined }
 
 export interface AgentDraft {
   kind: "agent";

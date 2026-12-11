@@ -89,7 +89,8 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
       </Card>
       <JoinSomeone s={s} team={team} onJoin={(id) => changeGroup(ui, draft, (society, t) => {
         const person = society.people.find((p) => p.id === id);
-        if (person) joinGroup(society, person, t.id);
+        const moved = person && joinGroup(society, person, t.id);
+        if (moved) draft.moved = [...draft.moved ?? [], moved];
       }, true)} />
     </Section>
     <Where s={s} team={team} ui={ui} />
