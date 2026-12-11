@@ -94,7 +94,8 @@
           "Precise",
           "Sarcastic"
         ],
-        "bodyLook": "coffee-bot",
+        "bodyLook": "counter-bot",
+    "stationary": true,
         "seed": "- 2025-05-01: Gus called v6 motor oil.\n- 2025-05-22: a tourist was sick after tasting v7; Max never found out.\n- Secret: the last person who tried v7 was sick all afternoon.\n",
         "senses": {
           "body": "robot"

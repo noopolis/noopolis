@@ -41,9 +41,9 @@ test("Amsterdam and Berlin open as people, about 3 percent robots, the same for 
 test("a scene keeps its own bodies and a person's own look wins over the city mix", () => {
   const cafe = registryDocument("society/scene-brewed-awakening");
   const look = bodyLookResolver(cafe)!;
-  const robots = cafe.people.filter((person) => person.bodyLook === "coffee-bot");
-  assert.ok(robots.length, "Brewed Awakening keeps its coffee machine");
-  for (const person of robots) assert.equal(look(person.id), "coffee-bot");
+  const robots = cafe.people.filter((person) => person.bodyLook === "counter-bot");
+  assert.ok(robots.length, "Brewed Awakening keeps its counter barista robot");
+  for (const person of robots) assert.equal(look(person.id), "counter-bot");
   const amsterdam = projectFromTemplate(registryTemplate("society/amsterdam"));
   const chosen = amsterdam.people[0]!;
   chosen.bodyLook = "robot";

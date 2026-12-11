@@ -17,6 +17,8 @@ const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .74;
 
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
+// The espresso machine's middle from the counter's left end, and where a maker built into the counter stands from it.
+const MACHINE_X = .7, BESIDE_MACHINE = .72;
 const TABLE_STEP = 1.95;
 
 /** The counter, bar and tables of one cafe room; its people (the staff) stand behind the counter. */
@@ -25,12 +27,14 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
   const seats: InteriorSeat[] = [], guests: GuestPlace[] = [];
   let first = back + .9, left = -w / 2 + .7;
   if (room.people.length) {
-    const counter = Math.min(w - 1.4, 4.6), z = back + 1.15;
-    espressoCounter(m, counter, z, back);
-    // The staff stand in the gap between the back bar and the counter, the robot at the machine.
+    const counter = Math.min(w - 1.4, 4.6), z = back + 1.15, maker = room.people.findIndex((p) => p.stationary === true), builtIn = maker >= 0;
+    espressoCounter(m, counter, z, back, builtIn);
+    // The staff stand in the gap between the back bar and the counter, the robot at the machine; one built into the
+    // counter (a stationary body) works beside it, where the room sees it, with the grinder moved to the far side.
     const xs = along(-counter / 2 + .6, counter / 2 - .6, Math.max(.8, (counter - 1.2) / Math.max(1, room.people.length - 1)));
     room.people.forEach((p, k) => {
-      const x = xs[k % Math.max(1, xs.length)] ?? 0, sz = back + .62;
+      const slot = builtIn && k < maker ? k + 1 : k;
+      const x = k === maker ? -counter / 2 + MACHINE_X + BESIDE_MACHINE : xs[slot % Math.max(1, xs.length)] ?? 0, sz = back + .62;
       seats.push({ p, x, z: sz, at: [x, 0, sz], aisleX: counter / 2 + .5, station: "counter" });
     });
     for (const x of along(-counter / 2 + .8, counter / 2 - .8, 1.1)) guests.push(standAt(x, z + .8, FACE_BACK));
@@ -52,18 +56,18 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
 
 // The espresso counter: a wooden front with a marble top, the machine, grinder and pastry case on it, the back bar
 // with cups and the menu board on the wall behind, and three warm pendants hanging over it.
-function espressoCounter(m: MeshSink, width: number, z: number, back: number): void {
+function espressoCounter(m: MeshSink, width: number, z: number, back: number, builtIn: boolean): void {
   const top = FLOOR + 1.02, half = width / 2;
   m.box(0, FLOOR, z, width, 1.02, .62, WOOD);
   m.box(0, FLOOR + .1, z + .32, width - .1, .82, .02, WOOD_LIGHT);
   m.box(0, top, z, width + .1, .06, .72, MARBLE);
   // The espresso machine: a steel body with its group heads, a cup warmer on top.
-  const mx = -half + .7;
+  const mx = -half + MACHINE_X;
   m.box(mx, top + .06, z - .02, .86, .46, .5, STEEL);
   m.box(mx, top + .52, z - .02, .82, .05, .46, DARK);
   for (const dx of [-.22, .22]) m.box(mx + dx, top + .2, z + .24, .12, .1, .08, "#b8322a");
   for (const dx of [-.3, -.1, .1, .3]) m.box(mx + dx, top + .57, z - .02, .12, .1, .12, "#f4efe6");
-  m.box(mx + .72, top + .06, z, .22, .52, .22, DARK);
+  m.box(builtIn ? mx - .55 : mx + .72, top + .06, z, .22, .52, .22, DARK);
   // The pastry case: glass over trays of pastries.
   const px = half - .65;
   m.box(px, top + .06, z, .95, .36, .52, "#d7ecef");

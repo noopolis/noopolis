@@ -2,7 +2,8 @@
 // places in the design: groups drawn as buildings (a household's home, an office, a cafe, a school). `person.home`
 // and `person.work` name them; unset, the person's own household and first workplace stand in. `work: null` means
 // no job or school. A person with no daily trips of their own gets a day derived from the two: the commute, work
-// hours, lunch, an evening out now and then and the night at home.
+// hours, lunch, an evening out now and then and the night at home. A stationary person (a counter machine, a kiosk, a
+// desk) is fixed at its post: it has no day to walk, and its own trips are never played.
 import { isHousehold } from "../skins/renderers.ts";
 import { ageGroup, isMinor } from "./age.ts";
 import { openThrough, placeWindows, type OpenWindow } from "./opening-hours.ts";
@@ -45,6 +46,14 @@ export function worksAt(s: Society, person: Person): Team | undefined {
   if (chosen) return chosen;
   const joined = person.teamIds.map((id) => placeById(s, id)).filter((team): team is Team => !!team && !isHousehold(team));
   return isMinor(person) ? joined.find(isSchool) : joined[0];
+}
+
+/** Whether a person's body is fixed at its post and never walks. */
+export const isStationary = (person: Pick<Person, "stationary">): boolean => person.stationary === true;
+
+/** Where a stationary person stands all day: its workplace, else its first place that is not a home. */
+export function postOf(s: Society, person: Person): Team | undefined {
+  return worksAt(s, person) ?? person.teamIds.map((id) => placeById(s, id)).find((team) => !!team && !isHousehold(team));
 }
 
 /** A stable 32-bit hash, so the same person always draws the same minutes. */
@@ -97,6 +106,7 @@ const trip = (id: string, from: string, to: string, minute: number): Trip =>
  * every run. Empty when the person has no home and workplace apart.
  */
 export function dailyPlan(s: Society, person: Person, food: Eateries = eateries(s)): Trip[] {
+  if (isStationary(person)) return [];
   const home = livesAt(s, person), work = worksAt(s, person);
   if (!home || !work || home.id === work.id) return [];
   const seed = hash(person.id);
@@ -120,14 +130,21 @@ export type Eateries = readonly { team: Team; windows: OpenWindow[] }[];
 export const eateries = (s: Society): Eateries => workPlaces(s).filter((team) => !isSchool(team) && servesFood(s, team))
   .map((team) => ({ team, windows: placeWindows(s, team.id) }));
 
-/** The person's day as the world runs it: its own trips when it has a list of them (an empty list stays put), else
- * the day derived from home and work. */
-export const tripsOf = (s: Society, person: Person, food?: Eateries): Trip[] => person.trips ?? dailyPlan(s, person, food);
+/** The person's day as the world runs it: none for a stationary body, its own trips when it has a list of them (an
+ * empty list stays put), else the day derived from home and work. */
+export const tripsOf = (s: Society, person: Person, food?: Eateries): Trip[] =>
+  isStationary(person) ? [] : person.trips ?? dailyPlan(s, person, food);
 
-/** The design with every person who has no trips of its own given its derived day. */
+/** The design with every person who has no trips of its own given its derived day, and every stationary one held at
+ * its post: no trips, its post listed first so the world starts it there. */
 export function withDailyPlans(s: Society): Society {
   let changed = false, food: Eateries | undefined;
   const people = s.people.map((person) => {
+    if (isStationary(person)) {
+      const post = postOf(s, person);
+      changed = true;
+      return { ...person, trips: [], teamIds: post ? [post.id, ...person.teamIds.filter((id) => id !== post.id)] : person.teamIds };
+    }
     if (person.trips) return person;
     const trips = dailyPlan(s, person, food ??= eateries(s));
     if (!trips.length) return person;

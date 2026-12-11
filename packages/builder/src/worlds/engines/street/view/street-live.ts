@@ -37,6 +37,7 @@ import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
 import { createIdlePreparer } from "./street-idle-prepare.ts";
+import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
@@ -142,7 +143,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
-  let terraceTables: TrafficPose[] = [];
+  let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
+  const cafes = createCafeServices(project);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
   let liftBodies = new Map<string, ServiceBody>();
   let recordedPlaces: RecordedPlaces | undefined;
@@ -223,6 +225,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       terraceTables = terrace.tables.map((table) => ({
         id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
       }));
+      cafeProps = cafes.frame(agents, poses, (layer.frame?.renderTick ?? tick ?? 0) * (layer.frame?.tickSeconds ?? 1), locate);
       byId.clear();
       residents.clear();
       for (const pose of poses) {
@@ -331,6 +334,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
       const baseVehicles = roadView && layer.frame
@@ -361,7 +365,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         selectedId,
       });
       const combined = prepared.robots.length || interior.length || stationRiders.length
-        ? [...prepared.robots, ...prepared.vehicles, ...interior, ...stationRiders]
+        ? [...prepared.robots, ...prepared.vehicles, ...interior, ...props, ...stationRiders]
         : prepared.vehicles;
       return {
         items: trafficInstances(combined, architecture, city.vehicleModels, roadVehicles, looks).concat(trains),

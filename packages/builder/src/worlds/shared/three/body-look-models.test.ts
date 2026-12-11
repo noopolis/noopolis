@@ -158,3 +158,14 @@ test("a body inside a building is marked for indoor light, and a lamp-lit window
   assert.equal(light({ roomLight: 1 }), 1, "a figure seen through a lit window");
   assert.equal(light({ inside: true, roomLight: 1 }), 5, "both");
 });
+
+test("a counter barista's task picks its arms' motion and the traffic pose hands it on, standing tall enough to work over a counter", () => {
+  const rest = lookModel("counter-bot", "c")!, pulling = lookModel("counter-bot", "c", "standing", false, undefined, undefined, 3)!;
+  assert.deepEqual(rest.mid.gait, [9, 0]);
+  assert.deepEqual(pulling.mid.gait, [9, 3], "the task is the gait's tune");
+  assert.ok(top([rest.mid]) * rest.scale > 1.4, "its head stands above a 1.08 m counter top");
+  const [drawn] = trafficInstances([{ id: "c", mode: "walk", at: [0, 0, 0], stride: 1, step: .5, task: 3 }], "modern", {}, undefined,
+    Object.assign(() => "counter-bot" as const, {}));
+  assert.deepEqual(drawn?.mesh.gait, [9, 3]);
+  assert.equal(drawn?.step, .5, "its work phase drives the arms");
+});

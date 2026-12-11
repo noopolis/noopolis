@@ -27,7 +27,7 @@ test("an agent preset is drawn and added with its own body", () => {
   const section = paletteSections(workspace(), project, project.id).find(([name]) => name === "Agents")![1];
   const art = (name: string) => section.find((item) => item.name === name)!.art;
   assert.deepEqual(art("Gus Ledger"), { kind: "model", model: { kind: "look", look: "person", id: "official:gus-ledger" } });
-  assert.deepEqual(art("Crema-12"), { kind: "model", model: { kind: "look", look: "coffee-bot", id: "official:crema-12" } });
+  assert.deepEqual(art("Crema-12"), { kind: "model", model: { kind: "look", look: "counter-bot", id: "official:crema-12" } });
   assert.deepEqual(art("Lumen-7"), { kind: "model", model: { kind: "robot", id: "official:lumen-7" } });
   // Every preset joins an empty society on its own, as the Add panel adds it.
   for (const item of section) {
@@ -40,7 +40,7 @@ test("an agent preset is drawn and added with its own body", () => {
 test("adding the cafe keeps its cast's bodies and its own two people behind the counter", () => {
   const project = blankProject("Empty", "society");
   const root = placeTemplate(project, presets().find((template) => template.name === "Brewed Awakening"));
-  assert.deepEqual(project.people.map((person) => person.bodyLook), ["coffee-bot", "person", "person", "person"]);
+  assert.deepEqual(project.people.map((person) => person.bodyLook), ["counter-bot", "person", "person", "person"]);
   const counter = project.teams.find((team) => team.id === root)?.bundles?.find((bundle) => bundle.bundle === "counter-service");
   assert.deepEqual(counter?.params?.staff, project.people.slice(0, 2).map((person) => person.id));
 });

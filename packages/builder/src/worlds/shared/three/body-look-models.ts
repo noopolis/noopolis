@@ -10,6 +10,7 @@ import { wornKey, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
+import { counterBot } from "./look-counter-bot.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
 import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
@@ -45,6 +46,8 @@ interface Built {
 }
 
 const g = gaitKinds, none = paletteOf([]);
+// The counter barista stands about 1.5 m, so its arms work just over a 1.08 m counter top.
+const COUNTER_BOT_SIZE = 1.5;
 // The near model is built the first time a body comes near.
 function single(key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built {
   let near: CityMesh[] | undefined;
@@ -76,7 +79,7 @@ function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Re
 const asIs: Resting = {}, machine: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw };
 const creature: Resting = { reach: true };
 
-function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook, profile?: ProfileLook): Built {
+function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook, profile?: ProfileLook, task = 0): Built {
   const rest = pose === "standing" ? null : pose;
   const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
     const paint = pickOf(robotPaints, id, 1);
@@ -91,6 +94,8 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
       return { mid: p.mid, get near() { return p.near; }, get close() { return p.close; }, face: p.face, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
+    // Built into its counter: it never sits or lies down, so it stands in every pose.
+    case "counter-bot": return single(task ? look + "/t" + task : look, [g.barista, task], counterBot, pickOf(robotPaints, id, 1), COUNTER_BOT_SIZE);
     case "robot-dog": return robot((m, near) => robotDog(m, near, !!rest), [g.trot, 0], .8, creature);
     case "vacuum-bot": return robot(vacuumBot, [g.glide, 0]);
     case "delivery-bot": return robot(deliveryBot, [g.glide, 0]);
@@ -134,15 +139,15 @@ const bodies = new Map<string, LookModel>();
 const maxBodies = 60000;
 
 /** The model of a body wearing a look, or undefined for today's robot. A worn look (Clothing) dresses a person in its
- * garments; other looks wear none. */
+ * garments; other looks wear none. `task` is what a working body's arms do (a counter barista's, barista-gait.ts). */
 export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false, worn?: WornLook,
-  profile?: ProfileLook): LookModel | undefined {
+  profile?: ProfileLook, task = 0): LookModel | undefined {
   if (look === "robot") return undefined;
   const dressed = look === "person" ? wornKey(worn) : "", shown = look === "person" && profile ? profile.key : "";
-  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "");
+  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "") + (task ? "|t" + task : "");
   let model = bodies.get(key);
   if (!model) {
-    const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined), [mid = cityMesh(), ...parts] = b.mid;
+    const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;
     model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; },
       face: (expression) => b.face?.(expression), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) bodies.clear();

@@ -1,11 +1,10 @@
 // The Profile tab's Home and work section: where the agent lives and where it works or studies, picked from the
 // places in the world (never typed), and the ordinary day that follows from them, as the live session plays it.
 import * as React from "react";
-import { dailyPlan, homePlaces, hoursOf, isHousehold, isSchool, livesAt, workPlaces, worksAt, type Person, type Society, type Team, isMinor } from "@noopolis/model";
-import { Card, Note, Row } from "@noopolis/ui/react";
+import { homePlaces, hoursOf, isHousehold, isSchool, isStationary, livesAt, workPlaces, worksAt, type Person, type Society, type Team, isMinor } from "@noopolis/model";
+import { Card, Note, Row, ToggleSwitch } from "@noopolis/ui/react";
 import { editProject, PlacePicker } from "../shared/index.ts";
-
-const clock = (minute: number): string => String(Math.floor(minute / 60) % 24).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
+import { clock, daySummary } from "./whereabouts-summary.ts";
 
 const edit = (id: string, change: (person: Person, society: Society) => void): void =>
   editProject((society) => {
@@ -24,19 +23,6 @@ const moveHome = (id: string, home: string): void =>
     person.teamIds = rest;
     delete person.home;
   });
-
-/** What the agent's day looks like, in one line. */
-function daySummary(society: Society, person: Person, work: Team | undefined): string {
-  if (person.trips?.length) return "Follows its own daily trips, set in Routine.";
-  if (person.trips) return "Stays where it is: it has no daily trips.";
-  const day = dailyPlan(society, person);
-  if (!work) return "Spends the day at home.";
-  if (!day.length) return "Choose where it lives to give it a commute.";
-  const hours = hoursOf(person, work), lunch = day.find((trip) => trip.id === "lunch");
-  const name = (id: string): string => society.teams.find((team) => team.id === id)?.name ?? id;
-  return ["Leaves home " + day[0]?.departure, (isSchool(work) ? "school " : "works ") + clock(hours.start) + " to " + clock(hours.end),
-    ...(lunch ? ["lunch at " + name(lunch.to)] : []), "home by " + clock(hours.end + 30)].join(", ") + ".";
-}
 
 /** The hours kept at work or school, the place's own until changed here. */
 function Hours({ person, work }: { person: Person; work: Team }): React.JSX.Element {
@@ -63,21 +49,27 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
   const homes = homePlaces(society), jobs = workPlaces(society);
   const child = isMinor(person);
   const schools = jobs.filter(isSchool), others = jobs.filter((team) => !isSchool(team));
-  const workLabel = child ? "Studies at" : "Works at";
+  // A stationary body is built into its post: it has no home to go to, no hours and no trips.
+  const fixed = isStationary(person), workLabel = fixed ? "Post" : child ? "Studies at" : "Works at";
   return (
     <>
     <Card>
-      <Row label="Lives at" htmlFor="agent-home" hint="Where they sleep and start each day.">
+      {!fixed && <Row label="Lives at" htmlFor="agent-home" hint="Where they sleep and start each day.">
         <PlacePicker id="agent-home" label="Lives at" value={home?.id} groups={[{ label: "Homes", places: homes }]}
           {...(home ? {} : { empty: homes.length ? "Choose a home…" : "No homes in this world yet" })}
           onPick={(id) => { if (id) moveHome(person.id, id); }}/>
-      </Row>
-      <Row label={workLabel} htmlFor="agent-work" hint="Where they go each weekday.">
+      </Row>}
+      <Row label={workLabel} htmlFor="agent-work" hint={fixed ? "Where it is built in. It never leaves." : "Where they go each weekday."}>
         <PlacePicker id="agent-work" label={workLabel} value={work?.id} empty={child ? "No school" : "No job"}
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>
       </Row>
-      {work && !person.trips && <Hours person={person} work={work}/>}
+      {work && !person.trips && !fixed && <Hours person={person} work={work}/>}
+      <div className="ds-switches">
+        <ToggleSwitch label="Stays at its post" checked={fixed}
+          description={fixed ? "Built into its post: it never walks, and only its arms and head move." : "For a body fixed in place, such as a counter machine, a kiosk or a reception desk."}
+          onCheckedChange={(on) => edit(person.id, (p) => { if (on) { p.stationary = true; delete p.trips; } else delete p.stationary; })}/>
+      </div>
     </Card>
     <Note>{daySummary(society, person, work)}</Note>
     </>

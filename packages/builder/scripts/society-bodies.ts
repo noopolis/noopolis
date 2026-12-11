@@ -47,6 +47,8 @@ export interface AgentMindSpec {
   soul?: string;
   /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */
   parts?: { name: string; voice: string }[];
+  /** A body fixed at its post (whereabouts.ts `isStationary`): it never goes anywhere, even to another spot. */
+  stationary?: boolean;
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }

@@ -158,7 +158,8 @@ function paidThisVisit(world: World, agentId: string): boolean {
  * it does not hold yet with a card it holds, once a visit and never where it works, through the same `useThing` as a model body. Fixed rules
  * take the first such sale (the menu's order, debit before credit) that goes through; seeded rules draw one from the
  * run's seed. At a counter whose staff make the order, it steps up to the counter to pay; when no model body among the
- * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee. */
+ * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee: staff built
+ * into the counter (stationary) make it there and staff who walk the room bring it over. */
 export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed: string, acted: Acted): string | undefined {
   const place = world.placeOf(spec.id);
   if (!place || !world.accounts.has(spec.id) || world.isStaff(spec.id, place) || paidThisVisit(world, spec.id)) return undefined;
@@ -181,10 +182,15 @@ export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed
     const told = useThing(world, spec.id, sale.thing, sale.said, acted);
     if (!world.record.slice(before).some((entry) => entry.kind === "bank")) { me.spot = spot; continue; }
     if (!sale.served) return told;
-    const item = world.madeItem(sale.item, world.newId(sale.item.label));
+    const item = world.madeItem(sale.item, world.newId(sale.item.label)), at = sale.at ?? sale.thing;
+    // The staff here make and bring it: one built into the counter makes it there, one who walks the room brings it.
+    const crew = place.setup.staff.filter((id) => world.placeOf(id)?.id === place.id);
+    const maker = crew.find((id) => world.fixed(id)), runner = crew.find((id) => !world.fixed(id));
     world.addItem(spec.id, item);
-    world.log("served", { agent: spec.id, place: place.id, thing: sale.thing, item: item.label });
-    acted(spec.id, "is handed the " + item.label + " at the " + (sale.at ?? sale.thing));
+    world.log("served", { agent: spec.id, place: place.id, thing: sale.thing, item: item.label, ...(maker && { madeBy: maker }), ...(runner && { servedBy: runner }) });
+    if (maker) acted(maker, "makes the " + item.label + " for " + world.nameOf(spec.id) + " at the " + at);
+    if (runner) acted(runner, "brings " + world.nameOf(spec.id) + " the " + item.label);
+    acted(spec.id, runner ? "is brought the " + item.label + " by " + world.nameOf(runner) : "is handed the " + item.label + " at the " + at);
     return told + " You now hold " + item.label + ".";
   }
   return undefined;

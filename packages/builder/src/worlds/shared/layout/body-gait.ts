@@ -3,6 +3,7 @@
 // of its gait kind (below) and sized by its instance scale, so one shader serves a cat and a horse. The same function
 // runs on the GPU (bodyGaitShader) and in the software painter (gaitPoint). Looks only.
 import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "./walk-gait.ts";
+import { baristaGaitShader, baristaPoint } from "./barista-gait.ts";
 import type { Point } from "./scene-camera.ts";
 
 // A look's gait: its kind and one tuning value (tail wag for four legs, stiffness for two).
@@ -27,6 +28,8 @@ export const gaitKinds = Object.freeze({
   hexapod: 7,
   // A person: legs below the hips (0.44), arms (and what they hold) at |z| >= tune, so every build walks in one frame.
   person: 8,
+  // A body fixed at a counter: never walks; its arms work at the task its tune names (barista-gait.ts).
+  barista: 9,
 });
 
 export const robotGait: BodyGait = [0, 0];
@@ -46,6 +49,7 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
     const bob = clamp((y - .32) / .14) * walkStepBob * Math.abs(s);
     return [x + walkLegSwing * legSwing + walkArmSwing * armSwing, y + walkFootLift * Math.max(0, legSwing) + bob, z];
   }
+  if (kind === 9) return baristaPoint(point, s, tune);
   if (kind === 8) {
     const arm = Math.abs(z) >= tune ? 1 : 0, legs = clamp((.44 - y) / .36) * (1 - arm), arms = arm * clamp((.8 - y) / .36);
     const swing = legs * Math.sign(z) * s;
@@ -88,10 +92,11 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
 }
 
 // The GLSL twin of gaitPoint, for the scene and shadow shaders: `vec3 bodyGaitPoint(vec3 p, float s, vec2 g)`.
-export const bodyGaitShader = `
+export const bodyGaitShader = `${baristaGaitShader}
 float gaitClamp(float v){return clamp(v,0.,1.);}
 vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
   float k=g.x, tune=g.y;
+  if(k>8.5) return baristaPoint(p,s,tune);
   if(k<.5){
     float armMask=step(.228,abs(p.z))*step(.36,p.y);
     float legs=clamp((.44-p.y)/.36,0.,1.)*(1.-armMask);

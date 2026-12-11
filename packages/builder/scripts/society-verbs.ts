@@ -39,6 +39,9 @@ const str = (params: object, key: string): string => {
   return typeof value === "string" ? value.trim() : "";
 };
 const READ = 8;
+/** What a body fixed at its post is told when it tries to walk. */
+const fixedHere = (place: string | undefined): string =>
+  "You are built in at your post" + (place ? " in " + place : "") + " and cannot walk or step out. Call someone over instead.";
 
 /** Pi validates tool arguments with TypeBox: the contract's plain JSON Schema, rebuilt with the payload's own Type. */
 function typeboxOf(T: SocietyModule["Type"], schema: { properties?: Record<string, object>; required?: string[] }): unknown {
@@ -136,6 +139,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
   const go: Handler = (params) => {
       const to = str(params, "to");
       const place = world.placeOf(agentId);
+      if (world.fixed(agentId)) return fixedHere(place?.name);
       const target = world.find([...world.places.values()].map((entry) => entry.name), to) ?? [...world.places.values()].find((entry) => entry.id === to)?.name;
       const dest = [...world.places.values()].find((entry) => entry.name === target);
       if (place?.setup.space === "vehicle" && !dest) return "You are on the " + place.name + ". Name a place to get off for, or leave at a stop.";
@@ -176,6 +180,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
 
   const leave: Handler = () => {
       const place = world.placeOf(agentId);
+      if (world.fixed(agentId)) return fixedHere(place?.name);
       if (!place) return "You are on the move. Leave once you are inside a place or aboard.";
       if (place.setup.space === "vehicle") {
         const stop = world.stopNow(agentId);

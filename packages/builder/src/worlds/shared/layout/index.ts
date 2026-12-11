@@ -62,9 +62,12 @@ export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";
 export * from "./body-gait.ts";
+export * from "./barista-gait.ts";
+export * from "./cafe-service.ts";
 export * from "./look-palette.ts";
 export * from "./walk-reach.ts";
 export * from "./walker-markers.ts";
 export * from "./zoom.ts";
 // Two files name a Rect; other folders get the district backdrop one.
 export type { Rect } from "./city-district-backdrop.ts";
+export * from "./cafe-service-route.ts";

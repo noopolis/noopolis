@@ -1,4 +1,4 @@
-import { commonArea, isDelegation, isHousehold, sceneKind, nativeWorld, type Person, type Society, type Team, type Trip, isMinor } from "@noopolis/model";
+import { commonArea, isDelegation, isHousehold, isStationary, sceneKind, nativeWorld, type Person, type Society, type Team, type Trip, isMinor } from "@noopolis/model";
 import { createWorldTripModes } from "./world-transport.ts";
 import { clock } from "./world-types.ts";
 
@@ -15,7 +15,8 @@ interface Plan extends Destination { mode: string; extraMode?: string | undefine
 function destinations(project: Society, people: Person[]): Destination[] {
   const world = nativeWorld(project);
   if (world?.places || world?.presence || world?.routes) return [];
-  const missing = people.filter(person => !person.trips?.length);
+  // A stationary body stays at its post, so it gets no daily trips.
+  const missing = people.filter(person => !person.trips?.length && !isStationary(person));
   if (!missing.length || sceneKind(project) === "hierarchy") return [];
   const groups = new Map(project.teams.map(g => [g.id, g]));
   const byPerson = new Map(project.people.map(p => [p.id, p]));

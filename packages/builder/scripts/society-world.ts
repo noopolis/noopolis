@@ -4,7 +4,7 @@
 // same seed and the same calls hears and holds the same.
 import {
   actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type Clothes, type DressRules, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
@@ -20,39 +20,8 @@ export const worldPlace = (place: MindPlace & { bundles?: AttachedBundle[]; memb
   setup: placeSetup(place.bundles?.length ? place.bundles : defaultBundles(place.kind === "park"), { members: place.members ?? [], packages }),
 });
 
-/** What a held item can do, by its bundles (a phone banks while Banking is installed). */
-export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
-
-/** A line one agent heard, kept until it reads. */
-export interface HeardLine extends Heard { line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
-/** A line an agent said aloud. */
-export interface SaidLine { line: string; minute: number; place: string; text: string }
-export interface Offer { from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
-export interface Left { place: string; spot?: string | undefined; item: Item }
-export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
-
-export interface AgentState {
-  spot?: string | undefined;
-  since?: string | undefined;
-  outside: boolean;
-  sitting: boolean;
-  items: Item[];
-  /** What it wears, while the Clothing package is installed. */
-  clothes: Clothes;
-  heard: HeardLine[];
-  /** The lines it said aloud itself, kept so its talk and history hold both sides. */
-  said: SaidLine[];
-  /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
-  notes: string[];
-  seenSigns: Set<string>;
-  waitingFor?: string | undefined;
-  place?: string | undefined;
-  /** The stop its vehicle last stood at. */
-  stopSeen?: string | undefined;
-  /** The minute it chose a line, until the frames show it on it. */
-  boarding?: number | undefined;
-}
-
+export type { AgentState, HeardLine, HeldThing, Left, Making, Offer, SaidLine } from "./society-world-types.ts";
+import type { AgentState, HeardLine, HeldThing, Left, Making, Offer } from "./society-world-types.ts";
 
 export type WorldEntry = { minute: number; time: string; tick: number; kind: string; agent?: string } & Record<string, unknown>;
 
@@ -160,6 +129,11 @@ export function createWorld(options: WorldOptions) {
     return !!pa && pa === pb && (of(a).spot ?? "") === (of(b).spot ?? "") && of(a).outside === of(b).outside;
   };
   const isStaff = (id: string, place: WorldPlace): boolean => place.setup.staff.includes(id);
+  /** Whether an agent's body is fixed at its post (a counter machine): it never goes anywhere, not even to a spot. */
+  const fixed = (id: string): boolean => specs.get(id)?.stationary === true;
+  /** Where a fixed body stands in a place: at the things only staff use (the machine), else the first spot. */
+  const postSpot = (place: WorldPlace | undefined): string | undefined =>
+    place?.setup.things.find((thing) => thing.at && thing.actions.some((action) => action.who === "staff"))?.at ?? place?.setup.spots[0]?.name;
   const heldThings = (id: string): HeldThing[] => of(id).items.flatMap((item) => {
     const bundles = heldItemBundles(item, packages);
     const actions = bundles.length ? placeSetup(bundles, { packages }).things.flatMap((thing) => thing.actions) : [];
@@ -173,7 +147,7 @@ export function createWorld(options: WorldOptions) {
       const now = placeOf(id)?.id;
       if (now === previous.get(id)) continue;
       agent.place = now;
-      agent.spot = undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
+      agent.spot = fixed(id) ? postSpot(placeOf(id)) : undefined; agent.since = undefined; agent.outside = false; agent.sitting = false;
       offers = offers.filter((offer) => offer.from !== id && offer.to !== id);
       if (now) { log("arrive", { agent: id, place: now }); options.wake(id, "arrived"); }
     }
@@ -273,7 +247,7 @@ export function createWorld(options: WorldOptions) {
   /** What `go` reaches: spots here, then every other place by name. */
   const goTargets = (id: string): { spots: string[]; places: string[]; lines: string[] } => {
     const here = placeOf(id);
-    if (aboard(view.where(id).riding)) return { spots: [], places: [], lines: [] };
+    if (aboard(view.where(id).riding) || fixed(id)) return { spots: [], places: [], lines: [] };
     return {
       spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
       places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
@@ -310,7 +284,7 @@ export function createWorld(options: WorldOptions) {
       places: targets.places,
       lines: targets.lines,
       leaveTo: place?.setup.space === "vehicle" ? (leavableStop(where.riding) && stopNameOf(transit(), where.riding?.line ?? "", leavableStop(where.riding) ?? ""))
-        : place && place.setup.space !== "open" && !agent.outside ? "the street" : undefined,
+        : place && place.setup.space !== "open" && !agent.outside && !fixed(id) ? "the street" : undefined,
       waiting: agent.waitingFor,
       ...(options.clothing && clothingWake(agent.clothes, view.weather, !place || place.setup.space === "open" || agent.outside)),
     };
@@ -355,7 +329,7 @@ export function createWorld(options: WorldOptions) {
       const boarding = of(id).boarding;
       return view.where(id).riding !== undefined || (boarding !== undefined && view.minute - boarding < 10);
     },
-    isStaff, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
+    isStaff, fixed, newId, speak, digest, signsInSight, wakeInput, targets, settle, heldThings, accounts, opening, packages,
     /** The body an agent in the run thinks with: "mechanical" or "llm". */
     bodyOf: (id: string) => specs.get(id)?.body,
     wake: options.wake,

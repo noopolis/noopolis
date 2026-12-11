@@ -9,7 +9,7 @@ const phone: Item = { id: "p", kind: "tool", label: "phone", count: 1, bundles: 
 
 /** A bank lobby with a cash machine, a cafe whose counter takes cards with Max behind it, a ticket machine at the
  * station, and Ana with cards and a phone. */
-function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number } = {}) {
+function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number; crew?: boolean } = {}) {
   const packages = options.packages ?? ["banking"];
   const where: Record<string, Whereabouts> = { ana: { place: "lobby", moving: false }, max: { place: "cafe", moving: false } };
   const bank = { balance: options.balance ?? 50, creditLimit: 100 };
@@ -17,11 +17,13 @@ function town(options: { packages?: string[]; rules?: MindRules; cash?: number; 
   const agents: AgentMindSpec[] = [
     { id: "ana", name: "Ana Lima", body: "mechanical", rules: options.rules ?? "deterministic", voice: false, home: "home", bank,
       items: [{ id: "c", kind: "money", label: "cash", count: options.cash ?? 2 }, card("debit card"), card("credit card"), phone] },
-    { id: "max", name: "Max Weber", body: "llm", rules: "deterministic", voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } },
+    { id: "max", name: "Max Weber", body: options.crew ? "mechanical" : "llm", rules: "deterministic", voice: false, home: "home", bank: { balance: 0, creditLimit: 0 } },
+    ...(options.crew ? [{ id: "crema", name: "Crema-12", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "cafe", stationary: true }] : []),
   ];
+  if (options.crew) where["crema"] = { place: "cafe", moving: false };
   const places = [
     worldPlace({ id: "lobby", name: "Bank lobby", kind: "work", bundles: [{ bundle: "room-with-rules" }, { bundle: "cash-machine", params: { limit: 40 } }] }, packages),
-    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 90 }] } }] }, packages),
+    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: options.crew ? ["crema", "max"] : ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 90 }] } }] }, packages),
     worldPlace({ id: "station", name: "Station", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "machine", params: { menu: [{ item: "ticket", price: 3 }, { item: "map", price: 2 }] } }] }, packages),
   ];
   const woken: string[] = [], log: string[] = [];
@@ -138,6 +140,19 @@ describe("banking in a run", () => {
     expect(shopErrand(run.world, spec, 2, "run-1", () => {})).toBeUndefined();
     expect(run.world.of("ana").items.filter((item) => item.label === "flat white")).toHaveLength(1);
     expect(replayAccounts(run.world.opening, run.world.record)).toEqual(run.world.accounts);
+  });
+
+  it("names who made and who brought what a café of bodies on rules serves: the maker at the counter, the runner at the table", () => {
+    const run = town({ crew: true });
+    run.where["ana"] = { place: "cafe", moving: false };
+    run.world.settle(new Map([["ana", "lobby"]]));
+    const spec = { id: "ana", name: "Ana Lima", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "home" };
+    const lines: string[] = [];
+    expect(shopErrand(run.world, spec, 0, "run-1", (id, text) => lines.push(run.world.nameOf(id) + " " + text))).toBe("Done: pay for flat white by debit card. You now hold flat white.");
+    expect(lines.slice(1)).toEqual(["Crema-12 makes the flat white for Ana Lima at the counter", "Max Weber brings Ana Lima the flat white",
+      "Ana Lima is brought the flat white by Max Weber"]);
+    expect(run.world.record.at(-1)).toMatchObject({ kind: "served", madeBy: "crema", servedBy: "max" });
+    expect(run.world.of("crema").spot).toBe("counter");
   });
 
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {
