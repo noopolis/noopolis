@@ -1,6 +1,6 @@
 // The agent form: tabbed modal for identity, groups, runtime/memory and prompts.
 import * as React from "react";
-import { isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
+import { AGE_GROUPS, AGE_GROUP_LABELS, isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
 import { Card, DockCard, Field, FormDialog, Icon, Note, Row, Section, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
@@ -162,7 +162,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
   const existingNames = options.names || s?.people.map((person) => person.name) || [];
   const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
   const preview: Face | null = robotFaces && !p ? { id: uid(initialName), name: initialName } : p;
-  const households: Choices = [["adult", "Adult"], ["child", "Child"]];
+  const households: Choices = AGE_GROUPS.map((group) => [group, AGE_GROUP_LABELS[group]]);
   const extras = options.profile;
 
   const [activeTab, setActiveTab] = React.useState<AgentTab>("identity");
@@ -280,7 +280,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
           <Field title="Role" name="role" value={p?.role} placeholder="Lead editor, researcher..." />
         </div>
         {s && teams.some(isHousehold) && (
-          <SelectField title="Household role" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
+          <SelectField title="Age group" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
         )}
         <PortraitPicker person={preview} />
         <Field

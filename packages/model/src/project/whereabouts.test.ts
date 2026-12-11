@@ -164,3 +164,15 @@ test("what settling made is said in plain words, so nothing appears without the 
   kanaal.name = "Kanaal Co.";
   assert.doesNotMatch(settledNote({ people: 1, homes: [], jobs: [{ person: ana, place: kanaal }] }), /\.\.$/, "one full stop after a name that ends in one");
 });
+
+test("a teen goes to school like a child, on a school day of its own age, and takes no job", () => {
+  const s = city();
+  const stijn = person("stijn", ["moreno"], { householdRole: "teen" }), mia = person("mia", ["moreno"], { age: 8 });
+  s.people.push(stijn, mia);
+  settleWhereabouts(s, s.people);
+  assert.equal(worksAt(s, stijn)?.id, "school", "the teen studies at the school");
+  const teen = dailyPlan(s, stijn), child = dailyPlan(s, mia);
+  assert.ok(!teen.some((trip) => trip.id === "lunch" || trip.id === "evening-out"), "no lunch or evening out alone");
+  assert.ok(minute(leg(teen, "moreno", "school")?.departure) < minute(leg(child, "moreno", "school")?.departure) + 15);
+  assert.ok(minute(leg(teen, "school", "moreno")?.departure) > minute(leg(child, "school", "moreno")?.departure) + 20, "a teen stays later");
+});

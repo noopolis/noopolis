@@ -3,6 +3,7 @@
 import type { Society } from "@noopolis/model";
 import type { StreetTransit } from "../layout/street-scene.ts";
 import type { MomentWorld } from "./city-moments.ts";
+import { isMinor } from "@noopolis/model";
 
 const MODE_WORD: Readonly<Record<string, string>> = { tram: "tram", bus: "bus", subway: "metro", ferry: "ferry", train: "train" };
 
@@ -23,7 +24,7 @@ export function momentWorld(project: Society, transit: MomentTransit | undefined
   // Where someone works: their work place, else the first group they belong to that is not a household.
   const households = new Set(project.teams.filter(t => t.groupType === "Household").map(t => t.id));
   const people = new Map(project.people.map(p => [p.id,
-    { name: p.name, work: p.work ?? p.teamIds.find(id => !households.has(id)), child: p.householdRole === "child" }]));
+    { name: p.name, work: p.work ?? p.teamIds.find(id => !households.has(id)), child: isMinor(p) }]));
   const groups = new Map(project.teams.map(t => [t.id, { name: t.name, use: t.buildingUse }]));
   // Each stop name with the lines that call there: a stop two lines share is a place to change.
   const servedBy = new Map<string, Set<string>>();

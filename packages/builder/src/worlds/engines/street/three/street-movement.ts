@@ -7,6 +7,7 @@ import type { CityMesh } from "../../../shared/three/index.ts";
 import { parseLiftService, parseLiftStopFloor } from "../layout/street-lift-service.ts";
 import type { Point3 } from "../layout/street-path-types.ts";
 import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "../layout/street-router-types.ts";
+import { ageGroup, bodyScaleOf } from "@noopolis/model";
 
 // A live agent on a trip, with the fields the street frame adds to it.
 export type StreetAgent = LiveAgent & { vehicleMode?: string | undefined; vehicleAt?: number[] | undefined; queueIndex?: number | undefined };
@@ -220,7 +221,20 @@ function cohortPose(agent: StreetAgent, router: StreetRoute, scale: number, door
   return { ...step, at, id: agent.id, moving: true, mode: "walk", scale, child: false, stride: progress * path.length };
 }
 
-export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: { householdRole?: string | undefined } | null,
+type AgedPerson = { householdRole?: string | undefined; age?: number | undefined };
+
+/** Where a person stands this frame (see `placedPose`), drawn at its body's size: a teen a little smaller. */
+export function streetPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: AgedPerson | null,
+  ...rest: PoseOptions): StreetPose {
+  const pose = placedPose(agent, locate, router, person, ...rest);
+  if (!person || ageGroup(person) !== "teen" || pose.offstage) return pose;
+  return { ...pose, scale: (typeof pose.scale === "number" ? pose.scale : 1) * bodyScaleOf(person) };
+}
+
+type PoseOptions = [scale?: number, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor,
+  stopPoses?: Map<string, Point3>, driveSide?: "left" | "right", laneOffsetAt?: LaneOffsetLookup];
+
+function placedPose(agent: StreetAgent, locate: StreetLocate, router: StreetRoute, person?: AgedPerson | null,
   scale = 1, stops?: Map<string, string>, recordedPlaces?: RecordedPlaces, cohortDoor?: CohortDoor, stopPoses?: Map<string, Point3>,
   driveSide: "left" | "right" = "right", laneOffsetAt?: LaneOffsetLookup): StreetPose {
   if (agent.offstage) return { id: agent.id, offstage: true };
@@ -230,13 +244,13 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
   }
   if (!agent.moving) {
     const place = spot(locate, agent.place, agent.id);
-    return { ...place, id: agent.id, mode: "walk", child: person?.householdRole === "child",
+    return { ...place, id: agent.id, mode: "walk", child: (!!person && ageGroup(person) === "child"),
       scale: Math.min(scale, place.interiorScale ?? scale) };
   }
   const roadPose = roadVehiclePose(agent, scale, driveSide, laneOffsetAt);
   if (roadPose) return roadPose;
   const a = spot(locate, agent.from, agent.id), b = spot(locate, agent.to, agent.id);
-  const child = person?.householdRole === "child";
+  const child = (!!person && ageGroup(person) === "child");
   if (agent.awaitingEntry && !agent.at && agent.stage !== "riding") {
     if (agent.stage === "egress" || agent.footStage === "egress") {
       const doorAt = agent.alight !== undefined ? stopPoses?.get(agent.alight) : undefined;
@@ -264,7 +278,7 @@ export function streetPose(agent: StreetAgent, locate: StreetLocate, router: Str
     const course = a.indoor?.(a, b);
     const observed = agent.physicalWalk && agent.at && course?.observed?.(agent.at, scale, true);
     const here = observed || (course ? course(agent.progress ?? 0) : agentPose(agent, (key, id) => spot(locate, key, id)));
-    return { ...here, id: agent.id, moving: true, mode: "walk", scale: typeof here.scale === "number" ? here.scale : scale, child: person?.householdRole === "child" };
+    return { ...here, id: agent.id, moving: true, mode: "walk", scale: typeof here.scale === "number" ? here.scale : scale, child: (!!person && ageGroup(person) === "child") };
   }
   const path = router(a.siteId ?? "", b.siteId ?? "", agent.mode, agent.vehicleId ? agent : undefined);
   if (!path) return agent.at ? observe({ id: agent.id, moving: true, scale, child }, agent.at)

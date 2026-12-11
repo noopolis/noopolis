@@ -1,13 +1,13 @@
 // Civic places on a world's lots: a city hall, courthouse, temple and the rest. Each new place takes one resident as
 // its staff: they keep their home, change workplace and role, and commute to the new place instead.
-import { civicPlaces, isHousehold, teamFields, type CivicPlaceKind, type Person, type Society } from "@noopolis/model";
+import { civicPlaces, isHousehold, teamFields, type CivicPlaceKind, type Person, type Society, isMinor } from "@noopolis/model";
 import { cityLayout } from "../../worlds/contract/index.ts";
 
 export interface CivicSite { id: string; name: string; use: CivicPlaceKind; description?: string }
 export interface CivicPlacement { parent?: string | null; district?: string }
 
 // Working adults; walkers and cyclists first, so no platform or bus changes who waits where.
-const working = (person: Person): boolean => person.householdRole !== "child" && !person.seed &&
+const working = (person: Person): boolean => !isMinor(person) && !person.seed &&
   !["Teacher", "Community volunteer", "Student"].includes(person.role);
 const walks = (person: Person): boolean => person.trips?.length === 2 &&
   person.trips.every((trip) => trip.mode === "Walk" || trip.mode === "Bicycle");

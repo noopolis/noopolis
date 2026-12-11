@@ -1,7 +1,7 @@
 // An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
 // places and groups it belongs to. Long text opens the focused editor. Its body is in the Look tab, its mind in Mind.
 import * as React from "react";
-import { civicRoles, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
+import { AGE_GROUPS, AGE_GROUP_LABELS, civicRoles, isAgeGroup, setAge, setAgeGroup, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
@@ -162,12 +162,17 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
               onCommit={(goal) => editAgent(person.id, (p) => { p.goal = goal; })} />
           </Row>
           {households && (
-            <Row label="Household" htmlFor="agent-household">
-              <select id="agent-household" className="ds-inline" aria-label="Household role" value={householdRole(person, society.relations)}
-                onChange={(event) => editAgent(person.id, (p) => { p.householdRole = event.target.value; }, true)}>
-                <option value="adult">Adult</option>
-                <option value="child">Child</option>
+            <Row label="Age group" htmlFor="agent-household" hint="A child or a teen goes to school; an adult goes to work.">
+              <select id="agent-household" className="ds-inline" aria-label="Age group" value={householdRole(person, society.relations)}
+                onChange={(event) => editAgent(person.id, (p) => { if (isAgeGroup(event.target.value)) setAgeGroup(p, event.target.value); }, true)}>
+                {AGE_GROUPS.map((group) => <option key={group} value={group}>{AGE_GROUP_LABELS[group]}</option>)}
               </select>
+            </Row>
+          )}
+          {households && (
+            <Row label="Age" htmlFor="agent-age">
+              <InlineText id="agent-age" label="Age" value={person.age === undefined ? "" : String(person.age)} placeholder="Years, such as 14"
+                onCommit={(age) => editAgent(person.id, (p) => { setAge(p, age.trim() ? Number(age) : undefined); }, true)} />
             </Row>
           )}
         </Card>

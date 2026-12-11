@@ -8,6 +8,7 @@ import { counter, crowd, FACE_BACK, FACE_DOOR, FACE_LEFT, FACE_RIGHT, longTable,
   staffAt, tableFor, wallShelves } from "./venue-kit.ts";
 import type { GuestPlace, VenueArea, VenueFurnished } from "./venue-kit.ts";
 import type { InteriorSeat } from "./interior-types.ts";
+import { isMinor } from "@noopolis/model";
 
 const BOOKS = ["#8a4b3c", "#4f6f8a", "#c7a35a", "#5f8a5a", "#9a6f9a", "#d9d2b8"];
 const STOCK = ["#b8935f", "#c9a878", "#a7845a"];
@@ -77,7 +78,7 @@ export function classroomRoom(a: VenueArea, people: readonly Person[]): VenueFur
   chair(m, deskX, deskZ - .68, "#7f9b96");
   // Desk rows close up (to ROW apart) until every pupil has a desk; the last row keeps clear of the way in. Each
   // desk is turned round, so its pupil faces the board.
-  const pupils = people.filter((p) => p.householdRole === "child"), adults = people.filter((p) => p.householdRole !== "child");
+  const pupils = people.filter((p) => isMinor(p)), adults = people.filter((p) => !isMinor(p));
   const columns = beside(a, DESK_HALF, COLUMN), from = back + DESKS_FROM, to = front - DESKS_TO;
   const rows = Math.max(1, Math.ceil(pupils.length / Math.max(1, columns.length)));
   const step = Math.min(2.1, Math.max(ROW, rows > 1 ? (to - from) / (rows - 1) : 2.1));

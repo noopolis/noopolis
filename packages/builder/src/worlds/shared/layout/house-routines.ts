@@ -4,6 +4,7 @@ import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
+import { bodyScaleOf } from "@noopolis/model";
 
 // Household room-to-room routines mapped by local minute of the day.
 export type HousePhase = "sleep" | "kitchen" | "living" | "day";
@@ -30,7 +31,6 @@ interface RoomSlot {
 const HOUSE_ROOM_WIDTH = 5.45;
 const HOUSE_ROOM_DEPTH = 4.9;
 const FLOOR_SLAB_TOP = 0.14;
-const CHILD_SCALE = 0.77;
 
 const SLEEP_START = 22 * 60 + 30;
 const SLEEP_END = 6 * 60 + 30;
@@ -116,7 +116,7 @@ export function houseRoomSpot(
   const slot = slots[memberIndex % slots.length]!;
   const overflow = Math.floor(memberIndex / slots.length);
   const member = site.members[memberIndex];
-  const memberScale = member?.householdRole === "child" ? CHILD_SCALE : 1;
+  const memberScale = member ? bodyScaleOf(member) : 1;
 
   const dx = slot.dx + (overflow ? (overflow % 2 ? 0.32 : -0.32) : 0);
   const dz = slot.dz + (overflow ? 0.25 * overflow : 0);

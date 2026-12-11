@@ -4,6 +4,7 @@
 // no job or school. A person with no daily trips of their own gets a day derived from the two: the commute, work
 // hours, lunch, an evening out now and then and the night at home.
 import { isHousehold } from "../skins/renderers.ts";
+import { ageGroup, isMinor } from "./age.ts";
 import type { Person, Society, Team, Trip } from "./schema.ts";
 
 const SCHOOL = /school|college|universit|academy|kindergarten|nursery/i;
@@ -12,7 +13,6 @@ const EAT = /cafe|café|coffee|bakery|restaurant|kitchen|canteen|deli|market|bar
 
 const nameOf = (team: Team): string => [team.name, team.buildingUse, team.mapSymbol].filter(Boolean).join(" ");
 export const isSchool = (team: Team): boolean => team.mapSymbol === "school" || SCHOOL.test(team.buildingUse ?? "") || SCHOOL.test(team.name);
-const isChild = (person: Person): boolean => person.householdRole === "child";
 
 /** Whether a group stands as a place a person can live or work in: not a circle of friends, a district or a mind. */
 export const isPlace = (team: Team): boolean =>
@@ -39,7 +39,7 @@ export function worksAt(s: Society, person: Person): Team | undefined {
   const chosen = placeById(s, person.work);
   if (chosen) return chosen;
   const joined = person.teamIds.map((id) => placeById(s, id)).filter((team): team is Team => !!team && !isHousehold(team));
-  return isChild(person) ? joined.find(isSchool) : joined[0];
+  return isMinor(person) ? joined.find(isSchool) : joined[0];
 }
 
 /** A stable 32-bit hash, so the same person always draws the same minutes. */
@@ -71,10 +71,16 @@ const minuteOf = (time: string | undefined): number | undefined => {
   return match ? Number(match[1]) * 60 + Number(match[2]) : undefined;
 };
 
-/** The hours a person keeps at its work or school: its own when set and sensible, else the place's. */
+// A school day by age: a teen starts a little earlier and stays later than a child.
+const SCHOOL_DAY = { child: { start: 510, end: 900 }, teen: { start: 495, end: 945 } } as const;
+
+/** The hours a person keeps at its work or school: its own when set and sensible, else its school day by age, else
+ * the place's. */
 export function hoursOf(person: Person, work: Team): { start: number; end: number } {
   const start = minuteOf(person.hours?.[0]), end = minuteOf(person.hours?.[1]);
-  return start !== undefined && end !== undefined && start < end && end < 1440 ? { start, end } : workHours(work);
+  if (start !== undefined && end !== undefined && start < end && end < 1440) return { start, end };
+  const group = ageGroup(person);
+  return isSchool(work) && group !== "adult" ? { ...SCHOOL_DAY[group] } : workHours(work);
 }
 
 const trip = (id: string, from: string, to: string, minute: number): Trip =>
@@ -92,13 +98,13 @@ export function dailyPlan(s: Society, person: Person): Trip[] {
   const { start, end } = hoursOf(person, work);
   const trips = [trip("to-work", home.id, work.id, start - 30 + (seed % 16))];
   const places = workPlaces(s).filter((team) => team.id !== work.id && !isSchool(team));
-  const lunch = isChild(person) || start > 720 || end < 800 ? undefined : near(s, work, places.filter((team) => EAT.test(nameOf(team))), person.id + "/lunch");
+  const lunch = isMinor(person) || start > 720 || end < 800 ? undefined : near(s, work, places.filter((team) => EAT.test(nameOf(team))), person.id + "/lunch");
   if (lunch) {
     const out = 735 + ((seed >> 4) % 4) * 5;
     trips.push(trip("lunch", work.id, lunch.id, out), trip("after-lunch", lunch.id, work.id, out + 40));
   }
   trips.push(trip("home", work.id, home.id, end + ((seed >> 8) % 21)));
-  const evening = isChild(person) || (seed >> 12) % 3 ? undefined : near(s, home, places.filter((team) => EAT.test(nameOf(team))), person.id + "/evening");
+  const evening = isMinor(person) || (seed >> 12) % 3 ? undefined : near(s, home, places.filter((team) => EAT.test(nameOf(team))), person.id + "/evening");
   if (evening) trips.push(trip("evening-out", home.id, evening.id, 1170 + ((seed >> 16) % 4) * 5), trip("evening-home", evening.id, home.id, 1290));
   return trips;
 }

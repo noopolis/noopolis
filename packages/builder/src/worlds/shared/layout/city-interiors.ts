@@ -13,6 +13,7 @@ import { furnishHallRoom, hallFloorColor } from "./hall-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, LocalPassage, PlanLabel, PlanRoom, Pose, Edge } from "./interior-types.ts";
 import type { FloorStairs } from "./interior-types.ts";
 import type { Person } from "@noopolis/model";
+import { bodyScaleOf, isMinor } from "@noopolis/model";
 
 // What a workstation reads from the place it stands in: roman workplaces keep their own furnishing.
 interface WorkPlace { cityArchitecture?: string | undefined; use: string; kind?: string | undefined }
@@ -65,7 +66,7 @@ export function kitchen(m: MeshSink, x: number, z: number): void {
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
-  desk(m, x, z, place.kind === "school", person.householdRole === "child");
+  desk(m, x, z, place.kind === "school", isMinor(person));
   return { seated: true };
 }
 function bathroom(m: MeshSink, x: number, z: number): void {
@@ -287,7 +288,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
 
 export function furnishRobot(m: MeshSink, seat: InteriorSeat, heading = seat.heading ?? deskHeading, floorY = .14): void {
   const { p, x, z, seated } = seat;
-  const scale = seat.child || p.householdRole === "child" ? .77 : 1;
+  const scale = seat.child ? .77 : bodyScaleOf(p);
   const hip = seated ? 0.71 : 0.46 * scale, head = hip + 0.48 * scale;
   seat.at = [x, head + 0.35 * scale, z];
   if (m === anchorsOnly || !hasBodies(m)) return;

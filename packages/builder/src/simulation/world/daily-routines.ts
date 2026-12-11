@@ -1,4 +1,4 @@
-import { commonArea, isDelegation, isHousehold, sceneKind, nativeWorld, type Person, type Society, type Team, type Trip } from "@noopolis/model";
+import { commonArea, isDelegation, isHousehold, sceneKind, nativeWorld, type Person, type Society, type Team, type Trip, isMinor } from "@noopolis/model";
 import { createWorldTripModes } from "./world-transport.ts";
 import { clock } from "./world-types.ts";
 
@@ -51,7 +51,7 @@ function destinations(project: Society, people: Person[]): Destination[] {
     const work = offices.get(person.id) ?? [];
     const school = (g: Team) => g.mapSymbol === "school" || g.buildingUse === "school" ||
       groups.get(g.parentId ?? "")?.mapSymbol === "school";
-    const day = person.householdRole === "child" ? work.find(school) : work[0];
+    const day = isMinor(person) ? work.find(school) : work[0];
     if (home && day) {
       result.push({ person, rank, from: home.id, to: day.id, commute: true, extra: work.find(g => g !== day)?.id });
       continue;
@@ -85,10 +85,10 @@ function* reachable(project: Society, people: Person[]): Generator<Plan> {
     modes ||= createWorldTripModes(project);
     // Children never drive or ride alone; they walk, cycle or take public transport.
     const allowed = modes(plan.from, plan.to, plan.person.id)
-      .filter(mode => plan.person.householdRole !== "child" || !adultOnly.has(mode));
+      .filter(mode => !isMinor(plan.person) || !adultOnly.has(mode));
     const mode = allowed[plan.rank % allowed.length];
     if (mode === undefined) continue;
-    const extra = plan.extra && plan.person.householdRole !== "child" ? modes(plan.to, plan.extra, plan.person.id) : [];
+    const extra = plan.extra && !isMinor(plan.person) ? modes(plan.to, plan.extra, plan.person.id) : [];
     yield { ...plan, mode, extraMode: extra.includes("Cart") ? "Cart" : extra[0] };
   }
 }
@@ -103,7 +103,7 @@ export function applyDailyRoutines(project: Society, people: Person[] = project.
   let added = 0;
   for (const { person, rank, from, to, commute, extra, extraMode, mode, session = 0 } of reachable(project, people)) {
     const departure = (commute ? 450 : 540 + 80 * session) + (rank % 6) * 5;
-    const back = commute ? (person.householdRole === "child" ? 930 : 1020) + (rank % 4) * 5 : departure + 50;
+    const back = commute ? (isMinor(person) ? 930 : 1020) + (rank % 4) * 5 : departure + 50;
     person.trips = [trip("out", from, to, departure, mode)];
     if (extraMode && extra) person.trips.push(trip("visit", to, extra, 690, extraMode), trip("return-to-work", extra, to, 825, extraMode));
     person.trips.push(trip("back", to, from, back, mode));

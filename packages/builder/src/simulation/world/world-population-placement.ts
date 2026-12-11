@@ -1,5 +1,5 @@
 import { cityLayout } from "../../worlds/contract/index.ts";
-import { DEFAULT_RUNTIME, isSimulation, teamFields, isHousehold, layoutFamily, type Person, type Society, type Team } from "@noopolis/model";
+import { DEFAULT_RUNTIME, isSimulation, teamFields, isHousehold, layoutFamily, type Person, type Society, type Team, isMinor } from "@noopolis/model";
 import type { CityLayout, CityPlace, IdentityIssuer, PopulationSeats } from "./world-types.ts";
 
 type Names = readonly [string, ...string[]];
@@ -123,7 +123,7 @@ export function fillPopulation(project: Society, { houses, agents, city, previou
   if (!work.length && !city && project.rootGroupId) work = project.teams.filter(group => group.id === project.rootGroupId);
   // A school, restaurant or mall without adult staff takes the next resident as its first
   // staff member. A workshop appears only once an adult needs a daytime place outside a school.
-  const staffed = (place: CityPlace) => project.people.some(p => p.householdRole !== "child" && p.teamIds.includes(place.id));
+  const staffed = (place: CityPlace) => project.people.some(p => !isMinor(p) && p.teamIds.includes(place.id));
   const unstaffed = sites.filter(place => staffRoles[place.use] && !staffed(place));
   function workplaces(): Site[] {
     if (!work.length) {

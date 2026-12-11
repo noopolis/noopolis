@@ -185,7 +185,10 @@ export const personSchema = z.looseObject({
   hours: z.tuple([z.string(), z.string()]).optional(),
   toolContext: z.string().optional(),
   disabledTools: z.record(z.string(), z.array(z.string())).optional(),
+  // Its age group in a household: "adult", "teen" or "child" (age.ts); an adult when unset.
   householdRole: z.string().optional(),
+  // Its age in years, when the design gives one; it sets the age group (age.ts).
+  age: z.number().int().min(0).max(120).optional(),
   // What the agent holds when a run starts (bundles/items.ts).
   items: z.array(itemSchema).optional(),
   // Its body's hearing (bundles/hearing.ts); a human when unset.
