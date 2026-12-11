@@ -4,7 +4,9 @@ import { gzipSync } from "node:zlib";
 import { loadBodyFile } from "#body-models";
 import { beforeAll, test } from "vitest";
 import { BodyDraws } from "./body-draws.ts";
-import { bone } from "../layout/index.ts";
+import { SceneMaterials } from "./scene-material.ts";
+import { pinQuality } from "../../core/index.ts";
+import { bone, poseFloats } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 
@@ -94,4 +96,31 @@ test("the GPU shares smooth skin vertices and reconstructs every material, norma
       assert.equal(source.getComponent(index.getX(i), k), data[i * stride + offset + k]);
   }
   draws.dispose();
+});
+
+test("only skinned portraits use the close shader and only sofa sitters request contact planes", () => {
+  pinQuality("high");
+  const draws = new BodyDraws(), scene = new SceneMaterials();
+  try {
+    const pose = new Float32Array(poseFloats), seat = pose.slice(), bones = new Float32Array(6), surface = new Float32Array(12);
+    seat[0] = .37;
+    const instance = () => ({ shape: new Float32Array(18), at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0,
+      ink: [1, 1, 1], deformation: null } as const);
+    const [far, vehicle, near, portrait] = draws.draw([instance(), { ...instance(), surface },
+      { ...instance(), bones, pose }, { ...instance(), bones, surface, pose: seat }]);
+    const material = scene.instances("solid", 1, false);
+    assert.ok(material(far!).defines.UNSKINNED && material(vehicle!).defines.UNSKINNED);
+    assert.ok(!material(near!).defines.UNSKINNED && !material(near!).defines.PORTRAIT);
+    assert.ok(material(portrait!).defines.PORTRAIT);
+    assert.equal(near!.getAttribute("itemPose").getX(0), 1);
+    assert.equal(portrait!.getAttribute("itemPose").getX(0), -2);
+    pinQuality("low");
+    const plain = scene.instances("solid", 1, false);
+    assert.equal(plain(portrait!), plain(near!));
+    assert.notEqual(plain(portrait!), plain(far!));
+  } finally {
+    pinQuality(null);
+    draws.dispose();
+    scene.dispose();
+  }
 });
