@@ -162,10 +162,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
-    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost, detailedLook);
-    for (const { tile, flats, facades, sections: cuts } of draws) {
+    const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
+    for (const { tile, flats, facades, sections: cuts, fade = 1 } of draws) {
       const held = tileRanges(tile);
-      if (!held) continue;
+      if (!held || !fade) continue;
+      const flat = materials.faded(solidFlat, fade), wall = materials.faded(solidWall, fade);
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
@@ -173,7 +174,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (walls && d > c) for (const material of sections.materials(wall, height)) emit(walls.range(c, d - c), material);
       }
       const place = ghost ? lifted : identity;
-      const castShadow = !ghost && tile.level < 3;
+      const castShadow = !ghost && tile.level < 3 && fade > 0;
       for (const part of pick(plain, tile.flats, flats)) {
         emit(part, flat, false, place);
         if (castShadow) casters.push({ geometry: part, instanced: false });
@@ -193,9 +194,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       emit(whole(highlight.line), materials.model(false, "solid"));
     }
     titles.forEach((title, i) => {
-      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix);
-      emitTo(titlesTarget, whole(title.letters), materials.model(false, "solid"), false, place);
-      if (title.accent) emitTo(titlesTarget, whole(title.accent), materials.model(false, "solid"), false, place);
+      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
+      for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
+        const material = materials.model(false, pass, alpha);
+        emitTo(titlesTarget, whole(title.letters), material, false, place);
+        if (title.accent) emitTo(titlesTarget, whole(title.accent), material, false, place);
+      }
     });
   }
   // A model's ranges; an array keeps the layout it was first drawn with.
@@ -253,8 +257,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
-      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
+      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
       materials.roomWith(frame.layers);
+      materials.waterWith(frame.water);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       sections.begin();

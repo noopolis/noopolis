@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
-import { onBridgeDeck, overWater } from "./city-bridge-decks.ts";
+import { onBridgeDeck } from "./city-bridge-decks.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 
 describe("drawParapets", () => {
@@ -17,7 +18,7 @@ describe("drawParapets", () => {
       if (length < 1e-3 || Math.hypot(m[0] - 16, m[1] - 284) > 18) continue;
       // Half a unit either side of the face: no water, and bare land on one of them.
       const sides = [1, -1].map((s): Point2 => [m[0] - ((b[1] - a[1]) / length) * s * 0.5, m[1] + ((b[0] - a[0]) / length) * s * 0.5]);
-      if (!sides.some((p) => overWater(map, ...p)) && sides.some((p) => !onBridgeDeck(map, ...p))) ashore.push(m);
+      if (!sides.some((p) => onWater(map, ...p)) && sides.some((p) => !onBridgeDeck(map, ...p))) ashore.push(m);
     }
     expect(ashore).toEqual([]);
   });

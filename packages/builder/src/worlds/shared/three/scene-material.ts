@@ -16,8 +16,9 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
-import type { LayerDraw, SceneLighting } from "./scene-frame.ts";
+import type { LayerDraw, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
+import { WAKES } from "./water-chunks.ts";
 
 const vertexShader = `precision highp float;
 in vec3 position;
@@ -86,6 +87,7 @@ export class SceneMaterials {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
+    viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -96,8 +98,10 @@ export class SceneMaterials {
   }
 
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
-  // flat on the ground, and `tilt` how far it looks down (radians over the horizon).
-  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number]): void {
+  // flat on the ground, `tilt` how far it looks down (radians over the horizon) and `eye` where a perspective eye stands.
+  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number],
+    eye?: readonly number[]): void {
+    this.light.viewEye.value = eye ? [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0, 1] : [0, 0, 0, 0];
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
     this.light.viewAway.value = [...away];
@@ -110,6 +114,14 @@ export class SceneMaterials {
   detailWith(textures: DetailedTextures | null): void {
     this.detail.detailAlb.value = textures?.albedo ?? null;
     this.detail.detailNrm.value = textures?.normal ?? null;
+  }
+
+  // The water's clock and the boats whose wakes it draws (none when the frame has no water).
+  waterWith(water: WaterFrame | null | undefined): void {
+    const wakes = this.light.waterWakes.value;
+    wakes.fill(0);
+    if (water) wakes.set(water.wakes.subarray(0, wakes.length));
+    this.light.waterClock.value = water?.clock ?? 0;
   }
 
   // The night light every lit surface reads after dusk, or none (by day no surface samples it).
@@ -249,11 +261,22 @@ export class SceneMaterials {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost, () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 },
+        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 },
         facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
+  }
+
+  // A solid model or facade material drawing a share of a crossfading tile's pixels (lodFade, shader-chunks.ts): the
+  // same program and uniforms but its own lodFade, one material per step of the dither.
+  faded(source: RawShaderMaterial, share: number): RawShaderMaterial {
+    if (share >= 1) return source;
+    return this.cached(source.uuid + "/" + share, () => {
+      const material = source.clone();
+      material.uniforms = { ...source.uniforms, lodFade: { value: share } };
+      return material;
+    });
   }
 
   dispose(): void {
@@ -292,7 +315,8 @@ export class SceneMaterials {
       vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
-        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, ...this.sky,
+        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, lodFade: { value: 1 },
+        ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });

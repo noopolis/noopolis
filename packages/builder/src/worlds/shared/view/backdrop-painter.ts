@@ -10,6 +10,8 @@ import { MapTiles, pickTrees, type MapTile, type TileStats, type TreeFrame, type
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
+// Milliseconds a tile takes to crossfade into a finer or coarser one as the zoom changes.
+const LOD_FADE = 250;
 
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
@@ -45,7 +47,7 @@ export function backdropPainter(): BackdropPainter {
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles);
+        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE });
         ghostKey = askedKey = "";
         lines = null;
       }
@@ -72,8 +74,9 @@ export function backdropPainter(): BackdropPainter {
         }
       }
       for (const tile of drawn.tiles) {
+        const fade = drawn.fades?.get(tile);
         if (!hidden.size || !tile.spans) {
-          draws.push({ tile, flats: [], facades: [] });
+          draws.push({ tile, flats: [], facades: [], ...(fade !== undefined && { fade }) });
           continue;
         }
         const sections: NonNullable<TileDraw["sections"]> = [];
@@ -81,7 +84,7 @@ export function backdropPainter(): BackdropPainter {
           const span = tile.spans.get(id);
           if (span) sections.push({ height, span });
         }
-        draws.push({ tile, ...spansIn(tile, hidden), sections });
+        draws.push({ tile, ...spansIn(tile, hidden), sections, ...(fade !== undefined && { fade }) });
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }

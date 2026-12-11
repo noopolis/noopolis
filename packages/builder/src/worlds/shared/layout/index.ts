@@ -24,6 +24,7 @@ export * from "./city-weather.ts";
 export * from "./floor-architecture.ts";
 export * from "./footprint-cells.ts";
 export * from "./footprint-floor.ts";
+export * from "./box-cells.ts";
 export * from "./footprint-geometry.ts";
 export * from "./footprint-overlap.ts";
 export * from "./footprint-plan.ts";
