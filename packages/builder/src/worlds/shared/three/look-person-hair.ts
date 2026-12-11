@@ -27,6 +27,7 @@ const signed = (v: number, e: number): number => Math.sign(v) * Math.abs(v) ** e
 
 /** How a sheet lies over the head: its lower edge by angle, its top, its thickness and where it starts to hang. */
 interface Sheet {
+  styled?: boolean;
   lower: Keys;
   upper?: number;
   thick: (angle: number, t: number) => number;
@@ -43,7 +44,9 @@ function sheetPoint(h: Head, skull: Skull, s: Sheet, angle: number, t: number): 
   const u = signed(Math.cos(angle), e), v = signed(Math.sin(angle), e), x = cx + u * a, z = v * b, y = hang > 0 ? cy - hang * 2 * h.ry : cy;
   // Out from the head's middle, upward over the crown, level where the sheet hangs.
   const nx = (x - h.x) / (h.rx * h.rx), ny = hang > 0 || t < .5 ? 0 : (y - h.y) / (h.ry * h.ry), nz = z / (h.rz * h.rz), n = Math.hypot(nx, ny, nz) || 1;
-  const d = s.thick(angle, t) + hang * (s.flare ?? 0);
+  const swept = angle + .42 * (1 - t) + .18 * Math.sin(t * 4 + angle);
+  const d = s.thick(angle, t) + hang * (s.flare ?? 0) + (s.styled ? .003 + .009 * crown(t)
+    + (.0023 * Math.cos(swept * 10) + .0013 * Math.sin(swept * 19)) * Math.min(1, (1 - t) * 7) : 0);
   return [x + nx / n * d - hang * Math.max(0, -Math.cos(angle)) * .04, y + ny / n * d, z + nz / n * d];
 }
 
@@ -59,7 +62,8 @@ function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, co
   const heights = [...new Set([...Array.from({ length: rows + 1 }, (_, k) => floor + (top - floor) * k / rows),
     ...profile.map(([t]) => t).filter((t) => t > floor && t < top)])].sort((a, b) => a - b);
   angles.forEach((angle, j) => {
-    const column = heights.map((t) => sheetPoint(h, skull, s, angle, Math.max(t, lows[j]!)));
+    const column = heights.map((t) => sheetPoint(h, skull, s, angle, s.styled
+      ? lows[j]! + (top - lows[j]!) * (t - floor) / (top - floor) : Math.max(t, lows[j]!)));
     if (top >= 1) column.push(apex);
     grid.push(column);
   });
@@ -68,7 +72,8 @@ function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, co
     for (let k = 1; k < c0.length; k++) {
       const quad = [c0[k - 1]!, c1[k - 1]!, c1[k]!, c0[k]!];
       if (Math.abs(quad[0]![1] - quad[3]![1]) + Math.abs(quad[1]![1] - quad[2]![1]) < 1e-5) continue;
-      m.face(quad, paint, surfaceLight(quad[0]!, quad[1]!, quad[2]!) * shade);
+      const strand = s.styled ? .97 + .08 * Math.cos(angles[j]! * 13 + k * .15) + .06 * Math.sin(angles[j]! * 8 + k * .31) : 1;
+      m.face(quad, paint, surfaceLight(quad[0]!, quad[1]!, quad[2]!) * shade * strand);
     }
   }
 }
@@ -104,17 +109,25 @@ const hatBands: Readonly<Record<Exclude<Hat, "none">, readonly [front: number, b
 const bandKeys = ([f, b]: readonly [number, number, number]): Keys => [[0, f], [PI, b]];
 
 /** A hair style over a head close up, cut at the band of the hat worn over it. */
-export function drawHair(m: MeshSink, skull: Skull, style: HairStyle, hat: Hat): void {
+export function drawHair(m: MeshSink, skull: Skull, style: HairStyle, hat: Hat, fine = false): void {
   if (style === "bald") return;
   const h = headOf(skull.age, true), band = hat === "none" || style === "headscarf" ? undefined : hatBands[hat];
   const own = sheets[style];
   // Under a hat, hair reaches only a little past the band and lies flatter than the hat.
   const s: Sheet = band ? { ...own, upper: Math.min(own.upper ?? 1, band[0] + .02), thick: (a, t) => Math.min(own.thick(a, t), band[2] - .004) } : own;
-  sheet(m, h, skull, s, style === "headscarf" ? accent : hair, 28, style === "long" ? 14 : style === "bob" ? 11 : 9);
+  const styled = fine && !band && !["buzz", "headscarf", "balding"].includes(style);
+  sheet(m, h, skull, { ...s, styled }, style === "headscarf" ? accent : hair, styled ? 64 : 28,
+    styled ? 15 : style === "long" ? 14 : style === "bob" ? 11 : 9);
   if (style === "ponytail") {
     const y = level(h, .6), x = h.x - h.rx * 1.02;
     ball(m, x - .004, y, 0, .012, .013, .014, accent, 8);
-    tube(m, [[x - .006, y + .004, 0, .02], [x - .03, y - .03, 0, .026], [x - .046, y - .09, 0, .023], [x - .044, y - .15, 0, .015], [x - .036, y - .19, 0, .005]], hair, 10, .9);
+    if (styled) for (const side of [-1, 0, 1]) {
+      const z = side * .014;
+      tube(m, [[x, y + .009, z * .5, .012], [x - .021, y + .004, z, .017], [x - .038, y - .023, z, .019],
+        [x - .046, y - .056, z, .018], [x - .048, y - .095, z, .016], [x - .046, y - .129, z, .014],
+        [x - .04, y - .16 + z, z * .8, .009], [x - .029, y - .19 + z, z * .7, .001]], hair, 13, .88, .97 + side * .07);
+    }
+    else tube(m, [[x - .006, y + .004, 0, .02], [x - .03, y - .03, 0, .026], [x - .046, y - .09, 0, .023], [x - .044, y - .15, 0, .015], [x - .036, y - .19, 0, .005]], hair, 10, .9);
   }
   if (style === "bun" && !band) {
     const x = h.x - h.rx * .7, y = level(h, .94);

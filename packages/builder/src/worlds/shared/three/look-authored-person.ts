@@ -10,6 +10,8 @@ import { seatContact, type Frame, type Person, type PersonPose } from "./look-pe
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
+import { drawPortrait } from "./look-portrait.ts";
+import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
 const still = [gaitKinds.person, 1] as const;
@@ -52,7 +54,8 @@ function skull(person: Person, [ahead, height, across]: Triple): Triple {
   const [center, line, depth, width] = skullRing(head, person.shape, !kid && person.presents === "woman", level);
   const [old, , originalDepth, originalWidth] = skullRing(headOf("adult", true), "oval", false, level);
   const size = kid ? .82 : .75;
-  return [.01 + (center + (ahead - old) * depth / originalDepth - .01) * size,
+  const bridge = Math.max(0, ahead - .094) * ({ broad: .05, button: -.18, long: .17, straight: 0, small: -.22 }[person.nose]);
+  return [.01 + (center + (ahead + bridge - old) * depth / originalDepth - .01) * size,
     .8 + (line - .8) * size, across * width * .96 / originalWidth * size];
 }
 
@@ -76,6 +79,7 @@ export interface AuthoredPerson {
   carry: Carry;
   skin: MeshSkin;
   headMap(point: Point): Triple;
+  portrait(expression: FaceExpression, shut: boolean): (sink: MeshSink) => void;
 }
 
 export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, scale: number, close: boolean,
@@ -88,12 +92,14 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
   const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
-    eye: trim, hair, lips: "#703d33", hat: accent,
+    eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
     ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
+  const portrait = (expression: FaceExpression, shut: boolean) => (sink: MeshSink) =>
+    drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point) => headMap(skull(person, point)));
   const part = (name: string, variant = "", onHead = false): CityMesh => weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
     + name + variant, base, (sink, weights) => {
     const source = file.meshes.get(name);
@@ -130,10 +136,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   };
   const shape = person.age === "adult" ? person.presents : person.age;
   const parts = lying ? [part("quilt")] : [part(shape, top), part("arms", top), part("legs", skirt ? "/bare" : "")];
-  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape, true));
+  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
-  if (lying) return { parts, carry, skin: base, headMap };
+  const result = { parts, carry, skin: base, headMap, portrait };
+  if (lying) return result;
   if (!skirt && !coat) parts.push(part("waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
@@ -150,7 +157,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     parts.push(fixed("stored/" + stored.coat + stored.bag, 0, remapped((sink) => drawPutBy(sink, frame, stored.coat, stored.bag, true),
       ([ahead = 0, height = 0, across = 0]) => [ahead, height + rest.seat - seatContact(frame), across])));
   }
-  if (sitting) return { parts, carry, skin: base, headMap };
+  if (sitting) return result;
   const wrist = rest.joints[bone.hand[1]!]!;
   if (tray) {
     carry.tray = true;
@@ -164,5 +171,5 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       : drawUmbrella(sink, hand, umbrella, close), ([ahead = 0, height = 0, across = 0]) =>
       [ahead - (umbrella ? .036 : .008), height - (umbrella ? .12 : .04), across])));
   }
-  return { parts, carry, skin: base, headMap };
+  return result;
 }

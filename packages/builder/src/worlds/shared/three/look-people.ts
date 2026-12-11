@@ -135,10 +135,10 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
   let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
   let artNear: AuthoredPerson | undefined, artClose: AuthoredPerson | undefined;
-  const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void): CityMesh => {
+  const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void, fitted = false): CityMesh => {
     const fit = pose === "seated" ? art.skin.rest.seat + "/" + art.skin.measures.legR : pose;
     const mesh = sharedPart(`art/head/${fit}/${head}/${p.shape}/${soft}/${name}`, still,
-      remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
+      fitted ? draw : remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
     mesh.skin ??= { ...art.skin, bone: bone.head };
     return mesh;
   };
@@ -148,13 +148,13 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft };
     const detail = (name: string, draw: (sink: MeshSink) => void): void => { art.parts.push(headDetail(art, name, draw)); };
     if (pose === "sleeping") {
-      if (fine) detail("sleep/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawCloseFace(sink, p.age, p, "neutral", true));
+      if (fine) art.parts.push(headDetail(art, "sleep/" + p.eyes + p.brows + p.nose + p.mouth, art.portrait("neutral", true), true));
       if (hair !== "bald") detail("sleep/hair", (sink) => drawHair(sink, skull, "short", "none"));
       return art;
     }
     const simple = !fine && hat === "none" && farHair(hair);
     if (simple) detail("mid/" + simple, (sink) => drawFarHair(sink, p.age, simple, true));
-    else if (hair !== "bald") detail("hair/" + hair + hat, (sink) => drawHair(sink, skull, hair, hat));
+    else if (hair !== "bald") detail("hair/" + fine + hair + hat, (sink) => drawHair(sink, skull, hair, hat, fine));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
     if (glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
     return art;
@@ -169,7 +169,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       if (pose === "sleeping") return undefined;
       artClose ??= authored(true);
       if (artClose) return headDetail(artClose, "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut,
-        (sink) => drawCloseFace(sink, p.age, p, expression, shut));
+        artClose.portrait(expression, shut), true);
       const key = shut ? expression + "/shut" : expression;
       let mesh = faces.get(key);
       if (!mesh) faces.set(key, mesh = face(expression, shut));
