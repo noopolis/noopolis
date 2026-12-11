@@ -352,7 +352,7 @@ def main():
         path = directory / ("people-" + level + ".glb")
         write_glb(path, list(model.meshes.items()), {"joints": JOINTS}, generator="noopolis blender/build_people.py")
         if fine:
-            subprocess.run(["node", str(Path(__file__).with_name("pack_people.mjs")), str(path)], check=True)
+            subprocess.run(["node", str(Path(__file__).parent.parent / "scripts/pack-people.mjs"), str(path)], check=True)
         print(level, path.stat().st_size, {name: sum(len(part[3]) for part in pieces) for name, pieces in model.meshes.items()})
 
 
