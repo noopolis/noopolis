@@ -18,9 +18,10 @@ const GOLDEN: Golden = {
   // inside decks and ashore and run round bridge areas over the water; lane paint keeps off tram beds. Each junction's
   // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
-  // on, the road between them turns at their kerbs' meeting point.
-  tileVertices: 4991607,
-  tileHash: "30851b7950e86d80",
+  // on, the road between them turns at their kerbs' meeting point. Deep blocks pitch as rows of ridges, shops gable,
+  // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets.
+  tileVertices: 6348897,
+  tileHash: "e2eb4188574189b3",
   sheds: "8cb1c379efa199e8",
 };
 
