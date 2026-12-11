@@ -83,6 +83,7 @@
   },
   "imports": {
     "#registry": "./scripts/marketplace.js",
+    "#picks": "./scripts/marketplace-picks.js",
     "#city-maps": {
       "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
       "default": "./src/worlds/engines/street/layout/city-maps-node.ts"

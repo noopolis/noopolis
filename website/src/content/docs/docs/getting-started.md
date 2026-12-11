@@ -8,7 +8,7 @@ description: Open the builder, start from a preset and save to a folder.
 Open the [builder](/builder/). Choose **New society**, **New organization**,
 **Use a preset** or **Open saved**. Projects are saved in this browser.
 
-Choose **Play the newsroom** to follow the Clank & Slop newsroom in Berlin through a day: the morning conference, research trips, the page conference and the paper going out at 18:00.
+Under **Our picks**, choose **Clank & Slop newsroom, Berlin** to follow the newsroom through a day: the morning conference, research trips, the page conference and the paper going out at 18:00.
 The World clock opens the activity log, and **Session** edits travel times,
 scripts, the seed and the forecast.
 

@@ -1,6 +1,7 @@
 // The catalog feature's public surface: the Library built from registry entries, the world generators
 // those entries name, templates, the project catalog, the Library's assets and listings, and skin examples.
 export * from "./bulletin-example.ts";
+export * from "./home-picks.ts";
 export * from "./library-assets.ts";
 export * from "./library-items.ts";
 export * from "./picks.ts";

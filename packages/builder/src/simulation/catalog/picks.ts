@@ -1,21 +1,21 @@
-// Our picks: the registry entries the preset chooser opens on, in their own order, each with one plain line.
+// Our picks: the registry entries the home page and the preset chooser open on, in their own order, each with one
+// plain line. The home page reads only #picks, so it carries no registry.
 import { registryEntries } from "#registry";
-import { entryRef, type RegistryEntry } from "@noopolis/model";
+import { registryPicks, type RegistryPick } from "@noopolis/model";
 import type { Template } from "./catalog-types.ts";
 import { registryTemplate } from "./presets.ts";
+
+export type { RegistryPick };
 
 export interface PickedPreset {
   readonly template: Template;
   readonly line: string;
 }
 
-type PickedEntry = Extract<RegistryEntry, { pick?: unknown }> & { pick: { order: number; line: string } };
-const isPicked = (entry: RegistryEntry): entry is PickedEntry => "pick" in entry && !!entry.pick;
-
 /** The picked entries' Library templates, first pick first. */
 export function pickedPresets(): PickedPreset[] {
-  return registryEntries
-    .filter(isPicked)
-    .sort((a, b) => a.pick.order - b.pick.order)
-    .map((entry) => ({ template: registryTemplate(entryRef(entry)), line: entry.pick.line }));
+  return registryPicks(registryEntries).map((pick) => ({ template: registryTemplate(pick.ref), line: pick.line }));
 }
+
+/** The Library template ids of the picks: the one way into each, so other lists leave them out. */
+export const pickedIds = (): ReadonlySet<string> => new Set(registryPicks(registryEntries).map((pick) => pick.id));

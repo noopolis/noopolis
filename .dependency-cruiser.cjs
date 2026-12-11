@@ -18,7 +18,7 @@ const TEST_CODE = [TEST, TEST_SUPPORT];
 // The scripts src/ may import: the browser test drivers and the clearance checker, which import nothing from src/,
 // and the Node registry reader behind #registry (marketplace.js), which reaches only below simulation/catalog.
 const LEAF_SCRIPTS = "^packages/builder/scripts/([a-z-]+-driver\\.ts|verify-clearance\\.mjs)$";
-const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source)?\\.js$";
+const REGISTRY_READER = "^packages/builder/scripts/marketplace(-source|-picks)?\\.js$";
 // Files that run on their own rather than being imported.
 const ENTRY_POINTS = [
   `${SRC}app/entry\\.ts$`, // index.html

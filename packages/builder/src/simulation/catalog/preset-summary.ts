@@ -2,10 +2,10 @@
 import { registryEntries } from "#registry";
 import {
   effectivePublicTransport,
+  entryTemplateId,
   parseEntryRef,
   projectPopulation,
   resolvePopulationGroups,
-  type RegistryEntry,
   type Society,
 } from "@noopolis/model";
 import { count } from "@noopolis/ui";
@@ -47,13 +47,6 @@ export interface PresetStats {
 
 const STANDALONE_SKIN_COVERS = new Set(["hierarchy", "city", "metropolis", "summit"]);
 
-function templateIdForEntry(entry: RegistryEntry): string | undefined {
-  if (entry.kind === "society") return "society-" + entry.slug;
-  if (entry.kind === "organization") return (entry.world ? "society-" : "preset-") + entry.slug;
-  if (entry.kind === "team") return "preset-" + entry.slug;
-  return undefined;
-}
-
 let cachedCoverIds: ReadonlySet<string> | undefined;
 
 /** Every built-in cover id derived directly from the registry entries plus standalone skin covers. */
@@ -61,7 +54,7 @@ export function registryCoverIds(): ReadonlySet<string> {
   if (cachedCoverIds) return cachedCoverIds;
   const ids = new Set<string>();
   for (const entry of registryEntries) {
-    const id = templateIdForEntry(entry);
+    const id = entryTemplateId(entry);
     if (id) ids.add(id);
   }
   for (const skin of STANDALONE_SKIN_COVERS) ids.add("skin-" + skin);
@@ -75,6 +68,19 @@ export function presetCoverId(item: Pick<LibraryItem, "id" | "shared"> | null | 
   return registryCoverIds().has(item.id) ? item.id : undefined;
 }
 
+/** The committed cover of a place on a real map: its own city picture, else that of a ready-made world laid out there,
+ *  so a city card always shows that city. */
+export function layoutCoverId(layout: string): string | undefined {
+  const own = "society-" + layout;
+  if (registryCoverIds().has(own)) return own;
+  const ref = "layout/" + layout;
+  for (const entry of registryEntries) {
+    const id = "layout" in entry && entry.layout === ref ? entryTemplateId(entry) : undefined;
+    if (id && registryCoverIds().has(id)) return id;
+  }
+  return undefined;
+}
+
 /** The committed cover id for a World (skin) card, reusing its preview preset's cover unless it has its own. */
 export function skinCoverId(skinId: string): string | undefined {
   if (STANDALONE_SKIN_COVERS.has(skinId)) return "skin-" + skinId;
@@ -82,7 +88,7 @@ export function skinCoverId(skinId: string): string | undefined {
   if (!skin?.preview) return undefined;
   const { kind, slug } = parseEntryRef(skin.preview);
   const entry = registryEntries.find((e) => e.kind === kind && e.slug === slug);
-  const id = entry ? templateIdForEntry(entry) : undefined;
+  const id = entry ? entryTemplateId(entry) : undefined;
   return id && registryCoverIds().has(id) ? id : undefined;
 }
 
