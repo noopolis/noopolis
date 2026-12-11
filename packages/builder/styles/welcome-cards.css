@@ -18,11 +18,11 @@
 }
 .canvas-greeting a:hover, .canvas-greeting a:focus-visible { color: var(--lime); text-decoration-color: currentColor; }
 /* The one start, a slim row under the picks: a mark, its name, what it does and an arrow. */
-.welcome-tools { display: block; width: min(100%, 1180px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.welcome-tools { display: flex; align-items: stretch; gap: var(--space-3); width: min(100%, 1180px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
 .start-row {
-  display: flex; align-items: center; gap: var(--space-3); width: 100%;
+  display: flex; align-items: center; gap: var(--space-3); flex: 1 1 auto; min-width: 0;
   padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2); text-align: left;
-  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+  border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md); background: var(--glass-clear); backdrop-filter: var(--glass-blur);
   color: var(--text-muted); font-size: var(--text-md);
 }
 .start-row > strong { flex: none; color: var(--text-strong); font-size: var(--text-lg); font-weight: var(--weight-strong); }
@@ -34,11 +34,11 @@
 .start-row > .icon:last-child { flex: none; color: var(--lime); }
 .start-row:hover, .start-row:focus-visible { border-color: var(--lime); background: var(--surface-raised); }
 /* Our picks: the four stories as big cover cards under one plain heading, two by two on narrow screens. */
-.our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); }
+.our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); margin-top: clamp(8px, 5vh, 72px); }
 .our-picks h2 { font-size: var(--text-2xl); font-weight: var(--weight-strong); color: var(--text-strong); }
 .our-picks-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
 .our-picks .pick-card { text-align: left; background: var(--glass-clear); backdrop-filter: var(--glass-blur); }
-.our-picks .pick-card .world-cover { min-height: 0; aspect-ratio: 2 / 1; }
+.our-picks .pick-card .world-cover { min-height: 0; aspect-ratio: 5 / 2; }
 .our-picks .pick-card .preset-info { gap: var(--space-1); padding: var(--space-3); }
 .our-picks .pick-card .preset-card-title { font-size: var(--text-lg); white-space: normal; }
 .our-picks .pick-card .preset-desc { -webkit-line-clamp: 3; font-size: var(--text-md); white-space: normal; }
@@ -51,6 +51,8 @@
   justify-content: center;
   gap: var(--space-3);
 }
+.welcome-tools .welcome-action { flex: none; height: auto; padding-inline: var(--space-4); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md); background: var(--glass-clear); backdrop-filter: var(--glass-blur); }
+.welcome-tools .welcome-action:hover, .welcome-tools .welcome-action:focus-visible { border-color: var(--lime); }
 .welcome-secondary .welcome-action { color: var(--welcome-cards-welcome-action-ink); background: var(--welcome-cards-welcome-action-fill); border: 1px solid var(--welcome-cards-welcome-action-line); }
 .ecosystem-footer {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;

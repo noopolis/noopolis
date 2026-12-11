@@ -92,12 +92,10 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
             <Icon name="right" />
           </button>
         ))}
-      </div>
-      {saved && (
-        <div className="welcome-secondary">
+        {saved && (
           <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
-        </div>
-      )}
+        )}
+      </div>
       <EcosystemFooter />
     </>
   );
