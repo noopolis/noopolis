@@ -1,13 +1,13 @@
 // Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
-// shape's vertices plus a stream of 24 floats per instance (place and size, heading and stride, paint,
-// room light, breathing, the look's gait and its palette), and the shape's smooth normals when it has them.
+// shape's vertices plus a stream of 28 floats per instance (place and size, heading and stride, paint,
+// room light, breathing or idle signals, the look's gait, its palette and its model's idle frame), and the shape's smooth normals when it has them.
 // Nothing is shared between geometries, so any of them can be disposed alone.
 import { BufferAttribute, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
 interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; smooth: boolean }
-const still = [0, 0, 0] as const, robotWalk = [0, 0] as const, noPalette = [0, 0, 0, 0, 0, 0, 0, 0] as const;
+const still = [0, 0, 0] as const, robotWalk = [0, 0] as const, noPalette = [0, 0, 0, 0, 0, 0, 0, 0] as const, ownFrame = [1, 0, 0, 0] as const;
 
 export class BodyDraws {
   private readonly entries = new Map<Vertices, Entry[]>();
@@ -65,6 +65,7 @@ export class BodyDraws {
       data.set(item.deformation ?? still, i + 11);
       data.set(item.gait ?? robotWalk, i + 14);
       data.set(item.palette ?? noPalette, i + 16);
+      data.set(item.frame ?? ownFrame, i + 24);
       i += trafficInstanceFloats;
     }
     entry.stream.clearUpdateRanges();
@@ -85,7 +86,7 @@ function create(shape: Vertices, capacity: number, normals: Float32Array | undef
   const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
   stream.setUsage(DynamicDrawUsage);
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11], ["itemGait", 2, 14],
-    ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20]] as const)
+    ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
   return { geometry, stream, capacity, smooth };
 }

@@ -19,6 +19,9 @@ export interface CityMesh extends CitySolids {
   radius?: number;
   // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
   gait?: BodyGait;
+  // How an idle body look's model was fitted to its furniture and how tall its legs stand: scale, dx, dy, leg height
+  // (body-idle-pose.ts). Unset for a model in its own frame.
+  idleFrame?: readonly number[];
   // Smooth normals, three floats per vertex, for a close-up body model lit as a rounded surface (look-smooth.ts).
   normals?: Float32Array;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.

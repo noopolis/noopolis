@@ -32,6 +32,8 @@ const dogs: Readonly<Record<DogBreed, Pet>> = {
   dalmatian: { legH: .34, bodyR: .13, bodyW: .11, headR: .105, snout: .13, ears: "flop", tail: "thin", marking: "spots" },
   spaniel: { legH: .26, bodyR: .13, bodyW: .12, headR: .11, snout: .1, ears: "long", tail: "stub", marking: "patches" },
 };
+/** How tall a breed's legs stand in the trot frame, for its idle signals (body-idle-pose.ts). */
+export const dogLegs = (breed: DogBreed): number => dogs[breed].legH;
 export const dogScale: Readonly<Record<DogBreed, number>> = {
   retriever: .72, shepherd: .78, husky: .72, poodle: .62, dachshund: .55, corgi: .56, beagle: .56, frenchie: .5, terrier: .46, dalmatian: .74, spaniel: .58,
 };
@@ -54,7 +56,8 @@ const collars = ["#c9453f", "#3f6fb0", "#3e8f62", "#e0b13a", "#8a5aa8", "#e07a3e
 
 export type CatCoat = "solid" | "tabby" | "tuxedo" | "siamese" | "calico" | "longhair";
 export const catCoats: readonly CatCoat[] = ["solid", "tabby", "tabby", "tuxedo", "siamese", "calico", "longhair", "solid"];
-const cat: Pet = { legH: .24, bodyR: .11, bodyW: .1, headR: .11, snout: .035, ears: "up", tail: "up", marking: "none" };
+export const catLegs = .24;
+const cat: Pet = { legH: catLegs, bodyR: .11, bodyW: .1, headR: .11, snout: .035, ears: "up", tail: "up", marking: "none" };
 const catLooks: Readonly<Record<CatCoat, Partial<Pet>>> = {
   solid: {}, tabby: { marking: "stripes" }, tuxedo: { marking: "chest", muzzle: mark }, siamese: { marking: "points", muzzle: mark },
   calico: { marking: "patches" }, longhair: { fluff: "long", tail: "bushy", bodyR: .12, bodyW: .115 },
