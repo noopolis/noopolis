@@ -115,8 +115,13 @@ export function TimelineDrawer({
     setInspectMinute(null);
     onSeekToMinute(minute);
   };
-  // Letting go in the past replays it from the recording; ahead of now it stays a target for Jump.
-  const handleDrop = (minute: number): void => { if (minute <= snapshot.horizonMinute) triggerJump(minute); };
+  // Letting go in the past replays it from the recording, so it is no target for Jump; ahead of now it stays one.
+  const handleDrop = (minute: number): void => {
+    if (minute > snapshot.horizonMinute) return;
+    setJumpTarget(null);
+    setInspectMinute(null);
+    onSeekToMinute(minute);
+  };
 
   const peopleParts: string[] = [];
   if (people.hasProfileSplit) {

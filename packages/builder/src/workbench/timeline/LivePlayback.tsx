@@ -100,9 +100,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // A seek into the past plays the recording (read-only) while the live run waits; `shown` is what the dock shows.
   const readyFrame = (data: FrameReply, input: NonNullable<PreparedInput["input"]>): Frame => withWalkLinks(enrichLiveFrame(projectRef.current,
     !data.frame.daylight && Number.isFinite(data.localMinute) ? { ...data.frame, localMinute: data.localMinute ?? 0 } : data.frame, input.settings.anchors), input.walkNodes, input.settings);
-  const replay = useLiveReplay(project.id, stepMs, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data);
+  // One play state for both; at now the live run plays on from the frame the replay reached, settled, so nothing jumps back.
+  const replay = useLiveReplay(project.id, stepMs, running && visible, (data) => prepared?.input ? { ...data, frame: readyFrame(data, prepared.input) } : data, () => { previousFrame.current = null; });
   const replayed = replay.view, shown = replayed?.output ?? output;
-  const showsRunning = replayed ? replayed.playing : running;
   // The speed the clock really runs at when the engine steps slower than chosen; the controls show it.
   const meter = React.useRef(new SpeedMeter()), [runningSpeed, setRunningSpeed] = React.useState<number | undefined>();
   React.useEffect(() => { meter.current.reset(); setRunningSpeed(undefined); }, [speed, running]);
@@ -118,8 +118,9 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const changeRoad = (event: Event): void => {
       if (!(event instanceof CustomEvent)) return;
       const detail: unknown = event.detail;
-      if (typeof detail === "object" && detail !== null && "id" in detail && "closed" in detail)
-        worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
+      if (typeof detail !== "object" || detail === null || !("id" in detail) || !("closed" in detail)) return;
+      replay.backToLive();
+      worker.current?.postMessage({ type: "road", id: detail.id, closed: detail.closed });
     };
     const onCancelSeek = (): void => { cancelSeek(); };
     panelEl.addEventListener("noopolis-road-change", changeRoad);
@@ -147,7 +148,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
   // Each agent's mind wakes while the session plays and holds still while it is paused.
-  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive);
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -285,15 +286,15 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       state.fraction = 0;
       state.blend = !reducedMotion() && frameTransition(replayed ? replayed.previous : previousFrame.current, shown.frame,
         !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
-    } else if (!showsRunning && state.shown) {
+    } else if (!running && state.shown) {
       show(state.shown);
       return;
     }
     const blend = state.blend;
-    if (!showsRunning || !blend || (state.fraction ?? 0) >= 1) {
+    if (!running || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
-      show(settledFrame(shown.frame, blend, !showsRunning && captureMode()));
+      show(settledFrame(shown.frame, blend, !running && captureMode()));
       return;
     }
     let raf = 0, drawn = -Infinity;
@@ -310,7 +311,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     };
     raf = requestAnimationFrame(paint);
     return () => cancelAnimationFrame(raf);
-  }, [target, shown, showsRunning, stepMs, handle, visible, composedActive]);
+  }, [target, shown, running, stepMs, handle, visible, composedActive]);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
     if (busy.current || !worker.current) return;
@@ -382,17 +383,16 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }
   const drawerHost = target.closest<HTMLElement>(".map-panel") ?? target;
   const toggleRun = (): void => {
-    if (replayed) { replay.togglePlay(); return; }
     autoPausedByEdit.current = false;
-    if (!running && output?.done) command("restart");
+    if (!running && output?.done && !replayed) command("restart");
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
-      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
+    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={running && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
+      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
     </LiveStripDock>, target)}
-    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={showsRunning} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
-    {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} playing={replayed.playing} onTogglePlay={replay.togglePlay} onBackToLive={replay.backToLive} />, drawerHost)}
+    {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
+    {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}
   </>;
 }
 

@@ -1,6 +1,8 @@
 // Replay of a live session from its recording: the world worker records each tick it settles, and a seek into the past
 // plays the recording read-only (the frame, the log and the agents' voice lines as they were) while the live run
-// waits at its own tick. Back to live, or playing up to now, returns to it untouched.
+// waits at its own tick. The dock's one play state drives it: playing moves through the recording at the chosen speed
+// from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
+// returns to the run untouched.
 import * as React from "react";
 import { openSessionRecorder, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, setReplayTick } from "../shared/index.ts";
@@ -26,7 +28,6 @@ export const replyOfRecord = ({ frame, simTime, localMinute, events, messages, a
 
 export interface ReplayView {
   tick: number;
-  playing: boolean;
   output: FrameReply;
   previous: FrameReply["frame"] | null;
   entries: LogLine[];
@@ -41,7 +42,6 @@ export interface LiveReplay {
   reset(): void;
   /** Replays the past moment `targetMinute` names; false when it is now or ahead, for a live jump instead. */
   seekPast(targetMinute: number, liveTick: number, liveMinute: number, minutesPerTick: number | undefined): boolean;
-  togglePlay(): void;
   backToLive(): void;
 }
 
@@ -65,11 +65,18 @@ export function sayVoices(voices: readonly Voice[], from: number, to: number, ju
   for (const [agent, text] of latest) say({ agent, text, instant: true });
 }
 
-/** `prepare` readies a recorded frame for the world the way the dock readies a live one. */
-export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply: FrameReply) => FrameReply): LiveReplay {
+/** How long a playing replay waits before its next tick: a step's length after a step, none when play has just begun
+ * or the replay has just landed, so the world moves at once as a live run does. */
+export const replayDelay = (stepped: boolean, stepMs: number): number => stepped ? stepMs : 0;
+
+/** `prepare` readies a recorded frame for the world the way the dock readies a live one; `playing` is the dock's play
+ * state, and `onCaughtUp` runs when a playing replay reaches the live tick and hands over to the live run. */
+export function useLiveReplay(projectId: string, stepMs: number, playing: boolean, prepare: (reply: FrameReply) => FrameReply,
+  onCaughtUp: () => void): LiveReplay {
   const recorder = React.useRef<SessionRecorder<RecordedTick> | null>(null), log = React.useRef<LogLine[]>([]), voices = React.useRef<Voice[]>([]);
-  const liveTick = React.useRef(0), token = React.useRef(0);
-  const [view, setView] = React.useState<ReplayView | null>(null);
+  const liveTick = React.useRef(0), token = React.useRef(0), stepped = React.useRef(false);
+  const [view, setView] = React.useState<ReplayView | null>(null), project = React.useRef(projectId);
+  project.current = projectId;
   const viewRef = React.useRef(view);
   viewRef.current = view;
   const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>());
@@ -79,34 +86,47 @@ export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply
     voices.current.push({ tick: liveTick.current, agent: event.agent, text: event.text });
     if (voices.current.length > VOICES_KEPT) voices.current.splice(0, voices.current.length - VOICES_KEPT);
   }), [projectId]);
-  const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null, playing: boolean): void => {
-    const before = playing ? viewRef.current : null, tick = recorded.frame.tick;
+  const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null): void => {
+    const before = previous ? viewRef.current : null, tick = recorded.frame.tick;
     sayVoices(voices.current, before ? before.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs), tick, !before);
-    setReplayTick(projectId, tick);
-    setView({ tick, playing, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
+    setReplayTick(project.current, tick);
+    setView({ tick, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
   };
   const backToLive = (): void => {
     token.current++;
     if (viewRef.current) clearVoices();
-    setReplayTick(projectId, undefined);
+    setReplayTick(project.current, undefined);
     setView(null);
   };
-  const goTo = (tick: number, playing: boolean): void => {
+  // Opening the world builder edits the live run, at now: the replay of the past gives way to it.
+  React.useEffect(() => {
+    const onPlayback = (event: Event): void => {
+      if (event instanceof CustomEvent && (event.detail as { action?: string } | null)?.action === "pause-for-edit") backToLive();
+    };
+    window.addEventListener("noopolis:live-playback", onPlayback);
+    return () => window.removeEventListener("noopolis:live-playback", onPlayback);
+  }, []);
+  const goTo = (tick: number): void => {
     const mine = ++token.current;
-    void store().read(tick).then((recorded) => { if (recorded && mine === token.current) land(recorded, null, playing); });
+    void store().read(tick).then((recorded) => {
+      if (!recorded || mine !== token.current) return;
+      stepped.current = false;
+      land(recorded, null);
+    });
   };
   React.useEffect(() => {
-    if (!view?.playing) return;
+    if (!view || !playing) { stepped.current = false; return; }
     const timer = setTimeout(() => {
       const mine = ++token.current, from = view.output.frame;
       void store().read(view.tick, true).then((next) => {
         if (mine !== token.current) return;
-        if (!next || next.frame.tick > liveTick.current) backToLive();
-        else land(next, from, true);
+        if (next && next.frame.tick <= liveTick.current) { stepped.current = true; land(next, from); return; }
+        backToLive();
+        onCaughtUp();
       });
-    }, stepMs);
+    }, replayDelay(stepped.current, stepMs));
     return () => clearTimeout(timer);
-  }, [view, stepMs]);
+  }, [view, playing, stepMs]);
   return {
     view,
     connect: (world) => store().connect(world),
@@ -128,12 +148,8 @@ export function useLiveReplay(projectId: string, stepMs: number, prepare: (reply
     seekPast(targetMinute, tick, minute, minutesPerTick) {
       const first = store().range().first, wanted = pastTick(targetMinute, tick, minute, minutesPerTick);
       if (wanted < 0 || first < 0) return false;
-      goTo(Math.max(first, wanted), false);
+      goTo(Math.max(first, wanted));
       return true;
-    },
-    togglePlay() {
-      const now = viewRef.current;
-      if (now) setView({ ...now, playing: !now.playing, previous: null });
     },
     backToLive,
   };
