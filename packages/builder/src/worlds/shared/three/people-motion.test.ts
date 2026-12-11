@@ -265,3 +265,17 @@ test("the crowd's interpolated stride follows the wrists and ankles to less than
     }
   }
 });
+
+test("distant walkers keep their stride and colours in one instanced silhouette", () => {
+  const people = trafficInstances(Array.from({ length: 256 }, (_, i) =>
+    ({ id: "walk-" + i, at: [0, 0, 0] as const, mode: "walk", moving: true, step: Math.sin(i) })), "modern", {}, undefined, () => "person");
+  const camera = { w: 800, h: 800, scale: 5, down: [0, -1, 0] as const, project: () => ({ x: 400, y: 400, depth: 0 }) };
+  const items = robotBodyFrame(camera, people[0]!.mesh, null, people, Infinity).traffic!;
+  assert.equal(items.length, people.length);
+  assert.ok(new Set(items.map(item => item.mesh)).size <= 2);
+  for (const [i, item] of items.entries()) {
+    assert.equal(item.step, people[i]!.step);
+    assert.equal(item.palette, people[i]!.body!.look!.palette);
+    assert.ok(item.mesh.vertexCount < 600);
+  }
+});

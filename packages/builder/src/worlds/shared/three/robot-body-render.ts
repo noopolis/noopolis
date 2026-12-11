@@ -1,3 +1,4 @@
+import { distantPerson } from "./look-person-distant.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
@@ -222,7 +223,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     ? camera.perspective.focal / Math.max(camera.perspective.near, -camera.project(at).depth) : camera.scale;
   const tiny = (at: Point, scale: number): boolean => {
     const eye = camera.perspective;
-    return !!eye && eye.focal * scale * 1.44 < standInHeight * Math.max(eye.near, -camera.project(at).depth);
+    return eye ? eye.focal * scale * 1.44 < standInHeight * Math.max(eye.near, -camera.project(at).depth)
+      : camera.scale * scale * 1.2 < standInHeight;
   };
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
@@ -315,7 +317,12 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const look = item.body?.look;
     if (look) {
       // A body look draws its plain model and its parts at the same place, in its own colours.
-      const far = !!camera.perspective && !item.body?.carrierMesh && tiny(item.at, item.scale);
+      const small = !item.body?.carrierMesh && tiny(item.at, item.scale);
+      if (small && limit > 0 && look.look === "person" && look.pose === "standing" && item.id !== selectedId && !item.riders && !item.canopy) {
+        expanded.push({ ...item, mesh: distantPerson(look.child), palette: look.palette });
+        continue;
+      }
+      const far = camera.perspective && small;
       const dressed = { ...item, palette: look.palette, ...(far && { mesh: lookModel(look.look, "", look.pose, look.child)?.mid ?? item.mesh }) };
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
