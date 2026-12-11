@@ -66,7 +66,9 @@ export interface StreetWorldInputDeps {
 }
 
 /** Binds camera zoom, orbit, plan toggle, click picking, and drag-drop interactions for the street world view. */
-export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: number, pivot?: WorldPoint, id?: string): void; syncTools(): void } {
+export function bindStreetWorldInput(d: StreetWorldInputDeps): {
+  zoom(delta: number, pivot?: WorldPoint, id?: string): void; settleZoom(): boolean; syncTools(): void;
+} {
   const { space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits, follow, flight, tip, live, floors } = d;
   const localPoint = (event: MouseEvent): WorldPoint => {
     const rect = space.getBoundingClientRect();
@@ -80,10 +82,22 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     flight.cancel();
     const at = (!follow.active && pivot) || { x: camera.w / 2, y: camera.h / 2 };
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
-    const least = Math.max(d.getWorldFit() * .5 / camera.fit, d.zoomFloor?.() ?? 0);
-    zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(least, next)), camera, at);
+    zoomAt(ui, inRange(next, camera), camera, at);
     if (pivot) live.moveCamera();
     else d.draw();
+  }
+  // The zoom the wheel and buttons keep to: from half the whole world to the closest look.
+  function inRange(next: number, camera: SceneCamera): number {
+    const least = Math.max(d.getWorldFit() * .5 / camera.fit, d.zoomFloor?.() ?? 0);
+    return Math.min(Math.max(3.2, 280 / camera.fit), Math.max(least, Number.isFinite(next) ? next : 1));
+  }
+  /** Frames the view afresh when a zoom kept from an earlier visit lies past the range (a follow or a flight can leave
+   *  one), so a reopened world never opens on a blank screen; true when it changed. */
+  function settleZoom(): boolean {
+    const camera = d.getCamera();
+    if (!camera || follow.active || inRange(ui.zoom, camera) === ui.zoom) return false;
+    Object.assign(ui, { zoom: inRange(1, camera), orbitPan: { x: 0, y: 0 } });
+    return true;
   }
 
   function orbitStart(): void {
@@ -235,5 +249,5 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     d.draw();
   }, { signal });
 
-  return { zoom, syncTools };
+  return { zoom, settleZoom, syncTools };
 }

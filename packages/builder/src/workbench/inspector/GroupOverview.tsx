@@ -1,5 +1,5 @@
 // A group's Overview tab: its name, purpose, colour, who leads it and which group it is part of, edited in place, with
-// the ways to look at it and the button that removes it.
+// the ways to look at it and, quietly at the end, the buttons that remove it.
 import * as React from "react";
 import {
   COLORS, children, descendants, isOrganization, isPerson, placeMembers, tone, type Society, type Team,
@@ -35,28 +35,25 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
   const remove = (withPeople: boolean) => (): void => editProject((society) => removeGroup(society, team.id, withPeople), { redraw: true, undo: true });
   // A household's or team's people can go with it; an organization already takes the people who belong only to it.
   const takesPeople = !isOrganization(team) && placeMembers(s, team).length;
-  return <PanelBody label="Overview" foot={<>
-    <button type="button" className="button quiet insp-remove" onClick={remove(false)}><Icon name="trash" />Remove group</button>
-    {!!takesPeople && <button type="button" className="button quiet insp-remove" onClick={remove(true)}>
-      <Icon name="trash" />Remove it with its {takesPeople === 1 ? "person" : takesPeople + " people"}</button>}
-  </>}>
+  // Removing sits quietly at the end of the tab, never in the corner where Add was just pressed.
+  return <PanelBody label="Overview">
     <Section title="About">
       <Card>
         <Row label="Name" htmlFor="group-name">
           <InlineText id="group-name" label="Name" value={team.name} required onCommit={(name) => editGroup(team.id, (t) => { t.name = name; }, true)} />
         </Row>
         <Row label="Purpose" htmlFor="group-purpose" hint="What it is for, in a sentence.">
-          <InlineText id="group-purpose" label="Purpose" value={team.description ?? ""} placeholder="What it is for"
+          <InlineText id="group-purpose" label="Purpose" multiline value={team.description ?? ""} placeholder="What it is for"
             onCommit={(text) => editGroup(team.id, (t) => { t.description = text; })} />
         </Row>
         <Row label="Colour" hint="Its colour on the map and the canvas."><Colours team={team} /></Row>
-        <Row label="Leader" htmlFor="group-lead" hint="Who has the last word, or nobody.">
+        <Row label="Leader" htmlFor="group-lead" hint="Who has the last word. Nobody: they decide together.">
           <select id="group-lead" className="ds-inline" aria-label="Leader" value={team.leadId ?? ""}
             onChange={(event) => editGroup(team.id, (t) => {
               const lead = event.target.value;
               Object.assign(t, lead ? { leadId: lead, mode: "hierarchical" } : { leadId: null, mode: "swarm" });
             }, true)}>
-            <option value="">Nobody, they decide together</option>
+            <option value="">Nobody</option>
             {people.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
           </select>
         </Row>
@@ -81,5 +78,10 @@ export function GroupOverview({ s, team, showInterior }: { s: Society; team: Tea
         <Action action="new-team" label="Add a group inside" icon="plus" className="button subtle" id={team.id} canvas />
       </div>
     </Section>
+    <div className="insp-remove-row">
+      <button type="button" className="button quiet insp-remove" onClick={remove(false)}><Icon name="trash" />Remove group</button>
+      {!!takesPeople && <button type="button" className="button quiet insp-remove" onClick={remove(true)}>
+        <Icon name="trash" />Remove with its {takesPeople === 1 ? "person" : takesPeople + " people"}</button>}
+    </div>
   </PanelBody>;
 }

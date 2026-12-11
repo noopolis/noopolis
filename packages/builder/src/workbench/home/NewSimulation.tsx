@@ -1,68 +1,71 @@
-// The one way to start a simulation: a name and where it starts, picked from pictures: an empty town (the
-// default) or another blank world, a real city or a ready-made simulation. Teams and organizations without a world are a
-// quiet link below.
+// The one way to start a simulation: a name and where it starts, picked from pictures. Real cities come first, one
+// card each; a city with ready-made simulations on its map offers them as ways to start it, beside Empty. Then the
+// empty town and the other made-up worlds, then the ready-made simulations on no city's map. The bar above Create
+// always says what is chosen, even while a search hides its card. Teams and organizations are a quiet link below.
 import * as React from "react";
 import { blueprintRegistry } from "@noopolis/model";
-import {
-  isPlaceStart, libraryKind, placeExample, placeStarts, presetCoverId, presetStats, projectFromTemplate, projectTemplates, type LibraryWorkspace,
-} from "../../simulation/catalog/index.ts";
-import { CoverPicker, Icon, LinkButton, type CoverPickerItem } from "@noopolis/ui/react";
-import { blueprints, skins } from "../../worlds/contract/index.ts";
+import { placeExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { CoverPicker, Icon, LinkButton, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
+import { skins } from "../../worlds/contract/index.ts";
 import { SkinPreview, WorldCover } from "../shared/index.ts";
+import {
+  cityLine, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
+} from "./start-choices.ts";
 
-// The world presets that are not a real city's map.
-const madeUp = new Set(["city", "metropolis"]);
-const TEMPLATE = "template:";
+const EMPTY_TOWN: WorldOption = { id: "", name: "Empty town", description: "A small made-up town. Add people and places as you go.", tags: [], layout: undefined };
 
-/** The picker's groups: blank worlds first (the empty town, then made-up places), real cities, ready-made simulations. */
-function useChoices(data: LibraryWorkspace): { id: string; label: string; options: CoverPickerItem<string>[] }[] {
-  return React.useMemo(() => {
-    // A world preset previews as its skin on its layout, and a city only ever with its own picture.
-    const world = (id: string): React.ReactNode => {
-      const preset = blueprintRegistry.get(id);
-      return <SkinPreview id={preset?.skin ?? id} layout={preset?.layout} findExample={placeExample} decorative />;
-    };
-    const presets = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society");
-    return [
-      { id: "blank", label: "Start blank", options: [
-        { id: "", label: "Empty town", detail: "Add people and places as you go.", keywords: "new nothing scratch",
-          cover: <span className="empty-town-art" /> },
-        ...blueprints.all.filter((each) => madeUp.has(each.id) && each.id !== "city")
-          .map((each) => ({ id: each.id, label: each.name, detail: each.description, keywords: "made-up", cover: world(each.id) })),
-        ...skins.all.filter((each) => !blueprintRegistry.get(each.id))
-          .map((each) => ({ id: each.id, label: each.name, keywords: "made-up", cover: world(each.id),
-            detail: isPlaceStart(each.id) ? placeStarts[each.id].detail : each.description })),
-      ] },
-      { id: "cities", label: "Real cities", options: blueprints.all.filter((each) => !madeUp.has(each.id)).map((each) => ({
-        id: each.id, label: each.name, detail: each.description, keywords: each.tags.join(" ") + " city map", cover: world(each.id),
-      })) },
-      { id: "presets", label: "Ready-made simulations", options: presets.map((p) => {
-        const design = p.societyPreset ?? projectFromTemplate(p);
-        const skin = skins.resolve(design);
-        return {
-          id: TEMPLATE + p.id, label: p.name, detail: presetStats(design, "society").text,
-          keywords: ["preset example", design.description, ...design.teams.map((team) => team.name + " " + (team.description ?? ""))].join(" "),
-          cover: <WorldCover project={design} kind={skin.id} coverId={presetCoverId(p)} label="" />,
-        };
-      }) },
-    ];
-  }, [data]);
+// A world previews as its skin on its layout, and a city only ever with its own picture.
+function worldCover(id: string): React.ReactNode {
+  const preset = blueprintRegistry.get(id);
+  return <SkinPreview id={preset?.skin ?? id} layout={preset?.layout} findExample={placeExample} decorative />;
+}
+
+function presetCover(preset: PresetOption): React.ReactNode {
+  return preset.design ? <WorldCover project={preset.design} kind={skins.resolve(preset.design).id} coverId={preset.coverId} label="" /> : null;
+}
+
+function useGroups(starts: StartGroups): { id: string; label: string; options: CoverPickerItem<string>[] }[] {
+  return React.useMemo(() => [
+    { id: "cities", label: "Real cities", options: starts.cities.map((card) => ({
+      id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id),
+      keywords: [card.description, card.tags.join(" "), "city map", ...card.starts.map((start) => start.name + " " + start.description)].join(" "),
+    })) },
+    { id: "blank", label: "Made-up worlds", options: [
+      { id: "", label: EMPTY_TOWN.name, detail: "Add people as you go", keywords: "new nothing scratch blank", cover: <span className="empty-town-art" /> },
+      ...starts.blank.map((each) => ({ id: each.id, label: each.name, detail: worldLine(each.id), keywords: "made-up blank " + each.description, cover: worldCover(each.id) })),
+    ] },
+    { id: "presets", label: "Ready-made simulations", options: starts.rest.map((preset) => ({
+      id: preset.id, label: preset.name, detail: peopleWord(preset.people), keywords: "preset example " + preset.description, cover: presetCover(preset),
+    })) },
+  ], [starts]);
 }
 
 /** Makes the project: its name, kind, world and, for a ready-made one, its template. */
 export type CreateProject = (name: string, type: string, world: string, template?: string) => void;
 
 export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCreate: CreateProject }): React.JSX.Element {
-  const groups = useChoices(data);
+  const starts = React.useMemo(() => startGroups(data), [data]);
+  const groups = useGroups(starts);
   const [choice, setChoice] = React.useState("");
+  // How a city starts: "" empty, else a ready-made simulation on its map.
+  const [start, setStart] = React.useState("");
   const name = React.useRef<HTMLInputElement>(null);
-  const chosen = groups.flatMap((group) => group.options).find((option) => option.id === choice);
-  const placeholder = choice ? chosen?.label ?? "Untitled simulation" : "Untitled simulation";
+  const city = starts.cities.find((card) => card.id === choice);
+  const world: WorldOption | PresetOption | undefined = city ?? starts.blank.find((each) => each.id === choice)
+    ?? starts.rest.find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
+  const preset = choice.startsWith(TEMPLATE) ? choice : city?.starts.some((each) => each.id === start) ? start : "";
+  const presetName = [...starts.rest, ...(city?.starts ?? [])].find((each) => each.id === preset)?.name;
+  const placeholder = defaultName(choice ? world?.name : undefined, presetName);
+  function choose(next: string): void {
+    setChoice(next);
+    setStart("");
+  }
   function create(value = choice): void {
     const typed = name.current?.value.trim() || "";
-    const label = groups.flatMap((group) => group.options).find((option) => option.id === value)?.label;
-    const title = typed || (value ? label ?? placeholder : "Untitled simulation");
-    if (value.startsWith(TEMPLATE)) onCreate(title, "society", "", value.slice(TEMPLATE.length));
+    const template = value === choice ? preset : value.startsWith(TEMPLATE) ? value : "";
+    const label = value === choice ? placeholder : defaultName(groups.flatMap((group) => group.options).find((option) => option.id === value)?.label, undefined);
+    const title = typed || label;
+    if (template) onCreate(title, "society", "", template.slice(TEMPLATE.length));
     else onCreate(title, "society", value);
   }
   return (
@@ -74,16 +77,23 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
       </label>
       <fieldset className="new-simulation-world">
         <legend>Where it happens</legend>
-        <CoverPicker label="Where it happens" name="world" value={choice} groups={groups} onChange={setChoice}
+        <CoverPicker label="Where it happens" name="world" value={choice} groups={groups} onChange={choose}
           onConfirm={create} searchLabel="Search cities and ready-made simulations"
           emptyText="No city or simulation matches. Try another name." />
-      </fieldset>
-      <footer className="create-actions">
         <p className="create-other">
           Only designing agents to export?
           <LinkButton data-action="starter" data-id="organization">Start an organization</LinkButton>
           <LinkButton data-action="starter" data-id="team">Start a team</LinkButton>
         </p>
+      </fieldset>
+      <footer className="create-actions">
+        <div className="new-simulation-chosen" aria-live="polite">
+          <p><span>Creating in</span> <strong>{world?.name ?? "Untitled simulation"}</strong></p>
+          {city?.starts.length ? (
+            <Segmented label={"How " + city.name + " starts"} value={preset} onChange={setStart} className="new-simulation-start"
+              options={[{ id: "", label: "Empty" }, ...city.starts.map((each) => ({ id: each.id, label: startLabel(each) }))]} />
+          ) : <p className="new-simulation-about">{world?.description}</p>}
+        </div>
         <button type="submit" className="button coral-action">
           <Icon name="plus" />
           Create simulation

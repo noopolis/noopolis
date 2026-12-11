@@ -39,7 +39,7 @@ export function describeScope({ mark, room, site, target, district, projectName,
     ? [count(site.members.length, site.kind === "house" ? "resident" : "agent"),
         stack.unitSites.length > 1 ? "Floor " + (site.floor + 1) : count(stack.plan.floors.length, "floor")]
     : [count(Math.max(district ? 0 : everyone ?? 0, new Set(districtBuildings.flatMap(p => p.members.map(person => person.id))).size), "agent"),
-        count(districtBuildings.length, "building")];
+        count(districtBuildings.length, "place")];
   const visitSubtitle = target?.visit
     ? target.frame?.underground
       ? [target.visit, count(target.plan.floors.length, "level"), stationPeople && stationPeople > 0 ? count(stationPeople, "rider") : "No riders here"].join(" · ")

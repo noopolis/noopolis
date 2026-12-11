@@ -29,7 +29,7 @@ function Building({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): R
     <button type="button" className="button outline" aria-pressed={choosing} data-action="choose-place" data-id={team.id}>
       {choosing ? "Done choosing on the map" : "Choose on the map"}</button>
     {choosing && <p className="draft-hint">Click a highlighted {mode.want === "home" ? "home" : "building"} on the map to move there.</p>}
-    {listing && <BuildingPicker s={s} want={mode.want} value={team.mapBuilding} onChange={pick} />}
+    {listing && <BuildingPicker s={s} self={team.id} want={mode.want} value={team.mapBuilding} onChange={pick} />}
   </Section>;
 }
 

@@ -69,7 +69,7 @@ function DraftPanel({ s, ui }: { s: Society; ui: ViewState }): React.JSX.Element
     <aside className="inspector is-draft" id="inspector" data-entity={draft.id} data-draft={draft.kind} aria-label="Inspector">
       <PanelHeader title={group ? "New " + typeWord(s, group) : "New agent"} subtitle={node.name + " · not added yet"}
         icon={group ? groupIcon(group) : "person"}>
-        <button type="button" className="icon-btn" aria-label="Cancel" title="Cancel (Escape)" onClick={() => cancelDraft(ui)}><Icon name="x" /></button>
+        <button type="button" className="icon-btn" aria-label="Cancel" title="Cancel" onClick={() => cancelDraft(ui)}><Icon name="x" /></button>
       </PanelHeader>
       {draft.kind === "group" ? <NewGroupPanel s={s} ui={ui} draft={draft} /> : <NewAgentPanel s={s} ui={ui} draft={draft} />}
     </aside>

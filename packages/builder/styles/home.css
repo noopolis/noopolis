@@ -64,7 +64,11 @@
 .project-row[hidden] {
   display: none;
 }
-.recent-project { min-width: 0; }
+/* A narrow sidebar row: a small icon and no arrow, so the project's name gets the width. */
+.recent-project { min-width: 0; gap: var(--space-2); }
+.recent-project .dock-card-art { width: 32px; height: 32px; }
+.recent-project .dock-card-art > .icon { width: 18px; height: 18px; }
+.recent-project .dock-card-mark { display: none; }
 .project-row.is-active .dock-card-art { color: var(--brand); }
 .project-trash {
   width: 26px;

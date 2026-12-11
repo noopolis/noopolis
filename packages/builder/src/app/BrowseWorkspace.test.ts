@@ -33,6 +33,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.doesNotMatch(fresh, /aria-label="Agents"/);
   assert.doesNotMatch(fresh, /Times Square, New York|data-frame=|data-node=|data-action="export"/i);
   assert.match(fresh, /No saved projects yet/);
+  // Nothing saved yet: no Open saved button that would open an empty list.
+  assert.ok(!fresh.includes('data-action="starter" data-id="saved"'));
   // Play the newsroom opens the one newsroom scene, Clank & Slop in the Mossehaus.
   assert.match(fresh, /data-action="start-template" data-id="society-scene-clank-and-slop"[^>]*>[\s\S]*?Play the newsroom/);
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
@@ -58,13 +60,14 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
     ui.start = kind;
     assert.match(render(), new RegExp('id="blank-project"[^>]* data-kind="' + kind + '"'));
   }
-  // The new simulation form starts blank and offers real cities and ready-made simulations as pictures.
+  // The new simulation form starts blank and offers real cities first, one card each, as pictures.
   ui.start = "society";
   const form = render();
   assert.match(form, /New simulation/);
   assert.match(form, /role="radio" aria-checked="true" aria-label="Empty town"/);
-  assert.match(form, /aria-label="Amsterdam"/);
-  assert.match(form, /Ready-made simulations/);
+  assert.match(form, /aria-label="Real cities"[\s\S]+aria-label="Made-up worlds"/);
+  assert.equal(form.match(/aria-label="Amsterdam"/g)?.length, 1);
+  assert.match(form, /Creating in<\/span> <strong>Empty town<\/strong>/);
   assert.doesNotMatch(form, /<select/);
   assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);
   // The preset chooser opens on Our picks: each pick with its own line, before the kinds.

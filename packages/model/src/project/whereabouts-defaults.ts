@@ -70,8 +70,10 @@ function ownHome(s: Society, person: Person): Team {
  * organization live in a home near their workplace; someone in no group gets a home of their own and a job. Only
  * simulations do this; organizations have no city. Returns what changed.
  */
-export function settleWhereabouts(s: Society, people: readonly Person[]): { people: number; homes: Team[] } {
-  const result = { people: 0, homes: [] as Team[] };
+export interface Settled { people: number; homes: Team[]; jobs: { person: Person; place: Team }[] }
+
+export function settleWhereabouts(s: Society, people: readonly Person[]): Settled {
+  const result: Settled = { people: 0, homes: [], jobs: [] };
   if (!isSimulation(s)) return result;
   for (const person of people) {
     if (person.trips?.length) continue;
@@ -91,6 +93,7 @@ export function settleWhereabouts(s: Society, people: readonly Person[]): { peop
       if (picked) {
         person.work = picked.id;
         result.people++;
+        result.jobs.push({ person, place: picked });
       }
     } else if (!home && work && person.home === undefined) {
       const before = s.teams.length;
@@ -117,4 +120,22 @@ export function settleSince(s: Society, before: SettledState): ReturnType<typeof
   const opened = workPlaces(s).some((team) => !before.places.has(team.id));
   return settleWhereabouts(s, s.people.filter((person) => !before.people.has(person.id)
     || (opened && person.work === undefined && !worksAt(s, person) && !!livesAt(s, person))));
+}
+
+const listed = (names: readonly string[]): string =>
+  names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1];
+
+/** What settling made, in plain words for a note after the edit: the homes it built and where people now go each day;
+ *  empty when it made nothing. */
+export function settledNote(settled: Settled): string {
+  const lines: string[] = [];
+  if (settled.homes.length) lines.push("Made " + listed(settled.homes.map((home) => home.name)) + " so new people have a home.");
+  const byPlace = new Map<Team, Person[]>();
+  for (const job of settled.jobs) byPlace.set(job.place, [...byPlace.get(job.place) ?? [], job.person]);
+  for (const [place, who] of byPlace) {
+    const school = who.every((person) => person.householdRole === "child");
+    lines.push(listed(who.map((person) => person.name)) + (school ? " now go" + (who.length === 1 ? "es" : "") + " to school at "
+      : " now work" + (who.length === 1 ? "s" : "") + " at ") + place.name + (/[.!?]$/u.test(place.name) ? "" : "."));
+  }
+  return lines.join(" ");
 }

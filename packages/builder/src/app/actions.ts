@@ -48,9 +48,10 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
     const note = change(s);
     repairLeads(s);
     if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
-    writeChanges(s, true, redraw);
+    const settled = writeChanges(s, true, redraw);
     render(!redraw);
-    if (note) toast(note, before && (() => edit((society) => { restoreSociety(society, before); return "Undone."; }, { redraw: true })));
+    const said = [note, settled].filter(Boolean).join(" ");
+    if (said) toast(said, before && (() => edit((society) => { restoreSociety(society, before); return "Undone."; }, { redraw: true })));
   });
 
   async function action(name: string, id = "", options: ActionOptions = {}): Promise<void> {

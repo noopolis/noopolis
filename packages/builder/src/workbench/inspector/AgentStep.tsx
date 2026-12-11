@@ -7,11 +7,11 @@ import { robotFaces } from "@noopolis/ui";
 import { Card, PanelBody, Row } from "@noopolis/ui/react";
 import { BodyLookPicker, ModelPortrait, type AgentDraft, type ViewState } from "../shared/index.ts";
 import { changeAgent, confirmDraft } from "./draft-actions.ts";
-import { DraftFoot, LiveText, useDraftKeys } from "./draft-fields.tsx";
+import { DraftFoot, LiveText, useDraftLeave } from "./draft-fields.tsx";
 
 /** The name, role and look of a new agent, each saved as it changes. */
 export function AgentStep({ s, ui, draft }: { s: Society; ui: ViewState; draft: AgentDraft }): React.JSX.Element | null {
-  useDraftKeys(ui);
+  useDraftLeave(ui);
   const person = s.people.find((p) => p.id === draft.id);
   if (!person) return null;
   const id = "draft-agent-" + (draft.inline ? "inline-" : "");

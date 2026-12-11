@@ -67,12 +67,12 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
   return (
     <>
     <Card>
-      <Row label="Lives at" htmlFor="agent-home" hint="Where it sleeps and starts each day.">
+      <Row label="Lives at" htmlFor="agent-home" hint="Where they sleep and start each day.">
         <PlacePicker id="agent-home" label="Lives at" value={home?.id} groups={[{ label: "Homes", places: homes }]}
           {...(home ? {} : { empty: homes.length ? "Choose a home…" : "No homes in this world yet" })}
           onPick={(id) => { if (id) moveHome(person.id, id); }}/>
       </Row>
-      <Row label={workLabel} htmlFor="agent-work" hint="Where it goes each weekday.">
+      <Row label={workLabel} htmlFor="agent-work" hint="Where they go each weekday.">
         <PlacePicker id="agent-work" label={workLabel} value={work?.id} empty={child ? "No school" : "No job"}
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>

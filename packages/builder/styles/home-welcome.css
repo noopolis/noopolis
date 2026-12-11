@@ -191,6 +191,12 @@
   flex: none; justify-content: space-between; gap: var(--space-3);
   padding: var(--space-3) var(--space-5); border-top: var(--border-width) solid var(--line-subtle); background: var(--surface-chrome);
 }
+.new-simulation-world > .create-other { padding: var(--space-2) 0 var(--space-4); }
+.new-simulation-chosen { display: grid; gap: var(--space-2); min-width: 0; }
+.new-simulation-chosen > p { margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.new-simulation-chosen strong { color: var(--text-strong); font-size: var(--text-md); }
+.new-simulation-chosen > .new-simulation-about { max-width: 60ch; }
+.new-simulation-start { flex-wrap: wrap; }
 .create-other { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
 .create-actions .button { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--control-md); }
 .empty-town-art {

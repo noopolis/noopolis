@@ -170,6 +170,8 @@
 .next-addition p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); }
 .next-addition b { display: block; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .next-addition .button { justify-self: start; }
+/* While a group or agent is still being set up, the next step waits until it is added. */
+body:has(#inspector.is-draft) .next-addition { display: none; }
 .coral-action .icon {
   width: 15px;
   height: 15px;

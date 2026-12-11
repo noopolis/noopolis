@@ -48,6 +48,8 @@
 .insp-remove { width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 6px; color: var(--text-muted); }
 .insp-remove:hover { color: var(--negative); background: var(--error-surface); }
 .insp-remove .icon { width: 13px; height: 13px; }
+.insp-remove-row { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-5); padding-top: var(--space-3); border-top: var(--border-width) solid var(--line-subtle); }
+.insp-remove-row .insp-remove { width: auto; min-height: 28px; padding-inline: var(--space-2); font-size: var(--text-sm); }
 .insp-packet { padding: 10px var(--space-3); gap: var(--space-2); }
 .insp-packet > * + * { border-top: 0; }
 .insp-packet .memory-scope { margin-top: 0; }

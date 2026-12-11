@@ -18,7 +18,7 @@ import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, message
 import { captureMode, settledFrame, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
-import { isLiveFrame, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
@@ -77,7 +77,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   useMindBridge(worker, project, output, prepared?.input);
-  const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion());
+  const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion() && playsOnOpen(project.people.length));
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
