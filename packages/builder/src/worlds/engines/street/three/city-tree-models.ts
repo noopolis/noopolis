@@ -90,7 +90,10 @@ function build(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number)
   const bark = barkPaint(kind);
   if (lod !== "far") {
     const top: Point3 = [0, form.form === "cone" || form.form === "column" ? .9 : fork + (1 - fork) * .25, 0];
-    limb(m, [0, 0, 0], [0, fork, 0], trunkR * 1.15, trunkR * .9, lod === "near" ? 6 : 4, bark);
+    if (kind === "silk-floss") {
+      limb(m, [0, 0, 0], [0, fork * .42, 0], trunkR * 1.3, trunkR * 2.1, 6, bark);
+      limb(m, [0, fork * .42, 0], [0, fork, 0], trunkR * 2.1, trunkR * .9, 6, bark);
+    } else limb(m, [0, 0, 0], [0, fork, 0], trunkR * 1.15, trunkR * .9, lod === "near" ? 6 : 4, bark);
     limb(m, [0, fork, 0], top, trunkR * .9, trunkR * .35, lod === "near" ? 5 : 3, bark);
   }
   if (form.form === "cone") {

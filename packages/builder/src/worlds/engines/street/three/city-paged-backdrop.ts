@@ -16,11 +16,12 @@ import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { overviewLevel } from "./city-overview-tiles.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
 
 // Canvas pixels per unit from which pages replace the overview.
 export const PAGES_FROM = 0.9;
 // Pages held besides the working map's, and how many load at once.
-export const MAX_PAGES = 40;
+export const MAX_PAGES = 20;
 const LOADS = 2;
 // The overview as it stands in for the page levels' tiles, whose ground and blocks over the budget or still loading
 // it draws, last (so the renderer's shadow casters stay the first three).
@@ -142,8 +143,23 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
   const land = new BackdropSink(1 << 12);
   land.polygon([overview.outline], GROUND_Y, groundPalette(city).land.color);
   const [l, r, n, f] = overview.bounds, top = Math.max(...overview.towers.map((tower) => tower.top), 0);
+  let planted = -1, field: ReturnType<typeof joinedTrees> = null;
   return {
     ...inner,
+    trees() {
+      if (planted !== generation) {
+        const workingTrees = inner.trees?.();
+        const sources = workingTrees ? [workingTrees] : [];
+        for (const page of pages.values()) {
+          if (page.state !== "ready") continue;
+          const other = page.backdrop.trees?.();
+          if (other) sources.push(other);
+        }
+        field = joinedTrees(sources);
+        planted = generation;
+      }
+      return field;
+    },
     tiles,
     land: land.result(),
     extent: [l, r, n, f],

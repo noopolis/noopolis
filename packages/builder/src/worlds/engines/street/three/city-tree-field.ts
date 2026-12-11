@@ -3,6 +3,7 @@
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs).
 import type { CityMap } from "../layout/city-map-data.ts";
+import { findCityById } from "../layout/city-registry.ts";
 import { leafState, plantTrees, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, TREE_MID, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
@@ -23,7 +24,8 @@ const TWIG = rgbOf("#5e544c");
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
 export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): LeafStage {
   const form = TREE_FORMS[tree.kind], state = leafState(tree, day);
-  const blossom = state.blossom && form.leaves.blossom ? rgbOf(form.leaves.blossom) : null, share = tree.kind === "blossom" ? .7 : .24;
+  const blossom = state.blossom && form.leaves.blossom ? rgbOf(form.leaves.blossom) : null;
+  const share = ["blossom", "jacaranda", "lapacho"].includes(tree.kind) ? .7 : .24;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
   out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], 0, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / modelFork(tree.kind, tree.variant), modelFork(tree.kind, tree.variant), tree.lean[0], tree.lean[1],
@@ -36,6 +38,7 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
 export function cityTreeField(map: CityMap): TreeSource | null {
   if (!map.treeKinds) return null;
   const planted = plantTrees(map), count = planted.length;
+  const south = (findCityById(map.city)?.definition.map.origin[0] ?? 0) < 0;
   const cells: TreeCell[] = [], byCell = new Map<string, number[]>();
   planted.forEach((tree, i) => {
     const key = Math.floor(tree.x / TREE_CELL) + "," + Math.floor(tree.z / TREE_CELL), list = byCell.get(key);
@@ -57,7 +60,8 @@ export function cityTreeField(map: CityMap): TreeSource | null {
     day = on;
     stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
-    planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, on, instances, i * trafficInstanceFloats)); });
+    const season = south ? (on + 181) % 365 + 1 : on;
+    planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, season, instances, i * trafficInstanceFloats)); });
   };
   return {
     cells, count, stride: trafficInstanceFloats,

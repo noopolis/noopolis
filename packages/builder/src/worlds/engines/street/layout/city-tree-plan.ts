@@ -93,9 +93,9 @@ export function leafState(tree: PlantedTree, day: number): LeafState {
   if (d < leaves.full) {
     const t = clamp01((d - leaves.out) / (leaves.full - leaves.out));
     return { stage: t < .35 ? "sparse" : "full", leaf: tinted(mixRgb(rgbOf(leaves.spring), summer, t * t)),
-      blossom: !!leaves.blossom && t < .7 };
+      blossom: tree.kind !== "silk-floss" && !!leaves.blossom && t < .7 };
   }
-  if (d < leaves.turn) return { stage: "full", leaf: tinted(summer), blossom: false };
+  if (d < leaves.turn) return { stage: "full", leaf: tinted(summer), blossom: tree.kind === "silk-floss" && d >= 224 && d <= 276 };
   const t = clamp01((d - leaves.turn) / (leaves.fall - leaves.turn));
   return { stage: t > .7 ? "sparse" : "full", leaf: tinted(mixRgb(summer, autumn, clamp01(t * 1.6))), blossom: false };
 }

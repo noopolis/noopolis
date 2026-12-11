@@ -6,13 +6,15 @@
 // three/city-tree-models.ts, each tree's own size and lean three/city-tree-plan.ts.
 
 /** The kinds, in file order (a baked map's `treeSpecies.names` lists them by these keys). */
-export const TREE_KINDS = ["elm", "plane", "linden", "maple", "chestnut", "ash", "blossom", "birch", "willow", "poplar", "conifer", "oak", "beech", "robinia", "unknown"] as const;
+export const TREE_KINDS = ["elm", "plane", "linden", "maple", "chestnut", "ash", "blossom", "birch", "willow", "poplar", "conifer", "oak", "beech", "robinia", "unknown",
+  "jacaranda", "lapacho", "silk-floss", "tipa"] as const;
 export type TreeKind = typeof TREE_KINDS[number];
 
 // Genus (the register's first word) to kind. A genus not listed is a broad round crown, like a maple.
 const GENUS: Readonly<Record<string, TreeKind>> = {
   Ulmus: "elm", Zelkova: "elm",
   Platanus: "plane",
+  Jacaranda: "jacaranda", Handroanthus: "lapacho", Tabebuia: "lapacho", Ceiba: "silk-floss", Chorisia: "silk-floss", Tipuana: "tipa",
   Tilia: "linden", Carpinus: "linden", Ostrya: "linden",
   Acer: "maple", Liquidambar: "maple", Celtis: "maple", Parrotia: "maple", Castanea: "maple",
   Quercus: "oak", Fagus: "beech", Robinia: "robinia",
@@ -66,6 +68,18 @@ export interface TreeForm {
 }
 
 export const TREE_FORMS: Readonly<Record<TreeKind, TreeForm>> = {
+  jacaranda: { heightM: 13, trunk: .36, width: .96, form: "vase", bark: ["#655044", "#504137"],
+    leaves: { out: 117, full: 165, turn: 302, fall: 352, spring: "#9383bb", summer: ["#658441", "#547535"],
+      autumn: ["#b4a04a"], blossom: "#9b79dd" } },
+  lapacho: { heightM: 12, trunk: .33, width: .82, form: "airy", bark: ["#49382e", "#624e45"],
+    leaves: { out: 64, full: 111, turn: 288, fall: 332, spring: "#d280a0", summer: ["#4c7339", "#637d39"],
+      autumn: ["#cca643"], blossom: "#eb80ac" } },
+  "silk-floss": { heightM: 15, trunk: .36, width: .8, form: "broad", bark: ["#61704b", "#67764d"],
+    leaves: { out: 110, full: 142, turn: 288, fall: 338, spring: "#7c9347", summer: ["#587b41", "#486e36"],
+      autumn: ["#bba545"], blossom: "#e7779c" } },
+  tipa: { heightM: 18, trunk: .32, width: 1.05, form: "broad", bark: ["#645747", "#433b33"],
+    leaves: { out: 153, full: 184, turn: 318, fall: 365, spring: "#8a9b50", summer: ["#546733", "#60733b"],
+      autumn: ["#b9a443"], blossom: "#efbe46" } },
   // Dutch elms: a tall clean trunk forking into a broad vase, its top rounded; dark green, butter yellow in November.
   elm: { heightM: 15, trunk: .36, width: .78, form: "vase", bark: ["#4a4038", "#3d342d"],
     leaves: { out: 95, full: 125, turn: 290, fall: 325, spring: "#838e4f", summer: ["#4c6430", "#435d2b", "#566d36", "#3e5729"],

@@ -88,7 +88,7 @@ export function backdropPainter(): BackdropPainter {
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
-      if (plant === backdrop && tiles && !tiles.pending) {
+      if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
         trees = backdrop.trees?.() ?? null;
         plant = null;
       }
