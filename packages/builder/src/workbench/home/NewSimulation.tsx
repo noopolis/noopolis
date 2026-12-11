@@ -9,7 +9,6 @@ import {
 import { CoverPicker, Icon, LinkButton, type CoverPickerItem } from "@noopolis/ui/react";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 import { SkinPreview, WorldCover } from "../shared/index.ts";
-import type { CreateProject } from "./StartProject.tsx";
 
 // The world presets that are not a real city's map.
 const madeUp = new Set(["city", "metropolis"]);
@@ -48,6 +47,9 @@ function useChoices(data: LibraryWorkspace): { id: string; label: string; option
     ];
   }, [data]);
 }
+
+/** Makes the project: its name, kind, world and, for a ready-made one, its template. */
+export type CreateProject = (name: string, type: string, world: string, template?: string) => void;
 
 export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCreate: CreateProject }): React.JSX.Element {
   const groups = useChoices(data);

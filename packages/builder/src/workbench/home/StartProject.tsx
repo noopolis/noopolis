@@ -10,12 +10,13 @@ import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
 import { SocietyPreview, WorldCover, type ViewState } from "../shared/index.ts";
-import { NewSimulation } from "./NewSimulation.tsx";
+import { NewSimulation, type CreateProject } from "./NewSimulation.tsx";
+
+export type { CreateProject };
 import { OpenFolder } from "./OpenFolder.tsx";
 
 // Creates a project: its name, kind and world (a world preset, which sets layout and skin, or a skin alone), or a
 // copy of a ready-made preset under that name.
-export type CreateProject = (name: string, type: string, world: string, template?: string) => void;
 
 const hints: Record<ProjectKind, string> = {
   society: "Bring organizations together in a shared world.",
