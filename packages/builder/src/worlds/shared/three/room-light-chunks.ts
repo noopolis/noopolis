@@ -1,6 +1,6 @@
 // The light inside a room that looks out (room-light.ts): the daylight comes in through its glazing and falls off
 // into the room, its own lamps pool warm light under them, and what neither reaches stays dim. A lamp burns softly by
-// day and fully after dusk; the glazing brings the sky's own light, warm at sunset and dark at night. One short loop
+// day and a little more after dusk; the glazing brings the sky's own light, warm at sunset and dark at night. One short loop
 // per indoor pixel over at most ROOM_LIGHTS points, no textures. Needs the sun and daylight uniforms.
 import { ROOM_LIGHTS } from "./room-light.ts";
 
@@ -15,7 +15,7 @@ vec3 outdoorLight(){
 }
 vec3 roomLight(vec3 P,vec3 N){
   vec3 outdoor=outdoorLight();
-  float lampsOn=mix(.45,1.,clamp(nightGlow,0.,1.));
+  float lampsOn=mix(.45,.6,clamp(nightGlow,0.,1.));
   vec3 lamp=vec3(1.,.7,.42)*lampsOn*.8, day=outdoor*vec3(1.02,.98,.92)*1.1;
   vec3 sum=vec3(.07,.06,.055)+outdoor*.05;
   for(int i=0;i<${ROOM_LIGHTS};i++){
@@ -32,8 +32,8 @@ vec3 roomLight(vec3 P,vec3 N){
       sum+=day*(-L.w)*wrap*exp(-r/${WINDOW_REACH.toFixed(3)});
     }
   }
-  // Bright pools roll off softly instead of burning a table top white.
-  return sum*1.15/(1.+.3*max(sum.r,max(sum.g,sum.b)));
+  // Bright pools roll off softly instead of burning a table top white under the night's brighter exposure.
+  return sum*1.45/(1.+.8*max(sum.r,max(sum.g,sum.b)));
 }
 // The view out through the glazing: the city in the light of the hour.
 vec3 outlookLight(){
