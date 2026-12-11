@@ -1,5 +1,7 @@
 // Scrubbing the timeline back and letting go replays the recorded session: the world draws the tick that was live at
 // that time, with every agent where the live run had it, read-only, and Back to live returns to the untouched run.
+// The dock's one play state drives the replay: Play moves it on at once at the chosen speed, letting go while playing
+// plays on from there, and on reaching now the live run takes over at the same tick, with no jump. An edit leaves it.
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -16,7 +18,7 @@ const SHOT_DIR = process.env["NOOPOLIS_SHOT_DIR"];
 type Places = Record<string, string>;
 interface Seen { minute: number; agents: Places }
 declare global {
-  interface Window { __live: Record<number, Seen>; __replayed: Record<number, Places> }
+  interface Window { __live: Record<number, Seen>; __replayed: Record<number, Places>; __shownTicks: number[] }
 }
 
 // Where every agent is in a frame: its place, or the trip it is on and how far along.
@@ -43,6 +45,34 @@ async function watchFrames(page: Page): Promise<void> {
   });
 }
 
+// Every tick the world draws from now on, in order.
+async function watchShownTicks(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane")!;
+    const ticks = window.__shownTicks = [Number(pane.dataset["liveTick"])];
+    const note = (value: string | null | undefined): void => { if (value && Number(value) !== ticks.at(-1)) ticks.push(Number(value)); };
+    new MutationObserver((records) => {
+      for (const record of records) note(record.oldValue);
+      note(pane.dataset["liveTick"]);
+    }).observe(pane, { attributes: true, attributeFilter: ["data-live-tick"], attributeOldValue: true });
+  });
+}
+
+// Drags the playhead from now to `back` minutes before it and lets go.
+async function dropBack(page: Page, back: number): Promise<void> {
+  const [hours, minutes] = (await page.locator(".tl-clock").textContent())!.trim().split(":").map(Number);
+  const now = hours! * 60 + minutes!;
+  const rail = (await page.locator(".tl-hero-rail-wrap").boundingBox())!;
+  const xOf = (minute: number): number => rail.x + rail.width * (minute + 0.1) / 1439;
+  await page.mouse.move(xOf(now), rail.y + rail.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(xOf(now - back), rail.y + rail.height / 2, { steps: 6 });
+  await page.mouse.up();
+}
+
+const bannerTick = async (page: Page): Promise<number> => Number(await page.locator(".live-replay-banner").getAttribute("data-replay-tick"));
+const replayPast = (page: Page, n: number, timeout = 30_000): Promise<unknown> => page.waitForFunction((at) =>
+  Number(document.querySelector(".live-replay-banner")?.getAttribute("data-replay-tick")) > at, n, { timeout });
 const paneTick = async (page: Page): Promise<number> => Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
 const dockTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
 
@@ -110,12 +140,52 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   await painted(page);
   if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "replay-after-drop.png") });
 
-  // Playing the replay moves through the recording; Back to live returns to the run where it was.
-  await page.getByRole("button", { name: "Play replay" }).click();
-  await page.waitForFunction((n) => Number(document.querySelector(".live-replay-banner")?.getAttribute("data-replay-tick")) > n + 2, tick, { timeout: 30_000 });
+  // Play moves the replay on at once at the chosen speed: at 1x a tick lasts 15 s, and the next lands within a read
+  // (under a second here, 4x throttled included), as the live run's first step does, not a whole tick later.
+  const speeds = page.getByRole("radiogroup", { name: "Playback speed" });
+  await speeds.getByText("1×", { exact: true }).click();
+  await banner.getByRole("button", { name: "Play replay" }).click();
+  await replayPast(page, tick, 5_000);
+  assert.equal(await bannerTick(page), tick + 1);
+  await banner.getByRole("button", { name: "Pause replay" }).click();
+  await speeds.getByText("60×", { exact: true }).click();
+  // Back to live returns to the run where it was, still paused.
   await banner.getByRole("button", { name: "Back to live" }).click();
   await banner.waitFor({ state: "detached" });
   await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["liveTick"]) === n, live, { timeout: 20_000 });
   assert.equal(await paneTick(page), live);
+
+  // Played up to now, the replay hands over to the live run, which plays on from the same tick: every tick drawn
+  // follows the one before, with nothing skipped or drawn twice.
+  await dropBack(page, 2);
+  await banner.waitFor({ state: "visible", timeout: 20_000 });
+  const from = await bannerTick(page);
+  await watchShownTicks(page);
+  await banner.getByRole("button", { name: "Play replay" }).click();
+  await banner.waitFor({ state: "detached", timeout: 30_000 });
+  await page.waitForFunction((n) => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= n, live + 8, { timeout: 30_000 });
+  const shownTicks = await page.evaluate(() => window.__shownTicks.filter((at, i, all) => i === 0 || at !== all[i - 1]));
+  const tail = shownTicks.slice(shownTicks.indexOf(from));
+  assert.deepEqual(tail, tail.map((_, i) => from + i), `the world drew ${shownTicks.join(", ")}`);
+  assert.ok(tail.at(-1)! >= live + 8, "the live run plays on past where it waited");
+
+  // Letting go in the past while playing plays on from there, the live run waiting at its tick.
+  await dropBack(page, 5);
+  await banner.waitFor({ state: "visible", timeout: 20_000 });
+  // A live step already on its way when the playhead dropped may still land; after it the live run waits.
+  await replayPast(page, await bannerTick(page) + 1);
+  const waits = await dockTick(page);
+  await replayPast(page, await bannerTick(page) + 2);
+  assert.equal(await dockTick(page), waits, "the live run waits while the replay plays");
+  await painted(page);
+  if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "replay-playing.png") });
+
+  // An edit goes to the live run, at now: opening Edit world leaves the replay for the live tick.
+  await page.getByRole("button", { name: "Edit world" }).click();
+  await banner.waitFor({ state: "detached", timeout: 20_000 });
+  await page.waitForFunction(() => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane"), dock = document.querySelector<HTMLElement>(".live-dock");
+    return !!dock && pane?.dataset["liveTick"] === dock.dataset["liveTick"];
+  }, undefined, { timeout: 20_000 });
   assert.deepEqual(errors, []);
 });

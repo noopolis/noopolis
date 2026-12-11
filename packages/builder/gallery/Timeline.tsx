@@ -115,7 +115,7 @@ function Samples({ run }: { run: SampleRun }): React.JSX.Element {
       <Item label="Expanded timeline (TimelineDrawer with TimelineTracks); drop the playhead in the past to replay" wide>
         <World>
           {replay !== undefined && (
-            <ReplayBanner tick={replayTick} time={timeText(replay)} playing={replayPlaying}
+            <ReplayBanner tick={replayTick} time={timeText(replay)} liveTime={timeText(snapshot.currentMinute)} playing={replayPlaying}
               onTogglePlay={() => setReplayPlaying(!replayPlaying)} onBackToLive={() => setReplay(undefined)} />
           )}
           <TimelineDrawer {...drawer} onSeekToMinute={seekTo} replayMinute={replay} onBackToLive={() => setReplay(undefined)} />
@@ -124,7 +124,7 @@ function Samples({ run }: { run: SampleRun }): React.JSX.Element {
       {recorded && (
         <Item label="Replay of a recorded moment (ReplayBanner)" wide>
           <World>
-            <ReplayBanner tick={recorded.tick} time={timeText(recorded.minute)} playing={false} onTogglePlay={noop} onBackToLive={noop} />
+            <ReplayBanner tick={recorded.tick} time={timeText(recorded.minute)} liveTime={timeText(snapshot.currentMinute)} playing={false} onTogglePlay={noop} onBackToLive={noop} />
             <TimelineDrawer {...drawer} running={false} replayMinute={recorded.minute} onBackToLive={noop} />
           </World>
         </Item>
