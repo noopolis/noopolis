@@ -45,7 +45,8 @@ export interface MeshSink {
 
 // A fixture of the interior kit where a furnishing put it: its feet, the way its front faces, its stretch, and the
 // id its moving parts are drawn under (`<id>/on`, `<id>/off`), so a view can show it in use.
-export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; id?: string }
+// `watch`: a screen, not one of the kit's fixtures, in use while someone sits within that many metres before it.
+export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; id?: string; watch?: number }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
 export interface CitySolids extends MeshSink {

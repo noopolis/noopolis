@@ -13,6 +13,7 @@ import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furnitu
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
 import { kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
+import { wallScreen } from "./home-screen.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
@@ -160,6 +161,9 @@ function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
   if (stove && w - length >= 1.6) kitAt(m, "kachelofen", w / 2 - .5, back + .33, Math.PI / 2);
   else if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
   if (w - length >= 1.2) floorLamp(m, Math.max(-w / 2 + .25, -.2 - length / 2 - .35), back + .35);
+  // A TV on the side wall past the sofa's end, turned to it, where the wall runs far enough out.
+  const tvZ = Math.min(z + 1.15, front - .3), tvX = w / 2 - .1;
+  if (w - length >= 1.2 && tvZ - z >= .8) wallScreen(m, tvX, tvZ, Math.atan2(z + .3 - tvZ, -.2 - tvX));
   return places;
 }
 

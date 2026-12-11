@@ -38,6 +38,8 @@ const palette: Readonly<Record<string, string>> = kit.colors;
 
 /** A fixture's sheet: its size [width, height, depth] in metres, contacts and hinge, in its own frame. */
 export const fixtureSheet = (name: FixtureName): FixtureSheet => sheets[name]!;
+/** Whether a placed fixture's name is one of the kit's (a furnishing may record stand-ins of its own, such as a TV). */
+export const isFixtureName = (name: string): name is FixtureName => Object.hasOwn(sheets, name);
 
 const models: { near?: ReadonlyMap<string, KitMesh>; far?: ReadonlyMap<string, KitMesh> } = {};
 let version = 0;
