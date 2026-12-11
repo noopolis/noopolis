@@ -1,0 +1,72 @@
+// The family's messages in a tour film (city-film-plan.ts), written live by a small model in the browser: each one a
+// short text in the family's group chat, from the story's facts. A reply is kept only when it names nobody and
+// nothing the facts do not (the storyteller's own check, city-story-voice.ts) and none of the names the message must
+// avoid, such as its own sender's, since a small model easily writes about the sender instead of as them; until it comes, and whenever it fails
+// that check, is late, or there is no model, the message is the authored line from the same facts.
+import type { FilmMessage } from "./city-film-plan.ts";
+import { backed, PLAIN, wordsOf, type Narration, type StoryAsk, type StoryTeller } from "./city-story-voice.ts";
+
+/** The browser model the messages are written on: loaded in the background once the film starts, ready or not. */
+export interface FilmWriter {
+  warm(): void;
+  loading(): boolean;
+  ready(): boolean;
+  tell: StoryTeller;
+}
+
+/** The tokens a message may take: two short sentences with room to spare. */
+export const MESSAGE_TOKENS = 48;
+const LONGEST = 140, WORDS = 24;
+
+const SYSTEM = (from: string): string => "You write one text message in a family group chat, as " + from + ".\nRules:\n" +
+  "- One or two short sentences, under 20 words, plain everyday words, first person.\n" +
+  "- Use only names and places from the facts. Add no new people, places, times, food or plans.\n" +
+  "- No emojis, no hashtags, no quotes, no name in front.";
+// One worked message, so even a small model hears the voice.
+const EXAMPLE = ["Facts:\n- The Visser family lives in Centrum, Amsterdam.\n- Ingrid is leaving home now and walking to Plantage Library.\n" +
+  "- Joost is at Plantage Library already.\n\nWrite Ingrid's message: Ingrid tells the family Ingrid is leaving home now for Plantage Library.",
+"Leaving home now, walking over to Plantage Library. See you there, Joost!"];
+
+/** The ask for one message. */
+export function messageAsk(message: FilmMessage): StoryAsk {
+  const prompt = "Facts:\n" + message.facts.map(f => "- " + f).join("\n") + "\n\nWrite " + message.from.first + "'s message: " + message.ask;
+  return { system: SYSTEM(message.from.first), turns: [...EXAMPLE, prompt], maxTokens: MESSAGE_TOKENS };
+}
+
+// Words a chat message opens with besides the guide's own.
+const OPENERS: ReadonlySet<string> = new Set([...PLAIN, ...("leaving heading coming going walking on made almost nearly just yes yeah " +
+  "sure great see say tell love thanks thank hi hey hello home here ready me my mine you you'll you're be can will can't don't won't " +
+  "safe have enjoy wait save sounds glad nice happy bye").split(" ")]);
+
+/** A model reply as the chat shows it: no thinking, markup, quotes or sender prefix, at most two sentences; null when it is
+ *  empty, too long (in letters or words), names a person, place or number the facts do not, or a name the message avoids. */
+export function groundedMessage(reply: string, message: FilmMessage): string | null {
+  const text = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>]+/g, "").replace(/\p{Extended_Pictographic}/gu, "")
+    .replace(/\s+/g, " ").trim().replace(/^[\p{L} ]{1,24}:\s*/u, "").replace(/^["“']+|["”']+$/g, "").trim();
+  const sentences = (text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
+  const line = sentences.join(" ");
+  if (line.length < 8 || line.length > LONGEST || line.split(" ").length > WORDS) return null;
+  const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
+  if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
+  const now = wordsOf([...message.facts, message.from.name, ...message.to.map(t => t.name)].join(" "));
+  return backed(sentences, now, new Set(), OPENERS) ? line : null;
+}
+
+/** Starts the message's call (when there is a writer) and hands back its line: the authored one at once, the model's
+ *  when it comes and passes the check. */
+export function writeMessage(message: FilmMessage, writer: StoryTeller | undefined): Narration {
+  const abort = new AbortController();
+  let reply: string | null = null, read = false, listener: ((text: string) => void) | undefined;
+  writer?.(messageAsk(message), abort.signal).then(raw => {
+    const line = raw && !abort.signal.aborted ? groundedMessage(raw, message) : null;
+    if (!line) return;
+    reply = line;
+    if (read) listener?.(line);
+  }, () => {});
+  return {
+    text() { read = true; return reply ?? message.authored; },
+    get source() { return reply ? "model" : "authored"; },
+    onReply(change) { listener = change; },
+    cancel() { abort.abort(); listener = undefined; },
+  };
+}

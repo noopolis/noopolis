@@ -2,6 +2,7 @@
 // actions it calls, a place the camera can be framed on and the slice of the live layer it reads.
 import type { WorldActions, WorldUi } from "../../../core/index.ts";
 import type { CameraPose, Point } from "../../../shared/layout/index.ts";
+import type { FilmWriter } from "./city-film-messages.ts";
 import type { StoryTeller } from "./city-story-voice.ts";
 
 // The view state fields this engine keeps its camera, floor and scope in.
@@ -49,6 +50,8 @@ export interface StreetActions extends WorldActions {
   dropSkin(id: string, group: string): void;
   /** The tour's storyteller: one short ask on the chat model set up in Settings > Providers. */
   tell?: StoryTeller | undefined;
+  /** The browser model the tour film's family messages are written on. */
+  writer?: FilmWriter | undefined;
 }
 
 // Where the camera can be framed: a station, a vehicle, an agent or a followed body.

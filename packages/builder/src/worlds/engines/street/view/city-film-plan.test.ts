@@ -1,0 +1,62 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { BEAT_CAP, filmPace, filmPlan, GOLDEN_LEAD, LEAD, SHOT_CAP, STORY_CAP, storyFacts } from "./city-film-plan.ts";
+import { groundedMessage } from "./city-film-messages.ts";
+import type { FilmStory } from "./city-film-story.ts";
+
+const cast = (first: string, surname = "Bakker") => ({ id: first.toLowerCase(), name: first + " " + surname, first });
+const BAKKER: FilmStory = {
+  family: "Bakker", home: { id: "home-bakker", name: "Bakker household", district: "De Wallen" },
+  leaver: cast("Fatima"), mode: "Walk", depart: 20 * 60 + 10, minutes: 10,
+  meet: { id: "cafe", name: "Café 't Mandje", use: "cafe" }, waiting: [cast("Marco"), cast("Jesse")], staying: [cast("Yara")],
+};
+const GOLDEN = 18 * 60 + 10;
+
+test("the film tells its story in order: the city, the home, setting out, the family waiting, the walk, the meeting", () => {
+  assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }).map(s => s.id),
+    ["opening", "home-descent", "home", "leave", "waiting", "beat", "walk", "arrive", "together", "finale"]);
+  assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN, transit: false }).map(s => s.id),
+    ["opening", "home-descent", "home", "leave", "waiting", "walk", "arrive", "together", "finale"]);
+});
+
+test("no shot outlasts its cap: a story moment may hold a shot to the story cap, the transit beat is a glance", () => {
+  const shots = filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN });
+  for (const shot of shots) {
+    assert.ok(shot.min > 0 && shot.min <= shot.max, shot.id);
+    assert.ok(shot.max <= (shot.until ? STORY_CAP : SHOT_CAP), shot.id);
+  }
+  assert.ok(shots.find(s => s.id === "beat")!.max <= BEAT_CAP);
+  // The whole film runs between one and three minutes.
+  const least = shots.reduce((sum, s) => sum + s.min, 0), most = shots.reduce((sum, s) => sum + s.max, 0);
+  assert.ok(least >= 60 && most <= 180, least + ".." + most);
+});
+
+test("the opening plays in golden light and the story a few minutes before the leaver sets out", () => {
+  const [opening, , home] = filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN });
+  assert.deepEqual(opening?.at, { minute: GOLDEN - GOLDEN_LEAD, label: "Amsterdam" });
+  assert.deepEqual(home?.at, { minute: BAKKER.depart - LEAD, label: "Later that evening" });
+  assert.equal(home?.enter, "cut");
+  // A story in golden hour itself opens just before it, without a jump back in time.
+  const early = filmPlan({ ...BAKKER, depart: GOLDEN - 5 }, "Amsterdam", { golden: GOLDEN });
+  assert.ok(early[0]!.at!.minute < early[2]!.at!.minute);
+  assert.equal(early[2]!.at!.label, "Amsterdam");
+});
+
+test("the messages go between the family, each from its facts, with an authored line that names no one else", () => {
+  const shots = filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }), said = shots.filter(s => s.message);
+  assert.deepEqual(said.map(s => [s.id, s.message!.from.first]), [["leave", "Fatima"], ["waiting", "Marco"], ["walk", "Yara"], ["together", "Fatima"]]);
+  const facts = storyFacts(BAKKER, "Amsterdam");
+  for (const { message } of said) {
+    assert.deepEqual(message!.facts, facts);
+    // The authored line passes the same check a model's line must (city-film-messages.test.ts).
+    assert.equal(groundedMessage(message!.authored, message!), message!.authored);
+    assert.ok(message!.avoid.includes(message!.from.first));
+  }
+});
+
+test("the pace brings a moment into the seconds left, within a slow and a fast bound", () => {
+  assert.equal(filmPace(10, 10), 60);
+  assert.equal(filmPace(1, 60, 3), 3);
+  assert.equal(filmPace(600, 1, 3, 90), 90);
+  assert.equal(filmPace(-2, 10, 4), 4);
+});
