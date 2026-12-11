@@ -2,7 +2,8 @@
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView } from "../layout/index.ts";
-import type { BodyLookOf, OutfitId } from "@noopolis/model";
+import type { OutfitId } from "@noopolis/model";
+import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -23,7 +24,7 @@ export interface CityMesh extends CitySolids {
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
   outfits?: ReadonlyMap<string, OutfitId>;
   // The body look each agent wears, by id, when the world picks any but the robot (looks only).
-  looks?: BodyLookOf;
+  looks?: LiveLooks;
   // A static model drawn solid before the scene's own (a real map around it).
   backdrop?: Backdrop;
 }

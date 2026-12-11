@@ -3,6 +3,7 @@
 // repeats a whole person. Shapes come from a few dozen shared parts; skin, hair, clothes and shoes are the body's
 // palette (look-palette.ts), so they vary freely at no cost.
 import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
+import type { Presentation } from "../../core/index.ts";
 
 export type Age = "child" | "adult" | "elder";
 export type Build = "slim" | "average" | "broad" | "heavy" | "tall" | "short";
@@ -21,6 +22,8 @@ export type Bag = "none" | "backpack" | "shoulder" | "tote" | "briefcase";
 
 export interface Person {
   age: Age;
+  // A woman or a man: from the profile when it says, else from the id.
+  presents: Presentation;
   build: Build;
   garment: Garment;
   shape: HeadShape;
@@ -70,27 +73,45 @@ export const shirtColors = ["#3f6fb0", "#c9453f", "#e0b13a", "#3e8f62", "#efe9dc
 
 const builds: Weighted<Build> = [["slim", 3], ["average", 5], ["broad", 2], ["heavy", 2], ["tall", 2], ["short", 2]];
 const kidBuilds: Weighted<Build> = [["slim", 3], ["average", 3], ["heavy", 1]];
-const adultHair: Weighted<HairStyle> = [["short", 6], ["sidepart", 3], ["buzz", 3], ["bald", 2], ["spiky", 1], ["curly", 3],
-  ["afro", 2], ["bob", 3], ["long", 5], ["ponytail", 3], ["bun", 3], ["braids", 2], ["locs", 2], ["headscarf", 2], ["fringe", 2]];
-const kidHair: Weighted<HairStyle> = [["short", 4], ["spiky", 2], ["curly", 3], ["afro", 1], ["bob", 2], ["ponytail", 3],
-  ["bun", 2], ["braids", 2], ["long", 2], ["fringe", 2]];
-const elderHair: Weighted<HairStyle> = [["bald", 3], ["fringe", 3], ["short", 4], ["sidepart", 2], ["bun", 3], ["bob", 2],
-  ["curly", 2], ["headscarf", 1]];
-const garments: Weighted<Garment> = [["fitted", 4], ["tee", 4], ["hoodie", 2], ["jacket", 3], ["coat", 3], ["dress", 2], ["skirt", 2]];
-const kidGarments: Weighted<Garment> = [["tee", 5], ["hoodie", 3], ["fitted", 2], ["dress", 2], ["jacket", 1]];
-const elderGarments: Weighted<Garment> = [["fitted", 3], ["jacket", 3], ["coat", 4], ["skirt", 2], ["dress", 1]];
+// Hair, brows, eyes, mouths and clothes by presentation and age, so women and men read apart at a glance.
+const hairOf: Readonly<Record<Presentation, Readonly<Record<Age, Weighted<HairStyle>>>>> = {
+  woman: {
+    adult: [["long", 7], ["bob", 4], ["ponytail", 4], ["bun", 4], ["braids", 2], ["curly", 3], ["afro", 2], ["locs", 1], ["headscarf", 2], ["fringe", 2]],
+    child: [["ponytail", 4], ["bob", 3], ["long", 3], ["braids", 2], ["bun", 2], ["curly", 2], ["afro", 1], ["fringe", 1]],
+    elder: [["bun", 4], ["bob", 4], ["curly", 3], ["short", 1], ["headscarf", 1], ["fringe", 1]],
+  },
+  man: {
+    adult: [["short", 7], ["sidepart", 4], ["buzz", 4], ["bald", 3], ["spiky", 1], ["curly", 3], ["afro", 2], ["locs", 1], ["fringe", 1], ["ponytail", 1]],
+    child: [["short", 5], ["spiky", 2], ["curly", 3], ["afro", 1], ["fringe", 2], ["buzz", 1]],
+    elder: [["bald", 4], ["fringe", 3], ["short", 4], ["sidepart", 3], ["curly", 1]],
+  },
+};
+const garmentsOf: Readonly<Record<Presentation, Readonly<Record<Age, Weighted<Garment>>>>> = {
+  woman: {
+    adult: [["fitted", 4], ["tee", 3], ["hoodie", 1], ["jacket", 2], ["coat", 3], ["dress", 3], ["skirt", 3]],
+    child: [["tee", 4], ["hoodie", 2], ["fitted", 1], ["dress", 3], ["jacket", 1]],
+    elder: [["fitted", 2], ["jacket", 2], ["coat", 4], ["skirt", 3], ["dress", 2]],
+  },
+  man: {
+    adult: [["fitted", 5], ["tee", 4], ["hoodie", 2], ["jacket", 3], ["coat", 3]],
+    child: [["tee", 5], ["hoodie", 3], ["fitted", 2], ["jacket", 1]],
+    elder: [["fitted", 3], ["jacket", 4], ["coat", 4]],
+  },
+};
 const hats: Weighted<Hat> = [["none", 20], ["cap", 2], ["beanie", 2], ["brim", 1], ["flatcap", 1]];
 const bags: Weighted<Bag> = [["none", 9], ["backpack", 3], ["shoulder", 3], ["tote", 2], ["briefcase", 1]];
 
-/** A person's look from their id: children from the children's traits, everyone else an adult or an elder. */
-export function personOf(id: string, child: boolean): Person {
+/** A person's look from their id: children from the children's traits, everyone else an adult or an elder; a woman or
+ * a man as their profile says (live-presentation.ts), else as their id falls. */
+export function personOf(id: string, child: boolean, presentation?: Presentation): Person {
   const elder = !child && unitOf(id, 21) < .18, age: Age = child ? "child" : elder ? "elder" : "adult";
+  const presents: Presentation = presentation ?? (unitOf(id, 51) < .5 ? "woman" : "man"), woman = presents === "woman";
   const build = weighted(child ? kidBuilds : builds, id, 22);
-  const garment = weighted(child ? kidGarments : elder ? elderGarments : garments, id, 23);
-  const hair = weighted(child ? kidHair : elder ? elderHair : adultHair, id, 24);
+  const garment = weighted(garmentsOf[presents][age], id, 23);
+  const hair = weighted(hairOf[presents][age], id, 24);
   const covered = hair === "headscarf" || hair === "afro";
   const hat = covered || child ? "none" : weighted(hats, id, 25);
-  const beard = child || unitOf(id, 26) > .22 || ["long", "ponytail", "bun", "braids", "bob"].includes(hair) ? "none"
+  const beard = child || woman || unitOf(id, 26) > .32 || hair === "ponytail" ? "none"
     : pickOf(["mustache", "goatee", "full", "full"] as const, id, 27);
   const skin = pickOf(skinTones, id, 28);
   const dyed = age === "adult" && unitOf(id, 29) < .05;
@@ -101,12 +122,13 @@ export function personOf(id: string, child: boolean): Person {
   const tights = bareShins && garment !== "tee" && unitOf(id, 36) < .3;
   const height = build === "tall" ? 1.3 : build === "short" ? 1.1 : build === "slim" ? 1.2 : 1.17;
   return {
-    age, build, garment, hair, hat, beard,
-    shape: pickOf(["round", "oval", "square", "long"] as const, id, 37),
-    eyes: child ? pickOf(["round", "wide", "dot"] as const, id, 38) : pickOf(["dot", "round", "almond", "narrow", "wide"] as const, id, 38),
-    brows: pickOf(["thin", "thick", "arched", "straight"] as const, id, 39),
-    nose: pickOf(["button", "straight", "broad", "long", "small"] as const, id, 40),
-    mouth: pickOf(["smile", "flat", "grin", "small", "full"] as const, id, 41),
+    age, presents, build, garment, hair, hat, beard,
+    shape: woman ? pickOf(["round", "oval", "oval"] as const, id, 37) : pickOf(["round", "oval", "square", "long"] as const, id, 37),
+    eyes: child ? pickOf(["round", "wide", "dot"] as const, id, 38)
+      : woman ? pickOf(["almond", "round", "wide", "almond"] as const, id, 38) : pickOf(["dot", "round", "almond", "narrow"] as const, id, 38),
+    brows: woman ? pickOf(["thin", "arched", "arched"] as const, id, 39) : pickOf(["thick", "straight", "thick", "arched"] as const, id, 39),
+    nose: woman ? pickOf(["button", "straight", "small", "small"] as const, id, 40) : pickOf(["straight", "broad", "long", "button"] as const, id, 40),
+    mouth: woman ? pickOf(["full", "smile", "small", "full"] as const, id, 41) : pickOf(["smile", "flat", "grin", "small"] as const, id, 41),
     glasses: unitOf(id, 42) < (elder ? .5 : child ? .08 : .2) ? pickOf(["round", "square", "square", "sun"] as const, id, 43) : "none",
     bag: child ? (unitOf(id, 44) < .45 ? "backpack" : "none") : weighted(bags, id, 44),
     cane: elder && unitOf(id, 45) < .45,
@@ -131,16 +153,19 @@ const shapes: Readonly<Record<Exclude<Build, "tall" | "short">, readonly [legR: 
   slim: [.042, .1, .115, 0, .034], average: [.048, .115, .135, .005, .04], broad: [.052, .12, .16, .01, .047], heavy: [.06, .14, .165, .045, .052],
 };
 
-/** The frame of a build at an age. Tall and short people share the average and slim shapes at their own height. */
-export function frameOf(build: Build, age: Age): Frame {
+/** The frame of a build at an age. Tall and short people share the average and slim shapes at their own height; a
+ * woman's frame is narrower at the shoulders and waist and fuller at the hips. */
+export function frameOf(build: Build, age: Age, presents: Presentation = "man"): Frame {
   const shape = build === "tall" ? "average" : build === "short" ? "slim" : build;
-  const [legR, hip, chest, belly, armR] = shapes[shape];
+  const [legR0, hip0, chest0, belly, armR0] = shapes[shape];
+  const her = presents === "woman" && age !== "child";
+  const legR = her ? legR0 * .96 : legR0, hip = her ? hip0 * 1.06 : hip0, chest = her ? chest0 * .9 : chest0, armR = her ? armR0 * .86 : armR0;
   const kid = age === "child" ? .86 : 1, head = age === "child" ? 1.14 : 1;
   const shoulder = chest * kid * 1.04;
   const armZ = shoulder + armR * kid + .006;
   return {
-    legZ: hip * kid * .52, legR: legR * kid, hip: hip * kid, waist: (hip * .9 + belly * .6) * kid, chest: chest * kid, shoulder,
-    depth: (.085 + belly * .3) * kid, belly: belly * kid, armZ, armR: armR * kid, neck: .8,
+    legZ: hip * kid * .52, legR: legR * kid, hip: hip * kid, waist: (hip * (her ? .78 : .9) + belly * .6) * kid, chest: chest * kid, shoulder,
+    depth: (.085 + belly * .3) * kid * (her ? .94 : 1), belly: belly * kid, armZ, armR: armR * kid, neck: .8,
     headY: .8 + .1 * head + .035, headR: [.09 * head, .1 * head, .082 * head], tune: shoulder + .003,
   };
 }
@@ -148,6 +173,6 @@ export function frameOf(build: Build, age: Age): Frame {
 /** The height in the person frame where a seated body meets its seat: the underside of its thighs. */
 export const seatContact = (f: Frame): number => .42 - f.legR * 1.2;
 
-/** The key of a person's body shape (build and age) for shared parts. */
-export const frameKey = (build: Build, age: Age): string =>
-  (build === "tall" ? "average" : build === "short" ? "slim" : build) + (age === "child" ? "/kid" : "");
+/** The key of a person's body shape (build, age and presentation) for shared parts. */
+export const frameKey = (build: Build, age: Age, presents: Presentation = "man"): string =>
+  (build === "tall" ? "average" : build === "short" ? "slim" : build) + (age === "child" ? "/kid" : presents === "woman" ? "/f" : "");

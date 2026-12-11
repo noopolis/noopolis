@@ -7,7 +7,7 @@ import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layo
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import { wornKey, type WornLook } from "./worn-look.ts";
-import type { FaceExpression } from "../../core/index.ts";
+import type { FaceExpression, Presentation } from "../../core/index.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
@@ -76,7 +76,7 @@ function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Re
 const asIs: Resting = {}, machine: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw };
 const creature: Resting = { reach: true };
 
-function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook): Built {
+function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook, presents?: Presentation): Built {
   const rest = pose === "standing" ? null : pose;
   const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
     const paint = pickOf(robotPaints, id, 1);
@@ -87,7 +87,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette);
   switch (look) {
     case "person": {
-      const p = personModel(id, child, pose, worn);
+      const p = personModel(id, child, pose, worn, presents);
       return { mid: p.mid, get near() { return p.near; }, get close() { return p.close; }, face: p.face, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
@@ -135,13 +135,14 @@ const maxBodies = 60000;
 
 /** The model of a body wearing a look, or undefined for today's robot. A worn look (Clothing) dresses a person in its
  * garments; other looks wear none. */
-export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false, worn?: WornLook): LookModel | undefined {
+export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standing", child = false, worn?: WornLook,
+  presents?: Presentation): LookModel | undefined {
   if (look === "robot") return undefined;
-  const dressed = look === "person" ? wornKey(worn) : "";
-  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "");
+  const dressed = look === "person" ? wornKey(worn) : "", shown = look === "person" && presents ? presents : "";
+  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "");
   let model = bodies.get(key);
   if (!model) {
-    const b = build(look, id, pose, child, dressed ? worn : undefined), [mid = cityMesh(), ...parts] = b.mid;
+    const b = build(look, id, pose, child, dressed ? worn : undefined, shown || undefined), [mid = cityMesh(), ...parts] = b.mid;
     model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; },
       face: (expression) => b.face?.(expression), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) bodies.clear();
@@ -182,8 +183,8 @@ export const lookPose = (posture: string | undefined): LookPose =>
 const riding: ReadonlySet<BodyLookId> = new Set(["person", "android", "tin-bot"]);
 
 /** The seated look of a rider on a saddle, or undefined when the rider stays today's robot. */
-export const riderLook = (look: BodyLookId, id: string): LookModel | undefined =>
-  riding.has(look) ? lookModel(look, id, "seated") : undefined;
+export const riderLook = (look: BodyLookId, id: string, presents?: Presentation): LookModel | undefined =>
+  riding.has(look) ? lookModel(look, id, "seated", false, undefined, presents) : undefined;
 
 /** A bare carrier with a seated rider look on its saddle (x along, y the seat surface), as one plain model. */
 export const riddenMesh = (carrier: CityMesh, rider: LookModel, saddle: readonly [number, number]): CityMesh =>

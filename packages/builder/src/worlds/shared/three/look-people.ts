@@ -13,7 +13,7 @@ import { dressPerson } from "./look-person-dress.ts";
 import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
-import type { FaceExpression } from "../../core/index.ts";
+import type { FaceExpression, Presentation } from "../../core/index.ts";
 
 export type PersonPose = "standing" | "seated" | "sleeping";
 
@@ -37,10 +37,12 @@ const still: BodyGait = [gaitKinds.person, 1];
 const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
 
 /** The model of a person by id, in a pose. Seated, the thighs rest on the robot's seat; asleep, the head on its pillow.
- * A worn look (Clothing) dresses the person in its garments instead of their own. */
-export function personModel(id: string, child: boolean, pose: PersonPose, worn?: WornLook): PersonModel {
-  const own = personOf(id, child), p = worn ? dressPerson(own, worn) : own, f = frameOf(p.build, p.age), body = frameKey(p.build, p.age), head = p.age === "child" ? "kid" : "adult";
-  const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated";
+ * A worn look (Clothing) dresses the person in its garments instead of their own; a presentation from the profile
+ * (live-presentation.ts) settles whether it is drawn as a woman or a man. */
+export function personModel(id: string, child: boolean, pose: PersonPose, worn?: WornLook, presents?: Presentation): PersonModel {
+  const own = personOf(id, child, presents), p = worn ? dressPerson(own, worn) : own;
+  const f = frameOf(p.build, p.age, p.presents), body = frameKey(p.build, p.age, p.presents), head = p.age === "child" ? "kid" : "adult";
+  const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated", soft = p.presents === "woman" && p.age !== "child";
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
@@ -51,7 +53,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
     const list = [
       lookPart(`person/body/${body}/${p.garment}/${pose}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near)),
-      lookPart(`person/head/${head}/${p.shape}/${level}`, still, (m) => drawHead(m, p.age, p.shape, near)),
+      lookPart(`person/head/${head}/${p.shape}/${soft ? "f/" : ""}${level}`, still, (m) => drawHead(m, p.age, p.shape, near, undefined, soft)),
     ];
     if (near) list.push(lookPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, still, (m) => drawFace(m, p.age, p)));
     const { hair, hat, beard, glasses, bag } = p;
@@ -72,11 +74,11 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   // the first time a body comes that close, so a crowd seen from afar builds neither.
   const closeParts = (near: readonly CityMesh[]): CityMesh[] => pose === "sleeping" ? [...near] : [
     shared(`person/close-body/${body}/${p.garment}/${pose}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age), true),
-    shared(`person/close-head/${head}/${p.shape}`, still, (m) => drawHead(m, p.age, p.shape, true, 24), true),
+    shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, (m) => drawHead(m, p.age, p.shape, true, 24, soft), true),
     // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
     ...near.slice(3),
   ];
-  const face = (expression: FaceExpression): CityMesh => shared(`person/close-face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}`,
+  const face = (expression: FaceExpression): CityMesh => shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}`,
     still, (m) => drawCloseFace(m, p.age, p, expression), true);
   let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
   const faces = new Map<FaceExpression, CityMesh>();
