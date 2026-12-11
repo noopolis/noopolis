@@ -150,6 +150,7 @@
   --panels-character-portrait-back-7: #a56d7b;
   --panels-character-portrait-back-8: #719597;
   --panels-hero-art-mask-image: #000;
+  --city-story-fade-mask-image: #000;
   --panels-character-fill-2: var(--surface-hover);
   --panels-character-fill-3: var(--surface-raised);
   --panels-character-fill-4: var(--surface-panel);

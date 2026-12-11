@@ -23,6 +23,10 @@ export interface Moment {
   stop?: string;
   /** The vehicle it is about, by id, when the shot opens on something else (the stop where someone named waits). */
   vehicle?: string;
+  /** Where people are together, by place id, who (the pair the shot names first) and whether they talk. */
+  place?: string;
+  people?: readonly string[];
+  talking?: boolean;
 }
 
 /** What the finder knows of the city besides the frame: names for people, places, lines and stops. */
@@ -190,7 +194,7 @@ function chats(agents: readonly LiveAgent[], world: MomentWorld, spoke: Readonly
       Number(world.person(a.id)?.work === placeId) - Number(world.person(b.id)?.work === placeId)).slice(0, 2);
     const [a, b] = pair.map(p => firstName(world.person(p.id)?.name ?? p.id));
     const name = world.place(placeId)?.name ?? "a cafe";
-    out.push({ kind: "chat", key: "chat/" + placeId + "/" + pair.map(p => p.id).join("+"),
+    out.push({ kind: "chat", key: "chat/" + placeId + "/" + pair.map(p => p.id).join("+"), place: placeId, people: pair.map(p => p.id), talking: talking.length > 0,
       caption: (talking.length ? a + " and " + b + " talk at " : a + " and " + b + " are together at ") + name,
       subject: agentSubject(pair[0]!.id, world.person(pair[0]!.id)?.name ?? pair[0]!.id),
       score: here.length + talking.length * 10 });

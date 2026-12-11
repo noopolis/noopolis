@@ -97,6 +97,7 @@ export {
 export * from "./model-providers.ts";
 export { isTiny, modelWeights, preferChatModel, talkOn, tinyTalk } from "./talk-models.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
+export { tellTour, type TourAsk } from "./tour-storyteller.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
 export { wornAtTick } from "./live-worn.ts";
 export { editLiveHolding, readLiveHolding, readLiveTill, type LiveHolding } from "./live-holding.ts";

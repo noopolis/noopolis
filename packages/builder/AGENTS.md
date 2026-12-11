@@ -204,7 +204,10 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   runtime (Daimon when promoted) and export to the deployable Spawnfile; the live session seats the NPCs on the
   browser-only `mechanical` runtime (`compileBrowserSession`). An LLM body runs only on its own exported model when Settings > Providers has it set up;
   without one it does not think, and its profile and its canvas card say so. Narrator voices speak on the first chat
-  model set up in Providers. Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  model set up in Providers. The real-map city tour tells each chapter on a story card (`city-story-card.ts`) in the words of a storyteller on that
+  same model (`city-story-voice.ts` through `workbench/shared/tour-storyteller.ts`: one capped call per chapter, asked
+  before the camera lands), kept only when it names nothing the chapter's facts do not, else the authored narration of
+  those facts (`city-story-facts.ts`). Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn

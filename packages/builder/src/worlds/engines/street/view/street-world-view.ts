@@ -73,7 +73,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const story = city.mapCity ? mountCityDirector({ pane, space, ui, project, city, follow, flight, trackingPose, vehicles: () => live.vehicles(),
-    camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf }) : undefined, director = story?.director;
+    camera: () => camera, draw, signal, offer: ui.focus === project.id && !ui.shelf, tell: actions.tell }) : undefined, director = story?.director;
   const halt = (): void => { tour?.stop(); director?.stop(); }; // anything else that moves the camera ends a tour
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     halt(); follow.stop(); tip.hide();
