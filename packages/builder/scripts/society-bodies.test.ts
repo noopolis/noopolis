@@ -85,7 +85,8 @@ describe("society bodies", () => {
     const prompt = bodyPrompt({ name: "Pica-4", role: "Editor", brief: "Publish the council story. Read each reporter's line and answer it." }, "Relay-3 @relay");
     expect(prompt).toContain("You are Pica-4, Editor, living in a city. Publish the council story. Read each reporter's line and answer it.");
     expect(prompt).toContain("Act with your verbs: read what is new, say things");
-    expect(prompt).toContain("People in the city: Relay-3 @relay.");
+    expect(prompt).toContain("Address people aloud only when they are here.");
+    expect(prompt).toContain("Contacts around the city: Relay-3 @relay.");
     expect(bodyPrompt({ name: "Ada" }, "")).toMatch(/^You are Ada, living in a city\. Each wake/);
   });
 

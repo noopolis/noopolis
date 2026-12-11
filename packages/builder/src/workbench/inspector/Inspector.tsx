@@ -118,8 +118,8 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const own = group && group.id !== project.rootGroupId;
   // An agent's tabs: who they are, what they see now, their body and things, ties, day, mind, memories and talk.
   const tabs: [InspectorTab, string][] = agent
-    ? [["about", "Profile"], ["live", "Live"], ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
-      ["memories", "Memory"], ["routine", "Routine"], ["talk", "Talk"]]
+    ? [["about", "Profile"], ["live", "Live"], ["talk", "Talk"], ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
+      ["memories", "Memory"], ["routine", "Routine"]]
     : [
       ["about", "Overview"],
       ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),

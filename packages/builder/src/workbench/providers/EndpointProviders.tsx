@@ -15,11 +15,16 @@ const idFor = (name: string, taken: readonly string[]): string => {
   return id;
 };
 
+function CertificateHint({ origin }: { origin: string }): React.JSX.Element {
+  return <span> Your browser may not trust the gateway certificate. Open <a href={origin} target="_blank" rel="noreferrer">{origin}</a> once
+    to check and trust its certificate, or install the gateway’s CA certificate.</span>;
+}
+
 function Failure({ result, baseUrl }: { result: Extract<Discovery, { ok: false }>; baseUrl: string }): React.JSX.Element {
   const preset = PRESETS.find((p) => normalizeBase(p.baseUrl) === normalizeBase(baseUrl));
   return (
     <div className="providers-error" role="alert" data-endpoint-error={result.cors ? "cors" : "http"}>
-      <p>{result.reason}</p>
+      <p>{result.reason}{result.trustOrigin && <CertificateHint origin={result.trustOrigin} />}</p>
       {result.cors && <p className="providers-hint">If it is running: <code>{corsHint(preset, location.origin)}</code></p>}
     </div>
   );
@@ -43,7 +48,7 @@ function TestChat({ baseUrl, apiKey, model }: { baseUrl: string; apiKey: string;
       {result === "busy" ? "Testing…" : "Test"}
     </button>
     {result && result !== "busy" && <p role="status" data-chat-test={result.ok ? "ok" : "error"}
-      className={result.ok ? "providers-ok" : "providers-error"}>{result.message}</p>}
+      className={result.ok ? "providers-ok" : "providers-error"}>{result.message}{result.trustOrigin && <CertificateHint origin={result.trustOrigin} />}</p>}
   </>;
 }
 
@@ -111,6 +116,7 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
   }
   return (
     <>
+      {endpoints.map((entry) => <Endpoint key={entry.id} entry={entry} />)}
       <SettingsSection title="Add an OpenAI-compatible endpoint" description="The page calls the endpoint directly, so the server must allow this page's origin (CORS).">
         <form className="providers-form" onSubmit={(event) => void connect(event)}>
           <label className="providers-field">Server<select className="providers-select" aria-label="Server" value={preset} onChange={(event) => pick(event.target.value)}>
@@ -128,7 +134,6 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
         </form>
         {failure && <Failure result={failure} baseUrl={baseUrl} />}
       </SettingsSection>
-      {endpoints.map((entry) => <Endpoint key={entry.id} entry={entry} />)}
     </>
   );
 }

@@ -81,7 +81,9 @@ test("random and AI bodies know their household's meals: the AI from its brief, 
   s.people[1]!.teamIds = ["home"];
   setAgentMind(s.people[0]!, { body: "llm" });
   setAgentMind(s.people[1]!, { rules: "stochastic" });
+  s.people[0]!.trips = [{ id: "opening", from: "home", to: "cafe", departure: "06:30", minutes: 10, mode: "Walk", channels: [] }];
   const [ai, random] = profileRunAgents(s);
+  assert.match(ai?.brief ?? "", /Your usual day: 06:30 to cafe/);
   assert.match(ai?.brief ?? "", /Your household eats breakfast at \d\d:\d\d and dinner at \d\d:\d\d together at home in the kitchen/u);
   assert.deepEqual(random?.meals?.map((meal) => meal.kind), ["breakfast", "dinner"]);
 });

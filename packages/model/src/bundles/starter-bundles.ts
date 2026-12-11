@@ -28,12 +28,13 @@ const starters: Bundle[] = [
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],
     description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with. While Banking is installed, a card reader at the counter takes each item's price by card into the till.",
     params: {
-      rules: { type: "text", label: "Order rule", default: "Say your order at the counter. Wait until staff call your @name. Do not order out of turn.", long: true },
+      rules: { type: "text", label: "Order rule", default: "Customers order in turn at the counter and wait for staff to call their name.", long: true },
       menu: { type: "menu", label: "Menu", default: [{ item: "flat white", price: 4, use: "drink" }, { item: "espresso", price: 3, use: "drink" }] },
       staff: { type: "people", label: "Staff" },
       machine: { type: "text", label: "Machine", default: "espresso machine" },
     },
-    rules: "{rules}", staff: "{staff}", spots: ["counter"],
+    roles: { staff: "staff, serves customers by taking orders and preparing menu items", visitor: "customer, here to order or be served" },
+    rules: "{rules} Staff offer customers an item from the menu. To serve it, staff go to the counter, use the {machine} to make the item, and call the customer to collect it.", staff: "{staff}", spots: ["counter"],
     signs: [{ text: "Menu: {menu}", at: "counter", big: true }],
     things: {
       machine: { label: "{machine}", at: "counter", actions: { "make {menu.item}": { who: "staff", takes: "1m", gives: { label: "{menu.item}", kind: "goods", use: "{menu.use}" } } } },

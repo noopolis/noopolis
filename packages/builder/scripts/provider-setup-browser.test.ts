@@ -24,7 +24,7 @@ test("provider setup keeps the search and first install in place and tests a mas
       const search = page.getByRole("searchbox", { name: "Search cities and ready-made simulations" });
       const before = await search.boundingBox();
       await search.fill("covid");
-      const tile = page.getByRole("radio", { name: /Buenos Aires/ });
+      const tile = page.getByRole("radio", { name: /Covid 2020 couple/i });
       await tile.locator("img").evaluate((image: HTMLImageElement) => image.decode());
       assert.equal((await search.boundingBox())?.y, before?.y);
 
@@ -77,6 +77,17 @@ test("provider setup keeps the search and first install in place and tests a mas
       await page.getByLabel("Server", { exact: true }).selectOption("ollama");
       assert.equal(await key.inputValue(), "");
       assert.equal(await page.locator("[data-chat-test]").count(), 0);
+
+      const models = Array.from({ length: 100 }, (_, i) => ({ id: "model-" + String(i).padStart(3, "0") }));
+      await context.route("http://localhost:11434/v1/models", (route) => route.fulfill({ json: { data: models } }));
+      await page.getByRole("button", { name: "Connect", exact: true }).click();
+      const list = page.getByRole("region", { name: "Ollama models", exact: true });
+      const last = list.getByRole("checkbox", { name: "model-099" });
+      await last.check();
+      assert.equal(await list.getByRole("checkbox").count(), models.length);
+      assert.ok(await list.evaluate((region) => region.scrollTop > 0 && region.scrollHeight > region.clientHeight));
+      const bounds = await last.boundingBox(), viewport = await list.boundingBox();
+      assert.ok(bounds && viewport && bounds.y >= viewport.y && bounds.y + bounds.height <= viewport.y + viewport.height);
     } finally { await browser.close(); }
   } finally {
     await server.close();

@@ -23,7 +23,6 @@ export function toggleModel(provider: Omit<ProviderEntry, "models">, id: string,
 }
 
 const CHECK_COLUMNS: readonly TableColumn[] = [{ label: "Model" }, { label: "Kind", width: "6.5rem", align: "end" }];
-const SHOWN = 60;
 
 export function ModelChecklist({ provider, models, entry }: { provider: Omit<ProviderEntry, "models">; models: readonly { id: string; kind: ModelKind }[]; entry: ProviderEntry | undefined }): React.JSX.Element {
   const [filter, setFilter] = React.useState("");
@@ -34,9 +33,8 @@ export function ModelChecklist({ provider, models, entry }: { provider: Omit<Pro
     : null;
   return (
     <DataTable label={provider.label + " models"} columns={CHECK_COLUMNS} toolbar={toolbar} className="providers-checklist" attributes={{ "data-model-checklist": provider.id }}
-      empty={models.length ? "No models match." : "No models listed yet."}
-      footer={shown.length > SHOWN ? shown.length - SHOWN + " more; filter to find them." : null}>
-      {shown.slice(0, SHOWN).map((model) => (
+      empty={models.length ? "No models match." : "No models listed yet."}>
+      {shown.map((model) => (
         <tr key={model.kind + model.id}>
           <td>
             <label className="providers-check">

@@ -18,7 +18,7 @@ async function flat(reply: (speaker: string, system: string, prompt: string) => 
   const councils: Council[] = [];
   const asked: string[] = [];
   const talk = roomTalk({
-    agents,
+    agents, cast: () => "",
     view: { time: "10:00", minute: 600, places: [{ id: "flat", name: "The flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
     heard: () => room.slice(-HEARD).map((line) => (agents.find((a) => a.id === line.who)?.name ?? "") + ": “" + line.text + "”"),
     say: (who, text) => { room.push({ who, text }); },
@@ -37,7 +37,7 @@ describe("inner council", () => {
     const systems: string[] = [], prompts: string[] = [], steps: CouncilStep[] = [];
     const result = await deliberate({
       step: (step) => steps.push(step),
-      speaker: { name: "Julián", role: "Sound engineer", parts }, others: "Mara (Teacher)", where: "The flat", time: "10:00",
+      speaker: { name: "Julián", role: "Sound engineer", parts }, others: "Mara (Teacher)", where: "The flat", cast: "Mara (Teacher, sitting at the table)", time: "10:00",
       heard: ["Mara: “Why did Nico call twice?”"],
       ask: async (system, prompt) => {
         systems.push(system); prompts.push(prompt);
@@ -58,6 +58,7 @@ describe("inner council", () => {
       { part: "Persona" }, { part: "Persona", text: "Make a joke about Nico's football team." },
       { part: "Shadow" }, { part: "Shadow", text: "Tell her about the rent before she finds out." }, { part: "Julián", decide: true },
     ]);
+    expect(prompts.every((prompt) => prompt.includes("Mara (Teacher, sitting at the table)"))).toBe(true);
     expect(systems[0]).toContain("Nobody but Julián's other inner voices ever hears you");
     expect(prompts[1]).toContain("The other inner voices said:\nPersona: Make a joke");
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");

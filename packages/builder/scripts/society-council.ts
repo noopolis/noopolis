@@ -25,6 +25,7 @@ export interface DeliberateInput {
   speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "brief" | "soul" | "parts">;
   /** Who else is present, as "Name (role)". */
   others: string;
+  cast?: string;
   where: string;
   time: string;
   /** The conversation so far, as "Name: text", oldest first. */
@@ -88,7 +89,7 @@ const scene = (input: DeliberateInput): string => {
   const own = input.speaker.name + ": ";
   const lines = input.heard.map((line) => (line.startsWith(own) ? "You (" + input.speaker.name + "): " + line.slice(own.length) : line));
   const talked = input.talked?.length ? "\nAlready talked about today: " + input.talked.join(", ") + "." : "";
-  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + "." + talked + "\n"
+  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + "." + (input.cast ? "\n" + input.cast : "") + talked + "\n"
     + (lines.length ? "What was said so far:\n" + lines.join("\n") : "Nobody has spoken yet.");
 };
 
@@ -134,7 +135,7 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
   const open = allowed.length ? allowed : pushes;
   const forced = choice.held && allowed.length ? choice.held : undefined;
-  const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are a person at home with " + to + ", not an assistant."
+  const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are at " + input.where + " with " + to + ", not an assistant."
     + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, out loud to " + to + ", under 25 words."
       : " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words.")
     + owed(input) + " Never repeat something you already said."

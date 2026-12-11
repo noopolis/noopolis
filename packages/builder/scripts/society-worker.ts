@@ -3,12 +3,13 @@ import type { DressRules, LiveEdit, NetworkSpec } from "@noopolis/model";
 import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { addMemory, editMemory, listMemories } from "./society-memory.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
+import type { ScenePerson } from "./society-scene.ts";
 import { startSociety, type WorldObservation } from "./society-mind.ts";
 import { portAsk, type LocalAsk } from "./society-models.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
-  | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
+  | { type: "society"; paused?: boolean; agents: AgentMindSpec[]; residents?: ScenePerson[]; seeds?: Record<string, string>; places: MindPlace[]; networks?: NetworkSpec[]; models: Record<string, RunModel>; narrator: RunModel | null; seed: string; beatMs: number; clothing?: DressRules }
   | { type: "society-stop" }
   | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }

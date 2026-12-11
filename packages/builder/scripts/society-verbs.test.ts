@@ -119,7 +119,7 @@ describe("the eight verbs in a cafe", () => {
     const { world } = await scene();
     const text = wakeText(world.wakeInput("max", { reach: ["Internet"], posts: [], messages: 0 }));
     expect(text).toContain("16:01. You are in Brewed (cafe), at the counter.");
-    expect(text).toContain("Rules: Say your order at the counter.");
+    expect(text).toContain("Rules: Customers order in turn at the counter");
     expect(text).toContain("People: Dev Rao @dev (next to you), Gus @gus (at terrace 1 since 16:00)");
     expect(text).toContain("Things: espresso machine at the counter (staff only): make flat white, chair: sit or stand");
     expect(text).toContain("New: Dev Rao said: “@max one flat white please”");

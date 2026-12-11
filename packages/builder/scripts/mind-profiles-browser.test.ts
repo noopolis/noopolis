@@ -58,7 +58,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await profile(page, thinker.id, thinker.name);
   // Every catalog resident starts as a mechanical NPC with no exported agent; promoting it gives it Daimon.
   await page.locator(".mind-profile[data-mind-body='mechanical']").waitFor();
-  await page.getByRole("tab", { name: "AI model" }).click();
+  await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   assert.equal(await page.locator("#inspector [data-runtime]").getAttribute("data-runtime"), "daimon");
   // A model body thinks only on a model picked for it here; until then its profile says so plainly.
@@ -70,8 +70,8 @@ test("profiles set each agent's body and voice, and show its messages and memori
   // The choices are saved in the project: after a reload the world runs with the LLM agent and the seeded body as its own walkers.
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
-  // The minds wake on their own as the session plays: hold it while the profile opens, so the walk is seen whole.
-  await page.getByRole("button", { name: "Pause live simulation" }).click();
+  // The saved session opens paused. Open the profile before resuming the walk.
+  await page.getByRole("button", { name: "Play live simulation" }).waitFor();
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   await openTab(page, "live");
@@ -103,7 +103,9 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
-  await openTab(page, "talk");
+  const talk = page.getByRole("tab", { name: "Talk", exact: true });
+  assert.equal(await talk.evaluate((el) => el.previousElementSibling?.textContent), "Live");
+  await talk.click();
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
   const noted = "Asked " + plain.name + " to meet at East Market.";
@@ -166,7 +168,7 @@ test("the mind profile fits a phone", { skip: !driver, timeout: 180000 }, async 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await open(page, project);
   await profile(page, thinker.id, thinker.name);
-  await page.getByRole("tab", { name: "AI model" }).click();
+  await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.getByRole("switch", { name: "Narrator" }).click();
   await page.locator(".mind-profile[data-mind-voice='narrator'][data-mind-body='llm'] .ui-switch[data-checked]").waitFor();
   const box = await page.locator(".mind-profile").boundingBox();

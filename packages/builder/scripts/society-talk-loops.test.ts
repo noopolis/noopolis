@@ -16,7 +16,7 @@ async function couple(reply: (name: string, prompt: string, system: string) => s
   const room: { who: string; text: string }[] = [];
   const councils: Council[] = [], traces: LineTrace[] = [], finals: string[] = [];
   const talk = roomTalk({
-    agents,
+    agents, cast: () => "",
     view: { time: "10:00", minute: 600, places: [{ id: "flat", name: "The flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
     heard: () => room.slice(-HEARD).map((line) => (agents.find((a) => a.id === line.who)?.name ?? "") + ": “" + line.text + "”"),
     say: (who, text) => { room.push({ who, text }); },
