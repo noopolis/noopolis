@@ -1,0 +1,119 @@
+import json
+from pathlib import Path
+import subprocess
+import sys
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.dont_write_bytecode = True
+
+from body_glb import write_glb
+from fleet_mesh import Model, wheel_model
+from fleet_street import bike, boat, car
+from fleet_transit import coach, door, pantograph
+
+
+def dimensions():
+    script = """
+import { TRANSIT_SETS } from './src/worlds/engines/street/three/transit-sets.ts';
+import { TRAIN_SETS } from './src/worlds/engines/street/three/train-sets.ts';
+import { VEHICLE_SIZES, MODEL_PER_METRE } from './src/worlds/shared/layout/vehicle-sizes.ts';
+import { personalSaddles } from './src/worlds/shared/three/personal-vehicle-models.ts';
+console.log(JSON.stringify([{...TRAIN_SETS,...TRANSIT_SETS}, VEHICLE_SIZES, MODEL_PER_METRE,personalSaddles]));
+"""
+    return json.loads(subprocess.check_output(["node","--conditions=noopolis-source","--input-type=module","-e",script],
+                                              cwd=HERE.parent))
+
+
+def bus_spec(name, size, colour, trim, skirt, display):
+    high, double = name=="colectivo", name=="double-decker-bus"
+    mini = name=="at-minibus"
+    half = size["length"]/2
+    floor = .98 if high else .34
+    roof = size["height"]
+    return dict(model=name,bus=True,display=display,cab=half*2,width=size["width"],height=roof,
+                underside=.29,floor=floor,pitch=1.44,pillar=.112,doorHeight=1.91 if high else 1.94,
+                doorWidth=1.08 if mini else 1.23,nose=.43,axles=[half-(1.4 if mini else 2.53),-half+(1.6 if mini else 3.28)]+([-half+1.79] if double else []),
+                rows=[[.91,1.98],[2.68,3.71]] if double else [[1.55 if high else .99,roof-.46]],
+                doorways=[half-1.11] if mini else [-1.1,4.87] if high else [-half+1.2,.1,half-1.19],
+                livery=dict(body=colour,door="#323638",roof="#dadde0",band=trim,brow=trim,foot=skirt,
+                            stripe=dict(color=trim,y=1.16 if high else .69,h=.16 if high else .083)))
+
+
+def build():
+    trains,sizes,unit,saddles = dimensions()
+    args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+    output = HERE.parent/"src/worlds/shared/three/vehicles"
+    only = None
+    for option in args:
+        if option.startswith("--out="):
+            output = Path(option[6:])
+        elif option.startswith("--only="):
+            only = option[7:].split(",")
+    output.mkdir(parents=True,exist_ok=True)
+    for name, config in {
+        "bus": ("ink","#202c3c","#18539d",8),
+        "colectivo": ("ink","#f6edce","#303942",9),
+        "double-decker-bus": ("#f0bc1b","#202226","#838990",10),
+        "at-bus": ("#e6e9e9","#264778","#365384",8),
+        "at-minibus": ("#f4ebdf","#b33526","#864236",8),
+        "ratp-bus": ("#f0f3f1","#00a28e","#00a28e",8)
+    }.items():
+        size = sizes.get(name,sizes["bus"]) if name!="at-minibus" else dict(length=7.6,width=2.15,height=2.87)
+        trains[name] = bus_spec(name,size,*config)
+    trains["sirio-tram"] = dict(trains["gvb-15g"],model="sirio-tram",cab=7.6,middle=5.56,
+        livery=dict(trains["gvb-15g"]["livery"],foot="#b44430",body="#e7e5dd"))
+    trains["ratp-metro"] = dict(trains["bvg-ik"],model="ratp-metro",cab=15.1,middle=15.1,
+        livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
+    trains["jr-e231-sobu"] = dict(trains["jr-e233"],model="jr-e231-sobu",
+        livery=dict(trains["jr-e233"]["livery"],stripe=dict(color="#f4cc22",y=1.18,h=.32),nose="#f4cc22"))
+    for name,spec in trains.items():
+        spec.setdefault("display",11 if name=="sbahn-br481" else 10 if name.startswith("bvg") else 8)
+    sizes["tall-taxi"] = dict(sizes["taxi"],height=1.6)
+    sizes["cab-over"] = dict(sizes["van"],length=5.4)
+    saddles["bicycle"] = [-.13,.658]
+    def save(name, near, pieces, extras):
+        if near:
+            wheels = {}
+            for part in pieces.values():
+                for axle in part.wheels:
+                    wheels[tuple(axle[3:])] = None
+            for index, key in enumerate(wheels):
+                pieces["wheel"+str(index)] = wheel_model(*key)
+                wheels[key] = index
+            for part in pieces.values():
+                for axle in part.wheels:
+                    axle.append(wheels[tuple(axle[3:])])
+        extras["seats"] = {key:part.seats for key,part in pieces.items() if part.seats}
+        extras["wheels"] = {key:part.wheels for key,part in pieces.items() if part.wheels and near}
+        meshes = [piece.export(key) for key,piece in pieces.items()]
+        count = sum(len(part[3]) for _,parts in meshes for part in parts)
+        path = output/(name+("-near" if near else "-far")+".glb")
+        total = write_glb(path,meshes,extras,reach=20,generator="noopolis blender/build_vehicles.py")
+        print(path.name,count,"triangles",total,"bytes")
+    for near in (False,True):
+        for name,spec in trains.items():
+            if only and name not in only:
+                continue
+            parts = {"cab":coach(spec,True,near),"door":door(spec,near)}
+            if not spec.get("bus"):
+                parts["middle"] = coach(spec,False,near)
+                if spec["pantographs"]:
+                    parts["up"] = pantograph(spec,True,near)
+                    parts["down"] = pantograph(spec,False,near)
+            save(name,near,parts,dict(floor=spec["floor"],width=spec["width"],doorWidth=spec["doorWidth"],
+                 doors=spec.get("doorways",[])))
+        for name in ["sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over",*saddles,
+                     "sloep","sloep-wood","tour-boat","tour-boat-green","ferry","sailboat"]:
+            if only and name not in only:
+                continue
+            if name in saddles:
+                piece = bike(name,[component/unit for component in saddles[name]],near)
+            elif name in sizes:
+                piece = car(name,sizes[name],near)
+            else:
+                piece = boat(name,near)
+            save(name,near,{"body":piece},{})
+
+
+build()
