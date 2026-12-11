@@ -1,7 +1,7 @@
 // Pure layout builder for an underground rapid-transit station's mezzanine / ticket hall,
 // under-slab support columns, escalators, street entrance stairs, ticket machines / validators (or turnstile gates), and info booth.
 import { CITY_UNIT } from "@noopolis/model";
-import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import { illuminated, placeFixture, type CitySolids } from "../../../shared/layout/index.ts";
 import type { FloorFixtures } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
@@ -206,11 +206,14 @@ export function drawUndergroundMezzanine(
 
   // Station information kiosk booth with illuminated header band.
   const boothX = cx - slabU * 0.20, boothZ = slabZ - slabV * 0.08;
-  m.box(boothX, mezY + 0.03, boothZ, 3.0, 0.92, 1.55, INFO_BOOTH);
-  m.box(boothX, mezY + 0.95, boothZ, 3.1, 0.08, 1.65, GRANITE);
-  m.box(boothX, mezY + 1.03, boothZ, 2.7, 0.52, 1.35, GLASS_RAIL);
-  m.box(boothX, mezY + 1.55, boothZ, 3.15, 0.24, 1.70, accent);
-  m.box(boothX, mezY + 1.60, boothZ + 0.87, 2.1, 0.12, 0.04, illuminated(SIGN_TEXT, true));
+  if (!placeFixture(m, "kiosk", [boothX, mezY + .03, boothZ], Math.PI / 2,
+    { colors: { accent, iron: INFO_BOOTH, stone: GRANITE, glass: GLASS_RAIL, lampshade: SIGN_TEXT } })) {
+    m.box(boothX, mezY + 0.03, boothZ, 3.0, 0.92, 1.55, INFO_BOOTH);
+    m.box(boothX, mezY + 0.95, boothZ, 3.1, 0.08, 1.65, GRANITE);
+    m.box(boothX, mezY + 1.03, boothZ, 2.7, 0.52, 1.35, GLASS_RAIL);
+    m.box(boothX, mezY + 1.55, boothZ, 3.15, 0.24, 1.70, accent);
+    m.box(boothX, mezY + 1.60, boothZ + 0.87, 2.1, 0.12, 0.04, illuminated(SIGN_TEXT, true));
+  }
 
   // Ticket machines & validators (proof-of-payment) OR turnstile gate row (gated networks).
   const rowX = cx + slabU * 0.16, rowZ = slabZ - slabV * 0.04;

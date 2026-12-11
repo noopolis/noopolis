@@ -2,6 +2,7 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
+import type { TileProp } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
@@ -132,6 +133,14 @@ export class GroundSink {
 }
 
 export class BackdropSink extends Floats {
+  readonly props: TileProp[] = [];
+  readonly city: string;
+
+  constructor(capacity?: number, city = "") {
+    super(capacity);
+    this.city = city;
+  }
+
   vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number): void {
     const [d, i] = this.room(6);
     d[i] = x;

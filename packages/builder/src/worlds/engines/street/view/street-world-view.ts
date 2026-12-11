@@ -26,12 +26,11 @@ import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
-import { renderRatio } from "../../../shared/three/index.ts";
+import { preloadStreetKit, renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
 import { streetFocusLock } from "./street-focus-lock.ts";
-
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
@@ -40,6 +39,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
+  if ([skin, art].some(name => name && ["amsterdam", "berlin", "buenos-aires-almagro", "buenos-aires"].includes(name))) yield preloadStreetKit();
   const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;

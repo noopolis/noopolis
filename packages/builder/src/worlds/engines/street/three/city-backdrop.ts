@@ -179,7 +179,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
 }
 
 function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
-  const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12);
+  const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);

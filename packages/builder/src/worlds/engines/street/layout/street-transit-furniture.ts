@@ -1,4 +1,4 @@
-import { citySolids, illuminated, citySurfaceIndex } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, citySurfaceIndex, hasStreetKit, placeFixture } from "../../../shared/layout/index.ts";
 import type { NetworkSurface } from "@noopolis/model";
 import { furnitureStyle, type StreetDressing } from "./street-dressing.ts";
 import { milestone, portico } from "./street-stone-furniture.ts";
@@ -28,7 +28,8 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 // stays clear for the queue; the posts stand beside that path.
 function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false, entrance = false): CitySolids {
   const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
-  const key = mode + (entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style;
+  const authored = !!dressing && hasStreetKit("near") && (mode === "bus" || mode === "tram");
+  const key = mode + (entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style + (authored ? "/kit" : "");
   let cache = models;
   if (dressing) {
     let lettered = boards.get(dressing);
@@ -119,12 +120,15 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
       m.box(0,-.19,0,pw,.19,pd,"#a69e87");
       m.box(0,-.006,0,pw+.04,.034,pd+.04,"#d5ccb4");
       m.ground(0,pd*.41,pw-.14,.08,.032,"#efbe6c");
-      for (const leg of [-.52,.52]) {
-        m.box(leg,.028,-.22,.045,.25,.20,steel);
-        m.box(leg,.31,-.33,.035,.24,.035,steel);
+      if (!authored || !placeFixture(m, berlin ? "berlin-bench" : amsterdam ? "amsterdam-bench" : "almagro-bench",
+        [0, .028, -.22], Math.PI / 2, { scale: [1.38 / 1.8, .287 / .47, .25 / .48] })) {
+        for (const leg of [-.52,.52]) {
+          m.box(leg,.028,-.22,.045,.25,.20,steel);
+          m.box(leg,.31,-.33,.035,.24,.035,steel);
+        }
+        m.box(0,.278,-.22,1.38,.042,.25,"#c8a37b");
+        m.box(0,.435,-.33,1.38,.11,.035,"#d2b086");
       }
-      m.box(0,.278,-.22,1.38,.042,.25,"#c8a37b");
-      m.box(0,.435,-.33,1.38,.11,.035,"#d2b086");
     }
     const px = withPlatform ? -1.25 : 0, pz = withPlatform ? -.24 : 0;
     if (berlin) {
@@ -150,6 +154,14 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
     m.box(0,-.20,0,slabW,.19,slabD,"#a69e87");
     m.box(0,-.012,0,slabW+.04,.041,slabD+.04,"#d5ccb4");
     m.ground(0,slabD*.42,slabW-.13,.08,.034,"#efbe6c");
+    if (authored && placeFixture(m, "shelter", [0, .028, 0], Math.PI / 2, {
+      scale: [(w + .22) / 2, 1, 1], colors: { accent, iron: steel },
+    })) {
+      for (const sign of [-1, 1]) dressing.boardName(m, name, { y: 1.945, z: -.12 + sign * .036, width: w * .70,
+        height: .15, depth: 0, reverse: sign < 0, face: illuminated("#f5dfad") });
+      cache.set(key, m);
+      return m;
+    }
     for (const x of [-1,1].map(s => s*w*.42)) {
       m.box(x,.028,-.34,.055,1.60,.055,steel);
       m.box(x,.028,-.34,.11,.045,.11,"#a2a99e");
