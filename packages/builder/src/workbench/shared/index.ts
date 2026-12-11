@@ -80,6 +80,7 @@ export {
   pauseProfileRun,
   needsModel,
   ownRunModel,
+  liveMoment,
   runsInWorld,
   type AgentMind,
   type MindEvent,

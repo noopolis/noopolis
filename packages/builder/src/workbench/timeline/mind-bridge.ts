@@ -36,9 +36,10 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     const sky = output.frame.weather;
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
     // The rulebook now: every rule in force, who must be home and which places are shut, from the session's clock.
-    const civic = project.civics && civicView(project, civicMoment(input.settings.startMinute + output.frame.tick * (input.minutesPerTick ?? 1 / 60)),
-      (rule) => ruleSentence(rule, civicRoles(project)));
-    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, ...(weather && { weather }), ...(civic && { civic }) } }));
+    const moment = civicMoment(input.settings.startMinute + output.frame.tick * (input.minutesPerTick ?? 1 / 60));
+    const civic = project.civics && civicView(project, moment, (rule) => ruleSentence(rule, civicRoles(project)));
+    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, moment,
+      ...(weather && { weather }), ...(civic && { civic }) } }));
   }, [output, input, projectId, transit]);
 }
 
