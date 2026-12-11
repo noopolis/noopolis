@@ -1,7 +1,7 @@
 /* App settings dialog: one fixed height for every tab, so switching tabs never resizes it. The body is a column;
    on Providers > In this browser the model table takes the height left and is the only thing that scrolls. */
-#dialog:has(.app-settings-form) { width: min(46rem, calc(100% - 1.25rem)); height: min(88dvh, 760px); }
-dialog .app-settings-form { height: 100%; }
+#dialog:has(.app-settings-form) { width: min(46rem, calc(100% - 1.25rem)); height: min(calc(100dvh - 2rem), 51rem); max-height: calc(100dvh - 2rem); }
+dialog .app-settings-form { height: 100%; max-height: 100%; }
 .app-settings-form .app-settings-body { display: flex; flex-direction: column; padding: var(--space-4) var(--space-5); }
 .app-settings-form .form-foot { padding: var(--space-2) var(--space-5); }
 .app-settings-note { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); color: var(--text-muted); }
