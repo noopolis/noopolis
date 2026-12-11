@@ -8,11 +8,15 @@ import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeon
 import { personModel, type PersonPose } from "./look-people.ts";
 import { wornKey, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
+import type { Coat } from "./body-glb-pets.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { counterBot } from "./look-counter-bot.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
-import { catCoat, catCoats, catLegs, dogBreeds, dogCoat, dogLegs, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
+import { catCoat, catCoats, catLegs, catMarking, catScale, dogBreeds, dogCoat, dogLegs, dogMarking, dogScale, drawCat, drawDog, horseLegs, horseScale,
+  type PetPose } from "./look-pets.ts";
+import { authoredAnimal } from "./look-authored.ts";
+import { bodyModelsVersion } from "./body-models.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
 export type { BodyLookOf };
@@ -94,6 +98,12 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
   const animal = (key: string, gait: BodyGait, draw: (m: MeshSink, rest: boolean, near: boolean) => void, paint: string, scale: number,
     palette = none, legs = .3): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
     : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette, [1, 0, 0, legs]);
+  // An animal drawn from its authored model once that has loaded (look-authored.ts), else from its stand-in.
+  const shaped = (key: string, file: string, gait: BodyGait, own: (m: MeshSink, pose: PetPose, near: boolean) => void, coat: Coat, paint: string,
+    scale: number, palette: Palette, legs: number): Built => {
+    const art = authoredAnimal(file, coat), pose = (r: boolean): PetPose => r ? petPose(rest) : "standing";
+    return animal(key + (art?.tag ?? ""), gait, (m, r, near) => art ? art.draw(m, pose(r), near) : own(m, pose(r), near), paint, scale, palette, legs);
+  };
   switch (look) {
     case "person": {
       const p = personModel(id, child, pose, worn, profile);
@@ -111,16 +121,21 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     case "hexapod": return robot(hexapod, [g.hexapod, 0]);
     case "patrol-bot": return robot(patrolBot, [g.glide, 0], 1, machine);
     case "dog": {
-      const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id), key = "dog/" + breed;
-      return animal(key, [g.trot, 1], (m, r, near) => drawDog(m, breed, r ? petPose(rest) : "standing", near), coat, dogScale[breed], palette,
-        dogLegs(breed));
+      const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id);
+      return shaped("dog/" + breed, breed, [g.trot, 1], (m, pose, near) => drawDog(m, breed, pose, near), dogMarking(breed), coat, dogScale(breed),
+        palette, dogLegs(breed));
     }
     case "cat": {
       const kind = pickOf(catCoats, id, 4), { coat, palette } = catCoat(kind, id);
-      return animal("cat/" + kind, [g.trot, .25], (m, r, near) => drawCat(m, kind, r ? petPose(rest) : "standing", near), coat,
-        kind === "longhair" ? .4 : .36, palette, catLegs);
+      return shaped("cat/" + kind, "cat", [g.trot, .25], (m, pose, near) => drawCat(m, kind, pose, near), catMarking(kind), coat,
+        catScale(kind), palette, catLegs);
     }
-    case "horse": return animal("horse", [g.trot, .2], horse, pickOf(horseCoats, id, 1), 1.8);
+    case "horse": {
+      // A horse in one of its coats, a third of them with white socks and a blaze.
+      const coat = pickOf(horseCoats, id, 1), socks = idHash(id, 9) % 3 === 0;
+      return shaped("horse", "horse", [g.trot, .2], (m, pose, near) => horse(m, pose !== "standing", near), { marking: "socks", mane: "#2a2320" },
+        coat, horseScale, paletteOf([socks ? "#efe9dc" : coat]), horseLegs);
+    }
     case "pigeon": return animal("pigeon", [g.hop, 0], pigeon, pickOf(pigeonGreys, id, 1), .55);
     case "gull": return animal("gull", [g.hop, 0], gull, "#b9b4ab", .8);
     case "duck": {
@@ -144,6 +159,7 @@ function ink(hex: string): readonly [number, number, number] {
 // Crowds ask for the same bodies every frame: one model per body, dropped wholesale past a bound.
 const bodies = new Map<string, LookModel>();
 const maxBodies = 60000;
+let seen = 0;
 
 /** The model of a body wearing a look, or undefined for today's robot. A worn look (Clothing) dresses a person in its
  * garments; other looks wear none. `task` is what a working body's arms do (a counter barista's, barista-gait.ts). */
@@ -152,6 +168,8 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   if (look === "robot") return undefined;
   const dressed = look === "person" ? wornKey(worn) : "", shown = look === "person" && profile ? profile.key : "";
   const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "") + (task ? "|t" + task : "");
+  // An authored model that has come in since replaces the stand-ins the cached looks were built with.
+  if (seen !== bodyModelsVersion()) { seen = bodyModelsVersion(); bodies.clear(); }
   let model = bodies.get(key);
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;

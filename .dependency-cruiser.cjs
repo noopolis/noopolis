@@ -28,6 +28,7 @@ const ENTRY_POINTS = [
   "^packages/builder/scripts/mind-session-worker\\.ts$", // one worker per society, started when a mind run opens
   `${SRC}simulation/(live/engine|export/check)-payload-browser\\.ts$`, // #engine-payload and #check-payload under the browser condition
   `${SRC}worlds/engines/street/layout/city-maps-browser\\.ts$`, // #city-maps under the browser condition
+  `${SRC}worlds/shared/three/body-files-browser\\.ts$`, // #body-models under the browser condition
   `${SRC}.+/[a-z-]+-test-support\\.ts$`, // helpers and fixtures the tests of one folder share
   "^packages/noopolis/exports/", // copied into exported projects as text
   "^packages/model/src/(folder/)?index\\.ts$", // the package entries; other workspaces load the built dist/

@@ -17,7 +17,8 @@ const stage = "/src/worlds/shared/three/body-stage-test-support.ts";
 type Posture = "standing" | "seated" | "sleeping";
 type Plan = { span: readonly [number, number, number] } | { walk: number }
   | { peak: { channel: string; above: number; count: number; every: number; before: number } } | { blink: { count: number; every: number; before: number } };
-interface Shot { look: string; id: string; posture: Posture; level: "mid" | "near" | "close"; plan: Plan; size: number; yaw?: number; distance?: number; aim?: number }
+interface Shot { look: string; id: string; posture: Posture; level: "mid" | "near" | "close"; plan: Plan; size: number; yaw?: number; distance?: number;
+  aim?: number; child?: boolean }
 interface Strip { name: string; look: string; id: string; posture?: Posture; level?: Shot["level"]; plan: Plan; yaw?: number }
 
 const peak = (channel: string, above: number, count: number, every: number, before: number): Plan => ({ peak: { channel, above, count, every, before } });
@@ -62,11 +63,18 @@ async function main(): Promise<void> {
   try {
     const page = await browser.newPage();
     await page.goto(origin + "about/");
-    for (const [look, id] of [["person", "stage-ana"], ["dog", "stage-rex"], ["cat", "stage-mia"], ["android", "stage-unit"]] as const)
+    // A close and a far portrait of each kind: people (adult, elder, child), every dog breed, cat coats, the horse, robots.
+    const kinds: readonly (readonly [string, string])[] = [["person", "adult"], ["person", "elder"], ["person", "child"], ...["retriever", "shepherd",
+      "husky", "poodle", "dachshund", "corgi", "beagle", "frenchie", "terrier", "dalmatian", "spaniel"].map((b) => ["dog", b] as const),
+      ...["tabby", "solid", "tuxedo", "siamese", "calico", "longhair"].map((c) => ["cat", c] as const), ["horse", ""], ["android", ""], ["tin-bot", ""]];
+    for (const [look, variant] of kinds.filter(([look, variant]) => !only || (look + "-" + variant).startsWith(only))) {
+      const id = variant ? String(await page.evaluate(`import("${stage}").then((m) => m.stageId(${JSON.stringify(look)}, ${JSON.stringify(variant)}))`))
+        : "stage-unit", name = variant ? `${look}-${variant}` : look, child = variant === "child";
       for (const level of ["close", "mid"] as const) {
-        const [picture = ""] = await render(page, { look, id, posture: "standing", level, plan: { span: [0, 1, 0] }, size: level === "close" ? 640 : 160 });
-        await save(out, `${look}-${level}`, [picture]);
+        const [picture = ""] = await render(page, { look, id, posture: "standing", level, plan: { span: [0, 1, 0] }, size: level === "close" ? 640 : 160, child });
+        await save(out, `${name}-${level}`, [picture]);
       }
+    }
     for (const strip of strips.filter((s) => !only || s.name.startsWith(only))) {
       const files = await save(frames, strip.name, await render(page, { look: strip.look, id: strip.id, posture: strip.posture ?? "standing",
         level: strip.level ?? "near", plan: strip.plan, size: 320, ...(strip.yaw !== undefined && { yaw: strip.yaw }),

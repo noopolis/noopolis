@@ -88,6 +88,10 @@
       "browser": "./src/worlds/engines/street/layout/city-maps-browser.ts",
       "default": "./src/worlds/engines/street/layout/city-maps-node.ts"
     },
+    "#body-models": {
+      "browser": "./src/worlds/shared/three/body-files-browser.ts",
+      "default": "./src/worlds/shared/three/body-files-node.ts"
+    },
     "#engine-payload": {
       "browser": "./src/simulation/live/engine-payload-browser.ts",
       "default": "./src/simulation/live/engine-payload.ts"

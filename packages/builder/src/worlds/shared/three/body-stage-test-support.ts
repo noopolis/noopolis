@@ -7,7 +7,11 @@ import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight,
 import type { BodyLookId } from "@noopolis/model";
 import { lookModel, type LookModel } from "./body-look-models.ts";
 import type { CityMesh, MeshFace } from "./city-mesh.ts";
-import { blinking, bodyIdle, gaitPoint, idleChannels, idlePoint, packIdle, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
+import { preloadBodyModels } from "./body-models.ts";
+import { catCoats, dogBreeds } from "./look-pets.ts";
+import { pickOf } from "./look-kit.ts";
+import { personOf } from "./look-person-traits.ts";
+import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
 
 export interface StageFrame { at: number; walk?: number }
 type Channel = keyof typeof idleChannels;
@@ -15,7 +19,7 @@ type Channel = keyof typeof idleChannels;
 export type StagePlan = { span: readonly [from: number, count: number, every: number] } | { walk: number }
   | { peak: { channel: Channel; above: number; count: number; every: number; before: number } } | { blink: { count: number; every: number; before: number } };
 export interface StageShot { look: BodyLookId; id: string; posture: IdlePosture; level: "mid" | "near" | "close"; plan: StagePlan;
-  size: number; yaw?: number; distance?: number; aim?: number }
+  size: number; yaw?: number; distance?: number; aim?: number; child?: boolean }
 
 const strip = (from: number, count: number, every: number): StageFrame[] => Array.from({ length: count }, (_, i) => ({ at: Math.max(0, from) + i * every }));
 
@@ -57,9 +61,16 @@ function meshesOf(model: LookModel, level: StageShot["level"], shut: boolean): C
 }
 
 function geometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point, mesh: CityMesh) => Point): BufferGeometry {
-  const position: number[] = [], tint: number[] = [];
+  const position: number[] = [], tint: number[] = [], normal: number[] = [];
   const own = [...model.ink] as const;
-  for (const mesh of meshes) for (const face of mesh.faces) {
+  let smooth = true;
+  for (const mesh of meshes) {
+    // A close-up model's own smooth normals (look-smooth.ts), one a corner in the order its faces were cut into triangles.
+    const normals = mesh.normals && mesh.normals.length / 3 === mesh.vertices.length / 6 ? mesh.normals : undefined;
+    smooth &&= !!normals;
+    let corner = 0;
+    for (const face of mesh.faces) {
+    if (!faceCorners(face.points)) continue;
     const shade = faceNumber(face, "tint"), slot = faceNumber(face, "slot") ?? 0;
     const base = slot ? unpackRgb(model.palette[slot - 1] ?? 0) : own;
     const [r = 0, g = 0, b = 0] = shade !== undefined ? base.map((n) => n * shade) : face.paint.rgb;
@@ -68,18 +79,36 @@ function geometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point
     for (let i = 1; i + 1 < points.length; i++) for (const p of [points[0], points[i], points[i + 1]]) {
       position.push(p?.[0] ?? 0, p?.[1] ?? 0, p?.[2] ?? 0);
       tint.push(color.r, color.g, color.b);
+      normal.push(normals?.[corner * 3] ?? 0, normals?.[corner * 3 + 1] ?? 0, normals?.[corner * 3 + 2] ?? 0);
+      corner++;
+    }
     }
   }
   const built = new BufferGeometry();
   built.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
   built.setAttribute("color", new BufferAttribute(new Float32Array(tint), 3));
-  built.computeVertexNormals();
+  if (smooth) built.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
+  else built.computeVertexNormals();
   return built;
 }
 
-/** PNG data URLs of a look through its frames. */
-export function renderStage(shot: StageShot): string[] {
-  const model = lookModel(shot.look, shot.id, shot.posture === "standing" ? "standing" : shot.posture);
+// Every authored model file, so a stage shows the models the world draws once they have loaded.
+const bodyFiles = ["far", "cat", "horse", ...new Set(dogBreeds)];
+
+/** An id that draws a look's variant (a dog's breed, a cat's coat), for portraits of each. */
+export function stageId(look: BodyLookId, variant: string): string {
+  for (let i = 0; i < 5000; i++) {
+    const id = "stage-" + look + "-" + i;
+    if (look === "dog" ? pickOf(dogBreeds, id, 3) === variant : look === "cat" ? pickOf(catCoats, id, 4) === variant
+      : look === "person" ? personOf(id, variant === "child").age === (variant === "child" ? "child" : variant) : true) return id;
+  }
+  throw new Error("no id draws " + look + " " + variant);
+}
+
+/** PNG data URLs of a look through its frames, its authored models loaded first. */
+export async function renderStage(shot: StageShot): Promise<string[]> {
+  await Promise.all(bodyFiles.map((file) => preloadBodyModels([file]).catch(() => undefined)));
+  const model = lookModel(shot.look, shot.id, shot.posture === "standing" ? "standing" : shot.posture, shot.child ?? false);
   if (!model) return [];
   const canvas = document.createElement("canvas"), gl = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   gl.setSize(shot.size, shot.size, false);
@@ -98,7 +127,7 @@ export function renderStage(shot: StageShot): string[] {
     const walking = frame.walk !== undefined, idle = packIdle(bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking));
     const step = walking ? Math.sin(frame.walk ?? 0) : 0;
     const shown = meshesOf(model, shot.level, shot.look === "person" && blinking(shot.id, frame.at));
-    const built = geometry(model, shown, (p, mesh) => gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait));
+    const built = geometry(model, shown, (p, mesh) => gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait, mesh.idleFrame?.[3]));
     const body = new Mesh(built, material);
     scene.add(body);
     gl.render(scene, camera);
