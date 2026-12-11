@@ -1,6 +1,6 @@
 // Lowers road-traffic demand onto a real city Simfile: split commuter crowd drivers
 // (park + walk via switch_to), morning delivery vans, and rank-based taxis.
-import type { SimCohort } from "@noopolis/model";
+import { canonicalPlaceId, type SimCohort } from "@noopolis/model";
 import type { CityTrafficProfile } from "./city-traffic-config.ts";
 
 export interface DemandWorld {
@@ -24,9 +24,16 @@ const shiftRange = (fromMin: number, toMin: number, startMinute: number): { unif
   return a < b ? { uniform: [formatClock(a), formatClock(b)] } : { uniform: ["00:05", formatClock(Math.max(15, b))] };
 };
 
+// A home is private: someone's home or its shared room (`shared_room_<home>`). Couriers and fares that stopped there,
+// or strangers who lived there, would stand inside it, in its residents' way.
+function privateHomes(world: DemandWorld): { has(id: string): boolean } {
+  const homes = new Set(Object.values(world.presence ?? {}));
+  return { has: (id) => homes.has(id) || homes.has(canonicalPlaceId(id, homes)) };
+}
+
 function commercialTargets(world: DemandWorld, mapGate: readonly string[]): string[] {
   const places = world.places ?? {};
-  const homes = new Set(Object.values(world.presence ?? {}));
+  const homes = privateHomes(world);
   const mapWork = Object.keys(places).filter((id) => id.startsWith("map-work-") && typeof places[id]?.at === "number").sort();
   if (mapWork.length >= 4) {
     // Mix a few named venues (observer anchors so real fleet park/reclaim events record naturally
@@ -56,7 +63,6 @@ function commercialTargets(world: DemandWorld, mapGate: readonly string[]): stri
   }
   const commercial = [...goalTargets].filter((id) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"));
   if (commercial.length >= 4) return commercial.sort().slice(0, 14);
-  // A home is private: couriers and fares that stopped there would stand inside it, in its residents' way.
   const fallback = Object.entries(places)
     .filter(([id, p]) => typeof p.at === "number" && !homes.has(id) && !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"))
     .map(([id]) => id)
@@ -318,8 +324,10 @@ export function installTrafficDemand(input: TrafficDemandInput): void {
       carveFromCrowd(placed);
     }
   } else if (profile.carShare > 0) {
+    // Strangers neither live nor work in a home of the society's own when it has too few to share out.
+    const own = privateHomes(world);
     const allPlaces = Object.entries(world.places)
-      .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number");
+      .filter(([id, p]) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-") && typeof p.at === "number" && !own.has(id));
     const presenceHomes = [...new Set(Object.values(world.presence ?? {}))].filter((id) => typeof world.places?.[id]?.at === "number");
     const homePool = presenceHomes.length >= 4 ? presenceHomes : allPlaces.filter(([, p]) => String(p.kind ?? "") !== "square").map(([id]) => id);
     const homeIds = homePool.slice(0, 12).filter((id) => ensureHomeCurb(id));

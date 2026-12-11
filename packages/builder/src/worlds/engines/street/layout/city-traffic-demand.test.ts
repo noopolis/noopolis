@@ -74,6 +74,27 @@ describe("the city's vans and taxis", () => {
     expect(Object.keys(world.cohorts ?? {}).sort()).toEqual(["city-taxis", "delivery-vans"]);
     expect([...stops(world)].sort()).toEqual(["company", "taxi-rank-stand"]);
   });
+
+  // A story of one couple at home (the Almagro flat): their home and its shared room are the only named places. The
+  // city's drivers once lived and worked in that flat, and its vans and taxis stopped in its shared room.
+  it("never live in, work in or stop at a couple's home or its shared room", () => {
+    const world: DemandWorld = {
+      navigation: { nodes: [[0, 0, 0], [10, 0, 0], [20, 0, 0], [30, 0, 0], [40, 0, 0]] },
+      places: {
+        flat: { at: 0 }, shared_room_flat: { at: 1 },
+        "park-lot": { kind: "square", at: 2 }, "depot-yard": { kind: "square", at: 3 }, "taxi-rank-stand": { kind: "square", at: 4 },
+      },
+      presence: { mara: "flat", julian: "flat" },
+    };
+    installTrafficDemand({
+      cityId: "test", profile: { ...profile, vanCount: 6, taxiCount: 6 }, world, startMinute: 420,
+      parkingIds: ["park-lot"], depotIds: ["depot-yard"], rankIds: ["taxi-rank-stand"], ensureHomeCurb: () => true,
+    });
+    const anchors = Object.values(world.cohorts ?? {}).flatMap((cohort) => Object.values(cohort.anchors ?? {}).flatMap((ids) => ids as string[]));
+    expect(Object.keys(world.cohorts ?? {}).sort()).toEqual(["city-taxis", "delivery-vans"]);
+    expect(anchors).not.toContain("flat");
+    expect(anchors).not.toContain("shared_room_flat");
+  });
 });
 
 describe("the city's cars and opening hours", () => {
