@@ -1,7 +1,9 @@
 // Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
 // shape's vertices plus a stream of 28 floats per instance (place and size, heading and stride, paint,
 // room light, breathing or idle signals, the look's gait, its palette and its model's idle frame), and the shape's smooth normals when it has them.
-// Nothing is shared between geometries, so any of them can be disposed alone.
+// Nothing is shared between geometries, so any of them can be disposed alone. A geometry no draw used is kept for
+// `idleFrames` frames before it is disposed, so a body that turns away, or a face that changes expression, and comes
+// back does not upload its shape again.
 // A posed person (body-acting.ts) also brings its model's bones and its bone matrices: the matrices go in a row of one
 // float texture the frame shares (`bodyPoses`), and the instance names its row (`itemPose`, row + 1; 0 unposed).
 import {
@@ -13,8 +15,9 @@ import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { indexBody } from "./body-indices.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean }
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean; used: number }
 const poseTexels = poseFloats / 4;
+export const idleFrames = 240;
 
 function poseTexture(data: Float32Array): DataTexture {
   const texture = new DataTexture(data, poseTexels, data.length / poseFloats, RGBAFormat, FloatType);
@@ -30,12 +33,14 @@ export class BodyDraws {
   private readonly entries = new Map<Vertices, Entry[]>();
   private readonly used = new Map<Vertices, number>();
   private rows = 0;
+  private frame = 0;
   private readonly poseRows = new Map<Float32Array, number>();
   private poses = new Float32Array(poseFloats * 8);
   // The frame's bone matrices, shared by the scene and shadow materials.
   readonly uniforms = { bodyPoses: { value: poseTexture(this.poses) } };
 
   begin(): void {
+    this.frame++;
     this.used.clear();
     this.rows = 0;
     this.poseRows.clear();
@@ -52,12 +57,11 @@ export class BodyDraws {
     return [...groups].map(([shape, items]) => this.fill(shape, items));
   }
 
-  // Disposes the geometries no draw used this frame.
+  // Disposes the geometries no draw has used for `idleFrames` frames.
   end(): void {
     for (const [shape, list] of this.entries) {
-      const keep = this.used.get(shape) ?? 0;
-      for (const entry of list.splice(keep)) entry.geometry.dispose();
-      if (!keep) this.entries.delete(shape);
+      while (list.length && this.frame - list[list.length - 1]!.used > idleFrames) list.pop()!.geometry.dispose();
+      if (!list.length) this.entries.delete(shape);
     }
   }
 
@@ -100,6 +104,7 @@ export class BodyDraws {
       if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
       list[slot] = entry;
     }
+    entry.used = this.frame;
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
     // A group shared with an outdoor pedestrian must still cast its shadow.
     entry.geometry.userData["cabin"] = !!items[0]?.cabin && items.every(item => item.cabin);
@@ -150,5 +155,5 @@ function create(shape: Vertices, capacity: number, normals?: Float32Array, bones
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11], ["itemGait", 2, 14],
     ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
-  return { geometry, stream, poses, capacity, smooth };
+  return { geometry, stream, poses, capacity, smooth, used: 0 };
 }
