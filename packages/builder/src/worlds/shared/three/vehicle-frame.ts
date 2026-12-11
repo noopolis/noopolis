@@ -15,8 +15,9 @@ const aliases: Record<string, string> = {
   "yellow-tram": "bvg-flexity", tram: "gvb-15g", train: "ns-sng", "metro-small": "bvg-hk", "metro-large": "bvg-ik",
   boat: "sloep",
 };
-const direct = new Set(["bus", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
-  "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ferry", "sailboat", "bicycle", ...Object.keys(personalSaddles)]);
+const coaches = new Set(["bus", "colectivo", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
+  "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "gvb-15g", "bvg-flexity", "ns-sng", "bvg-hk", "bvg-ik"]);
+const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(personalSaddles)]);
 
 function roadPart(model: string, state: FleetState): FleetPart | undefined {
   const { road, pose } = state;
@@ -26,9 +27,9 @@ function roadPart(model: string, state: FleetState): FleetPart | undefined {
   }
   const name = model === "car" ? road?.carForm ?? "sedan" : model === "van" ? road?.van.cabOver ? "cab-over" : "van"
     : model === "taxi" ? road?.taxi.tall ? "tall-taxi" : "taxi" : model === "bus" && road?.bus?.form === "colectivo"
-      ? "colectivo" : aliases[model] ?? (direct.has(model) ? model : undefined);
-  if (!name) return undefined;
-  const cab = ["bus","tram","train","rail","subway"].includes(String(pose.mode));
+      ? "colectivo" : aliases[model] ?? model;
+  const cab = coaches.has(name);
+  if (!cab && !small.has(name) && model !== "car" && model !== "van" && model !== "taxi") return undefined;
   return { name, section: cab ? "cab" : "body", unit: model === "ferry" ? 1/CITY_UNIT : MODEL_PER_METRE,
     open: !!pose.waiting && !!pose.stop };
 }

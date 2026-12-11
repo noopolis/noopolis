@@ -107,3 +107,42 @@ it("keeps the authored tram open when separate moving leaves are in use", async 
   const pantograph = vehicleAsset({ ...part, section: "middle", pantograph: "up" },true)!;
   expect(Math.max(...pantograph.body.vertices.filter((_,index) => index%6 === 1))).toBeCloseTo(4.69945,2);
 });
+
+it("uses the distant model at low quality and keeps open doors clear of the aisle", async () => {
+  await Promise.all(["double-decker-bus-near","double-decker-bus-far"].map(loadVehicleFile));
+  const camera = eyeCamera([0,2,10],0,.13,40,1280,800);
+  const bus = (waiting: boolean) => vehicleFrame(trafficInstances([{
+    id: "bus", mode: "bus", at: [0,0,0], vehicleModel: "double-decker-bus", stop: "Alex", waiting,
+    passengers: ["ada","emma"], scale: 1/MODEL_PER_METRE,
+  }]), camera)![0]!;
+  pinQuality("low");
+  const far = bus(true);
+  expect(far.mesh.surfaceData).toBeUndefined();
+  expect(far.canopy).toBeUndefined();
+  expect(far.riders).toBeUndefined();
+  pinQuality("high");
+  const open = bus(true), closed = bus(false);
+  expect(open.mesh.surfaceData).toBeDefined();
+  expect(open.riders).toHaveLength(2);
+  const inDoor = (item: typeof open) => {
+    const vertices = item.mesh.vertices;
+    for (let i=0; i<vertices.length; i+=6) {
+      const x = vertices[i]!*item.scale, y = vertices[i+1]!*item.scale, z = vertices[i+2]!*item.scale;
+      if (Math.abs(x-.1)<.45 && y>.4 && y<2 && z>1.28) return true;
+    }
+    return false;
+  };
+  expect(inDoor(closed)).toBe(true);
+  expect(inDoor(open)).toBe(false);
+});
+
+it("draws the cargo bike as a carrier and two spoked wheel instances under its rider", async () => {
+  pinQuality("high");
+  await loadVehicleFile("cargo-bike-near");
+  const traffic = trafficInstances([{ id: "ada", mode: "cycle", at: [0,0,0], vehicleModel: "cargo-bike", stride: 8 }]);
+  const bike = vehicleFrame(traffic,eyeCamera([0,1,6],0,.1,40,1280,800))![0]!;
+  expect(rollingParts(bike,80)).toHaveLength(3);
+  expect(bike.mesh.surfaceData).toBeDefined();
+  expect(bike.riders?.[0]?.id).toBe("ada");
+  expect(bike.riderRig).toBeDefined();
+});
