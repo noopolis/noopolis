@@ -43,7 +43,7 @@ function seated([ahead, height, across]: Triple, joint: number, base: MeshSkin):
     return [ankle[0] + ahead - .017 * along, ankle[1] + Math.min(0, height - .055) + (hip - ankle[1]) * along, across];
   }
   if (joint >= 4 && joint <= 9) {
-    if (joint === 4 || joint === 7) return [ahead + .039 * (.745 - height) / .173, height + hip - .42, across];
+    if (joint === 4 || joint === 7) return [ahead + .039 * (.759 - height) / .187, height + hip - .42, across];
     const along = (.572 - height) / .147, offset = ahead + .024 - .039 * along;
     if (joint === 6 || joint === 9) return [.205 + .425 - height, .472 + hip - .42 + ahead - .015, across];
     return [.015 + .19 * along + .48 * offset, .578 + hip - .42 - .106 * along + .87 * offset, across];
@@ -102,14 +102,17 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
+  const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
   const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
+  // Keep the crown fixed while fitting the face, hair, hats and spectacles as a unit.
+  const fit = person.age === "child" || person.shape === "round" ? 1 : person.shape === "long" ? .9 : .93;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
-    ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
+    ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * fit, .954 + (height - .954) * fit + offset, across * (.6 + .4 * fit)];
   const portrait = (expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
     drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point, weight) => {
       const fitted = headMap(skull(person, point));
@@ -129,6 +132,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
         const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        // Hang the cloth from the calf over the shoe. Bare shins and tights follow the leg.
+        if (trousers && name === "legs" && source.parts[partOf[index]!] === "shin") {
+          const cuff = Math.max(0, 1 - (raw[1] - .046) / .135);
+          raw[0] *= 1 + .55 * cuff;
+          raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .54 * cuff;
+        }
         let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
         else if (onHead) {
@@ -168,7 +177,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     return mesh;
   };
   const shape = person.age === "adult" ? person.presents : person.age;
-  const parts = lying ? [part("quilt")] : [part(shape, top), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : "")];
+  const parts = lying ? [part("quilt")] : [part(shape, top), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
@@ -180,7 +189,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     parts.push(fixed(name, bone.head, remapped((sink) => portraitGlasses(sink, glasses),
       ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
   }
-  if (!skirt && !coat) parts.push(part("waist"));
+  if (!skirt && !coat) parts.push(part(cut === "tee" || cut === "hoodie" ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
   if (person.scarf) parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, frame, coat, true),

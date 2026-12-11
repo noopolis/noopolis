@@ -279,3 +279,23 @@ test("distant walkers keep their stride and colours in one instanced silhouette"
     assert.ok(item.mesh.vertexCount < 600);
   }
 });
+
+test("adults keep the same proportions, loose cuffs and extended backswing at both detail levels", () => {
+  for (const id of ["walk-29", "walk-186"]) {
+    const look = lookModel("person", id)!;
+    for (const level of [look.near, look.close]) {
+      const [, arms, legs, head] = level;
+      const ys = points(head!).map(p => p[1]!), crown = Math.max(...ys);
+      const heads = crown / (crown - Math.min(...ys));
+      assert.ok(heads > 7.3 && heads < 7.8, id + " heads " + heads);
+      const shoulder = points(arms!).filter(p => p[1]! > .72);
+      assert.ok(Math.max(...shoulder.map(p => p[1]!)) > .81 * crown);
+      assert.ok(Math.max(...shoulder.map(p => p[2]!)) < .145 * crown);
+      const hem = points(legs!).filter(p => Math.abs(p[1]! - .046) < .0001 && p[2]! > 0);
+      assert.ok(Math.max(...hem.map(p => p[2]!)) > .08);
+      const skin = arms!.skin!, pose = peopleMotion(skin, 1, 0, [], {});
+      const elbow = joint(skin, pose, bone.forearm[1]!), wrist = joint(skin, pose, bone.hand[1]!);
+      assert.ok(wrist[0]! < elbow[0]!, "the trailing wrist must stay behind the elbow");
+    }
+  }
+});

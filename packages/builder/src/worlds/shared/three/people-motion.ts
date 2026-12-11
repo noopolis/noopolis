@@ -14,7 +14,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
   const { rest, measures } = skin, pose = restPose(rest);
   const [breath = 0, yaw = 0, pitch = 0, shift = 0, sip = 0, stretch = 0] = signals;
   const sway = .021 * shift - .016 * passing, bob = step * step;
-  pose.root = [0, -.039 * bob - .003 * Math.abs(shift) + .002 * breath, sway];
+  pose.root = [0, -.034 * bob - .003 * Math.abs(shift) + .002 * breath, sway];
   pose.pelvis = [.009 * step * passing, -.042 * passing, .12 * step];
   pose.chest = [-.019 + .019 * breath - .016 * bob, .060 * passing - .043 * shift, -.245 * step];
   pose.head = [.019 - .014 * breath + .024 * step * passing - .27 * pitch, -.022 * passing + .035 * shift, .125 * step - .53 * yaw];
@@ -22,20 +22,22 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
     const side = index ? 1 : -1, stride = step * side, lift = Math.max(0, passing * side);
     const ankle = rest.joints[bone.foot[index]!]!, rate = passing * side;
     const heel = .19 * Math.max(0, (stride - .68) / .32);
-    const toe = .31 * Math.max(0, (-stride - .52) / .48);
-    const roll = heel - toe - lift * .16 * (1 - stride);
+    const toe = .168 * Math.max(0, (-stride - .52) / .48);
+    const roll = heel - toe - lift * .21 * (1 - stride);
     const sole = ankle[1] * Math.cos(roll) + (roll > 0 ? .037 : -.103) * Math.sin(roll);
     pose.feet[index] = {
-      at: [.185 * stride - .026 * lift, sole + .041 * lift * lift, ankle[2]],
-      pole: [1, 0, .045 * side], turn: [roll, 0, -.045 * side],
+      at: [.185 * stride - .026 * lift, sole + .033 * lift * lift, ankle[2] * (1.13 - .31 * (bob + passing * passing))],
+      pole: [1, 0, .045 * side], turn: [roll, 0, -.104 * side],
     };
     const held = index ? carry.tray || carry.cane || carry.umbrella : carry.left;
     const drink = !held && Math.sign(sip) === side ? Math.abs(sip) : 0;
     const reach = held ? 0 : stretch, gesture = !held && talking && index ? emphasis ?? .5 + .5 * Math.sin(time * 4) : 0;
-    const swing = held ? -.076 * stride : -.125 * stride + .024 * rate;
+    const swing = held ? -.076 * stride : -.135 * stride + .021 * rate;
+    // The backswing extends the elbow. On the forward swing the forearm folds and lifts.
+    const rise = swing * swing * (swing < 0 ? .51 : 1.83);
     const across = measures.armZ * side;
     const wrist: Triple = [.024 + swing + .094 * drink + .036 * reach + .127 * gesture,
-      .434 + pose.root[1] + swing * swing * 1.72 + .013 * Math.max(0, -rate) + .337 * drink + .49 * reach + .08 * gesture,
+      .431 + pose.root[1] + rise + .006 * Math.max(0, -rate) + .337 * drink + .49 * reach + .08 * gesture,
       across + sway + side * (.008 + .137 * reach - .078 * drink)];
     if (index && carry.tray) {
       wrist[0] = TRAY_HAND.x - .04;
@@ -56,7 +58,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
   if (carry.left) solved.turn[bone.hand[0]!] = euler([.19 * step - .12 * passing, 0, 0]);
   if (carry.shoulder) {
     const chest = solved.turn[bone.chest]!, pivot = rest.joints[bone.chest]!;
-    const anchor: Triple = [-.005, .77, -measures.armZ * .84];
+    const anchor: Triple = [-.005, .784, -measures.armZ * .84];
     const angled: Mat3 = mul(chest, euler([.11 * step - .07 * passing, 0, 0]));
     const moved = apply(chest, anchor.map((value, axis) => value - pivot[axis]!)), local = apply(angled, anchor);
     solved.turn[bone.prop] = angled;

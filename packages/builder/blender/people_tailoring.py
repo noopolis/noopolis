@@ -22,7 +22,7 @@ def light(part, paint, point):
     if part.startswith("arms"):
         return 1 - .17 * mound(side, .089, .018) * mound(y, .67, .08) - .12 * mound(y, .631, .012)
     if part == "legs":
-        return 1 - .16 * mound(side, 0, .026) - .17 * mound(y, .426, .039) - .13 * mound(y, .066, .015)
+        return 1 - .16 * mound(side, 0, .026) - .17 * mound(y, .426, .039) - .18 * mound(y, .057, .006) - .09 * mound(y + .018 * z, .227, .013)
     return 1
 
 
@@ -56,20 +56,20 @@ def shirt(kind):
         c, s = math.cos(angle), math.sin(angle)
         front, back = max(0, c), max(0, -c)
         side = abs(z)
-        pec = .012 if kind == "woman" else .002 if kind == "child" else .006
+        pec = .009 if kind == "woman" else .002 if kind == "child" else .006
         x += pec * front * mound(side, .038, .034) * mound(y, .659, .038)
         x -= .005 * back * mound(side, .04, .028) * mound(y, .693, .048)
-        x += (.012 if kind == "elder" else .005) * front * mound(y, .539, .048)
+        x += (.011 if kind == "elder" else .004) * front * mound(y, .539, .048)
         x -= .004 * front * mound(y, .746 - side * .14, .01)
         x += .002 * front * mound(y, .755 - side * .14, .014)
-        tension = math.sin(angle * 5 + y * 18) * .003 * mound(y, .59, .093)
+        tension = math.sin(angle * 5 + y * 18) * .004 * mound(y, .59, .093)
         pit = y - .42 * side
         tension += mound(side, .088, .042) * (.004 * mound(pit, .655, .009) - .004 * mound(pit, .643, .009))
         tension += .002 * math.sin(136 * y - 2 * s) * mound(y, .563, .067)
         tension += .0018 * mound(c, .025, .09)
         waist = y - .021 * s - .009 * math.cos(angle * 3)
-        fold = .006 * mound(waist, .515, .012) - .003 * mound(waist, .534, .011)
-        fold += .004 * mound(y + .018 * s, .494, .01)
+        fold = .007 * mound(waist, .515, .012) - .004 * mound(waist, .534, .011)
+        fold += .005 * mound(y + .018 * s, .494, .01)
         return x + c * (fold + tension), z + s * (fold + tension)
     return shape
 
