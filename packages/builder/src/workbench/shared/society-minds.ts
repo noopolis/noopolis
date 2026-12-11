@@ -7,6 +7,7 @@ import {
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
+import { noteMessage } from "./org-chat.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
@@ -128,6 +129,13 @@ export function withSteeredAgents(project: Society): Society {
   return agents.length ? { ...project, liveSession: { ...project.liveSession, agents } } : project;
 }
 
+/** A message one of the run's Moltnet rooms took, as the mind worker reports it. */
+interface RoomMessage { room: string; agent: string; text: string; tick: number; time?: string; spot?: string }
+const isMessage = (data: object): data is RoomMessage => {
+  const m = data as Partial<Record<keyof RoomMessage, unknown>>;
+  return typeof m.room === "string" && typeof m.agent === "string" && typeof m.text === "string" && typeof m.tick === "number";
+};
+
 const workers = new Map<string, Worker>();
 const listeners = new Set<(projectId: string, event: MindEvent) => void>();
 const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (error: Error) => void }>();
@@ -148,6 +156,7 @@ export function mindWorker(projectId: string): Worker {
         return;
       }
       if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
+      if (data.kind === "message") { if (isMessage(data)) noteMessage(projectId, { room: data.room, agent: data.agent, text: data.text, tick: data.tick, time: data.time, spot: data.spot }); return; }
       if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council" && data.kind !== "inner") return;
       const event = data as MindEvent, tick = frames.get(projectId)?.tick;
       if (event.kind === "inner" && event.agent && event.step && event.beat !== undefined) noteInnerStep(projectId, event.agent, event.beat, event.step, tick);
