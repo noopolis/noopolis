@@ -10,7 +10,7 @@ import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
 import { changeAccess, createEditing, editPersonalTransport, editSimulation, placingOf } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
-import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
+import { closeWorldBuilder, notifyWorldMode, openSidebar, openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
 import { fileAction } from "./file-actions.ts";
 import type { ProjectActions } from "./project-actions.ts";
@@ -118,19 +118,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         if (!ui.folder || !hasLocalLauncher()) break;
         const open = !ui.liveRunOpen;
         if (open) {
-          const wasEditing = !!ui.worldBuilderOpen;
-          Object.assign(ui, {
-            shelf: false,
-            sessionActivityOpen: false,
-            inspectorOpen: false,
-            mobileInspector: false,
-            worldBuilderOpen: false,
-            liveRunOpen: true,
-          });
-          if (wasEditing) {
-            window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
-            window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
-          }
+          closeWorldBuilder(ui);
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: true });
         } else {
           ui.liveRunOpen = false;
         }
@@ -146,23 +135,13 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         } else {
           ui.worldBuilderOpen = false;
         }
-        window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: open ? "edit" : "live" } }));
-        window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: open ? "pause-for-edit" : "resume-from-edit" } }));
+        notifyWorldMode(open);
         render(true);
         break;
       }
       case "close-inspector": {
-        const wasEditing = !!ui.worldBuilderOpen;
-        Object.assign(ui, {
-          inspectorOpen: false,
-          mobileInspector: false,
-          worldBuilderOpen: false,
-          liveRunOpen: false,
-        });
-        if (wasEditing) {
-          window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: "live" } }));
-          window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: "resume-from-edit" } }));
-        }
+        closeWorldBuilder(ui);
+        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, liveRunOpen: false });
         render(!!ui.sessionActivityOpen);
         break;
       }
@@ -174,7 +153,8 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       case "world-package": {
         const project = current();
         (name === "world-package" ? installWorldPackage : removeTransportPackage)(project, id);
-        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", inspectorOpen: true, mobileInspector: true, shelf: false, sessionActivityOpen: false, worldBuilderOpen: false });
+        openSidebar(ui);
+        Object.assign(ui, { selected: project.rootGroupId || project.id, tab: "simulation", mobileInspector: true, sessionActivityOpen: false });
         persist();
         if (session.page === "library") navigate("map");
         break;

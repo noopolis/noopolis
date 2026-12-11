@@ -4,7 +4,7 @@
 import * as React from "react";
 import { children, isPerson, tone, type Person, type Society, type Team } from "@noopolis/model";
 import { AddRow, CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
-import { Avatar, editProject, groupIcon, type ViewState } from "../shared/index.ts";
+import { Avatar, editProject, groupIcon, openSidebar, type ViewState } from "../shared/index.ts";
 import { AgentStep } from "./AgentStep.tsx";
 import { startAgent } from "./agent-draft.ts";
 import { cancelDraft, confirmDraft } from "./draft-actions.ts";
@@ -17,7 +17,9 @@ export function addPerson(ui: ViewState, groupId: string | null, inline: boolean
     const group = society.teams.find((team) => team.id === groupId);
     const { draft } = startAgent(society, group, inline, { selected: ui.selected, tab: ui.tab });
     ui.draft = draft;
-    if (!inline) Object.assign(ui, { selected: draft.id, tab: "about", inspectorOpen: true });
+    if (inline) return;
+    openSidebar(ui);
+    Object.assign(ui, { selected: draft.id, tab: "about" });
   }, { redraw: true });
 }
 

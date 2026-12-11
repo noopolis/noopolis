@@ -7,7 +7,7 @@ import {
   uid, type GraphNode, type Person, type Society, type Team,
 } from "@noopolis/model";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
-import { pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
+import { openSidebar, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
 import { confirmDraft } from "./draft-actions.ts";
 import { addPerson } from "./GroupMembers.tsx";
 import { placingOf, startGroup } from "./group-draft.ts";
@@ -68,9 +68,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
   // Ties are made and edited in the sidebar's Ties tab, never a dialog: open it on the tie's first end, with the
   // other end picked (a dragged wire) or the tie's own row focused (its canvas label).
   function openTies(from: string, focus: string): void {
+    openSidebar(ui);
     ui.selected = from;
     ui.tab = "relations";
-    ui.inspectorOpen = true;
     ui.mobileInspector = true;
     persist();
     requestAnimationFrame(() => document.querySelector<HTMLElement>(focus)?.focus({ preventScroll: false }));
@@ -128,7 +128,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         // A group is edited in its sidebar tabs; the project's own group opens the project settings.
         if (!n || kind(s, n) !== "team") return;
         if (n.id === s.rootGroupId) return edit("edit-society", s.id);
-        Object.assign(ui, { selected: n.id, tab: "about", inspectorOpen: true });
+        openSidebar(ui);
+        Object.assign(ui, { selected: n.id, tab: "about" });
         persist();
         break;
       }
@@ -141,7 +142,8 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
         const dropped = ui.dropPosition?.(team);
         if (dropped) team.position = dropped;
         else ui.autoFit = true;
-        Object.assign(ui, { draft, placing: placingOf(s, team), selected: team.id, tab: "about", inspectorOpen: true, mobileInspector: true });
+        openSidebar(ui);
+        Object.assign(ui, { draft, placing: placingOf(s, team), selected: team.id, tab: "about", mobileInspector: true });
         persist();
         break;
       }

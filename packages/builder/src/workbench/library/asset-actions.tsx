@@ -4,7 +4,7 @@ import * as React from "react";
 import { assetKinds, bundleById, defaultBundles, entity, isAssetKind, isProfileAsset, mindPlaceTeams, uid, type GraphNode, type Society } from "@noopolis/model";
 import { catalog, placeTemplates, saveAsset, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Field, SelectField, type Choices } from "@noopolis/ui/react";
-import { modal, type ViewState } from "../shared/index.ts";
+import { modal, openSidebar, type ViewState } from "../shared/index.ts";
 import { AssetFields } from "./AssetFields.tsx";
 
 // What a Library action needs from the page.
@@ -58,7 +58,8 @@ function addBundle(ref: string, { s, data, ui, persist, toast }: LibraryContext)
       if (!place) throw Error("Choose a place.");
       const current = place.bundles?.length ? place.bundles : defaultBundles(false);
       place.bundles = template ? template.bundles.map((entry) => ({ ...entry })) : current.some((entry) => entry.bundle === ref) ? current : [...current, { bundle: ref }];
-      Object.assign(ui, { selected: place.id, tab: "tools", inspectorOpen: true, shelf: false });
+      openSidebar(ui);
+      Object.assign(ui, { selected: place.id, tab: "tools" });
       persist();
       toast(name + " added to " + place.name + ".");
     },
@@ -101,8 +102,7 @@ export function catalogAction(
     target[asset.kind === "memory" ? "seed" : "soul"] = asset.text;
     ui.selected = target.id;
     ui.tab = "about";
-    ui.inspectorOpen = true;
-    ui.shelf = false;
+    openSidebar(ui);
     persist();
     toast(asset.name + " added to " + target.name + ".");
   };
