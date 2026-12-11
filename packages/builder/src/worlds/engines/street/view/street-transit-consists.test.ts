@@ -15,7 +15,7 @@ const tram = (at: [number, number, number], fields: Partial<TrafficPose> = {}): 
 describe("transit consists", () => {
   it("draw an Amsterdam tram as its five modules with their door leaves, and leave other vehicles alone", () => {
     const bus = { id: "b", mode: "bus", at: [0, 0, 0] as [number, number, number], scale: RESIDENT_SCALE };
-    const { rest, cars } = transitConsists([tram([0, .3, 0]), bus], "amsterdam", straight);
+    const { rest, cars } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>), bus], "amsterdam", straight);
     expect(rest).toEqual([bus]);
     const bodies = cars.filter((c) => !c.id.endsWith("/door"));
     expect(bodies).toHaveLength(5);
@@ -52,12 +52,17 @@ describe("transit consists", () => {
     expect(doorsOpen(tram([0, 0, 0], { waiting: true, dwellSince: 10 } as Partial<TrafficPose>), 10)).toBe(0);
     expect(doorsOpen(tram([0, 0, 0], { waiting: true, dwellSince: 10 } as Partial<TrafficPose>), 10.3)).toBe(1);
     const { cars: shut } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: .5 } as Partial<TrafficPose>)], "amsterdam", straight);
+    const { cars: arriving } = transitConsists([tram([0, .3, 0], { waiting: true, dwellSince: 10 } as Partial<TrafficPose>)], "amsterdam", straight, 10.1);
     const { cars: open } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>)], "amsterdam", straight);
     const gap = (cars: typeof shut): number => {
       const leaves = cars.filter((c) => c.id.endsWith("/0/door")).map((c) => c.at[0]!).sort((a, b) => a - b);
       return leaves[leaves.length - 1]! - leaves[0]!;
     };
-    expect(gap(open)).toBeGreaterThan(gap(shut) + .5);
+    expect(gap(open)).toBeGreaterThan(gap(arriving) + .3);
+    // A tram on the move draws its doors shut in its modules' own meshes, with no leaves of their own to draw.
+    expect(shut).toHaveLength(5);
+    expect(shut[0]!.mesh).not.toBe(open[0]!.mesh);
+    expect(shut[0]!.mesh.faces.length).toBeGreaterThan(open[0]!.mesh.faces.length);
   });
 
   it("let riders on and off at the tram's own doors", () => {

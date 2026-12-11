@@ -42,7 +42,7 @@ export function doorPositions(set: TrainSet, length: number): number[] {
 }
 
 // Both sides of the straight body between x0 and x1: stripe, doors, and the window rows with their pillars.
-function sides(m: MeshSink, set: TrainSet, length: number, x0: number, x1: number): void {
+function sides(m: MeshSink, set: TrainSet, length: number, x0: number, x1: number, shut: boolean): void {
   const { livery } = set, half = set.width / 2;
   const doors = doorPositions(set, length).filter((x) => x - set.doorWidth / 2 > x0 + .2 && x + set.doorWidth / 2 < x1 - .2);
   const around = doors.map((x): [number, number] => [x - set.doorWidth / 2 - .35, x + set.doorWidth / 2 + .35]);
@@ -70,7 +70,16 @@ function sides(m: MeshSink, set: TrainSet, length: number, x0: number, x1: numbe
           m.box(a + (b - a) * k / count, bottom - .01, z(.018), set.pillar, top - bottom + .02, .012, band ?? livery.body);
       }
     for (const x of doors) {
-      if (set.leaves) { m.box(x, set.floor, z(.004), set.doorWidth, set.doorHeight, .012, DOORWAY); continue; }
+      if (set.leaves && !shut) { m.box(x, set.floor, z(.004), set.doorWidth, set.doorHeight, .012, DOORWAY); continue; }
+      if (set.leaves) {
+        // Shut, the leaves are part of the car: one mesh where an open door draws three.
+        const w = set.doorWidth / 2;
+        for (const leaf of [-1, 1]) {
+          m.box(x + leaf * w / 2, set.floor, z(.02), w - .02, set.doorHeight, .04, set.livery.door);
+          m.box(x + leaf * w / 2, set.floor + .95, z(.042), w * .7, set.doorHeight - 1.15, .01, glass);
+        }
+        continue;
+      }
       m.box(x, set.floor, z(.016), set.doorWidth, set.doorHeight, .014, livery.door);
       m.box(x, set.floor + .95, z(.024), set.doorWidth * .72, set.doorHeight - 1.15, .01, glass);
       m.box(x, set.floor + .1, z(.026), .03, set.doorHeight - .2, .01, livery.skirt);
@@ -104,12 +113,12 @@ function pantograph(m: MeshSink, set: TrainSet, x: number, up: boolean): void {
   m.box(x + (up ? .1 : .7), head - .04, 0, .3, .1, 1.75, "#30353a");
 }
 
-function build(set: TrainSet, role: CarRole, raised: Pantograph): CityMesh {
+function build(set: TrainSet, role: CarRole, raised: Pantograph, shut: boolean): CityMesh {
   const m = cityMesh(), cab = role !== "middle", length = cab ? set.cab : set.middle, half = length / 2;
   const x0 = -half + END_GAP, x1 = cab ? half - set.nose - .04 : half - END_GAP;
   body(m, set, x0, x1, true, !cab);
   if (cab) nose(m, set, x1, half - .04, role === "lead");
-  sides(m, set, length, x0, x1);
+  sides(m, set, length, x0, x1, shut);
   // The gangways to the next car.
   for (const end of cab ? [-1] : [-1, 1]) m.box(end * (half - END_GAP / 2), set.floor, 0, END_GAP + .04, 2.15, 1.35, "#25282a");
   const pivots = set.articulated
@@ -143,11 +152,11 @@ export function doorLeafMesh(set: TrainSet): CityMesh {
   return mesh;
 }
 
-/** The mesh of one kind of car in a set, built once and shared. */
-export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph): CityMesh {
-  const key = set.model + "/" + role + "/" + (raised ?? "");
+/** The mesh of one kind of car in a set, built once and shared; `shut` draws a set with sliding leaves with them closed. */
+export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph, shut = false): CityMesh {
+  const key = set.model + "/" + role + "/" + (raised ?? "") + (shut && set.leaves ? "/shut" : "");
   let mesh = meshes.get(key);
-  if (!mesh) meshes.set(key, (mesh = build(set, role, raised)));
+  if (!mesh) meshes.set(key, (mesh = build(set, role, raised, shut)));
   return mesh;
 }
 
