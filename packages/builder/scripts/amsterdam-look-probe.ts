@@ -1,6 +1,6 @@
 // Measures how Amsterdam looks and how fast it draws, the same way on any branch, for look changes.
 // Usage (from packages/builder, with Chrome and NOOPOLIS_GPU=1 on a GPU machine):
-//   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin> <out-dir>
+//   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin|dist> <out-dir>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts frames <origin|dist> <out.json>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts marks <origin|dist> <out.json> [loads]
 // `shots` writes street, mid and tour height screenshots by day and by night (PROBE_POSES and PROBE_TIMES choose others). `frames` reports frame gaps, the
@@ -118,10 +118,11 @@ export const settled = (page: Page): Promise<unknown> => page.waitForFunction(
 
 async function shots(origin: string, out: string): Promise<void> {
   await mkdir(out, { recursive: true });
+  const site = origin === "dist" ? await serveDist() : null;
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-    await openAmsterdam(page, origin, poses["mid"]!, true);
+    await openAmsterdam(page, site ? site.origin : origin, poses["mid"]!, true);
     await page.addStyleTag({ content: ".topbar,.rail,.inspector,.outline-panel,.workspace-sidebar,.live-mount,.view-dock,.city-minimap,.map-dock,.gesture-hint,.stage-tools,.world-hud,.add-wrap,.orbit-nodes,.map-credit,.load-progress{visibility:hidden!important}" });
     const chosen: Record<string, Pose> = process.env["PROBE_POSES"] ? JSON.parse(process.env["PROBE_POSES"]) as Record<string, Pose> : poses;
     // PROBE_TIMES lists the times of day to shoot (day, evening, night), day and night by default.
@@ -134,7 +135,7 @@ async function shots(origin: string, out: string): Promise<void> {
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       await page.locator(".orbit-pane").screenshot({ path: path.join(out, name + "-" + time + ".png") });
     }
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await site?.close(); }
 }
 
 const pct = (values: number[], p: number): number => {
