@@ -56,8 +56,9 @@ function commercialTargets(world: DemandWorld, mapGate: readonly string[]): stri
   }
   const commercial = [...goalTargets].filter((id) => !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"));
   if (commercial.length >= 4) return commercial.sort().slice(0, 14);
+  // A home is private: couriers and fares that stopped there would stand inside it, in its residents' way.
   const fallback = Object.entries(places)
-    .filter(([id, p]) => typeof p.at === "number" && !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"))
+    .filter(([id, p]) => typeof p.at === "number" && !homes.has(id) && !id.startsWith("park-") && !id.startsWith("depot-") && !id.startsWith("taxi-rank-"))
     .map(([id]) => id)
     .sort();
   return [...new Set([...commercial, ...fallback])].slice(0, 14);

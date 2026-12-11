@@ -49,3 +49,29 @@ describe("installTrafficDemand", () => {
     expect(driverHomes(world)).toEqual(["map-home-row"]);
   });
 });
+
+describe("the city's vans and taxis", () => {
+  // A new society in an empty city: one household, one company and the home its staff get. With so few places,
+  // the vans and taxis once took every one as a stop, and their couriers stood inside the family home.
+  const newSociety = (): DemandWorld => ({
+    navigation: { nodes: [[0, 0, 0], [10, 0, 0], [20, 0, 0], [30, 0, 0], [40, 0, 0], [50, 0, 0]] },
+    places: {
+      family: { at: 0 }, company: { at: 1 }, "company-homes": { at: 2 },
+      "park-lot": { kind: "square", at: 3 }, "depot-yard": { kind: "square", at: 4 }, "taxi-rank-stand": { kind: "square", at: 5 },
+    },
+    presence: { ana: "family", ben: "family", cor: "company-homes" },
+    actors: { ana: { goals: [{ at: "family" }, { at: "company", stay: "8h" }, { at: "family" }] } },
+  });
+  const stops = (world: DemandWorld): Set<string> => new Set(Object.values(world.cohorts ?? {})
+    .flatMap((cohort) => Object.entries(cohort.anchors ?? {}).filter(([key]) => key !== cohort.start).flatMap(([, ids]) => ids as string[])));
+
+  it("never stop at a home", () => {
+    const world = newSociety();
+    installTrafficDemand({
+      cityId: "test", profile: { ...profile, carShare: 0, vanCount: 6, taxiCount: 6 }, world, startMinute: 360,
+      parkingIds: ["park-lot"], depotIds: ["depot-yard"], rankIds: ["taxi-rank-stand"], ensureHomeCurb: () => true,
+    });
+    expect(Object.keys(world.cohorts ?? {}).sort()).toEqual(["city-taxis", "delivery-vans"]);
+    expect([...stops(world)].sort()).toEqual(["company", "taxi-rank-stand"]);
+  });
+});
