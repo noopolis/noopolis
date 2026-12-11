@@ -112,7 +112,9 @@ export function stepOf(agent: LiveAgent, person: MomentPerson, agents: readonly 
     if (agent.stage === "riding") return "ride";
     if (agent.stage === "egress") return "arrive";
     if (agent.stage) return "walk";
-    return agent.from && world.place(agent.from)?.use === "transit" ? "arrive" : "walk";
+    // From a stop to somewhere that is not one is the last stretch; between two stops it is a change on foot.
+    const transit = (place: string | undefined): boolean => !!place && world.place(place)?.use === "transit";
+    return transit(agent.from) && !transit(agent.to) ? "arrive" : "walk";
   }
   if (!agent.place) return undefined;
   if (world.place(agent.place)?.use === "transit") return rode ? "arrive" : "wait";

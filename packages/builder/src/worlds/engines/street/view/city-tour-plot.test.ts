@@ -62,6 +62,9 @@ test("a step of the day is read from the frame: at home before a trip, waiting, 
   assert.equal(step(MORNING[6], { arrived: true }), "work");
   assert.equal(stepOf({ id: "ingrid", moving: false, place: "hub-dam" }, PEOPLE["ingrid"]!, [], world, 490, { rode: true }), "arrive",
     "standing at a stop after a ride is the start of the last stretch");
+  PLACES["hub-kolk"] = { name: "Kolk", use: "transit" };
+  assert.equal(stepOf({ id: "ingrid", moving: true, from: "hub-dam", to: "hub-kolk" }, PEOPLE["ingrid"]!, [], world, 490), "walk",
+    "a walk from one stop to another is a change on foot, not the last stretch");
 });
 
 test("the plot follows one person's trip to work in linked chapters, never one kind twice in a row", () => {
