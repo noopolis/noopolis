@@ -167,6 +167,8 @@ test("every Lakeside place stays closed on zoom, opens on click and closes on Es
     const entrance = page.getByRole("button", { name: "Open " + place.name, exact: true });
     const roof = await signPoint(entrance);
     await page.mouse.click(roof.x, roof.y);
+    // A furnished floor opens in slices. Read its rooms once that exact cutaway is on screen.
+    await page.locator('.orbit-pane[data-skin="city"][data-cutaway="' + place.id + '"]').waitFor();
     assert.equal(await city.getAttribute("data-cutaway"), place.id, place.name);
     assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98, place.name);
     const rooms = await city.locator(".city-room").allTextContents();
