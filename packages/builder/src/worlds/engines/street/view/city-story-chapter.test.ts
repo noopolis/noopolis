@@ -71,8 +71,28 @@ test("a boarding follows its tram past a stop to the one it names, says who gets
   view = chapter.step(at({ stop: "nieuwezijds-kolk", passengers: [...aboard, "first-stop-rider", "yara-bakker"] }), 2500);
   assert.equal(view.caption, "Yara gets on tram 2 at Nieuwezijds Kolk", "the person the frame names, not a count");
   assert.equal(view.subject?.id, ride.id);
-  view = chapter.step(at({ stop: undefined, nextStop: "dam" }), 3000);
-  assert.equal(view.caption, "Tram 2 pulls away from Nieuwezijds Kolk");
+  view = chapter.step(at({ stop: undefined, nextStop: "dam", passengers: [...aboard, "first-stop-rider", "yara-bakker"] }), 3000);
+  assert.equal(view.caption, "Yara gets on tram 2 at Nieuwezijds Kolk", "the named moment stays on as it leaves");
   assert.equal(view.subject?.id, ride.id, "the camera rides along with it");
   assert.equal(chapter.step(at({ stop: undefined, nextStop: "dam" }), 11000).done, true);
+});
+
+test("a boarding whose swap the frames only show as the tram leaves tells the swap, and with none says it pulls away", () => {
+  const moment = findMoments(fixture, world).find(m => m.kind === "board" && m.subject.id === "line-tram-17/1");
+  assert.ok(moment);
+  const ride = fixture.vehicles.find(v => v.id === moment.subject.id);
+  assert.ok(ride && Array.isArray(ride.passengers));
+  const aboard = ride.passengers.filter((id): id is string => typeof id === "string");
+  const at = (state: Partial<Vehicle>) => ({ ...fixture, vehicles: fixture.vehicles.map(v => v.id === ride.id ? { ...v, ...state } : v) });
+  const swap = storyChapter(moment, world, 0), quiet = storyChapter(moment, world, 0);
+  for (const chapter of [swap, quiet]) {
+    chapter.step(at({ stop: undefined, nextStop: "prinsengracht" }), 100);
+    chapter.step(at({ stop: "prinsengracht" }), 500);
+  }
+  const fresh = Array.from({ length: 20 }, (_, i) => "boarded-" + i);
+  assert.equal(swap.step(at({ stop: undefined, nextStop: "leidseplein", passengers: [...aboard, ...fresh] }), 900).caption,
+    "Dozens of people get on tram 17 at Prinsengracht");
+  assert.equal(quiet.step(at({ stop: undefined, nextStop: "leidseplein" }), 900).caption, "Tram 17 pulls away from Prinsengracht");
+  assert.equal(swap.step(at({ stop: "prinsengracht", passengers: [] }), 4000).caption, "Dozens of people get on tram 17 at Prinsengracht",
+    "coming back to the stop later is another moment");
 });

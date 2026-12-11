@@ -30,20 +30,25 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
     // The vehicle comes in to the stop the moment names, stands while riders swap (counted from who leaves and joins
     // it), then pulls away. Stops on the way there pass without a word.
     const target = key.slice(("board/" + moment.subject.id + "/").length);
-    let at: string | undefined, last: ReadonlySet<string> | undefined, off = 0, on = 0;
+    let at: string | undefined, last: ReadonlySet<string> | undefined, off = 0, on = 0, told = false, byName = false;
     return { kind, key, step(frame, now) {
       const v = frameVehicles(frame).find(item => item.id === moment.subject.id);
       if (!v) { finish(now, 0); return view(now); }
-      const line = vehicleSubject(world, v).name;
-      if (v.stop === target) {
+      if (endAt !== Infinity) return view(now); // it left the stop: nothing after that belongs to this moment
+      const line = vehicleSubject(world, v).name, there = v.stop === target;
+      // Riders swap while it stands there; a frame may only show the swap as it leaves, so that frame counts too.
+      if (there || at) {
         at ??= world.stop(v.service, target) ?? "the stop";
         if (last) for (const id of last) if (!v.riders.includes(id)) off++;
         if (last) for (const id of v.riders) if (!last.has(id)) on++;
-        const named = namedAt(v, target, normalizeLiveFrame(frame)?.agents ?? [], world);
-        if (off + on || named.on.length + named.off.length) caption = stopCaption(line, at, named, off, on);
-      } else if (at && endAt === Infinity) {
-        // Once it leaves, the camera rides along a moment longer and the caption says so.
-        caption = capital(line) + " pulls away from " + at;
+        const named = there ? namedAt(v, target, normalizeLiveFrame(frame)?.agents ?? [], world) : { on: [], off: [] };
+        // Someone the frame names, once seen, keeps the caption.
+        if (named.on.length + named.off.length || (!byName && off + on)) { caption = stopCaption(line, at, named, off, on); told = true; }
+        byName ||= named.on.length + named.off.length > 0;
+      }
+      if (at && !there) {
+        // Once it leaves, the camera rides along a moment longer; with no swap to tell, the caption says it left.
+        if (!told) caption = capital(line) + " pulls away from " + at;
         finish(now, LINGER_MS + 1500);
       }
       last = new Set(v.riders);
