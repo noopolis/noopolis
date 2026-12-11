@@ -1,0 +1,217 @@
+import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, os.path.dirname(__file__))
+from people_mesh import JOINTS, Model, armature
+from body_glb import write_glb
+
+
+def torso(model, kind):
+    chest, waist, hip, front, depth = {
+        "woman": (.094, .073, .106, .012, .073),
+        "man": (.109, .089, .098, .005, .076),
+        "elder": (.097, .092, .101, .014, .072),
+        "child": (.087, .078, .088, .008, .067),
+    }[kind]
+    lean = .016 if kind == "elder" else 0
+    model.select(kind)
+    rings = [
+        (.403, -.008, .061, hip * .86, 1),
+        (.422, -.009, .075, hip, 1),
+        (.454, -.005, .076, hip, 1),
+        (.49, .001, .071, hip * .95, (1, 2, .12)),
+        (.523, .004, .069, waist * 1.06, (1, 2, .4)),
+        (.56, .006, .063, waist, (1, 2, .78)),
+        (.596, .005, .063, waist * 1.04, 2),
+        (.64, front, depth * .95, chest * .96, 2),
+        (.675, front, depth, chest, 2),
+        (.705, .003, depth * .97, chest * 1.025, 2),
+        (.734, -.003, .064, chest * 1.09, 2),
+        (.753, -.006, .052, .111, 2),
+        (.765, -.006, .044, .103, 2),
+        (.776, -.004, .039, .071, 2),
+        (.79, .002, .034, .04, 2),
+    ]
+    if not model.fine:
+        rings = [rings[index] for index in (0, 2, 5, 8, 11, 14)]
+    model.loft("top", [(height, ahead - lean * max(0, 1 - abs(height - .687) / .12), 0, deep, wide, joint)
+                       for height, ahead, deep, wide, joint in rings], 24 if model.fine else 8, .89)
+    model.loft("skin", [(.767, -.004, 0, .039, .039, 2), (.796, .002, 0, .032, .03, (2, 3, .45)),
+                        (.844, .006, 0, .035, .032, 3)])
+    model.loft("collar", [(.775, -.003, 0, .043, .061, 2), (.786, -.003, 0, .039, .048, 2),
+                          (.79, -.003, 0, .037, .043, 2)], shade=.77)
+
+
+def arms(model):
+    model.select("arms")
+    for side, arm in [(-1, 4), (1, 7)]:
+        across = side * .118
+        elbow, wrist = arm + 1, arm + 2
+        upper = [
+            (.64, -.018, across, .030, .028, arm),
+            (.68, -.014, across, .033, .031, arm),
+            (.712, -.01, across, .036, .034, arm),
+            (.737, -.006, across, .038, .036, (arm, 2, .24)),
+            (.755, -.005, across - side * .005, .032, .031, (arm, 2, .65)),
+            (.767, -.005, across - side * .012, .019, .018, 2),
+            (.77, -.005, across - side * .019, .009, .01, 2),
+        ]
+        lower = [
+            (.422, .015, .016, wrist),
+            (.436, .012, .017, (elbow, wrist, .18)),
+            (.478, .002, .021, elbow),
+            (.521, -.009, .027, elbow),
+            (.543, -.015, .028, (elbow, arm, .08)),
+            (.57, -.024, .024, (elbow, arm, .5)),
+            (.588, -.023, .025, (arm, elbow, .19)),
+            (.614, -.02, .028, arm),
+            (.64, -.018, .029, arm),
+        ]
+        if not model.fine:
+            upper = [upper[index] for index in (0, 3, 5)]
+            lower = [lower[index] for index in (0, 3, 5, 8)]
+        model.loft("top", upper, 14 if model.fine else 6)
+        model.loft("sleeve", [(height, ahead, across, radius, radius * .9, joint)
+                              for height, ahead, radius, joint in lower], 12 if model.fine else 6)
+        model.loft("skin", [(.371, .026, across, .016, .009, wrist), (.386, .023, across, .021, .011, wrist),
+                            (.404, .02, across, .021, .013, wrist), (.428, .014, across, .015, .012, wrist)],
+                   10 if model.fine else 5, .76)
+        model.loft("skin", [(.373, .047, across - side * .008, .004, .004, wrist),
+                            (.38, .046, across - side * .007, .007, .007, wrist),
+                            (.397, .038, across - side * .005, .009, .008, wrist),
+                            (.408, .031, across, .007, .007, wrist)], 8 if model.fine else 4)
+        if model.fine:
+            for index, end in enumerate((.346, .339, .336, .34)):
+                ahead = .01 + index * .01
+                model.loft("skin", [(end, ahead + .008, across - side * .008, .003, .003, wrist),
+                                    (end + .005, ahead + .007, across - side * .006, .0048, .005, wrist),
+                                    (.365, ahead + .003, across, .005, .007, wrist),
+                                    (.385, ahead, across, .0055, .008, wrist)], 7)
+        else:
+            model.oval("skin", (.029, .363, across), (.019, .026, .009), wrist)
+
+
+def legs(model):
+    model.select("legs")
+    for side, hip in [(-1, 10), (1, 13)]:
+        knee, ankle = hip + 1, hip + 2
+        across = side * .051
+        thigh = [(.24, .012, .035, .033, (hip, knee, .5)), (.263, .01, .037, .036, (hip, knee, .15)),
+                 (.314, .008, .043, .041, hip), (.363, .004, .052, .047, hip), (.401, -.002, .058, .05, hip),
+                 (.438, -.005, .061, .051, (hip, 1, .32)), (.475, -.006, .049, .042, 1)]
+        calf = [(.047, 0, .024, ankle), (.073, -.002, .022, (knee, ankle, .2)), (.107, -.004, .023, knee),
+                (.148, -.005, .031, knee), (.181, -.003, .036, knee), (.202, .003, .034, knee),
+                (.224, .009, .033, (knee, hip, .25)), (.24, .012, .035, (hip, knee, .5))]
+        if not model.fine:
+            thigh = [thigh[index] for index in (0, 3, 5, 6)]
+            calf = [calf[index] for index in (0, 4, 7)]
+        model.loft("lower", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in thigh],
+                   14 if model.fine else 6)
+        model.loft("shin", [(height, ahead, across, radius, radius * .925, joint) for height, ahead, radius, joint in calf],
+                   14 if model.fine else 6)
+        model.loft("shoe", [(0, .032, across, .069, .03, ankle), (.014, .032, across, .071, .031, ankle),
+                            (.029, .031, across, .067, .03, ankle), (.043, .012, across, .047, .029, ankle),
+                            (.064, 0, across, .032, .027, ankle)], 14 if model.fine else 6, .67)
+        if model.fine:
+            model.loft("shoe", [(0, .032, across, .07, .031, ankle), (.009, .032, across, .072, .032, ankle)], 14, .67, .56)
+
+
+def head(model):
+    model.select("head")
+    rings = [(0, .42, .46), (.1, .7, .66), (.28, .9, .86), (.5, 1, .98),
+             (.7, 1, 1), (.86, .9, .9), (.96, .6, .6), (1, .22, .22)]
+    model.loft("skin", [(.83 + .176 * level, .012 + (.5 - level) * .02, 0, .083 * depth, .074 * width, 3)
+                        for level, depth, width in rings], 24 if model.fine else 10, .87)
+    for side in (-1, 1):
+        model.oval("skin", (0, .912, side * .071), (.015, .024, .012), 3)
+        if model.fine:
+            model.oval("skin", (.005, .915, side * .081), (.007, .013, .003), 3, .8)
+
+
+def garments(model):
+    for name, end in [("dress", .213), ("skirt", .257), ("coat", .32), ("jacket", .427)]:
+        model.select(name)
+        model.loft(name, [(end, 0, 0, .098, .136, (10, 13, .5)), (end + .01, 0, 0, .098, .135, (10, 13, .5)),
+                          (.437, -.002, 0, .084, .113, 1), (.476, .002, 0, .081, .109, 1),
+                          (.524, .004, 0, .075, .096, (1, 2, .4))], exponent=.87)
+        model.loft(name, [(.502, .004, 0, .079, .102, 1), (.52, .004, 0, .078, .099, (1, 2, .35))], shade=.72)
+        if name in ("coat", "jacket"):
+            for side in (-1, 1):
+                model.cord("lapel", [(.075, .594, 0), (.092, .68, side * .027), (.069, .729, side * .05),
+                                     (.035, .767, side * .054)], .012, 2)
+            if model.fine:
+                for height in (.548, .59, .632):
+                    model.oval("button", (.081, height, .002), (.004, .006, .006), 2)
+    model.select("hoodie")
+    model.oval("top", (-.057, .748, 0), (.058, .07, .086), 2, .87)
+    for side in (-1, 1):
+        model.cord("tie", [(.04, .781, .018 * side), (.079, .722, .021 * side), (.095, .653, .023 * side)], .003, 2)
+    model.select("apron")
+    model.loft("tie", [(.482, .001, 0, .082, .111, 1), (.506, .004, 0, .082, .103, 1)])
+    model.loft("apron", [(.303, .079, 0, .007, .094, (10, 13, .5)), (.42, .083, 0, .007, .104, 1),
+                         (.495, .08, 0, .006, .096, 1)], exponent=.36)
+    model.loft("tie", [(.35, .09, .038, .004, .035, 1), (.405, .089, .038, .005, .035, 1)], exponent=.35)
+
+
+def bags(model):
+    for bag in ("shoulder", "tote", "briefcase"):
+        model.select(bag)
+        joint = 16 if bag == "shoulder" else 6
+        top = .534 if joint == 16 else .327
+        across = -.17 if joint == 16 else -.118
+        ahead = 0 if joint == 16 else .022
+        low = top - (.152 if bag == "tote" else .123)
+        width = .098 if bag == "briefcase" else .078
+        model.loft("bag", [(low, ahead, across, width * .88, .024, joint), (low + .012, ahead, across, width, .03, joint),
+                           (top - .01, ahead, across, width, .027, joint), (top, ahead, across, width * .92, .024, joint)],
+                   16 if model.fine else 6, .37)
+        model.loft("bag", [(top - .046, ahead, across - .027, width * .91, .004, joint),
+                           (top, ahead, across - .023, width * .91, .005, joint)], 8, .4, .75)
+        model.oval("button", (ahead, top - .041, across - .032), (.01, .006, .003), joint)
+        if joint == 16:
+            path = [(-.057, top - .005, across), (-.065, .692, -.145), (-.046, .757, -.116),
+                    (-.016, .769, -.104), (.014, .765, -.104), (.043, .741, -.115),
+                    (.058, .668, -.15), (.059, top - .005, across)]
+        else:
+            path = [(-.022, top - .005, across), (-.012, .365, across), (.01, .381, across),
+                    (.04, .381, across), (.062, top - .005, across)]
+        model.cord("strap", path, .0065, joint)
+    model.select("backpack")
+    model.loft("bag", [(.519, -.116, 0, .047, .08, 2), (.549, -.119, 0, .056, .087, 2),
+                       (.684, -.119, 0, .053, .087, 2), (.729, -.109, 0, .035, .066, 2)], exponent=.65)
+    for side in (-1, 1):
+        model.cord("strap", [(-.109, .709, side * .061), (-.044, .76, side * .078),
+                             (0, .779, side * .076), (.056, .728, side * .081),
+                             (.071, .653, side * .082), (.01, .593, side * .098), (-.11, .562, side * .066)], .01, 2)
+
+
+def quilt(model):
+    model.select("quilt")
+    model.loft("top", [(-.612, .061, 0, .061, .147, 1), (-.556, .073, 0, .073, .176, 1),
+                       (-.456, .088, 0, .088, .185, 1), (-.289, .099, 0, .099, .191, 1),
+                       (-.146, .086, 0, .086, .185, (1, 2, .5)), (.032, .106, 0, .106, .179, 2),
+                       (.13, .15, 0, .066, .161, 2), (.212, .159, 0, .057, .123, 2)], exponent=.69, axis="x")
+    model.loft("tie", [(.168, .159, 0, .064, .149, 2), (.218, .159, 0, .06, .124, 2)], exponent=.69, axis="x")
+    model.loft("skin", [(.206, .162, 0, .041, .041, 2), (.301, .172, 0, .037, .034, 3)], axis="x")
+
+
+def main():
+    directory = Path(__file__).parent.parent / "src/worlds/shared/three/bodies"
+    rig = armature()
+    for fine, level in [(False, "mid"), (True, "near")]:
+        model = Model(rig, fine)
+        for kind in ("woman", "man", "elder", "child"):
+            torso(model, kind)
+        arms(model)
+        legs(model)
+        head(model)
+        garments(model)
+        bags(model)
+        quilt(model)
+        path = directory / ("people-" + level + ".glb")
+        size = write_glb(path, list(model.meshes.items()), {"joints": JOINTS}, generator="noopolis blender/build_people.py")
+        print(level, size, {name: sum(len(part[3]) for part in pieces) for name, pieces in model.meshes.items()})
+
+
+main()
