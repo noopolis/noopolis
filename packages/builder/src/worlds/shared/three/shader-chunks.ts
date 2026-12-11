@@ -104,9 +104,6 @@ void sceneInk(vec3 color) {
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
-// Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
-// a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
-// storeys above would cast over the whole room. Needs the sun and daylight uniforms.
 // A backdrop tile crossfading between levels of detail (map-tiles-fade.ts) keeps a share of each 4 by 4 pixel block:
 // lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
 export const lodFadeChunk = `uniform float lodFade;
@@ -118,6 +115,9 @@ bool lodHidden(){
   return lodFade>=0. ? d>=lodFade : d<1.+lodFade;
 }`;
 
+// Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
+// a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
+// storeys above would cast over the whole room. Needs the sun and daylight uniforms.
 const indoorChunk = `vec3 indoorLight(vec3 N){
   vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
   float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
