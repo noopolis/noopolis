@@ -2,7 +2,7 @@
 // independently scrolling tab content (or pinned status + scrolling feed on Live). A new group or agent being set up
 // holds the sidebar with its setup panel until it is added or cancelled.
 import * as React from "react";
-import { entity, isSimulation, kind, personTitle, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
+import { entity, innerParts, isSimulation, kind, personTitle, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
@@ -30,6 +30,7 @@ installLiveObserve({ enrich: enrichLiveFrame, record: recordLiveFrame, resume: r
 
 const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) => ({ default: module.MindProfile })));
 const MemoryTab = React.lazy(() => import("./MemoryTab.tsx").then((module) => ({ default: module.MemoryTab })));
+const InsideHead = React.lazy(() => import("./InsideHead.tsx").then((module) => ({ default: module.InsideHead })));
 const TalkTab = React.lazy(() => import("./MindActivity.tsx").then((module) => ({ default: module.TalkTab })));
 const loading = (what: string): React.JSX.Element => <PanelBody><p aria-busy="true">{"Loading " + what}</p></PanelBody>;
 
@@ -95,6 +96,13 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   // An agent set up inside its group's Members tab shows there; any other draft holds the whole sidebar.
   const inline = draft?.kind === "agent" && draft.inline && ui.selected === draft.group && ui.tab === "members";
   if (draft && !inline) return <DraftPanel s={project} ui={ui} />;
+  if (ui.inside?.heads.length) {
+    return (
+      <aside className="inspector is-inside" id="inspector" data-inside={ui.inside.heads.join(" ")} data-heads={ui.inside.heads.length} aria-label="Inside the head">
+        <React.Suspense fallback={loading("the inner council")}><InsideHead society={project} view={ui.inside} /></React.Suspense>
+      </aside>
+    );
+  }
   const node = entity(project, ui.selected) || project;
   const type = kind(project, node),
     agent = type === "person",
@@ -141,6 +149,12 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             >
               <Icon name="target" />
               <span>{isFollowing ? "Following" : "Follow"}</span>
+            </button>
+          )}
+          {person && innerParts(person).length > 0 && (
+            <button type="button" className="inspect-follow-btn inside-enter" data-action="inside" data-id={"enter:" + person.id}
+              aria-label={"Go inside " + person.name + "'s head"} title={"Watch " + person.name + "'s inner parts talk"}>
+              <Icon name="people" /><span>Inside</span>
             </button>
           )}
           {!agent && !own && <Action action="edit-society" label={"Edit " + noun} icon="edit" id={node.id} only />}

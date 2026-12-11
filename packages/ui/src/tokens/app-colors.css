@@ -246,3 +246,20 @@
   --workspace-cast-btn-fill: var(--surface-raised);
   --workspace-add-cast-line: var(--line-control);
 }
+:root {
+  /* styles/inside-head.css: the faces of a person's inner parts (fixed illustration tones, like portraits). */
+  --mind-persona: #e2a3c4;
+  --mind-ego: #8fb8ea;
+  --mind-shadow: #6f6890;
+  --mind-shadow-hood: #34304a;
+  --mind-shadow-glint: #f2d38a;
+  --mind-self: #f3c75e;
+  --mind-anima: #86d4c3;
+  --mind-animus: #f09566;
+  --mind-other: #a7adbb;
+  --mind-face-ink: #1d1f29;
+  --mind-mask: #f6efe6;
+  --mind-room-fill: var(--surface-panel);
+  --mind-room-glow: var(--brand-soft);
+  --mind-followed: var(--group-green);
+}

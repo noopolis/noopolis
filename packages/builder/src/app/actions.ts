@@ -10,7 +10,7 @@ import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
 import { changeAccess, createEditing, editPersonalTransport, editSimulation, placingOf } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
-import { closeWorldBuilder, notifyWorldMode, openSidebar, openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
+import { closeWorldBuilder, moveInside, notifyWorldMode, openSidebar, openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
 import { fileAction } from "./file-actions.ts";
 import type { ProjectActions } from "./project-actions.ts";
@@ -142,7 +142,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       }
       case "close-inspector": {
         closeWorldBuilder(ui);
-        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, liveRunOpen: false });
+        Object.assign(ui, { inspectorOpen: false, mobileInspector: false, liveRunOpen: false, inside: null });
         render(!!ui.sessionActivityOpen);
         break;
       }
@@ -274,6 +274,11 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
       }
       case "tab":
         if (isTab(id)) ui.tab = id;
+        render();
+        break;
+      case "inside":
+        if (id.startsWith("enter:")) select(id.slice(6), true);
+        moveInside(ui, id);
         render();
         break;
       case "view": {
