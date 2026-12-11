@@ -287,3 +287,28 @@ test("a close look at one house of a small town is clear of cloud, while the who
   assert.equal(skyFade(sky, across / 3), 0, "the camera is under the clouds, not in a fog of them");
   assert.ok(skyFade(sky, across * 1.6) > .9, "the town from afar keeps its clouds");
 });
+
+test("a design edit that leaves the weather alone leaves the clouds where they were", () => {
+  // A design edit draws the world again: a new view, a new weather for the same world, and the session reopened at the
+  // tick it had reached, a little behind the frame on screen. The clouds go on as if nothing happened.
+  const reading = (t: number): WeatherState => ({ cloud: .6, rain: 0, sun: .7, wet: 0, wind: .3 + .2 * Math.sin(t / 3), direction: 70 + t });
+  const at = (t: number): WeatherFrame => ({ renderTick: t, tickSeconds: 5, cloudSecPerTick: .9, skyEpoch: 1, weather: reading(t), daylight: { light: 1 } });
+  const ticks = [...Array.from({ length: 24 }, (_, i) => 20 + i * .25), 25, ...Array.from({ length: 20 }, (_, i) => 25.25 + i * .25)];
+  const edit = 24;
+  const state = (sky: SkyFrame): number[] => [...sky.drift, sky.evolve, ...sky.lit, ...sky.map.air];
+  const steady = createCityWeather({ ...city, seed: "steady" });
+  const expected = ticks.map((t) => state(need(steady(at(t))?.sky)));
+  for (const roofs of [30, 70]) {
+    const before = createCityWeather({ ...city, keep: "town/" + roofs });
+    const drawn = ticks.slice(0, edit).map((t) => state(need(before(at(t))?.sky)));
+    const after = createCityWeather({ ...city, height: roofs, keep: "town/" + roofs });
+    drawn.push(...ticks.slice(edit).map((t) => state(need(after(at(t))?.sky))));
+    if (roofs === city.height) assert.deepEqual(drawn, expected, "the same sky, frame for frame");
+    // Over taller roofs the sky is laid again, but the wind has carried its clouds just as far.
+    else for (let i = 0; i < ticks.length; i++) assert.deepEqual(drawn[i]?.slice(0, 3), expected[i]?.slice(0, 3), "drift at tick " + ticks[i]);
+  }
+  // Played straight through, the clouds never jump or step back: the frame behind the last holds them still.
+  const moves = expected.slice(1).map((s, i) => Math.hypot((s[0] ?? 0) - (expected[i]?.[0] ?? 0), (s[1] ?? 0) - (expected[i]?.[1] ?? 0)));
+  assert.equal(moves[edit - 1], 0, "the session reopened a little behind holds the clouds");
+  assert.ok(Math.max(...moves) <= 1.6 * (moves[0] ?? 0), "no frame moves the clouds further than a frame of wind: " + Math.max(...moves));
+});

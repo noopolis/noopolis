@@ -18,6 +18,9 @@ export interface CityWeatherSurface {
   inside?: ((x: number, z: number) => boolean) | undefined;
   land?: ((x: number, z: number) => boolean) | undefined;
   seed?: string;
+  // The world this sky belongs to. A view drawn again for it, as every design edit does, goes on with its clouds where
+  // the last view left them instead of placing them afresh.
+  keep?: string | undefined;
   // Metres per world unit: sets the clouds' height and size, the puddles' size and how fast rain falls.
   unit?: number;
 }
@@ -46,6 +49,25 @@ export interface WeatherStreams {
 // Ticks over which the sky catches up with a step in the simulated weather.
 const easing = 2;
 
+// A world's sky between views: its clouds and the levels they ease toward, kept for the few worlds open last.
+interface KeptSky { shape: string; sky: Sky; eased: SkyWeather; last: number }
+const keptSkies = new Map<string, KeptSky>();
+const keepAtMost = 4;
+
+// The sky a view of the world `keep` draws: the last view's when the sky spans the same ground, else a new one that
+// goes on from where the wind carried the last one's clouds.
+function keptSky(keep: string | undefined, shape: string, make: (from?: Sky) => Sky): KeptSky {
+  const before = keep ? keptSkies.get(keep) : undefined;
+  if (before?.shape === shape) return before;
+  const eased: SkyWeather = before ? { ...before.eased } : { cover: 0, rain: 0, wind: 0, windX: 0, windZ: 0, light: 1, wet: 0, sun: 0, fog: 0 };
+  const kept: KeptSky = { shape, sky: make(before?.sky), eased, last: before?.last ?? NaN };
+  if (!keep) return kept;
+  keptSkies.delete(keep);
+  keptSkies.set(keep, kept);
+  for (const oldest of keptSkies.keys()) if (keptSkies.size > keepAtMost) keptSkies.delete(oldest);
+  return kept;
+}
+
 // What the weather reads from a reading besides its six levels, in a fixed order, for the change check.
 function readingValues(w: WeatherState, values: number[], from: number): void {
   let k = from;
@@ -69,7 +91,7 @@ const gusting = (w: WeatherState, seconds: number): number =>
 
 // All positions and colors are in world space. A stream reuses its storage: the first count vertices are active;
 // revision changes when it is rewritten. Rain and puddles follow the camera (an axis view) when one is passed.
-export function createCityWeather({ bounds, ground = 0, height = ground, roofAt, groundAt, inside, land, seed = "", unit = 1.75 }: CityWeatherSurface):
+export function createCityWeather({ bounds, ground = 0, height = ground, roofAt, groundAt, inside, land, seed = "", keep, unit = 1.75 }: CityWeatherSurface):
   (frame: WeatherFrame | null | undefined, camera?: unknown) => WeatherStreams | null {
   const [left = 0, right = 0, back = 0, front = 0] = bounds;
   const width = Math.max(.1, right - left), depth = Math.max(.1, front - back);
@@ -83,14 +105,14 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     groundAt: floor, surfaceAt: roofAt ? (x, z) => roofAt(x, z) ?? floor(x, z) : floor,
   };
   // Parts are built when the weather first needs them.
-  let sky: Sky | undefined, rain: RainField | undefined, groundFilm: WetGround | undefined;
-  const eased: SkyWeather = { cover: 0, rain: 0, wind: 0, windX: 0, windZ: 0, light: 1, wet: 0, sun: 0, fog: 0 };
+  let state: KeptSky | undefined, rain: RainField | undefined, groundFilm: WetGround | undefined;
+  const sky = (): KeptSky => state ??= keptSky(keep, [...scene.bounds, scene.ceiling, unit].join(), (from) => createSky(scene, unit, from?.clock));
   const view: ViewWindow = { x0: 0, z0: 0, x1: 0, z1: 0, across: 0 };
   // The levels the puddles and leaves read: the wettest ground and rain on the map, the wind and sun.
   const levels: WeatherState = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
   const result: WeatherStreams = { clouds: undefined, rain: undefined, ground: undefined, sky: undefined };
   const seen = new Float64Array(30);
-  let last = NaN, known = false;
+  let known = false;
   // True when nothing the weather reads changed since the last call.
   function same(values: readonly number[]): boolean {
     let same = known;
@@ -101,9 +123,12 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   const values: number[] = new Array<number>(30).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
   function ease(t: number, w: WeatherState, light: number): number {
-    const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - last;
-    const k = step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
-    last = t;
+    const kept = sky(), eased = kept.eased;
+    const angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle), step = t - kept.last;
+    // A frame a little behind the last (a view drawn again, a session reopened after an edit) holds the levels.
+    const behind = step < 0 && step >= -3;
+    const k = behind ? 0 : step >= 0 && step <= 3 ? 1 - Math.exp(-step / easing) : 1;
+    if (!behind) kept.last = t;
     eased.cover += (w.cloud - eased.cover) * k; eased.rain += (w.rain - eased.rain) * k; eased.wind += (w.wind - eased.wind) * k;
     eased.light += (light - eased.light) * k; eased.wet += (w.wet - eased.wet) * k; eased.sun += (w.sun - eased.sun) * k;
     eased.fog += ((w.fog ?? 0) - eased.fog) * k;
@@ -114,7 +139,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   }
   return (frame, camera) => {
     const w = frame?.weather;
-    if (!w) { last = NaN; known = false; return null; }
+    if (!w) { if (state) state.last = NaN; known = false; return null; }
     const t = frame.renderTick ?? frame.tick ?? 0, rainT = frame.rainTime ?? t, light = clamp(frame.daylight?.light ?? 1);
     const cam = isView(camera) ? camera : undefined;
     viewWindow(cam, scene.bounds, ground, 0, view);
@@ -126,11 +151,10 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[28] = frame.sun?.azimuth ?? -999;
     values[29] = frame.sun?.golden ?? -1;
     if (same(values)) return result;
-    const k = ease(t, w, light);
+    const k = ease(t, w, light), { sky: clouds, eased } = sky();
     eased.solar = frame.sun;
-    sky ??= createSky(scene, unit);
-    result.sky = sky.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
-    const map = sky.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);
+    result.sky = clouds.update(t, eased, w, k, frame.tickSeconds, frame.cloudSecPerTick, frame.skyEpoch);
+    const map = clouds.map, wind = gusting(w, rainT), angle = w.direction * Math.PI / 180, wx = Math.sin(angle), wz = -Math.cos(angle);
     const raining = map.maxRain >= .015, wet = map.maxWet;
     if (raining) rain ??= rainField(scene, seeded(seed + "/rain"), unit);
     if (wet >= .02 || w.wind > .38) groundFilm ??= wetGround(scene, seeded(seed + "/ground"), unit);
