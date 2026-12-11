@@ -4,7 +4,7 @@ import type { UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shar
 import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import type { BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
+import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
@@ -34,6 +34,7 @@ export interface PlaybackUi extends DistrictUi {
 
 // What the street world drives: poses and picking for the live frame, and the paint that follows a camera.
 export interface StreetPlayback {
+  walkers(): readonly TrafficInstance[];
   agentPose(id: string): StreetPose | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
@@ -56,6 +57,7 @@ export interface StreetPlayback {
     detailFocus?: boolean,
     focus?: BackdropFocus | null,
     ghostSpans?: readonly Span[],
+    sections?: readonly BuildingSection[],
   ): void;
   set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
   dispose(): void;
@@ -113,6 +115,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   fleet.inspect = inspectDriver;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
+  let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
   let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, scheduled = 0, cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
@@ -225,7 +228,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const extras = sheds || nightFx.length ? [...figures, ...(sheds ?? []), ...nightFx] : figures;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
-      traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
+      sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
@@ -260,6 +263,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     });
   }
   const view: StreetPlayback = {
+    walkers: () => traffic,
     agentPose: live.agentPose,
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
@@ -275,7 +279,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),
     moveCamera: () => queue(true),
-    draw(view, pixelRatio, overlay, position, detailFocus, focus, ghostSpans) {
+    draw(view, pixelRatio, overlay, position, detailFocus, focus, ghostSpans, buildingSections) {
+      sections = buildingSections; lastFraming = performance.now();
       if (scheduled) cancelAnimationFrame(scheduled);
       scheduled = 0;
       cameraDirty = false;
@@ -298,7 +303,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       roads.observe(frame);
       live.set(frame);
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
-      const tracked = track?.();
+      const changed = track?.();
+      const tracked = changed || (sections !== undefined && performance.now() - lastFraming >= 100);
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {

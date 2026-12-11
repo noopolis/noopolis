@@ -3,12 +3,12 @@
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
 // the old one back so the renderer frees it.
 import type { AxisView } from "../layout/index.ts";
-import type { Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
+import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { MapTiles, type MapTile, type TileStats } from "../three/index.ts";
 
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view).
-  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null): BackdropDraw | null;
+  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[]): BackdropDraw | null;
   stats(): TileStats | null;
   clear(): void;
 }
@@ -31,7 +31,7 @@ export function backdropPainter(): BackdropPainter {
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
   const released: MapTile[] = [];
   return {
-    frame(backdrop, view, show, opened, focus) {
+    frame(backdrop, view, show, opened, focus, sections) {
       if (source !== backdrop) {
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
@@ -54,12 +54,24 @@ export function backdropPainter(): BackdropPainter {
       }
       const ghosts = new Set(asked);
       const hidden = new Set([...inside, ...ghosts]), draws: TileDraw[] = [], faint: TileDraw[] = [];
+      const cuts = new Map<number, number>();
+      for (const { building, height } of sections ?? []) if (typeof building.key === "number") {
+        for (const part of building.whole?.parts ?? [{ key: building.key, floor: building.floor }]) {
+          hidden.add(part.key);
+          if (height >= part.floor) cuts.set(part.key, height);
+        }
+      }
       for (const tile of drawn.tiles) {
         if (!hidden.size || !tile.spans) {
           draws.push({ tile, flats: [], facades: [] });
           continue;
         }
-        draws.push({ tile, ...spansIn(tile, hidden) });
+        const sections: NonNullable<TileDraw["sections"]> = [];
+        for (const [id, height] of cuts) {
+          const span = tile.spans.get(id);
+          if (span) sections.push({ height, span });
+        }
+        draws.push({ tile, ...spansIn(tile, hidden), sections });
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }

@@ -34,6 +34,7 @@ export interface BodyInstance {
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.
 export interface LayerDraw {
   vertices: Vertices;
+  cutHeight?: number;
   spans: readonly Span[];
   alpha: number;
   bodies: readonly BodyInstance[];
@@ -104,6 +105,7 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
 }

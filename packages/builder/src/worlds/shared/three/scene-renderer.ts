@@ -18,8 +18,9 @@ import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
+import { StoreySections } from "./storey-section.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
-import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
+import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
 import { renderLook } from "../../core/index.ts";
@@ -57,12 +58,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const surface = createSurface(canvas);
   if (!surface) return null;
   const { renderer } = surface;
-  // The frame's order is the draw order.
   renderer.sortObjects = false;
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
   const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc();
+  const sections = new StoreySections();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -71,7 +72,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   let light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  // Empty meshes, one per program, from warm() until use().
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
@@ -87,17 +87,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
   function whole(vertices: Vertices): BufferGeometry {
     return model(vertices).range(0, vertices.length / 6);
-  }
-  // Ranges drawn whole, or around the vertex spans (in order, apart) left out of them.
-  function around(ranges: VertexRanges, count: number, holes: readonly Span[]): BufferGeometry[] {
-    const parts: BufferGeometry[] = [];
-    let at = 0;
-    for (const [from, to] of holes) {
-      if (from > at) parts.push(ranges.range(at, from - at));
-      at = Math.max(at, to);
-    }
-    if (at < count) parts.push(ranges.range(at, count - at));
-    return parts;
   }
   // A backdrop tile's flat and facade ranges, uploaded on first sight; null once its arrays are gone.
   function tileRanges(tile: MapTile): TileRanges | null {
@@ -162,11 +151,15 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
     const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost, detailedLook);
-    for (const { tile, flats, facades } of draws) {
+    for (const { tile, flats, facades, sections: cuts } of draws) {
       const held = tileRanges(tile);
       if (!held) continue;
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
+      for (const { span: [a, b, c, d], height } of cuts ?? []) {
+        if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
+        if (walls && d > c) for (const material of sections.materials(wall, height)) emit(walls.range(c, d - c), material);
+      }
       const place = ghost ? lifted : identity;
       const castShadow = !ghost && tile.level < 3;
       for (const part of pick(plain, tile.flats, flats)) {
@@ -211,6 +204,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     if (draw.alpha <= 0) return;
     const ranges = model(draw.vertices);
     const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
+    if (draw.cutHeight !== undefined) {
+      for (const material of sections.materials(materials.model(false, "solid"), draw.cutHeight))
+        for (const part of parts) emit(part, material);
+      return;
+    }
     opacity(draw.alpha, parts, bodies.draw(draw.bodies));
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void {
@@ -246,6 +244,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
+      sections.begin();
       drawn.clear();
       tilesDrawn.clear();
       list.length = sharp.length = usedMeshes = usedLines = 0;
@@ -327,6 +326,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const material of [materials.model(false, "solid"), materials.model(true, "solid"),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
+        ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
         ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
@@ -372,7 +372,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

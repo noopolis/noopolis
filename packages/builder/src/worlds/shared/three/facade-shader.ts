@@ -88,6 +88,9 @@ function buildFacadeFragmentShader(detailed: boolean): string {
 in vec3 wall;
 in vec3 albedo;
 in vec3 point;
+#ifdef STOREY_CUT
+uniform float cutHeight;
+#endif
 in vec3 face;
 flat in vec4 kind;
 flat in float shade;
@@ -110,6 +113,9 @@ ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 void main(){
+#ifdef STOREY_CUT
+  if (point.y > cutHeight) discard;
+#endif
   float seed=kind.x,style=kind.y,bay=kind.w;
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;

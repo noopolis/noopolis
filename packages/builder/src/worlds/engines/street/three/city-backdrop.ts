@@ -13,14 +13,14 @@
 // standing in front of it, can be left out of the solid city.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
-import type { CityMap } from "../layout/city-map-data.ts";
+import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
-import type { Backdrop, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
+import type { Backdrop, BuildingPrism, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
-import { drawBuildings, type BuildingOptions } from "./city-backdrop-buildings.ts";
+import { drawBuildings, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
@@ -52,6 +52,20 @@ export function streetDetailCeiling(map: CityMap): number {
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
 export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions = {}): Backdrop {
   const index = new BackdropIndex(map, skip);
+  const prisms = new WeakMap<MapBuilding, BuildingPrism>();
+  const wholeHouses = new WeakMap<MapBuilding, NonNullable<BuildingPrism["whole"]>>();
+  function wholeHouse(b: MapBuilding) {
+    const outline = index.outlineOf(b);
+    if (!outline) return undefined;
+    let whole = wholeHouses.get(outline);
+    if (!whole) {
+      const parts = [outline, ...(outline.parts ?? []).flatMap(id => index.building(id) ?? [])];
+      whole = { key: outline.index, top: GROUND_Y + Math.max(...parts.map(p => p.top)),
+        parts: parts.map(p => ({ key: p.index, floor: GROUND_Y + p.base })) };
+      wholeHouses.set(outline, whole);
+    }
+    return whole;
+  }
   const top = index.top;
   const [l, r, n, f] = map.bounds;
   const maxTerrain = map.maxGroundOffset;
@@ -113,6 +127,16 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(facadeMode && { facadeMode }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
+    nearbyBuildings: box => index.housesIn(box).map(b => {
+      const known = prisms.get(b);
+      if (known) return known;
+      const { floor, top } = shellOf(b, index.outlineOf(b), map.city);
+      const whole = wholeHouse(b), ground = whole ? GROUND_Y + index.outlineOf(b)!.base : floor;
+      const prism = { key: b.index, ring: b.rings[0]!, box: b.box, floor, top, ceiling: Math.min(whole?.top ?? top, ground + 1.25),
+        ...(whole && { whole }) };
+      prisms.set(b, prism);
+      return prism;
+    }),
     buildingsOf(id) {
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });

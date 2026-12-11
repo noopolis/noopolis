@@ -89,6 +89,9 @@ in vec3 smoothNormal;
 flat in float smoothLit;
 uniform vec2 viewAway;
 uniform float viewTilt;
+#ifdef STOREY_CUT
+uniform float cutHeight;
+#endif
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float sunReceive;
@@ -101,6 +104,9 @@ in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 void main(){
+#ifdef STOREY_CUT
+  if (lightPoint.y > cutHeight) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){

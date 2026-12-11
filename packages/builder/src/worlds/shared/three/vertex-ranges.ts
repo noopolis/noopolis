@@ -7,6 +7,20 @@ import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAt
 // Attribute name and its float count, in the order they sit in each vertex.
 export type VertexLayout = readonly (readonly [name: string, size: number])[];
 
+import type { Span } from "./scene-frame.ts";
+
+// Ranges drawn whole, or around the vertex spans (in order, apart) left out of them.
+export function around(ranges: VertexRanges, count: number, holes: readonly Span[]): BufferGeometry[] {
+  const parts: BufferGeometry[] = [];
+  let at = 0;
+  for (const [from, to] of holes) {
+    if (from > at) parts.push(ranges.range(at, from - at));
+    at = Math.max(at, to);
+  }
+  if (at < count) parts.push(ranges.range(at, count - at));
+  return parts;
+}
+
 const EMPTY = new Float32Array(0);
 
 export class VertexRanges {

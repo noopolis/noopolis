@@ -15,7 +15,7 @@ export interface StreetOccluders {
 const emptyOccluders: StreetOccluders = { spans: [], ids: new Set() };
 const rings = new WeakMap<StreetBuilding, readonly Point2[]>();
 
-function footprintOf(building: StreetBuilding): readonly Point2[] {
+export function footprintOf(building: StreetBuilding): readonly Point2[] {
   const cached = rings.get(building);
   if (cached) return cached;
   let ring: readonly Point2[];
