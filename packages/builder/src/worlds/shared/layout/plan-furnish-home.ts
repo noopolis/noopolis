@@ -12,6 +12,7 @@ import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
+import { finishPieces } from "./finish-pieces.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
@@ -41,6 +42,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
     case "living": case "apartment":
       homePlaces = w >= 4.7 && deep >= 3.3 ? living(m, -.22, back + 1.5) : sitting(area);
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
+      finishPieces(area, place.finish, slot.walk);
       break;
     case "kitchen":
       homePlaces = w >= 4.5 && deep >= 3.3 ? kitchen(m, .12, back + 2.02) : cooking(area);
