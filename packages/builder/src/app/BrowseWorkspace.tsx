@@ -5,7 +5,7 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { Action, Icon } from "@noopolis/ui/react";
-import { About, SavedProjects, Welcome, type CreateProject, type WelcomeProps } from "../workbench/home/index.ts";
+import { About, choosingStart, HomeVideo, SavedProjects, Welcome, type CreateProject, type WelcomeProps } from "../workbench/home/index.ts";
 import { useLibraryState, type LibraryAction, type LibraryState, type LibraryStore } from "../workbench/library/index.ts";
 import type { ViewState } from "../workbench/shared/index.ts";
 import { TopBar, WorkspaceNav } from "./Navigation.tsx";
@@ -16,6 +16,8 @@ export interface BrowseSlots {
   sidebar: React.ReactNode;
   sidebarId: string;
   browsing?: boolean;
+  /** Drawn behind the whole shell, which then turns its chrome to glass (the home page's scene loop). */
+  backdrop?: React.ReactNode;
   workKey: string;
   children: React.ReactNode;
 }
@@ -26,10 +28,11 @@ export interface BrowseShellProps extends BrowseSlots {
 }
 
 // The frame every browsing page shares; each page brings its header, sidebar and work area.
-export function BrowseShell({ project, ui, header, sidebar, sidebarId, browsing, workKey, children }: BrowseShellProps): React.JSX.Element {
+export function BrowseShell({ project, ui, header, sidebar, sidebarId, browsing, backdrop, workKey, children }: BrowseShellProps): React.JSX.Element {
   const home = ui.page === "home";
   return (
-    <div className="shell browse-shell" data-page={ui.page}>
+    <div className={"shell browse-shell" + (backdrop ? " has-backdrop" : "")} data-page={ui.page}>
+      {backdrop}
       <TopBar project={project} ui={ui}>{header}</TopBar>
       <aside id={sidebarId} className={"workspace-sidebar" + (browsing ? " is-browsing" : "")} aria-label="Workspace sidebar">
         <WorkspaceNav page={ui.page} hasProject={!home && !!project} labeled projectName={project?.name} />
@@ -79,6 +82,7 @@ export function BrowseWorkspace({ data, project, ui, onCreate, starter, library,
       ),
       sidebarId: "project-sidebar",
       browsing: home && ui.start === "saved",
+      backdrop: home && !choosingStart(ui) ? <HomeVideo /> : undefined,
       sidebar: <SavedProjects key={ui.start} data={data} ui={ui} />,
       workKey: ui.page,
       children: <>
