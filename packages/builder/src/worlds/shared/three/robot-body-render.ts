@@ -167,7 +167,7 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face);
     const signals = live && !resting ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
     const skin = meshes[0]?.skin;
-    const pose = resting?.pose ?? (skin?.weights && skin.rest.kind === "standing" && look.carry
+    const pose = resting?.pose ?? (skin?.buffer && skin.rest.kind === "standing" && look.carry
       ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], look.carry, live && acting.talking(id), idleAt) : undefined);
     const deformation = signals && !pose ? packIdle(signals) : undefined;
     const things = resting?.props.flatMap((prop) => look.prop(prop) ?? []) ?? [];

@@ -27,6 +27,8 @@ export interface MeshSkin {
   rest: RestSkeleton;
   measures: SkeletonMeasures;
   bone?: number | undefined;
+  // A skinned model's two bones and blend per corner (first bone, second bone plus blend), two floats a corner in face
+  // order for the GPU, and the same by point for drawing on the CPU.
   weights?: WeakMap<readonly number[], readonly [number, number]>;
   buffer?: Float32Array;
 }

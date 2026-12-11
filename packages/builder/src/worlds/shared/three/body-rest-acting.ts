@@ -53,7 +53,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
     mateTalking: !!mate && talking(mate.id) });
-  if (skin.weights && place.kind === "sofa" && place.front !== undefined) {
+  if (skin.buffer && place.kind === "sofa" && place.front !== undefined) {
     const joints = acted.solved.at, clearance = skin.measures.legR * 1.8;
     let slide = 0;
     for (const side of [0, 1]) {

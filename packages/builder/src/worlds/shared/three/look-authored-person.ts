@@ -59,19 +59,34 @@ function skull(person: Person, [ahead, height, across]: Triple): Triple {
     .8 + (line - .8) * size, across * width * .96 / originalWidth * size];
 }
 
+// The bones of a part's points as the drawing set them, kept as a buffer of two floats a corner, in face order, for the
+// GPU. Only drawing on the CPU (the software painter, a name over a head) asks for them by point: then, and only for
+// that part, they are read back from the buffer. A map of every point of every close-up body would hold hundreds of
+// thousands of weak entries, which slow every full garbage collection.
 function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weights: Weights) => void): CityMesh {
   const weights: Weights = new WeakMap();
   const mesh = lookPart(key, still, (sink) => draw(sink, weights), true);
   if (!mesh.skin) {
-    const buffer = new Float32Array(mesh.vertexCount * 2);
+    const buffer = new Float32Array(mesh.vertexCount * 2), faces = mesh.faces;
     let offset = 0;
-    for (const face of mesh.faces) for (const point of face.points) {
+    for (const face of faces) for (const point of face.points) {
       buffer.set(weights.get(point)!, offset);
       offset += 2;
     }
-    mesh.skin = { ...base, weights, buffer };
+    let byPoint: Weights | undefined;
+    mesh.skin = Object.defineProperty({ ...base, buffer }, "weights", { get: () => byPoint ??= pointWeights(faces, buffer) });
   }
   return mesh;
+}
+
+function pointWeights(faces: CityMesh["faces"], buffer: Float32Array): Weights {
+  const weights: Weights = new WeakMap();
+  let offset = 0;
+  for (const face of faces) for (const point of face.points) {
+    weights.set(point, [buffer[offset]!, buffer[offset + 1]!]);
+    offset += 2;
+  }
+  return weights;
 }
 
 export interface AuthoredPerson {

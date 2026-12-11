@@ -133,7 +133,7 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
     const step = walking ? Math.sin(frame.walk ?? 0) : 0;
     const shown = meshesOf(model, shot.level, shot.look === "person" && blinking(shot.id, frame.at));
     const skin = shown[0]?.skin;
-    const pose = skin?.weights && skin.rest.kind === "standing" && model.carry ? peopleMotion(skin, step, walking ? Math.cos(frame.walk!) : 0,
+    const pose = skin?.buffer && skin.rest.kind === "standing" && model.carry ? peopleMotion(skin, step, walking ? Math.cos(frame.walk!) : 0,
       bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking), model.carry) : undefined;
     const built = stageGeometry(model, shown, (p, mesh) => pose
       ? trafficPoint(p, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, pose, mesh })
