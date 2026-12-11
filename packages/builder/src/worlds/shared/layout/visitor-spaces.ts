@@ -170,6 +170,9 @@ export function outsideVisitorSpaces(city: VisitorCity): (door: Point3, entrance
 // regular pentagon angles from the back of the table toward the door so earlier
 // visitors never block deeper lanes and any 2..5 members stay over 60 deg apart.
 const councilArc = [0, -2, 2, -4, 4];
+// How far from the middle of a guest's lane the furniture stays where the room allows, in metres: a runner carrying a
+// tray walks it without brushing a chair (an aisle of 84 cm).
+const TRAY_REACH = .42;
 
 function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
   sy: number, entry: Point3): GridNode | undefined {
@@ -218,37 +221,44 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       const dx = ax - bx, dz = az - bz;
       return dx * dx + dz * dz;
     };
-    function clear(at: Point3): boolean {
+    // A spot a body of `reach` (from its middle) stands on clear of the walls, the staff and the furniture.
+    function clear(at: Point3, reach: number): boolean {
       const [x, , z] = at;
-      if (x < left + radius || x > right - radius || z < back + radius || z > front - radius) return false;
+      if (x < left + reach || x > right - reach || z < back + reach || z > front - reach) return false;
       for (let i = 0; i < seats.length; i++) {
         const s = seats[i]!.at;
         if (gap2(s[0], s[2], x, z) < seatR2) return false;
       }
       // Anything up to a storey high stands in the way: ovens, wardrobes and shelving as much as tables.
-      for (const dx of [-radius, 0, radius]) for (const dz of [-radius, 0, radius]) {
+      const offsets = reach > radius ? [-reach, -reach / 2, 0, reach / 2, reach] : [-reach, 0, reach];
+      for (const dx of offsets) for (const dz of offsets) {
         const y = surface.sample(x + dx, z + dz, false, base + 2.2 * sy);
         if (y < base - .08 * sy || y > base + .23 * sy) return false;
       }
       return true;
     }
     const cellKey = (x: number, z: number): number => ((x + 0x4000) * 0x8000) + (z + 0x4000);
-    const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
-    const queue: GridNode[] = [root], seen = new Set<number>([cellKey(0, 0)]);
-    const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
-    for (const node of queue) {
-      for (const [dx, dz] of moves) {
-        const x = node.x + dx, z = node.z + dz, key = cellKey(x, z);
-        if (z < 0 || seen.has(key)) continue;
-        const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
-        if (!clear(at)) { seen.add(key); continue; }
-        const half: Point3 = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
-        if (!clear(half)) continue;
-        seen.add(key);
-        node.branches++;
-        queue.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
+    // The lanes from the door a body of `reach` walks, as a tree of grid nodes in the order they are reached.
+    const lanes = (reach: number): GridNode[] => {
+      const root: GridNode = { x: 0, z: 0, at: entry, depth: 0, branches: 0 };
+      const found: GridNode[] = [root], seen = new Set<number>([cellKey(0, 0)]);
+      const moves: [number, number][] = [[0, 1], [-1, 0], [1, 0], [0, -1]];
+      for (const node of found) {
+        for (const [dx, dz] of moves) {
+          const x = node.x + dx, z = node.z + dz, key = cellKey(x, z);
+          if (z < 0 || seen.has(key)) continue;
+          const at: Point3 = [doorX + x * step, base, entry[2] + side * z * step];
+          if (!clear(at, reach)) { seen.add(key); continue; }
+          const half: Point3 = [(node.at[0] + at[0]) / 2, base, (node.at[2] + at[2]) / 2];
+          if (!clear(half, reach)) continue;
+          seen.add(key);
+          node.branches++;
+          found.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
+        }
       }
-    }
+      return found;
+    };
+    const queue = lanes(radius);
     // The walk from the door to a node, along the lanes, its straight runs merged.
     const lane = (node: GridNode): Point3[] => {
       const path: Point3[] = [];
@@ -261,12 +271,18 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       }
       return waypoints;
     };
-    // A venue lays out where its guests go: each is reached from the lane node nearest it.
+    // A venue lays out where its guests go: each is reached from the lane node nearest it, along a lane as wide as
+    // one who serves with a tray needs where the room leaves one, else along the narrow lane a guest squeezes down.
+    let wide: GridNode[] | undefined;
     if (passage.guests?.length) return passage.guests.flatMap((guest): RoomSpot[] => {
-      let best: GridNode | undefined, gap = (1.1 * sy) ** 2;
-      for (const node of queue) {
-        const d = gap2(node.at[0], node.at[2], guest.at[0], guest.at[2]);
-        if (d < gap) { gap = d; best = node; }
+      let best: GridNode | undefined;
+      for (const nodes of [wide ??= lanes(TRAY_REACH * sy), queue]) {
+        let gap = (1.1 * sy) ** 2;
+        for (const node of nodes) {
+          const d = gap2(node.at[0], node.at[2], guest.at[0], guest.at[2]);
+          if (d < gap) { gap = d; best = node; }
+        }
+        if (best) break;
       }
       if (!best) return [];
       return [{ at: guest.at, guestPath: [...lane(best), [guest.at[0], base, guest.at[2]]], heading: guest.heading,

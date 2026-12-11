@@ -24,3 +24,11 @@ test("one member of staff keeps their aisle, and no guest stands on a way out", 
   assert.deepEqual(seats, [clerk]);
   assert.deepEqual(guests.map((guest) => guest.at[0]), [-2]);
 });
+
+test("a robot built into the counter walks nowhere, so the one who serves keeps the aisle round the counter's end", () => {
+  const maker = { ...standing("maker", -2, -2, 2.5), p: { ...person("maker"), stationary: true } };
+  const runner = standing("runner", .2, -2, 2.5);
+  assert.ok(blocks(maker, runner), "the maker's way out, if it had one, would pass the runner");
+  const { seats } = clearWays([maker, runner], [{ at: [-2, 0, 0], heading: 0 }], walk, 0, 6, -3);
+  assert.deepEqual(seats, [maker, runner], "nobody is moved to walk straight out through the counter");
+});

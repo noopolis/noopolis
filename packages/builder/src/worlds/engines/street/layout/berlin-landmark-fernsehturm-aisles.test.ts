@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { validateSociety, type Society } from "@noopolis/model";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { cafeService, floorInWorld, streetLocator, streetNavigation, type Placed } from "../../../shared/layout/index.ts";
+import { cityMapScene } from "./city-map-scene.ts";
+
+// Brewed Awakening in the Sphere: Crema-12 makes at the counter, Max Blackwood carries every cup to the tables.
+const project: Society = validateSociety(registryDocument("society/scene-brewed-awakening"));
+project.population = undefined;
+const scene = cityMapScene(project, false, false), cafe = scene.buildings.get("brewed-awakening")!;
+const locate = streetLocator(scene, project, streetNavigation(scene, project).resolve);
+const anchor = (id: string): Placed => {
+  const found = locate("brewed-awakening", id);
+  assert.ok(!found.offstage && found.inside?.floor === 2, id + " is in the Sphere café");
+  return found;
+};
+const maker = anchor("crema-12"), runner = anchor("max-blackwood"), m = runner.interiorScale ?? 1;
+// Every guest place in the room: guests one after another, each given its own place by the locator, until the room is
+// full and the next waits elsewhere.
+const guests = new Map<string, Placed>();
+for (let i = 0; i < 40; i++) {
+  const guest = locate("brewed-awakening", "guest-" + i);
+  if (guest.offstage || guest.inside?.floor !== 2) break;
+  const key = guest.at.map((v) => v.toFixed(3)).join("/");
+  if (![...guests.values()].some((other) => other.at.map((v) => v.toFixed(3)).join("/") === key)) guests.set("guest-" + i, guest);
+}
+const service = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => guests.get(id), 1.34)!;
+
+// What stands in the way of a walker: every face of the café floor that rises between knee and chest height, seen from
+// above as a convex outline in the floor's plane.
+const floorY = service.maker[1];
+const obstacles = floorInWorld(cafe, 2).faces.map((face) => face.points).filter((points) => {
+  const ys = points.map((p) => p[1] ?? 0), low = Math.min(...ys) - floorY, high = Math.max(...ys) - floorY;
+  return high > .25 * m && low < 1.2 * m;
+}).map((points) => points.map((p): [number, number] => [p[0] ?? 0, p[2] ?? 0]));
+const segment = (p: [number, number], a: [number, number], b: [number, number]): number => {
+  const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
+};
+const clearance = (p: [number, number]): number => Math.min(...obstacles.map((outline) => {
+  let inside = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [xi, zi] = outline[i]!, [xj, zj] = outline[j]!;
+    if ((zi > p[1]) !== (zj > p[1]) && p[0] < (xj - xi) * (p[1] - zi) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside ? 0 : Math.min(...outline.map((a, i) => segment(p, a, outline[(i + 1) % outline.length]!)));
+}));
+
+// A clear aisle a runner with a tray walks without brushing a chair: 80 cm wide, so 40 cm each side of the walk.
+const AISLE_M = .8, ENDS_M = .9;
+
+test("the Sphere café seats its guests at tables and Max reaches every one from the counter", () => {
+  assert.ok(guests.size >= 6, "the café seats at least six guests");
+  for (const id of guests.keys()) assert.ok(service.route("post", { guest: id }).length > 0, "a way to " + id);
+});
+
+test("Max walks between the counter, the pass, the till and every table along aisles at least 80 cm wide", () => {
+  const walks = [["post", "pass"], ["post", "till"], ...[...guests.keys()].map((id) => ["post", { guest: id }] as const)] as const;
+  for (const [from, to] of walks) {
+    const walk = service.route(from, to), name = JSON.stringify(to);
+    // Leave out the last steps at either end, where the runner stands at the counter or beside a chair on purpose.
+    for (let d = ENDS_M * m; d <= walk.length - ENDS_M * m; d += .1 * m) {
+      const { at } = walk.at(d), clear = clearance([at[0], at[2]]) / m;
+      assert.ok(clear >= AISLE_M / 2, `${name}: ${clear.toFixed(2)} m clear at ${(d / m).toFixed(1)} m of ${(walk.length / m).toFixed(1)} m`);
+    }
+  }
+});

@@ -8,7 +8,7 @@ import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
-import { FACE_BACK, FACE_LEFT, FACE_RIGHT, offset, sitAt, standAt } from "./venue-kit.ts";
+import { FACE_BACK, FACE_DOOR, FACE_LEFT, offset, sitAt, standAt } from "./venue-kit.ts";
 import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
 
 type CafeArea = Pick<VenueArea, "m" | "w" | "back" | "front"> & { x?: number | undefined };
@@ -25,9 +25,9 @@ const MACHINE_X = .7, BESIDE_MACHINE = .72;
 export const COUNTER_BACK = 1.7, STAFF_BACK = .89;
 /** How far the counter's middle stands out from the staff line. */
 export const STAFF_TO_COUNTER = COUNTER_BACK - STAFF_BACK;
-// Tables for two, their chairs facing across x: a row every TABLE_ROW metres leaves a 1.2 m aisle between rows, a
-// table every TABLE_STEP along it a .8 m gap between the chair backs.
-const TABLE_STEP = 2.4, TABLE_ROW = 1.95;
+// Tables for two, their chairs facing each other across the row: a table every TABLE_STEP metres along a row leaves a
+// 1.3 m aisle between tables, a row every TABLE_ROW a .55 m gap between the chair backs of two rows.
+const TABLE_STEP = 2, TABLE_ROW = 2.5;
 
 /** The counter, bar and tables of one cafe room; its people (the staff) stand behind the counter. */
 export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { label: string } {
@@ -109,15 +109,15 @@ function standingBar(m: MeshSink, x: number, from: number, to: number): GuestPla
   return guests;
 }
 
-// Small round tables for two in rows, a chair either side of each across the room, so a clear aisle runs along every
-// row from the door strip; a room too small for a row gets one table. A guest's place on each chair, facing the table.
+// Small round tables for two in rows, a chair either side of each across the row, so a clear aisle runs between every
+// two tables from the door strip; a room too small for a row gets one table. A guest's place on each chair, facing the table.
 function tables(m: MeshSink, left: number, right: number, near: number, far: number): GuestPlace[] {
   const xs = right - left >= TABLE_STEP ? along(left + .8, right - .8, TABLE_STEP) : [(left + right) / 2];
   const zs = far - near >= TABLE_ROW * .6 ? along(near + .2, far - .2, TABLE_ROW) : [(near + far) / 2];
   const guests: GuestPlace[] = [];
   for (const x of xs.length ? xs : [(left + right) / 2]) for (const z of zs.length ? zs : [(near + far) / 2]) {
-    cafeTable(m, x, z, 0, true);
-    guests.push(sitAt(x - .6, z, FACE_RIGHT, CHAIR_TOP), sitAt(x + .6, z, FACE_LEFT, CHAIR_TOP));
+    cafeTable(m, x, z, Math.PI / 2, true);
+    guests.push(sitAt(x, z - .6, FACE_DOOR, CHAIR_TOP), sitAt(x, z + .6, FACE_BACK, CHAIR_TOP));
   }
   return guests;
 }
