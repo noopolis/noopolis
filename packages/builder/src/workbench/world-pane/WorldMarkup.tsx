@@ -8,7 +8,7 @@ import { entity, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
-import { skins } from "../../worlds/contract/index.ts";
+import { skins, streetOnMap } from "../../worlds/contract/index.ts";
 
 const placeBuildings = [
   ["house", "House"],
