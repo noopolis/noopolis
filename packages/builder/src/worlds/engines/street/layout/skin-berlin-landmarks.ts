@@ -234,3 +234,8 @@ export const PRESSEHAUS_FINISH: InteriorFinish = {
   floors: { office: "#d4d8dc", meeting: "#ced6d2", cafe: "#ddd5c5", archive: "#c6ccd0", ops: "#bcc5ca" },
   hall: ["#dfe2e6", "#9fa7b0"],
 };
+
+export const LEIPZIGER_TOWER_FINISH: InteriorFinish = {
+  floors: { office: "#e6e0d2", meeting: "#d9d2c0", reception: "#d4cdbd", breakroom: "#dcd3c0", storage: "#c9c1ae", archive: "#cdc4b0" },
+  hall: ["#ece6da", "#8a5f0f"],
+};

@@ -27,6 +27,8 @@ export interface InteriorSeat {
   seated?: boolean;
   seatTop?: number;
   station?: string | undefined;
+  // What the person does here (writing, editing), shown under their name while they sit at it.
+  doing?: string | undefined;
   child?: boolean | undefined;
   // The way the robot faces, where not toward the door side (+z).
   heading?: number | undefined;

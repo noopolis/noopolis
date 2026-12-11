@@ -93,15 +93,25 @@ test("Covid couple is one open flat in Almagro with Mara and Julián, each one p
   assert.ok(project.people.every((person) => person.mind?.body !== "llm" && !person.mind?.model));
 });
 
-test("Clank & Slop works in the Mossehaus: a desk room per team, the conference upstairs and the paper's day on rules", () => {
+test("Clank & Slop works on one floor of the Leipziger Straße tower, in the middle of its area: a walled room per desk, an office per editor and the conference room", () => {
   const project = validateSociety(registryDocument("society/scene-clank-and-slop"));
   project.population = undefined;
-  const house = cityMapScene(project, false, false).buildings.get("clank-and-slop");
+  const scene = cityMapScene(project, false, false), house = scene.buildings.get("clank-and-slop");
   const floors = house?.plan.floors.map((floor) => floor.map((room) => room.name + (room.people.length ? " " + room.people.length : "")));
   assert.deepEqual(floors, [
-    ["Front desk", "Studio", "Research desk 2", "Editors' desk 2"],
-    ["Conference room", "Reporters' desks 6", "Production desk 3"],
-  ], "each desk of the Mossehaus seats its own team, the conference room beside the reporters");
+    ["Lobby", "Coffee corner", "Post room", "Back issues", "Paper store", "Security desk"],
+    ["Brass's office 1", "Spike's office 1", "Conference room", "Research desk 2", "Newsroom 6", "Production · board wall 3"],
+  ], "the whole newsroom works on one floor, each desk in a room of its own sized for its people");
+  assert.equal(house?.plan.floors[1]?.reduce((sum, room) => sum + room.people.length, 0), 13);
+  assert.equal(house?.plan.floors[1]?.find((room) => room.name === "Conference room")?.type, "meeting", "the conferences meet there");
+  // The floors keep their own heights, so the camera opens on the newsroom, not part way up the 79 m tower.
+  assert.ok(house?.frame?.customLevels);
+  assert.ok((house?.frame?.levels[1] ?? Infinity) < 3, "the newsroom floor is the first over the lobby");
+  // The tower stands in the middle of the simulated area, with city on every side.
+  const [l, r, n, f] = scene.bounds, frame = house?.frame;
+  assert.ok(frame);
+  assert.ok(Math.abs(frame.x - (l + r) / 2) < (r - l) * .1 && Math.abs(frame.z - (n + f) / 2) < (f - n) * .1,
+    `the tower (${frame.x.toFixed(0)}, ${frame.z.toFixed(0)}) stands in the middle of [${[l, r, n, f].map((v) => v.toFixed(0)).join(", ")}]`);
   assert.equal(project.people.length, 13);
   assert.ok(project.people.every((person) => person.mind?.voice), "everyone speaks when a model is set up");
   // Everyone meets in the conference room at 09:30 and 14:30; the release huddle closes the day before 18:00.
@@ -112,5 +122,7 @@ test("Clank & Slop works in the Mossehaus: a desk room per team, the conference 
   assert.equal(at("14:28").length, 13);
   assert.deepEqual(at("17:30").sort(), ["brass", "caslon", "ledger", "pressman", "spike"]);
   const out = project.people.flatMap((person) => person.trips ?? []).filter((trip) => trip.from.startsWith("cs-") && !trip.to.startsWith("clank") && !trip.to.startsWith("home"));
-  assert.deepEqual([...new Set(out.map((trip) => trip.to))].sort(), ["bmf", "bundesrat", "deutscher-dom", "drude-institut", "mauer-panorama"], "reporters go out to research");
+  assert.deepEqual([...new Set(out.map((trip) => trip.to))].sort(), ["arbeitsagentur", "deutscher-dom", "drude-institut", "mauer-panorama", "wissenschaftsforum"], "reporters go out to research");
+  for (const id of ["arbeitsagentur", "deutscher-dom", "drude-institut", "mauer-panorama", "wissenschaftsforum"])
+    assert.ok(scene.buildings.has(id), id + " stands inside the area");
 });

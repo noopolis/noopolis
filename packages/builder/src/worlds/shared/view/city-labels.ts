@@ -3,7 +3,7 @@ import { drawIcons } from "@noopolis/ui";
 import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
-import { personTagAnchor, tagOrder } from "./person-tags.ts";
+import { atSeat, personTagAnchor, tagOrder } from "./person-tags.ts";
 import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 
 export const citySymbols: Readonly<Record<string, string>> = { house: "home", school: "book", office: "org", park: "park" };
@@ -39,7 +39,7 @@ export interface LabelCity {
 export interface LabelInside {
   id: string;
   index: number;
-  seats: { p: Person; at: Point; station?: string | undefined }[];
+  seats: { p: Person; at: Point; station?: string | undefined; doing?: string | undefined }[];
   beds?: { id: string; at: Point }[] | undefined;
   labels: { id?: string | undefined; at: Point; shortLabel?: string | undefined; name: string; key: string }[];
 }
@@ -68,13 +68,15 @@ interface Label {
   roomKey?: string | undefined;
   el: HTMLElement;
   bedOnly?: boolean | undefined;
+  // What the person does at this seat, read under their name while they are at it.
+  doing?: string | undefined;
   // A guest on the open floor: always named where they are.
   visitor?: boolean | undefined;
   place?: LabelPlace;
   sign?: Sign | undefined;
 }
 
-function text(tag: "b" | "span", value: string): HTMLElement {
+function text(tag: "b" | "small" | "span", value: string): HTMLElement {
   const el = document.createElement(tag);
   el.textContent = value;
   return el;
@@ -117,7 +119,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const seated = new Set(inside.seats.map(seat => seat.p.id));
       const upperBeds = (inside.beds || []).filter(bed => !seated.has(bed.id)).flatMap(bed => {
         const p = people.get(bed.id);
-        return p ? [{ p, at: bed.at, station: undefined, bedOnly: true }] : [];
+        return p ? [{ p, at: bed.at, station: undefined, doing: undefined, bedOnly: true }] : [];
       });
       for (const seat of [...inside.seats.map(entry => ({ ...entry, bedOnly: undefined })), ...upperBeds]) {
         const label = add(
@@ -125,12 +127,13 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
           seat.at,
           "city-resident" + (seat.p.id === u.selected ? " chosen" : ""),
           "Inspect " + seat.p.name,
-          el => el.append(text("b", seat.p.name)),
+          el => el.append(text("b", seat.p.name), ...(seat.doing ? [text("small", seat.doing)] : [])),
           "person",
           seat.p.id === u.selected ? 5 : 3,
           seat.station,
         );
         label.bedOnly = seat.bedOnly;
+        label.doing = seat.doing;
       }
       for (const p of visitors) add(p.id, [0, 0, 0], "city-resident" + (p.id === u.selected ? " chosen" : ""), "Inspect " + p.name,
         el => el.append(text("b", p.name)), "person", p.id === u.selected ? 5 : 2).visitor = true;
@@ -207,6 +210,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
     const at = labels.map(n => {
       const tag = n.type === "person" ? personTagAnchor(agentPose?.(n.id ?? ""), inside, n.at) : undefined;
+      if (n.doing) n.el.dataset["away"] = String(!atSeat(tag, n.at));
       const anchor: Point = tag ? tag.at : useSigns && n.sign ? n.sign.at : n.at;
       let occluded = false;
       if (!inside && city.terrainHeight && n.type !== "district") {

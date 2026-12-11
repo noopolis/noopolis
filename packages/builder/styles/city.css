@@ -111,6 +111,8 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
   border-radius:4px; background:var(--city-resident-fill); color:var(--ink-strong); font:var(--weight-strong) var(--text-md) var(--sans,sans-serif);
 }
 .city-resident b { overflow:hidden; text-overflow:ellipsis; font-weight:inherit; }
+.city-resident small { margin-left:5px; color:var(--ink-soft); font:var(--weight-regular) var(--text-sm) var(--sans,sans-serif); }
+.city-resident[data-away="true"] small { display:none; }
 .city-resident::before { content:""; position:absolute; inset:50% 0 auto; height:24px; transform:translateY(-50%); }
 .city-resident:is(.chosen,:hover,:focus-visible) { color:var(--city-chosen-ink); border-color:var(--city-chosen-line); }
 .city-tip {

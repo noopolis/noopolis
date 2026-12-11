@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { personTagAnchor, pickTagOffset, tagOrder, TAG_OFFSETS } from "./person-tags.ts";
+import { atSeat, personTagAnchor, pickTagOffset, tagOrder, TAG_OFFSETS } from "./person-tags.ts";
 
 const floor = { id: "home", index: 0 };
 const seat: [number, number, number] = [0, 0, 0];
@@ -15,6 +15,15 @@ describe("person name tags", () => {
     expect(personTagAnchor({ inside: { id: "bakery", floor: 0 }, at: [9, 0, 9] }, floor, seat)).toBeNull();
     expect(personTagAnchor(undefined, floor, seat)).toEqual({ at: seat, onBody: false });
     expect(personTagAnchor({ offstage: true }, floor, seat)).toEqual({ at: seat, onBody: false });
+  });
+
+  it("say what someone does only while they sit at their own seat", () => {
+    const desk: [number, number, number] = [2, 1.2, 3];
+    const at = (x: number, z: number) => personTagAnchor({ posture: "seated", inside: { id: "home", floor: 0 }, at: [x, 0, z] }, floor, desk);
+    expect(atSeat(at(2.1, 3.1), desk)).toBe(true);
+    expect(atSeat(at(6, 3), desk), "at the conference table, not at the desk").toBe(false);
+    expect(atSeat(personTagAnchor(undefined, floor, desk), desk), "no live body: the tag marks the seat").toBe(true);
+    expect(atSeat(null, desk)).toBe(false);
   });
 
   it("claim their spots in the same order whatever the camera sees", () => {
