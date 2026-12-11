@@ -99,6 +99,11 @@ export function coverUrl(coverId: string, from: string = location.href): string 
   return new URL("covers/" + encodeURIComponent(coverId) + ".avif", pageUrl("home", from)).href;
 }
 
+/** The lazily served static URL of a file of the home page's backdrop (its scene loop and poster). */
+export function homeMediaUrl(file: string, from: string = location.href): string {
+  return new URL("home/" + encodeURIComponent(file), pageUrl("home", from)).href;
+}
+
 // The Library's full-screen preview of a skin, optionally on a chosen layout.
 export function skinPreviewUrl(id: string, from: string = location.href, layout?: string | null): string {
   const here = new URL(from);
