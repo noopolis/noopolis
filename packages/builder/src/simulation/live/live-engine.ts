@@ -1,5 +1,6 @@
 import { gunzipSync, strFromU8 } from "fflate";
 import { enginePayload, loadEnginePayload, type EnginePayload } from "#engine-payload";
+import { RIDE_EVENTS } from "./live-stop-flows.ts";
 import type { SessionInput } from "./live-types.ts";
 
 // In Node the payload is here at once. In the browser it is a lazy chunk: loadEngine() fetches it, and the
@@ -108,13 +109,18 @@ const SEEK_WORKER_SHIM = `\n;(() => {
 })();\n`;
 
 // Sends each settled frame on to a session recording too, once the page hands the worker a port ({ type:
-// "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing.
+// "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing. The recording
+// keeps every event; the page's frames and jump progress leave out the riders' (RIDE_EVENTS), which only the worker
+// reads: a jump's progress held tens of megabytes of them, decoded on the page's main thread.
 const RECORD_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
   let record = null, at = -1, coarse = null, edits = [];
   let lastFrame = null;
+  const rides = new Set(${JSON.stringify(RIDE_EVENTS)});
+  const forPage = (message) => message?.events?.some((e) => rides.has(e.kind))
+    ? { ...message, events: message.events.filter((e) => !rides.has(e.kind)) } : message;
   self.onmessage = (event) => {
     const data = event && event.data;
     if (data && data.type === "record-to") {
@@ -133,11 +139,12 @@ const RECORD_WORKER_SHIM = `\n;(() => {
   self.postMessage = (message, transfer) => {
     if (message?.type !== "frame") {
       if (message?.type === "seek-progress") at = message.tick;
-      return post(message, transfer);
+      return post(forPage(message), transfer);
     }
     at = message.frame.tick;
     if (coarse !== null) { edits.push({ at: coarse, until: at }); coarse = null; }
-    post(edits.length ? { ...message, continuation: edits } : message, transfer);
+    const page = forPage(message);
+    post(edits.length ? { ...page, continuation: edits } : page, transfer);
     edits = [];
     const { frame, simTime, localMinute, events, messages, actResults } = message;
     lastFrame = { frame, simTime, localMinute, events, messages, actResults };
