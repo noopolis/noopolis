@@ -24,7 +24,7 @@ test("provider setup keeps the search and first install in place and tests a mas
       const search = page.getByRole("searchbox", { name: "Search cities and ready-made simulations" });
       const before = await search.boundingBox();
       await search.fill("covid");
-      const tile = page.getByRole("radio", { name: /Buenos Aires/ });
+      const tile = page.getByRole("radio", { name: /Covid 2020 couple/i });
       await tile.locator("img").evaluate((image: HTMLImageElement) => image.decode());
       assert.equal((await search.boundingBox())?.y, before?.y);
 
