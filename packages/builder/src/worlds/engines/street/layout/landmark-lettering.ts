@@ -5,7 +5,7 @@ import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 // Each capital as seven rows of five bits, top row first, the leftmost pixel the highest bit.
-const FONT: Readonly<Record<string, readonly number[]>> = {
+export const LETTER_ROWS: Readonly<Record<string, readonly number[]>> = {
   A: [14, 17, 17, 31, 17, 17, 17], B: [30, 17, 17, 30, 17, 17, 30], C: [14, 17, 16, 16, 16, 17, 14],
   D: [30, 17, 17, 17, 17, 17, 30], E: [31, 16, 16, 30, 16, 16, 31], F: [31, 16, 16, 30, 16, 16, 16],
   G: [14, 17, 16, 23, 17, 17, 15], H: [17, 17, 17, 31, 17, 17, 17], I: [14, 4, 4, 4, 4, 4, 14],
@@ -29,7 +29,7 @@ export function lettering(m: CitySolids, text: string, at: Point2, y: number, u:
   const yaw = Math.atan2(u[1], u[0]);
   let along = -letteringWidth(text) * pixel / 2;
   for (const char of text) {
-    const rows = FONT[char];
+    const rows = LETTER_ROWS[char];
     if (rows)
       rows.forEach((bits, row) => {
         for (let c = 0; c < 5;) {

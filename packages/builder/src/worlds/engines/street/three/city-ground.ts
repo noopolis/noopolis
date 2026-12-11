@@ -7,7 +7,7 @@ import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { surfaceOf } from "../../../shared/three/index.ts";
+import { Surface, surfaceOf } from "../../../shared/three/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
@@ -131,6 +131,12 @@ function pits(sink: GroundSink, map: CityMap, which: readonly number[], coverAt:
     const road = detail.nearestRoad(x, z, 4);
     const angle = road ? Math.atan2(road.along[1], road.along[0]) : 0, c = Math.cos(angle) * PIT_HALF, s = Math.sin(angle) * PIT_HALF;
     const y = GROUND_Y + 0.03 + lift + map.groundOffset(x, z);
+    if (palette.sidewalk.surface === Surface.vereda) {
+      const rim = 1.16, east = c * rim, south = s * rim;
+      sink.quad(Layer.pit, [x - east + south, y - .005, z - south - east], [x + east + south, y - .005, z + south - east],
+        [x + east - south, y - .005, z + south + east], [x - east - south, y - .005, z - south + east],
+        palette.kerb.color, surfaceOf(Surface.kerb, angle));
+    }
     sink.quad(Layer.pit, [x - c + s, y, z - s - c], [x + c + s, y, z + s - c], [x + c - s, y, z + s + c], [x - c - s, y, z - s + c],
       palette.pit.color, surfaceOf(palette.pit.surface, angle));
   }

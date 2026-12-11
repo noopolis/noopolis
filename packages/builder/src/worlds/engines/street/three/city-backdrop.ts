@@ -95,7 +95,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (landmarkOwner(map, building, outline)) continue;
         const shell = shellOf(building, outline, map.city), avenues = index.red.get(building.index);
         const start = sink.floats / 6;
-        drawPortenoBuildingDetails(sink, undefined, map.city, shell, streetFronts(index.detail, shell, avenues), avenues);
+        drawPortenoBuildingDetails(sink, undefined, map.city, shell, streetFronts(index.detail, shell, avenues), avenues, index.detail);
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
       }
     }
