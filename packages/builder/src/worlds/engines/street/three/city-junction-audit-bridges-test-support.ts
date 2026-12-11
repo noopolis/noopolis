@@ -1,7 +1,8 @@
 // Bridges and tram tracks for the junction audit: bridge parapets standing inside a deck (deck on both sides, where
 // side-by-side bridge ways meet or a bridge crosses a mapped bridge area's wide deck), bridge areas' outlines over the
 // water left without a wall, and lane lines painted along a tram track's bed.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { ringsHold, type Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
@@ -10,7 +11,7 @@ import { BackdropSink } from "./city-backdrop-sink.ts";
 import { backdropWayWidth } from "./city-backdrop-lines.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { TRAM_BED_HALF } from "../layout/city-map-way-width.ts";
-import { insideRings, onBridgeArea, overWater } from "./city-bridge-decks.ts";
+import { onBridgeArea } from "./city-bridge-decks.ts";
 
 const CELL = 8;
 
@@ -76,8 +77,8 @@ export function bridgeAndTrackCounts(map: CityMap, markings: readonly Point2[][]
           const p: Point2 = [a[0] + ((b[0] - a[0]) * t) / length, a[1] + ((b[1] - a[1]) * t) / length];
           // Open water a step out from the outline, on whichever side the area is not (not another deck).
           const n: Point2 = [-(b[1] - a[1]) / length * 0.6, (b[0] - a[0]) / length * 0.6];
-          const out: Point2 = insideRings(area.rings, p[0] + n[0], p[1] + n[1]) ? [p[0] - n[0], p[1] - n[1]] : [p[0] + n[0], p[1] + n[1]];
-          if (overWater(map, out[0], out[1]) && !decks.covers(out) && !onBridgeArea(map, out[0], out[1]) && !walls.covers(p)) bridgeRimsOpen.push(p);
+          const out: Point2 = ringsHold(area.rings, p[0] + n[0], p[1] + n[1]) ? [p[0] - n[0], p[1] - n[1]] : [p[0] + n[0], p[1] + n[1]];
+          if (onWater(map, out[0], out[1]) && !decks.covers(out) && !onBridgeArea(map, out[0], out[1]) && !walls.covers(p)) bridgeRimsOpen.push(p);
         }
       });
   }
