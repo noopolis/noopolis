@@ -50,7 +50,7 @@ function leadingObject(text: string): string {
 
 /** The steps of a "Script:" in an agent's brief. The brief goes on after the script, on the same line too. */
 export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
-  const script = /Script:\s*(.*)$/s.exec(brief ?? "")?.[1] ?? "";
+  const script = /Script:[ \t]*([\s\S]*?)(?:\r?\n[ \t]*\r?\n|$)/u.exec(brief ?? "")?.[1] ?? "";
   const steps: { name: string; arguments: object }[] = [];
   for (let rest = script.trim(); /^[a-z_]+(\s+\{|\s*(\||$))/.test(rest);) {
     const name = /^[a-z_]+/.exec(rest)![0], after = rest.slice(name.length).trimStart();

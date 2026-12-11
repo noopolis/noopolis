@@ -7,7 +7,7 @@ import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/li
 import { frameTime, type FrameReply } from "./live-log.ts";
 
 /** A rider's line, vehicle, boarding stop and walk stage, and the stop its vehicle stands at. */
-export interface LiveRiding { line: string; vehicle: string; board?: string; stop?: string; stage?: string }
+export interface LiveRiding { line: string; vehicle?: string; board?: string; stop?: string; stage?: string }
 export interface LiveWhereabouts { sleeping?: boolean; id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
@@ -31,9 +31,9 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
       id: agent.id, moving: agent.place === undefined && agent.to !== undefined,
       ...(agent.place !== undefined && { place: agent.place }), ...(agent.from !== undefined && { from: agent.from }),
       ...(agent.to !== undefined && { to: agent.to }), ...(agent.progress !== undefined && { progress: agent.progress }),
-      ...(agent.service && agent.vehicleId && { riding: {
-        line: agent.service, vehicle: agent.vehicleId, ...(agent.board && { board: agent.board }), ...(agent.stage && { stage: agent.stage }),
-        ...(stops.get(agent.vehicleId) && { stop: stops.get(agent.vehicleId) as string }),
+      ...(agent.service && { riding: {
+        line: agent.service, ...(agent.vehicleId && { vehicle: agent.vehicleId }), ...(agent.board && { board: agent.board }), ...(agent.stage && { stage: agent.stage }),
+        ...(agent.vehicleId && stops.get(agent.vehicleId) && { stop: stops.get(agent.vehicleId) as string }),
       } }),
     }));
     // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.

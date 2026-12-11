@@ -104,7 +104,7 @@ export function createWorld(options: WorldOptions) {
   };
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
   const vehicles = new Map<string, WorldPlace>();
-  const vehicleOf = (riding: Riding): WorldPlace => {
+  const vehicleOf = (riding: Riding & { vehicle: string }): WorldPlace => {
     const id = vehicleId(riding);
     const known = vehicles.get(id);
     if (known) return known;
