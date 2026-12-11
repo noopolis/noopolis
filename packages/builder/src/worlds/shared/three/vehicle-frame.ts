@@ -2,6 +2,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import { MODEL_PER_METRE, robotHardware, robotEnamel, robotSeatHeight, trafficVisible, type SceneCamera } from "../layout/index.ts";
 import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
+import { riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
@@ -50,18 +51,8 @@ function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<Bo
 
 // Measure a shared rider once. Fit around the seat contact, so changing size
 // keeps the thighs on the cushion and clears the ceiling, even in a hat.
-const extents = new WeakMap<CityMesh, readonly [number, number]>();
 function fitRider(mesh: CityMesh, scale: number, above: number, below: number): number {
-  let extent = extents.get(mesh);
-  if (!extent) {
-    let low = Infinity, high = -Infinity;
-    for (let index = 1; index < mesh.vertices.length; index += 6) {
-      low = Math.min(low,mesh.vertices[index]!);
-      high = Math.max(high,mesh.vertices[index]!);
-    }
-    extent = [low,high];
-    extents.set(mesh,extent);
-  }
+  const extent = riderSpan(mesh);
   return Math.min(1 / MODEL_PER_METRE, above / Math.max(.01,extent[1]*scale-robotSeatHeight),
     below / Math.max(.01,robotSeatHeight-extent[0]*scale));
 }

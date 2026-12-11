@@ -244,7 +244,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     if (alpha >= 1) {
       for (const part of parts) casters.push({ geometry: part, instanced: false });
-      if (castTraffic) for (const part of instanced) casters.push({ geometry: part, instanced: true });
+      if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
     }
   }
 

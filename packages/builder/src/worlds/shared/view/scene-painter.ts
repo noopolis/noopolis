@@ -157,6 +157,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       deformation: rig?.deformation ?? (item.deformation ? vec3(item.deformation) : null),
       ...(gait && { gait }), ...(item.palette && { palette: item.palette }),
       ...(item.mesh.surfaceData && { surface: item.mesh.surfaceData }),
+      ...(item.mesh.triangleIndices && { triangleIndices: item.mesh.triangleIndices }),
+      ...(item.cabin && { cabin: true }),
       ...(item.mesh.normals && { normals: item.mesh.normals }), ...(item.mesh.idleFrame && { frame: item.mesh.idleFrame }),
       ...(item.mesh.skin && { bones: bones(item.mesh) }), ...(item.pose && { pose: item.pose }),
       };
