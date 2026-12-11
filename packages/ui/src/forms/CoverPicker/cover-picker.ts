@@ -13,6 +13,8 @@ export interface CoverPickerGroup<T extends string, O extends CoverPickerOption<
   id: string;
   label: string;
   options: readonly O[];
+  // Large tiles: a group to see first, such as our picks.
+  large?: boolean;
 }
 
 const fold = (text: string): string => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();

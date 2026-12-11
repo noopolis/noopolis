@@ -1,7 +1,8 @@
-// The New simulation picker's groups, DOM-free: real cities first, one card per city, with the ready-made simulations
-// on that city's map as ways to start it; then the made-up worlds; then the ready-made simulations on no city's map.
+// The New simulation picker's groups, DOM-free: our picks first, then real cities, one card per city, with the other
+// ready-made simulations on that city's map as ways to start it; then the made-up worlds; then the ready-made
+// simulations on no city's map. A pick shows only among the picks, so each story has one way in.
 import { blueprintRegistry, ownLayout, type Society } from "@noopolis/model";
-import { isPlaceStart, libraryKind, placeStarts, presetCoverId, projectFromTemplate, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { isPlaceStart, libraryKind, pickedPresets, placeStarts, presetCoverId, projectFromTemplate, projectTemplates, type LibraryWorkspace, type Template } from "../../simulation/catalog/index.ts";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
 
 export const TEMPLATE = "template:";
@@ -26,14 +27,18 @@ const engineLine: Record<string, string> = {
 // The starts that open in a place of the empty town, by their picker id.
 const placeLine: Record<string, string> = { building: "An office in a street", mind: "A robot in an office" };
 
-export interface StartGroups { cities: CityCard[]; blank: WorldOption[]; rest: PresetOption[] }
+export interface StartGroups { picks: PresetOption[]; cities: CityCard[]; blank: WorldOption[]; rest: PresetOption[] }
 
 /** The picker's choices from the registry and the workspace's own ready-made simulations. */
 export function startGroups(data: LibraryWorkspace): StartGroups {
-  const presets = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society").map((p): PresetOption => {
+  const option = (p: Template, description?: string): PresetOption => {
     const design = p.societyPreset ?? projectFromTemplate(p);
-    return { id: TEMPLATE + p.id, name: p.name, description: design.description ?? "", layout: ownLayout(design, design), people: design.people.length, design, coverId: presetCoverId(p) };
-  });
+    return { id: TEMPLATE + p.id, name: p.name, description: description ?? design.description ?? "", layout: ownLayout(design, design), people: design.people.length, design, coverId: presetCoverId(p) };
+  };
+  const picks = pickedPresets().map(({ template, line }) => option(template, line));
+  const picked = new Set(picks.map((pick) => pick.id));
+  const presets = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society")
+    .map((p) => option(p)).filter((preset) => !picked.has(preset.id));
   const world = (each: { id: string; name: string; description: string; tags?: readonly string[] }): WorldOption =>
     ({ id: each.id, name: each.name, description: each.description, tags: each.tags ?? [], layout: blueprintRegistry.get(each.id)?.layout });
   const { cities, rest } = groupStarts(blueprints.all.filter((each) => !madeUp.has(each.id)).map(world), presets);
@@ -42,7 +47,7 @@ export function startGroups(data: LibraryWorkspace): StartGroups {
     ...skins.all.filter((each) => !blueprintRegistry.get(each.id))
       .map((each) => world(isPlaceStart(each.id) ? { ...each, description: placeStarts[each.id].detail } : each)),
   ];
-  return { cities, blank, rest };
+  return { picks, cities, blank, rest };
 }
 
 /** A made-up world's short card line. */

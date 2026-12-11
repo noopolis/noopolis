@@ -1,5 +1,5 @@
-// The one way to start a simulation: a name and where it starts, picked from pictures. Real cities come first, one
-// card each; a city with ready-made simulations on its map offers them as ways to start it, beside Empty. Then the
+// The one way to start a simulation: a name and where it starts, picked from pictures. Our picks come first, as large
+// cards, then real cities, one card each; a city with ready-made simulations on its map offers them as ways to start it, beside Empty. Then the
 // empty town and the other made-up worlds, then the ready-made simulations on no city's map. The bar above Create
 // always says what is chosen, even while a search hides its card. Teams and organizations are a quiet link below.
 import * as React from "react";
@@ -28,8 +28,11 @@ function presetCover(preset: PresetOption): React.ReactNode {
   return preset.design ? <WorldCover project={preset.design} kind={skins.resolve(preset.design).id} coverId={preset.coverId} label="" /> : null;
 }
 
-function useGroups(starts: StartGroups): { id: string; label: string; options: CoverPickerItem<string>[] }[] {
+function useGroups(starts: StartGroups): { id: string; label: string; large?: boolean; options: CoverPickerItem<string>[] }[] {
   return React.useMemo(() => [
+    { id: "picks", label: "Our picks", large: true, options: starts.picks.map((pick) => ({
+      id: pick.id, label: pick.name, detail: pick.description, keywords: "pick story " + (pick.design?.description ?? ""), cover: presetCover(pick),
+    })) },
     { id: "cities", label: "Real cities", options: starts.cities.map((card) => ({
       id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id, card.starts),
       keywords: [card.description, card.tags.join(" "), "city map", ...card.starts.map((start) => start.name + " " + start.description)].join(" "),
@@ -56,9 +59,9 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
   const name = React.useRef<HTMLInputElement>(null);
   const city = starts.cities.find((card) => card.id === choice);
   const world: WorldOption | PresetOption | undefined = city ?? starts.blank.find((each) => each.id === choice)
-    ?? starts.rest.find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
+    ?? [...starts.picks, ...starts.rest].find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
   const preset = choice.startsWith(TEMPLATE) ? choice : city?.starts.some((each) => each.id === start) ? start : "";
-  const presetName = [...starts.rest, ...(city?.starts ?? [])].find((each) => each.id === preset)?.name;
+  const presetName = [...starts.picks, ...starts.rest, ...(city?.starts ?? [])].find((each) => each.id === preset)?.name;
   const placeholder = defaultName(choice ? world?.name : undefined, presetName);
   function choose(next: string): void {
     setChoice(next);

@@ -9,6 +9,7 @@ export interface CoverPickerGroup<T extends string, O extends CoverPickerOption<
     id: string;
     label: string;
     options: readonly O[];
+    large?: boolean;
 }
 /** The groups with only the options whose words all appear in the label, detail or keywords; empty groups drop. */
 export declare function filterGroups<T extends string, O extends CoverPickerOption<T>>(groups: readonly CoverPickerGroup<T, O>[], query: string): CoverPickerGroup<T, O>[];

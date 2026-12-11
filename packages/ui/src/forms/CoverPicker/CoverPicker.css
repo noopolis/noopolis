@@ -17,6 +17,9 @@
 .ui-cover-grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr)); gap: var(--space-3);
 }
+.ui-cover-group.is-large .ui-cover-grid { grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); }
+.ui-cover-group.is-large .ui-cover-label { font-size: var(--text-lg); }
+.ui-cover-group.is-large .ui-cover-detail { -webkit-line-clamp: 3; font-size: var(--text-md); }
 .ui-cover-tile {
   position: relative; display: grid; grid-template-rows: auto 1fr; overflow: hidden;
   padding: 0; border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md);
@@ -35,7 +38,7 @@
 }
 .ui-cover-art > * { display: block; width: 100%; height: 100%; }
 .ui-cover-art img { width: 100%; height: 100%; object-fit: cover; }
-.ui-cover-text { display: grid; gap: var(--space-1); align-content: start; padding: var(--space-2) var(--space-3) var(--space-3); }
+.ui-cover-text { display: grid; gap: var(--space-1); align-content: start; align-self: start; padding: var(--space-2) var(--space-3) var(--space-3); }
 .ui-cover-label { font-size: var(--text-md); font-weight: var(--weight-strong); line-height: var(--leading-tight); }
 .ui-cover-detail {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
