@@ -110,7 +110,6 @@ function laidOut(project: Society): NonNullable<typeof kept> {
 
 /** A design's layout: the one kept for it, or worked out here. */
 export const cityMapLayout = (project: Society): MapLayout => laidOut(project).layout;
-
 /** Whether this thread holds a design's layout, so building its scene lays nothing out. */
 export const cityMapLaidOut = (project: Society): boolean => !!keptFor(project);
 const laidOutListeners = new Set<() => void>();
