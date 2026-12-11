@@ -343,7 +343,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           crowdAt: layer.frame.crowd?.at,
           parkedAt: layer.frame.parkedAt,
           flowsByProfile: layer.frame.flows?.byProfile ?? layer.frame.crowd?.byProfile,
-          seed: project.id,
+          seed: project.id, tickSeconds: layer.frame.tickSeconds,
         }, visibleGroundBounds(camera, ROAD_Y, 16), renderTick, scale, architecture)
         : vehicleTraffic;
       const stationRiders = openUnderground
