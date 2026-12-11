@@ -19,6 +19,7 @@ from kit_mesh import Shape, triangles  # noqa: E402
 from kit_rooms import BUILDERS as ROOMS  # noqa: E402
 from kit_detail import BUILDERS as DETAIL, grain
 from kit_trade import BUILDERS as TRADE
+from kit_street import BUILDERS as STREET
 from kit_wet import BUILDERS as WET  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +27,7 @@ REACH = 2.4
 # Triangle budgets per fixture: the far model is what a whole floor of desks or a tower's flats can afford.
 BUDGET = {"near": 2600, "far": 180}
 PALETTE = {
+    "iron": "#303e39", "accent": "#376480", "stop": "#ff4526", "go": "#43db82", "muted": "#393731",
     "grain": "#96683f", "sky": "#a7bfd2", "sun": "#ffc278", "hills": "#72899a", "forest": "#365957",
     "bread": "#c97f39",
     "porcelain": "#f2f1ec", "seat": "#f7f6f1", "water": "#a8cad0", "chrome": "#c9cfd2", "carcass": "#e9e5db",
@@ -129,11 +131,10 @@ def build(name, builder, lod, rays):
     return sheet, [(part, pos, fld, out) for part, (_, pos, fld, out) in parts.items()], len(tris)
 
 
-def main():
+def write_kit(builders, prefix, reach):
     out = arg("out", os.path.join(HERE, "..", "src", "worlds", "shared", "three", "interiors"))
-    manifest = os.path.join(HERE, "..", "src", "worlds", "shared", "layout", "interior-kit.json")
+    manifest = os.path.join(HERE, "..", "src", "worlds", "shared", "layout", prefix + "-kit.json")
     os.makedirs(out, exist_ok=True)
-    builders = {**WET, **ROOMS, **DETAIL, **TRADE}
     meshes = {"near": [], "far": []}
     sheets = {}
     for name in sorted(builders):
@@ -148,9 +149,10 @@ def main():
         print(f"{name}: near {sheets[name]['near']} far {sheets[name]['far']} triangles")
     sizes = {}
     for lod in ("near", "far"):
-        sizes[lod] = write_glb(os.path.join(out, lod + ".glb"), meshes[lod], {"kit": "noopolis.interior-kit.v1"}, REACH,
+        filename = ("street-" if prefix == "street" else "") + lod + ".glb"
+        sizes[lod] = write_glb(os.path.join(out, filename), meshes[lod], {"kit": f"noopolis.{prefix}-kit.v1"}, reach,
                                "noopolis blender/build_interiors.py")
-    doc = {"format": "noopolis.interior-kit.v1", "reach": REACH, "colors": PALETTE, "fixtures": sheets}
+    doc = {"format": f"noopolis.{prefix}-kit.v1", "reach": reach, "colors": PALETTE, "fixtures": sheets}
     with open(manifest, "w") as f:
         json.dump(doc, f, indent=1, sort_keys=True)
         f.write("\n")
@@ -158,4 +160,5 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    write_kit(STREET, "street", 4)
+    write_kit({**WET, **ROOMS, **DETAIL, **TRADE}, "interior", REACH)

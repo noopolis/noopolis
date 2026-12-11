@@ -1,5 +1,6 @@
 {
  "colors": {
+  "accent": "#376480",
   "back": "#c07f63",
   "bed-frame": "#8a6a50",
   "book-a": "#8c3b32",
@@ -26,6 +27,7 @@
   "forest": "#365957",
   "glass": "#d9e9eb",
   "glow": "#ff5a1f",
+  "go": "#43db82",
   "grain": "#96683f",
   "grout": "#e8e2d6",
   "handle": "#aeb5b8",
@@ -34,6 +36,7 @@
   "hob": "#1d1f22",
   "inner": "#f6f4ee",
   "inside": "#f4f7f7",
+  "iron": "#303e39",
   "jar": "#c89a5a",
   "keys": "#2f3134",
   "keys-light": "#d9d9d6",
@@ -47,6 +50,7 @@
   "metal-dark": "#3a3b3d",
   "mirror": "#b8ccd2",
   "mirror-frame": "#d8d2c4",
+  "muted": "#393731",
   "oven-door": "#2c2e31",
   "oven-glass": "#141619",
   "oven-light": "#f6b54a",
@@ -67,6 +71,7 @@
   "soil": "#4a3a2c",
   "steel": "#b4bcbf",
   "stone": "#8c8378",
+  "stop": "#ff4526",
   "sun": "#ffc278",
   "tile": "#2f6a63",
   "top": "#d8c3a0",
