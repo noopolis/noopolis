@@ -82,7 +82,7 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     city: "Florence",
     location: "Ponte Vecchio, Arno & Duomo",
     holdMs: 7_600,
-    alt: "Morning rain clearing along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
+    alt: "Dusk light along the Arno from Ponte Vecchio past Palazzo Vecchio to the Florence Duomo.",
   },
   {
     id: "athens-acropolis",
@@ -103,13 +103,13 @@ export const LANDING_SLIDES: readonly LandingSlide[] = [
     alt: "Low morning-rush pass over Alexanderplatz where S-Bahn trains, trams, buses, cars and pedestrians cross.",
   },
   {
-    id: "berlin-hauptbahnhof-platform",
+    id: "berlin-friedrichstrasse-platform",
     kind: "video",
     shotLabel: "Street pass",
     city: "Berlin",
-    location: "Hauptbahnhof Stadtbahn",
+    location: "Friedrichstraße S-Bahn",
     holdMs: 20_400,
-    alt: "Platform-level view as an S-Bahn train arrives, dwells and departs at Berlin Hauptbahnhof.",
+    alt: "Platform-level view as an S-Bahn train arrives, stops and pulls out of Berlin Friedrichstraße.",
   },
   {
     id: "berlin-alexanderplatz-crossing",
