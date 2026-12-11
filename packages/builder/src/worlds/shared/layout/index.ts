@@ -72,6 +72,7 @@ export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";
 export * from "./body-gait.ts";
+export { animalStep } from "./animal-stride.ts";
 export * from "./body-idle.ts";
 export * from "./body-idle-pose.ts";
 export * from "./body-skeleton.ts";

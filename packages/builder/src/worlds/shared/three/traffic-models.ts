@@ -2,7 +2,7 @@ import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type P
 import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
-  robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
+  animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { robot, seatedRobotMesh } from "./robot-stand-in.ts";
@@ -62,6 +62,7 @@ export interface TrafficPose {
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
   stride?: number | undefined;
+  groundDistance?: number | undefined;
   step?: number | undefined;
   passing?: number | undefined;
   stage?: string | undefined;
@@ -344,7 +345,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const stride = pose.stride;
     if (body?.look?.look === "person" && !body.idle && mode === "walk")
       body.passing = pose.passing ?? (typeof stride === "number" ? Math.cos(walkPhaseFromDistance(stride, scale)) : 0);
-    const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
+    const distance = pose.groundDistance ?? stride, look = body?.look;
+    const gaitStep = distance !== undefined && (look?.look === "horse" || look?.look === "dog" || look?.look === "cat")
+      ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3)
+      : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,

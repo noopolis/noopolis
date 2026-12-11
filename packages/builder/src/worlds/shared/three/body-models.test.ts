@@ -2,13 +2,29 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyMesh, bodyModels, bodyModelsVersion, loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import { lookModel } from "./body-look-models.ts";
+import { trafficInstances } from "./traffic-models.ts";
+import { trafficPoint } from "../layout/index.ts";
 import { authoredSizes } from "./look-pets.ts";
 import type { GlbMesh } from "./body-glb.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import { cityMesh, type CityMesh } from "./city-mesh.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 
 const animals = Object.keys(authoredSizes) as (keyof typeof authoredSizes)[];
 const poses = ["standing", "lying", "sleeping"] as const;
 const files = ["far", ...animals];
+test("small horses share the crowd mesh and reserve close coats for the foreground", async () => {
+  await preloadBodyModels(["far", "horse"]);
+  const horses = trafficInstances(["bay", "chestnut"].map((id) => ({ id, mode: "walk", at: [0, 0, 0] as const })),
+    "modern", {}, undefined, () => "horse");
+  function draw(scale: number) {
+    return robotBodyFrame({ scale, w: 600, h: 600, down: [0, -1, 0], project: () => ({ x: 300, y: 300, depth: 0 }) },
+      cityMesh(), null, horses, Infinity).traffic!;
+  }
+  const crowd = draw(26);
+  assert.equal(crowd.length, 2);
+  assert.ok(crowd.every((item) => item.mesh === horses[0]!.body!.look!.mid));
+  assert.ok(draw(120).every((item) => !!item.mesh.surfaceData));
+});
 const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
 
 // Each vertex of a mesh's part as [x, y, z].
@@ -83,5 +99,23 @@ test("the looks draw the authored animals once their files are in, light enough 
     // An authored near model holds thousands of faces; the stand-ins hold a few hundred.
     assert.ok(faces(model.near) > 1500, look + " draws its authored model close up: " + faces(model.near));
     assert.ok(faces([model.mid, ...model.parts]) < 420, look + " stays light for crowds");
+    const near = model.near[0]!;
+    assert.equal(near.surfaceData?.length, near.vertexCount * 4);
+    assert.ok(near.normals?.every(Number.isFinite));
+    assert.ok(!model.mid.surfaceData);
   }
+});
+
+test("the horse reaches 1.6 m at its withers and tracks distance even when the robot swing is zero", async () => {
+  await preloadBodyModels(["far", "horse"]);
+  const withers = Math.max(...partPoints(bodyMesh(loadedBodyModels("horse"), "standing/near")!, "body")
+    .filter(([x]) => x >= .14 && x <= .19).map(([, y]) => y));
+  assert.ok(Math.abs(withers * authoredSizes.horse[0] * 1.445 - 1.6) < .04);
+  const contact = (distance: number) => {
+    const [walker] = trafficInstances([{ id: "bay", mode: "walk", at: [distance, 0, 0], moving: true, step: 0, groundDistance: distance }],
+      "modern", {}, undefined, () => "horse");
+    assert.ok(walker && walker.step >= 2);
+    return trafficPoint([-.27, 0, -.086], { ...walker, turn: [1, 0] })[0]!;
+  };
+  assert.ok(Math.abs(contact(.01) - contact(.11)) < 1e-7);
 });
