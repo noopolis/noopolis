@@ -57,6 +57,9 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   liveRunOpen?: boolean;
   // The project outline beside the work area.
   outline?: boolean;
+  // The right-hand Government and rules panel, and where it opens: a rule template or the seating ("seat").
+  governmentOpen?: boolean;
+  governmentStart?: string;
   mobileInspector?: boolean;
   shelf?: boolean;
   pendingPort?: PendingPort | null;

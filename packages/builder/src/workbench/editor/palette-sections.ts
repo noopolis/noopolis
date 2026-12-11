@@ -51,6 +51,8 @@ export const paletteTabs: { id: string; name: string; icon: IconName; sections: 
   { id: "basics", name: "Start here", icon: "plus", sections: ["Next step", "Ready-made", "Building blocks"],
     help: "The next step for this world, then the parts every design is made of." },
   { id: "places", name: "Places", icon: "home", sections: ["Civic places"], help: "Schools, clinics, parks and other places the city runs." },
+  { id: "government", name: "Rules", icon: "document", sections: ["Government and rules"],
+    help: "A mayor and council in the town hall, and the rules the city keeps: quiet hours, closing times, rules in words." },
   { id: "agents", name: "Agents", icon: "agent", sections: ["Agents"], help: categoryHelp["agents"] ?? "" },
   { id: "teams", name: "Teams", icon: "team", sections: ["Teams"], help: categoryHelp["teams"] ?? "" },
   { id: "families", name: "Families", icon: "people", sections: ["Families"], help: categoryHelp["families"] ?? "" },
@@ -93,6 +95,15 @@ function civicPlaceEntries(dressed: PlaceDressings): PaletteEntry[] {
   });
 }
 
+// Government and rules open their panel, at a starting point; the words people search for them by come along.
+const governmentEntries: PaletteEntry[] = [
+  ["start", "Government and rules", "The town hall, who governs there and the rulebook", "politics law laws rulebook bylaw ordinance policy regulation"],
+  ["seat", "Mayor and council", "Seat people from the city in the town hall", "mayor council councillor alderman government town hall city hall stadhuis"],
+  ["quiet", "Quiet hours", "A rule: everyone home between two times", "rule law curfew quiet noise night home"],
+  ["closing", "Closing time", "A rule: a place shuts on chosen days and hours", "rule law close closed closing opening hours sunday market park shop"],
+  ["words", "Rule in words", "Any rule, written out in plain words", "rule law custom write"],
+].map(([id = "", name = "", detail = "", search = ""]) => entry("government", id, name, detail, "document", "", "rule rules law government " + search));
+
 // An agent preset shows the body it wears in a world; without a look of its own that is its robot.
 function agentArt(id: string, definition: LibraryDefinition | undefined): ModelArt {
   const look = definition && "agent" in definition ? definition.agent.bodyLook : undefined;
@@ -126,6 +137,7 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
     Tools: [],
     Bundles: [],
     "Civic places": civicPlaceEntries(skin.places),
+    "Government and rules": governmentEntries,
     "World systems": worldPackages.flatMap((item) => {
       const state = transportAction(s, item.id);
       if (state && "note" in state) return [];
