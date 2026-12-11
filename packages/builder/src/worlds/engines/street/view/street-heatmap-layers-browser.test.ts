@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
-import { populations } from "../../../contract/index.ts";
+import { populations } from "../../../core/index.ts";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
