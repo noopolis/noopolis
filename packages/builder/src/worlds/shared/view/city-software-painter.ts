@@ -1,5 +1,5 @@
 import {
-  trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS, unpackRgb,
+  cutAt, type Sightline, trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS, unpackRgb,
 } from "../layout/index.ts";
 import type { AtmosphereSource, SceneCamera } from "../layout/index.ts";
 import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
@@ -20,7 +20,7 @@ const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: Tra
 export interface SoftwarePainter {
   draw(cam: SceneCamera, ratio: number, overlay?: PaintOverlay | null, traffic?: readonly TrafficItem[] | null, lighting?: CityLight,
     atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null, selectedId?: string | null, motion?: PaintMotion | null,
-    dots?: DotDraw | null): boolean;
+    dots?: DotDraw | null, sightline?: Sightline): boolean;
   replace(next: SceneMesh): void;
   dispose(): void;
 }
@@ -34,7 +34,7 @@ export interface SoftwareCanvas { width: number; height: number; getContext(type
 
 export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): SoftwarePainter {
   const ctx = canvas.getContext("2d"), weather = atmosphereSoftware(), districtBase = districtBackdrop();
-  let previousTraffic = false;
+  let previousTraffic = false, previousSightline: Sightline | undefined;
   let buffers: Buffers | null = null;
   let previous: SceneCamera | null | undefined, previousOverlay: PaintOverlay | null | undefined, previousRatio: number | undefined;
   let painted: Rect | null | undefined;
@@ -50,7 +50,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
   }
   function draw(cam: SceneCamera, ratio: number, overlay?: PaintOverlay | null, traffic?: readonly TrafficItem[] | null,
     lighting: CityLight = neutralLight, atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null,
-    selectedId?: string | null, motion?: PaintMotion | null, dots?: DotDraw | null): boolean {
+    selectedId?: string | null, motion?: PaintMotion | null, dots?: DotDraw | null, sightline?: Sightline): boolean {
     const w = canvas.width, h = canvas.height;
     if (!w || !h) return false;
     if (!ctx) throw new Error("The software painter needs a 2D canvas.");
@@ -69,6 +69,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     const bodies = bodyFrame(cam, mesh, overlay ?? undefined, traffic ?? undefined, robotDetailBudget.software, selectedId, motion);
     const baseHidden = !overlay?.replaceAll && mesh.figures?.size ? bodies.base?.hidden ?? overlay?.hidden : null;
     const baseTick = bodies.base && !motion?.reducedMotion ? motion?.tick : undefined;
+    let cutScenery = !!sightline;
     function paintFace(face: PaintedFace, alpha = 1, backdrop?: Uint8ClampedArray | null, item?: PaintItem | null, behindEmission?: Uint8Array | null) {
       const pts = face.points.map((point) => {
         const p = item && "project" in item ? item.project(point) : cam.project(item ? trafficPoint(point, item) : point);
@@ -94,7 +95,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
             if (u < 0 || v < 0 || u + v > 1) continue;
             const z = u * a.z + v * b.z + (1 - u - v) * c.z,
               j = y * w + x;
-            if (z < at(depth, j)) continue;
+            if (z < at(depth, j) || (cutScenery && sightline && !item && !face.figure && cutAt(sightline, cam, (x + .5) / ratio, (y + .5) / ratio, z))) continue;
             depth[j] = z;
             const light = face.paint.emissive ? 255 : 0;
             const k = j * 4;
@@ -120,12 +121,13 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     const titles = districts?.titles, boundary = districts?.highlight || null;
     const prev = previous;
     const sameStreet = Boolean((titles === previousTitles || !titles?.length && !previousTitles?.length) &&
-      previousRatio === ratio && prev && prev.scale === cam.scale &&
+      previousSightline === sightline && previousRatio === ratio && prev && prev.scale === cam.scale &&
       prev.ox === cam.ox && prev.oy === cam.oy &&
       cam.right.every((v, i) => v === prev.right[i]) && cam.down.every((v, i) => v === prev.down[i]) &&
       previousOverlay?.id === overlay?.id && previousOverlay?.replaceAll === overlay?.replaceAll &&
       (previousOverlay?.staticBackdrop || null) === (overlay?.staticBackdrop || null) &&
       sameFigures(previousFigures, baseHidden) && sameFigures(previousBodies, bodies.base?.ids));
+    previousSightline = sightline;
     const preview = overlay?.streetScenery ? overlay.preview : null;
     const priorPreview = previousOverlay?.streetScenery ? previousOverlay.preview : null;
     const full = !sameStreet || (overlay && !overlay.streetScenery) || (previousOverlay && !previousOverlay.streetScenery);
@@ -216,6 +218,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     }
     const layers: readonly MeshLayer[] = overlay?.streetScenery ? [] : overlay?.layers || [];
     for (const layer of layers) {
+      cutScenery = !!layer.scenery;
       if (layer.alpha <= 0) continue;
       const backdrop = layer.alpha < 1 ? image.data.slice() : null;
       const behindEmission = backdrop && emission.slice();

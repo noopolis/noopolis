@@ -237,7 +237,7 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
   };
 }
 
-export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number }
+export interface CutLayer { mesh: CityMesh; alpha: number; floor?: number; scenery?: boolean }
 
 // The solids of the buildings a cutaway can open, by id.
 export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefined } }
@@ -311,8 +311,8 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
       frontAlpha = Math.min(1, 2 * (1 - amount));
     const layers: CutLayer[] = [
       { mesh: model.mesh, alpha: 1, floor: index },
-      { mesh: model.front, alpha: frontAlpha },
-      { mesh: model.roof, alpha: roofAlpha },
+      { mesh: model.front, scenery: true, alpha: frontAlpha },
+      { mesh: model.roof, scenery: true, alpha: roofAlpha },
     ];
     return {
       ...model,

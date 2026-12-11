@@ -161,7 +161,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
-    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost, detailedLook);
+    const flat = ghost ? materials.ghost() : materials.model(false, "solid", 1, true), wall = materials.facade(ghost, detailedLook);
     for (const { tile, flats, facades } of draws) {
       const held = tileRanges(tile);
       if (!held) continue;
@@ -211,16 +211,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     if (draw.alpha <= 0) return;
     const ranges = model(draw.vertices);
     const parts = draw.spans.filter(([from, to]) => to > from).map(([from, to]) => ranges.range(from, to - from));
-    opacity(draw.alpha, parts, bodies.draw(draw.bodies));
+    opacity(draw.alpha, parts, bodies.draw(draw.bodies), draw.scenery);
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void {
     if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items));
   }
-  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[]): void {
+  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], scenery = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
       if (parts.length) {
-        const material = materials.model(false, pass, alpha);
+        const material = materials.model(false, pass, alpha, scenery);
         for (const part of parts) emit(part, material);
       }
       if (instanced.length) {
@@ -244,6 +244,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
+      materials.section(frame.sightline);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       drawn.clear();

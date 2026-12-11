@@ -1,7 +1,7 @@
 import type { Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import type { WorldDressing } from "../../../core/index.ts";
-import type { SceneCamera } from "../../../shared/layout/index.ts";
+import type { SceneCamera, Sightline } from "../../../shared/layout/index.ts";
 import { placeAt, type PickOverlay } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { StreetMapVisits } from "./street-map-visits.ts";
@@ -14,8 +14,8 @@ const isVehicle = (actor: StreetActor): actor is StreetActor & VehicleState => t
 
 /** What the tooltip says over a point of the street: a stop, a place and who is in it, or a map building. */
 export function placeTip(city: DrawnStreetScene, visits: StreetMapVisits, camera: SceneCamera, x: number, y: number,
-  overlay: PickOverlay | null | undefined): string {
-  const id = placeAt(city.mesh, camera, x, y, overlay), stop = id ? city.transit?.stations.get(id) : undefined;
+  overlay: PickOverlay | null | undefined, sightline?: Sightline): string {
+  const id = placeAt(city.mesh, camera, x, y, overlay, sightline), stop = id ? city.transit?.stations.get(id) : undefined;
   if (stop) return stop.name;
   const b = id ? city.buildings.get(id) : undefined;
   if (!b) return id ? "" : visits.title(camera, x, y) ?? "";

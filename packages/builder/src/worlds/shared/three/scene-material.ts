@@ -3,6 +3,7 @@
 // use a variant that draws windows (facade-shader.ts) and a map's ground one that draws its paving
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
+import type { Sightline } from "../layout/index.ts";
 import {
   AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
@@ -62,6 +63,9 @@ export interface LightTexture {
 }
 
 export class SceneMaterials {
+  private readonly cut = { value: [0, 0, 0, 0] };
+  private readonly uncut = { value: [0, 0, 0, 0] };
+  private readonly cutFront = { value: [0, 1, 0] as readonly number[] };
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
   private readonly glow: Uniform<number> = { value: 0 };
   private readonly facadeModeUniform: Uniform<number> = { value: 0 };
@@ -90,6 +94,11 @@ export class SceneMaterials {
     this.light.viewTilt.value = tilt;
     if (front) this.detail.viewFront.value = [...front];
     this.usedBlends = 0;
+  }
+
+  section(cut?: Sightline): void {
+    this.cut.value = cut ? [...cut.center, cut.radius] : this.uncut.value;
+    if (cut) this.cutFront.value = cut.front;
   }
 
   // Binds procedural texture arrays for the detailed look, or clears them when unused.
@@ -153,10 +162,11 @@ export class SceneMaterials {
   }
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.
-  model(traffic: boolean, pass: ModelPass, alpha = 1): RawShaderMaterial {
-    if (pass === "blend") return this.blend(EqualDepth, traffic, alpha);
-    return this.cached(traffic + "/" + pass, () => {
+  model(traffic: boolean, pass: ModelPass, alpha = 1, scenery = false): RawShaderMaterial {
+    if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, scenery);
+    return this.cached(traffic + "/" + pass + "/" + scenery, () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
+      material.uniforms.cutCenterRadius = scenery ? this.cut : this.uncut;
       this.set(material, { trafficPass: traffic });
       return material;
     });
@@ -200,7 +210,7 @@ export class SceneMaterials {
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 },
-        facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
+        cutCenterRadius: this.cut, cutFront: this.cutFront, facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
@@ -213,12 +223,13 @@ export class SceneMaterials {
   }
 
   // A pooled blend material, handed out once per frame so each draw keeps its own opacity.
-  private blend(depthFunc: typeof EqualDepth | typeof LessEqualDepth, traffic: boolean, alpha: number): RawShaderMaterial {
+  private blend(depthFunc: typeof EqualDepth | typeof LessEqualDepth, traffic: boolean, alpha: number, scenery = false): RawShaderMaterial {
     const material = (this.blends[this.usedBlends++] ??= this.create({
       blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
       blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
     }));
     material.depthFunc = depthFunc;
+    material.uniforms.cutCenterRadius = scenery ? this.cut : this.uncut;
     this.set(material, { trafficPass: traffic, opacity: alpha });
     return material;
   }
@@ -242,7 +253,7 @@ export class SceneMaterials {
       vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
-        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
+        cutCenterRadius: this.uncut, cutFront: this.cutFront, opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });

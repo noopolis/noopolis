@@ -3,6 +3,7 @@
 // wall's shaded colour, and the facade coordinates (along the wall in bays, height above the building's floor, the
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
+import { sightlineShader } from "./sightline-shader.ts";
 import { lamplight } from "../layout/index.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -96,6 +97,7 @@ uniform float nightGlow;
 uniform float opacity;
 uniform float facadeMode;
 out vec4 fragColor;
+${sightlineShader}
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
@@ -110,6 +112,7 @@ ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 void main(){
+  cutScenery(point);
   float seed=kind.x,style=kind.y,bay=kind.w;
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;

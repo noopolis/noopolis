@@ -1,5 +1,5 @@
 import type { Point, SceneCamera } from "../../../shared/layout/index.ts";
-import { trafficPoint } from "../../../shared/layout/index.ts";
+import { cutAt, type Sightline, trafficPoint } from "../../../shared/layout/index.ts";
 import { cityMesh, type CityMesh, type MeshFace } from "../../../shared/three/index.ts";
 import type { SeatedRider, Overlay, TrafficItem } from "../../../shared/three/index.ts";
 
@@ -71,7 +71,7 @@ export function streetFaceDepth(face: MeshFace, camera: Pick<SceneCamera, "proje
   return hit;
 }
 
-function covers(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth: number, first: number, end: number, hidden?: ReadonlySet<string> | null): boolean {
+function covers(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth: number, first: number, end: number, sightline?: Sightline, hidden?: ReadonlySet<string> | null): boolean {
   const span = (axis: readonly number[], half: Vec3): number => Math.abs(axis[0]!) * half[0] + Math.abs(axis[1]!) * half[1] + Math.abs(axis[2]!) * half[2];
   for (const b of blocksOf(mesh)) {
     if (b.last <= first || b.first >= end) continue;
@@ -82,15 +82,18 @@ function covers(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth
     let vertex = b.first;
     for (let i = b.start; i < b.end; i++) {
       const f = mesh.faces[i]!;
-      if (vertex >= first && vertex < end && !(f.figure !== undefined && hidden?.has(f.figure)) && streetFaceDepth(f, camera, x, y) >= depth) return true;
+      if (vertex >= first && vertex < end && !(f.figure !== undefined && hidden?.has(f.figure))) {
+        const hit = streetFaceDepth(f, camera, x, y);
+        if (hit >= depth && (!sightline || !cutAt(sightline, camera, x, y, hit))) return true;
+      }
       vertex += (f.points.length - 2) * 3;
     }
   }
   return false;
 }
 
-export function streetOccludes(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth: number, overlay?: Overlay | null): boolean {
-  if (!overlay) return covers(mesh, camera, x, y, depth, 0, Infinity);
+export function streetOccludes(mesh: CityMesh, camera: SceneCamera, x: number, y: number, depth: number, overlay?: Overlay | null, sightline?: Sightline): boolean {
+  if (!overlay) return covers(mesh, camera, x, y, depth, 0, Infinity, sightline);
   if (!overlay.replaceAll) {
     const holes: (readonly [number, number])[] = [];
     if ((overlay.end ?? Infinity) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? Infinity]);
@@ -98,16 +101,16 @@ export function streetOccludes(mesh: CityMesh, camera: SceneCamera, x: number, y
     holes.sort((a, b) => a[0] - b[0]);
     let at = 0;
     for (const [from, to] of holes) {
-      if (from > at && covers(mesh, camera, x, y, depth, at, from)) return true;
+      if (from > at && covers(mesh, camera, x, y, depth, at, from, sightline)) return true;
       at = Math.max(at, to);
     }
-    if (at < Infinity && covers(mesh, camera, x, y, depth, at, Infinity)) return true;
+    if (at < Infinity && covers(mesh, camera, x, y, depth, at, Infinity, sightline)) return true;
   }
   return overlay.layers.some(layer => layer.alpha >= .5 &&
-    covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.hidden ?? overlay.hidden));
+    covers(layer.mesh, camera, x, y, depth, layer.first ?? 0, layer.end ?? Infinity, layer.scenery ? sightline : undefined, layer.hidden ?? overlay.hidden));
 }
 
-export function streetActorAt(mesh: CityMesh, camera: SceneCamera, x: number, y: number, overlay: Overlay | null | undefined, traffic: readonly StreetActor[], vehiclesOnly = false): StreetActor | null {
+export function streetActorAt(mesh: CityMesh, camera: SceneCamera, x: number, y: number, overlay: Overlay | null | undefined, traffic: readonly StreetActor[], vehiclesOnly = false, sightline?: Sightline): StreetActor | null {
   let hit: StreetActor | undefined, depth = -Infinity;
   let riderHit: StreetActor | undefined, riderOwner: StreetActor | undefined, riderDepth = -Infinity;
   const riderMesh = !vehiclesOnly ? seatedRiderMesh() : undefined;
@@ -132,13 +135,13 @@ export function streetActorAt(mesh: CityMesh, camera: SceneCamera, x: number, y:
     }
   }
   if (riderHit && (!hit || hit === riderOwner || riderDepth >= depth)) {
-    return streetOccludes(mesh, camera, x, y, riderDepth, overlay) ? null : riderHit;
+    return streetOccludes(mesh, camera, x, y, riderDepth, overlay, sightline) ? null : riderHit;
   }
   const vehicle = hit?.vehicleId && (hit.service || (hit.driver && (hit.mode === "drive" || hit.mode === "cart" || hit.mode === "cycle")));
   if (!vehicle && (vehiclesOnly || !hit?.body)) return null;
-  return streetOccludes(mesh, camera, x, y, depth, overlay) ? null : hit ?? null;
+  return streetOccludes(mesh, camera, x, y, depth, overlay, sightline) ? null : hit ?? null;
 }
 
-export function streetVehicleAt(mesh: CityMesh, camera: SceneCamera, x: number, y: number, overlay: Overlay | null | undefined, traffic: readonly StreetActor[]): StreetActor | null {
-  return streetActorAt(mesh, camera, x, y, overlay, traffic, true);
+export function streetVehicleAt(mesh: CityMesh, camera: SceneCamera, x: number, y: number, overlay: Overlay | null | undefined, traffic: readonly StreetActor[], sightline?: Sightline): StreetActor | null {
+  return streetActorAt(mesh, camera, x, y, overlay, traffic, true, sightline);
 }

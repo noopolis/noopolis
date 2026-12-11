@@ -8,6 +8,7 @@ export type SceneFace = MeshFace;
 
 // A drawn model at an opacity, optionally one vertex range (and the matching face range) of it.
 export interface MeshLayer {
+  scenery?: boolean | undefined;
   mesh: SceneMesh;
   alpha: number;
   first?: number;

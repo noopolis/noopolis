@@ -1,10 +1,10 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
-import type { UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
+import type { UndergroundCutSpec, SceneCamera, Sightline, ResolveSite } from "../../../shared/layout/index.ts";
 import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import type { BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
+import type { TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
@@ -54,8 +54,7 @@ export interface StreetPlayback {
     overlay: StreetCut | undefined,
     position: (reserved: Occupied[], vitalsOnly?: boolean) => void,
     detailFocus?: boolean,
-    focus?: BackdropFocus | null,
-    ghostSpans?: readonly Span[],
+    sightline?: Sightline,
   ): void;
   set(frame: LiveFrame | null | undefined, animate: boolean | undefined, track?: () => boolean | undefined): void;
   dispose(): void;
@@ -113,7 +112,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   fleet.inspect = inspectDriver;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
-  let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
+  let sightline: Sightline | undefined;
   let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, scheduled = 0, cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement;
@@ -132,7 +131,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       let next = hitBadge;
       if (!next && !roads.editing && camera) {
         const rect = space.getBoundingClientRect();
-        next = bodyIdOf(streetActorAt(city.mesh, camera, event.clientX - rect.left, event.clientY - rect.top, overlay, actors));
+        next = bodyIdOf(streetActorAt(city.mesh, camera, event.clientX - rect.left, event.clientY - rect.top, overlay, actors, false, sightline));
       }
       if (next !== hoveredAgent) {
         hoveredAgent = next;
@@ -224,7 +223,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       : [];
     const extras = sheds || nightFx.length ? [...figures, ...(sheds ?? []), ...nightFx] : figures;
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
-      ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
+      sightline,
       traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
@@ -269,18 +268,18 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     get hoveredAgent() { return hoveredAgent; },
     onPaint: listener => { notify = listener; },
     vehicleAt: (x, y) => !roads.editing && camera && canInspect && !districts.hit(x, y)
-      ? streetVehicleAt(city.mesh, camera, x, y, overlay, actors) : null,
-    actorAt: (x, y) => !roads.editing && camera ? streetActorAt(city.mesh, camera, x, y, overlay, actors) : null,
+      ? streetVehicleAt(city.mesh, camera, x, y, overlay, actors, sightline) : null,
+    actorAt: (x, y) => !roads.editing && camera ? streetActorAt(city.mesh, camera, x, y, overlay, actors, false, sightline) : null,
     districtAt: districts.hit,
     get editingStreet() { return roads.editing; },
     roadTap: (x, y) => roads.tap(city.mesh, camera, x, y, cut),
     moveCamera: () => queue(true),
-    draw(view, pixelRatio, overlay, position, detailFocus, focus, ghostSpans) {
+    draw(view, pixelRatio, overlay, position, detailFocus, cutSightline) {
       if (scheduled) cancelAnimationFrame(scheduled);
       scheduled = 0;
       cameraDirty = false;
       camera = view; ratio = pixelRatio; cut = overlay; labels = position; detail = detailFocus;
-      activeFocus = focus; activeGhostSpans = ghostSpans;
+      sightline = cutSightline;
       paint(true);
     },
     set(frame, animate, track) {
