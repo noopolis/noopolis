@@ -3,7 +3,7 @@ import { DEFAULT_TYPES, type ConsoleEvent } from "./console-event.ts";
 import { isFiltered, NO_FILTER, parseTickRange, rowTest, searchWords, toggled } from "./event-filter.ts";
 
 const row = (over: Partial<ConsoleEvent>): ConsoleEvent => ({
-  seq: 0, type: "action", kind: "verb", tick: 10, text: "Ada say text=hello → said", ref: { source: "world", at: 0, run: "r" }, ...over,
+  seq: 0, type: "action", kind: "verb", tick: 10, text: "Ada say text=hello → said", ref: { source: "world", at: 0, run: "r", list: "world" }, ...over,
 });
 
 describe("event filters", () => {

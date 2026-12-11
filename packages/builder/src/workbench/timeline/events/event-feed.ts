@@ -9,11 +9,12 @@ import { causalRow, memoryRow, type WallTicks } from "./ledger-events.ts";
 import { simfileRows } from "./simfile-events.ts";
 import { worldRow } from "./world-events.ts";
 
-export interface RecordsCursor { world: number; memory: Record<string, number>; causal: Record<string, number> }
+export interface RecordsCursor { world: number; calls: number; memory: Record<string, number>; causal: Record<string, number> }
 export interface RecordsPage {
   run: string;
   cursor: RecordsCursor;
   world: { at: number; entry: Record<string, unknown> }[];
+  calls: { at: number; entry: Record<string, unknown> }[];
   memory: { agent: string; event: Record<string, unknown> }[];
   causal: { agent: string; event: Record<string, unknown> }[];
   more: boolean;
@@ -32,13 +33,14 @@ export interface FeedSources {
 export const TICKS_PER_POLL = 200;
 
 const isPage = (value: unknown): value is RecordsPage =>
-  !!value && typeof value === "object" && "cursor" in value && "world" in value && Array.isArray((value as { world: unknown }).world);
+  !!value && typeof value === "object" && "cursor" in value && "world" in value && Array.isArray((value as { world: unknown }).world)
+  && "calls" in value && Array.isArray((value as { calls: unknown }).calls);
 
 export const recordsPage = (value: unknown): RecordsPage | null => (isPage(value) ? value : null);
 
 export class EventFeed {
   private tick = -1;
-  private cursor: RecordsCursor = { world: 0, memory: {}, causal: {} };
+  private cursor: RecordsCursor = { world: 0, calls: 0, memory: {}, causal: {} };
   private run = "";
   private tourNext = 0;
   private readonly where = new Map<string, string>();
@@ -64,7 +66,7 @@ export class EventFeed {
     this.tick = -1;
     this.where.clear();
     this.store.clear();
-    this.cursor = { world: 0, memory: {}, causal: {} };
+    this.cursor = { world: 0, calls: 0, memory: {}, causal: {} };
     this.tourNext = 0;
   }
 
@@ -95,7 +97,7 @@ export class EventFeed {
       if (page.run !== this.run) {
         // A new mind run writes a new world record: the old one's rows stay, read from the start of the new one.
         this.run = page.run;
-        if (this.cursor.world > 0) { this.cursor = { world: 0, memory: {}, causal: {} }; return true; }
+        if (this.cursor.world > 0 || this.cursor.calls > 0) { this.cursor = { world: 0, calls: 0, memory: {}, causal: {} }; return true; }
       }
       this.cursor = page.cursor;
       const tickAt = (iso: string): number => this.clock.tickAt(iso);
@@ -104,6 +106,7 @@ export class EventFeed {
         if (row.type === "arrival" && row.agent && row.place) this.where.set(row.agent, row.place);
         rows.push(row);
       }
+      for (const { at, entry } of page.calls) rows.push(worldRow(entry, at, this.name, this.placeOf, page.run, "calls"));
       for (const { agent, event } of page.memory) rows.push(memoryRow(agent, event, this.name, tickAt));
       for (const { agent, event } of page.causal) { const row = causalRow(agent, event, this.name, tickAt); if (row) rows.push(row); }
       more ||= page.more;

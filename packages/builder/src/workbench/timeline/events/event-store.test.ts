@@ -4,7 +4,7 @@ import { NO_FILTER, rowTest } from "./event-filter.ts";
 import { EventStore } from "./event-store.ts";
 
 const draft = (tick: number, text: string, over: Partial<EventDraft> = {}): EventDraft => ({
-  type: "action", kind: "verb", tick, text, ref: { source: "world", at: tick, run: "r" }, ...over,
+  type: "action", kind: "verb", tick, text, ref: { source: "world", at: tick, run: "r", list: "world" }, ...over,
 });
 
 describe("EventStore", () => {

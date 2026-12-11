@@ -17,14 +17,14 @@ function sources(ticks: ScannedTick[], pages: (cursor: RecordsCursor) => Records
 }
 
 const page = (run: string, cursor: RecordsCursor, world: Record<string, unknown>[], extra: Partial<RecordsPage> = {}): RecordsPage => ({
-  run, cursor: { ...cursor, world: cursor.world + world.length }, world: world.map((entry, i) => ({ at: cursor.world + i, entry })), memory: [], causal: [], more: false, ...extra,
+  run, cursor: { ...cursor, world: cursor.world + world.length }, world: world.map((entry, i) => ({ at: cursor.world + i, entry })), calls: [], memory: [], causal: [], more: false, ...extra,
 });
 
 describe("EventFeed", () => {
   it("reads each source from where it stopped and places world rows where their agent arrived", async () => {
     const store = new EventStore(NO_FILTER);
     const ticks = [recorded(1, [{ kind: "presence.arrived", actor: "ada", target: "cafe", payload: { tick: 1 } }]), recorded(2)];
-    let world = [{ kind: "verb", tick: 2, time: "08:02", agent: "ada", verb: "wait", params: {}, result: "ok" }];
+    let world: Record<string, unknown>[] = [{ kind: "verb", tick: 2, time: "08:02", agent: "ada", verb: "wait", params: {}, result: "ok" }];
     const feed = new EventFeed(sources(ticks, (cursor) => page("run-1", cursor, world.slice(cursor.world))), store, (id) => id, new WallTicks());
     expect(await feed.poll()).toBe(false);
     expect(store.rows.map((row) => [row.type, row.tick, row.place])).toEqual([["arrival", 1, "cafe"], ["action", 2, "cafe"]]);
@@ -60,9 +60,18 @@ describe("EventFeed", () => {
     expect(tourRow(0, { ...call, error: "boom" }, 1).text).toContain("error: boom");
   });
 
+  it("reads the run's model calls from its observer record", async () => {
+    const store = new EventStore(NO_FILTER);
+    const call = { kind: "model", tick: 3, agent: "ada", purpose: "narrator", provider: "p", model: "m", ms: 9, asked: 2, reply: "Hi." };
+    const feed = new EventFeed(sources([], (cursor) => page("r", cursor, [], cursor.calls ? {} : { calls: [{ at: 0, entry: call }], cursor: { ...cursor, calls: 1 } })), store, (id) => id, new WallTicks());
+    await feed.poll();
+    await feed.poll();
+    expect(store.rows.map((row) => [row.type, row.ref])).toEqual([["model", { source: "world", at: 0, run: "r", list: "calls" }]]);
+  });
+
   it("accepts only record pages", () => {
     expect(recordsPage(null)).toBeNull();
-    expect(recordsPage({ cursor: {}, world: [] })).not.toBeNull();
+    expect(recordsPage({ cursor: {}, world: [], calls: [] })).not.toBeNull();
     expect(recordsPage({ world: "x" })).toBeNull();
   });
 });

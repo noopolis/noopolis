@@ -20,7 +20,7 @@ export async function loadRecord(row: ConsoleEvent, projectId: string, scan: Sca
       return found ? { record: found } : { missing: "This tick is no longer in the recording: a long run keeps every other older tick." };
     }
     case "world": {
-      const reply = asRecord(await askMind(projectId, { op: "record", at: ref.at }).catch(() => null));
+      const reply = asRecord(await askMind(projectId, { op: "record", at: ref.at, list: ref.list }).catch(() => null));
       const entry = reply && reply["run"] === ref.run ? asRecord(reply["entry"]) : null;
       return entry ? { record: entry } : { missing: "This entry belongs to an earlier mind run, which is no longer open." };
     }

@@ -185,8 +185,8 @@ export function onMindEvent(listener: (projectId: string, event: MindEvent) => v
 }
 
 type Ask =
-  | { op: "export" } | { op: "record"; at: number }
-  | { op: "records"; cursor: { world: number; memory: Record<string, number>; causal: Record<string, number> } }
+  | { op: "export" } | { op: "record"; at: number; list: "world" | "calls" }
+  | { op: "records"; cursor: { world: number; calls: number; memory: Record<string, number>; causal: Record<string, number> } }
   | { op: "history" | "memories" | "councils"; agent: string }
   | { op: "line"; agent: string; beat: number; text?: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }

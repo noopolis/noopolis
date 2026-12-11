@@ -19,7 +19,7 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
   | { type: "ask"; id: number; op: "export" }
   | { type: "ask"; id: number; op: "records"; cursor: RecordsCursor }
-  | { type: "ask"; id: number; op: "record"; at: number }
+  | { type: "ask"; id: number; op: "record"; at: number; list?: "world" | "calls" }
   | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
   | { type: "ask"; id: number; op: "till"; place: string }
   | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit }
@@ -54,7 +54,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];
     case "records": return (society ?? stopped)?.records(request.cursor) ?? null;
-    case "record": return (society ?? stopped)?.record(request.at) ?? null;
+    case "record": return (society ?? stopped)?.record(request.at, request.list) ?? null;
     case "holding": return (society ?? stopped)?.holding(request.agent, request.tick) ?? null;
     case "till": return (society ?? stopped)?.till(request.place) ?? null;
     case "edit":

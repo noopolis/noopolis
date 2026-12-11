@@ -121,8 +121,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const wakeNext = new Set<string>();
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
-  // Every model call, recorded once in the world record as a `model` entry: who asked, the context, reply, tokens and ticks.
-  const watch = modelCalls(world.log, () => view.tick ?? 0);
+  // Every model call, recorded once for the observer (never the world): who asked, the context, reply, tokens and ticks.
+  const watch = modelCalls((kind, fields) => records.model({ minute: view.minute, time: view.time, tick: view.tick ?? 0, kind, ...fields }), () => view.tick ?? 0);
   // The world clock pays wages from every till with payroll, the same for every body.
   const saveWallets = await restoreWallets(options.savedProject, world);
   const payday = payroll(world, (staff, text) => {
@@ -379,9 +379,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
     history: (agentId: string): Promise<AgentHistory> => agentHistory(agentId, [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))], transport, world.record),
     /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
-    records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, agents: openBanks(),
+    records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, calls: records.calls, agents: openBanks(),
       ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
     /** One world entry whole, such as a model call with its prompt. */
-    record: (at: number) => ({ run: capture.runId, entry: recordAt(world.record, at) }),
+    record: (at: number, list: "world" | "calls" = "world") => ({ run: capture.runId, entry: recordAt(list === "calls" ? records.calls : world.record, at) }),
   };
 }

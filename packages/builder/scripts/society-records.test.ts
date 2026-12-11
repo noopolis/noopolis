@@ -1,4 +1,4 @@
-// What the events console reads of a run: the world record page by page, its model entries without their prompts,
+// What the events console reads of a run: the world record page by page, its model calls without their prompts,
 // each LLM body's Mneme and causal ledgers from where it stopped, and one entry whole on request. The last test runs a
 // whole society on the scripted test model, so every kind of model call lands in the world record.
 import { describe, expect, it, vi } from "vitest";
@@ -32,9 +32,11 @@ describe("records for the events console", () => {
   it("pages the world record and each ledger from a cursor", async () => {
     const record = [entry("wake", { agent: "ada" }), entry("decided", { agent: "ada", text: "rests" })];
     const ledgers: Record<string, string> = { "ada/memory": '{"type":"memory.registered"}\n', "ada/causal": "" };
-    const source = { record, agents: ["ada"], ledger: async (id: string, name: "memory" | "causal") => ledgers[id + "/" + name] ?? "" };
+    const calls: Record<string, unknown>[] = [{ kind: "model", purpose: "body", system: "s" }];
+    const source = { record, calls, agents: ["ada"], ledger: async (id: string, name: "memory" | "causal") => ledgers[id + "/" + name] ?? "" };
     const page = await readRecords(source, { world: 0, memory: {}, causal: {} });
     expect(page.world.map((row) => row.at)).toEqual([0, 1]);
+    expect(page.calls).toEqual([{ at: 0, entry: { kind: "model", purpose: "body" } }]);
     expect(page.memory).toEqual([{ agent: "ada", event: { type: "memory.registered" } }]);
     expect(page.more).toBe(false);
     record.push(entry("say", { agent: "ada" }));
@@ -61,15 +63,16 @@ describe("records for the events console", () => {
     // The test model answers at once; a run's first beats bring every kind of call.
     await vi.waitFor(async () => {
       const page = await started.records({ world: 0, memory: {}, causal: {} });
-      const purposes = new Set(page.world.filter((row) => row.entry["kind"] === "model").map((row) => row.entry["purpose"]));
+      const purposes = new Set(page.calls.map((row) => row.entry["purpose"]));
       expect([...purposes]).toEqual(expect.arrayContaining(["body", "council", "narrator", "talk"]));
     }, { timeout: 20000, interval: 20 });
     started.stop();
     const page = await started.records({ world: 0, memory: {}, causal: {} });
-    const model = page.world.find((row) => row.entry["kind"] === "model" && row.entry["purpose"] === "body");
+    expect(page.world.some((row) => row.entry["kind"] === "model")).toBe(false);
+    const model = page.calls.find((row) => row.entry["purpose"] === "body");
     expect(model?.entry).toMatchObject({ agent: "ada", provider: "faux", asked: 42, tick: 42 });
     expect(model?.entry).not.toHaveProperty("system");
-    const whole = started.record(model?.at ?? -1);
+    const whole = started.record(model?.at ?? -1, "calls");
     expect(whole.run).toBe(page.run);
     expect(typeof whole.entry?.["system"]).toBe("string");
     expect(Array.isArray(whole.entry?.["messages"])).toBe(true);

@@ -1,6 +1,6 @@
 // The mind run's world record (organization/raw/noopolis/world.jsonl in the run export) as console rows: each world
-// verb an agent called, every change it made to the world, purchases and wages, talk, wakes and decisions, and every
-// model call (`model` entries: an LLM body's turn, narrator lines, room lines, inner parts).
+// verb an agent called, every change it made to the world, purchases and wages, talk, wakes and decisions; and the
+// run's model calls (`model` entries of its observer record: an LLM body's turn, narrator lines, room lines, inner parts).
 import { field, oneLine, type EventDraft, type EventType, type Namer } from "./console-event.ts";
 
 type Loose = Readonly<Record<string, unknown>>;
@@ -79,12 +79,12 @@ const othersOf = (entry: Loose): string[] | undefined => {
 };
 
 /** One row per world record entry; `at` is the entry's place in the record of mind run `run`. */
-export function worldRow(entry: Loose, at: number, name: Namer, placeOf?: (agent: string) => string | undefined, run = ""): EventDraft {
+export function worldRow(entry: Loose, at: number, name: Namer, placeOf?: (agent: string) => string | undefined, run = "", list: "world" | "calls" = "world"): EventDraft {
   const agent = field(entry, "agent") || undefined, kind = field(entry, "kind") || "entry";
   const own = field(entry, "place") || undefined;
   const place = own ?? (agent ? placeOf?.(agent) : undefined);
   return {
     type: worldType(entry), kind, tick: typeof entry["tick"] === "number" ? entry["tick"] : 0, time: field(entry, "time") || undefined,
-    agent, others: othersOf(entry), place, text: oneLine(summary(entry, name)), ref: { source: "world", at, run },
+    agent, others: othersOf(entry), place, text: oneLine(summary(entry, name)), ref: { source: "world", at, run, list },
   };
 }

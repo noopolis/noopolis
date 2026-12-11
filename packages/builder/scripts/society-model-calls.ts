@@ -1,8 +1,9 @@
 // Every model call a society run makes (an LLM body's turn, a narrator line, a room line, an inner part's advice),
-// recorded once in the run's world record (`world.jsonl`) as a `model` entry: who asked and why, the provider and model,
+// recorded once in the run's observer record (society-lines.ts) as a `model` entry: who asked and why, the provider and model,
 // what the model was shown, what it answered (text and tool calls), tokens, latency, the tick it was asked on and the
 // tick its answer landed on, and any error. Nothing else keeps a call's reply, usage or timing; Daimon's raw training
-// captures keep only the request an LLM body's provider was sent.
+// captures keep only the request an LLM body's provider was sent. It never joins the world record: inner parts and
+// prompts reach only the observer, never the world or another agent.
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { chatRequest, currentWake, type ChatMessage, type PiContext } from "./chat-adapter.ts";
 import type { StreamFn } from "./society-payload.ts";
@@ -11,7 +12,7 @@ export type ModelPurpose = "body" | "narrator" | "talk" | "council";
 /** Why a call was made: an agent's own turn, its narrator, its line in a room, or one inner part of its council. */
 export interface ModelCallWho { purpose: ModelPurpose; agent: string; part?: string | undefined }
 
-/** The `model` entry's fields; the world record adds the minute, time, tick (the tick applied) and kind. */
+/** The `model` entry's fields; the observer record adds the minute, time, tick (the tick applied) and kind. */
 export interface ModelCallFields {
   call: string;
   agent: string;
@@ -60,7 +61,7 @@ export function modelCallFields(who: ModelCallWho, run: RunModel, context: PiCon
   };
 }
 
-/** Wraps a run's stream functions so each call lands in the world record once it finishes, or fails. */
+/** Wraps a run's stream functions so each call lands in the observer record once it finishes, or fails. */
 export function modelCalls(log: (kind: string, fields: Record<string, unknown>) => void, tick: () => number, now: () => number = () => performance.now()) {
   let count = 0;
   return (stream: StreamFn, who: ModelCallWho, run: RunModel): StreamFn => (model, context, options) => {

@@ -40,7 +40,7 @@ export type EventSource = "simfile" | "world" | "mneme" | "causal" | "tour";
 
 export const SOURCE_LABELS: Readonly<Record<EventSource, string>> = {
   simfile: "Simfile run record",
-  world: "World record",
+  world: "Mind run record",
   mneme: "Mneme ledger",
   causal: "Causal ledger",
   tour: "Tour storyteller",
@@ -49,7 +49,7 @@ export const SOURCE_LABELS: Readonly<Record<EventSource, string>> = {
 /** Where the detail pane finds the full record of a row. */
 export type EventRef =
   | { source: "simfile"; tick: number; list: "events" | "messages" | "actResults" | "tick"; index: number }
-  | { source: "world"; at: number; run: string }
+  | { source: "world"; at: number; run: string; list: "world" | "calls" }
   | { source: "mneme" | "causal"; raw: Readonly<Record<string, unknown>> }
   | { source: "tour"; at: number };
 

@@ -25,7 +25,7 @@ describe("world record events", () => {
 
   it("reads a world verb with its parameters, place and the record it came from", () => {
     const row = worldRow(entry("verb", { verb: "say", params: { text: "hello" }, result: "You say hello." }), 7, name, () => "cafe", "run-1");
-    expect(row).toMatchObject({ type: "action", kind: "verb", tick: 12, time: "08:00", agent: "ada", place: "cafe", ref: { source: "world", at: 7, run: "run-1" } });
+    expect(row).toMatchObject({ type: "action", kind: "verb", tick: 12, time: "08:00", agent: "ada", place: "cafe", ref: { source: "world", at: 7, run: "run-1", list: "world" } });
     expect(row.text).toBe("Ada say text=hello → You say hello.");
   });
 
