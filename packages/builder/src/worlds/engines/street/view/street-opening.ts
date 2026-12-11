@@ -1,6 +1,6 @@
 import type { Society } from "@noopolis/model";
 import { placeBounds } from "../../../shared/layout/index.ts";
-import { cutawayBuilder, qualityProfile, robotBodyFrame } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, qualityProfile, robotBodyFrame } from "../../../shared/three/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { followFraming } from "./street-follow-framing.ts";
 import { streetFocus } from "./street-focus-lock.ts";
@@ -25,6 +25,12 @@ export function* prepareStreetOpening(city: DrawnStreetScene, project: Society, 
     yield;
     const overlay = cut(building, floor, 1, ui.yaw, ui.cityPlan);
     openingMesh = overlay?.mesh;
+    const floors = overlay?.layers.filter(layer => layer.alpha > 0 && (layer.floor === undefined || layer.floor === floor)).map(layer => layer.mesh) ?? [];
+    const crown = bodyCrowns([], floors, city.mesh.looks, undefined, camera);
+    for (const mesh of floors) for (const body of mesh.robotBodies) {
+      crown(body.id);
+      yield;
+    }
     const bodies = robotBodyFrame(camera, city.mesh, overlay, undefined, qualityProfile().detailedRobots, building.id);
     for (const section of bodies.layers.values()) {
       for (const { mesh } of section.parts) while (!mesh.deriveVertices(750)) yield;
