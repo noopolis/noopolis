@@ -32,5 +32,7 @@ test("Tejido separates the two-storey Cachafaz front from its neighbours and pre
   drawCaminito(sink,index,shop,shell.gable.eave);
   assert.ok(sink.floats > 1000 && sink.result().every(Number.isFinite));
   assert.ok(caminitoLamp(sink,index,[2236.2,1448.5]));
+  const glass = sink.result().filter((channel, i) => i % 6 === 5 && channel < 0);
+  assert.ok(glass.length && glass.every(value => Math.abs(value + 3.39) < .001));
   assert.equal(caminitoLamp(sink,index,[2100,1400]),false);
 });

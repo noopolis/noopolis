@@ -27,7 +27,8 @@ export function block(sink: BackdropSink, x: number, y: number, z: number, w: nu
     const [a0, b0] = corners[i]!, [a1, b1] = corners[(i + 1) % 4]!;
     const na = (b1 - b0), nb = -(a1 - a0), length = Math.hypot(na, nb) || 1;
     const nx = (c * na - s * nb) / length, nz = (s * na + c * nb) / length;
-    sink.quad(at(a0, b0, y), at(a1, b1, y), at(a1, b1, top), at(a0, b0, top), color, wallLight(nx, nz));
+    // Self-lit glass encodes its emission mode in the blue channel.
+    sink.quad(at(a0, b0, y), at(a1, b1, y), at(a1, b1, top), at(a0, b0, top), color, color[2] < 0 ? 1 : wallLight(nx, nz));
   }
 }
 

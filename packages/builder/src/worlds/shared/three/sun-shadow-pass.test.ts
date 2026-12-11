@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, test } from "vitest";
 import { BufferGeometry, Vector4, type Mesh, type Scene, type WebGLRenderer, type WebGLRenderTarget } from "three";
 import { pinQuality } from "../../core/index.ts";
-import { screenToPlane, type AxisView, cityLighting, dayOfYear } from "../layout/index.ts";
+import { eyeCamera, screenToPlane, type AxisView, cityLighting, dayOfYear } from "../layout/index.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 
 interface StubRenderer {
@@ -72,6 +72,18 @@ afterEach(() => {
 });
 
 describe("SunShadowPass", () => {
+  test("a street view looking above the horizon keeps the nearby paving and galleries in the shadow map", () => {
+    pinQuality("high");
+    const pass = new SunShadowPass(makeStubRenderer().renderer);
+    const view = eyeCamera([2220.8, 1.25, 1447], -1.79, -.08, 60, 1280, 800);
+    pass.render(clearDawnSun(), view, 4000, [makeCaster()], "caminito");
+    for (const x of [2221, 2231, 2242]) for (const y of [0, 3]) for (const z of [1447, 1452]) {
+      const clip = new Vector4(x, y, z, 1).applyMatrix4(pass.uniforms.sunLightMatrix.value);
+      assert.ok(Math.max(Math.abs(clip.x), Math.abs(clip.y), Math.abs(clip.z)) < 1);
+    }
+    pass.dispose();
+  });
+
   test("scales shadow map size, PCF mode and close-up traffic casters by quality tier", () => {
     const sun = clearDawnSun();
     const closeView = makeView(8); // across = 160 <= 320
