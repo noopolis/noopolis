@@ -124,6 +124,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const bones = (mesh: SceneMesh): Float32Array | undefined => {
     const skin = mesh.skin;
     if (!skin) return undefined;
+    if (skin.buffer) return skin.buffer;
     let baked = skins.get(mesh);
     if (!baked) skins.set(mesh, (baked = bakeBones(vertices(mesh), skin.rest, skin.measures, skin.bone)));
     return baked;

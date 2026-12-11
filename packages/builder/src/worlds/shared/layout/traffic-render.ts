@@ -28,6 +28,8 @@ export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
 
 // The GPU's bodySkinPoint: the bones come from where the point lies at rest, the matrices move it as deformed.
 function skinned(rest: Point, moved: Point, skin: MeshSkin, pose: ArrayLike<number>): Vec3 {
+  const weights = skin.weights?.get(rest);
+  if (weights) return skinPoint(moved, weights[0], weights[1], pose);
   const [a, b, w] = boneOf(rest, skin.rest, skin.measures, skin.bone);
   return skinPoint(moved, a, b + Math.min(.995, Math.max(0, w)), pose);
 }

@@ -7,9 +7,11 @@ import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion, type Bo
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, RestTag, SceneCamera, RobotHardware, VehicleRig } from "../layout/index.ts";
 import { rollingParts } from "./traffic-rig.ts";
+import { peopleMotion } from "./people-motion.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
+  passing?: number | undefined;
   id?: string | undefined;
   hardware: RobotHardware;
   posture: Posture;
@@ -120,19 +122,7 @@ export interface FrameOverlay<L extends FrameLayer> {
   end?: number;
 }
 
-// What a candidate reads from its item: a traffic item, or the seated body itself.
-interface ItemFields {
-  at: Point;
-  scale: number;
-  heading?: number | undefined;
-  turn?: readonly number[] | undefined;
-  step?: number | undefined;
-  ink?: readonly number[] | undefined;
-  roomLight?: number | undefined;
-  driver?: string | undefined;
-  id?: string | undefined;
-  alpha?: number | undefined;
-}
+type ItemFields = Pick<BodyTraffic, "at" | "scale"> & Partial<Pick<BodyTraffic, "heading" | "turn" | "step" | "ink" | "roomLight" | "driver" | "id" | "alpha">>;
 
 interface Candidate<K> {
   body: RobotBody;
@@ -248,9 +238,13 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
     const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face);
-    const deformation = live && !resting ? packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle)) : undefined, pose = resting?.pose;
+    const signals = live && !resting ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
+    const skin = meshes[0]?.skin;
+    const pose = resting?.pose ?? (skin?.weights && skin.rest.kind === "standing" && look.carry
+      ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], look.carry, live && acting.talking(id), idleAt) : undefined);
+    const deformation = signals && !pose ? packIdle(signals) : undefined;
     const things = resting?.props.flatMap((prop) => look.prop(prop) ?? []) ?? [];
-    return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
+    return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }) }));
   }
   const ink = body.ink ?? item.ink ?? [];

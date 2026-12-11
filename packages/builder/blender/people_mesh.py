@@ -90,7 +90,7 @@ class Model:
                 front = ahead + depth * power(math.cos(angle))
                 lateral = across + width * power(math.sin(angle))
                 points.append((front, height, lateral) if axis == "y" else (height, front, -lateral))
-                weights.append(influence)
+                weights.append(influence(lateral) if callable(influence) else influence)
                 if row:
                     here = row * count + index
                     after = row * count + (index + 1) % count

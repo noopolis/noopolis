@@ -5,7 +5,7 @@ import type { CityMesh } from "./city-mesh.ts";
 import { lookPart as sharedPart, type MeshSink } from "./look-kit.ts";
 import { bone, gaitKinds, restSkeleton, robotSeatHeight, type BodyGait, type MeshSkin, type Palette, type Prop } from "../layout/index.ts";
 import { drawProp, propBone } from "./look-person-props.ts";
-import { frameKey, frameOf, personOf, seatContact } from "./look-person-traits.ts";
+import { frameKey, frameOf, personOf, seatContact, type PersonPose } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
 import { remapped, restPlaced } from "./look-rest.ts";
 import { drawFace, drawGlasses, drawHead } from "./look-person-head.ts";
@@ -18,10 +18,13 @@ import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
+import { authoredPerson, type AuthoredPerson } from "./look-authored-person.ts";
+import type { Carry } from "./people-motion.ts";
 
-export type PersonPose = "standing" | "seated" | "sleeping";
+export type { PersonPose };
 
 export interface PersonModel {
+  readonly carry: Carry | undefined;
   // The plain parts, drawn from afar and by the crowd; the first is the body.
   mid: readonly CityMesh[];
   // The parts drawn near, in place of the plain ones.
@@ -58,6 +61,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated", kid = p.age === "child", soft = p.presents === "woman" && p.age !== "child";
   // A tray in the right hand takes that arm (look-person-tray.ts); a seated body holds none.
   const tray = !!p.tray && !seated;
+  const umbrella = seated || tray || worn?.settled ? undefined : worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
@@ -71,7 +75,8 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     return skins[head ? 1 : 0];
   };
   const prop = (kind: Prop): CityMesh => {
-    const { rest, measures } = skin(false), mesh = sharedPart(`person/prop/${kind}/${body}/${pose}/${scale}`, still, (m) => drawProp(m, kind, rest));
+    const { rest, measures } = (artClose ?? artNear)?.skin ?? skin(false);
+    const mesh = sharedPart(`person/prop/${kind}/${body}/${pose}/${scale}/${measures.armZ}`, still, (m) => drawProp(m, kind, rest));
     mesh.skin = { rest, measures, bone: propBone(kind) };
     return mesh;
   };
@@ -106,14 +111,13 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     }
     if (near && glasses !== "none") list.push(headPart(`person/glasses/${head}/${glasses}`, (m) => drawGlasses(m, p.age, glasses)));
     if (bag !== "none" && !(seated && bag === "backpack"))
-      list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near, seated)));
+      list.push(lookPart(`person/bag/${body}/${bag}/${pose}/${level}`, bag === "briefcase" ? walk : still, (m) => drawBag(m, f, bag, near, seated)));
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
     if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
     if (tray) list.push(lookPart(`person/tray/${body}/${p.garment}/${p.tray}/${level}`, still, (m) => drawTray(m, f, p.garment, p.tray === "full", near)));
     const { putBy } = p;
     if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${level}`, still, (m) => drawPutBy(m, f, putBy.coat, putBy.bag, near)));
-    const umbrella = worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
     if (umbrella !== undefined && !seated && !tray && !worn?.settled)
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
@@ -130,13 +134,42 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
       still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
   let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
+  let artNear: AuthoredPerson | undefined, artClose: AuthoredPerson | undefined;
+  const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void): CityMesh => {
+    const fit = pose === "seated" ? art.skin.rest.seat + "/" + art.skin.measures.legR : pose;
+    const mesh = sharedPart(`art/head/${fit}/${head}/${p.shape}/${soft}/${name}`, still,
+      remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
+    mesh.skin ??= { ...art.skin, bone: bone.head };
+    return mesh;
+  };
+  const authored = (fine: boolean): AuthoredPerson | undefined => {
+    const art = authoredPerson(p, f, pose, scale, fine, umbrella);
+    if (!art) return undefined;
+    const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft };
+    const detail = (name: string, draw: (sink: MeshSink) => void): void => { art.parts.push(headDetail(art, name, draw)); };
+    if (pose === "sleeping") {
+      detail("sleep/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawCloseFace(sink, p.age, p, "neutral", true));
+      if (hair !== "bald") detail("sleep/hair", (sink) => drawHair(sink, skull, "short", "none"));
+      return art;
+    }
+    if (hair !== "bald") detail("hair/" + hair + hat, (sink) => drawHair(sink, skull, hair, hat));
+    if (hat !== "none") detail("hat/" + hat, (sink) => drawHat(sink, skull, hat));
+    if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
+    if (glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
+    if (!fine) detail("plain/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawFace(sink, p.age, p));
+    return art;
+  };
   const faces = new Map<string, CityMesh>();
   return {
     mid: parts(false), shirt: p.shirt, palette: p.palette, scale, prop,
-    get near() { return near ??= parts(true); },
-    get close() { return close ??= closeParts(this.near); },
+    get carry() { return (artClose ?? artNear)?.carry; },
+    get near() { return (artNear ??= authored(false))?.parts ?? (near ??= parts(true)); },
+    get close() { return (artClose ??= authored(true))?.parts ?? (close ??= closeParts(near ??= parts(true))); },
     face: (expression, shut = false) => {
       if (pose === "sleeping") return undefined;
+      artClose ??= authored(true);
+      if (artClose) return headDetail(artClose, "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut,
+        (sink) => drawCloseFace(sink, p.age, p, expression, shut));
       const key = shut ? expression + "/shut" : expression;
       let mesh = faces.get(key);
       if (!mesh) faces.set(key, mesh = face(expression, shut));

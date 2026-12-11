@@ -196,7 +196,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const previous = still && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
-          return previous.moving ? { ...previous, step } : previous;
+          return previous.moving ? { ...previous, step, passing: walkGait.passingOf(agent.id) } : previous;
         }
         const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
         const aboard = typeof agent.vehicleId === "string" ? (vehicles.get(agent.vehicleId) ?? liftBodies.get(agent.vehicleId)) : undefined;
@@ -212,7 +212,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot);
         }
         const step = walkGait.sample(agent.id, pose, tick);
-        if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };
+        if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step, passing: walkGait.passingOf(agent.id) };
         return pose;
       });
       const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;

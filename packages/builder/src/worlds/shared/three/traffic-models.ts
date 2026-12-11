@@ -2,7 +2,7 @@ import { cityMesh, illuminated, materialRgb, selfLit, type CityMesh, type MeshSi
 import { restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
-  robotSeatHeight, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
+  robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
@@ -60,6 +60,7 @@ export interface TrafficPose {
   moving?: boolean | undefined;
   stride?: number | undefined;
   step?: number | undefined;
+  passing?: number | undefined;
   stage?: string | undefined;
   footFlow?: string | undefined;
   alpha?: number | undefined;
@@ -350,6 +351,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     }
     const open = !pose.underground && (!!riders?.length || isTransitModel(model)) && !(model === "car" && !!roadVehicles);
     const stride = pose.stride;
+    if (body?.look?.look === "person" && !body.idle && mode === "walk")
+      body.passing = pose.passing ?? (typeof stride === "number" ? Math.cos(walkPhaseFromDistance(stride, scale)) : 0);
     const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
