@@ -5,14 +5,17 @@ import { readGlb, type GlbMesh } from "./body-glb.ts";
 
 const files = new Map<string, ReadonlyMap<string, GlbMesh>>();
 const requests = new Map<string, Promise<void>>();
+let pending = 0;
+export const treeAssetsPending = (): boolean => pending > 0;
 export const treeAssetVersion = (): number => files.size;
 
 export function loadTreeAsset(kind: string): Promise<void> {
   let request = requests.get(kind);
   if (!request) {
+    pending++;
     request = loadModelFile("trees/" + kind).then((bytes) => {
       files.set(kind, readGlb(bytes).meshes);
-    });
+    }).finally(() => { pending--; });
     requests.set(kind, request);
   }
   return request;
