@@ -284,6 +284,9 @@ export const cityDefinitionSchema = z.strictObject({
       url: z.url(), attribution: z.string().min(1),
       format: z.enum(["dso", "wfs"]).optional(), layers: z.array(z.string().min(1)).min(1).optional(),
     }).optional(),
+    // A 3D building model whose LoD2.2 roofs replace the guessed ones (scripts/city-roofs-fetch.ts, city-map-bake-roofs.ts):
+    // the 3D BAG's tile index (its WFS), the OpenStreetMap tag naming each building's id in it, and the credit its licence asks for.
+    roofModel: z.strictObject({ source: z.literal("3dbag"), tiles: z.url(), idTag: z.string().min(1), attribution: z.string().min(1) }).optional(),
     // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
     // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
     pages: z.strictObject({

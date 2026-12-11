@@ -67,6 +67,12 @@
     "treeRegister": {
       "url": "https://api.data.amsterdam.nl/v1/bomen/stamgegevens/",
       "attribution": "Trees: Bomen, Gemeente Amsterdam (open data)"
+    },
+    "roofModel": {
+      "source": "3dbag",
+      "tiles": "https://data.3dbag.nl/api/BAG3D/wfs",
+      "idTag": "ref:bag",
+      "attribution": "Roofs: © 3DBAG by tudelft3d and 3DGI (CC BY 4.0, docs.3dbag.nl/en/copyright), simplified"
     }
   },
   "arrival": [
