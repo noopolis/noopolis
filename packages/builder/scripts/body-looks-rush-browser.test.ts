@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, parisSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
-import { painted } from "./time-driver.ts";
+import { jumpToRushTime, painted } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 interface Sample { work: number[]; gaps: number[] }
@@ -49,14 +49,6 @@ function mixOf(text: string | undefined): Society["bodyLooks"] | undefined {
     const [look = "", share = "0"] = part.split(":");
     return { look, share: Number(share) };
   }) } as Society["bodyLooks"];
-}
-
-async function jumpTo(page: Page, time: string): Promise<void> {
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.locator(".activity-time-chip").click();
-  await page.locator(".activity-time-input").fill(time);
-  await page.locator(".activity-jump-btn").click();
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120000 });
 }
 
 async function measure(page: Page, seconds: number): Promise<string> {
@@ -100,7 +92,8 @@ async function rush(society: () => Society, street: boolean): Promise<string> {
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120000 });
     await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-    await jumpTo(page, "07:30");
+    await jumpToRushTime(page, "07:30");
+    await page.getByRole("button", { name: "Close session panel" }).click();
     const play = page.getByRole("button", { name: "Play live simulation" });
     if (await play.count()) await play.click();
     await settle(page, 3000);

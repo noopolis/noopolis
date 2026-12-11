@@ -10,6 +10,7 @@ import { test } from "vitest";
 import { emptyWorkspace, type Society } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, parisSociety } from "../src/simulation/cities/index.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { jumpToRushTime } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 interface RushSample {
@@ -75,22 +76,6 @@ async function clockMinutes(page: Page): Promise<number> {
   return Number(match[1]) * 60 + Number(match[2]);
 }
 
-async function jumpTo(page: Page, time: string): Promise<void> {
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.locator(".activity-time-chip").click();
-  await page.locator(".activity-time-input").fill(time);
-  await page.locator(".activity-jump-btn").click();
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  const target = hours * 60 + minutes;
-  await page.waitForFunction((want) => {
-    const dock = document.querySelector<HTMLElement>(".live-dock");
-    if (dock?.getAttribute("aria-busy") !== "false") return false;
-    const match = /(\d{2}):(\d{2})/.exec(dock.querySelector(".live-time")?.textContent ?? "");
-    if (!match) return false;
-    const minute = Number(match[1]) * 60 + Number(match[2]);
-    return minute >= want - 1 && minute <= want + 2;
-  }, target, { timeout: 120000 });
-}
 
 const throttle = Math.max(1, Number(process.env.NOOPOLIS_CPU_THROTTLE) || 1);
 const workP95Limit = 16.7 * throttle;
@@ -145,7 +130,7 @@ async function rush(page: Page, project: Society): Promise<RushSample> {
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90000 });
-  await jumpTo(page, "07:25");
+  await jumpToRushTime(page, "07:25");
   await page.getByRole("region", { name: "Session activity" }).getByRole("radio", { name: /^60×/ }).click();
   await page.getByRole("button", { name: "Close session panel" }).click();
   const play = page.getByRole("button", { name: "Play live simulation" });
