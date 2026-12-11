@@ -8,11 +8,11 @@ import {
 } from "three";
 import type { ShadowQuality } from "../../core/index.ts";
 import {
-  bodyGaitShader, screenToPlane, type AxisView, type Vec3,
+  screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
-import { bodyMotionShader, treePointShader } from "./shader-chunks.ts";
+import { trafficWorldPointShader } from "./shader-chunks.ts";
 
 export interface ShadowCaster {
   geometry: BufferGeometry;
@@ -38,18 +38,7 @@ in vec2 itemGait;
 in vec4 itemIdle;
 in float itemRoom;
 uniform mat4 sunLightMatrix;
-${bodyMotionShader}
-${bodyGaitShader}
-${treePointShader}
-vec3 worldPoint(vec3 p){
-  if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
-  else {
-    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
-    p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
-  }
-  vec2 t=itemTurnStep.xy;
-  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
-}
+${trafficWorldPointShader}
 void main(){
   gl_Position=sunLightMatrix*vec4(worldPoint(position),1.0);
 }`;

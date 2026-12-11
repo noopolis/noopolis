@@ -9,7 +9,7 @@ import type {
 import {
   visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
 } from "../three/index.ts";
-import { atmosphereOrder, trafficVisible } from "../layout/index.ts";
+import { atmosphereOrder, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 
@@ -133,12 +133,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     return size;
   };
   const instances = (items: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyInstance[] =>
-    (items ?? []).filter((item) => onScreen(item, camera)).map((item) => ({
+    (items ?? []).filter((item) => onScreen(item, camera)).map((item) => {
+      const rig = item.rig && packRig(item.rig), gait = rig?.gait ?? item.mesh.gait;
+      return {
       shape: vertices(item.mesh), at: vec3(item.at), scale: item.scale, turn: [item.turn[0] ?? 1, item.turn[1] ?? 0], step: item.step,
-      ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: item.deformation ? vec3(item.deformation) : null,
-      ...(item.mesh.gait && { gait: item.mesh.gait }), ...(item.palette && { palette: item.palette }),
+      ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}),
+      deformation: rig?.deformation ?? (item.deformation ? vec3(item.deformation) : null),
+      ...(gait && { gait }), ...(item.palette && { palette: item.palette }),
       ...(item.mesh.normals && { normals: item.mesh.normals }), ...(item.mesh.idleFrame && { frame: item.mesh.idleFrame }),
-    }));
+      };
+    });
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
