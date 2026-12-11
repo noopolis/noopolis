@@ -6,6 +6,7 @@ import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
+import { kitBathroom, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenue, venueFloorColor } from "./venue-programs.ts";
@@ -46,10 +47,28 @@ export function living(m: MeshSink, x: number, z: number): HomePlace[] {
   m.box(x, 0.18, z + 0.56, 1.17, 0.46, 0.63, "#aa855f");
   m.box(x, 0.62, z + 0.56, 1.51, 0.12, 0.84, "#d9af78");
   m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
-  plant(m, x + 2.07, z - 1.32, 0, 1.13);
+  plant(m, x + 2.0, z - .98, 0, 1.13);
   return [...spots, homeStand(x - 1.4, z + .6, 0), homeStand(x + 1.4, z + .6, Math.PI)];
 }
 export function kitchen(m: MeshSink, x: number, z: number): HomePlace[] {
+  const kit = kitKitchenRun(m, { x: x - .7, back: z - 1.95, length: 3, depth: .62, sink: true, hob: true, side: -1 });
+  if (!kitFridge(m, x + 1.56, z - 1.95, .7, .7) || !kit) kitchenStandIn(m, x, z);
+  const spots: HomePlace[] = [];
+  for (const row of [1, -1]) for (const side of [-1, 1]) {
+    const sx = x + side * .83, sz = z + .48 + row * .87, facing = -row * deskHeading;
+    if (!kit || !kitChair(m, "dining-chair", sx, sz, facing, chairTop)) chair(m, sx, sz, "#cf9c6e", facing);
+    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37, { kind: "table" }));
+  }
+  // The cook stands before the stand-in's hob, the worktop's face a step ahead; the kit's cooker moves the spot to it
+  // (kitchenWork).
+  spots.push(homeStand(x - 1.64, z - .685, -Math.PI / 2, true, { kind: "stove", top: .92, front: .26 }));
+  if (kit && kitTable(m, "dining-table", x, z + .48, 1.88, 1.12, .88, "#d7b47f")) return spots;
+  m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
+  m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
+  m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
+  return spots;
+}
+function kitchenStandIn(m: MeshSink, x: number, z: number): void {
   m.box(x - 0.65, 0.14, z - 1.47, 3.07, 0.85, 0.96, "#85a39a");
   m.box(x - 0.65, 0.95, z - 1.47, 3.2, 0.11, 1.05, "#eddfc5");
   m.box(x - 0.09, 1.066, z - 1.48, 0.83, 0.025, 0.65, "#8d9f9d");
@@ -57,28 +76,18 @@ export function kitchen(m: MeshSink, x: number, z: number): HomePlace[] {
     for (const dz of [-0.15, 0.15]) m.oval(x - 1.64 + dx, 1.077, z - 1.47 + dz, 0.12, 0.11, "#465459", 8);
   m.box(x + 1.56, 0.14, z - 1.45, 0.86, 1.68, 0.93, "#c4cec0");
   m.box(x + 1.26, 0.78, z - 0.965, 0.075, 0.39, 0.06, "#798c81");
-  const spots: HomePlace[] = [];
-  for (const row of [1, -1]) for (const side of [-1, 1]) {
-    const sx = x + side * .83, sz = z + .48 + row * .87, facing = -row * deskHeading;
-    chair(m, sx, sz, "#cf9c6e", facing);
-    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37, { kind: "table" }));
-  }
-  m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
-  m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
-  m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
-  // The cook stands before the hob, the worktop's face a step ahead.
-  spots.push(homeStand(x - 1.64, z - .685, -Math.PI / 2, true, { kind: "stove", top: .92, front: .26 }));
-  return spots;
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
   desk(m, x, z, place.kind === "school", isMinor(person));
   return { seated: true };
 }
-function bathroom(m: MeshSink, x: number, z: number): void {
+function bathroom(m: MeshSink, x: number, z: number): HomePlace {
   m.ground(x, z, 5.24, 4.69, 0.148, "#b3c6b7");
   for (let i = -2; i <= 2; i++) m.ground(x + i * 0.87, z, 0.027, 4.66, 0.151, "#d4d8bf");
   for (let i = -2; i <= 2; i++) m.ground(x, z + i * 0.85, 5.21, 0.027, 0.152, "#d4d8bf");
+  const stand = kitBathroom(m, { x, w: 5.2, back: z - 2.3, front: z + 2.3, doorX: x });
+  if (stand) return homeStand(stand[0], stand[2], -deskHeading);
   m.box(x - 1.56, 0.16, z - 0.22, 1.2, 0.52, 2.53, "#f1ebd2");
   m.ground(x - 1.56, z - 0.22, 0.88, 2.15, 0.693, "#9dbfba");
   m.box(x + 0.14, 0.16, z - 1.29, 0.91, 0.7, 0.73, "#84a99e");
@@ -88,6 +97,7 @@ function bathroom(m: MeshSink, x: number, z: number): void {
   m.box(x + 1.48, 0.17, z - 0.92, 0.54, 0.36, 0.73, "#eae9d3");
   m.oval(x + 1.48, 0.535, z - 0.93, 0.22, 0.26, "#bcc7ba");
   rug(m, x + 0.25, z + 0.49, 1.42, 0.85, "#8aa99b");
+  return homeStand(x + .14, z - .7, -deskHeading);
 }
 // An upper floor kept for storage: shelving along the back wall and stacked crates.
 function storage(m: MeshSink, x: number, z: number): void {
@@ -142,8 +152,8 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
     });
   } else if (room.type === "living" || room.type === "apartment") homePlaces = living(m, x, z);
-  else if (room.type === "kitchen") homePlaces = kitchen(m, x, z);
-  else if (room.type === "bath") { bathroom(m, x, z); homePlaces = [homeStand(x + .14, z - .7, -deskHeading)]; }
+  else if (room.type === "kitchen") homePlaces = kitchenWork(m, (sink) => kitchen(sink, x, z));
+  else if (room.type === "bath") homePlaces = [bathroom(m, x, z)];
   else if (room.type === "storage") storage(m, x, z);
   else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
   else if (furnishHallRoom(m, room.type, x, z, rw, far)) {

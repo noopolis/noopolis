@@ -5,7 +5,9 @@ import type {
 } from "../layout/index.ts";
 import {
   floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, inFootprint, wallEdges, frameBox, fromOrigin, toPlan, toWorld,
+  interiorKitVersion,
 } from "../layout/index.ts";
+import { requestInteriorKit } from "./interior-kit-files.ts";
 import type { WorkSteps } from "../../core/index.ts";
 
 export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
@@ -246,10 +248,19 @@ export interface CutawayOwners { owners: { get(id: string): MeshOwner | undefine
 const FLOOR_SLICE_MS = 6, FACES_A_SLICE = 1500;
 
 export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now()) {
-  let building: CutawayPlace | undefined, sides: string | undefined;
+  let building: CutawayPlace | undefined, sides: string | undefined, kit = interiorKitVersion();
   const floors = new Map<number, FullWorldFloor>(),
     models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>();
   const adopt = (place: CutawayPlace): void => {
+    // The interior kit's models load when a building first opens; floors laid out before they came in are laid out
+    // again (a slice a frame through `ready`, the floor drawn last staying on screen until then).
+    requestInteriorKit();
+    if (kit !== interiorKitVersion()) {
+      kit = interiorKitVersion();
+      floors.clear();
+      models.clear();
+      pending.clear();
+    }
     if (building === place) return;
     floors.clear();
     models.clear();

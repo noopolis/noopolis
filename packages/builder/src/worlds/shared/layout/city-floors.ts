@@ -1,7 +1,7 @@
 // A floor of a building placed in the city: its furnishing projected into the shell, with seats, beds, labels and
 // walking surfaces in world metres. Live anchors read it; the cutaway draws its faces.
 import { projectRobotBodies } from "./city-solids.ts";
-import type { MeshFace, MeshSink, SeatedBody } from "./city-solids.ts";
+import type { MeshFace, MeshSink, PlacedFixture, SeatedBody } from "./city-solids.ts";
 import type { Point } from "./scene-camera.ts";
 import type { Bounds4, LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import { isBuildingLayout } from "./interior-types.ts";
@@ -75,6 +75,8 @@ export interface WorldFloor extends WalkFloor {
   seats: (WorldSeat & { at: Point3 })[];
   beds: PlacedBed[];
   labels: WorldLabel[];
+  // The interior kit's fixtures, where people use them (interior-kit.ts `fixtureContact`).
+  fixtures?: PlacedFixture[];
 }
 export type FullWorldFloor = WorldFloor & { robotBodies: SeatedBody[] };
 
@@ -108,6 +110,8 @@ export function floorInPlan(place: CutawayPlace, index: number, mesh?: MeshSink)
     seats: local.seats.map(seat => ({ ...move(seat), aisleX: x + seat.aisleX * sx })),
     beds: projectBeds(local.beds || [], project, sx, sy, sz),
     labels: local.labels.map(move),
+    ...(hasBodies(local.mesh) && local.mesh.fixtures.length && {
+      fixtures: local.mesh.fixtures.map((f) => ({ ...f, at: project(f.at), scale: [(f.scale[0] ?? 1) * sx, (f.scale[1] ?? 1) * sy, (f.scale[2] ?? 1) * sz] })) }),
   };
 }
 
@@ -125,7 +129,9 @@ function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
     seats: floor.seats.map((seat) => ({ ...seat, at: at(seat.at) })),
     beds: floor.beds.map(posed),
     labels: floor.labels.map((label) => ({ ...label, at: at(label.at) })),
-    stairs: floor.stairs && { ...floor.stairs, at: at(floor.stairs.at), foot: at(floor.stairs.foot), top: at(floor.stairs.top) },
+    ...(floor.fixtures && { fixtures: floor.fixtures.map(posed) }),
+    stairs: floor.stairs && { ...floor.stairs, at: at(floor.stairs.at), foot: at(floor.stairs.foot), top: at(floor.stairs.top),
+      ...(floor.stairs.path && { path: floor.stairs.path.map((step) => ({ ...step, at: at(step.at) })) }) },
   };
 }
 

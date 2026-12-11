@@ -3,7 +3,7 @@
 // plan-furnish.ts: interior metres about the room's centre, back wall at `back`, the door side clear beyond `front`.
 import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
-import type { MeshSink } from "./city-solids.ts";
+import { anchorsOnly, type MeshSink } from "./city-solids.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
@@ -12,6 +12,7 @@ import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
+import { kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
@@ -32,20 +33,30 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (isPeriodRoom(room)) {
     // A closet has no strip to keep clear: its door opens straight onto the hall.
     const closet = !!room.closet || room.type === "wc";
-    const period = furnishPeriod({ ...area, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish);
-    return { label: period.label, seats: [], beds: [], homePlaces: period.homePlaces };
+    let label = room.name;
+    const homePlaces = kitchenWork(m, (sink) => {
+      const period = furnishPeriod({ ...area, m: sink, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish);
+      label = period.label;
+      return period.homePlaces;
+    });
+    return { label, seats: [], beds: [], homePlaces };
   }
   if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk);
   let homePlaces: HomePlace[];
   switch (room.type) {
     case "living": case "apartment":
-      homePlaces = w >= 4.7 && deep >= 3.3 ? living(m, -.22, back + 1.5) : sitting(area);
+      homePlaces = w >= 4.7 && deep >= 3.3 ? living(m, -.22, back + 1.5) : sitting(area, !!place.finish?.stove);
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
       break;
     case "kitchen":
-      homePlaces = w >= 4.5 && deep >= 3.3 ? kitchen(m, .12, back + 2.02) : cooking(area);
+      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }));
+      // A gas water heater on the side wall away from the door, where the city has them.
+      if (place.finish?.calefon && w >= 3) {
+        const s = (slot.walk?.door[0] ?? 0) > 0 ? -1 : 1;
+        kitAt(m, "calefon", s * (w / 2 - .15), back + 1.05, s > 0 ? Math.PI : 0);
+      }
       break;
-    default: bathroom(area); homePlaces = [homeStand(w / 2 - .7, back + 1.03, -Math.PI / 2)];
+    default: homePlaces = [bathroom(area, slot.walk?.door[0] ?? 0, !!place.finish?.bidet)];
   }
   if (w >= 7) for (const z of [back + .4]) shelf(m, -w / 2 + 1.1, z, 1.6);
   if (w >= 6.5 && deep >= 4) plant(m, w / 2 - .45, front - .25, 0, 1.1);
@@ -83,29 +94,39 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
       bw = narrow; frame = narrowFrame; x = narrowX; ideal = narrowIdeal; spots = narrowSpots;
     }
   }
-  legs(m, x, z, frame, 2.29, .14, .12, .07, "#7d5a44", .02);
-  m.box(x, .26, z, frame, .17, 2.29, "#9a7258");
-  m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
-  bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
-  const beds = bedPillows(m, room, x, z, bw, modernBedding);
-  for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
-  m.box(x, .29, z - 1.13, frame - .1, .62, .1, "#ac835e");
-  m.box(x, .91, z - 1.13, frame + .04, .06, .16, "#8f6a4c");
+  // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
+  const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
+  if (!kitted) {
+    legs(m, x, z, frame, 2.29, .14, .12, .07, "#7d5a44", .02);
+    m.box(x, .26, z, frame, .17, 2.29, "#9a7258");
+    m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
+    bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
+  }
+  const beds = bedPillows(kitted ? anchorsOnly : m, room, x, z, bw, modernBedding);
+  if (!kitted) {
+    for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
+    m.box(x, .29, z - 1.13, frame - .1, .62, .1, "#ac835e");
+    m.box(x, .91, z - 1.13, frame + .04, .06, .16, "#8f6a4c");
+  }
   // Toward the door: the bed's open side.
   const open = s * x + frame / 2;
   if (w / 2 - open >= .8) {
-    m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
-    m.box(s * (open + .4), .4, back + .725, .5, .008, .004, "#8a6a48");
-    m.box(s * (open + .4), .48, back + .73, .1, .02, .02, "#a8894f");
+    if (!kitAt(m, "nightstand", s * (open + .4), back + .38, Math.PI / 2, { scale: [1.2, .94, 1.2] })) {
+      m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
+      m.box(s * (open + .4), .4, back + .725, .5, .008, .004, "#8a6a48");
+      m.box(s * (open + .4), .48, back + .73, .1, .02, .02, "#a8894f");
+    }
     tableLamp(m, s * (open + .4) + .1, .63, back + .4);
     books(m, s * (open + .4) - .25, s * (open + .4) - .08, .63, back + .5, .2, .22, n);
   }
   if (w / 2 - open >= 1.9)
   {
     const wx = s * (w / 2 - .45);
-    m.box(wx, .14, back + .75, .67, 1.97, 1.18, "#b18c68");
-    m.box(wx - s * .336, .2, back + .75, .004, 1.85, .012, "#8a6a48");
-    for (const dz of [-.06, .06]) m.box(wx - s * .345, 1.1, back + .75 + dz, .02, .22, .02, "#a8894f");
+    if (!kitAt(m, "wardrobe", wx, back + .75, s > 0 ? Math.PI : 0, { scale: [1.18 / 1.04, 1, .67 / .61] })) {
+      m.box(wx, .14, back + .75, .67, 1.97, 1.18, "#b18c68");
+      m.box(wx - s * .336, .2, back + .75, .004, 1.85, .012, "#8a6a48");
+      for (const dz of [-.06, .06]) m.box(wx - s * .345, 1.1, back + .75 + dz, .02, .22, .02, "#a8894f");
+    }
   }
   if (front - (z + 1.15) > 1.2) rug(m, x, z + 1.75, Math.min(frame, w - .6), 1, TEXTILES[(n + 2) % TEXTILES.length]!);
   const chosen = spots || ideal;
@@ -118,7 +139,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
 }
 
 // A sofa against the back wall, a low table and rug before it, an armchair and a plant where they fit.
-function sitting({ m, w, back, front }: Area): HomePlace[] {
+function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
   const length = Math.max(1.2, Math.min(2.6, w - 1.4)), z = back + .55;
   const places = sofa(m, -.2, z, length, .52, Math.PI / 2);
   if (front - z > 2.2) {
@@ -128,36 +149,44 @@ function sitting({ m, w, back, front }: Area): HomePlace[] {
   }
   if (w >= 3.6 && front - z > 2) {
     places.push(homeSeat(w / 2 - .6, .56, z + 1.1, Math.PI, .4));
-    m.box(w / 2 - .6, FLOOR, z + 1.1, .8, .42, .8, "#c7876b");
-    m.box(w / 2 - .3, .56, z + 1.1, .2, .45, .8, "#a26c59");
+    if (!kitAt(m, "armchair", w / 2 - .5, z + 1.1, Math.PI, { scale: [.9, (.56 - FLOOR) / .44, 1] })) {
+      m.box(w / 2 - .6, FLOOR, z + 1.1, .8, .42, .8, "#c7876b");
+      m.box(w / 2 - .3, .56, z + 1.1, .2, .45, .8, "#a26c59");
+    }
   }
-  if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
-  if (w - length >= 1.2) floorLamp(m, -.2 - length / 2 - .35, back + .35);
+  // A tiled stove stands in the corner where the city heats with them, else a plant.
+  if (stove && w - length >= 1.6) kitAt(m, "kachelofen", w / 2 - .5, back + .33, Math.PI / 2);
+  else if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
+  if (w - length >= 1.2) floorLamp(m, Math.max(-w / 2 + .25, -.2 - length / 2 - .35), back + .35);
   return places;
 }
 
 // A counter along the back wall with the fridge at its end, and a small table with two chairs where there is room.
 function cooking({ m, w, back, front }: Area): HomePlace[] {
-  const run = Math.max(1, w - 1.6), left = -w / 2 + .3;
-  kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: run >= 1.6 });
-  fridge(m, left + run + .55, back + .05, .8, 1.5, .8, "#c4cec0");
-  // The cook stands before the hob (or the middle of a short run), the worktop's face a step ahead.
-  const hobX = run >= 1.6 ? left + run - .4 : left + run / 2, cook = homeStand(hobX, back + 1.1, -Math.PI / 2, true, { kind: "stove", top: .96 - FLOOR, front: .26 });
+  // A sink and a hob need two modules: a narrow kitchen trims its margins and takes a slimmer fridge.
+  const roomy = w - 1.6 >= 1.2, fw = roomy ? .8 : .6, run = roomy ? w - 1.6 : Math.max(1.2, w - fw - .4), left = roomy ? -w / 2 + .3 : -w / 2 + .12;
+  kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: true });
+  fridge(m, left + run + fw / 2 + .15, back + .05, fw, 1.5, fw, "#c4cec0");
+  // The cook stands before the hob, the worktop's face a step ahead; the kit's cooker moves the spot to it (kitchenWork).
+  const cook = homeStand(left + run - .4, back + 1.1, -Math.PI / 2, true, { kind: "stove", top: .96 - FLOOR, front: .26 });
   if (front - back < 3) return [cook];
   const z = Math.min(back + 2.1, front - .8);
   table(m, 0, z, 1.4, .9, .78, "#d7b47f", "#9a7c5c");
   tableThings(m, 0, z, .78);
+  const reach = Math.min(.95, w / 2 - .3);
   return [-1, 1].map(side => {
     const facing = side > 0 ? Math.PI : 0;
-    diningChair(m, side * .95, z, facing, "#9a7c5c", "#cf9c6e");
-    return homeSeat(side * .95, .65, z, facing, .31, side * .95, { kind: "table" });
+    diningChair(m, side * reach, z, facing, "#9a7c5c", "#cf9c6e");
+    return homeSeat(side * reach, .65, z, facing, .31, side * reach, { kind: "table" });
   }).concat(cook);
 }
 
-// Tiles, a bath along the left wall, a basin on the back wall and the toilet beside it.
-function bathroom({ m, w, d, back, front }: Area): void {
+// Tiles, a bath along the left wall, a basin on the back wall and the toilet beside it; where it washes.
+function bathroom({ m, w, d, back, front }: Area, doorX: number, bidet: boolean): HomePlace {
   m.ground(0, 0, w - .1, d - .1, .148, "#b3c6b7");
   for (const x of [-w / 4, 0, w / 4]) m.ground(x, 0, .027, d - .12, .151, "#d4d8bf");
+  const stand = kitBathroom(m, { x: 0, w, back, front, doorX, bidet });
+  if (stand) return homeStand(stand[0], stand[2], -Math.PI / 2);
   const tub = Math.min(2.2, front - back - .4);
   m.box(-w / 2 + .7, .16, back + .2 + tub / 2, 1.1, .52, tub, "#f1ebd2");
   m.ground(-w / 2 + .7, back + .2 + tub / 2, .8, tub - .3, .693, "#9dbfba");
@@ -167,16 +196,20 @@ function bathroom({ m, w, d, back, front }: Area): void {
     m.box(w / 2 - .4, .16, back + 1.45, .55, .38, .7, "#eae9d3");
     m.box(w / 2 - .18, .16, back + 1.45, .3, .75, .55, "#e5e6cc");
   }
+  return homeStand(w / 2 - .7, back + 1.03, -Math.PI / 2);
 }
 
 function counter(m: MeshSink, x: number, z: number, length: number, fridge: boolean): void {
   m.box(x, FLOOR, z + length / 2, .82, .82, length, "#85a39a");
   m.box(x, .96, z + length / 2, .9, .1, length + .08, "#eddfc5");
   for (let i = 1; i < Math.round(length / .6); i++) m.box(x - .412, FLOOR + .08, z + i * length / Math.round(length / .6), .004, .66, .012, "#6d8a82");
-  if (fridge) m.box(x, FLOOR, z + length + .5, .8, 1.5, .8, "#c4cec0");
+  if (fridge && !kitAt(m, "fridge", x, z + length + .5, Math.PI, { id: "kit/fridge" })) m.box(x, FLOOR, z + length + .5, .8, 1.5, .8, "#c4cec0");
 }
 
 function shelf(m: MeshSink, x: number, z: number, length: number): void {
+  const cases = Math.max(1, Math.round(length / .8));
+  if (Array.from({ length: cases }, (_, i) => kitAt(m, "bookcase", x - length / 2 + (i + .5) * length / cases, z - .03, Math.PI / 2,
+    { scale: [length / cases / .8, .8, 1.2] })).every(Boolean)) return;
   m.box(x, FLOOR, z - .17, length, 1.4, .04, "#8d6e52");
   for (const y of [0, .45, .9, 1.36]) m.box(x, FLOOR + y, z, length, .04, .4, "#8d6e52");
   for (const sx of [-1, 1]) m.box(x + sx * (length / 2 - .02), FLOOR, z, .04, 1.4, .4, "#8d6e52");

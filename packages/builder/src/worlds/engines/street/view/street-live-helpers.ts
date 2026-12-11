@@ -1,7 +1,7 @@
 import { DEFAULT_CLIMATE_DAY, personalVehicleLooks, readPersonalTransport, type RoadVehicleStyle, type Society } from "@noopolis/model";
 import type { LiveAgent, NormalizedLiveFrame } from "../../../core/index.ts";
 import type { SunContext } from "../../../shared/layout/index.ts";
-import { atSeat, liftCabSolids } from "../../../shared/layout/index.ts";
+import { atSeat, fixturesInUse, hiddenFixturePart, liftCabSolids } from "../../../shared/layout/index.ts";
 import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, type CityMesh } from "../../../shared/three/index.ts";
 import { cityById, cityOfProject } from "../layout/city-registry.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
@@ -71,7 +71,8 @@ export function appendLiftCabs(
   return { ...overlay, layers: [...overlay.layers, { mesh: cabs, alpha: 1 }] };
 }
 
-// An agent who left this floor must also disappear from its furnished seats.
+// An agent who left this floor must also disappear from its furnished seats, and a fixture someone uses shows it (a
+// fridge door open, a hob aglow, a tap running) while one nobody uses shows its parts at rest.
 export function syncAbsentSeats(
   overlay: StreetCut | undefined,
   frame: NormalizedLiveFrame | null | undefined,
@@ -80,9 +81,12 @@ export function syncAbsentSeats(
 ): void {
   if (!overlay) return;
   function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
-    if (!frame || !mesh.figures.size) return;
-    const previous = seats.get(mesh), hidden: string[] = [];
+    if (!mesh.figures.size) return;
+    const previous = seats.get(mesh), hidden: string[] = [], used = inUse(floor);
     for (const id of mesh.figures.keys()) {
+      const part = hiddenFixturePart(id, used);
+      if (part !== undefined) { if (part) hidden.push(id); continue; }
+      if (!frame) continue;
       const pose = byId.get(id), inside = pose && insideOf(pose);
       if (pose && inside && (!atSeat(pose) || inside.id !== overlay?.id || inside.floor !== floor)) hidden.push(id);
     }
@@ -90,6 +94,15 @@ export function syncAbsentSeats(
     const next = new Set(hidden);
     seats.set(mesh, next);
     return next;
+  }
+  // Only the open floor's fixtures are used: whoever stands still at one's spot. Everyone on foot has mode "walk",
+  // so only `moving` tells a walker passing by from someone at rest.
+  function inUse(floor: number): ReadonlySet<string> {
+    const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
+    if (!fixtures?.length || !frame) return new Set();
+    const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
+      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving }));
+    return fixturesInUse(fixtures, people);
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {
     const hidden = absent(part.mesh, part.floor);

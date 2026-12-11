@@ -171,7 +171,9 @@ export function indoorEdges(from?: WalkAnchor, to?: WalkAnchor): WalkLeg[] {
   return anchor.indoor(from, to).legs.map(({ a, b, span, rideSeconds, capacity, liftId, liftStops }) => {
     let single: string | undefined;
     const isLift = a.surface === "lift" && b.surface === "lift" && rideSeconds !== undefined;
-    if (!isLift && (a.floor !== b.floor || a.surface === "stair-aisle" || b.surface === "stair-aisle"))
+    // A stairwell's flights and half landing are one single-file passage, as a straight flight is.
+    const climbing = a.floor !== b.floor || [a.surface, b.surface].some((s) => s === "stair-aisle" || s === "flight");
+    if (!isLift && climbing)
       single = "walk/stairs/" + building;
     else if ((a.opening && b.surface === "hall") || (b.opening && a.surface === "hall"))
       single = "walk/door/" + building + "/" + pointKey((a.opening || b.opening)!);

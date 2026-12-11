@@ -138,6 +138,11 @@ what the other folders use; when a new caller needs a file the facade does not l
   `shared/three/bodies/*.glb`. They load lazily through `#body-models` (`body-models.ts`): the far file when the first
   animal is drawn, an animal's own file when one comes close; until then the look draws its procedural stand-in.
   A four-legged walk reads the model's leg height from its idle frame, so short legs take short steps.
+- Room fixtures (kitchens, bathrooms, beds, sofas, desks, cafe tables, stair parts) are the authored interior kit
+  (`blender/build_interiors.py`): `shared/three/interiors/{near,far}.glb`, loaded lazily when a cutaway opens, and
+  each fixture's sheet in `shared/layout/interior-kit.json`, which layout reads without the models. Furnishing records
+  every fixture where it stands (`CitySolids.fixtures`) and draws the kit once it is in, its procedural stand-in until
+  then. A fixture someone stands at shows in use (`kit-use.ts`: the fridge door open, the hob aglow).
 
 ## Loading
 

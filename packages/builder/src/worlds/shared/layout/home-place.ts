@@ -41,7 +41,12 @@ export interface HomePlace {
   posture: "seated" | "standing" | "working";
   resident?: string;
   rest?: RestTag | undefined;
+  // The fixture this spot works at (interior-kit.ts), whose moving parts a view shows in use while someone stands here.
+  use?: KitchenWork | undefined;
 }
+
+/** What a cook does at the start of a meal: at the stove, or at the fridge for what goes on it. */
+export type KitchenWork = "stove" | "fridge";
 
 export function homeSeat(x: number, top: number, z: number, heading: number, front = .22, aisleX = x, rest?: RestTag): HomePlace {
   // The hips stay on the support, with room in front of its edge for bent shins.
