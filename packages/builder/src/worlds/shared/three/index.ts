@@ -25,7 +25,7 @@ export * from "./scene-renderer.ts";
 export * from "./strokes.ts";
 export * from "./surface.ts";
 export * from "./traffic-models.ts";
-export { bindFleetPart } from "./vehicle-assets.ts";
+export { bindFleetPart, loadVehicleFile } from "./vehicle-assets.ts";
 export { default as houseboatKit } from "./vehicles/houseboat.json" with { type: "json" };
 export { vehicleFrame } from "./vehicle-frame.ts";
 export * from "./tree-field.ts";

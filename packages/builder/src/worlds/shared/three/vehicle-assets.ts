@@ -21,6 +21,7 @@ interface Sheet {
   floor: number;
   doorWidth: number;
   doors?: number[];
+  bus?: boolean;
 }
 
 export interface VehicleAsset {
@@ -106,7 +107,7 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
   const door = file.meshes.get("door");
   if (door && section !== "door" && sheet.width && sheet.floor && sheet.doorWidth) {
     for (const along of part.doors ?? sheet.doors ?? []) {
-      for (const side of sheet.doors?.length ? [1] : [-1,1]) for (const leaf of [-1,1]) {
+      for (const side of sheet.bus ? [1] : [-1,1]) for (const leaf of [-1,1]) {
         const slide = part.open ? sheet.doorWidth/2-.06 : 0;
         shell.append(door, unit, false, false, [along+leaf*(sheet.doorWidth/4+slide), sheet.floor,
           side*(sheet.width/2+(part.open ? .08 : .02))], side);
@@ -134,7 +135,7 @@ export function vehicleAsset(part: FleetPart, near: boolean): VehicleAsset | und
   if (!file) return undefined;
   let cache = built.get(file);
   if (!cache) built.set(file, cache = new Map());
-  const key = [part.section, part.unit, part.pantograph, part.tail, part.open, part.doors?.join(",")].join("/");
+  const key = [part.section, part.unit, part.pantograph, part.tail, part.open, part.doors?.join(",") ?? "default"].join("/");
   let asset = cache.get(key);
   if (!asset) cache.set(key, asset = assemble(file, part, near));
   return asset;

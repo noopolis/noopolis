@@ -145,6 +145,18 @@ what the other folders use; when a new caller needs a file the facade does not l
   each fixture's sheet in `shared/layout/interior-kit.json`, which layout reads without the models. Furnishing records
   every fixture where it stands (`CitySolids.fixtures`) and draws the kit once it is in, its procedural stand-in until
   then. A fixture someone stands at shows in use (`kit-use.ts`: the fridge door open, the hob aglow).
+- Vehicles use paired Blender assets (`blender/build_vehicles.py`). The WebGL painter calls `vehicleFrame` before
+  expanding body parts. It requests only the visible model and detail level. The original mesh remains the software
+  and loading fallback. `bindFleetPart` ties a train section, door or boat to the mesh the simulation already places.
+- To texture another instanced model, set `CityMesh.surfaceData` once before its first draw. Supply four floats for
+  each vertex, in the same order as `vertices`: atlas u, v, roughness, metalness. Reuse the mesh across instances.
+  The shared atlas in `model-surfaces.ts` has 4 by 4 cells, numbered from zero at the bottom left. Cell 0 is white.
+  Inset UVs by one texel. Keep colours in the usual vertex and instance paint fields. Use a separate mesh with
+  `alpha` for glass. `BodyDraws` shares one shape stream and batches by opacity as before.
+- Only tagged draws on medium and high use the extra shader. It keeps city sun, night lights, shadows and haze,
+  adds a prefiltered mipmapped radiance environment (PMREM) and ACES filmic mapping, and uses a BC1 atlas when
+  S3TC is present or RGBA otherwise. The renderer owns the textures and disposes them with its materials.
+  Do not set global renderer tone mapping, exposure or environment: the other shaders already produce display colours.
 
 ## Loading
 

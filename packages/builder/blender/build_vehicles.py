@@ -104,8 +104,11 @@ def build():
                 if spec["pantographs"]:
                     parts["up"] = pantograph(spec,True,near)
                     parts["down"] = pantograph(spec,False,near)
+            offset = spec["cab"]/2-spec.get("doorInset",0)
+            doors = [0] if spec.get("centreDoors") else [-offset,offset] if spec.get("doors")==2 else [-offset]
+            doors = [point for point in doors if point+spec["doorWidth"]/2 <= spec["cab"]/2-spec["nose"]]
             save(name,near,parts,dict(floor=spec["floor"],width=spec["width"],doorWidth=spec["doorWidth"],
-                 doors=spec.get("doorways",[])))
+                 doors=spec.get("doorways",doors),bus=spec.get("bus",False)))
         for name in ["sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over",*saddles,
                      "sloep","sloep-wood","tour-boat","tour-boat-green","ferry","sailboat","cart","carriage","ox-wagon","ox-long"]:
             if only and name not in only:

@@ -154,7 +154,7 @@ export function doorLeafMesh(set: TrainSet): CityMesh {
 
 /** The mesh of one kind of car in a set, built once and shared; `shut` draws a set with sliding leaves with them closed. */
 export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph, shut = false): CityMesh {
-  const key = set.model + "/" + role + "/" + (raised ?? "") + (shut && set.leaves ? "/shut" : "");
+  const key = set.model + "/" + role + "/" + (raised ?? "") + (set.leaves ? shut ? "/shut" : "/open" : "");
   let mesh = meshes.get(key);
   if (!mesh) {
     const length = role === "middle" ? set.middle : set.cab;
