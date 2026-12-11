@@ -4,7 +4,8 @@ import { finishSteps, type WorkSteps } from "../../core/index.ts";
 import { citySurfaceIndex } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";
-import type { SeatedFloor, WalkPassage } from "./indoor-walk.ts";
+import type { GuestPlace, SeatedFloor, WalkPassage } from "./indoor-walk.ts";
+import { CHAIR_OUT, TABLE_RADIUS } from "./plan-furnish-cafe.ts";
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { Point3 } from "./street-turns.ts";
 import { moveAgents, walkRules } from "./street-walk-routes.ts";
@@ -23,8 +24,8 @@ export interface VisitorArea<S extends object> {
   outside?(id: string): S | undefined;
 }
 // A standing place in a furnished room and the walk from the door to it; at a venue's guest place, the way the guest
-// faces and whether they sit there.
-export interface RoomSpot { at: Point3; guestPath: Point3[]; heading?: number; sits?: true }
+// faces and whether they sit there, and at a table the walk to where one who serves it stands.
+export interface RoomSpot { at: Point3; guestPath: Point3[]; heading?: number; sits?: true; servePath?: Point3[] }
 // A standing place off the public footway.
 export interface OutsideSpot { at: Point3; parkPath: StreetEdge[]; outside: true }
 // A city with stops, parks and footways to stand beside.
@@ -174,6 +175,19 @@ const councilArc = [0, -2, 2, -4, 4];
 // tray walks it without brushing a chair (an aisle of 84 cm).
 const TRAY_REACH = .42;
 
+// Where one who serves a seated guest stands: the tray lane's node at the open side of the table before the guest
+// (clear of its top, within a lane step), the one nearest the door, so a runner comes and goes by the room's side.
+function servingNode(wide: readonly GridNode[], guest: GuestPlace, sy: number): GridNode | undefined {
+  const h = guest.heading, mx = guest.at[0] + Math.cos(h) * CHAIR_OUT * sy, mz = guest.at[2] + Math.sin(h) * CHAIR_OUT * sy;
+  const reach = (TABLE_RADIUS + TRAY_REACH + .3) * sy, gap = (node: GridNode): number => Math.hypot(node.at[0] - mx, node.at[2] - mz);
+  let best: GridNode | undefined;
+  for (const node of wide) {
+    if (gap(node) > reach) continue;
+    if (!best || node.depth < best.depth || (node.depth === best.depth && gap(node) < gap(best))) best = node;
+  }
+  return best;
+}
+
 function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
   sy: number, entry: Point3): GridNode | undefined {
   const angle = (at: Point3): number => Math.atan2(at[2] - gz, at[0] - gx);
@@ -285,8 +299,9 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         if (best) break;
       }
       if (!best) return [];
+      const serve = guest.seated ? servingNode(wide, guest, sy) : undefined;
       return [{ at: guest.at, guestPath: [...lane(best), [guest.at[0], base, guest.at[2]]], heading: guest.heading,
-        ...(guest.seated && { sits: true as const }) }];
+        ...(guest.seated && { sits: true as const }), ...(serve && { servePath: lane(serve) }) }];
     });
     const spots: RoomSpot[] = [];
     const clearance = .8 * sy, clearance2 = clearance * clearance, invClear = 1 / clearance;

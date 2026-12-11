@@ -69,6 +69,15 @@ test("Max walks between the counter, the pass, the till and every table along ai
   }
 });
 
+test("Max stops beside every guest at an open side of the table, clear of each chair, table and the glass", () => {
+  const regulars = new Map(["gus-ledger", "dev-hayes"].map((id) => [id, anchor(id)] as const));
+  const all = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => regulars.get(id) ?? guests.get(id), 1.34)!;
+  for (const id of [...regulars.keys(), ...guests.keys()]) {
+    const walk = all.route("post", { guest: id }), { at } = walk.at(walk.length), clear = clearance([at[0], at[2]]) / m;
+    assert.ok(clear >= AISLE_M / 2, `${id}: Max stands ${clear.toFixed(2)} m from the nearest chair, table or wall`);
+  }
+});
+
 test("the regulars are shown to tables, not left standing at the counter while a seat is free", () => {
   for (const id of ["gus-ledger", "dev-hayes"]) assert.equal(anchor(id).posture, "seated", id + " sits at a table");
 });
