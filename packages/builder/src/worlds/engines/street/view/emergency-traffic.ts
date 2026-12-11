@@ -77,7 +77,7 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
       // unit pulls to the opposite kerb, leaving a corridor down the middle.
       const give = smooth(-13,-6,along)*(1-smooth(8,29,along));
       if (!give) continue;
-      const lag = car.waiting ? 0 : give*2.9;
+      const lag = car.waiting ? 0 : give*1.65;
       const aside = align>0 ? .98 : Math.max(.58,Math.min(1.82,3.55+hand*across));
       result[i] = shiftPose(car,hand*unit*give*aside,lag*unit,along>5);
       if (align>0) dodge = Math.max(dodge,give*Math.max(0,1.35-hand*across));

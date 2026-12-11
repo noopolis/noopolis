@@ -27,7 +27,7 @@ vec3 responseLight(highp vec3 p){
     if(b.w==0.)break;
     highp vec3 d=p-b.xyz;
     float f=max(0.,1.-dot(d,d)*abs(b.w));
-    spill+=(b.w>0.?vec3(.09,.39,1.):vec3(1.,.075,.035))*f*f*1.68;
+    spill+=(b.w>0.?vec3(.09,.39,1.):vec3(1.,.075,.035))*f*f*.66;
   }
   return spill;
 }

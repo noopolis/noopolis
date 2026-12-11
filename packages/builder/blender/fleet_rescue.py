@@ -90,9 +90,9 @@ def patrol(city, body, size, base, band, ink, title):
     for sign in (-1,1):
         z = sign*(size["width"]/2+.012)
         if city == "amsterdam":
-            for i in range(7):
-                slash(body,blue if i%2 else red,-1.69+i*.31,.575,z,.225,.47,.35)
-            label(body,ink,title,1,.62,z,1.02,.16)
+            for i in range(6):
+                slash(body,blue if i%2 else red,-1.72+i*.239,.575,z,.174,.47,.289)
+            label(body,ink,title,.275,.61,z,1.045,.16)
         elif city == "buenos-aires":
             body.side(band,-.13,.575,z,2.38,.47)
             slash(body,band,-1.28,.573,z,.33,.466,.35)
@@ -138,7 +138,7 @@ def ambulance(city, body, size, base, band, ink, title, number):
             for i in range(8):
                 body.side(base,middle+(i-3.5)*.443,1.052+(.091 if i%2 else -.091),z*1.003,.444,.185)
             for i in range(4):
-                slash(body,blue if i%2 else red,front-.209-i*.284,1.51,z,.172,.488,.31)
+                slash(body,blue if i%2 else red,front-.257-i*.284,1.49,z,.172,.382,.286)
         elif city == "buenos-aires":
             body.side(jade,middle,1.882,z,length-.15,1.015)
             for i in range(6):
@@ -174,6 +174,27 @@ def ambulance(city, body, size, base, band, ink, title, number):
             body.box(steel,(middle+(i-3)*.097,roof+.163,0),(.055,.016,.81))
 
 
+def fascia(body, size, medical):
+    half, side = size["length"]/2, size["width"]/2
+    belt = 1.14 if medical else .889
+    # Deep bumper, a separate grille with bright horizontal slats and corner lamps.
+    body.box(rubber,(half-.097,.282,0),(.216,.136,side*1.83),.038)
+    body.end(black,half+.017,belt-.275,0,side*.848,.231)
+    for index in range(3):
+        body.end(steel,half+.02,belt-.353+index*.077,0,side*.764,.014)
+    for hand in (-1,1):
+        body.end(black,half+.018,belt-.19,hand*side*.619,side*.365,.158)
+        body.end("head",half+.021,belt-.184,hand*side*.619,side*.31,.09)
+        body.side("#edaf1a",half-.244,belt-.237,hand*(side+.016),.108,.045)
+        # Wing mirror with a dark lower housing, windowsill and door pull.
+        x = half-(.787 if medical else 1.127)
+        body.box(black,(x,belt+.078,hand*(side+.074)),(.226,.13,.199),.027)
+        body.end(steel,x-.116,belt+.09,hand*(side+.074),.153,.076)
+        body.side(black,.017 if not medical else half-1.534,belt-.049,hand*(side+.011),
+                  size["length"]*.467 if not medical else 1.29,.033)
+        body.side(steel,half-1.805 if medical else .032,belt-.116,hand*(side+.018),.159,.032)
+
+
 def rescue(city, medical, sizes, near):
     kind = "van" if medical else "sedan" if city in ("tokyo","buenos-aires","florence") else "hatchback"
     size = sizes[kind]
@@ -183,4 +204,6 @@ def rescue(city, medical, sizes, near):
     body = car(kind,size,near,service=True)
     body.faces[(style[0],0)].extend(body.faces.pop(("ink",0)))
     (ambulance if medical else patrol)(city,body,size,*style)
+    if near:
+        fascia(body,size,medical)
     return body
