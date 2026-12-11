@@ -1,5 +1,5 @@
 // Single-draw-call instanced far-walker dots with constant CSS pixel size, CVD-safe group colours
-// and non-colour shape/ring cues. Warmed asynchronously during mount so the first frame never stalls.
+// and non-colour shape/ring cues; and, for a real eye, far figures sized by depth in their body's own colour and light. Warmed asynchronously during mount so the first frame never stalls.
 import {
   CustomBlending, DoubleSide, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer,
   InterleavedBufferAttribute, LessEqualDepth, Mesh, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial,
@@ -65,7 +65,13 @@ void main(){
   float shape = vShapeRing.x;
   float r = vRadiusPx;
   float d;
-  if (shape >= ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}) {
+  if (vShapeRing.y > 1.5) {
+    // A far figure: a body a third as wide as it is tall, feet at the bottom of the box, and a head.
+    vec2 p = vLocalPx;
+    vec2 q = abs(p - vec2(0.0, -r * 0.28)) - vec2(r * 0.22, r * 0.58);
+    float trunk = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r * 0.12;
+    d = min(trunk, length(p - vec2(0.0, r * 0.68)) - r * 0.26);
+  } else if (shape >= ${PEDESTRIAN_SHAPE_OFFSET.toFixed(1)}) {
     vec2 p = vLocalPx;
     float head = length(p - vec2(0.0, r * 0.68)) - r * 0.41;
     vec2 body = vec2(p.x, (p.y + r * 0.36) * 1.10);
@@ -80,7 +86,10 @@ void main(){
   vec3 fill = vColor * tint;
   vec3 darkRim = vec3(0.06, 0.08, 0.12);
   vec3 rgb;
-  if (vShapeRing.y > 0.5) {
+  if (vShapeRing.y > 1.5) {
+    // Lit as the bodies near it are on average: their sides and limbs fall darker than their enamel.
+    rgb = vColor * daylightGain * 0.72;
+  } else if (vShapeRing.y > 0.5) {
     vec3 ring = vec3(0.97, 0.96, 0.93);
     float coreMix = 1.0 - smoothstep(-0.65, -0.25, d);
     float ringMix = 1.0 - smoothstep(0.10, 0.45, d);

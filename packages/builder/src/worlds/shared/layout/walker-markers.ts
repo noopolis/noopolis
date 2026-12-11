@@ -123,6 +123,27 @@ export function visibleGroundBounds(
   return [minX, maxX, minZ, maxZ];
 }
 
+/** The ring value of a far figure: a body seen from a real eye, in its own colour and the scene's light, with no
+ *  marker rim (dot-draws.ts). */
+export const FIGURE_RING = 2;
+
+/** Writes one far figure (10 floats, the dot layout): a walker too small on a real eye's canvas for its body, drawn as a
+ *  person's silhouette `sizePx` tall in the colour its body wears. */
+export function writeFigureInstance(out: Float32Array, offset: number, x: number, y: number, z: number,
+  rgb: readonly [number, number, number], alpha: number, sizePx: number): number {
+  out[offset] = x;
+  out[offset + 1] = y;
+  out[offset + 2] = z;
+  out[offset + 3] = sizePx;
+  out[offset + 4] = rgb[0];
+  out[offset + 5] = rgb[1];
+  out[offset + 6] = rgb[2];
+  out[offset + 7] = alpha;
+  out[offset + 8] = PEDESTRIAN_SHAPE_OFFSET;
+  out[offset + 9] = FIGURE_RING;
+  return offset + DOT_INSTANCE_FLOATS;
+}
+
 /** Writes one far-walker dot instance (10 floats) into `out` at `offset` and returns the next offset. */
 export function writeDotInstance(
   out: Float32Array,

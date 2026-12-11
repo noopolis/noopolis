@@ -4,7 +4,8 @@
 import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, projectWalkerGroups, visibleGroundBounds, walkerGroupColor, walkerLod, writeDotInstance, type GroupColorKey,
+  DOT_INSTANCE_FLOATS, materialRgb, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
+  writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
 import {
@@ -49,6 +50,14 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
+// The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
+const enamels = new Map<string, [number, number, number]>();
+const enamelOf = (id: string): readonly [number, number, number] => {
+  const hex = robotEnamel(robotHardware(id));
+  let rgb = enamels.get(hex);
+  if (!rgb) enamels.set(hex, rgb = materialRgb(hex));
+  return rgb;
+};
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
 const spotPose = new Float64Array(5);
 const spot = (x: number, y: number, z: number, heading: number, stride: number): Float64Array => {
@@ -184,10 +193,14 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
 
   return {
     prepare({ camera, walkers, vehicles, crowd, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
-      const robotPx = 1.2 * scale * camera.scale;
+      // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
+      // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
+      const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
+      const pixelsAt = (size: number, depth: number): number =>
+        eye && Number.isFinite(depth) ? size * scale * eye.focal / Math.max(eye.near, -depth) : size * scale * camera.scale;
       const namedLod = walkerLod(robotPx);
       const crowdLod = walkerLod(robotPx, true);
-      const { dotAlpha: vDotAlpha, meshAlpha: vMeshAlpha } = roadVehicleLod(2.3 * scale * camera.scale);
+      const viewVehicleLod = roadVehicleLod(2.3 * scale * camera.scale);
       const margin = Math.max(8, robotPx * 1.4);
       const dotLift = 0.55 * scale;
       const robots: TrafficPose[] = [];
@@ -207,10 +220,15 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const screenY = perspective?.y ?? oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
-        const { dotAlpha, robotAlpha } = named ? namedLod : crowdLod;
+        const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
-          writeDotInstance(dotBuffer, dotCount * DOT_INSTANCE_FLOATS, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
+          const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
+          // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
+          // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, enamelOf(id), dotAlpha, tall);
+          else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           dotCount++;
         }
         if (robotAlpha > 0) {
@@ -281,6 +299,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           } else if (!vehicle.offstage && at && at.length >= 3 && Number.isFinite(at[0]) && Number.isFinite(at[1]) && Number.isFinite(at[2])) {
             const p = camera.project([at[0]!, at[1]!, at[2]!]);
             const inView = p.x >= -margin - 16 && p.x <= camera.w + margin + 16 && p.y >= -margin - 16 && p.y <= camera.h + margin + 16;
+            const { dotAlpha: vDotAlpha, meshAlpha: vMeshAlpha } = inView && eye ? roadVehicleLod(pixelsAt(2.3, p.depth)) : viewVehicleLod;
             if (inView && vDotAlpha > 0 && !vehicle.parked) {
               ensureDotCapacity(dotCount + 1);
               const group = roadDotGroup(vehicle.mode, String(vehicle.id ?? ""));
@@ -340,7 +359,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: scale,
         y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
-        crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, scale, moving, driver: id, vehicleModel: models[slot] } : undefined)) : 0;
+        eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, scale, moving, driver: id, vehicleModel: models[slot] } : undefined)) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
