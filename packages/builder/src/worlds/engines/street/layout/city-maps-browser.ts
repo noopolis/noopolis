@@ -131,3 +131,11 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
   pending.set(id, loading);
   return loading;
 }
+
+export { loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText } from "./city-page-files-browser.ts";
+
+/** Sets a city's files to a working map joined from its pages (city-paged.ts). */
+export function setCityMapFiles(id: string, files: CityMapFiles): void {
+  loaded.set(id, files);
+  pending.set(id, Promise.resolve(files));
+}

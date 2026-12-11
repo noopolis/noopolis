@@ -7,6 +7,7 @@ import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutP
 import { inOneStep, type WorkSteps } from "../../../core/index.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
+import { isPaged, loadWorkingMap, workingReady } from "./city-paged.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -66,12 +67,15 @@ export function streetDrawnProject(project: Society): Society {
   return drawn;
 }
 export const streetDataReady = (project: Society): boolean => {
-  const city = mapped(project);
-  return !city || cityMapLoaded(city);
+  const city = cityOfLayout(sceneLayout(project));
+  return !city || ((!isPaged(city) || workingReady(city, project)) && cityMapLoaded(city.id));
 };
-export const loadStreetData = (project: Society): Promise<void> => {
-  const city = mapped(project);
-  return city ? loadCityMap(city) : Promise.resolve();
+// A paged city first joins the pages the design needs into its working map (city-paged.ts).
+export const loadStreetData = async (project: Society): Promise<void> => {
+  const city = cityOfLayout(sceneLayout(project));
+  if (!city) return;
+  if (isPaged(city)) await loadWorkingMap(city, project);
+  await loadCityMap(city.id);
 };
 export const offlineStreetData = (project: Society): { city: string; text: string } | null => {
   const city = mapped(project), text = city ? offlineCityMapText(city) : null;
