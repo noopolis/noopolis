@@ -66,6 +66,7 @@ async function shoot(browser: Browser, origin: string, time: string, out: string
   try {
     const scene = registryDocument("society/scene-covid-couple") as Society;
     const project: Society = { ...scene, liveWeather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 } };
+    const started = Date.now();
     await openWorldForCapture(page, origin, project, { targetTime: time, settleTicks: 2, waitRenderFrames: 40,
       camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: Number(arg("zoom", "1.6")), tilt: Number(arg("tilt", ".5")),
         ...(arg("yaw", "") && { yaw: Number(arg("yaw", "0")) }),
@@ -76,6 +77,7 @@ async function shoot(browser: Browser, origin: string, time: string, out: string
       await painted(page);
     }
     await painted(page);
+    const loadMs = Date.now() - started;
     const close = path.join(out, `${name}-close.png`);
     await page.screenshot({ path: close });
     const timing = await measure(page, Number(arg("measure", "10")));
@@ -88,7 +90,7 @@ async function shoot(browser: Browser, origin: string, time: string, out: string
     const strip = path.join(out, `${name}-strip.png`);
     await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(out, `${name}-f%02d.png`),
       "-vf", `crop=${arg("crop", "800:600:240:200")},scale=320:-1,tile=${frames}x1`, strip]);
-    return { time, close, strip, ...timing };
+    return { time, close, strip, loadMs, ...timing };
   } finally {
     await page.close();
   }
