@@ -1,9 +1,8 @@
-// Exact 2D-projected occlusion tests for the parallel axis camera:
-// 1) rayOccludesPrism: checks whether the camera ray from a 3D target point (e.g. a focused agent)
-//    intersects or grazes a vertical building prism (footprint polygon + [low, high]).
-// 2) prismOccludesFloor: checks whether a building prism stands in front of an open cutaway floor
-//    and overlaps its screen hull.
-import { inFootprint } from "./footprint-geometry.ts";
+// Exact occlusion tests for the parallel axis camera (swept-volume.ts):
+// 1) rayOccludesPrism: whether a vertical building prism (footprint polygon + [low, high]) stands between the camera
+//    and a focused person.
+// 2) prismOccludesFloor: whether a building prism stands between the camera and an open cutaway floor.
+import { insetRing, prismCoversPrism, rayRun, sweepMeets } from "./swept-volume.ts";
 import type { AxisView } from "./scene-camera.ts";
 
 export type ReadonlyPoint2 = readonly [number, number];
@@ -19,53 +18,18 @@ export function ghostReach(top: number, focusFloor: number, view: AxisView, base
   return baseReach + Math.max(0, top - focusFloor) * Math.min(6, Math.max(1.5, slope));
 }
 
-function pointToSegDistSq(px: number, pz: number, ax: number, az: number, bx: number, bz: number): number {
-  const dx = bx - ax, dz = bz - az, lenSq = dx * dx + dz * dz;
-  if (lenSq < 1e-12) return (px - ax) * (px - ax) + (pz - az) * (pz - az);
-  const t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / lenSq));
-  const cx = ax + t * dx - px, cz = az + t * dz - pz;
-  return cx * cx + cz * cz;
-}
-
-function cross2(ax: number, az: number, bx: number, bz: number, cx: number, cz: number): number {
-  return (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
-}
-
-function segmentsIntersect(
-  ax: number, az: number, bx: number, bz: number,
-  cx: number, cz: number, dx: number, dz: number,
-): boolean {
-  const d1 = cross2(cx, cz, dx, dz, ax, az);
-  const d2 = cross2(cx, cz, dx, dz, bx, bz);
-  const d3 = cross2(ax, az, bx, bz, cx, cz);
-  const d4 = cross2(ax, az, bx, bz, dx, dz);
-  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return true;
-  const on = (px: number, pz: number, qx: number, qz: number, rx: number, rz: number): boolean =>
-    rx >= Math.min(px, qx) - 1e-9 && rx <= Math.max(px, qx) + 1e-9 &&
-    rz >= Math.min(pz, qz) - 1e-9 && rz <= Math.max(pz, qz) + 1e-9;
-  if (Math.abs(d1) < 1e-9 && on(cx, cz, dx, dz, ax, az)) return true;
-  if (Math.abs(d2) < 1e-9 && on(cx, cz, dx, dz, bx, bz)) return true;
-  if (Math.abs(d3) < 1e-9 && on(ax, az, bx, bz, cx, cz)) return true;
-  if (Math.abs(d4) < 1e-9 && on(ax, az, bx, bz, dx, dz)) return true;
-  return false;
-}
-
-function segToSegDistSq(
-  ax: number, az: number, bx: number, bz: number,
-  cx: number, cz: number, dx: number, dz: number,
-): number {
-  if (segmentsIntersect(ax, az, bx, bz, cx, cz, dx, dz)) return 0;
-  return Math.min(
-    pointToSegDistSq(ax, az, cx, cz, dx, dz),
-    pointToSegDistSq(bx, bz, cx, cz, dx, dz),
-    pointToSegDistSq(cx, cz, ax, az, bx, bz),
-    pointToSegDistSq(dx, dz, ax, az, bx, bz),
-  );
-}
+// How far a floor's outline and a building's are drawn in before one may hide the other: a wall shared with the open
+// building, or the sliver two mapped walls overlap by, does not stand in front of it.
+const FLOOR_INSET = 0.1, OCCLUDER_INSET = 0.25;
+// Half the depth of the upright card a person stands for, and how far either side of a focused person must stay clear:
+// their body and the room their name takes.
+const CARD = 0.02;
+export const PERSON_CLEARANCE = 0.5;
 
 /**
- * Whether the camera ray R(t) = target + t * view.front (t > 0) passes through or within `pad`
- * world units of the vertical prism defined by `ring` and vertical span [low, high].
+ * Whether a vertical prism (`ring`, [low, high]) stands between the camera and `target`, a person standing for an
+ * upright card `pad` world units either side of them across the line of sight. Only what the card meets on its way
+ * toward the camera counts: a building beside or behind the person, however near, does not hide them.
  */
 export function rayOccludesPrism(
   target: readonly [number, number, number],
@@ -78,12 +42,10 @@ export function rayOccludesPrism(
   if (ring.length < 3) return false;
   const [qx, qy, qz] = target;
   if (high <= qy + 0.05) return false;
-  const [fx, fy, fz] = view.front;
-  const tMin = fy > 1e-4 ? Math.max(0.05, (low - qy) / fy) : 0.05;
-  const tMax = fy > 1e-4 ? (high - qy) / fy : 200;
-  if (tMax <= tMin) return false;
-  const ax = qx + tMin * fx, az = qz + tMin * fz;
-  const bx = qx + tMax * fx, bz = qz + tMax * fz;
+  const run = rayRun(view.front, qy, qy, low, high);
+  if (!run) return false;
+  const [fx, , fz] = view.front;
+  const ax = qx + run[0] * fx, az = qz + run[0] * fz, bx = qx + run[1] * fx, bz = qz + run[1] * fz;
   let rMinX = Infinity, rMaxX = -Infinity, rMinZ = Infinity, rMaxZ = -Infinity;
   for (const [rx, rz] of ring) {
     if (rx < rMinX) rMinX = rx;
@@ -93,14 +55,17 @@ export function rayOccludesPrism(
   }
   if (Math.max(ax, bx) < rMinX - pad || Math.min(ax, bx) > rMaxX + pad ||
       Math.max(az, bz) < rMinZ - pad || Math.min(az, bz) > rMaxZ + pad) return false;
-  const mutableRing = ring.map(([rx, rz]): [number, number] => [rx, rz]);
-  if (inFootprint([ax, az], [mutableRing]) || inFootprint([bx, bz], [mutableRing])) return true;
-  const padSq = pad * pad;
-  for (let i = 0; i < ring.length; i++) {
-    const p = ring[i]!, q = ring[(i + 1) % ring.length]!;
-    if (segToSegDistSq(ax, az, bx, bz, p[0], p[1], q[0], q[1]) <= padSq) return true;
-  }
-  return false;
+  // Across the line of sight: the camera's right, level; a camera looking straight down takes any level direction.
+  let ux = view.right[0], uz = view.right[2], length = Math.hypot(ux, uz);
+  if (length < 1e-6) [ux, uz, length] = [1, 0, 1];
+  ux /= length; uz /= length;
+  const card: ReadonlyPoint2[] = [
+    [qx - ux * pad + uz * CARD, qz - uz * pad - ux * CARD],
+    [qx + ux * pad + uz * CARD, qz + uz * pad - ux * CARD],
+    [qx + ux * pad - uz * CARD, qz + uz * pad + ux * CARD],
+    [qx - ux * pad - uz * CARD, qz - uz * pad + ux * CARD],
+  ];
+  return sweepMeets(card, ring, fx, fz, run[0], run[1]);
 }
 
 /** Counter-clockwise convex hull of 2D screen points. */
@@ -168,42 +133,48 @@ export function prismHullOnce(ring: readonly ReadonlyPoint2[], low: number, high
   return () => (hull ??= prismScreenHull(ring, low, high, view));
 }
 
+/** An open floor as the camera sees it: its outline drawn in, the storey over it, its screen hull and how near the
+ * camera its nearest point stands along the level line of sight. */
+export interface FloorFocus {
+  readonly ring: readonly ReadonlyPoint2[];
+  readonly low: number;
+  readonly high: number;
+  readonly hull: readonly ScreenPoint2[];
+  readonly nearest: number;
+}
+
 /**
- * Whether a vertical building prism (`ring`, `[low, high]`, centroid `centre`) stands in front of
- * an open cutaway floor (`floorHull` at height `focusFloor`, reference nearness `middle`) and overlaps it.
- * A caller testing one prism against several floors passes its `prismHullOnce` as `hull`.
+ * Whether a vertical building prism (`ring`, `[low, high]`) stands between the camera and some point of an open floor:
+ * a camera ray leaving the floor's storey reaches the building before the camera. A neighbour sharing a wall with the
+ * floor, or standing behind or beside it out of every such ray, does not. A caller testing one prism against several
+ * floors passes its `prismHullOnce` as `hull`.
  */
 export function prismOccludesFloor(
-  floorHull: readonly ScreenPoint2[],
-  focusFloor: number,
-  middle: number,
-  centre: ReadonlyPoint2,
+  floor: FloorFocus,
   low: number,
   high: number,
   ring: readonly ReadonlyPoint2[],
   view: AxisView,
   hull: () => readonly ScreenPoint2[] = prismHullOnce(ring, low, high, view),
 ): boolean {
-  if (floorHull.length < 3 || ring.length < 3 || high <= focusFloor) return false;
-  const { front } = view;
-  const nearCentre = centre[0] * front[0] + focusFloor * front[1] + centre[1] * front[2];
-  if (nearCentre <= middle) return false;
-  return hullsOverlap(floorHull, hull());
+  if (floor.hull.length < 3 || ring.length < 3 || high <= floor.low) return false;
+  const [fx, , fz] = view.front;
+  // A ray toward the camera only moves on along the level line of sight: a building wholly short of the floor's
+  // nearest point there never meets one.
+  if (Math.hypot(fx, fz) > 1e-6) {
+    let far = -Infinity;
+    for (const [x, z] of ring) far = Math.max(far, x * fx + z * fz);
+    if (far <= floor.nearest) return false;
+  }
+  return hullsOverlap(floor.hull, hull()) &&
+    prismCoversPrism(floor.ring, floor.low, floor.high, insetRing(ring, OCCLUDER_INSET), low, high, view.front);
 }
 
-export function floorFocusHull(ring: readonly ReadonlyPoint2[], floor: number, view: AxisView, storey = DEFAULT_STOREY): {
-  hull: ScreenPoint2[];
-  middle: number;
-} {
-  if (ring.length < 3) return { hull: [], middle: 0 };
-  let cx = 0, cz = 0;
-  for (const [x, z] of ring) {
-    cx += x / ring.length;
-    cz += z / ring.length;
-  }
-  const { front } = view;
-  return {
-    hull: prismScreenHull(ring, floor, floor + storey, view),
-    middle: cx * front[0] + floor * front[1] + cz * front[2],
-  };
+export function floorFocusHull(ring: readonly ReadonlyPoint2[], floor: number, view: AxisView, storey = DEFAULT_STOREY): FloorFocus {
+  const high = floor + storey;
+  if (ring.length < 3) return { ring: [], low: floor, high, hull: [], nearest: 0 };
+  const [fx, , fz] = view.front;
+  let nearest = Infinity;
+  for (const [x, z] of ring) nearest = Math.min(nearest, x * fx + z * fz);
+  return { ring: insetRing(ring, FLOOR_INSET), low: floor, high, hull: prismScreenHull(ring, floor, high, view), nearest };
 }

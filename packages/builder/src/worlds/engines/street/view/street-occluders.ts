@@ -2,7 +2,7 @@
 // agent or open cutaway floor so the painter fades them instead of occluding the target.
 import type { Point2, AxisView } from "../../../shared/layout/index.ts";
 import {
-  floorFocusHull, prismHullOnce, prismOccludesFloor, rayOccludesPrism, fromOrigin, toWorld,
+  floorFocusHull, prismHullOnce, prismOccludesFloor, rayOccludesPrism, PERSON_CLEARANCE, fromOrigin, toWorld,
 } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
@@ -51,8 +51,8 @@ export function occludingBuildings(
   const subRegions = focus?.regions?.filter((r) => r.ring.length >= 3);
   if (!focus || (!subRegions?.length && focus.ring.length < 3 && !focus.agent)) return emptyOccluders;
   const targets = subRegions?.length
-    ? subRegions.map((r) => ({ floor: r.floor, ...floorFocusHull(r.ring, r.floor, view) }))
-    : focus.ring.length >= 3 ? [{ floor: focus.floor, ...floorFocusHull(focus.ring, focus.floor, view) }] : [];
+    ? subRegions.map((r) => floorFocusHull(r.ring, r.floor, view))
+    : focus.ring.length >= 3 ? [floorFocusHull(focus.ring, focus.floor, view)] : [];
   const spans: Span[] = [];
   const ids = new Set<string>();
   for (const building of buildings.values()) {
@@ -62,8 +62,8 @@ export function occludingBuildings(
     const low = base, high = base + height;
     const ring = footprintOf(building);
     const hull = prismHullOnce(ring, low, high, view);
-    const blocksFloor = targets.some((t) => prismOccludesFloor(t.hull, t.floor, t.middle, [building.x, building.z], low, high, ring, view, hull));
-    const blocksAgent = !!focus.agent && rayOccludesPrism(focus.agent, low, high, ring, view, 1.8);
+    const blocksFloor = targets.some((t) => prismOccludesFloor(t, low, high, ring, view, hull));
+    const blocksAgent = !!focus.agent && rayOccludesPrism(focus.agent, low, high, ring, view, PERSON_CLEARANCE);
     if (!blocksFloor && !blocksAgent) continue;
     spans.push([first, end]);
     ids.add(building.id);
