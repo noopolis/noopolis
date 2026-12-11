@@ -106,20 +106,23 @@ export function settleWhereabouts(s: Society, people: readonly Person[]): Settle
   return result;
 }
 
-/** Who a design had and where they could work, as of its last save. */
-export interface SettledState { people: ReadonlySet<string>; places: ReadonlySet<string> }
+/** Who a design had, as of its last save. */
+export interface SettledState { people: ReadonlySet<string> }
 
-export const settledState = (s: Society): SettledState =>
-  ({ people: new Set(s.people.map((person) => person.id)), places: new Set(workPlaces(s).map((team) => team.id)) });
+export const settledState = (s: Society): SettledState => ({ people: new Set(s.people.map((person) => person.id)) });
 
-/**
- * Settles what changed since `before`: everyone added gets a home and a workplace, and when a new workplace or
- * school opened, the household members who still had none (and never chose "none") take one near home.
- */
-export function settleSince(s: Society, before: SettledState): ReturnType<typeof settleWhereabouts> {
-  const opened = workPlaces(s).some((team) => !before.places.has(team.id));
-  return settleWhereabouts(s, s.people.filter((person) => !before.people.has(person.id)
-    || (opened && person.work === undefined && !worksAt(s, person) && !!livesAt(s, person))));
+/** Settles the people added since `before`: each gets a home and a workplace. People already there stay where they are,
+ *  even when a new workplace or school opens: `lookingForWork` lists them so the user can ask them over. */
+export const settleSince = (s: Society, before: SettledState): Settled =>
+  settleWhereabouts(s, s.people.filter((person) => !before.people.has(person.id)));
+
+/** The people with a home and no work or school yet (and who never chose none) who could take one at `place`: children
+ *  at a school, adults anywhere else. A machine, such as a cafe's espresso robot, looks for nothing. */
+export function lookingForWork(s: Society, place: Team): Person[] {
+  if (!isPlace(place) || isHousehold(place)) return [];
+  const school = isSchool(place);
+  return s.people.filter((person) => person.work === undefined && !person.teamIds.includes(place.id) && person.senses?.body !== "robot"
+    && (person.householdRole === "child") === school && !worksAt(s, person) && !!livesAt(s, person));
 }
 
 const listed = (names: readonly string[]): string =>

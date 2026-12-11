@@ -2,10 +2,11 @@
 // and the people it starts with, so the map and the canvas show it while the sidebar sets it up. A new type renames an
 // untouched name and purpose and remakes its people; cancelling takes the group and its people out again.
 import {
-  COLORS, groupPurpose, sceneLayout, suggestGroupName, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
+  COLORS, groupPurpose, isHousehold, isPlace, isSchool, livesAt, sceneLayout, suggestGroupName, suggestMemberName, teamFields, uid, worksAt,
+  type Person, type Society, type Team,
 } from "@noopolis/model";
 import { mapBuildingChoice, streetOnMap } from "../../worlds/contract/index.ts";
-import { fitRoles, type DraftReturn, type GroupDraft, type Placing } from "../shared/index.ts";
+import { fitRoles, type DraftReturn, type GroupDraft, type Moved, type Placing } from "../shared/index.ts";
 import { placeMode } from "./GroupPlace.tsx";
 
 /** The type a new group starts as: a department inside an organization, a household in a world people live in, else a
@@ -106,14 +107,35 @@ export function resizeGroup(s: Society, draft: GroupDraft, count: number): void 
   }
 }
 
-/** Puts someone already in the project into a group as well, keeping the groups they are in. */
-export function joinGroup(s: Society, person: Person, groupId: string): void {
+/** Puts someone already in the project into a group as well, keeping the groups they are in. A home they join is where
+ *  they live from now on, and a workplace where they work (a child only changes school); a department is not a place of
+ *  its own. Returns where they lived or worked before, when that changed. */
+export function joinGroup(s: Society, person: Person, groupId: string): Moved | undefined {
   person.teamIds = [...person.teamIds.filter((id) => id !== s.rootGroupId && id !== groupId), groupId];
+  const group = s.teams.find((team) => team.id === groupId);
+  if (!group || !isPlace(group) || s.teams.find((team) => team.id === group.parentId)?.groupType === "Organization") return undefined;
+  const home = isHousehold(group);
+  if (!home && person.householdRole === "child" && !isSchool(group)) return undefined;
+  if ((home ? livesAt(s, person) : worksAt(s, person))?.id === groupId) return undefined;
+  const moved: Moved = { person: person.id, key: home ? "home" : "work", was: home ? person.home : person.work };
+  if (home) person.home = groupId;
+  else person.work = groupId;
+  return moved;
+}
+
+/** Puts someone back where they lived or worked before they joined a group. */
+export function moveBack(s: Society, { person: id, key, was }: Moved): void {
+  const person = s.people.find((p) => p.id === id);
+  if (!person) return;
+  if (was === undefined) delete person[key];
+  else if (key === "work") person.work = was;
+  else if (was !== null) person.home = was;
 }
 
 /** Takes the new group and the people it started with out of the project; those who joined it keep their groups. */
 export function dropGroup(s: Society, draft: GroupDraft): void {
   s.people = s.people.filter((p) => !draft.people.includes(p.id));
+  for (const moved of draft.moved ?? []) moveBack(s, moved);
   // Someone who joined it from elsewhere goes back to the groups they were in.
   for (const p of s.people) {
     p.teamIds = p.teamIds.filter((id) => id !== draft.id);

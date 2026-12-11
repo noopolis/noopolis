@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { validateSociety } from "@noopolis/model";
+import { livesAt, validateSociety, worksAt } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { dropGroup, joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup, startGroup, startingCount } from "./group-draft.ts";
 
@@ -77,4 +77,36 @@ test("a new home takes in people with none, and a department starts empty for it
   const { team: unit, draft: department } = startGroup(s, { parent: shop.id, back });
   assert.deepEqual([unit.groupType, department.people.length], ["Team", 0]);
   validateSociety(s);
+});
+
+test("someone already here who joins a new workplace works there from then on; cancelling puts them back", () => {
+  const s = gridSociety(6);
+  const { team: bakery } = startGroup(s, { parent: null, type: "Organization", back });
+  const { team: home } = startGroup(s, { parent: null, type: "Household", back });
+  const parent = s.people.find((p) => p.teamIds.includes(home.id) && p.householdRole !== "child")!;
+  parent.work = bakery.id;
+  const before = structuredClone(s);
+  const { team: office, draft } = startGroup(s, { parent: null, type: "Organization", back });
+  const moved = joinGroup(s, parent, office.id);
+  if (moved) draft.moved = [moved];
+  assert.equal(worksAt(s, parent)?.id, office.id, "they work at the office now, not the bakery");
+  assert.equal(livesAt(s, parent)?.id, home.id, "and still live at home");
+  dropGroup(s, draft);
+  assert.deepEqual(s, before, "cancelling the office puts them back at the bakery");
+});
+
+test("someone who joins another home lives there; a child joining a workplace keeps its school", () => {
+  const s = gridSociety(6);
+  const { team: first } = startGroup(s, { parent: null, type: "Household", back });
+  const { team: second } = startGroup(s, { parent: null, type: "Household", back });
+  const mover = s.people.find((p) => p.teamIds.includes(first.id))!;
+  joinGroup(s, mover, second.id);
+  assert.equal(livesAt(s, mover)?.id, second.id);
+  const { team: school } = startGroup(s, { parent: null, type: "Organization", back });
+  school.mapSymbol = "school";
+  const { team: shop } = startGroup(s, { parent: null, type: "Organization", back });
+  const child = { ...mover, id: "kid", name: "Kid", householdRole: "child" as const, teamIds: [first.id], work: school.id };
+  s.people.push(child);
+  assert.equal(joinGroup(s, child, shop.id), undefined);
+  assert.equal(worksAt(s, child)?.id, school.id);
 });

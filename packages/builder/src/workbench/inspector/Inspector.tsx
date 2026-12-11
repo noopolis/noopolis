@@ -16,6 +16,7 @@ import { GroupOverview } from "./GroupOverview.tsx";
 import { GroupPlaceTab } from "./GroupPlaceTab.tsx";
 import { GroupWork } from "./GroupWork.tsx";
 import { NewGroupPanel, typeWord } from "./NewGroupPanel.tsx";
+import { groupKindTitle } from "./place-kind.ts";
 import { ProfileTab } from "./ProfileTab.tsx";
 import { Routine } from "./Routine.tsx";
 import { TiesTab } from "./TiesTab.tsx";
@@ -103,7 +104,7 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const relations = project.relations.filter((r) => r.from === node.id || r.to === node.id);
   const saved = savedFrom(agent ? data.savedAgents : data.favourites, project.id + "/" + node.id);
   const noun = agent ? "agent" : group ? (group.groupType || "group").toLowerCase() : "society";
-  const subtitle = person ? titleOf(project, person) || "Agent" : group ? group.groupType || "Team" : "Society";
+  const subtitle = person ? titleOf(project, person) || "Agent" : group ? groupKindTitle(group) : "Society";
   const isFollowing = Boolean(person && followingId === person.id);
 
   const own = group && group.id !== project.rootGroupId;

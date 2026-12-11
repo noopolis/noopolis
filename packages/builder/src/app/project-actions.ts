@@ -17,8 +17,7 @@ export interface ProjectActions {
   removeProject(id: string): void;
 }
 
-// The people and workplaces each open project had when it was last saved. Anyone new since then is someone the user
-// just added; a workplace new since then may employ the household members who had none.
+// The people each open project had when it was last saved. Anyone new since then is someone the user just added.
 const knownPeople = new Map<string, SettledState>();
 
 /** A new city's first session opens at 07:00, before the morning commute, and plays at a minute per second, so the
@@ -35,8 +34,8 @@ export function noteKnownPeople(project: Society): void {
   if (!knownPeople.has(project.id)) knownPeople.set(project.id, settledState(project));
 }
 
-/** Gives the people added since the last save a home and a workplace, and a new workplace its neighbours
- * (whereabouts-defaults.ts in the model), so what a user adds lives a day as soon as it plays, and says what it made.
+/** Gives the people added since the last save a home and a workplace (whereabouts-defaults.ts in the model), so what a
+ * user adds lives a day as soon as it plays, and says what it made. People already there never move unasked.
  * Opening a project only notes what is there. While a group or agent is still being set up nothing settles: its people
  * get homes and jobs when it is added, and nothing is made for a draft that is cancelled. */
 export function settleAdded(project: Society, drafting = false): string {
