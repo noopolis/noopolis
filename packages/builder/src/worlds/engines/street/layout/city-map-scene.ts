@@ -7,7 +7,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
-import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
@@ -99,7 +99,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       ? neighbourhoodFrame(placed, map.bounds)
       : undefined;
   const city: StreetScene = {
-    id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, buildings, places: siteOf, memberships,
+    id: project.id, mesh, bounds: map.bounds, ...(localFrame && { frame: localFrame }), height: 12, attribution: map.attribution, scenery, landmarks, residentScale: RESIDENT_SCALE, bodyScale: PEOPLE_SCALE, buildings, places: siteOf, memberships,
     districts: streetDistricts, streetPaths, carriageways: map.ways.filter((way) => DRIVABLE_WAYS.has(way.kind) && !(way.flags & WAY_TUNNEL) && way.points.length > 1).map((way) => ({
       points: way.points.map((p) => [p[0], 0, p[1]]), halfWidth: wayHalfWidth(way),
     })), bleachers: map.buildings.flatMap((b) => mapLandmark(map, b)?.seats?.(b) ?? []), mapCity: map.city, ...(project.mapArea?.crop && { mapArea: project.mapArea }), mapSkip: skip, waterPolygons: map.water.map((rings) => rings[0] ?? []),

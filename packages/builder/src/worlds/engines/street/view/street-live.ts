@@ -31,7 +31,7 @@ import {
   trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps,
 } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
-import type { StreetScene } from "../layout/street-scene.ts";
+import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
@@ -124,7 +124,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const sentimentTracker = createSentimentTracker();
   let cachedSentimentFrame: unknown = null;
   let cachedSentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
-  const scale = city.residentScale ?? 1;
+  const scale = drawScale(city), street = city.residentScale ?? 1;
   const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
   const walkers = createStreetWalkers(city, project), platformFlows = createPlatformFlows(city);
@@ -307,9 +307,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         air.lamps = opening;
         return air;
       }
-      // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit. An empty project
+      // A street metre is the scene's resident scale over the 1.75 m a robot unit spans. An empty project
       // holds its clouds until its first group, so its first step reads clearly over the city.
-      if (frame.weather && project.teams.some((team) => team.id !== project.rootGroupId)) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / scale });
+      if (frame.weather && project.teams.some((team) => team.id !== project.rootGroupId)) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / street });
       const weathered = frame.weather && weather ? weather({ ...frame, sun: layer.lighting.sun }, camera) : null;
       const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;

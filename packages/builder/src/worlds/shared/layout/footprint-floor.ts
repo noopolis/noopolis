@@ -22,7 +22,7 @@ import { cutFlat, openWells, wellAisle, wellView } from "./footprint-wells.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
-import type { PlaceFrame } from "./place-frame.ts";
+import { bodyScale, type PlaceFrame } from "./place-frame.ts";
 import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
 import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
 
@@ -55,7 +55,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
 
 /** The same floor in steps: its cut into rooms, then a room a step. */
 export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
-  const { frame } = place, { layout } = frame, k = layout.scale;
+  const { frame } = place, { layout } = frame, k = bodyScale(layout);
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
   const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.ceilings?.[index] ?? frame.levels[index + 1] ?? base + 1) - .05;
   const count = place.plan.floors.length, rooms = place.plan.floors[index] ?? [];

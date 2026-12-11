@@ -10,7 +10,7 @@ import {
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import { homePlan } from "./city-map-homes.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./city-map-pick.ts";
 import { drawMapBuilding, eaveOf } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
@@ -164,7 +164,7 @@ function streetDoor(map: CityMap, b: MapBuilding, pieces: readonly MapBuilding[]
 // A great landmark opened: its own exterior as the shell, its own program inside.
 function landmarkVisit(map: CityMap, b: MapBuilding, landmark: MapLandmark, door: Point2, floor: number, name: string): MapVisit {
   const id = mapBuildingId(b.index), own = landmark.plan(map, b, []), kind = b.use === "house" ? "house" : "office";
-  const footprint = planFootprint({ rings: b.rings, door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, rows: 2,
+  const footprint = planFootprint({ rings: b.rings, door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
     ...landmarkFootprint(own) });
   const shell = citySolids();
   shell.tag(id);
@@ -191,10 +191,10 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const landmark = mapLandmark(map, b);
   if (landmark) return landmarkVisit(map, b, landmark, door, floor, mapBuildingTitle(map, b));
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
-  const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE })) : undefined;
+  const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
   const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
   const footprint = planFootprint({
-    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, floors: plan.floors,
+    rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
   });

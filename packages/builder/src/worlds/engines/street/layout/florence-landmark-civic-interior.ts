@@ -3,8 +3,7 @@
 // Gallery, GAM), Ponte Vecchio (goldsmith botteghe & Cellini bust), and Firenze SMN (Biglietteria, Galleria
 // di Testa, platform heads, tracks, and green buffer stops). Every fixture checks inFootprint.
 import {
-  citySolids, illuminated, type CitySolids, type Material, inFootprint, pointInRing, toPlan, type FloorFixtures, type PlaceFrame,
-} from "../../../shared/layout/index.ts";
+  citySolids, illuminated, type CitySolids, type Material, inFootprint, pointInRing, toPlan, type FloorFixtures, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { boxOf } from "./city-map-data.ts";
@@ -208,7 +207,7 @@ export function ponteVecchioFixtures(frame: PlaceFrame): FloorFixtures[] {
 /** Firenze SMN: Salone Biglietteria travertine counters, Galleria di Testa board & benches, platforms, tracks & buffer stops. */
 export function smnStationFixtures(map: CityMap, b: MapBuilding, frame: PlaceFrame): FloorFixtures[] {
   const L = SMN_STATION_LOOK, [z0, z1] = frame.layout.hall, midZ = (z0 + z1) / 2, [x0, x1] = frame.layout.hallRun;
-  const m = citySolids(), slab = .1 * frame.layout.scale, top = slab + .34;
+  const m = citySolids(), slab = .1 * bodyScale(frame.layout), top = slab + .34;
   const local = ([x, z]: Point2): Point2 => { const [px, , pz] = toPlan(frame, [x, 0, z]); return [px - frame.x, pz - frame.z]; };
 
   paveHall(m, frame, 1.4, [L.marble, L.pinkMarble]);

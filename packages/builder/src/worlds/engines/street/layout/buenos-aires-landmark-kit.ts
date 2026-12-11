@@ -1,6 +1,6 @@
 // What Almagro's landmarks share: the street a front faces (by its mapped name), rows of French windows on iron
 // balconies, a slate mansard, a rose window and the pews and altar a church floor holds.
-import { citySolids, illuminated, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, inFootprint, bodyScale } from "../../../shared/layout/index.ts";
 import type { CitySolids, FloorFixtures, Material, PlaceFrame } from "../../../shared/layout/index.ts";
 import { edgesOf, facing, onEdge, opening, polygon, type Edge } from "./city-landmark-kit.ts";
 import type { CityMap } from "./city-map-data.ts";
@@ -127,7 +127,7 @@ const onFloor = (frame: PlaceFrame, x: number, z: number, pad: number): boolean 
  *  step; and a smaller floor above (choir loft or sacristy) with its organ or its vestment chests. */
 export function churchFixtures(altarName: string, upperName: string) {
   return (frame: PlaceFrame): FloorFixtures[] => {
-    const { layout } = frame, k = layout.scale;
+    const { layout } = frame, k = bodyScale(layout);
     const [z0, z1] = layout.hall, [x0, x1] = layout.hallRun, mid = (z0 + z1) / 2;
     const nave = citySolids(), pew = 0.42 * k, row = 0.95 * k;
     for (let x = x0 + 2.2 * k; x < x1 - 3.2 * k; x += row)
@@ -157,7 +157,7 @@ export function churchFixtures(altarName: string, upperName: string) {
 /** Café tables down a ground floor's hall and the counter at its far end; a second floor of store shelves. */
 export function cafeFixtures(counterName: string, upperName: string) {
   return (frame: PlaceFrame): FloorFixtures[] => {
-    const { layout } = frame, k = layout.scale;
+    const { layout } = frame, k = bodyScale(layout);
     const [z0, z1] = layout.hall, [x0, x1] = layout.hallRun, mid = (z0 + z1) / 2;
     const ground = citySolids();
     for (let x = x0 + 1.4 * k, i = 0; x < x1 - 2.4 * k; x += 1.6 * k, i++)

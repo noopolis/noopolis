@@ -173,6 +173,9 @@ const councilArc = [0, -2, 2, -4, 4];
 // How far from the middle of a guest's lane the furniture stays where the room allows, in metres: a runner carrying a
 // tray walks it without brushing a chair (an aisle of 84 cm).
 const TRAY_REACH = .42;
+// The top of the floor a landmark lays over its slab (a nave's flags, the Sphere's terrazzo), in world units: it is
+// walked on, not stood in the way of, at any interior scale.
+const RAISED_FLOOR = .136;
 
 function pickTableNext(pool: GridNode[], placed: readonly RoomSpot[], [gx, gz, r]: [number, number, number],
   sy: number, entry: Point3): GridNode | undefined {
@@ -214,7 +217,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
   function prepare(passage: WalkPassage): RoomSpot[] {
     const { surface, exits } = finishSteps(surfaceSteps());
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
-    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy;
+    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy, kerb = Math.max(.23 * sy, RAISED_FLOOR + .01);
     const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
     const seatR2 = (.7 * sy) ** 2;
     const gap2 = (ax: number, az: number, bx: number, bz: number): number => {
@@ -233,7 +236,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       const offsets = reach > radius ? [-reach, -reach / 2, 0, reach / 2, reach] : [-reach, 0, reach];
       for (const dx of offsets) for (const dz of offsets) {
         const y = surface.sample(x + dx, z + dz, false, base + 2.2 * sy);
-        if (y < base - .08 * sy || y > base + .23 * sy) return false;
+        if (y < base - .08 * sy || y > base + kerb) return false;
       }
       return true;
     }

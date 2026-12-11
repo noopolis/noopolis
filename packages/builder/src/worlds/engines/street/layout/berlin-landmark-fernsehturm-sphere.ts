@@ -5,8 +5,7 @@
 // and shows the city far below and the sky over it. The outer ring of the floor is the Drehring, the turning floor
 // along the windows, set with tables for two all round: the rooms' own where they lie, more at the open ends of the hall.
 import {
-  cafeTable, citySolids, inFootprint, outlook, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
-} from "../../../shared/layout/index.ts";
+  cafeTable, citySolids, inFootprint, outlook, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import type { Point3 } from "./street-path-types.ts";
@@ -124,7 +123,7 @@ export const coreHalf = (k: number): number => (SPHERE_CORE_M + CORE_WALK_M) * k
 
 /** The Sphere café's own fixtures round its rooms' furniture: floors, core and glazing. */
 export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number): MeshFace[] {
-  const k = frame.layout.scale, m = citySolids();
+  const k = bodyScale(frame.layout), m = citySolids();
   ring(m, frame, cx, cz, SPHERE_CORE_M * k, (SPHERE_CORE_M + .9) * k, FLOOR, LOOK.terrazzo);
   ring(m, frame, cx, cz, (SPHERE_CORE_M + .9) * k, r - DREHRING * k, FLOOR, LOOK.oak);
   ring(m, frame, cx, cz, r - DREHRING * k, r - DREHRING * k + .05 * k, FLOOR + .002, LOOK.drehJoint);

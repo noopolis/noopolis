@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { MODEL_PER_METRE } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
-import { RESIDENT_SCALE } from "../layout/city-map-levels.ts";
+import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { doorsOpen, fleetDoors, transitConsists } from "./street-transit-consists.ts";
 
 // A straight east-west tram line, and the same line bending north after x = 0.
@@ -10,11 +10,11 @@ const straight = { rails: [{ kind: "tram", flags: 0, points: [[-60, 0], [60, 0]]
 const bend = { rails: [{ kind: "tram", flags: 0, points: [[-60, 0], [0, 0],
   ...Array.from({ length: 30 }, (_, i): [number, number] => [15 * Math.sin((i + 1) / 30 * Math.PI / 2), 15 - 15 * Math.cos((i + 1) / 30 * Math.PI / 2)])] }] } as unknown as CityMap;
 const tram = (at: [number, number, number], fields: Partial<TrafficPose> = {}): TrafficPose =>
-  ({ id: "line-tram-14/1", vehicleId: "line-tram-14/1", service: "line-tram-14", mode: "tram", vehicleModel: "tram", at, heading: 0, scale: RESIDENT_SCALE, ...fields });
+  ({ id: "line-tram-14/1", vehicleId: "line-tram-14/1", service: "line-tram-14", mode: "tram", vehicleModel: "tram", at, heading: 0, scale: PEOPLE_SCALE, ...fields });
 
 describe("transit consists", () => {
   it("draw an Amsterdam tram as its five modules with their door leaves, and leave other vehicles alone", () => {
-    const bus = { id: "b", mode: "bus", at: [0, 0, 0] as [number, number, number], scale: RESIDENT_SCALE };
+    const bus = { id: "b", mode: "bus", at: [0, 0, 0] as [number, number, number], scale: PEOPLE_SCALE };
     const { rest, cars } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>), bus], "amsterdam", straight);
     expect(rest).toEqual([bus]);
     const bodies = cars.filter((c) => !c.id.endsWith("/door"));
@@ -27,7 +27,7 @@ describe("transit consists", () => {
       const x = car.at[0]! + Math.cos(car.heading) * p[0]! * car.scale;
       lo = Math.min(lo, x); hi = Math.max(hi, x);
     }
-    const metre = MODEL_PER_METRE * RESIDENT_SCALE;
+    const metre = MODEL_PER_METRE * PEOPLE_SCALE;
     expect(Math.abs((hi - lo) / metre - 30)).toBeLessThan(1); // couplers stand out past the noses
     expect(Math.abs((hi + lo) / 2)).toBeLessThan(.3);
   });

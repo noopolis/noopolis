@@ -14,7 +14,7 @@ import {
 } from "../layout/street-crowd-placement.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
-import type { StreetScene } from "../layout/street-scene.ts";
+import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
@@ -122,7 +122,8 @@ export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalk
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project);
   const { seed, groupCycle, groupBands } = populationVisuals(project);
-  const scale = city.residentScale ?? 1;
+  // Bodies draw at the scene's body scale; the crowd keeps the street's pace and spacing.
+  const scale = drawScale(city), street = city.residentScale ?? 1;
   const outdoor = outdoorAreas(city);
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
@@ -232,13 +233,13 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const corridorLookup = hasGrouped && city.streetPaths?.walk.edges.length
         ? (x: number, z: number) => nearestWalkCorridor(getCrowdIndex(true), x, z)
         : undefined;
-      const formedWalkers = applyGroupFormations(walkers, scale, corridorLookup);
+      const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
       const staying = new Map<string, StreetPose>();
       for (const pose of formedWalkers) {
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(outdoor, staying.values(), crowd?.at, seed, renderTick, scale, squareBounds, (square, existing) => {
+      squareOccupants(outdoor, staying.values(), crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
         const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
           stride: square.stride, step: undefined, activity: square.activity };
@@ -331,7 +332,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
       const models = cycleLinks ? modelsOfRiders() : riderModels;
-      const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: scale,
+      const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
         y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
         eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, vehicleModel: models[slot] } : undefined)) : 0;
@@ -350,7 +351,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           recordedMoving: recordedCohortMoving,
           seed,
           renderTick,
-          residentScale: scale,
+          residentScale: street,
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => {

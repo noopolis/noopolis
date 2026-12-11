@@ -14,7 +14,7 @@ import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
 import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
-import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
@@ -177,7 +177,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
       const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
-        scale: RESIDENT_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
+        scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }
     const nave = (place.use === "temple" || place.use === "church" || site.building?.use === "church") && plan.floors.length === 1
@@ -212,7 +212,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
 // A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
 const shapeOf = (building: MapBuilding, kind: string, door: Point2, map?: CityMap): FootprintShape => {
   const lift = map?.hasTerrain ? GROUND_Y : 0;
-  return { rings: building.rings, door, base: .34 + (map?.hasTerrain ? building.base : 0), eave: eaveOf(building, map?.city) + lift, kind, scale: RESIDENT_SCALE };
+  return { rings: building.rings, door, base: .34 + (map?.hasTerrain ? building.base : 0), eave: eaveOf(building, map?.city) + lift, kind, scale: RESIDENT_SCALE,
+    body: PEOPLE_SCALE };
 };
 // A household's place, laid out as the kind of house it stands in.
 const homeSite = (place: MapSite["place"]): boolean => place.kind === "house" && !isBuildingLayout(place.plan);
@@ -280,7 +281,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const stay = place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined;
     const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
     const stayLift = stay ? lift(stay) : 0;
-    const spots = stay ? openGroundSpots(courtyard ?? ring, stay, doorAt, RESIDENT_SCALE) : [];
+    const spots = stay ? openGroundSpots(courtyard ?? ring, stay, doorAt, PEOPLE_SCALE) : [];
     const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
     const ride = pinRoad(curb.at);
     if (site.building) {
