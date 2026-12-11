@@ -37,7 +37,7 @@ import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
-import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
+import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
 import { createIdlePreparer } from "./street-idle-prepare.ts";
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
@@ -264,7 +264,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       vehiclePoses.clear();
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
-      missing = gap ? "No mapped " + gap.mode + " route from " + gap["from"] + " to " + gap["to"] : "";
+      missing = gap ? unroutedWarning(city, gap) : "";
     },
     agentPose(id) {
       const p = byId.get(id);
