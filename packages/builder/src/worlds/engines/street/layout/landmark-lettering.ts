@@ -1,5 +1,6 @@
 // Raised block lettering for landmark facades (the name over the New York Times Building's Eighth Avenue entrance):
-// a five-by-seven capital font drawn as one box per run of lit pixels, so it needs no fonts and lives in the layout.
+// a five-by-seven capital font, with a masthead's ampersand, apostrophe, full stop and hyphen, drawn as one box per run
+// of lit pixels, so it needs no fonts and lives in the layout.
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -14,6 +15,7 @@ const FONT: Readonly<Record<string, readonly number[]>> = {
   S: [15, 16, 16, 14, 1, 1, 30], T: [31, 4, 4, 4, 4, 4, 4], U: [17, 17, 17, 17, 17, 17, 14],
   V: [17, 17, 17, 17, 17, 10, 4], W: [17, 17, 17, 21, 21, 21, 10], X: [17, 17, 10, 4, 10, 17, 17],
   Y: [17, 17, 10, 4, 4, 4, 4], Z: [31, 1, 2, 4, 8, 16, 31],
+  "&": [12, 18, 20, 8, 21, 18, 13], "'": [4, 4, 8, 0, 0, 0, 0], ".": [0, 0, 0, 0, 0, 12, 12], "-": [0, 0, 0, 31, 0, 0, 0],
 };
 
 /** How many pixels wide a line of capitals is (five per letter, one between letters, three for a space). */

@@ -15,6 +15,7 @@ import {
 import { FERNSEHTURM } from "./berlin-landmark-fernsehturm.ts";
 import { reichstagPlan } from "./berlin-landmark-reichstag.ts";
 import { HAUPTBAHNHOF } from "./berlin-landmark-hauptbahnhof.ts";
+import { MOSSEHAUS } from "./berlin-landmark-mossehaus.ts";
 import { PRESSEHAUS } from "./berlin-landmark-pressehaus.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -147,5 +148,6 @@ export const berlinLandmarks: Readonly<Record<string, MapLandmark>> = {
   "berlin/konzerthaus": KONZERTHAUS,
   "berlin/hauptbahnhof": HAUPTBAHNHOF,
   "berlin/pressehaus": PRESSEHAUS,
+  "berlin/mossehaus": MOSSEHAUS,
   ...BERLIN_MUSEUM_ISLAND_LANDMARKS,
 };
