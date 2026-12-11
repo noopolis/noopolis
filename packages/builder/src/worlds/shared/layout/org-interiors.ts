@@ -2,6 +2,7 @@
 // and their interior furniture for workplace buildings.
 import type { MeshSink } from "./city-solids.ts";
 import { isVisitorVenueUse } from "./venue-programs.ts";
+import { kitAt, kitChair } from "./kit-furnish.ts";
 
 export const ORG_ROOM_TYPES = ["meeting", "breakroom", "reception", "ops"] as const;
 export type OrgRoomType = (typeof ORG_ROOM_TYPES)[number];
@@ -65,11 +66,13 @@ export function orgSpecializedRooms(place: OrgPlaceInput): OrgRoomSpec[] {
 }
 
 export function pottedPlant(m: MeshSink, x: number, z: number, size = 0.92): void {
+  if (kitAt(m, "plant", x, z, Math.PI / 2, { scale: [size, size, size] })) return;
   m.box(x, 0.14, z, 0.42 * size, 0.4 * size, 0.42 * size, "#c48c6e");
   m.crown(x, 0.46 * size, z, 0.37 * size, 0.66 * size, "#74a080");
 }
 
 export function conferenceChair(m: MeshSink, x: number, z: number, facingZ: number, color: string): void {
+  if (kitChair(m, "office-chair", x, z, facingZ * Math.PI / 2, .62, { fabric: color })) return;
   m.box(x, 0.14, z, 0.36, 0.38, 0.36, "#6f685c");
   m.box(x, 0.5, z, 0.54, 0.12, 0.52, color);
   m.box(x, 0.6, z - facingZ * 0.22, 0.54, 0.42, 0.1, color);

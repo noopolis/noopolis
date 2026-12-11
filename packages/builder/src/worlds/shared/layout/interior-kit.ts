@@ -5,10 +5,12 @@
 // floor laid out in Node, in the session worker or before the models load keeps its seats, beds and walks unchanged:
 // the kit only changes what a floor looks like.
 import kit from "./interior-kit.json" with { type: "json" };
-import { illuminated, selfLit, type Material, type MeshSink } from "./city-solids.ts";
+import { anchorsOnly, illuminated, selfLit, type Material, type MeshSink } from "./city-solids.ts";
+import street from "./street-kit.json" with { type: "json" };
 import type { Point3 } from "./interior-types.ts";
 
-export type FixtureName = keyof typeof kit.fixtures;
+export type StreetFixture = keyof typeof street.fixtures;
+export type FixtureName = keyof typeof kit.fixtures | StreetFixture;
 export type KitDetail = "near" | "far";
 
 /** One fixture's model as the GLB reader hands it over: positions (three floats a vertex), four fields a vertex (the
@@ -28,18 +30,24 @@ export interface FixtureSheet {
   hinge?: readonly number[];
   module?: boolean;
   moving?: boolean;
+  decor?: boolean;
   colors?: Readonly<Record<string, string>>;
   near: number;
   far: number;
 }
 
-const sheets: Readonly<Record<string, FixtureSheet>> = kit.fixtures;
+const sheets: Readonly<Record<string, FixtureSheet>> = { ...kit.fixtures, ...street.fixtures };
 const palette: Readonly<Record<string, string>> = kit.colors;
 
 /** A fixture's sheet: its size [width, height, depth] in metres, contacts and hinge, in its own frame. */
 export const fixtureSheet = (name: FixtureName): FixtureSheet => sheets[name]!;
 
 const models: { near?: ReadonlyMap<string, KitMesh>; far?: ReadonlyMap<string, KitMesh> } = {};
+const streetModels: typeof models = {};
+export function adoptStreetKit(detail: KitDetail, meshes: ReadonlyMap<string, KitMesh>): void {
+  streetModels[detail] = meshes;
+}
+export const hasStreetKit = (detail: KitDetail): boolean => !!streetModels[detail];
 let version = 0;
 
 /** Hands layout the kit's models at one level of detail; floors laid out from now on draw them. */
@@ -61,18 +69,20 @@ export function useKitDetail(detail: KitDetail): KitDetail {
   return before;
 }
 
-function meshOf(name: string): KitMesh | undefined {
-  const own = models[wanted]?.get(`${name}/${wanted}`);
+function meshOf(name: string, detail: KitDetail): KitMesh | undefined {
+  const source = name in street.fixtures ? streetModels : models;
+  const own = source[detail]?.get(`${name}/${detail}`);
   if (own) return own;
-  const other: KitDetail = wanted === "near" ? "far" : "near";
-  return models[other]?.get(`${name}/${other}`);
+  const other: KitDetail = detail === "near" ? "far" : "near";
+  return source[other]?.get(`${name}/${other}`);
 }
 
 // Parts that give light: a hob's rings and an oven's window glow in their own colour, a lampshade glows after dusk.
 const material = (part: string, hex: string): Material =>
-  part === "glow" || part === "oven-light" ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
+  ["glow", "oven-light", "stop", "go"].includes(part) ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
 
 export interface FixtureOptions {
+  detail?: KitDetail;
   // Stretches along the fixture's width, height and depth (a run of cabinets, a bed's width, a sofa's lanes).
   scale?: readonly [number, number, number];
   // Part colours instead of the kit's.
@@ -98,12 +108,15 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   const scale = options.scale ?? [1, 1, 1];
   // A moving part belongs to the fixture recorded before it.
   if (!sheets[name]?.moving) m.fixture?.({ name, at, heading, scale, ...(options.id !== undefined && { id: options.id }) });
-  const mesh = meshOf(name);
+  const mesh = meshOf(name, options.detail ?? wanted);
   if (!mesh) return false;
+  if (m.face === anchorsOnly.face) return true;
   const sheet = sheets[name]!;
   const colors = options.colors, own = sheet.colors;
   const { positions: p, fields, partOf, indices } = mesh;
   const swing = options.swing, sc = swing ? Math.cos(swing.angle) : 1, ss = swing ? Math.sin(swing.angle) : 0;
+  const cosine = Math.cos(heading - Math.PI / 2), sine = Math.sin(heading - Math.PI / 2);
+  const paints = mesh.parts.map(part => material(part, colors?.[part] ?? own?.[part] ?? palette[part] ?? "#c8c2b6"));
   const corner = (i: number): Point3 => {
     let x = p[i * 3]!, z = p[i * 3 + 2]!;
     if (swing) {
@@ -111,15 +124,16 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
       x = hx + dx * sc + dz * ss;
       z = hz - dx * ss + dz * sc;
     }
-    return fixturePoint(at, heading, [x, p[i * 3 + 1]!, z], scale);
+    x *= scale[0];
+    z *= scale[2];
+    return [at[0] + x * cosine - z * sine, at[1] + p[i * 3 + 1]! * scale[1], at[2] + x * sine + z * cosine];
   };
   if (options.figure !== undefined) m.figure(options.figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
-    const part = mesh.parts[partOf[a]!] ?? "", hex = colors?.[part] ?? own?.[part] ?? palette[part] ?? "#c8c2b6";
     const f = (fields[a * 4]! + fields[b * 4]! + fields[c * 4]!) / 3;
     // The scene lights each face by its own normal; the baked shade darkens it where the fixture hides it from the room.
-    m.face([corner(a), corner(b), corner(c)], material(part, hex), Math.round(f * 16) / 16);
+    m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
   }
   if (options.figure !== undefined) m.figure(null);
   return true;

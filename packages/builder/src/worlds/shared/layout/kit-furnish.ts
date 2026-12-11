@@ -17,6 +17,12 @@ type Scale = [number, number, number];
 const size = (name: FixtureName): readonly number[] => fixtureSheet(name).size;
 const floorAt = (x: number, z: number, y = 0): Point3 => [x, FLOOR + y, z];
 
+export function fitFixture(m: MeshSink, name: FixtureName, x: number, y: number, z: number, width: number, height: number,
+  depth: number, heading = UP, colors?: Readonly<Record<string, string>>): boolean {
+  const [wide, high, deep] = size(name);
+  return placeFixture(m, name, [x, y, z], heading, { scale: [width / wide!, height / high!, depth / deep!], ...(colors && { colors }) });
+}
+
 /** A kit fixture on the floor at (x, z), lifted by y. */
 export const kitAt = (m: MeshSink, name: FixtureName, x: number, z: number, heading = UP, options: FixtureOptions = {}, y = 0): boolean =>
   placeFixture(m, name, floorAt(x, z, y), heading, options);
@@ -178,7 +184,8 @@ export function kitchenWork(m: MeshSink, draw: (sink: MeshSink) => HomePlace[]):
   const places = draw({ ...m, fixture: (fixture) => { placed.push(fixture); m.fixture?.(fixture); } });
   const work: HomePlace[] = [], at = (f: PlacedFixture): Point3 => [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0];
   // What stands on the floor in a cook's way: chairs and tables, not the run the cook works at.
-  const standing = placed.filter((f) => !ON_TOP.has(f.name)).map((f) => fixtureFootprint(f.name as FixtureName, at(f), f.heading, f.scale));
+  const standing = placed.filter((f) => !ON_TOP.has(f.name) && !fixtureSheet(f.name as FixtureName).decor)
+    .map((f) => fixtureFootprint(f.name as FixtureName, at(f), f.heading, f.scale));
   const clear = ([x, , z]: Point3): boolean => standing.every(([l, r, n, far]) => x <= l || x >= r || z <= n || z >= far);
   for (const f of placed) {
     const use = WORK[f.name], sheet = use && fixtureSheet(f.name as FixtureName), spot = sheet && sheet.contacts.use;

@@ -11,6 +11,7 @@ import type { PlanRoom } from "./interior-types.ts";
 import type { FloorFixtures, FootprintLayout, OpenWell, PlaceFrame } from "./place-frame.ts";
 import type { VerticalLink } from "./vertical-links.ts";
 import { STAIR_RUN } from "./stairwell.ts";
+import { interiorKitVersion } from "./interior-kit.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
 // scale and over the tallest furniture. A hall wide enough for the stairs and a passer-by, in interior metres.
@@ -139,8 +140,25 @@ function* planOn<R extends PlanRoom>(input: FootprintInput<R>, footing: Footing)
     floors.push(input.fill === false ? spares(input, floor, 2) : spares(input, floor, fitFloor(frame, []).free));
   frame.levels.push(...(input.levels ?? storeyLevels(input.base, input.eave, floors.length)));
   Object.assign(frame, framed(input, footing));
-  if (input.fixtures) frame.fixtures = input.fixtures(frame, floors);
+  if (input.fixtures) attachFixtures(frame, floors, input.fixtures);
   return { frame, floors };
+}
+
+function attachFixtures<Room>(frame: PlaceFrame, floors: Room[][], build: (frame: PlaceFrame, floors: Room[][]) => FloorFixtures[]): void {
+  let version = -1, built: FloorFixtures[];
+  Object.defineProperty(frame, "fixtures", {
+    configurable: true, enumerable: true,
+    get() {
+      if (version !== interiorKitVersion()) {
+        built = build(frame, floors);
+        version = interiorKitVersion();
+      }
+      return built;
+    },
+    set(value: FloorFixtures[]) {
+      Object.defineProperty(frame, "fixtures", { value, enumerable: true, configurable: true, writable: true });
+    },
+  });
 }
 
 // A planned footprint as plain numbers, so a worker can plan it and the page take the plan as it is: its layout, its
@@ -203,17 +221,10 @@ export function lazyFootprint<R extends PlanRoom>(input: FootprintInput<R>, arri
       const room = (floor: number, slot: number): R => floor >= 0 ? input.floors[floor]![slot]! : input.spare(-1 - floor, slot);
       if (planned) return;
       const floors = rooms.map((pairs) => Array.from({ length: pairs.length / 2 }, (_, i) => room(pairs[2 * i]!, pairs[2 * i + 1]!)));
-      let builtFixtures: FloorFixtures[] | undefined;
       const made: PlaceFrame = {
         x: frame.x, z: frame.z, yaw: frame.yaw, rings: frame.rings, levels, layout, ...framed(input, footing),
       };
-      if (input.fixtures) {
-        const makeFixtures = input.fixtures;
-        Object.defineProperty(made, "fixtures", {
-          configurable: true, enumerable: true,
-          get: () => (builtFixtures ??= makeFixtures(made, floors)),
-        });
-      }
+      if (input.fixtures) attachFixtures(made, floors, input.fixtures);
       planned = { frame: made, floors };
     },
   };

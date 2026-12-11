@@ -3,6 +3,8 @@
 // the interior's metres: `width` across x about `x`, and from its back wall at `far` (negative) to `-far`.
 import type { MeshSink } from "./city-solids.ts";
 
+import { fitFixture } from "./kit-furnish.ts";
+
 const FLOOR = .14;
 const HALL_ROOMS: Readonly<Record<string, string>> = {
   nave: "#cdbfa5", "ticket-hall": "#c9c2b3", waiting: "#c4bdae", passage: "#bdb6a6", "shop-floor": "#d7cbb3", workshop: "#a9a397",
@@ -43,13 +45,14 @@ function nave({ m, x, z, w, d }: Room): void {
   const pewEnd = d / 2 - Math.min(1.6, d * .14), length = pewEnd - aisle;
   if (length > .6) for (const px of along(west + 2.2, east - 4, 1.05)) for (const side of [-1, 1]) {
     const pz = z + side * (aisle + length / 2);
+    if (fitFixture(m, "pew", px, FLOOR, pz, length, .92, .48, 0)) continue;
     m.box(px, FLOOR, pz, .48, .44, length, "#7a5236");
     m.box(px - .22, FLOOR + .44, pz, .07, .48, length, "#6a4630");
   }
   if (d > 7) for (const px of along(west + 2.5, east - 3.2, 5)) for (const side of [-1, 1])
     m.box(px, FLOOR, z + side * (pewEnd + .45), .75, 3.4, .75, "#d2c8b4");
   m.box(east - 5, FLOOR, z + (d / 2 - 1.1), 1, 1.45, 1, "#8a6a48");
-  if (w > 10) {
+  if (w > 10 && !fitFixture(m, "organ", west + .6, FLOOR, z, Math.min(d * .5, 6), 3.8, .9, 0)) {
     m.box(west + .6, FLOOR, z, .9, 3.6, Math.min(d * .5, 6), "#7b5b3e");
     for (const dz of along(-Math.min(d * .22, 2.6), Math.min(d * .22, 2.6), .45)) m.box(west + 1.1, FLOOR + 2.2, z + dz, .12, 1.6, .12, "#c9b27a");
   }

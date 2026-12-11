@@ -4,6 +4,7 @@
 import type { Person } from "@noopolis/model";
 import { chair, chairTop, desk, FLOOR, plant, rug } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
+import { fitFixture } from "./kit-furnish.ts";
 import { counter, crowd, FACE_BACK, FACE_DOOR, FACE_LEFT, FACE_RIGHT, longTable, beside, seatedStaff, shelfUnit, sitAt, standAt,
   staffAt, tableFor, wallShelves } from "./venue-kit.ts";
 import type { GuestPlace, VenueArea, VenueFurnished } from "./venue-kit.ts";
@@ -31,11 +32,13 @@ export function kitchenRoom(a: VenueArea, people: readonly Person[], bakehouse: 
   const { m, x, w, back, front } = a, run = Math.min(w - 1, 6);
   for (const [i, ox] of along(x - run / 2 + .6, x + run / 2 - .6, 1.25).entries()) {
     if (bakehouse) {
+      if (fitFixture(m, "deck-oven", ox, FLOOR, back + .5, 1.1, 1.5, .93)) continue;
       // Deck ovens with glowing doors.
       m.box(ox, FLOOR, back + .5, 1.1, 1.5, .9, "#8a8f8c");
       m.box(ox, .55, back + .96, .8, .32, .03, { hex: "#e8964a", emissive: true });
       m.box(ox, 1.05, back + .96, .8, .32, .03, { hex: "#e8964a", emissive: true });
     } else {
+      if (fitFixture(m, i % 2 ? "base-60" : "cooker-60", ox, FLOOR, back + .45, 1.15, .835, .8)) continue;
       m.box(ox, FLOOR, back + .45, 1.15, .78, .8, i % 2 ? "#b7bdbb" : "#6d7472");
       m.box(ox, .92, back + .45, 1.15, .05, .8, "#d9dcd8");
       if (!(i % 2)) for (const dx of [-.25, .25]) m.oval(ox + dx, .975, back + .4, .14, .14, "#3c4244", 8);
