@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { MeshoptEncoder } from "meshoptimizer";
 
 const file = process.argv[2];
+if (!file) throw new Error("Expected the close GLB path");
 const bytes = readFileSync(file);
 const end = 20 + bytes.readUInt32LE(12);
 const doc = JSON.parse(bytes.toString("utf8", 20, end));
@@ -30,6 +31,7 @@ doc.extensionsRequired.push(extension);
 doc.buffers = [{ byteLength: length }, { byteLength: bin.length, extensions: { [extension]: { fallback: true } } }];
 const json = Buffer.from(JSON.stringify(doc));
 const text = Buffer.concat([json, Buffer.alloc((4 - json.length % 4) % 4, 32)]);
+/** @param {...number} values */
 const words = (...values) => {
   const buffer = Buffer.alloc(values.length * 4);
   values.forEach((value, i) => buffer.writeUInt32LE(value, i * 4));

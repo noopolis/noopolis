@@ -62,14 +62,18 @@ vec3 treePoint(vec3 p,vec3 d,vec2 lean){
 // The transform from a moving item's model to the world, shared by the scene and the sun's shadow pass: a tree bends
 // and leans, a rigged vehicle part turns and tilts (vehicle-rig.ts), a body moves by its idle signals and its gait.
 export const trafficWorldPointShader = `${bodyMotionShader}
+#ifndef UNSKINNED
 ${bodySkinShader}
+#endif
 ${bodyGaitShader}
 ${treePointShader}
 ${vehicleRigShader}
 vec3 worldPoint(vec3 p) {
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
+#ifndef UNSKINNED
   else if(itemPose!=0.) p=bodySkinPoint(p);
+#endif
   else {
     p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
     p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);

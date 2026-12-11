@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import type { BufferAttribute, InterleavedBufferAttribute } from "three";
 import { gzipSync } from "node:zlib";
 import { loadBodyFile } from "#body-models";
 import { beforeAll, test } from "vitest";
@@ -88,7 +89,7 @@ test("the GPU shares smooth skin vertices and reconstructs every material, norma
   assert.ok(mesh.getAttribute("position").count < part.vertexCount * .3);
   for (const [name, data, stride, offset] of [["position", shape, 6, 0], ["color", shape, 6, 3], ["normal", normals, 3, 0],
     ["surface", surface, 4, 0], ["bones", bones, 2, 0]] as const) {
-    const source = mesh.getAttribute(name);
+    const source: BufferAttribute | InterleavedBufferAttribute = mesh.getAttribute(name);
     for (let i = 0; i < index.count; i++) for (let k = 0; k < source.itemSize; k++)
       assert.equal(source.getComponent(index.getX(i), k), data[i * stride + offset + k]);
   }

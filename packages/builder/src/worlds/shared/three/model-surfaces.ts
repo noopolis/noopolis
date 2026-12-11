@@ -140,10 +140,17 @@ uniform sampler2D surfaceAtlas;
 uniform sampler2D radianceMap;
 uniform vec4 viewEye;
 in vec4 finish;
+#ifndef UNSKINNED
 ${personFragment}
+#endif
 vec3 surfaceColour(vec3 shaded,vec3 normal,vec3 point,vec3 view,float glow){
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-point):view;
+#ifdef PORTRAIT
+  return personColour(shaded,normal,eye,finish,surfaceAtlas,glow);
+#else
+#ifndef UNSKINNED
   if(finish.w<0.) return personColour(shaded,normal,eye,finish,surfaceAtlas,glow);
+#endif
   vec3 reflected=reflect(-eye,normal);
   vec2 uv=vec2(atan(reflected.z,reflected.x)*.15915494,asin(clamp(reflected.y,-1.,1.))*.31830989)+.5;
   float rough=finish.z;
@@ -155,6 +162,7 @@ vec3 surfaceColour(vec3 shaded,vec3 normal,vec3 point,vec3 view,float glow){
   vec3 spec=mix(f0,vec3(1.),grazing)*(1.-rough*.78);
   vec3 result=base*(1.-finish.w*.36)+spec*light*light*(1.-glow*.84);
   return sqrt(ACESFilmicToneMapping(result));
+#endif
 }
 #endif
 `;
