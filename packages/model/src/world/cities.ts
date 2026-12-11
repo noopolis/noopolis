@@ -124,6 +124,8 @@ const streetscapeSchema = z.strictObject({
   roofTerraces: z.boolean().optional(),
   balconies: z.boolean().optional(),
   shopAwnings: z.boolean().optional(),
+  portenoPavement: z.boolean().optional(),
+  paintedStreet: z.string().min(1).optional(),
   // Berlin's Gruenderzeit dressing: stucco window surrounds, hoods and string courses on house and shop fronts, stacked
   // balconies with iron railings and a projecting main cornice on Altbau fronts, and loggia stacks on Plattenbau slabs.
   altbauFronts: z.boolean().optional(),
@@ -265,6 +267,7 @@ export const cityDefinitionSchema = z.strictObject({
   skin: slug,
   behavior: slug,
   climate: slug,
+  riverHaze: z.boolean().optional(),
   era: z.enum(["ancient", "modern"]).optional(),
   timeZone: ianaTimeZone.optional(),
   map: z.strictObject({

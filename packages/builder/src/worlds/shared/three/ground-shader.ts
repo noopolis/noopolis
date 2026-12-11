@@ -20,6 +20,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
+  vereda: 20,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -253,6 +254,13 @@ void main(){
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
+  }else if(code>19.5){
+    vec2 slab=u/.166667,edge=abs(fract(slab)-.5);
+    vec2 groove=abs(fract(slab*4.)-.5);
+    float grain=hash(floor(slab)+9.);
+    c*=.93+.09*grain+.05*n;
+    c*=1.-.35*joint((.5-max(edge.x,edge.y))*.166667,.004,px)*sharp(.15,px);
+    c*=1.-.24*joint((.5-max(groove.x,groove.y))*.041667,.002,px)*sharp(.05,px);
   }else if(code>18.5){
     // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
     vec3 b=bond(u,.62,1.65);

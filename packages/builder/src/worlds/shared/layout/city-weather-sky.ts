@@ -94,7 +94,7 @@ const FULL_CITY_CLOUD_RADIUS_M = 220;
 // Cloud bases sit about half a kilometre to a kilometre up, cumulus a few hundred metres across; over a world too
 // small for that, they keep to a height and size the world can frame. `unit` is metres per world unit. A sky drawn
 // again for the same world goes on from the clock of the one before.
-export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): Sky {
+export function createSky(scene: WeatherScene, unit: number, from?: SkyClock, riverHaze = false): Sky {
   const { bounds, span, width, depth, ceiling } = scene;
   const cx = (bounds[0] + bounds[1]) / 2, cz = (bounds[2] + bounds[3]) / 2, ground = scene.groundAt(cx, cz);
   const altitude = Math.max(ceiling + span * .03, Math.min(700 / unit, span * .15));
@@ -197,6 +197,15 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): S
       frame.shadowSlope[1] = sunDirection[2] / sunDirection[1];
     }
     air(w, storm);
+    if (riverHaze) {
+      const heat = clamp(((reading.temperature ?? 20) - 16) / 15);
+      const humid = clamp(((reading.humidity ?? .65) - .4) * 2);
+      const veil = humid * (.25 + .75 * heat) * (1 - w.wind) * (1 - storm) * w.light;
+      frame.hazeDensity *= 1 + veil * 1.8;
+      frame.haze[0] = clamp(frame.haze[0]! + veil * .14);
+      frame.haze[1] = clamp(frame.haze[1]! + veil * .075);
+      frame.haze[3] = clamp(frame.haze[3]! + veil * .24);
+    }
     // Sharp cloud shadows need a sun between the clouds; an overcast or rainy sky lights the ground evenly.
     const sunUp = solar ? smooth(0, 6, solar.elevation) : w.light;
     frame.shadowStrength = .42 * sunUp * (1 - smooth(.78, .98, map.meanCover)) * (1 - .7 * smooth(.05, .5, map.meanRain));
