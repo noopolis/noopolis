@@ -8,6 +8,7 @@ import { along, isHallRoom } from "./hall-interiors.ts";
 import { conferenceChair, pottedPlant } from "./org-interiors.ts";
 import { FLOOR, furnishHome } from "./plan-furnish-home.ts";
 import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
+import { furnishOfficeSet, isOfficeSet } from "./plan-furnish-office.ts";
 import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
@@ -28,6 +29,8 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
     const grid = deskGrid(w, area.back, area.front, place.kind === "school" || room.type === "classroom", room.people.length);
     return furnishRomanPlanRoom(area, place, room, grid);
   }
+  const office = furnishOfficeSet({ m, w, back: area.back, front: area.front, owner: place.id }, room);
+  if (office) return { label: room.name, beds: [], ...office };
   const seats: InteriorSeat[] = [];
   switch (room.type) {
     case "council": seats.push(...council(area, place, room)); break;
@@ -85,7 +88,7 @@ export function seatCapacity(room: PlanRoom, w: number, d: number, front: number
   const type = room.type ?? "";
   if (type === "council") return councilDesks(w).length;
   if (type === "classroom") return classroomDesks(w, -d / 2, d / 2 - front);
-  if (["bedroom", "ops"].includes(type) || isVenueRoom(type) || isHallRoom(type)) return Infinity;
+  if (["bedroom", "ops"].includes(type) || isVenueRoom(type) || isHallRoom(type) || isOfficeSet(room)) return Infinity;
   const grid = deskGrid(w, -d / 2, d / 2 - front, type === "classroom");
   return grid.xs.length * grid.rows.length;
 }
