@@ -66,8 +66,17 @@ const ways = [-2, -1, 0, 1, 2].flatMap((a) => [-2, -1, 0, 1, 2].flatMap((b) => [
 function spread(points: readonly Point[]): readonly Point[] {
   if (!points.length) return [[0, 0, 0]];
   const step = Math.max(1, Math.floor(points.length / sampled)), pick = new Set(points.filter((_, i) => i % step === 0));
-  const along = (p: Point, [a, b, c]: Vec3): number => (p[0] ?? 0) * a + (p[1] ?? 0) * b + (p[2] ?? 0) * c;
-  for (const way of ways) pick.add(points.reduce((best, p) => along(p, way) > along(best, way) ? p : best));
+  const n = points.length, xs = new Float64Array(n), ys = new Float64Array(n), zs = new Float64Array(n);
+  points.forEach(([x = 0, y = 0, z = 0], i) => { xs[i] = x; ys[i] = y; zs[i] = z; });
+  // The first point farthest along each way, read from flat arrays: this runs over every corner of a near model.
+  for (const [a, b, c] of ways) {
+    let best = 0, most = xs[0]! * a + ys[0]! * b + zs[0]! * c;
+    for (let i = 1; i < n; i++) {
+      const along = xs[i]! * a + ys[i]! * b + zs[i]! * c;
+      if (along > most) { most = along; best = i; }
+    }
+    pick.add(points[best]!);
+  }
   return [...pick];
 }
 
