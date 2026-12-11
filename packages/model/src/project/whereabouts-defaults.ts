@@ -39,10 +39,19 @@ function nearby(s: Society, from: Team, choices: Team[], key: string): Team | un
   return pool[hash(key) % Math.max(1, pool.length)];
 }
 
+const staffHomeId = (workplace: Team): string => (workplace.id.slice(0, 58) + "-homes").replace(/^-+/u, "");
+
+/** The workplace a household was made for as its staff's shared home ("Bakery homes"), or none for a home people made.
+ *  Lists of groups fold these under their workplace instead of listing them beside real homes. */
+export function staffHomeOf(s: Society, team: Team): Team | undefined {
+  if (!isHousehold(team) || !team.id.endsWith("-homes")) return undefined;
+  return s.teams.find((work) => work !== team && isPlace(work) && !isHousehold(work) && staffHomeId(work) === team.id);
+}
+
 /** The shared home of a workplace's staff who have none: one household beside the company, made on first use. */
 function staffHome(s: Society, work: Team): Team {
   const top = premises(s, work);
-  const id = (top.id.slice(0, 58) + "-homes").replace(/^-+/u, "");
+  const id = staffHomeId(top);
   const existing = s.teams.find((team) => team.id === id);
   if (existing) return existing;
   const { parentId, cityDistrict } = districtOf(s, top);

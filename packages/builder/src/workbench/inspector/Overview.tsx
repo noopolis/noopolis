@@ -1,6 +1,6 @@
 // The inspector's Overview tab for groups and the society, and the Memory tab's recall file.
 import * as React from "react";
-import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
+import { children, descendants, entity, roomSummaries, staffHomeOf, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
 import { Avatar, closeOpenInterior, editProject, groupIcon, useOpenInterior, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
@@ -71,7 +71,8 @@ export function Distribution({ s, n, folder }: { s: Society; n: GraphNode; folde
 function PartOf({ s, team }: { s: Society; team: Team }): React.JSX.Element | null {
   if (team.id === s.rootGroupId) return null;
   const inside = descendants(s, team.id);
-  const options = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id))];
+  const options = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id)
+    && (group.id === team.parentId || !staffHomeOf(s, group)))];
   const move = (to: string): void => editProject((society) => {
     const moved = society.teams.find((group) => group.id === team.id);
     if (!moved) throw Error("This group is no longer in the project.");
