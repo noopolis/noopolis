@@ -3,6 +3,8 @@
 // baked from OpenStreetMap beside it.
 import { z } from "zod";
 import { transitLineSpecSchema } from "../project/transit-lines.ts";
+import { cityPaletteSchema, hexColor } from "./city-palette.ts";
+export type { CityPaletteConfig } from "./city-palette.ts";
 
 export const CITY_FORMAT = "noopolis.city.v1";
 // Metres per scene unit, the same in every street world: a lot of 6 to 8 metres is 2.5 to 3.3 units.
@@ -134,52 +136,6 @@ const streetscapeSchema = z.strictObject({
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 
-const hexColor = z.string().regex(/^#[0-9a-f]{6}$/i, "Use a #rrggbb hex colour.");
-const hexList = z.array(hexColor).min(1);
-const cityGroundPaletteSchema = z.strictObject({
-  land: hexColor,
-  water: hexColor,
-  quayShadow: hexColor,
-  coping: hexColor,
-  cover: z.strictObject({
-    square: hexColor, parking: hexColor, grass: hexColor, garden: hexColor, trees: hexColor,
-    flowerbed: hexColor, playground: hexColor, pitch: hexColor, platform: hexColor, pier: hexColor,
-    bridge: hexColor, construction: hexColor,
-  }),
-  sidewalk: hexColor, kerb: hexColor, footway: hexColor, parkPath: hexColor, steps: hexColor, cycle: hexColor,
-  clinker: hexColor, service: hexColor, pedestrian: hexColor, asphalt: hexColor, busway: hexColor, deck: hexColor,
-  tramBed: hexColor, ballast: hexColor, pit: hexColor, paint: hexColor,
-  // Optional surface overrides for cities whose squares or carriageways use beaten earth, polygonal basalt or ashlar flagstones.
-  squareSurface: z.enum(["slabs", "setts", "gravel", "ashlar"]).optional(),
-  roadSurface: z.enum(["asphalt", "setts", "gravel", "basalt"]).optional(),
-});
-const cityDetailPaletteSchema = z.strictObject({
-  style: z.enum(["amsterdam", "tokyo", "classical"]),
-  bollard: hexColor, bollardCap: hexColor, wood: hexColor, iron: hexColor, bin: hexColor, binLid: hexColor,
-  hoop: hexColor, signalPole: hexColor, signalHead: hexColor, fence: hexColor, railing: hexColor,
-  wall: hexColor, wallCap: hexColor, kerb: hexColor, kerbFace: hexColor, coping: hexColor,
-  quayWall: hexColor, quayBollards: z.boolean(), platform: hexColor, platformSide: hexColor, tactile: hexColor,
-});
-const cityPaletteSchema = z.strictObject({
-  ground: cityGroundPaletteSchema,
-  parapet: hexColor,
-  trunk: hexColor,
-  trees: hexList,
-  cypress: hexList.optional(),
-  treeStyle: z.enum(["broad", "mediterranean"]).optional(),
-  walls: z.strictObject({
-    brick: hexList, plaster: hexList, stone: hexList, marble: hexList, ruin: hexList, trim: hexColor,
-    // The share of houses and shops in bare brick (the rest plaster); unset keeps three in five houses and half the shops.
-    brickShare: z.number().min(0).max(1).optional(),
-  }),
-  roofs: z.strictObject({
-    pitched: hexList, flat: hexList, temple: hexList.optional(), lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
-  }),
-  lampStyle: z.enum(["torch", "brazier"]).optional(),
-  crossingStyle: z.enum(["zebra", "stepping-stones"]).optional(),
-  detail: cityDetailPaletteSchema,
-});
-export type CityPaletteConfig = z.infer<typeof cityPaletteSchema>;
 
 // Generic terrain-shaping features declared in city.json so steep natural outcrops, plateaus, and cliffs
 // (smoothed away by 30 m DEM grids) are shaped deterministically from mapped outlines (e.g. OSM natural=cliff or fortifications).
@@ -244,6 +200,14 @@ const roadVehicleStyleSchema = z.strictObject({
     stripe: hexColor.optional(),
     tall: z.boolean().optional(),
   }),
+  // City buses: a low-floor bus or a Buenos Aires colectivo on its high truck chassis, the body painted in one of the
+  // palette's colours, with the window band and skirt the city paints them all.
+  bus: z.strictObject({
+    form: z.enum(["low-floor", "colectivo"]),
+    palette: z.array(hexColor).min(1),
+    band: hexColor,
+    skirt: hexColor,
+  }).optional(),
 });
 export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
 

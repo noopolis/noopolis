@@ -10,9 +10,9 @@ const item = { mesh: car, at: [10, 0, 5] as Point, scale: 2, turn: [0, 1], rig, 
 
 describe("traffic rig", () => {
   it("draws a far car whole and a near one as its body and four turning wheels", () => {
-    // The wheels are .4 model units across, .8 world units at scale 2: 7 pixels at about 9 pixels per unit.
-    expect(rollingParts(item, 8)).toEqual([item]);
-    const parts = rollingParts(item, 12);
+    // The wheels are .44 model units across (0.31 m radius), .88 world units at scale 2: 7 pixels at 8 pixels per unit.
+    expect(rollingParts(item, 7)).toEqual([item]);
+    const parts = rollingParts(item, 9);
     expect(parts).toHaveLength(5);
     expect(parts[0]!.mesh).not.toBe(car);
     expect(parts[0]!.mesh.faces.length).toBeLessThan(car.faces.length);

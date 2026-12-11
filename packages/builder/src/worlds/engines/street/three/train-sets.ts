@@ -29,7 +29,8 @@ export interface TrainLivery {
 }
 
 export interface TrainSet {
-  model: TrainModel;
+  // The fleet's id: a skin's train model, or an urban fleet (transit-sets.ts).
+  model: string;
   name: string;
   cars: number;
   // Lengths of the driving cars and of the cars between them.
@@ -60,8 +61,14 @@ export interface TrainSet {
   pivot: number;
   wheelbase: number;
   wheel: number;
-  // The cars carrying a pantograph, counted from the leading cab.
+  // The cars carrying a pantograph, counted from the leading cab, and the contact wire's height over the rails when it
+  // is not the railway's (CONTACT_WIRE): a tram's street wire hangs lower.
   pantographs: readonly number[];
+  contact?: number;
+  // Each car's one door per side stands at its middle (a low-floor tram's modules) instead of `doorInset` from its end.
+  centreDoors?: boolean;
+  // The door leaves are drawn apart, to slide open at a stop (transit-sets.ts); the car itself shows the doorway.
+  leaves?: boolean;
   livery: TrainLivery;
 }
 

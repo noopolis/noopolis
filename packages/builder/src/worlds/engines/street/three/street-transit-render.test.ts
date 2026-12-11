@@ -80,6 +80,8 @@ test("stations, tracks and waiting riders occupy the actual signed terminal, inc
     const board=need(router.transitJourney(mode,"home-1","north-press",{line:agent.service,board:agent.board,alight:agent.alight})).board;
     assert.ok(close(need(waiting.at),board.walk));
     assert.equal(waiting.surface,mode==="bus" ? "bus-stop" : "platform");
+    const queued=[1,2,3,4,5,6].map(i=>streetPose({...agent,id:`${agent.id}.${i}`,stage:"waiting",moving:true,queueIndex:i},locate,router,rider));
+    assert.ok(new Set(queued.map(p=>need(p.heading).toFixed(3))).size>3,"the queue behind the sign stands its own ways, not in ranks");
     delete need(project.liveSession).publicTransport;
     project.worldFiles={Simfile:stringify(world)};
     const restored=need([...need(metropolisScene(project).transit).stations.values()].find(s=>s.terminal));

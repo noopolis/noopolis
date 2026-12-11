@@ -147,6 +147,15 @@ function samplePolyline(poly: WalkPolyline, flat: Float64Array, distance: number
   return sampled;
 }
 
+// Each path's walker ids, built once: a fresh string per walker per frame was thousands of them, and a kept string also
+// keeps its hash for the maps keyed by id downstream.
+const crowdIds = new Map<number, string[]>();
+function crowdId(path: number, slot: number): string {
+  let ids = crowdIds.get(path);
+  if (!ids) crowdIds.set(path, ids = []);
+  return ids[slot] ??= `crowd.${path}.${slot}`;
+}
+
 // The open squares each path's bounds touch, in the index's order, so a walker asks only those for the square
 // it crosses. Kept per index.
 const squaresByPath = new WeakMap<CrowdWalkIndex, (readonly CrowdPlaceArea[])[]>();
@@ -299,7 +308,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
-            emit(pose(x, y, z, heading, travel), group, `crowd.${poly.index}.${i + m}`, true, cluster, false, isChild);
+            emit(pose(x, y, z, heading, travel), group, crowdId(poly.index, i + m), true, cluster, false, isChild);
             placed++;
           }
         }

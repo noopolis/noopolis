@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { queuedDistance } from "./street-signal-queue.ts";
+import { metres, QUEUE_GAP_M, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 
 // A city signal 300 units along a 600-unit route: a 14-tick cycle, open for 7 (amber at tick 6), one second a tick.
 const signals = [{ cycleTicks: 14, openTicks: 7, offsetTicks: 0 }];
-const metre = 1 / 1.75, speed = 8 * metre, gap = 6.2 * metre, brake = 2.6 * metre, dt = .05;
+const metre = 1 / 1.75, speed = 8 * metre, gap = metres(VEHICLE_SIZES.van.length + QUEUE_GAP_M), brake = 2.6 * metre, dt = .05;
 const light = .15 / gap, heavy = .4 / gap;
 
 // A car's unwrapped distance, sampled every `dt` ticks over `ticks`, its slot crossing the stop line at tick `crossing`.
@@ -51,6 +52,8 @@ describe("queuedDistance", () => {
   it("queues cars a stopped car length apart and starts them a reaction time after one another", () => {
     const front = run(10, heavy), back = run(10 + 1 / (heavy * speed), heavy);
     expect(Math.min(...front.map((d, i) => d - back[i]!))).toBeGreaterThan(gap * .95);
+    // A full-size car never touches the one ahead: at least a metre stays between the bumpers.
+    expect(Math.min(...front.map((d, i) => d - back[i]!))).toBeGreaterThan(metres(VEHICLE_SIZES.van.length + 1));
     const moves = (path: number[]): number => path.findIndex((d, i) => i > at(14) && d - path[i - 1]! > 1e-4);
     expect((moves(back) - moves(front)) * dt).toBeGreaterThan(1);
   });

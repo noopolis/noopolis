@@ -80,15 +80,26 @@ export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w:
   const basis = axes(yaw, tilt);
   const focal = h / (2 * Math.tan(fov * Math.PI / 360));
   const perspective = { eye, focal, near: 0.08, far };
-  const scale = focal / 18;
+  const scale = focal / 18, view = { ...basis, perspective, w, h };
   return { ...basis, perspective, w, h, ox: w / 2, oy: h / 2, scale, fit: scale, center: eye,
-    project(point) {
-      const depth = dot(eye, basis.front) - dot(point, basis.front);
-      if (depth < perspective.near || depth > perspective.far) return { x: Infinity, y: Infinity, depth: -Infinity };
-      return { x: w / 2 + (dot(point, basis.right) - dot(eye, basis.right)) * focal / depth,
-        y: h / 2 + (dot(point, basis.down) - dot(eye, basis.down)) * focal / depth, depth: -depth };
-    },
+    project: (point) => projectEye(view, point[0] ?? 0, point[1] ?? 0, point[2] ?? 0, { x: 0, y: 0, depth: 0 }),
   };
+}
+
+type EyeView = Pick<SceneCamera, "right" | "down" | "front" | "w" | "h"> & { perspective: EyeProjection };
+
+/** A perspective camera's projection of (x, y, z) written into `out`, as its `project` gives it, with nothing allocated:
+ * for callers that project thousands of points a frame. Off the near and far planes it is x = y = Infinity. */
+export function projectEye(view: EyeView, x: number, y: number, z: number, out: ScreenPoint): ScreenPoint {
+  const { eye, focal, near, far } = view.perspective, { right, down, front } = view;
+  const ex = eye[0] ?? 0, ey = eye[1] ?? 0, ez = eye[2] ?? 0;
+  const depth = (ex - x) * (front[0] ?? 0) + (ey - y) * (front[1] ?? 0) + (ez - z) * (front[2] ?? 0);
+  if (depth < near || depth > far) { out.x = Infinity; out.y = Infinity; out.depth = -Infinity; return out; }
+  const k = focal / depth;
+  out.x = view.w / 2 + ((x - ex) * (right[0] ?? 0) + (y - ey) * (right[1] ?? 0) + (z - ez) * (right[2] ?? 0)) * k;
+  out.y = view.h / 2 + ((x - ex) * (down[0] ?? 0) + (y - ey) * (down[1] ?? 0) + (z - ez) * (down[2] ?? 0)) * k;
+  out.depth = -depth;
+  return out;
 }
 
 /** A camera's projection as text (scale, origin, screen axes), for checks that the framing never changed. */

@@ -4,7 +4,7 @@
 import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, materialRgb, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
@@ -20,6 +20,7 @@ import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { populationVisuals } from "./street-walker-visuals.ts";
+import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 export interface PreparedWalkers {
   readonly dots: DotDraw | null;
@@ -51,11 +52,16 @@ export interface StreetWalkers {
 
 const MAX_CROWD_DRAW = 20_000;
 // The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
-const enamels = new Map<string, [number, number, number]>();
+// Remembered by walker id too, since the crowd asks again for every walker each frame.
+const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
 const enamelOf = (id: string): readonly [number, number, number] => {
+  let rgb = enamelById.get(id);
+  if (rgb) return rgb;
   const hex = robotEnamel(robotHardware(id));
-  let rgb = enamels.get(hex);
-  if (!rgb) enamels.set(hex, rgb = materialRgb(hex));
+  let paint = enamels.get(hex);
+  if (!paint) enamels.set(hex, paint = materialRgb(hex));
+  if (enamelById.size > 60_000) enamelById.clear();
+  enamelById.set(id, rgb = paint);
   return rgb;
 };
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
@@ -98,39 +104,6 @@ function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPl
     halfW: Math.max(1.5, building.shell.width * 0.36),
     halfD: Math.max(1.5, building.shell.depth * 0.36),
   };
-}
-
-function vehicleCabinHalfLength(mode: string | undefined): number {
-  if (mode === "train" || mode === "rail") return 2.4;
-  if (mode === "tram" || mode === "bus") return 1.65;
-  if (mode === "drive" || mode === "car" || mode === "van" || mode === "taxi") return 0.55;
-  return 0.4;
-}
-
-const ROAD_DOT_MODES: ReadonlySet<string> = new Set(["car", "drive", "van", "taxi"]);
-const VEHICLE_FAR_FULL_PX = 4.5;
-const VEHICLE_NEAR_FULL_PX = 9.0;
-
-function roadVehicleLod(vehiclePx: number): { dotAlpha: number; meshAlpha: number } {
-  if (!Number.isFinite(vehiclePx) || vehiclePx <= VEHICLE_FAR_FULL_PX) return { dotAlpha: 1, meshAlpha: 0 };
-  if (vehiclePx >= VEHICLE_NEAR_FULL_PX) return { dotAlpha: 0, meshAlpha: 1 };
-  const t = (vehiclePx - VEHICLE_FAR_FULL_PX) / (VEHICLE_NEAR_FULL_PX - VEHICLE_FAR_FULL_PX);
-  const s = t * t * (3 - 2 * t);
-  return { dotAlpha: 1 - s, meshAlpha: s };
-}
-
-function roadDotGroup(mode: string | undefined, id: string): GroupColorKey {
-  if (mode === "van") return "gold";
-  if (mode === "taxi") return "green";
-  return id.charCodeAt(id.length - 1) % 2 === 0 ? "coral" : "blue";
-}
-
-const MAX_VEHICLE_DOTS = 24;
-
-function hashId(text: string): number {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
-  return h >>> 0;
 }
 
 function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): CrowdWalkIndex {
@@ -210,18 +183,20 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
       const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
 
+      // Scratch for each walker's screen point and detail, which thousands of walkers a frame would otherwise allocate.
+      const eyeView = eye && { ...camera, perspective: eye }, screen = { x: 0, y: 0, depth: 0 }, lod = { dotAlpha: 0, robotAlpha: 0 };
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string): void => {
         const x = at[0]!, y = at[1]!, z = at[2]!;
-        const perspective = camera.perspective && camera.project([x, y, z]);
-        const screenX = perspective?.x ?? ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
+        const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
+        const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         if (screenX < -margin || screenX > w + margin) return;
-        const screenY = perspective?.y ?? oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
+        const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named) : named ? namedLod : crowdLod;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;

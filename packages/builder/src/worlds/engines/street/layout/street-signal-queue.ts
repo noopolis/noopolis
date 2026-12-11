@@ -1,12 +1,13 @@
 // How a flow vehicle runs through the signals on its route, as a pure function of the clock: free at its own pace,
 // braking smoothly into a queue that packs behind the stop line once the signal turns amber, and leaving on green one
 // car after another, each a reaction time after the one ahead, easing back onto its own slot a little over its pace. Cars inside their stopping distance at amber go through. Distances are route units and
-// times ticks; the physical constants are metres and seconds.
+// times ticks; the physical constants are metres and seconds. A stopped car takes the drawn length of the longest flow
+// vehicle, a van (vehicle-sizes.ts), plus the gap a driver leaves.
+import { metres, QUEUE_GAP_M, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 
 const AMBER_TICKS = 1;
 const METRE_UNITS = 1 / 1.75; // world units per metre at resident scale 1
 const BRAKE_MPS2 = 2.6; // comfortable braking
-const GAP_M = 6.2; // stopped car length plus the gap to the car ahead
 const REACTION_S = 1.1; // each queued car starts this long after the one ahead
 const LAUNCH_S = 2.4; // time constant of the launch towards cruising pace
 const CATCH_UP = .3; // how much faster than its pace a released car runs, at least, until it is back on its slot
@@ -56,7 +57,7 @@ export function queuedDistance(rawDist: number, route: QueueRoute, signals: read
   if (!route.signals.length || speed <= 1e-4) return { dist: raw, waiting: false };
   const metre = scale * METRE_UNITS, seconds = 1 / Math.max(1e-3, tickSeconds);
   const brake = BRAKE_MPS2 * metre / (seconds * seconds);
-  const width = Math.max(2 * metre, speed * speed / (2 * brake)), gap = GAP_M * metre;
+  const width = Math.max(2 * metre, speed * speed / (2 * brake)), gap = metres(VEHICLE_SIZES.van.length + QUEUE_GAP_M) * scale;
   const pack = Math.min(.92, Math.max(0, density * gap)), reaction = REACTION_S * seconds, launch = LAUNCH_S * seconds;
   const stopMargin = 1.45 * scale, caughtBy = len / 2 - width;
   let lag = 0, waiting = false;

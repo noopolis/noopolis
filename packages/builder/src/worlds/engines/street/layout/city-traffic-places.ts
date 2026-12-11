@@ -1,6 +1,7 @@
 // Extracts destination parking places (OSM garages, surface parking lots, street bays), peripheral
 // delivery depots, and taxi ranks from a baked CityMap, snapped onto the strongly connected road network.
 import { insideRing } from "@noopolis/model";
+import { metres, VEHICLE_SIZES } from "../../../shared/layout/index.ts";
 import type { CityMap, MapWay } from "./city-map-data.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
 import { ringArea, ringCentre } from "./city-map-plane.ts";
@@ -11,6 +12,7 @@ import { spotFootprintClear } from "./city-traffic-clearance.ts";
 import { EMPTY_STOP_OBSTACLES, pointHitsStop, type CityStopObstacles } from "./city-stop-obstacles.ts";
 import { stopClearanceIndex } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { sampleWayAt, segHeading } from "./city-way-sample.ts";
 
 export type TrafficPlaceKind = "garage" | "surface" | "street" | "depot" | "taxi_rank";
 
@@ -32,12 +34,6 @@ const dist2 = (a: Point2, b: Point2): number => Math.hypot(a[0] - b[0], a[1] - b
 const ptKey = ([x, z]: Point2): string => Math.round(x * 100).toString(36) + "." + Math.round(z * 100).toString(36);
 const farEnough = (p: Point2, existing: readonly { at: Point2 }[], minGap: number): boolean =>
   existing.every((item) => dist2(p, item.at) >= minGap);
-
-function segHeading(ways: readonly MapWay[], way: number, segment: number): number {
-  const pts = ways[way]!.points;
-  const a = pts[segment]!, b = pts[segment + 1] ?? a;
-  return Math.atan2(b[1] - a[1], b[0] - a[0]);
-}
 
 /** Returns true when `(x, z)` lies inside any ground-level building polygon of `map`. */
 export const pointInBuilding = (map: CityMap, x: number, z: number): boolean =>
@@ -62,25 +58,11 @@ const spotFarEnough = (x: number, z: number, existing: readonly [number, number]
   return true;
 };
 
-function sampleWayAt(pts: readonly Point2[], seg: number, t: number, delta: number): { at: Point2; heading: number } | null {
-  let s = seg;
-  const p0 = pts[s]!, p1 = pts[s + 1];
-  if (!p1) return null;
-  let cx = p0[0] + (p1[0] - p0[0]) * t, cz = p0[1] + (p1[1] - p0[1]) * t;
-  let rem = Math.abs(delta);
-  const dir = delta >= 0 ? 1 : -1;
-  while (rem > 1e-6) {
-    const target = dir > 0 ? pts[s + 1]! : pts[s]!;
-    const dx = target[0] - cx, dz = target[1] - cz, d = Math.hypot(dx, dz);
-    if (d >= rem) {
-      const f = d > 1e-6 ? rem / d : 0;
-      return { at: [cx + dx * f, cz + dz * f], heading: Math.atan2((pts[s + 1]![1] - pts[s]![1]), (pts[s + 1]![0] - pts[s]![0])) };
-    }
-    rem -= d; cx = target[0]; cz = target[1]; s += dir;
-    if (s < 0 || s + 1 >= pts.length) return null;
-  }
-  return { at: [cx, cz], heading: Math.atan2(pts[s + 1]![1] - pts[s]![1], pts[s + 1]![0] - pts[s]![0]) };
-}
+// A parked car's half length and half width, and the pitch of a row of bays: a full-size saloon (vehicle-sizes.ts)
+// with a metre between bumpers, in world units at `scale`.
+export const parkedHalfSize = (scale: number): [number, number] =>
+  [round3(metres(VEHICLE_SIZES.sedan.length) / 2 * scale), round3(metres(VEHICLE_SIZES.sedan.width) / 2 * scale)];
+const parkedPitch = (scale: number): number => round3(metres(VEHICLE_SIZES.sedan.length + 1) * scale);
 
 function makeCurbSpots(
   map: CityMap,
@@ -91,7 +73,7 @@ function makeCurbSpots(
   usedSpots: readonly [number, number][],
   stops: CityStopObstacles,
   scale: number,
-  spread = 2.2,
+  spread = parkedPitch(scale),
   lateral = 0.72,
 ): [number, number, number, number][] {
   const clearance = stopClearanceIndex(map);
@@ -99,7 +81,7 @@ function makeCurbSpots(
   const pts = ways[snapped.way]!.points;
   const out: [number, number, number, number][] = [];
   const visible = Math.min(count, 8);
-  const halfLen = round3(1.25 * scale), halfWidth = round3(0.55 * scale);
+  const [halfLen, halfWidth] = parkedHalfSize(scale);
   const deltas: number[] = [0];
   for (let k = 1; k <= visible; k++) deltas.push(k * spread, -k * spread);
   for (const delta of deltas) {
@@ -110,7 +92,8 @@ function makeCurbSpots(
     if (!road) continue;
     const dx = Math.cos(sample.heading), dz = Math.sin(sample.heading);
     const nx = -dz * side, nz = dx * side;
-    const capLat = Math.max(0, road.half - 0.04);
+    // The whole car stays on the carriageway, its kerb-side flank inside the road's edge.
+    const capLat = Math.max(0, road.half - halfWidth - 0.04);
     const l1 = Math.min(lateral, capLat);
     const laterals = [l1, Math.min(lateral * 0.55, capLat), Math.min(lateral * 0.3, capLat), -l1, 0];
     for (const lat of laterals) {
@@ -121,7 +104,7 @@ function makeCurbSpots(
       if (!spotFootprintClear(map, stops, sx, sz, sample.heading, halfLen, halfWidth, scale)) continue;
       if (!spotClearOfBuildings(map, sx, sz, sample.heading)) continue;
       if (!spotFarEnough(sx, sz, usedSpots, 2.6)) continue;
-      if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 2.0)) continue;
+      if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < spread * .95)) continue;
       out.push([sx, ROAD_Y, sz, round3(sample.heading)]);
       break;
     }
@@ -147,26 +130,26 @@ function makeLotSpots(
   const visible = Math.min(count, 8);
   const cols = Math.min(4, visible);
   const out: [number, number, number, number][] = [];
-  const halfLen = round3(1.25 * scale), halfWidth = round3(0.55 * scale);
+  const [halfLen, halfWidth] = parkedHalfSize(scale), pitch = parkedPitch(scale);
   const tryGrid = (orig: Point2, flip: number): void => {
     for (let i = 0; i < visible && out.length < visible; i++) {
       const col = i % cols, row = Math.floor(i / cols);
-      const along = (col - (cols - 1) / 2) * 2.2;
-      const across = (row + 0.75) * 1.35 * flip;
+      const along = (col - (cols - 1) / 2) * pitch;
+      const across = (row + 0.75) * 2 * (halfWidth + .2 * scale) * flip;
       const sx = round3(orig[0] + dx * along + nx * across);
       const sz = round3(orig[1] + dz * along + nz * across);
       if (!insideRing([sx, sz], lotRing)) continue;
       if (!spotFootprintClear(map, stops, sx, sz, heading, halfLen, halfWidth, scale)) continue;
       if (!spotClearOfBuildings(map, sx, sz, heading)) continue;
       if (!spotFarEnough(sx, sz, usedSpots, 2.6)) continue;
-      if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 2.0)) continue;
+      if (out.some((p) => Math.hypot(p[0] - sx, p[2] - sz) < 2 * (halfWidth + .1 * scale))) continue;
       out.push([sx, ROAD_Y, sz, round3(heading)]);
     }
   };
   const lotCenter = ringCentre(lotRing);
   tryGrid(lotCenter, 1);
   if (out.length < visible) tryGrid(lotCenter, -1);
-  if (!out.length) return makeCurbSpots(map, ways, snapped, visible, driveSide, usedSpots, stops, scale, 2.2, 0.72);
+  if (!out.length) return makeCurbSpots(map, ways, snapped, visible, driveSide, usedSpots, stops, scale);
   return out;
 }
 
@@ -381,7 +364,7 @@ export function extractTrafficPlaces(
     const snapped = snapOn(roadIndex, seed.at, 40);
     if (!snapped || !farEnough(snapped.at, allPlaces, CROSS_CATEGORY_GAP)) continue;
     const cap = Math.max(6, Math.ceil((profile.taxiCount / profile.maxTaxiRanks) * 1.6));
-    const spots = makeCurbSpots(map, ways, snapped, Math.min(cap, 6), profile.driveSide, allSpots, stops, scale, 2.1, 0.72);
+    const spots = makeCurbSpots(map, ways, snapped, Math.min(cap, 6), profile.driveSide, allSpots, stops, scale);
     const added = acceptPlace(snapped, {
       id: `taxi-rank-${taxiRanks.length}`,
       label: seed.label ?? `Taxi Rank ${taxiRanks.length + 1}`,

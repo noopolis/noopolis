@@ -5,7 +5,8 @@
 // offers timer queries, draw calls and triangles per frame (all, and into other framebuffers such as the sun's shadow
 // map), and the functions that spent the most main-thread time. Shots: a sky view, a followed person at street level
 // and over the shoulder, and the city tour's own chapters, told apart by the pane's `data-camera-shot`. It also writes
-// a screenshot of each fixed shot. PROBE_QUICK=1 shortens every timed stretch fourfold.
+// a screenshot of each fixed shot. PROBE_QUICK=1 shortens every timed stretch fourfold; PROBE_FOLLOW=0 skips the
+// followed people, PROBE_TOUR=0 the tour and PROBE_TOUR=platform all of it after its platform shot.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { CDPSession, Page } from "playwright-core";
@@ -213,7 +214,7 @@ async function main(origin: string, out: string): Promise<void> {
     const shotIs = (mode: string, timeout: number): Promise<boolean> => page.waitForFunction((m) =>
       document.querySelector<HTMLElement>(".orbit-pane")?.dataset["cameraShot"] === m, mode, { timeout }).then(() => true, () => false);
     // Followed people first: the tour's platform camera holds its stop until the next follow takes the camera.
-    for (const [who, id] of [["ingrid", "ingrid-visser"], ["mei", "mei-chen"]] as const) {
+    for (const [who, id] of process.env["PROBE_FOLLOW"] === "0" ? [] : [["ingrid", "ingrid-visser"], ["mei", "mei-chen"]] as const) {
       await page.evaluate((agent) => window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: agent } })), id);
       for (const mode of ["sky", "street", "shoulder"]) {
         await shoot(page, mode);
@@ -235,6 +236,7 @@ async function main(origin: string, out: string): Promise<void> {
         await idle(page, 2500);
         await record("tour-platform", () => idle(page, span(8000)).then(() => undefined));
       }
+      if (process.env["PROBE_TOUR"] === "platform") { result["errors"] = errors; await writeFile(path.join(out, "frames.json"), JSON.stringify(result, null, 2)); return; }
       const { sample, cpu } = await measure(page, cdp, () => idle(page, span(120000)).then(() => undefined));
       const shots = new Map<string, Frame[]>();
       for (const f of sample.frames) shots.set(f.shot, [...shots.get(f.shot) ?? [], f]);

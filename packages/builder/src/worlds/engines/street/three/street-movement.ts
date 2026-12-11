@@ -8,6 +8,7 @@ import { parseLiftService, parseLiftStopFloor } from "../layout/street-lift-serv
 import type { Point3 } from "../layout/street-path-types.ts";
 import type { StreetRoute, TransitRequest, TransitSeat, TransitVisit } from "../layout/street-router-types.ts";
 import { ageGroup, bodyScaleOf } from "@noopolis/model";
+import { waitingStance } from "./street-waiting-stance.ts";
 
 // A live agent on a trip, with the fields the street frame adds to it.
 export type StreetAgent = LiveAgent & { vehicleMode?: string | undefined; vehicleAt?: number[] | undefined; queueIndex?: number | undefined };
@@ -117,8 +118,10 @@ function transitPassenger(agent: StreetAgent, a: StreetPlace, b: StreetPlace, ro
     const { walk, ride } = trip.board;
     const platformAt = agent.board !== undefined ? stopPoses?.get(agent.board) : undefined;
     const at = (agent.physicalWalk && agent.at?.slice(0, 3)) || slot?.at || platformAt || walk;
-    return { ...base, mode: "walk", at, heading: Math.atan2(ride[2] - walk[2], ride[0] - walk[0]),
-      surface: mode === "bus" ? "bus-stop" : "platform", stride: 0 };
+    const heading = Math.atan2(ride[2] - walk[2], ride[0] - walk[0]);
+    // A rider the frame placed stands where it says, the queue's first by the stop's sign; the rest stand in their own way.
+    const stance = agent.physicalWalk || !slot?.distance ? { at, heading } : waitingStance(agent.id, at, heading, scale);
+    return { ...base, mode: "walk", ...stance, surface: mode === "bus" ? "bus-stop" : "platform", stride: 0 };
   }
   const leaving = agent.stage === "access";
   const place = leaving ? a : b;

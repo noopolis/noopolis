@@ -393,7 +393,8 @@
       "carForm": "hatchback",
       "carPalette": ["#e9e9e6", "#b9bcc0", "#8c9096", "#3b3e43", "#1f2124", "#9b2a2a", "#2f4b6e", "#d7d2c6"],
       "van": { "main": "#e8e6e1", "stripe": "#2f5d8a", "trim": "#2b2e33" },
-      "taxi": { "body": "#1c1c1e", "sign": "#f2c12e" }
+      "taxi": { "body": "#1c1c1e", "sign": "#f2c12e" },
+      "bus": { "form": "colectivo", "palette": ["#d23b2f", "#2a6fb8", "#f2c230", "#2f8f57", "#e3ded0", "#7b3f9e", "#e2742b"], "band": "#f3f1ea", "skirt": "#2a2d31" }
     }
   }
 }
