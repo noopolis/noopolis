@@ -307,7 +307,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [prepared?.key, !prepared, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
-  useDebugSeek(worker, busy, setRunning, commandRef, playback, output);
+  useDebugSeek(worker, busy, !stepping && !compiling && !handover.busy, setRunning, commandRef, playback, output);
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {

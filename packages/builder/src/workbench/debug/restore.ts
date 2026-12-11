@@ -13,6 +13,8 @@ export interface RestoreReport {
 }
 
 const WORLD_MS = 180_000, TICK_MS = 120_000, SETTLE_MS = 20_000;
+// The dock marks a paused picture's blend to four places, 1 when it shows the tick itself.
+const blendIs = (shown: number | undefined, wanted: number | undefined): boolean => Math.abs((shown ?? 1) - (wanted ?? 1)) < 1e-4;
 
 // The preset a project was made from: same root group, teams and people.
 export function presetOf(host: DebugHost, project: Society): string | undefined {
@@ -56,8 +58,8 @@ export async function restorePointer(host: DebugHost, pointer: DebugPointer, sig
     const tick = pointer.tick;
     const ready = await until(() => { const dock = readDock(); return dock.tick !== undefined && !dock.busy; }, TICK_MS, signal);
     if (ready) seekTick(tick, pointer.blend);
-    if (!ready || !await until(() => { const dock = readDock(); return dock.tick === tick && !dock.busy && !dock.running; }, TICK_MS, signal))
-      problems.push("The session did not reach tick " + tick + ".");
+    if (!ready || !await until(() => { const dock = readDock(); return dock.tick === tick && !dock.busy && !dock.running && blendIs(dock.blend, pointer.blend); }, TICK_MS, signal))
+      problems.push("The session did not reach tick " + tick + (pointer.blend ? " at blend " + pointer.blend : "") + ".");
   }
   if (pointer.pose) {
     view.restore(pointer.pose);
