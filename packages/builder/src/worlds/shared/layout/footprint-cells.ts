@@ -92,14 +92,21 @@ function columnsOf(frame: PlaceFrame, band: Band, count: number, [doorLo, doorHi
   for (let j = 0; j < count - 1; j++) {
     best.push([]);
     from.push([]);
+    // With squared width error, the cheapest preceding edge can only move right as x
+    // increases. Once a later edge is cheaper, the earlier one only falls further behind.
+    let first = 0;
     candidates.forEach((x, c) => {
       const own = corners.has(x) ? -bonus : 0;
       if (!j) { best[0]![c] = cost(x - left) + own; from[0]![c] = -1; return; }
       let low = Infinity, at = -1;
-      for (let d = 0; d < c; d++) {
-        const total = best[j - 1]![d]! + cost(x - candidates[d]!);
-        if (total < low) [low, at] = [total, d];
+      const previous = best[j - 1]!;
+      for (let d = first; d < c; d++) {
+        const width = x - candidates[d]!;
+        if (width < narrow) break;
+        const total = previous[d]! + (width - target) ** 2;
+        if (total < low) { low = total; at = d; }
       }
+      if (at >= 0) first = at;
       best[j]![c] = low + own;
       from[j]![c] = at;
     });
