@@ -44,6 +44,20 @@ test("a journey follows a train into town, holds where riders get off, and follo
   assert.equal(chapter.step(frame({ passengers: [] }, { stop: "dam", passengers: [] }), 18000).done, true);
 });
 
+test("a train that leaves town with its riders still aboard is seen off while in view, not followed onto empty track", () => {
+  const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
+  assert.ok(moment);
+  const chapter = storyChapter(moment, world, 0);
+  chapter.step(frame({ stop: undefined, nextStop: "centraal-station" }, {}), 100);
+  chapter.step(frame({ stop: "centraal-station", at: platform }, {}), 2000);
+  let view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east" }, {}), 3000);
+  assert.equal(view.caption, "The IC Direct train takes them out of town");
+  assert.equal(view.subject?.id, train.id);
+  assert.equal(view.done, false, "seen off for a moment");
+  view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east" }, {}), 4600);
+  assert.equal(view.done, true, "over at once, well before the shortest moment would be");
+});
+
 test("a rider id that turns up on a vehicle across town is someone else, not a change", () => {
   const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
   assert.ok(moment);

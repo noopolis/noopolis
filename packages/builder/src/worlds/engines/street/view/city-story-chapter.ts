@@ -21,8 +21,9 @@ const firstName = (name: string): string => name.split(/\s+/)[0] || name;
 
 export function storyChapter(moment: Moment, world: MomentWorld, start: number, prefix = ""): Chapter {
   const { kind, key } = moment;
-  let caption = prefix + moment.caption, subject: MomentSubject | null = moment.subject, endAt = Infinity;
-  const over = (now: number): boolean => now >= start + MAX_MS[kind] || (now >= endAt && now >= start + MIN_MS);
+  let caption = prefix + moment.caption, subject: MomentSubject | null = moment.subject, endAt = Infinity, early = false;
+  // A vehicle leaving the drawn city ends its moment at once (`early`): past the edge there is only empty track.
+  const over = (now: number): boolean => now >= start + MAX_MS[kind] || (now >= endAt && (early || now >= start + MIN_MS));
   const finish = (now: number, linger = LINGER_MS): void => { endAt = Math.min(endAt, now + linger); };
   const view = (now: number): ChapterView => ({ caption, subject, done: over(now) });
 
@@ -83,10 +84,10 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame), v = vehicles.find(item => item.id === leg);
     if (!rider) {
-      // Riders reaching the edge of the map leave town; nobody gets off there.
-      if (!firstOff && (!v || left || (v.stop && world.edge(v.service, v.stop)))) {
+      // Riders still aboard as it heads for the edge of the map leave town: it is seen off while it is in view.
+      if (!firstOff && (!v || left || (v.stop ? world.edge(v.service, v.stop) : !!v.nextStop && world.edge(v.service, v.nextStop)))) {
         if (v && !left) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
-        left = true;
+        left = early = true;
         finish(now, v ? 1500 : 0);
         return view(now);
       }
@@ -143,10 +144,11 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       }
     } else if (now - shownAt >= READ_MS && !v.underground) {
       const next = v.nextStop ? world.stop(v.service, v.nextStop) : undefined;
-      if (v.nextStop && world.edge(v.service, v.nextStop)) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
+      const leaving = !!v.nextStop && world.edge(v.service, v.nextStop);
+      if (leaving) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
       else if (next) caption = "They ride " + vehicleSubject(world, v).name + " toward " + next;
       shownAt = now;
-      if (v.stop && world.edge(v.service, v.stop)) finish(now, 1500);
+      if (leaving || (v.stop && world.edge(v.service, v.stop))) { early = true; finish(now, 1500); }
     }
     return view(now);
   } };

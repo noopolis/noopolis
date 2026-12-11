@@ -102,7 +102,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     if (!airborne) clock += now - (lastNow || now);
     lastNow = now;
     chapter ??= pick(clock);
-    if (!chapter) return show("Looking for the next moment in the city");
+    // Between moments the camera stays on what it showed last, and so does the caption.
+    if (!chapter) return show(caption.textContent || "Watching the city");
     const view = chapter.step(raw, clock);
     aim(view.subject, now);
     pane.dataset["tourFraming"] = airborne ? "flying" : "framed";
