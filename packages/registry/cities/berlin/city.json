@@ -149,7 +149,8 @@
     "james-simon-galerie": "berlin/james-simon-galerie",
     "neue-synagoge": "berlin/neue-synagoge",
     "pressehaus": "berlin/pressehaus",
-    "mossehaus": "berlin/mossehaus"
+    "mossehaus": "berlin/mossehaus",
+    "leipziger-hochhaus": "berlin/leipziger-hochhaus"
   },
   "transport": {
     "tram": true,

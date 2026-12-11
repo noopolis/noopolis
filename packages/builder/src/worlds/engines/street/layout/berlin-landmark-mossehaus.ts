@@ -1,32 +1,23 @@
 // Mossehaus (Schützenstraße and Jerusalemer Straße, Erich Mendelsohn's rebuilt corner of 1923): the house of the Berliner
-// Tageblatt in the old press quarter, home of the Clank & Slop newsroom. Newsprint-cream walls carry Mendelsohn's dark
-// ribbon windows round the street fronts, a gold rule over the shopfronts, and the rounded corner rises a storey above
-// the eaves with the paper's name on its roof, as the Zeitungsviertel's houses carried theirs. The big masthead board
-// stands on the parapet of the Schützenstraße front, where it reads from the street. Inside: the front desk, the studio and the
-// smaller desks below; above, the conference room, the board wall and the biggest desk on the open floor of the far wing.
+// Tageblatt in the old press quarter. Newsprint-cream walls carry Mendelsohn's dark ribbon windows round the street
+// fronts, a gold rule over the shopfronts, and the rounded corner rises a storey above the eaves with the house's name on
+// its roof, as the Zeitungsviertel's houses carried their papers'. Inside: the front desk, the studio and the smaller
+// desks below; above, the conference room, the board wall and the biggest desk on the open floor of the far wing.
 import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { GOLD, INK, INK_SOFT, masthead, NEWSPRINT as PAPER, readingFrame } from "./clank-and-slop-board.ts";
 import { band, cap, edgesOf, onEdge, opening, polygon, walls, type Edge } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { room } from "./city-map-rooms.ts";
-import { lettering, letteringWidth } from "./landmark-lettering.ts";
 import { spareProgram } from "./landmark-program.ts";
 import { MOSSEHAUS_FINISH } from "./skin-berlin-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const FLOOR_Y = 0.136;
-const NAME = "CLANK&SLOP";
-const MOTTO = "ALL THE SLOP THAT'S FIT TO PRINT";
-
-// The paper's own colours: newsprint, ink, the gold rule and the red of a correction.
-const PAPER = "#f4eee0";
+const NAME = "MOSSEHAUS", MOTTO = "BERLINER TAGEBLATT";
 const PAPER_SHADE = "#ece3d0";
-const INK = "#0f0f0f";
-const INK_SOFT = "#2a2520";
-const GOLD = "#d9a441";
-const RED = "#a91d1d";
 const RIBBON = "#1c1813";
 const ROOF = "#6b5f4e";
 
@@ -60,27 +51,6 @@ function streetCorner(ring: readonly Point2[]): Corner | undefined {
   return found;
 }
 
-// Letters read left to right for someone in the street facing a sign that looks out along `n`.
-const readingFrame = (n: Point2): Point2 => [n[1], -n[0]];
-
-// A sign face: a paper panel in an ink frame, the name over a gold rule and the motto.
-function masthead(m: CitySolids, at: Point2, y: number, u: Point2, n: Point2, pixel: number, lit: boolean): number {
-  const width = letteringWidth(NAME) * pixel + pixel * 6, height = pixel * 13;
-  const yaw = Math.atan2(u[1], u[0]);
-  const place = (out: number): Point2 => [at[0] + n[0] * out, at[1] + n[1] * out];
-  const [fx, fz] = place(0.06);
-  m.box(fx, y - pixel * 0.6, fz, width + pixel * 1.2, height + pixel * 1.2, 0.12, INK, yaw);
-  const [px, pz] = place(0.13);
-  m.box(px, y, pz, width, height, 0.04, illuminated(PAPER, lit), yaw);
-  lettering(m, NAME, place(0.15), y + pixel * 4.6, u, n, pixel, pixel * 0.6, INK);
-  const [rx, rz] = place(0.16);
-  m.box(rx, y + pixel * 3.3, rz, width - pixel * 3, pixel * 0.45, 0.05, GOLD, yaw);
-  const small = Math.min(pixel * 0.34, (width - pixel * 3) / letteringWidth(MOTTO));
-  lettering(m, MOTTO, place(0.15), y + pixel * 0.9, u, n, small, small * 0.5, INK_SOFT);
-  m.box(px + u[0] * (width / 2 - pixel * 1.2), y + pixel * 10.6, pz + u[1] * (width / 2 - pixel * 1.2), pixel * 1.1, pixel * 1.1, 0.07, RED, yaw);
-  return y + height;
-}
-
 export function drawMossehaus(m: CitySolids, _map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;
@@ -105,7 +75,7 @@ export function drawMossehaus(m: CitySolids, _map: CityMap, b: MapBuilding): num
   }
   const corner = streetCorner(outer);
   if (!corner) return eave;
-  const { front, apex, out } = corner;
+  const { apex, out } = corner;
   // 2. The rounded corner rises a storey over the eaves in rings of paper and ribbon glass.
   const r = 3.2, cx = apex[0] - out[0] * r * 0.85, cz = apex[1] - out[1] * r * 0.85;
   const drum = polygon(cx, cz, r, 24);
@@ -115,20 +85,11 @@ export function drawMossehaus(m: CitySolids, _map: CityMap, b: MapBuilding): num
     walls(m, polygon(cx, cz, r + 0.03, 24), y, y + step * 0.52, illuminated(RIBBON, true));
   }
   walls(m, polygon(cx, cz, r + 0.12, 24), CROWN_TOP - 0.34, CROWN_TOP, INK);
-  // 3. The paper's name on the corner's roof, facing both streets.
+  // 3. The house's name on the corner's roof, facing both streets, over the paper it was built for.
   const u = readingFrame(out);
   const roof: Point2 = [cx - out[0] * 0.4, cz - out[1] * 0.4];
   for (const side of [-1, 1]) m.box(roof[0] + u[0] * side * 2.2, CROWN_TOP, roof[1] + u[1] * side * 2.2, 0.12, 0.5, 0.12, INK);
-  const signTop = masthead(m, roof, CROWN_TOP + 0.45, u, out, 0.1, true);
-  // 4. The big masthead board on the parapet of the Schützenstraße front, as the press quarter's houses carried their
-  // papers' names over the street, high enough to read over the houses across it. Ink posts hold it to the roof.
-  const nearEnd = Math.hypot(front.b[0] - apex[0], front.b[1] - apex[1]) < Math.hypot(front.a[0] - apex[0], front.a[1] - apex[1]);
-  const along = nearEnd ? Math.max(9, front.length - 14) : Math.min(front.length - 9, 14);
-  const board = onEdge(front, along, -0.3), reading = readingFrame(front.n);
-  for (const side of [-1, 1])
-    m.box(board[0] + reading[0] * side * 5, eave, board[1] + reading[1] * side * 5, 0.16, 0.6, 0.16, INK);
-  const boardTop = masthead(m, board, eave + 0.5, reading, front.n, 0.22, true);
-  return Math.max(signTop, boardTop, CROWN_TOP);
+  return Math.max(masthead(m, roof, CROWN_TOP + 0.45, out, 0.1, true, NAME, MOTTO), CROWN_TOP);
 }
 
 // Desk rows down the newsroom floor, screens on the wall at its head and the day's front pages pinned along it; above,
@@ -195,7 +156,7 @@ export const MOSSEHAUS: MapLandmark = {
       axis: front?.u ?? [1, 0],
       hall: { width: 3.6, through },
       finish: MOSSEHAUS_FINISH,
-      what: "Mossehaus, Erich Mendelsohn's corner for the Berliner Tageblatt (1923), now the Clank & Slop newsroom",
+      what: "Mossehaus, Erich Mendelsohn's corner for the Berliner Tageblatt (1923)",
       fixtures: mossehausFixtures,
     };
   },

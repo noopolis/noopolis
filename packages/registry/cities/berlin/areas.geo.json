@@ -357,6 +357,18 @@
         "type": "Point",
         "coordinates": [13.39630, 52.50863]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "leipziger-hochhaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Hochhaus Leipziger Straße"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39773, 52.51016]
+      }
     }
   ]
 }
