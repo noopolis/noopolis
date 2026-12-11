@@ -81,6 +81,18 @@ export function* settleBuildings(buildings: readonly MapBuilding[], around: Buil
     const [lower, higher] = other.top < b.top ? [other, b] : [b, other];
     if (!trim(lower, higher) && !trim(higher, lower)) b.hidden = true;
   }
+  if (landmarks) {
+    let visited = 0;
+    for (const building of overlaps.keys()) {
+      if (++visited % PACE === 0) yield;
+      if (!drawnBuilding(building)) continue;
+      for (const neighbour of around(building.box)) {
+        if (!drawnBuilding(neighbour) || sharedGround(building, neighbour) <= SLIVER) continue;
+        const [lower, higher] = building.top < neighbour.top ? [building, neighbour] : [neighbour, building];
+        if (!trim(lower, higher, .6)) trim(higher, lower, .6);
+      }
+    }
+  }
   hideBuriedParts(buildings);
 }
 
@@ -113,7 +125,7 @@ function hideBuriedParts(buildings: readonly MapBuilding[]): void {
 
 // Cuts a building back to the outer side of one of the other's walls, the one that keeps most of it, when that
 // leaves at most a sliver shared and most of the building standing.
-function trim(b: MapBuilding, keep: MapBuilding): boolean {
+function trim(b: MapBuilding, keep: MapBuilding, minimum = KEEP): boolean {
   const wall = keep.rings[0] ?? [];
   let best: { rings: Point2[][]; kept: number } | undefined;
   for (let i = 0; i < wall.length; i++) {
@@ -128,7 +140,7 @@ function trim(b: MapBuilding, keep: MapBuilding): boolean {
     const standing = ringArea(kept[0]!) - kept.slice(1).reduce((sum, ring) => sum + ringArea(ring), 0);
     if (footprintOverlap(kept, keep.rings) <= SLIVER / 2 && standing > (best?.kept ?? 0)) best = { rings: kept, kept: standing };
   }
-  if (!best || best.kept < KEEP * area(b)) return false;
+  if (!best || best.kept < minimum * area(b)) return false;
   const outer = best.rings[0]!;
   let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity, x = 0, z = 0;
   for (const [px, pz] of outer) {
