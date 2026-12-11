@@ -56,6 +56,8 @@ async function zoomToCounter(page: Page, notches: number): Promise<void> {
 
 async function shoot(browser: Browser, origin: string, look: string, out: string, frames: number, every: number): Promise<void> {
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+  page.on("console", (m) => { if (m.type() === "error" || /shader|GL_/i.test(m.text())) console.error(`[${look}] ${m.text().slice(0, 400)}`); });
+  page.on("pageerror", (e) => console.error(`[${look}] ${e.message}`));
   try {
     const scene = registryDocument("society/scene-brewed-awakening") as Society;
     const project: Society = { ...scene, people: scene.people.map((p) => p.id === who ? { ...p, bodyLook: look as BodyLookId } : p),

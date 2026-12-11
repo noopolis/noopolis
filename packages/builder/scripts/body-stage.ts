@@ -1,7 +1,7 @@
 // A small lit stage for one body look, loaded into a page by the dev server (living-bodies-stage.ts): the look's model
 // at a level of detail, bent by its idle signals at a time or by its walk at a phase through the same JavaScript twins
 // the software painter uses (body-idle-pose.ts, body-gait.ts), drawn three-quarter on, one PNG per frame.
-import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, Mesh, MeshLambertMaterial, PerspectiveCamera, Scene,
+import { AmbientLight, BufferAttribute, BufferGeometry, Color, DirectionalLight, DoubleSide, Mesh, MeshLambertMaterial, PerspectiveCamera, Scene,
   SRGBColorSpace, WebGLRenderer } from "three";
 import type { BodyLookId } from "@noopolis/model";
 import { lookModel, type LookModel } from "../src/worlds/shared/three/body-look-models.ts";
@@ -53,7 +53,7 @@ export function renderStage(shot: StageShot): string[] {
   const canvas = document.createElement("canvas"), gl = new WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   gl.setSize(shot.size, shot.size, false);
   gl.setClearColor(0xe9e4da, 1);
-  const scene = new Scene(), material = new MeshLambertMaterial({ vertexColors: true });
+  const scene = new Scene(), material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
   scene.add(new AmbientLight(0xffffff, 1.1));
   const sun = new DirectionalLight(0xfff4e6, 2.2);
   sun.position.set(2, 4, 3);

@@ -136,14 +136,28 @@ function markings(m: MeshSink, p: Pet, cy: number, near: boolean): void {
     shell(m, "x", [[x - .018, cy, 0, w * 1.02, r * 1.02], [x + .018, cy, 0, w * 1.02, r * 1.02]], mark, sides, .8);
 }
 
+// A standing leg from the trunk to the paw: a hind leg's thick thigh, stifle forward and hock back; a foreleg's elbow
+// and wrist nearly straight under the shoulder. Bends are fractions of the leg's height, so short breeds keep them.
+function leg(m: MeshSink, x: number, z: number, top: number, legH: number, legR: number, hind: boolean, sides: number): void {
+  const at = (u: number): number => .045 + (legH - .045) * u;
+  const joints: readonly Section[] = hind
+    ? [[x, top, z, legR * 1.5, legR * 1.2], [x + .03, at(.6), z, legR * 1.05, legR * .95], [x - .035, at(.25), z, legR * .74, legR * .72], [x - .008, .045, z, legR * .72, legR * .7]]
+    : [[x, top, z, legR * 1.25, legR * 1.1], [x - .014, at(.62), z, legR * .92, legR * .88], [x + .004, at(.2), z, legR * .74, legR * .72], [x + .012, .045, z, legR * .74, legR * .72]];
+  const [first, , , last] = joints as [Section, Section, Section, Section];
+  shell(m, "y", [[first[0], first[1], z, first[3] * .7, first[4] * .7], ...joints, [last[0], last[1] - .01, z, last[3] * .7, last[4] * .7]], tinted, sides, .9);
+}
+
 export type PetPose = "standing" | "lying" | "sleeping";
 
 function pet(m: MeshSink, p: Pet, pose: PetPose, near: boolean): void {
   const sides = near ? 10 : 6, { bodyR: r, bodyW: w, headR: hr } = p, rest = pose !== "standing", asleep = pose === "sleeping";
   const legH = rest ? .02 : p.legH, cy = legH + r, legR = Math.max(.03, w * .34);
-  shell(m, "x", (near ? [[-.45, cy + .01, 0, w * .5, r * .5], [-.4, cy, 0, w * .88, r * .9], [-.2, cy - .004, 0, w * .96, r * .96],
-    [.08, cy, 0, w * .96, r * .97], [.3, cy + .015, 0, w, r], [.42, cy + .04, 0, w * .8, r * .82], [.47, cy + .06, 0, w * .45, r * .5]]
-    : [[-.45, cy + .01, 0, w * .55, r * .55], [-.36, cy, 0, w * .92, r * .94], [.3, cy + .015, 0, w, r], [.46, cy + .05, 0, w * .5, r * .55]]) as Section[], tinted, sides, .85);
+  // The trunk: a rounded rump over the haunches, a tucked loin, a deep chest and the shoulders rising into the neck.
+  shell(m, "x", (near ? [[-.47, cy + .02, 0, w * .42, r * .44], [-.42, cy + .01, 0, w * .86, r * .86], [-.3, cy, 0, w * .98, r * .95],
+    [-.12, cy + r * .08, 0, w * .86, r * .8], [.1, cy - r * .02, 0, w * .98, r], [.26, cy - r * .04, 0, w * 1.02, r * 1.06],
+    [.38, cy + .02, 0, w * .9, r * .92], [.46, cy + .06, 0, w * .5, r * .52]]
+    : [[-.45, cy + .01, 0, w * .55, r * .55], [-.36, cy, 0, w * .92, r * .94], [-.1, cy + r * .06, 0, w * .86, r * .82],
+      [.26, cy - r * .03, 0, w, r * 1.04], [.46, cy + .05, 0, w * .5, r * .55]]) as Section[], tinted, sides, .85);
   // Asleep, the chin rests on the forepaws.
   const hx = asleep ? .52 : .55, hy = asleep ? .05 + hr * .94 : cy + r + (rest ? .04 : .09);
   limb(m, [.36, cy + r * .3, 0, w * .72], [hx - hr * .3, hy - hr * .2, 0, hr * .72], tinted, sides);
@@ -153,7 +167,7 @@ function pet(m: MeshSink, p: Pet, pose: PetPose, near: boolean): void {
   const tip = hx + hr * .45 + Math.max(p.snout, .03);
   ball(m, tip, hy - hr * .36, 0, .02, .018, .026, nose, 6);
   for (const side of [-1, 1]) {
-    const ex = hx + hr * .72, ey = hy + hr * .16, ez = side * hr * .44;
+    const ex = hx + hr * .8, ey = hy + hr * .16, ez = side * hr * .44;
     m.box(ex, ey - .012, ez, .014, .026, .026, near ? eyes : pupil);
     if (near) m.box(ex + .006, ey - .01, ez, .006, .022, .008, pupil);
   }
@@ -166,9 +180,8 @@ function pet(m: MeshSink, p: Pet, pose: PetPose, near: boolean): void {
     ball(m, .52, .03, side * w * .5, legR * 1.1, .028, legR, paws, sides);
     ball(m, -.25, .06, side * w * .85, .08, .05, .04, tinted, sides);
   } else for (const x of [-.3, .3]) for (const side of [-1, 1]) {
-    const z = side * w * .6;
-    limb(m, [x, cy - r * .3, z, legR * (x < 0 ? 1.25 : 1.1)], [x + .012, .045, z, legR * .78], tinted, sides, x < 0 ? legR * 1.05 : undefined);
-    ball(m, x + .03, .026, z, legR * 1.15, .026, legR * 1.02, paws, sides);
+    leg(m, x, side * w * .52, cy - r * .3, legH, legR, x < 0, near ? 8 : 5);
+    ball(m, x + .03, .026, side * w * .52, legR * 1.15, .026, legR * 1.02, paws, sides);
   }
   if (p.fluff === "poodle") {
     ball(m, hx - hr * .1, hy + hr * .65, 0, hr * .75, hr * .5, hr * .7, tinted, sides);
