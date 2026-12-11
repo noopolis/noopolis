@@ -8,7 +8,7 @@ import { restingPose } from "./body-rest-acting.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { peopleMotion } from "./people-motion.ts";
+import { crowdStride, peopleMotion } from "./people-motion.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 
@@ -251,4 +251,17 @@ test("the seated hips land on the seat, a sleeper on the pillow and the cook rea
   const work = act({ rest: cook.rest, measures: cook.measures, id: "mara", t: 6, place: { kind: "stove", top: .61, front: .23 } });
   assert.ok(work.solved.at[bone.hand[1]!]![0] > .13);
   assert.ok(work.props.length);
+});
+
+test("the crowd's interpolated stride follows the wrists and ankles to less than a pixel", () => {
+  for (const id of ["walk-29", "walk-2", "walk-186"]) {
+    const person = lookModel("person", id)!, skin = person.near[0]!.skin!, carry = person.carry!;
+    assert.equal(crowdStride(skin, .4, .4, carry), undefined);
+    for (const t of cycle) {
+      const step = Math.sin(t + .098), passing = Math.cos(t + .098);
+      const full = peopleMotion(skin, step, passing, [], carry), small = crowdStride(skin, step, passing, carry)!;
+      for (const b of [...bone.hand, ...bone.foot, bone.head, bone.prop])
+        assert.ok(gap(joint(skin, full, b), joint(skin, small, b)) * 64 < 1, id + " joint " + b);
+    }
+  }
 });

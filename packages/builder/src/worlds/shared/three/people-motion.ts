@@ -64,3 +64,27 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
   }
   return skinMatrices(rest, solved);
 }
+
+// A small walker's face is a few pixels high. Share one sampled stride per build and grip instead of
+// solving four two-bone chains per person per frame. Interpolate the matrices to keep the feet moving
+// continuously. Stops, partial strides, gestures and foreground poses keep the full solve.
+const steps = 32, cycle = 2 * Math.PI;
+const walks = new WeakMap<MeshSkin, Map<number, Float32Array[]>>();
+
+export function crowdStride(skin: MeshSkin, step: number, passing: number, carry: Carry): Float32Array | undefined {
+  if (Math.abs(step * step + passing * passing - 1) > .0001) return undefined;
+  const grip = (carry.left ? 1 : 0) + (carry.shoulder ? 2 : 0) + (carry.tray ? 4 : 0) + (carry.cane ? 8 : 0) + (carry.umbrella ? 16 : 0);
+  let grips = walks.get(skin);
+  if (!grips) walks.set(skin, grips = new Map());
+  let samples = grips.get(grip);
+  if (!samples) grips.set(grip, samples = []);
+  const phase = (1 + Math.atan2(step, passing) / cycle) * steps, low = Math.floor(phase), weight = phase - low;
+  const sample = (i: number): Float32Array => {
+    const angle = i * cycle / steps;
+    return samples[i] ??= peopleMotion(skin, Math.sin(angle), Math.cos(angle), [], carry);
+  };
+  const a = sample(low % steps), b = sample((low + 1) % steps);
+  const out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[i]! + weight * (b[i]! - a[i]!);
+  return out;
+}

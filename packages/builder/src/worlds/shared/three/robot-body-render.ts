@@ -8,7 +8,7 @@ import type { CityMesh } from "./city-mesh.ts";
 import type { Point, SceneCamera } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 import { rollingParts } from "./traffic-rig.ts";
-import { peopleMotion } from "./people-motion.ts";
+import { crowdStride, peopleMotion } from "./people-motion.ts";
 import { appendPassengers, cabinDetailHeight } from "./cabin-riders.ts";
 
 export type { BodyCanopy, BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
@@ -68,7 +68,10 @@ const detailHeight = 24;
 // A real eye down a long street sees hundreds of people a few pixels tall, each its own model and so its own draw: under
 // `standInHeight` they share one stand-in body of their look in their own colours, drawn together.
 const standInHeight = 16;
-export const closeHeight = 64, closeBodies = 24;
+const closeHeight = 64, closeBodies = 24;
+// A person's head at 64 px is only seven pixels tall. Reserve sculpted lids, flyaways and fingers
+// for the foreground. The selected person and speakers keep their expressions at conversation distance.
+export const portraitHeight = 144, portraitLimit = 6;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
 
@@ -163,10 +166,14 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
     const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
-    const signals = live && !resting ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
     const skin = meshes[0]?.skin;
-    const pose = resting?.pose ?? (skin?.weights && skin.rest.kind === "standing" && look.carry
-      ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], look.carry, live && acting.talking(id), idleAt, speech?.gesture) : undefined);
+    const carry = !resting && skin?.weights && skin.rest.kind === "standing" ? look.carry : undefined;
+    const talking = live && !!carry && acting.talking(id);
+    const stride = carry && skin && !idle && !talking && !face && candidate.pixels < closeHeight
+      ? crowdStride(skin, step, body.passing ?? 0, carry) : undefined;
+    const signals = live && !resting && !stride ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
+    const pose = resting?.pose ?? stride ?? (skin && carry
+      ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], carry, talking, idleAt, speech?.gesture) : undefined);
     if (pose && speech && face && skin?.weights) {
       const jaw = bone.jaw * 12;
       for (let row = jaw; row < jaw + 12; row += 4)
@@ -184,11 +191,20 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 
-// The bodies large enough on screen to draw their closest model, the largest first, at most `closeBodies`.
-function closest<K>(candidates: readonly Candidate<K>[]): Set<Candidate<K>> {
-  const large = candidates.filter((candidate) => candidate.pixels >= closeHeight);
-  if (large.length > closeBodies) large.sort(priority).length = closeBodies;
-  return new Set(large);
+function closest<K>(candidates: readonly Candidate<K>[], speech: FrameActing["speech"]): Set<Candidate<K>> {
+  const close = new Set<Candidate<K>>(), portraits: Candidate<K>[] = [], other: Candidate<K>[] = [];
+  for (const candidate of candidates) {
+    if (candidate.pixels < closeHeight) continue;
+    if (candidate.body.look?.look !== "person") other.push(candidate);
+    else if (candidate.selected || speech?.has(candidate.id)) close.add(candidate);
+    else if (candidate.pixels >= portraitHeight) portraits.push(candidate);
+  }
+  if (portraits.length > portraitLimit) portraits.sort(priority).length = portraitLimit;
+  for (const candidate of portraits) close.add(candidate);
+  const remaining = Math.max(0, closeBodies - close.size);
+  if (other.length > remaining) other.sort(priority).length = remaining;
+  for (const candidate of other) close.add(candidate);
+  return close;
 }
 
 // Choose across moving agents and all visible floor sections before asking for any body geometry.
@@ -245,15 +261,16 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.sort(priority);
     candidates.length = limit;
   }
-  const close = closest(candidates), face = faceOf(motion);
   const speech: FrameActing["speech"] = motion && typeof motion === "object" && "speech" in motion && motion.speech instanceof Map
     ? motion.speech : undefined;
+  const close = closest(candidates, speech), face = faceOf(motion);
+  const sofas = candidates.filter(c => c.body.rest?.kind === "sofa");
   const acting: FrameActing = { speech, talking: (id) => speech ? speech.has(id) : face?.(id) === "talking",
-    mates: matesOf(candidates.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
+    mates: matesOf(sofas.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
+  const tick = motionTick(motion), idleAt = idleTime(motion, tick);
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
-    const tick = motionTick(motion);
-    const parts = bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn),
+    const parts = bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn),
       close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined, acting);
     idleVisible ||= candidate.idle;
     if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
