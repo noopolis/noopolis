@@ -43,3 +43,16 @@ test("a missing line, a broken track and duplicate stops leave the other service
     reader.mockRestore();
   }
 });
+
+test("a missing Berlin transit map leaves the session without city lines", () => {
+  const reader = vi.spyOn(transitData, "cityTransit").mockReturnValue(undefined);
+  try {
+    const world: Parameters<typeof installCityTransitLines>[1] = {};
+    const session: Parameters<typeof installCityTransitLines>[2] = {};
+    expect(installCityTransitLines(berlinSociety(), world, session, 1, 1)).toBe(false);
+    expect(world.services).toBeUndefined();
+    expect(session.warnings).toEqual(["Some transit lines are unavailable for this run."]);
+  } finally {
+    reader.mockRestore();
+  }
+});

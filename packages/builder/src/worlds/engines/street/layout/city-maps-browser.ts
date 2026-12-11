@@ -110,7 +110,7 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
       return Promise.all([
         fetchJson<CityMapFile>(urls.map),
         fetchJson<SettledMap>(urls.settled),
-        urls.transit ? fetchJson<CityTransitFile>(urls.transit) : Promise.resolve(undefined),
+        urls.transit ? fetchJson<CityTransitFile>(urls.transit).catch(() => undefined) : Promise.resolve(undefined),
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
       ]).then(
         ([map, settled, transit, traffic]) => {

@@ -58,7 +58,9 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   const city = cityOfProject(project);
   if (!city) return undefined;
   const baked = cityTransit(city.id);
-  if (!baked) return undefined;
+  if (!baked) return city.definition.transport.lines?.length
+    ? { cityId: city.id, lines: [], hubs: [], skippedLines: true }
+    : undefined;
   const cropKey = mapAreaCropKey(project.mapArea);
   const cacheKey = city.id + ":" + cropKey + ":" + JSON.stringify(declared);
   const cached = resolvedCache.get(project);
