@@ -52,18 +52,16 @@ export interface WalkerLod {
   readonly robotAlpha: number;
 }
 
-/** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height. */
-export function walkerLod(robotPixels: number, crowd = false): WalkerLod {
+/** Crossfade opacities between a far screen-space dot and a 3D robot for a given robot CSS height, written into `out`
+ * when given (a crowd asks this for every walker each frame). */
+export function walkerLod(robotPixels: number, crowd = false, out?: { dotAlpha: number; robotAlpha: number }): WalkerLod {
   const far = crowd ? CROWD_FAR_FULL_PX : WALKER_FAR_FULL_PX;
   const near = crowd ? CROWD_NEAR_FULL_PX : WALKER_NEAR_FULL_PX;
-  if (!Number.isFinite(robotPixels) || robotPixels <= far) {
-    return { dotAlpha: 1, robotAlpha: 0 };
-  }
-  if (robotPixels >= near) {
-    return { dotAlpha: 0, robotAlpha: 1 };
-  }
-  const t = smooth(far, near, robotPixels);
-  return { dotAlpha: 1 - t, robotAlpha: t };
+  const t = !Number.isFinite(robotPixels) || robotPixels <= far ? 0 : robotPixels >= near ? 1 : smooth(far, near, robotPixels);
+  if (!out) return { dotAlpha: 1 - t, robotAlpha: t };
+  out.dotAlpha = 1 - t;
+  out.robotAlpha = t;
+  return out;
 }
 
 export function normalizeGroupColor(color: string | undefined): GroupColorKey {

@@ -1,27 +1,30 @@
 // Where a view meets a map's tiles (map-tiles.ts): how near a tile's box comes to a perspective eye, if it is in view
 // at all, and the ground a view can see between two heights, so a map of tens of thousands of tiles tests only those
 // under the camera. No DOM and no three.js.
-import { dot, type AxisView } from "../layout/index.ts";
+import type { AxisView } from "../layout/index.ts";
 
 /** A tile's ground box: left, right, near and far. */
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 
-/** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view. */
+/** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view.
+ * Plain numbers throughout: every tile in reach is asked each frame. */
 export function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {
   const { eye, focal, near, far } = view.perspective!;
   const { right, down, front } = view;
   const rx = view.w / (2 * focal), ry = view.h / (2 * focal);
-  const outside = [true, true, true, true, true, true];
-  let nearest = Infinity;
-  for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
-    const point = [x - (eye[0] ?? 0), y - (eye[1] ?? 0), z - (eye[2] ?? 0)];
-    const depth = -dot(point, front), px = dot(point, right), py = dot(point, down);
+  const ex = eye[0] ?? 0, ey = eye[1] ?? 0, ez = eye[2] ?? 0;
+  const fx = front[0] ?? 0, fy = front[1] ?? 0, fz = front[2] ?? 0, rgx = right[0] ?? 0, rgy = right[1] ?? 0, rgz = right[2] ?? 0;
+  const dx = down[0] ?? 0, dy = down[1] ?? 0, dz = down[2] ?? 0;
+  // A bit per plane stays set while every corner so far lies beyond it: near, far, left, right, top, bottom.
+  let outside = 63, nearest = Infinity;
+  for (let corner = 0; corner < 8; corner++) {
+    const x = (corner & 1 ? box[1] : box[0]) - ex, z = (corner & 2 ? box[3] : box[2]) - ez, y = (corner & 4 ? ceiling : floor) - ey;
+    const depth = -(x * fx + y * fy + z * fz), px = x * rgx + y * rgy + z * rgz, py = x * dx + y * dy + z * dz;
     nearest = Math.min(nearest, Math.max(near, depth));
-    outside[0] &&= depth < near; outside[1] &&= depth > far;
-    outside[2] &&= px < -rx * depth; outside[3] &&= px > rx * depth;
-    outside[4] &&= py < -ry * depth; outside[5] &&= py > ry * depth;
+    outside &= (depth < near ? 1 : 0) | (depth > far ? 2 : 0) | (px < -rx * depth ? 4 : 0) | (px > rx * depth ? 8 : 0)
+      | (py < -ry * depth ? 16 : 0) | (py > ry * depth ? 32 : 0);
   }
-  return outside.some(Boolean) ? undefined : nearest;
+  return outside ? undefined : nearest;
 }
 
 /** The canvas pixels per unit a real eye's view has at a distance: what a level's zoom range is measured in there. */

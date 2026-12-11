@@ -4,7 +4,7 @@
 import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, materialRgb, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
@@ -51,11 +51,16 @@ export interface StreetWalkers {
 
 const MAX_CROWD_DRAW = 20_000;
 // The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
-const enamels = new Map<string, [number, number, number]>();
+// Remembered by walker id too, since the crowd asks again for every walker each frame.
+const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
 const enamelOf = (id: string): readonly [number, number, number] => {
+  let rgb = enamelById.get(id);
+  if (rgb) return rgb;
   const hex = robotEnamel(robotHardware(id));
-  let rgb = enamels.get(hex);
-  if (!rgb) enamels.set(hex, rgb = materialRgb(hex));
+  let paint = enamels.get(hex);
+  if (!paint) enamels.set(hex, paint = materialRgb(hex));
+  if (enamelById.size > 60_000) enamelById.clear();
+  enamelById.set(id, rgb = paint);
   return rgb;
 };
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
@@ -210,18 +215,20 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const [rx, ry, rz] = camera.right, [dx, dy, dz] = camera.down;
       const { ox, oy, scale: pixelsPerUnit, w, h } = camera;
 
+      // Scratch for each walker's screen point and detail, which thousands of walkers a frame would otherwise allocate.
+      const eyeView = eye && { ...camera, perspective: eye }, screen = { x: 0, y: 0, depth: 0 }, lod = { dotAlpha: 0, robotAlpha: 0 };
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string): void => {
         const x = at[0]!, y = at[1]!, z = at[2]!;
-        const perspective = camera.perspective && camera.project([x, y, z]);
-        const screenX = perspective?.x ?? ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
+        const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
+        const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
         if (screenX < -margin || screenX > w + margin) return;
-        const screenY = perspective?.y ?? oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
+        const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
         if (screenY < -margin || screenY > h + margin) return;
         drawnWalkers++;
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
-        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named) : named ? namedLod : crowdLod;
+        const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
