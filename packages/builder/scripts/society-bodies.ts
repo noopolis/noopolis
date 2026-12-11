@@ -41,6 +41,8 @@ export interface AgentMindSpec {
   story?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
   brief?: string;
+  /** Where it works and what is done there, then its goal and instructions: what room talk and councils keep to. */
+  duties?: string;
   /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
   soul?: string;
   /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */
@@ -79,8 +81,8 @@ export const hash = (text: string): number => {
 };
 
 /** A place's name; a room of a place ("cafe/common") goes by the place's, and one the run does not list by none. */
-export const placeName = (view: WorldView, id: string | undefined): string => knownPlace(view, id) ?? "somewhere";
-const knownPlace = (view: WorldView, id: string | undefined): string | undefined =>
+export const placeName = (view: Pick<WorldView, "places">, id: string | undefined): string => knownPlace(view, id) ?? "somewhere";
+const knownPlace = (view: Pick<WorldView, "places">, id: string | undefined): string | undefined =>
   view.places.find((place) => place.id === id || place.id === id?.split("/")[0])?.name;
 
 const pick = (view: WorldView, kind: PlaceKind, key: string): MindPlace | undefined => {
@@ -166,6 +168,7 @@ export const voiceRule = (spec: Pick<AgentMindSpec, "soul">, lead = "Speak in yo
 /** An LLM body's system prompt: who it is, what its profile asks of it, how it acts and how it speaks. */
 export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul">, contacts: string): string =>
   "You are " + spec.name + (spec.role ? ", " + spec.role : "") + ", living in a city." + (spec.brief ? " " + spec.brief : "")
+  + " Your job, your duties and your schedule come first: what you do and say should move them on."
   + " Each wake tells you where you are: the rules, the people, the things, what you hold, what you reach and what is new."
   + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
   + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."

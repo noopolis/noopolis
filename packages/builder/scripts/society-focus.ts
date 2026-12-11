@@ -1,0 +1,38 @@
+// What a person is busy with, for every line a model says for them: where their day has them now and next, and what
+// the place in front of them shows (its rules, its signs and what it offers). Left with only a name and a room, a small
+// model drifts into free association; with the job, the moment and the room it talks about the work at hand.
+import { clockTime } from "@noopolis/model";
+import { placeName, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
+import type { WorldPlace } from "./society-world.ts";
+
+/** The rule that keeps talk on the matter at hand: work, role and the moment first, a little small talk allowed. */
+export const FOCUS = "Talk like people in the middle of their day: mostly about what you are doing here and now: your job and duties if you work"
+  + " here, else what brought you here, and your schedule. A little small talk now and then is fine. Keep to real, concrete things: no daydreams,"
+  + " fantasies, made-up wonders or poetry.";
+
+/** A place on a schedule by name; an organization's shared room ("org/common") is its common room. */
+const stop = (view: Pick<WorldView, "places">, id: string): string => placeName(view, id) + (id.endsWith("/common") ? " common room" : "");
+
+/** Where the person's planned day has them now and where it takes them next, or nothing without a planned day. */
+export function nowDoing(spec: Pick<AgentMindSpec, "day">, view: Pick<WorldView, "minute" | "places">): string {
+  const day = [...spec.day ?? []].sort((a, b) => a.at - b.at);
+  if (!day.length) return "";
+  const current = day.filter((leg) => leg.at <= view.minute).at(-1), next = day.find((leg) => leg.at > view.minute);
+  return [
+    current ? "Your schedule has you at " + stop(view, current.to) + " since " + clockTime(current.at) + "."
+      : "Your planned day has not started yet.",
+    next ? "Next on your schedule, at " + clockTime(next.at) + ": " + stop(view, next.to) + "." : "",
+  ].filter(Boolean).join(" ");
+}
+
+/** What the agent's place shows it: the house rules, the signs it can read and what its things offer. */
+export function placeScene(place: WorldPlace | undefined, at: { outside?: boolean | undefined; spot?: string | undefined }): string {
+  if (!place) return "";
+  const signs = place.setup.signs.filter((sign) => !at.outside && (sign.big || !sign.at || sign.at === at.spot)).map((sign) => sign.text);
+  const offers = place.setup.things.map((thing) => thing.label + " (" + thing.actions.map((action) => action.name).join(", ") + ")").filter((text) => !text.endsWith("()"));
+  return [
+    place.setup.rules.trim() && "House rules: " + place.setup.rules.trim(),
+    signs.length && "You can see: " + signs.join(" "),
+    offers.length && "Here: " + offers.join("; ") + ".",
+  ].filter(Boolean).join(" ");
+}

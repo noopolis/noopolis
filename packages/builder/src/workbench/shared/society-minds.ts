@@ -279,9 +279,18 @@ export function agentModels(project: Society): { models: Record<string, RunModel
 function dayBrief(project: Society, person: Person, day: readonly Trip[]): string {
   const home = livesAt(project, person), work = worksAt(project, person);
   if (!home) return "";
-  const name = (id: string): string => project.teams.find((team) => team.id === id)?.name ?? id;
+  // A room ("org/common") goes by its place's name.
+  const name = (id: string): string => project.teams.find((team) => team.id === id || team.id === id.split("/")[0])?.name ?? id;
   const legs = day.map((trip) => trip.departure + " to " + name(trip.to)).join(", ");
   return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + "." : "");
+}
+
+/** Where an agent works, the organization that place belongs to and what both do, in plain words. */
+function workBrief(project: Society, person: Person): string {
+  const work = worksAt(project, person);
+  if (!work) return "";
+  const parent = project.teams.find((team) => team.id === work.parentId && team.groupType !== "Circle");
+  return "You work at " + work.name + (parent ? ", part of " + parent.name + ". " + parent.description : ".") + " " + work.description;
 }
 
 /** A household's meals in plain words for an LLM body's brief. */
@@ -316,6 +325,7 @@ export function profileRunAgents(project: Society) {
     return {
       id: person.id, name: person.name, role: jobOf(project, person),
       brief: [person.goal, person.instructions, dayBrief(project, person, trips), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
+      duties: [workBrief(project, person), person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
       home, ...(day.length && { day }), ...(table.length && { meals: table }),
       ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),

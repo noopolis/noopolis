@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { emptySociety, jungianParts, setAgentMind, setInnerParts, type Person, type Society } from "@noopolis/model";
 import type { ProvidersState } from "./model-providers.ts";
-import { isTiny, modelWeights, preferChatModel, talkOn, tinyTalk } from "./talk-models.ts";
+import { isTiny, modelWeights, preferChatModel, quietTalkers, talkOn, tinyTalk } from "./talk-models.ts";
 
 const person = (id: string): Person => ({ id, name: id, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [] });
 /** Mara and Julián with inner minds, a narrator voice, and someone on rules who never talks. */
@@ -44,4 +44,9 @@ test("a pick moves everyone off the tiny model: the inner minds' model and the f
   assert.deepEqual(next.providers.map((p) => p.id), ["ollama", "transformers-js"]);
   assert.equal(s.people[0]?.mind?.model, ref);
   assert.equal(tinyTalk(s, next), null);
+});
+
+test("names the people who stay quiet for want of a chat model, and nobody once one is set up", () => {
+  assert.deepEqual(quietTalkers(couple(), { memorySearch: "", providers: [] }).map((p) => p.id), ["Mara", "Julián", "Nico"]);
+  assert.deepEqual(quietTalkers(couple(), { memorySearch: "", providers: [ollama] }), []);
 });

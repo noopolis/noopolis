@@ -38,6 +38,11 @@
         }
       },
       "people": {
+        "crema-12": {
+          "mind": {
+            "voice": true
+          }
+        },
         "max-blackwood": {
           "teamIds": [
             "home-blackwood",
@@ -63,7 +68,10 @@
               "minutes": 10,
               "channels": []
             }
-          ]
+          ],
+          "mind": {
+            "voice": true
+          }
         },
         "dev-hayes": {
           "teamIds": [
@@ -89,7 +97,10 @@
               "minutes": 4,
               "channels": []
             }
-          ]
+          ],
+          "mind": {
+            "voice": true
+          }
         },
         "gus-ledger": {
           "teamIds": [
@@ -115,7 +126,10 @@
               "minutes": 6,
               "channels": []
             }
-          ]
+          ],
+          "mind": {
+            "voice": true
+          }
         }
       }
     }

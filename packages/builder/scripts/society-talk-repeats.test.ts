@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asksOnly, avoidRule, notAReply, opening, talkedAbout, type PlaceLine } from "./society-talk-repeats.ts";
+import { asksOnly, avoidRule, vocabulary, notAReply, opening, talkedAbout, type PlaceLine } from "./society-talk-repeats.ts";
 
 const mara = (text: string): PlaceLine => ({ who: "mara", text });
 const julian = (text: string): PlaceLine => ({ who: "julian", text });
@@ -29,6 +29,14 @@ describe("what is no reply", () => {
       .map((text, index) => (index % 2 ? julian(text) : mara(text)));
     expect(notAReply("Where exactly is that receipt for the rent now?", "julian", today)).toBe("it goes over receipt and rent again");
     expect(notAReply("Lunch at one, I will make milanesas.", "julian", today)).toBe("");
+  });
+
+  it("never counts a place's own work words as old ground: a café comes back to its menu all day", () => {
+    const today = ["Flat white for Gus.", "Is the flat white ready?", "Flat white needs olive oil.", "Olive oil is out, flat white waits.", "Make the flat white now."]
+      .map((text, index) => (index % 2 ? julian(text) : mara(text)));
+    expect(notAReply("Gus paid cash for his flat white at the counter, finally.", "julian", today)).toBe("it goes over flat and white again");
+    const menu = vocabulary("Here: counter (buy espresso, buy olive-oil flat white v7).");
+    expect(notAReply("Gus paid cash for his flat white at the counter, finally.", "julian", today, menu)).toBe("");
   });
 
   it("counts short words that carry the talk, such as the app and the time it shows", () => {

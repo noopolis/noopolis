@@ -5,8 +5,8 @@
 import * as React from "react";
 import { orgChat, type ChatMessage, type ChatRoomKind, type OrgChatRoom, type Society, type Team } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
-import { Empty, Icon, PanelBody, Segmented } from "@noopolis/ui/react";
-import { Avatar, chatMessages, onChat, onReplayTick, replayTick, TALK_SHOWS, useTalkShows } from "../shared/index.ts";
+import { Action, Empty, Icon, PanelBody, Segmented } from "@noopolis/ui/react";
+import { Avatar, chatMessages, onChat, onReplayTick, quietTalkers, replayTick, TALK_SHOWS, useConfiguredModels, useTalkShows } from "../shared/index.ts";
 
 const EVERYTHING = "";
 // The newest messages a room shows; older ones stay in the run's record.
@@ -50,6 +50,19 @@ function Message({ society, message, room }: { society: Society; message: ChatMe
         <p>{message.text}</p>
       </div>
     </li>
+  );
+}
+
+/** Said plainly when people here have a voice but no chat model is set up, so nobody talks, with the way to set one up. */
+function NoModel({ society }: { society: Society }): React.JSX.Element | null {
+  useConfiguredModels();
+  const quiet = quietTalkers(society);
+  if (!quiet.length) return null;
+  return (
+    <div className="org-chat-no-model" role="status" data-chat-no-model={quiet.length}>
+      <p><Icon name="alert" /><span>No chat model is set up, so {quiet.length === 1 ? quiet[0]?.name + " stays" : "the " + quiet.length + " people with a voice stay"} quiet.</span></p>
+      <Action action="app-settings" id="providers" label="Set up a model" className="button ink" />
+    </div>
   );
 }
 
@@ -101,6 +114,7 @@ export function OrgChat({ society, team }: { society: Society; team: Team }): Re
         <span className="t-caption">Show talk in</span>
         <Segmented label="Show talk in" value={shows} options={TALK_SHOWS.map(({ value, label }) => ({ id: value, label }))} onChange={setShows} />
       </div>
+      <NoModel society={society} />
       <RoomList rooms={rooms} total={messages.length} chosen={room ? room.id : EVERYTHING} choose={setChosen} />
       {past && <p className="org-chat-note" role="status">Showing messages up to the moment the timeline shows.</p>}
     </div>
