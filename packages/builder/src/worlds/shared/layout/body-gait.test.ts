@@ -45,7 +45,9 @@ test("a trot swings diagonal legs together and a tail wags", () => {
 test("a person swings only the arms past its shoulder line and never the head", () => {
   const person = [gaitKinds.person, .3] as const;
   assert.notDeepEqual(gaitPoint([0, .6, .31], 1, person), [0, .6, .31]);
-  assert.equal(gaitPoint([0, .6, .2], 1, person)[0], 0);
+  // The torso does not swing; it only turns a little against the hips, keeping its shape.
+  const chest = gaitPoint([0, .6, .2], 1, person);
+  assert.ok(Math.abs(chest[0]!) < .012 && Math.abs(Math.hypot(chest[0]!, chest[2]!) - .2) < 1e-9, `the chest turns, never swings: ${chest}`);
   assert.equal(gaitPoint([.05, .95, .3], 1, person)[0], .05);
   assert.ok(gaitPoint([0, .1, .1], 1, person)[0]! * gaitPoint([0, .1, -.1], 1, person)[0]! < 0);
 });

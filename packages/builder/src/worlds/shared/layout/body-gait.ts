@@ -52,9 +52,12 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
   if (kind === 9) return baristaPoint(point, s, tune);
   if (kind === 8) {
     const arm = Math.abs(z) >= tune ? 1 : 0, legs = clamp((.44 - y) / .36) * (1 - arm), arms = arm * clamp((.8 - y) / .36);
-    const swing = legs * Math.sign(z) * s;
-    return [x + walkLegSwing * swing - .19 * arms * Math.sign(z) * s,
-      y + walkFootLift * Math.max(0, swing) + clamp((y - .32) / .14) * walkStepBob * Math.abs(s), z];
+    const swing = legs * Math.sign(z) * s, shin = Math.max(0, Math.sign(z) * s) * (1 - arm) * clamp((.25 - y) / .17);
+    // The leg ahead bends at the knee, its foot trailing; the shoulders turn against the hips, the head stays ahead.
+    x += walkLegSwing * swing - .19 * arms * Math.sign(z) * s - .06 * shin;
+    y += walkFootLift * Math.max(0, swing) + clamp((y - .32) / .14) * walkStepBob * Math.abs(s) + .03 * shin;
+    const twist = .09 * s * clamp((y - .5) / .25) * (1 - clamp((y - .82) / .06)), c = Math.cos(twist), n = Math.sin(twist);
+    return [x * c - z * n, y, x * n + z * c];
   }
   if (kind === 1) {
     const arm = Math.abs(z) >= .15 && y >= .4 ? 1 : 0;
@@ -67,8 +70,11 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
   }
   if (kind === 2) {
     const legs = clamp((.3 - y) / .24), pair = Math.sign(z) * (x >= 0 ? 1 : -1), swing = legs * pair * s;
-    const body = clamp((y - .26) / .1), tail = body * clamp((-x - .42) / .2);
-    return [x + .16 * swing, y + .05 * Math.max(0, swing) + .025 * body * Math.abs(s), z + tune * .16 * tail * s];
+    // The paw ahead folds up under the leg; the back rocks over the stride and the head nods at each footfall.
+    const body = clamp((y - .26) / .1), tail = body * clamp((-x - .42) / .2), head = body * clamp((x - .36) / .1);
+    const fold = Math.max(0, swing) * clamp((.12 - y) / .08);
+    return [x + .16 * swing - .04 * fold, y + .05 * Math.max(0, swing) + .025 * fold + body * (.025 * Math.abs(s) + .04 * x * s) - .02 * head * Math.abs(s),
+      z + tune * .16 * tail * s];
   }
   if (kind === 3) {
     const rotor = y >= .95 ? 1 : 0;
@@ -110,10 +116,12 @@ vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
   if(k>7.5){
     float arm=step(tune,abs(p.z));
     float legs=gaitClamp((.44-p.y)/.36)*(1.-arm), arms=arm*gaitClamp((.8-p.y)/.36), swing=legs*sign(p.z)*s;
+    float shin=max(0.,sign(p.z)*s)*(1.-arm)*gaitClamp((.25-p.y)/.17);
     float y=p.y;
-    p.x+=${walkLegSwing}*swing-.19*arms*sign(p.z)*s;
-    p.y+=${walkFootLift}*max(0.,swing)+gaitClamp((y-.32)/.14)*${walkStepBob}*abs(s);
-    return p;
+    p.x+=${walkLegSwing}*swing-.19*arms*sign(p.z)*s-.06*shin;
+    p.y+=${walkFootLift}*max(0.,swing)+gaitClamp((y-.32)/.14)*${walkStepBob}*abs(s)+.03*shin;
+    float twist=.09*s*gaitClamp((p.y-.5)/.25)*(1.-gaitClamp((p.y-.82)/.06)), c=cos(twist), n=sin(twist);
+    return vec3(p.x*c-p.z*n, p.y, p.x*n+p.z*c);
   }
   if(k<1.5){
     float arm=step(.15,abs(p.z))*step(.4,p.y);
@@ -127,8 +135,9 @@ vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
   }
   if(k<2.5){
     float legs=gaitClamp((.3-p.y)/.24), swing=legs*sign(p.z)*(p.x>=0.?1.:-1.)*s;
-    float body=gaitClamp((p.y-.26)/.1), tail=body*gaitClamp((-p.x-.42)/.2);
-    return vec3(p.x+.16*swing, p.y+.05*max(0.,swing)+.025*body*abs(s), p.z+tune*.16*tail*s);
+    float body=gaitClamp((p.y-.26)/.1), tail=body*gaitClamp((-p.x-.42)/.2), head=body*gaitClamp((p.x-.36)/.1);
+    float fold=max(0.,swing)*gaitClamp((.12-p.y)/.08);
+    return vec3(p.x+.16*swing-.04*fold, p.y+.05*max(0.,swing)+.025*fold+body*(.025*abs(s)+.04*p.x*s)-.02*head*abs(s), p.z+tune*.16*tail*s);
   }
   if(k<3.5){
     float rotor=step(.95,p.y);
