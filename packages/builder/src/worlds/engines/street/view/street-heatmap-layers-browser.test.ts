@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
+import { populations } from "../../../contract/index.ts";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
 import { painted } from "../../../../../scripts/time-driver.ts";
@@ -52,7 +53,11 @@ test("amsterdam: Transit and Activity heatmaps toggle on/off, paint pixels, and 
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
 
   const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
-  await pane.waitFor({ timeout: 60_000 });
+  // The opening preview can finish its entire jump between paints. Exercise the full city and its progress frames.
+  const population = projectPopulation(project, populations.preset);
+  assert.ok(population);
+  const total = resolvePopulationGroups(population).reduce((sum, group) => sum + group.count, 0);
+  await pane.and(page.locator(`[data-crowd-total="${total}"]`)).waitFor({ timeout: 90_000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 60_000 });
   await painted(page);
 
