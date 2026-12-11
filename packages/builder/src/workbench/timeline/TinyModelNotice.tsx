@@ -14,6 +14,7 @@ export function TinyModelNotice({ project }: { project: Society }): React.JSX.El
   const done = (): void => { answered.add(project.id); setShown((n) => n + 1); };
   const talk = answered.has(project.id) ? null : tinyTalk(project);
   if (!talk) return null;
+  const tiny = talk.tiny.split("/").pop() ?? talk.tiny;
   const names = talk.people.slice(0, 2).map((person) => person.name).join(" and ") + (talk.people.length > 2 ? " and " + (talk.people.length - 2) + " more" : "");
   const pick = (ref: string): void => {
     saveProviders(preferChatModel(readProviders(), ref));
@@ -23,7 +24,7 @@ export function TinyModelNotice({ project }: { project: Society }): React.JSX.El
   const endpoint = talk.bigger.some((model) => model.provider.type === "endpoint");
   return (
     <div className="live-model-notice" role="status" data-tiny-model={talk.tiny}>
-      <p><Icon name="alert" /><span><b>{names + (talk.people.length === 1 ? " talks" : " talk")} on {talk.tiny}, a tiny model.</b> Its lines often make no sense. Pick a bigger model?</span></p>
+      <p><Icon name="alert" /><span><b>{names + (talk.people.length === 1 ? " talks" : " talk")} on {tiny}, a tiny model.</b> Its lines often make no sense. Pick a bigger model?</span></p>
       <div className="live-model-actions">
         {talk.bigger.slice(0, 3).map((model) => (
           <button key={model.ref} type="button" className="button ink" data-tiny-pick={model.ref} onClick={() => pick(model.ref)}>{"Use " + model.label}</button>
