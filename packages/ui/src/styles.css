@@ -18,6 +18,7 @@
 @import "./forms/InlineText/InlineText.css";
 @import "./forms/AddRow/AddRow.css";
 @import "./forms/ChoiceTiles/ChoiceTiles.css";
+@import "./forms/NumberInput/NumberInput.css";
 @import "./primitives/LinkButton/LinkButton.css";
 @import "./layout/Panel/PanelTabs.css";
 @import "./layout/RailTabs/RailTabs.css";

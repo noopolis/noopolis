@@ -1,0 +1,24 @@
+/* A number field with a minus and a plus: one control box, the field borderless inside it. */
+.ds-number {
+  display: inline-flex; align-items: stretch; min-width: 0; width: 100%; min-height: var(--control-md);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-sm); background: var(--surface-base);
+  transition: border-color .12s, background-color .12s;
+}
+.ds-number:hover { border-color: var(--line-control); }
+.ds-number:focus-within { border-color: var(--accent-line); background: var(--surface-raised); }
+.ds-number.ds-number > input[type="number"] {
+  flex: 1 1 auto; min-width: 0; width: 100%; min-height: 0; padding: 0 var(--space-1); border: 0; border-radius: 0;
+  background: transparent; color: var(--text-strong); text-align: center; font-variant-numeric: tabular-nums;
+}
+.ds-number.ds-number > input[type="number"]:focus-visible { outline: none; border: 0; background: transparent; }
+.ds-number > button {
+  display: grid; flex: none; place-items: center; width: var(--control-md); padding: 0; border: 0; background: transparent;
+  color: var(--text-muted); cursor: pointer;
+}
+.ds-number > button:hover:not(:disabled) { color: var(--text-strong); background: var(--surface-hover); }
+.ds-number > button:nth-child(2) { order: -1; border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
+.ds-number > button:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
+.ds-number > button:disabled { opacity: .4; cursor: default; }
+.ds-number .icon { width: 14px; height: 14px; }
+.ds-number[data-disabled] { opacity: .6; }
+.ds-number:has(> input:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: 1px; }

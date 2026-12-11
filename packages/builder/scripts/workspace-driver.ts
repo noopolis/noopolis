@@ -16,6 +16,9 @@ export async function openWithWorkspace(page: Page, url: string, workspace: Work
   finally { await seed.dispose(); }
 }
 
+/** Settings > General with technical details on: tick fields, engine and file names, export runtimes. */
+export const technicalDetails: Record<string, string> = { "noopolis.preferences.v1": JSON.stringify({ showTechnical: true }) };
+
 /** Settings > Providers as the mind tests use it: the scripted test model, and a hosted key that must never leak. */
 export const testProviders = (key = ""): Record<string, string> => ({
   "noopolis-providers": JSON.stringify({

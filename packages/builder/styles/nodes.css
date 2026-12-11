@@ -96,7 +96,8 @@
 }
 .group-title small {
   color: var(--hue);
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
   opacity: 0.82;
 }
 .group-count {
@@ -104,7 +105,8 @@
   align-items: center;
   gap: 4px;
   color: var(--hue);
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .group-count .icon {
   width: 13px;

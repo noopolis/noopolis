@@ -14,7 +14,6 @@ export function buildRailSegments(
   startMinute: number,
   horizonMinute: number,
   jumpTargetMinute: number | null,
-  jumpEstimateSec: number | null,
   seeking: boolean,
 ): RailSegment[] {
   const segs: RailSegment[] = [];
@@ -26,7 +25,7 @@ export function buildRailSegments(
       leftPct: 0,
       widthPct: (end / DAY_MINUTES) * 100,
       kind: "future",
-      label: end >= 180 ? `00:00-${formatTimeAt(end)}` : "",
+      label: end >= 180 ? `Before ${formatTimeAt(end)}` : "",
     });
   } else if (sorted.length === 0 && startMinute > 2) {
     segs.push({
@@ -42,11 +41,9 @@ export function buildRailSegments(
     const s = sorted[i]!;
     const wMin = Math.max(4, s.toMinute - s.fromMinute);
     const widthPct = (wMin / DAY_MINUTES) * 100;
-    const label = widthPct >= 14
-      ? `${formatTimeAt(s.fromMinute)}-${formatTimeAt(s.toMinute)} ${s.level === "coarse" ? "Coarse" : s.level === "summary" ? "Summary" : "Full"}`
-      : widthPct >= 5
-        ? (s.level === "coarse" ? "Coarse" : s.level === "summary" ? "Sum" : "Full")
-        : "";
+    // Played time was watched minute by minute; a coarse or summary span was skipped through.
+    const kind = s.level === "full" ? "Played" : "Skipped";
+    const label = widthPct >= 14 ? `${formatTimeAt(s.fromMinute)} to ${formatTimeAt(s.toMinute)} ${kind.toLowerCase()}` : widthPct >= 5 ? kind : "";
     segs.push({
       key: `span-${i}-${s.level}`,
       leftPct: (s.fromMinute / DAY_MINUTES) * 100,
@@ -59,13 +56,12 @@ export function buildRailSegments(
   const endOfRecorded = Math.max(horizonMinute, sorted.at(-1)?.toMinute ?? startMinute);
   if (jumpTargetMinute !== null && jumpTargetMinute > endOfRecorded + 4) {
     const wPct = ((jumpTargetMinute - endOfRecorded) / DAY_MINUTES) * 100;
-    const est = jumpEstimateSec !== null ? ` (~${jumpEstimateSec.toFixed(1)}s)` : "";
     segs.push({
       key: "jump-preview",
       leftPct: (endOfRecorded / DAY_MINUTES) * 100,
       widthPct: wPct,
       kind: "jump-preview",
-      label: wPct >= 9 ? `${seeking ? "Jumping" : "Jump"}${est}` : "",
+      label: wPct >= 9 ? (seeking ? "Skipping ahead" : "Skip ahead") : "",
     });
     if (jumpTargetMinute < DAY_MINUTES - 4) {
       const remPct = ((DAY_MINUTES - jumpTargetMinute) / DAY_MINUTES) * 100;
@@ -74,7 +70,7 @@ export function buildRailSegments(
         leftPct: (jumpTargetMinute / DAY_MINUTES) * 100,
         widthPct: remPct,
         kind: "future",
-        label: remPct >= 14 ? `${formatTimeAt(jumpTargetMinute)}-24:00 Ahead` : "",
+        label: remPct >= 14 ? `Later today` : "",
       });
     }
   } else if (endOfRecorded < DAY_MINUTES - 4) {
@@ -84,7 +80,7 @@ export function buildRailSegments(
       leftPct: (endOfRecorded / DAY_MINUTES) * 100,
       widthPct: remPct,
       kind: "future",
-      label: remPct >= 14 ? `${formatTimeAt(endOfRecorded)}-24:00 Ahead` : "",
+      label: remPct >= 14 ? `Later today` : "",
     });
   }
   return segs;

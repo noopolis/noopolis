@@ -1,5 +1,6 @@
 // Controlled fields for the civic editors: they edit a draft in React state and the dialog saves the draft.
 import * as React from "react";
+import { NumberInput } from "@noopolis/ui/react";
 
 export interface TextProps { title: string; value: string; onChange(value: string): void; area?: boolean; placeholder?: string; maxLength?: number }
 
@@ -15,7 +16,7 @@ export interface NumberProps { title: string; value: number; min: number; max: n
 
 export function NumberField({ title, value, min, max, onChange }: NumberProps): React.JSX.Element {
   return <label className="field"><span>{title}</span>
-    <input type="number" aria-label={title} value={value} min={min} max={max} step={1}
+    <NumberInput aria-label={title} value={value} min={min} max={max} step={1}
       onChange={(e) => onChange(Math.max(min, Math.min(max, Math.round(Number(e.currentTarget.value) || 0))))} />
   </label>;
 }

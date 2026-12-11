@@ -6,10 +6,10 @@ import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import type { IconName } from "@noopolis/ui";
-import { confirmChange } from "../shared/index.ts";
+import { confirmChange, useTechnicalDetails } from "../shared/index.ts";
 import { LawPanel, type LawEntry } from "./LawPanel.tsx";
 import { LiveSettings } from "./LiveSettings.tsx";
-import { tickCaption, timeText, type FrameReply, type LogLine } from "./live-log.ts";
+import { dayCaption, tickCaption, timeText, type FrameReply, type LogLine } from "./live-log.ts";
 import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import type { MindRun } from "./mind-run.ts";
@@ -69,12 +69,14 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   const { view, project, input, output, failure, minute, headingRef, savedState, onRestart, close } = props;
   const [tab, setTab] = React.useState<SessionActivityTab>(() => savedState?.current?.tab ?? "feed");
   const head = heads[view];
+  const technical = useTechnicalDetails();
   const subtitle = failure ? "Session issue"
     : view === "settings" ? "Applying restarts the session"
-      : output && input ? [minute !== undefined ? timeText(minute) : "", tickCaption(output.frame.tick, input.settings)].filter(Boolean).join(" · ")
+      : output && input ? [minute !== undefined ? timeText(minute) : "",
+        technical ? tickCaption(output.frame.tick, input.settings) : minute !== undefined ? dayCaption(minute) : ""].filter(Boolean).join(" · ")
         : "Opening session…";
   const reset = (): void => {
-    confirmChange("Reset session?", "The session goes back to its first tick. Its progress so far will be lost.", "Reset session", onRestart);
+    confirmChange("Reset session?", "The session goes back to its start. Its progress so far will be lost.", "Reset session", onRestart);
   };
   return (
     <section className="live-panel" role="region" aria-label={head.title} data-view={view} data-tab={view === "activity" ? tab : undefined}>

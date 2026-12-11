@@ -16,6 +16,10 @@
   color: var(--ink-strong);
   pointer-events: auto;
 }
+/* With the inspector open the timeline stops at its edge, as the playback dock does, so neither covers the other. */
+.shell.inspect-open[data-page="map"] .editor-deck [data-pane="world"] .timeline-drawer {
+  right: calc(var(--inspect-width, clamp(320px, 26vw, 372px)) + 2 * var(--float-inset));
+}
 
 /* Move camera controls cleanly above the expanded timeline drawer. */
 .map-panel[data-timeline-expanded="true"] .map-stage:has(.orbit-pane) .stage-tools,
@@ -64,7 +68,7 @@
 
 .tl-clock {
   min-width: 52px;
-  font: var(--weight-strong) var(--text-lg) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-lg) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--ink-strong);
 }
@@ -122,7 +126,8 @@
   box-shadow: var(--glass-shadow);
   backdrop-filter: blur(18px) saturate(1.15);
   color: var(--ink-strong);
-  font: var(--weight-medium) var(--text-sm) / 1.2 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
   pointer-events: auto;
 }
 .live-replay-tag { color: var(--tl-live); text-transform: uppercase; letter-spacing: 0.08em; }

@@ -27,6 +27,7 @@ import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
+import { streetReturnView } from "./street-return-view.ts";
 
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
@@ -92,6 +93,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); });
   // A new group's building, chosen on the map itself (a real city's map only).
   const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined;
+  const returnView = streetReturnView();
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
   let fadedIds: ReadonlySet<string> | undefined;
@@ -120,7 +122,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }
     destinations = (person ? memberships.get(person.id) || [] : []).filter(p => p !== site);
   }
-
   function setScope(id: string, building?: StreetBuilding | null, mark?: Landmark): void {
     landmark = mark;
     ({ site, district, room } = resolve(id, ui.buildingRoom ?? undefined));
@@ -258,6 +259,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       if (local) actions.visitScene?.(id === project.id ? null : id, skin);
       if (notify) inspect(personId || id, false, !!next && !building, local);
     }
+    if (next && !target && !district) returnView.remember(ui);
     // Inspector and breadcrumb layout can resize the canvas before the first flight frame.
     reframing = true;
     try {
@@ -326,15 +328,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       } finally {
         reframing = false;
       }
-      if (from) {
-        const after = space.getBoundingClientRect();
-        const next = makeCamera({ ...ui, zoom: 1, orbitPan: { ...still }, cityAnchor: null }, scopeBounds, scopeHeight);
-        framingPose(ui, from, next, next.fit, before.left - after.left, before.top - after.top)(0);
-      }
     } else {
       ui.cityTarget = null;
       follow.dismissInterior();
     }
+    const after = space.getBoundingClientRect();
+    if (from && !follow.active) returnView.flyBack(ui, from, zoom => makeCamera({ ...ui, zoom, orbitPan: { ...still } }, scopeBounds, scopeHeight),
+      flight, draw, { minScale: worldFit, offsetX: before.left - after.left, offsetY: before.top - after.top });
     follow.sync();
     draw();
     return true;

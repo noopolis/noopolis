@@ -45,7 +45,9 @@
 }
 .section-line {
   justify-content: space-between;
+  gap: var(--space-3);
 }
+.section-line > .ds-kicker { flex: none; white-space: nowrap; }
 .member-row {
   margin-top: 6px;
   display: flex;

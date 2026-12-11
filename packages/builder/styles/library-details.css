@@ -31,7 +31,8 @@
   border-radius: var(--radius-xs);
   background: var(--surface-raised);
   color: var(--text-muted);
-  font: var(--weight-medium) var(--text-sm)/1.2 var(--mono);
+  font: var(--weight-medium) var(--text-sm)/1.2 var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .detail-badges { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .detail-badge {
@@ -71,7 +72,17 @@
   inset: 0; margin: 0; padding: 0; width: 100%; height: 100dvh; max-width: none; max-height: none;
   border: 0; border-radius: 0; overflow: hidden; background: var(--base);
 }
-.skin-world-viewer[open] { display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+.skin-world-viewer[open] { display: grid; grid-template: 58px minmax(0, 1fr) auto / minmax(0, 1fr); }
+/* The preview's own header: the way back, the world's name and its loading line, never wider than the view. */
+.skin-world-bar {
+  display: flex; align-items: center; gap: var(--space-3); min-width: 0; overflow: hidden; padding: 0 var(--space-4);
+  border-bottom: var(--border-width) solid var(--line); background: var(--surface-panel);
+}
+.skin-world-bar > * { flex: none; }
+.skin-world-bar h2 { flex: 0 1 auto; min-width: 0; margin: 0; overflow: hidden; font-size: var(--text-lg); white-space: nowrap; text-overflow: ellipsis; }
+.skin-world-kind { color: var(--text-muted); font-size: var(--text-sm); white-space: nowrap; }
+.skin-world-loading { position: relative; align-self: stretch; flex: 0 1 13em; min-width: 0; margin-left: auto; }
+.skin-world-loading .load-progress { top: 50%; translate: 0 -50%; max-width: 100%; }
 .skin-world-selection { display: flex; align-items: center; flex-wrap: wrap; gap: .3rem .65rem; padding: .4rem .8rem; border-top: 1px solid var(--line); }
 .skin-world-selection .mini-face { width: 2rem; height: 2rem; }
 .skin-world-selection > span:last-child { color: var(--muted); }

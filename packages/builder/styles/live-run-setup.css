@@ -36,7 +36,7 @@
 .lr-target-name-row { display: flex; align-items: center; gap: 6px; }
 .lr-target-name { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); }
 .lr-target-tag {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   padding: 1px 6px;
   border-radius: var(--radius-pill);
@@ -45,7 +45,7 @@
   color: var(--text-muted);
 }
 .lr-target-sub {
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   color: var(--text-muted);
   margin-top: 1px;
@@ -148,7 +148,7 @@
   align-items: center;
   padding: 2px 8px;
   border-radius: var(--radius-pill);
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   white-space: nowrap;
   flex: none;
@@ -183,7 +183,7 @@
 }
 .lr-moltnet-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .lr-mono-strong { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-strong); }
-.lr-moltnet-status { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-muted); }
+.lr-moltnet-status { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-muted); }
 .lr-moltnet-status.live { color: var(--positive); }
 
 .lr-stats-table {
@@ -200,7 +200,6 @@
 .lr-stats-table.single .lr-stat-row:last-child { border-bottom: none; }
 .lr-stat-k { font-size: var(--text-sm); color: var(--text-muted); }
 .lr-stat-v {
-  font-family: var(--mono);
   font-size: var(--text-sm);
   font-weight: var(--weight-strong);
   color: var(--text-strong);
@@ -230,7 +229,7 @@
   border-radius: var(--radius-sm);
   background: var(--surface-raised);
   color: var(--text-strong);
-  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-sm);
   cursor: pointer;
   text-align: left;

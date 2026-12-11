@@ -158,3 +158,15 @@ hr {
   color: var(--negative);
 }
 .button.danger:hover:not(:disabled) { border-color: var(--negative); }
+
+/* Every disclosure opens with one chevron that turns, never the browser's triangle. Zero specificity, so a
+   summary laid out by its own screen keeps its layout and only gains the chevron. */
+:where(summary) { display: flex; align-items: center; gap: var(--space-2); list-style: none; cursor: pointer; }
+summary::-webkit-details-marker { display: none; }
+summary::before {
+  content: ""; flex: none; width: 6px; height: 6px; margin-inline: 2px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg); transition: transform .12s ease; opacity: .7;
+}
+details[open] > summary::before { transform: rotate(45deg); }
+@media (prefers-reduced-motion: reduce) { summary::before { transition: none; } }

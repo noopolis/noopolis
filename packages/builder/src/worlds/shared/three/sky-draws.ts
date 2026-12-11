@@ -57,7 +57,7 @@ export class SkyDraws {
       u.skyShadow.value = this.empty;
       return;
     }
-    const across = view.w / view.scale, fade = skyFade(sky, across);
+    const across = view.w / view.scale, fade = skyFade(sky, across) * sky.veil;
     const level = this.levelFor(across, sky.fadeFar * 3, now);
     this.passes ??= new CloudPasses();
     this.drawn = this.passes.update(this.renderer, sky, view, level, fade);

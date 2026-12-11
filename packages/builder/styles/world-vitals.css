@@ -57,7 +57,7 @@
 }
 .city-vital-cr {
   flex: none;
-  font: var(--weight-strong) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans);
   font-variant-numeric: tabular-nums;
   color: var(--info);
   white-space: nowrap;
@@ -79,7 +79,8 @@
 .city-vital-bar[data-tone-level="negative"] { --vital-color: var(--negative); }
 .city-vital-bar[data-tone-level="info"] { --vital-color: var(--info); }
 .city-vital-key {
-  font: var(--weight-medium) var(--text-sm) / 1 var(--mono);
+  font: var(--weight-medium) var(--text-sm) / 1 var(--sans);
+  font-variant-numeric: tabular-nums;
   color: var(--ink-dim);
   letter-spacing: 0.02em;
 }

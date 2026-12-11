@@ -197,7 +197,8 @@
   gap: 0;
 }
 .canvas-tools [data-zoom] {
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
   min-width: 40px;
   padding: 0;
   color: var(--map-canvas-tools-ink);

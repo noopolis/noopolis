@@ -1,8 +1,10 @@
 /* A label column and a value column, the same in every card. */
 .ds-row {
-  display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; column-gap: var(--space-3);
+  display: grid; grid-template-columns: 112px minmax(0, 1fr); align-items: center; column-gap: var(--space-3);
   min-height: 40px; padding: 3px var(--space-2) 3px var(--space-3);
 }
-.ds-row-label { font-size: var(--text-sm); color: var(--text-muted); }
+.ds-row-label { font-size: var(--text-sm); color: var(--text-muted); text-wrap: balance; }
+/* A multi-line field takes the full width, its label above it. */
+.ds-row:has(> .ds-row-value textarea) { grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); padding-block: var(--space-2); }
 .ds-row-value { min-width: 0; }
 .ds-row-hint { grid-column: 1 / -1; margin: 0 0 var(--space-2); font-size: var(--text-sm); color: var(--text-faint); line-height: var(--leading-normal); }

@@ -5,7 +5,8 @@ import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
 import { Icon } from "@noopolis/ui/react";
-import { tickCaption, weatherText, type FrameReply } from "./live-log.ts";
+import { useTechnicalDetails } from "../shared/index.ts";
+import { dayCaption, tickCaption, weatherText, type FrameReply } from "./live-log.ts";
 import { speedLabel } from "./live-speed-meter.ts";
 import { hasTransitSettings, LiveSettings, type LiveSettingsSection } from "./LiveSettings.tsx";
 
@@ -43,17 +44,21 @@ export function SessionSystemsTab({
   const remembering = project.people.filter((p) => Boolean(p.mnemeId || p.memory?.length));
   const section = (part: LiveSettingsSection): React.ReactNode =>
     <LiveSettings project={project} input={input} section={part} onSave={onSaveSettings} close={() => setOpen("")} />;
+  const technical = useTechnicalDetails();
+  const day = output.localMinute !== undefined ? dayCaption(output.localMinute) : "";
   const owners = [...new Set(rooms.map(({ team }) => team).filter(Boolean))];
   const systems: Row[] = [
-    { id: "simfile", name: "Simulation engine", active: !output.done, detail: `${input.settings.world} · ${tickCaption(output.frame.tick, input.settings)}`, settings: section("engine") },
-    { id: "clock", name: "Clock & cadence", active: running && !output.done, detail: `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}` },
-    { id: "weather", name: "Weather system", active: Boolean(weather), detail: weather ? `${weatherText(weather, daylight?.phase)} · ${Math.round(weather.wind * 100)}% wind` : "Off", settings: section("weather") },
-    { id: "daylight", name: "Daylight cycle", active: Boolean(daylight), detail: daylight ? `${daylight.phase} · ${Math.round(daylight.light * 100)}% light` : "Off", settings: section("daylight") },
-    { id: "transit", name: "Transit network", active: transitActive, detail: transitActive ? `${bodies.length} active vehicle${bodies.length === 1 ? "" : "s"}` : "Off",
+    { id: "simfile", name: "Simulation", active: !output.done, settings: section("engine"),
+      detail: technical ? `${input.settings.world} · ${tickCaption(output.frame.tick, input.settings)}` : [day, output.done ? "Finished" : running ? "Running" : "Paused"].filter(Boolean).join(" · ") },
+    { id: "clock", name: "Clock speed", active: running && !output.done,
+      detail: technical ? `${formatTickStep(input.minutesPerTick)} · ${speedLabel(speed, runningSpeed)}` : speedLabel(speed, runningSpeed) },
+    { id: "weather", name: "Weather", active: Boolean(weather), detail: weather ? `${weatherText(weather, daylight?.phase)} · ${Math.round(weather.wind * 100)}% wind` : "Off", settings: section("weather") },
+    { id: "daylight", name: "Daylight cycle", active: Boolean(daylight), detail: daylight ? `${daylight.phase.charAt(0).toUpperCase() + daylight.phase.slice(1)} · ${Math.round(daylight.light * 100)}% light` : "Off", settings: section("daylight") },
+    { id: "transit", name: "Public transport", active: transitActive, detail: transitActive ? `${bodies.length} active vehicle${bodies.length === 1 ? "" : "s"}` : "Off",
       ...(hasTransitSettings(project, input) ? { settings: section("transit") } : {}) },
-    { id: "moltnet", name: "Moltnet rooms", active: rooms.length > 0, detail: roomCount ? `${roomCount} room${roomCount === 1 ? "" : "s"}` : rooms.length ? `${rooms.length} network${rooms.length === 1 ? "" : "s"}` : "None configured",
+    { id: "moltnet", name: technical ? "Moltnet rooms" : "Chat rooms", active: rooms.length > 0, detail: roomCount ? `${roomCount} room${roomCount === 1 ? "" : "s"}` : rooms.length ? `${rooms.length} network${rooms.length === 1 ? "" : "s"}` : "None configured",
       ...(owners.length ? { settings: <EditorLinks note="Rooms are set on the group that owns them." ids={owners} project={project} /> } : {}) },
-    { id: "mneme", name: "Memory (Mneme)", active: remembering.length > 0, detail: remembering.length ? `${remembering.length} agent${remembering.length === 1 ? "" : "s"} linked` : "Standby",
+    { id: "mneme", name: technical ? "Memory (Mneme)" : "Agent memory", active: remembering.length > 0, detail: remembering.length ? `${remembering.length} agent${remembering.length === 1 ? "" : "s"} linked` : "Standby",
       ...(remembering.length ? { settings: <EditorLinks note="Memory is set in each agent's Mind tab." ids={remembering.map((p) => p.id)} project={project} tab="memory" /> } : {}) },
   ];
   return (
@@ -86,7 +91,7 @@ export function SessionSystemsTab({
         </ul>
       </section>
       <div className="activity-systems-actions">
-        <button className="button outline" type="button" disabled={recording} onClick={onDownload} title="Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records">
+        <button className="button outline" type="button" disabled={recording} onClick={onDownload} title={technical ? "Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records" : "Save a recording of this session from the start, with what each thinking agent did and remembered"}>
           <Icon name="export" /><span>{recording ? "Recording…" : "Download session"}</span>
         </button>
       </div>

@@ -35,7 +35,7 @@
   border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
 }
 .mind-now b { flex: 1; min-width: 0; font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--text-strong); }
-.mind-now time { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-faint); }
+.mind-now time { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-now-dot { width: 8px; height: 8px; flex: none; border-radius: var(--radius-pill); background: var(--text-faint); }
 .mind-now[data-state="at"] .mind-now-dot { background: var(--positive); }
 .mind-now[data-state="moving"] .mind-now-dot { background: var(--info); }
@@ -62,7 +62,7 @@
 .insp-initial { display: grid; place-items: center; background: var(--surface-raised); color: var(--text-muted); font-size: var(--text-sm); font-weight: var(--weight-strong); }
 .mind-message-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .mind-message-head b { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); }
-.mind-message-head small { font-family: var(--mono); font-size: var(--text-sm); color: var(--text-faint); }
+.mind-message-head small { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-message p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
 
 .mind-add {

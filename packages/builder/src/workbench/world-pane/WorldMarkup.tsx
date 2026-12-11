@@ -6,16 +6,9 @@ import { createRoot, type Root } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { entity, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
-import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
+import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
 import { skins, streetOnMap } from "../../worlds/contract/index.ts";
-
-const editSections = [
-  ["population", "Population"],
-  ["transit", "Transit"],
-  ["places", "Places"],
-  ["routines", "Routines"],
-] as const;
 
 const placeBuildings = [
   ["house", "House"],
@@ -73,8 +66,8 @@ export interface WorldMarkupProps {
 const kpiLabels = ["Travelling", "In place", "Vehicles"];
 const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => <div className="world-kpis-block" data-pending-hud="kpis" aria-hidden="true">
   <dl className="world-kpis">{kpiLabels.map((label) => <div key={label} className="stat-tile"><dt>{label}</dt><dd><b>–</b><small>–</small></dd></div>)}</dl>
-  {hasCrowd && <p className="world-kpis-crowd">Crowd – · – on the move · – riding · – groups</p>}
-  <div className="world-kpis-foot"><span>Change appears after a few minutes</span>
+  {hasCrowd && <p className="world-kpis-crowd">– in the crowd</p>}
+  <div className="world-kpis-foot"><span>Just started</span>
     <button type="button" className="world-kpis-expand ds-chip is-button" disabled tabIndex={-1}>Trends</button></div></div>;
 
 // The street engine's toolbox search before the engine arrives, where the engine puts it.
@@ -108,10 +101,9 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   const focus = entity(s, focusId) || s;
   const live = !previewTitle && hasSession(s);
   const card = <header className="map-title world-card">
-    {previewTitle && <Kicker>{"Library · " + previewTitle}</Kicker>}
     <div className="title-line">
       <h1 className="canvas-heading">{focus.name}</h1>
-      {previewTitle ? <Action action="close-preview" label="Back to Library" icon="x" only canvas className="world-hud-settings-btn" /> : (
+      {!previewTitle && (
         <button
           type="button"
           className="icon-btn world-hud-settings-btn"
@@ -152,19 +144,6 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
       <div className="world-hud-edit-status">
         <span className="world-hud-paused-dot" aria-hidden="true" />
         <span>Simulation paused</span>
-      </div>
-      <div className="world-hud-edit-tabs" role="group" aria-label="Edit world sections">
-        {editSections.map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            className="world-hud-edit-tab"
-            data-wb-section={id}
-            aria-pressed={id === "population"}
-          >
-            {label}
-          </button>
-        ))}
       </div>
       {skins.resolve(s).engine === "street" && (
         <div className="world-hud-place-section" aria-label="Place building">

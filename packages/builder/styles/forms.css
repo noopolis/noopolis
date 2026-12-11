@@ -124,13 +124,13 @@ summary {
   padding: 0 var(--space-8) 0 var(--space-3);
 }
 .field textarea {
-  resize: vertical;
   min-height: 54px;
 }
+.field .ds-number { border-color: var(--forms-input-line); background: var(--surface-chrome); }
+/* A group of fields reads as a plain section: its legend is the heading, with no box around it. */
 .form-body fieldset {
-  border: 1px solid var(--line);
-  border-radius: 7px;
-  padding: 8px;
+  border: 0;
+  padding: 0;
   margin: 0 0 13px;
   display: flex;
   flex-wrap: wrap;
@@ -271,6 +271,9 @@ body:has(.orbit-pane) #toast { bottom: 96px; }
 
 /* The group type as big buttons, and the searchable building list (workbench/shared/BuildingPicker.tsx). */
 .group-types { margin-top: var(--space-1); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.form-body fieldset > legend { padding: 0; margin-bottom: 5px; }
+.form-body .group-place { display: grid; gap: var(--space-2); }
+.group-place .form-note { margin: 0; }
 .building-picker { display: grid; gap: var(--space-2); }
 .building-search, .building-near { margin-bottom: 0; }
 .building-list {

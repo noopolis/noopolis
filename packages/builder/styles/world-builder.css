@@ -213,8 +213,10 @@
 
 .live-form .service-choice {
   display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-2);
 }
 
 .live-form .public-transport-settings .field {

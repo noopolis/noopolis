@@ -36,6 +36,11 @@ export interface LogLine {
   parts: readonly FeedPart[];
 }
 
+/** Which day of the session a local minute falls on: "Day 1" until the first midnight. */
+export function dayCaption(localMinute: number): string {
+  return "Day " + (Math.floor(Math.max(0, localMinute) / 1440) + 1).toLocaleString("en");
+}
+
 /** Where the session stands: "Tick 12 of 30", or "Tick 12" while it runs until paused or reset. */
 export function tickCaption(tick: number, settings: SessionInput["settings"]): string {
   const length = sessionLength(settings);

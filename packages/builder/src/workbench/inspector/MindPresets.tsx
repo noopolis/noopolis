@@ -5,15 +5,15 @@ import * as React from "react";
 import { memoryEntries, type Person } from "@noopolis/model";
 import { Card, DocRow, Icon, Row, Section } from "@noopolis/ui/react";
 import { profilePresets, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { editProject, openTextEditor } from "../shared/index.ts";
+import { editProject, openTextEditor, useTechnicalDetails } from "../shared/index.ts";
 
 const FIELDS = {
   soul: {
-    kind: "personality", title: "Voice", none: "No voice", file: "SOUL.md",
+    kind: "personality", title: "Voice", none: "None", file: "SOUL.md", plain: "Voice text",
     note: "Shapes everything this agent says in a run: its own lines, its talk with others and the narration about it.",
   },
   seed: {
-    kind: "memory", title: "Starting memory", none: "No starting memory", file: "MEMORY.md",
+    kind: "memory", title: "Starting memory", none: "None", file: "MEMORY.md", plain: "Memory notes",
     note: "Each point lands in this agent's memory when a run starts.",
   },
 } as const;
@@ -27,6 +27,8 @@ const counted = (n: number): string => (n ? n + (n === 1 ? " memory" : " memorie
 
 function Picker({ person, field, presets }: { person: Person; field: Field; presets: readonly CatalogItem[] }): React.JSX.Element {
   const spec = FIELDS[field];
+  // File names only with technical details on.
+  const technical = useTechnicalDetails(), file = technical ? spec.file : spec.plain;
   const text = person[field]?.trim() ?? "";
   const chosen = text ? presets.find((preset) => preset.text?.trim() === text) : undefined;
   const value = !text ? "" : chosen ? chosen.id : CUSTOM;
@@ -38,8 +40,8 @@ function Picker({ person, field, presets }: { person: Person; field: Field; pres
   });
   const edit = (): void => {
     openTextEditor({
-      title: spec.file, subtitle: person.name + " · " + spec.title, value: person[field] ?? "", mono: true,
-      hint: "agents/" + person.id + "/" + spec.file + ". " + spec.note, onSave: write,
+      title: file, subtitle: person.name + " · " + spec.title, value: person[field] ?? "", mono: true,
+      hint: (technical ? "agents/" + person.id + "/" + spec.file + ". " : "") + spec.note, onSave: write,
     });
   };
   const id = "mind-" + field;
@@ -55,8 +57,8 @@ function Picker({ person, field, presets }: { person: Person; field: Field; pres
             {value === CUSTOM && <option value={CUSTOM}>Custom</option>}
           </select>
         </Row>
-        <DocRow title={spec.file} meta={chosen?.name ?? "Custom"} preview={field === "soul" ? prose(text) : counted(entries.length)}
-          missing={"No " + spec.file} hint={spec.note} onEdit={edit} />
+        <DocRow title={file} meta={chosen?.name ?? "Custom"} preview={field === "soul" ? prose(text) : counted(entries.length)}
+          missing={technical ? "No " + spec.file : "Nothing written yet"} hint={spec.note} onEdit={edit} />
         {entries.length > 0 && (
           <ul className="mind-memories" data-starting-memories={entries.length} aria-label="Starting memories">
             {entries.map((entry, index) => <li key={index} className="mind-memory"><Icon name="memory" /><p>{entry}</p></li>)}

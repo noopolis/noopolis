@@ -3,7 +3,7 @@
   --chip-fill: var(--surface-chrome); --chip-line: var(--line-subtle); --chip-ink: var(--text-muted);
   display: inline-flex; align-items: center; gap: var(--space-1); max-width: 100%; min-height: 22px; padding: 0 var(--space-2);
   border: var(--border-width) solid var(--chip-line); border-radius: var(--radius-pill); background: var(--chip-fill); color: var(--chip-ink);
-  font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: var(--text-sm); font-weight: var(--weight-medium); line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .ds-chip.is-mono { font-family: var(--mono); }
 .ds-chip.is-brand { --chip-fill: var(--brand-fill); --chip-line: var(--brand-line); --chip-ink: var(--brand-ink); font-weight: var(--weight-strong); }
@@ -18,4 +18,4 @@
 .ds-chip.is-selected { --chip-fill: var(--surface-hover); --chip-line: var(--line-control); --chip-ink: var(--text-strong); }
 .ds-chip:disabled { opacity: 0.42; cursor: not-allowed; }
 .ds-chip .icon { width: 12px; height: 12px; }
-.ds-chip small { font: var(--text-sm) var(--mono); color: var(--text-faint); }
+.ds-chip small { font: var(--text-sm) var(--sans); color: var(--text-faint); font-variant-numeric: tabular-nums; }

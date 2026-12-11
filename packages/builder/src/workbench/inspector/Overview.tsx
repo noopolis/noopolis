@@ -2,7 +2,7 @@
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
-import { Avatar, editProject, groupIcon, type FolderState, type ViewState } from "../shared/index.ts";
+import { Avatar, closeOpenInterior, editProject, groupIcon, useOpenInterior, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
 
 const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
@@ -113,9 +113,7 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
       {team && <PartOf s={s} team={team} />}
       {team && (
         <>
-          {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && (
-            <Action action="visit-place" label="Show interior" icon="open" className="button outline" id={n.id} canvas />
-          )}
+          {showInterior && !isDistrictGroup(team) && team.mapSymbol !== "park" && <InteriorToggle id={n.id} />}
           <Action action="focus" label="Focus on group" icon="fit" className="button outline" id={n.id} canvas />
           <Action action="new-team" label="Add subgroup" icon="plus" className="button subtle" id={n.id} canvas />
         </>
@@ -144,4 +142,11 @@ export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX
       ) : <p className="ds-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
     </section>
   );
+}
+
+// One interior control that matches the world pane: it closes the interior this place shows, or opens it.
+function InteriorToggle({ id }: { id: string }): React.JSX.Element {
+  return useOpenInterior() === id
+    ? <button type="button" className="button outline" onClick={closeOpenInterior}><CanvasIcon name="x" />Close interior</button>
+    : <Action action="visit-place" label="Show interior" icon="open" className="button outline" id={id} canvas />;
 }

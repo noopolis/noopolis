@@ -5,7 +5,7 @@ import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { driver, launchChrome } from "./chrome-driver.ts";
-import { openWithWorkspace } from "./workspace-driver.ts";
+import { openWithWorkspace, technicalDetails } from "./workspace-driver.ts";
 
 async function society(): Promise<Society> {
   const { registryDocument } = await import("../src/simulation/catalog/index.ts");
@@ -33,7 +33,8 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
-    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
+    // The export runtime picker shows with technical details on (Settings > General).
+    await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, technicalDetails);
     await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
     // Every tick the world shows, in order: a restart would show a smaller one.
     await page.evaluate(() => {

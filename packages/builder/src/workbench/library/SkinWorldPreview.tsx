@@ -4,7 +4,8 @@ import * as React from "react";
 import { createPortal } from "react-dom";
 import { entity, type GraphNode, type Person, type SkinDefinition } from "@noopolis/model";
 import { skinExample } from "../../simulation/catalog/index.ts";
-import { Portrait, initialView, type WorldCamera, type WorldSlot } from "../shared/index.ts";
+import { Action } from "@noopolis/ui/react";
+import { LoadProgress, Portrait, initialView, type WorldCamera, type WorldSlot } from "../shared/index.ts";
 
 export interface SkinWorldPreviewProps {
   skin: SkinDefinition;
@@ -71,6 +72,12 @@ export function SkinWorldPreview({ skin, layout, world, onClose }: SkinWorldPrev
   const person = selection && isPerson(selection) ? selection : null;
   return createPortal(<dialog ref={dialog} className="skin-world-viewer" aria-label={skin.name}
     onKeyDownCapture={escape} onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <header className="skin-world-bar">
+      <Action action="close-preview" label="Back to Library" icon="left" className="button quiet" />
+      <h2>{skin.name}</h2>
+      <span className="skin-world-kind">World preview</span>
+      <div className="skin-world-loading"><LoadProgress /></div>
+    </header>
     {preview && open && world({ project: preview.project, ui: preview.ui, previewTitle: skin.name, inspect, actions, keepWorld: view.keepWorld, onMount })}
     {selection && <div className="skin-world-selection" role="status">
       {person && <span className="mini-face"><Portrait agent={person} /></span>}

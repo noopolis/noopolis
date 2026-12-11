@@ -50,7 +50,7 @@
 .map-dock [data-zoom] {
   display: inline-flex; align-items: center; justify-content: center;
   width: 46px; height: 30px; padding: 0; border-radius: var(--radius-sm);
-  color: var(--ink-soft); font: var(--weight-medium) var(--text-sm) / 1 var(--mono); font-variant-numeric: tabular-nums;
+  color: var(--ink-soft); font: var(--weight-medium) var(--text-sm) / 1 var(--sans); font-variant-numeric: tabular-nums;
 }
 .map-dock [data-zoom]:hover { color: var(--ink-strong); background: var(--soft-hover); }
 .map-stage .map-dock .orbit-tools {

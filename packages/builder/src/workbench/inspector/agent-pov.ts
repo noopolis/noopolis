@@ -357,7 +357,7 @@ export function getAgentPov(society: Society, person: Person): AgentPovSnapshot 
 
   const desire = utility.id !== "pursue_goal" && utility.score >= 58
     ? utility.desire
-    : person.goal || person.role || "Carry out assigned role";
+    : person.goal || "";
 
   const connections = availableConnections(society, person);
   const tools = connections.map((c) => ({ name: c.name, summary: c.tools?.join(" · ") || "All server tools" }));

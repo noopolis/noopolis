@@ -32,7 +32,8 @@ a.button,
   height: 2.25rem;
 }
 .asset-mark > span:last-child {
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
 }
 .setting-note,
 .profile-details summary {

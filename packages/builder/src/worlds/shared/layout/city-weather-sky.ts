@@ -36,6 +36,8 @@ export interface SkyFrame {
   // Clouds thin out while the view, in world units across, narrows from fadeFar to fadeNear: the camera drops under them.
   fadeNear: number;
   fadeFar: number;
+  // How opaque the clouds get at most: a whole city sees the full sky, a small town a light veil it shows through.
+  veil: number;
   // Shadow texels across [x, z, width, depth] on the ground, cast along slope (x, z per unit of height).
   shadowSize: number;
   shadowFrame: Float32Array;
@@ -94,13 +96,14 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
   const frame: SkyFrame = {
     revision: 0, cloudBase: ground + altitude, cloudDepth: Math.min(800 / unit, altitude * .8, radius * 1.4), domain: new Float32Array(domain), map,
     tile, tileCells: Math.max(3, Math.round(tile / (radius * 3.2))), drift: new Float32Array(2), evolve: 0,
-    lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * .6, radius * 3), fadeFar: 0,
+    lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * .6, radius * 3), fadeFar: 0, veil: 1,
     shadowSize: 128, shadowFrame: new Float32Array([bounds[0], bounds[2], width, depth]),
     shadowSlope: new Float32Array([sunDirection[0] / sunDirection[1], sunDirection[2] / sunDirection[1]]), shadowStrength: 0, ground,
     haze: new Float32Array(4), hazeDensity: 0, wet: 0,
   };
   frame.fadeFar = frame.fadeNear * 2.2;
   const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);
+  frame.veil = .4 + .6 * dioramaScale;
   let driftX = 0, driftZ = 0, evolve = 0, last = NaN, lastEpoch: number | undefined;
 
   // Visibility runs from tens of kilometres on a clear day to a kilometre or two in heavy rain, a few hundred

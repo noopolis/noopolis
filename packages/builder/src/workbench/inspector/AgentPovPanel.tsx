@@ -11,9 +11,9 @@ type Filter = "all" | "perception" | "thought" | "action" | "tool";
 
 const filters: readonly [Filter, string][] = [
   ["all", "All"],
-  ["perception", "Saw / Felt"],
+  ["perception", "Senses"],
   ["thought", "Thoughts"],
-  ["action", "Said / Did"],
+  ["action", "Actions"],
   ["tool", "Tools"],
 ];
 
@@ -73,10 +73,10 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
           <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>
           <Chip tone="brand">{pov.mood}</Chip>
         </div>
-        <p className="pov-desire-line" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
+        {pov.desire && <p className="pov-desire-line" title={`${pov.desire} (utility ${Math.round(pov.utility.score)})`}>
           <span className="pov-desire-tag">Wants</span>
           {pov.desire}
-        </p>
+        </p>}
         <Card>
           <div className="pov-needs-bars" aria-label="Agent needs and budget">
             {meters.map((m) => {
@@ -97,8 +97,8 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
           {hasBudget && (
             <Row label="Budget" hint={`${Math.round(needs.earnedToday ?? 0)} earned · ${Math.round(needs.spentToday ?? 0)} spent today`}>
               <span data-tone-level={budgetTone(budgetCr)} className="pov-budget-value"
-                title={`Budget: ${budgetCr} cr (earned +${Math.round(needs.earnedToday ?? 0)}, spent -${Math.round(needs.spentToday ?? 0)} today)`}>
-                {budgetCr} cr
+                title={`Budget: ${budgetCr} credits (earned ${Math.round(needs.earnedToday ?? 0)}, spent ${Math.round(needs.spentToday ?? 0)} today)`}>
+                {budgetCr} credits
               </span>
             </Row>
           )}

@@ -72,8 +72,8 @@ export function changeText(trend: KpiTrend | null): string {
 }
 
 export function windowText(trend: KpiTrend | null): string {
-  if (!trend) return "Change appears after a few minutes";
-  return "Change over the last " + (trend.minutes >= WINDOW ? "hour" : Math.round(trend.minutes) + " min");
+  if (!trend) return "Just started";
+  return "Last " + (trend.minutes >= WINDOW ? "hour" : Math.round(trend.minutes) + " min");
 }
 
 const clock = (minute: number): string =>
@@ -110,10 +110,13 @@ const fmtWhole = (value: number): string => (wholeNumber ??= new Intl.NumberForm
 
 export function crowdCaption(crowd: CrowdCounts | null): string {
   if (!crowd || crowd.total <= 0) return "";
-  let text = `Crowd ${fmtWhole(crowd.total)} · ${fmtWhole(crowd.moving)} on the move · ${fmtWhole(crowd.riding)} riding`;
-  if (crowd.groups !== undefined) text += ` · ${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`;
-  if (crowd.driving !== undefined) text += ` · ${fmtWhole(crowd.driving)} driving`;
-  return text;
+  // Only what is happening: a count of nobody says nothing.
+  const parts = [`${fmtWhole(crowd.total)} in the crowd`];
+  if (crowd.moving > 0) parts.push(`${fmtWhole(crowd.moving)} on the move`);
+  if (crowd.riding > 0) parts.push(`${fmtWhole(crowd.riding)} riding`);
+  if (crowd.groups) parts.push(`${fmtWhole(crowd.groups)} ${crowd.groups === 1 ? "group" : "groups"}`);
+  if (crowd.driving) parts.push(`${fmtWhole(crowd.driving)} driving`);
+  return parts.join(" · ");
 }
 
 function economyCaption(economy: LiveEconomySummary | undefined): { text: string; title: string } | null {
@@ -121,8 +124,8 @@ function economyCaption(economy: LiveEconomySummary | undefined): { text: string
   const total = fmtWhole(economy.totalCredits);
   const mood = Math.round(economy.averageMood), energy = Math.round(economy.averageEnergy);
   return {
-    text: `${total} cr`,
-    title: `Circulating budget: ${total} cr across ${economy.bodyCount} ${economy.bodyCount === 1 ? "body" : "bodies"} · Avg mood ${mood}% · Avg energy ${energy}%`,
+    text: `${total} credits`,
+    title: `Money held by all ${economy.bodyCount} ${economy.bodyCount === 1 ? "person" : "people"}: ${total} credits · average mood ${mood}% · average energy ${energy}%`,
   };
 }
 
@@ -200,7 +203,8 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
       const crowdText = crowdCaption(crowdCounts(frame));
       if (crowdText) {
         if (crowdLine.hidden) crowdLine.hidden = false;
-        if (crowdLine.textContent !== crowdText) crowdLine.textContent = crowdText;
+        // One line that never wraps (nothing below it moves); the whole line shows as its tooltip.
+        if (crowdLine.textContent !== crowdText) { crowdLine.textContent = crowdText; crowdLine.title = crowdText; }
       } else if (!crowdLine.hidden) {
         crowdLine.hidden = true;
       }

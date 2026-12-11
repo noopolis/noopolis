@@ -12,5 +12,6 @@
 .ds-tabs button.current::after { content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px; background: var(--lime); }
 .ds-tabs small {
   padding: 1px 4px; border-radius: 4px; background: var(--surface-hover); color: var(--workspace-small-ink);
-  font: var(--text-md) var(--mono);
+  font: var(--text-md) var(--sans);
+  font-variant-numeric: tabular-nums;
 }

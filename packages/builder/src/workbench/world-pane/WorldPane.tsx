@@ -11,6 +11,8 @@ import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
+import { useDockClearance } from "./dock-clearance.ts";
+import { useFirstViewLoading } from "./first-view-loading.ts";
 
 // A mounted world: the engine view and the element the live dock renders into.
 export interface WorldMount { graph: WorldGraph; liveMount: HTMLElement | null }
@@ -188,6 +190,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (liveBtn) liveBtn.setAttribute("aria-pressed", String(!editing));
     if (editBtn) editBtn.setAttribute("aria-pressed", String(editing));
   }, [ui.worldBuilderOpen]);
+  useDockClearance(stage);
+  useFirstViewLoading(stage);
   const latest = React.useRef({ project, focus: ui.focus, actions });
   latest.current = { project, focus: ui.focus, actions };
   React.useEffect(() => {
@@ -197,12 +201,6 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       !!value && (DIRECT_BUILDING_KINDS as readonly string[]).includes(value);
     const onClick = (event: MouseEvent): void => {
       const target = event.target instanceof Element ? event.target : null;
-      const btn = target?.closest<HTMLButtonElement>("[data-wb-section]");
-      const tab = btn?.dataset["wbSection"];
-      if (tab) {
-        window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab", { detail: { tab } }));
-        return;
-      }
       const placeBtn = target?.closest<HTMLButtonElement>("[data-place-building]");
       const kind = placeBtn?.dataset["placeBuilding"];
       if (!isPlaceKind(kind)) return;
@@ -214,19 +212,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       toolActions.persist(true, placed.project);
       toolActions.toast?.(`Placed ${placed.placedName} in ${placed.districtName}`);
     };
-    const onTabActive = (event: Event): void => {
-      const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;
-      if (!tab) return;
-      for (const el of hud.querySelectorAll<HTMLButtonElement>("[data-wb-section]")) {
-        el.setAttribute("aria-pressed", String(el.dataset["wbSection"] === tab));
-      }
-    };
     hud.addEventListener("click", onClick);
-    window.addEventListener("noopolis:world-builder-tab-active", onTabActive);
-    return () => {
-      hud.removeEventListener("click", onClick);
-      window.removeEventListener("noopolis:world-builder-tab-active", onTabActive);
-    };
+    return () => hud.removeEventListener("click", onClick);
   }, []);
   // The engine owns the markup once it is drawn, so it is never drawn again.
   return React.useMemo(() => <WorldMarkup society={project} focus={focus} previewTitle={previewTitle} worldBuilderOpen={ui.worldBuilderOpen} stage={stage} />, []);

@@ -5,7 +5,7 @@ import { clearAgentModel, promptPreview, readAgentModel, setAgentModel, type Per
 import { Card, DocRow, InlineText, Row, Section, ToggleSwitch } from "@noopolis/ui/react";
 import {
   agentSettings, applyAgentSettings, daimonEngine, daimonEngines, editProject, memorySettings, modelRef, ModelChoice, openTextEditor,
-  needsModel, runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, type AgentSettings,
+  needsModel, runtimeLabel, runtimeLines, runtimeName, runtimes, splitRef, useTechnicalDetails, type AgentSettings,
 } from "../shared/index.ts";
 
 const editAgent = (id: string, change: (person: Person, society: Society) => void): void =>
@@ -42,6 +42,8 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
   const settings = agentSettings(person);
   const memory = memorySettings(person);
   const runtime = runtimeName(person);
+  // The runtime and engine are export internals: shown with technical details on.
+  const technical = useTechnicalDetails();
   const fail = (problem: unknown): void => setError(problem instanceof Error ? problem.message : String(problem));
   const apply = (next: Partial<AgentSettings>): void => {
     try {
@@ -60,15 +62,15 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
   const adapter = runtimes.find(([id]) => id === runtime)?.[2];
   return (
     <Card>
-      <Row label="Runtime" htmlFor="mind-runtime"
+      {technical && <Row label="Runtime" htmlFor="mind-runtime"
         hint={adapter ? "Export saves this target. Compiling it needs a compatible Spawnfile adapter." : undefined}>
         <select id="mind-runtime" className="ds-inline" aria-label="Runtime" value={runtime}
           onChange={(event) => (event.target.value === "scripted-voice" && !runtimeLines(person).length
             ? editLines(event.target.value) : apply({ runtime: event.target.value }))}>
           {choices.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
         </select>
-      </Row>
-      {runtime === "daimon" && (
+      </Row>}
+      {technical && runtime === "daimon" && (
         <Row label="Engine" htmlFor="mind-engine">
           <select id="mind-engine" className="ds-inline" aria-label="Daimon engine" value={daimonEngine(person)}
             onChange={(event) => apply({ engine: event.target.value })}>
@@ -80,9 +82,9 @@ function RuntimeCard({ society, person }: { society: Society; person: Person }):
         ? <DocRow title="Speaking lines" meta={runtimeLines(person).length + " lines"} preview={runtimeLines(person).join("\n")} missing="No speaking lines" hint="What the scripted voice says, one line each." onEdit={() => editLines()} />
         : <ModelRows person={person} needs={needsModel(society, person)} fail={fail} />}
       <div className="ds-switches">
-        <ToggleSwitch label="Mneme memory" description="Keeps personal notes and recall across runs."
+        <ToggleSwitch label={technical ? "Mneme memory" : "Memory"} description="Keeps personal notes and recall across runs."
           checked={settings.memory} onCheckedChange={(on) => apply({ memory: on, dreams: on && settings.dreams })} />
-        <ToggleSwitch label="Dreaming" description={runtime === "daimon" ? "Asks Daimon to consolidate older memories on a schedule." : "Consolidates older memories on a schedule."}
+        <ToggleSwitch label="Dreaming" description={technical && runtime === "daimon" ? "Asks Daimon to consolidate older memories on a schedule." : "Sums up older memories on a schedule."}
           checked={settings.memory && settings.dreams} disabled={!settings.memory} onCheckedChange={(on) => apply({ dreams: on })} />
       </div>
       {settings.memory && settings.dreams && (
@@ -121,10 +123,13 @@ function Documents({ society, person }: { society: Society; person: Person }): R
 
 // The exported agent's settings, for an LLM agent only: a mechanical NPC has no runtime, model, memory or documents.
 export function MindRuntime({ society, person, llm }: { society: Society; person: Person; llm: boolean }): React.JSX.Element {
+  const technical = useTechnicalDetails();
   if (!llm) {
     return (
       <Section title="Exported agent">
-        <p className="ds-note" data-export-agent="none">A mechanical NPC exports no agent. Make it an LLM agent to give it a runtime, model and memory.</p>
+        <p className="ds-note" data-export-agent="none">{technical
+          ? "A mechanical NPC exports no agent. Make it an LLM agent to give it a runtime, model and memory."
+          : "An agent on a routine exports with no model. Choose AI model to give it a model and memory."}</p>
       </Section>
     );
   }
@@ -134,10 +139,11 @@ export function MindRuntime({ society, person, llm }: { society: Society; person
       <Section title="Exported agent">
         <RuntimeCard society={society} person={person} />
         <p className="ds-note" data-export-memory={memory.enabled ? "on" : "off"}>
-          {"Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + "."} Browser memories below stay in this browser.
+          {technical ? "Exports on " + runtimeLabel(person) + " with Mneme memory " + (memory.enabled ? "on" : "off") + "."
+            : "Exports with memory " + (memory.enabled ? "on" : "off") + "."} Browser memories below stay in this browser.
         </p>
       </Section>
-      <Section title="Documents"><Documents society={society} person={person} /></Section>
+      {technical && <Section title="Documents"><Documents society={society} person={person} /></Section>}
     </>
   );
 }

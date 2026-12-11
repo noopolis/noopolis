@@ -71,9 +71,9 @@ test("continues working in memory when storage throws or is unavailable", (t) =>
   t.onTestFinished(() => setPreferenceStorage(null));
 
   assert.deepEqual(readPreferences(), DEFAULT_PREFERENCES);
-  const updated = updatePreferences({ cameraTransition: "cut", showMinimap: false });
-  assert.deepEqual(updated, { cameraTransition: "cut", showMinimap: false });
-  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false });
+  const updated = updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false });
+  assert.deepEqual(updated, { cameraTransition: "cut", showMinimap: false, showTechnical: false });
+  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false });
   assert.deepEqual(resetPreferences(), DEFAULT_PREFERENCES);
 });
 
@@ -86,6 +86,15 @@ test("keeps an update in memory when storage reads but refuses writes", (t) => {
   setPreferenceStorage(readOnly);
   t.onTestFinished(() => { resetPreferences(); setPreferenceStorage(null); });
 
-  updatePreferences({ cameraTransition: "cut", showMinimap: false });
-  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false });
+  updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false });
+  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false });
+});
+
+test("technical details stay hidden until switched on", (t) => {
+  installMemoryStorage(t);
+  assert.equal(readPreferences().showTechnical, false);
+  updatePreferences({ showTechnical: true });
+  assert.equal(readPreferences().showTechnical, true);
+  updatePreferences({ showMinimap: false });
+  assert.equal(readPreferences().showTechnical, true);
 });

@@ -14,7 +14,6 @@ export interface TimelineTracksProps {
   snapshot: TimelineSnapshot;
   displayMinute: number;
   jumpTargetMinute: number | null;
-  jumpEstimateSec: number | null;
   seeking: boolean;
   onScrub(minute: number, setTarget: boolean): void;
   /** Where a drag or click on the timeline let go. */
@@ -88,7 +87,6 @@ export function TimelineTracks({
   snapshot,
   displayMinute,
   jumpTargetMinute,
-  jumpEstimateSec,
   seeking,
   onScrub,
   onDrop,
@@ -143,7 +141,6 @@ export function TimelineTracks({
     snapshot.startMinute,
     snapshot.horizonMinute,
     jumpTargetMinute,
-    jumpEstimateSec,
     seeking,
   );
 
@@ -194,7 +191,7 @@ export function TimelineTracks({
       </div>
 
       <div className="tl-hero-rail-row">
-        <span className="tl-row-label"><span className="tl-dot tl-dot-amber" />Jump rail</span>
+        <span className="tl-row-label"><span className="tl-dot tl-dot-amber" />Time</span>
         <div
           className="tl-hero-rail-wrap"
           ref={railRef}
@@ -222,13 +219,13 @@ export function TimelineTracks({
                 className={`tl-hr-seg tl-hr-${seg.kind}`}
                 style={{ left: `${seg.leftPct.toFixed(2)}%`, width: `${seg.widthPct.toFixed(2)}%` }}
               >
-                {seg.label}
+                <span>{seg.label}</span>
               </div>
             ))}
           </div>
           {jumpTargetMinute !== null && (
             <div className="tl-target-pin" style={{ left: pctOf(jumpTargetMinute) }}>
-              <span className="tl-target-pill">Target {formatTimeAt(jumpTargetMinute)}</span>
+              <span className="tl-target-pill">Go to {formatTimeAt(jumpTargetMinute)}</span>
             </div>
           )}
         </div>
@@ -324,7 +321,7 @@ export function TimelineTracks({
       </div>
 
       <div className="tl-axis">
-        <span>{snapshot.day > 1 ? "Last 24 h" : "24h scale"}</span>
+        <span>{snapshot.day > 1 ? "Last 24 hours" : "Today"}</span>
         <div className="tl-ticks">
           {TICKS.map((label) => <span key={label}>{label}</span>)}
         </div>

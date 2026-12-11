@@ -1,4 +1,5 @@
 import * as React from "react";
+import { NumberInput } from "../NumberInput/index.ts";
 
 type Control = React.InputHTMLAttributes<HTMLInputElement> & React.TextareaHTMLAttributes<HTMLTextAreaElement>;
 
@@ -19,7 +20,9 @@ export function Field({ title, name, value, area, rows = 2, maxLength, hidden, .
   return (
     <label className="field" hidden={hidden}>
       <span>{title}</span>
-      {area ? <textarea {...shared} rows={rows} {...control} /> : <input {...shared} maxLength={maxLength === null ? undefined : maxLength ?? 240} {...control} />}
+      {area ? <textarea {...shared} rows={rows} {...control} />
+        : control.type === "number" ? <NumberInput {...shared} {...control} />
+          : <input {...shared} maxLength={maxLength === null ? undefined : maxLength ?? 240} {...control} />}
     </label>
   );
 }

@@ -8,7 +8,7 @@ import {
   expandStreetLayoutForBuses, placeCivicPlaces, planWorldDraft, populationInfo, readWorldActivities, readWorldTransport, routineCandidates, sizeWorldDraft,
   type ActivityChoices, type Facility, type FacilityChoices, type WorldActivity, type WorldTotals,
 } from "../../simulation/world/index.ts";
-import { Card, Icon, PanelHeader, PanelTabs } from "@noopolis/ui/react";
+import { Card, Icon, NumberInput, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { worldActionTone } from "@noopolis/ui";
 import { skins } from "../../worlds/contract/index.ts";
 import type { ServicePatch } from "../shared/index.ts";
@@ -33,7 +33,7 @@ function CountField({ label, value, change, min, max }: CountFieldProps): React.
   return (
     <label className="field">
       <span>{label}</span>
-      <input type="number" step="1" min={min} max={max} required value={String(value)}
+      <NumberInput step="1" min={min} max={max} required value={String(value)}
         onChange={(event) => change(event.target.value)} />
     </label>
   );
@@ -105,17 +105,6 @@ export function WorldBuilderDrawer({ project, persist, close }: WorldBuilderDraw
   ];
   const visibleTab = availableTabs.some(([id]) => id === activeTab) ? activeTab : "population";
 
-  React.useEffect(() => {
-    window.dispatchEvent(new CustomEvent("noopolis:world-builder-tab-active", { detail: { tab: visibleTab } }));
-  }, [visibleTab]);
-  React.useEffect(() => {
-    const onTab = (event: Event): void => {
-      const tab = event instanceof CustomEvent ? (event.detail as { tab?: string } | null)?.tab : undefined;
-      if (tab === "population" || tab === "transit" || tab === "places" || tab === "routines") setActiveTab(tab);
-    };
-    window.addEventListener("noopolis:world-builder-tab", onTab);
-    return () => window.removeEventListener("noopolis:world-builder-tab", onTab);
-  }, []);
 
   React.useEffect(() => () => {
     operation.current?.abort();
