@@ -135,8 +135,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const roads = city.carriageways?.length ? city.carriageways
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
-  const offCarriageway = carriagewayBlock(roads);
   let room: ReturnType<typeof pavementRoom> | undefined;
+  let roadBlock: ReturnType<typeof carriagewayBlock> | undefined;
+  const offCarriageway = (x: number, z: number): boolean => (roadBlock ??= carriagewayBlock(roads))(x, z);
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);

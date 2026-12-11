@@ -56,7 +56,7 @@ export function* splatCityStreetLight(
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
       if (len < 2.0) continue;
       const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-      const district = cityDistrictAt(cityId, mx, mz);
+      const district = exclude.size || neon.size ? cityDistrictAt(cityId, mx, mz) : "";
       if (exclude.has(district)) continue;
 
       const steps = Math.max(1, Math.round(len / spacing));
@@ -72,7 +72,7 @@ export function* splatCityStreetLight(
           splat(x, z, neonReach, 110, 1);
           splat(x, z, 0.85, 160, 3);
         }
-        if (++ops % 120 === 0) yield;
+        if (++ops % 32 === 0) yield;
       }
     }
   }

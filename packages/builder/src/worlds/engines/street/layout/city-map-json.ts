@@ -5,7 +5,10 @@ const SMALL_BYTES = 160_000;
 const CHUNK_BYTES = 120_000;
 const SCAN_CHECK_MASK = 0x1ffff; // Check slice budget every 131,072 chars during scans.
 
-const yieldTask = (): Promise<void> => new Promise((resolve) => { setTimeout(resolve, 0); });
+export function yieldMapTask(): Promise<void> {
+  const scheduler = (globalThis as { scheduler?: { yield(): Promise<void> } }).scheduler;
+  return scheduler?.yield ? scheduler.yield() : new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 const skipWs = (s: string, i: number, end: number): number => {
   while (i < end && s.charCodeAt(i) <= 32) i++;
@@ -21,7 +24,7 @@ interface SliceClock {
 async function maybeYield(clock: SliceClock): Promise<void> {
   if (performance.now() - clock.started >= clock.budgetMs) {
     clock.yields++;
-    await yieldTask();
+    await yieldMapTask();
     clock.started = performance.now();
   }
 }
@@ -154,7 +157,7 @@ async function parseRange(s: string, rawStart: number, rawEnd: number, clock: Sl
 /** Parses JSON text across <= `sliceMs` macrotask slices so large city maps never block the main thread. */
 export async function parseJsonSliced<T>(text: string, sliceMs = 8): Promise<T> {
   if (text.length <= SMALL_BYTES) return JSON.parse(text) as T;
-  await yieldTask();
+  await yieldMapTask();
   const clock: SliceClock = { started: performance.now(), budgetMs: sliceMs, yields: 0 };
   return (await parseRange(text, 0, text.length, clock)) as T;
 }
