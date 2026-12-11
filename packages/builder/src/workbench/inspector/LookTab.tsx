@@ -6,6 +6,7 @@ import { Card, PanelBody, Row, Section, ToggleSwitch } from "@noopolis/ui/react"
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { BodyLookPicker, ModelPortrait } from "../shared/index.ts";
 import { editAgent } from "./agent-edit.ts";
+import { AppearancePicker } from "./AppearancePicker.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
 const HEARING: Record<BodyKind, { name: string; note: string }> = {
@@ -73,6 +74,7 @@ export function LookTab({ society, person, data }: { society: Society; person: P
   return (
     <PanelBody label="Look">
       <Section title="Body" label="Body"><Body society={society} person={person} /></Section>
+      {isSimulation(society) && <Section title="Appearance" label="Appearance"><AppearancePicker person={person} /></Section>}
       <ToolsPanel s={society} n={person as GraphNode} data={data} />
     </PanelBody>
   );

@@ -53,6 +53,7 @@ test("zoom removes the roof, preserves the far wall and traces the near wall and
   assert.equal(layerOf(part, 1).alpha, 1);
   assert.equal(layerOf(full, 2).alpha, 0);
   assert.equal(layerOf(full, 1).alpha, 0);
+  assert.deepEqual(full.layers.map((layer) => !!layer.indoor), [true, false, false], "only the open floor takes indoor light");
   assert.equal(part.mesh, full.mesh);
   assert.ok((original.max[1] ?? NaN) > (need(full.mesh.owners.get(home.id), home.id).max[1] ?? NaN));
   assert.equal(

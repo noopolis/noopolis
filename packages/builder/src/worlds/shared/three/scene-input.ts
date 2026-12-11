@@ -15,6 +15,8 @@ export interface MeshLayer {
   faceStart?: number;
   faceEnd?: number;
   hidden?: ReadonlySet<string>;
+  // A room's inside (an opened floor): lit by the daylight through its windows, not the sky's shadow.
+  indoor?: boolean;
 }
 
 // A body the shared robot and traffic code places: its model, place, size, heading, stride and paint.

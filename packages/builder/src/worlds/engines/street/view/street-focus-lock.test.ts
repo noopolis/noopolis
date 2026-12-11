@@ -65,3 +65,24 @@ test("an unlocked focus frames its place once; no focus leaves the view alone", 
   streetFocusLock(pane as unknown as HTMLElement, society, plain, buildings, () => {}, () => {}, new AbortController().signal);
   assert.deepEqual(plain, fresh());
 });
+
+test("a focus that names people frames them close once all of them stand in the world, and only once", () => {
+  const ui = fresh(), shots: { at: readonly number[]; span?: number | undefined }[] = [];
+  const people: Society = { ...society, worldFocus: { place: "fernsehturm", people: ["a", "b"] } };
+  const lock = streetFocusLock(pane as unknown as HTMLElement, people, ui, buildings, () => {}, () => {}, new AbortController().signal);
+  const spots = new Map<string, number[]>([["a", [10, 3, 20]]]);
+  const pose = (id: string) => (spots.has(id) ? { at: spots.get(id) } : undefined);
+  lock.opening(pose, (mark) => shots.push(mark));
+  assert.equal(shots.length, 0, "waits until every named person has a pose");
+  spots.set("b", [12, 3, 20]);
+  lock.opening(pose, (mark) => shots.push(mark));
+  lock.opening(pose, (mark) => shots.push(mark));
+  assert.equal(shots.length, 1, "frames them once");
+  assert.deepEqual(shots[0]!.at, [11, 3, 20], "on the middle of the group");
+  assert.ok((shots[0]!.span ?? Infinity) < 5, "close enough to see their faces");
+  ui.focus = society.id;
+  const later: unknown[] = [];
+  streetFocusLock(pane as unknown as HTMLElement, people, ui, buildings, () => {}, () => {}, new AbortController().signal)
+    .opening(pose, (mark) => later.push(mark));
+  assert.equal(later.length, 0, "a viewer who left for the city is not pulled back to them");
+});

@@ -199,10 +199,10 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, outfits
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
   const step = body.posture === "standing" ? item.step || 0 : 0;
   // A seated furnishing carries no look of its own; the scene's looks dress it by id.
-  const presents = looks?.presents?.(id);
-  const own = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture), false, undefined, presents) : undefined);
+  const profile = looks?.profile?.(id);
+  const own = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture), false, undefined, profile) : undefined);
   // A dressed person wears its garments' parts in place of its own; other looks wear none.
-  const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, presents) ?? own : own;
+  const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, profile) ?? own : own;
   if (look) {
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     const shown = face && look.face(face), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;

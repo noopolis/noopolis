@@ -17,6 +17,8 @@ const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
 /** The body garment a look wears: outerwear first, then a tunic or skirt, else a plain top. */
 function bodyGarment(person: Person, look: WornLook): Garment {
   if (look.outer) return outers[look.outer];
+  // A top the profile names (a hoodie, a tee) stays over a plain outfit's.
+  if (person.ownCut && look.top !== "tunic") return person.garment;
   if (look.top === "tunic") return "dress";
   if (look.legs === "skirt") return "skirt";
   if (look.top === "sweater" || look.top === "shirt") return "fitted";

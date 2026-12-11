@@ -38,11 +38,13 @@ export interface LayerDraw {
   spans: readonly Span[];
   alpha: number;
   bodies: readonly BodyInstance[];
+  indoor?: boolean;
 }
 
 export interface BodyBatch {
   alpha: number;
   bodies: readonly BodyInstance[];
+  indoor?: boolean;
 }
 
 // Flat packed far-walker dot instances (DOT_INSTANCE_FLOATS per dot) drawn in one instanced call.

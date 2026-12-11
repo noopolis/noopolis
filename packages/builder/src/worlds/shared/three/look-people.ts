@@ -7,13 +7,15 @@ import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layo
 import { frameKey, frameOf, personOf, seatContact } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
 import { restPlaced } from "./look-rest.ts";
-import { drawBeard, drawFace, drawGlasses, drawHair, drawHat, drawHead } from "./look-person-head.ts";
+import { drawFace, drawGlasses, drawHead } from "./look-person-head.ts";
+import { drawBeard, drawHair, drawHat, type Skull } from "./look-person-hair.ts";
+import { drawFarBeard, drawFarHair, drawFarHat, farBeard, farHair } from "./look-person-hair-far.ts";
 import { drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
 import { dressPerson } from "./look-person-dress.ts";
 import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
-import type { FaceExpression, Presentation } from "../../core/index.ts";
+import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 
 export type PersonPose = "standing" | "seated" | "sleeping";
 
@@ -38,9 +40,9 @@ const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
 
 /** The model of a person by id, in a pose. Seated, the thighs rest on the robot's seat; asleep, the head on its pillow.
  * A worn look (Clothing) dresses the person in its garments instead of their own; a presentation from the profile
- * (live-presentation.ts) settles whether it is drawn as a woman or a man. */
-export function personModel(id: string, child: boolean, pose: PersonPose, worn?: WornLook, presents?: Presentation): PersonModel {
-  const own = personOf(id, child, presents), p = worn ? dressPerson(own, worn) : own;
+ * (live-presentation.ts) settles whether it is drawn as a woman or a man, and its age and appearance. */
+export function personModel(id: string, child: boolean, pose: PersonPose, worn?: WornLook, profile?: ProfileLook): PersonModel {
+  const own = personOf(id, child, profile), p = worn ? dressPerson(own, worn) : own;
   const f = frameOf(p.build, p.age, p.presents), body = frameKey(p.build, p.age, p.presents), head = p.age === "child" ? "kid" : "adult";
   const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated", soft = p.presents === "woman" && p.age !== "child";
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
@@ -56,10 +58,18 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       lookPart(`person/head/${head}/${p.shape}/${soft ? "f/" : ""}${level}`, still, (m) => drawHead(m, p.age, p.shape, near, undefined, soft)),
     ];
     if (near) list.push(lookPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, still, (m) => drawFace(m, p.age, p)));
-    const { hair, hat, beard, glasses, bag } = p;
-    if (hair !== "bald") list.push(lookPart(`person/hair/${head}/${hair}/${level}`, still, (m) => drawHair(m, p.age, hair, near)));
-    if (hat !== "none") list.push(lookPart(`person/hat/${head}/${hat}/${level}`, still, (m) => drawHat(m, p.age, hat, near)));
-    if (beard !== "none") list.push(lookPart(`person/beard/${beard}/${level}`, still, (m) => drawBeard(m, p.age, beard, near)));
+    const { hair, hat, beard, glasses, bag } = p, skull: Skull = { age: p.age, shape: p.shape, soft }, fit = `${head}/${p.shape}${soft ? "/f" : ""}`;
+    if (near) {
+      // Close by, hair and hats lie over the head's own shape, the hair cut at the hat's band.
+      if (hair !== "bald") list.push(lookPart(`person/hair/${fit}/${hair}/${hat}`, still, (m) => drawHair(m, skull, hair, hat)));
+      if (hat !== "none") list.push(lookPart(`person/hat/${fit}/${hat}`, still, (m) => drawHat(m, skull, hat)));
+      if (beard !== "none") list.push(lookPart(`person/beard/${fit}/${beard}`, still, (m) => drawBeard(m, skull, beard)));
+    } else {
+      const far = farHair(hair), whiskers = farBeard(beard);
+      if (far) list.push(lookPart(`person/hair/${head}/${far}/${level}`, still, (m) => drawFarHair(m, p.age, far)));
+      if (hat !== "none") list.push(lookPart(`person/hat/${head}/${hat}/${level}`, still, (m) => drawFarHat(m, p.age, hat)));
+      if (whiskers) list.push(lookPart(`person/beard/${whiskers}/${level}`, still, (m) => drawFarBeard(m, p.age, whiskers)));
+    }
     if (near && glasses !== "none") list.push(lookPart(`person/glasses/${head}/${glasses}`, still, (m) => drawGlasses(m, p.age, glasses)));
     if (bag !== "none" && !(seated && bag === "backpack"))
       list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near, seated)));

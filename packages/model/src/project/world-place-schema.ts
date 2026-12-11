@@ -14,6 +14,8 @@ export const worldFocusSchema = z.strictObject({
   place: z.string().min(1),
   floor: z.number().int().min(0).optional(),
   lock: z.boolean().optional(),
+  // People the world opens close on, inside the place: their faces and looks are the first thing shown.
+  people: z.array(z.string().min(1)).optional(),
 });
 
 export type MapArea = z.infer<typeof mapAreaSchema>;
