@@ -164,7 +164,7 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
   const project = validateSociety(berlinSociety());
   project.population = undefined;
   // Departures are timed in 5 s ticks (12 a minute) around the lift's 20-tick cycle.
-  project.liveSession = { ...project.liveSession, simSecondsPerTick: 5, publicTransport: undefined };
+  project.liveSession = { ...project.liveSession, startMinute: 540, simSecondsPerTick: 5, publicTransport: undefined };
   project.relations = [];
   const sample = project.people.find((p) => !p.teamIds.includes("fernsehturm") && p.trips?.some((t) => t.to === "fernsehturm"))!;
   const templateTrip = sample.trips!.find((t) => t.to === "fernsehturm")!;
@@ -193,18 +193,26 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
     if (r.to === "fernsehturm" && r.ride) accessByFrom.set(r.from, r.ride.access_ticks);
   }
   assert.equal(accessByFrom.size, 13, "all 13 visitors compile a lift route to Fernsehturm");
-  const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  // Align all 13 departures on +8 of the 20-tick away phase (cab leaves at +2, next boards at +20): departures are whole
-  // minutes (12 ticks) and riders reach the lobby up to a minute after their estimate, so aim early in the gap.
-  const targetTick = Math.ceil((maxAccess + 12) / 20) * 20 + 8;
+  // Measure each real walk at 09:00. Crossings and indoor travel can delay a visitor past the route's nominal access time.
+  const approach = createSession(probeInput), lobbyAfter = new Map<string, number>();
+  const longestWalk = Math.max(...accessByFrom.values());
+  for (let tick = 0; tick < longestWalk + 180 && lobbyAfter.size < visitors.length; tick++) {
+    const { frame, events } = approach.step();
+    for (const a of frame.agents) if (visitorIds.has(a.id) && a.service === "lift/fernsehturm/main-lift" && a.stage === "waiting" && !lobbyAfter.has(a.id))
+      lobbyAfter.set(a.id, frame.tick);
+    for (const e of events) if (e.kind === "service.boarded" && e.actor && visitorIds.has(e.actor) && !lobbyAfter.has(e.actor))
+      lobbyAfter.set(e.actor, frame.tick);
+  }
+  assert.equal(lobbyAfter.size, visitors.length, "all 13 test walks reach the lift lobby");
+  // Whole-minute departures round to the nearest 12 ticks. Aim for the middle of the cab's 20-tick cycle.
+  const targetTick = Math.ceil((Math.max(...lobbyAfter.values()) + 12) / 20) * 20 + 10;
   const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-  project.liveSession = { ...project.liveSession, startMinute: 540 };
   for (const person of project.people) {
     if (!visitorIds.has(person.id)) {
       person.trips = [];
       continue;
     }
-    const depMin = 540 + Math.round((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
+    const depMin = 540 + Math.round((targetTick - lobbyAfter.get(person.id)!) / 12);
     person.trips = [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: fmt(depMin), party: undefined }];
   }
   const files = compileProject(project, liveSessionFiles);
