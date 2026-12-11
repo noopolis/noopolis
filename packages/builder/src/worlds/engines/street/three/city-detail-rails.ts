@@ -28,7 +28,8 @@ const EDGE_WHITE = rgb("#ecebe4");
 const PORTAL_STONE = rgb("#7c7770"), PORTAL_MOUTH = rgb("#16181c");
 
 // Tram heights: the rails a little over the carriageway, the wire 5.5 m up.
-const TRAM_Y = WAY_Y + 0.0085, TRAM_WIRE = metres(5.6), TRAM_POLE = metres(7.4);
+const TRAM_Y = WAY_Y + 0.0085, TRAM_POLE = metres(7.4);
+export const TRAM_WIRE = metres(5.6); // over the rails, in world units
 // Railway offsets relative to rail head height.
 const SLEEPER_DROP = metres(0.17), BALLAST_DROP = metres(0.20);
 const CONTACT_RISE = metres(5.5), MESSENGER_RISE = metres(6.6), MAST_RISE = metres(7.4);
