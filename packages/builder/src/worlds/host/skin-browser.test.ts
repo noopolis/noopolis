@@ -74,7 +74,7 @@ test(
     assert.equal(await page.getByLabel("Find a room").inputValue(), "european-union/1");
     await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
     await choosePlace(page, "quill-household");
-    const resident = page.locator('.city-resident[data-orbit-id="quill-3"]');
+    const resident = page.locator('.city-resident[data-place-kind=person][data-orbit-id="quill-3"]');
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "quill-3");
     await choosePlace(page, "hospital");
@@ -171,7 +171,7 @@ test("every Lakeside place stays closed on zoom, opens on click and closes on Es
     assert.ok(Number(await city.getAttribute("data-cut-depth")) > 0.98, place.name);
     const rooms = await city.locator(".city-room").allTextContents();
     assert.ok(await city.locator(".city-room:visible").count(), place.name);
-    const occupants = await city.locator(".city-resident")
+    const occupants = await city.locator(".city-resident[data-place-kind=person]")
       .evaluateAll((nodes: HTMLElement[]) => nodes.map((n) => n.dataset["orbitId"]));
     assert.deepEqual(occupants.sort(), place.members.map((p) => p.id).sort(), place.name);
 
@@ -216,7 +216,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
   // A new organization is its own office building standing in the town, opened on its staffed floor.
   const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
-  await office.locator(".city-resident:visible").first().waitFor();
+  await office.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("tab", { name: "Worlds" }).click();
   // World presets first, then the views no preset bundles.

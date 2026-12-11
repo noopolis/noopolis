@@ -45,7 +45,7 @@ test("a metropolis resident is visible in the apartment, on the commute and at w
   url.searchParams.set("project", project.id);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator('[data-pane="world"] .orbit-pane[data-skin="metropolis"]');
-  const seat = (person: Person) => pane.locator('.city-resident[data-orbit-id="' + person.id + '"]');
+  const seat = (person: Person) => pane.locator('.city-resident[data-place-kind=person][data-orbit-id="' + person.id + '"]');
   const street = pane.locator(".live-world-status");
   await street.waitFor({ state: "attached" });
   assert.match(String(await street.textContent()), /2 agents in place/);
