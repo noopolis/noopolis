@@ -90,3 +90,9 @@ test("narration shows the authored story at once and the model's when it comes, 
   await Promise.resolve();
   assert.deepEqual(after, [], "a chapter that is over takes no reply");
 });
+
+test("a name is checked as a whole word, so a cut-off one is not taken for the stop it starts", () => {
+  const at: StoryFacts = { ...facts, scene: "Bus 22 rides toward Centraal Station", facts: ["Bus 22 is on its way to Centraal Station."] };
+  assert.equal(groundedStory("Bus 22 heads for Centraal Station. At Centra riders change.", at, "Amsterdam", []), null);
+  assert.ok(groundedStory("Bus 22 heads for Centraal Station. They’re almost there.", at, "Amsterdam", []), "a contraction at the head of a sentence is plain");
+});

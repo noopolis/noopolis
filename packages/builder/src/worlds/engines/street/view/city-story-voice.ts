@@ -30,7 +30,7 @@ const SYSTEM = (city: string): string => "You are a warm city guide on a live to
   "spoken story for the people watching with you.\nRules:\n" +
   "- Two to four short sentences, under 60 words, present tense, plain everyday words.\n" +
   "- Sound warm, like a friend showing the city: say we and let's, and invite the listener to watch.\n" +
-  "- Every sentence must be backed by a fact. Add nothing: no feelings, sounds, light, crowds, plans or anything that has not happened yet.\n" +
+  "- Every sentence must be backed by a fact. Add nothing: no feelings, sounds, light, crowds, plans, habits or anything that has not happened yet.\n" +
   "- Call people by their first name or they, never he or she. Never mention the camera.\n" +
   "- Start with a few words that carry on from the earlier scenes, like Meanwhile or Back out on the street, but invent no tie between them.";
 // One worked chapter, so even a small model hears the voice: a story of the facts, linked on, adding nothing.
@@ -55,7 +55,12 @@ const PLAIN = new Set(("i i'm i'll i'd ok let's let a an the it it's its this th
   "all both few several one two three no not only even also yet watch look see follow join listen hear step take stay keep come go " +
   "ride walk wait together alone slowly quietly right next up down out off back everyone someone something people riders passengers " +
   "morning afternoon evening night welcome hello good our your perhaps maybe until once again another other elsewhere far close " +
-  "first later still").split(" "));
+  "first later still they're we're it's that's there's here's you're what's").split(" "));
+
+const SELF = new Set(["i", "i'm", "i'll", "i'd", "ok"]);
+// The words of a text, lower case, apostrophes straightened and a closing 's dropped: "Ana’s 7:04" is ana, 7, 04.
+const wordsOf = (text: string): Set<string> =>
+  new Set(text.toLowerCase().replace(/’/g, "'").split(/[^\p{L}\p{N}']+/u).map(w => w.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean));
 
 /** A model reply as the card shows it: no thinking, markup or quotes, at most four sentences; null when it is empty, too
  * long, or names a person, place or number the facts and the earlier scenes do not. */
@@ -67,16 +72,14 @@ export function groundedStory(reply: string, facts: StoryFacts, city: string, ea
   if (!sentences.length || sentences.join(" ").length < 20 || /\bcamera\b/i.test(text)) return null;
   const story = sentences.slice(0, 4).join(" ");
   if (story.length > LONGEST) return null;
-  const now = [facts.title, facts.scene, ...facts.facts, city].join(" ").toLowerCase(), before = earlier.join(" ").toLowerCase();
+  const now = wordsOf([facts.title, facts.scene, ...facts.facts, city].join(" ")), before = wordsOf(earlier.join(" "));
   for (const [k, sentence] of sentences.slice(0, 4).entries()) {
-    const words = sentence.split(/\s+/);
-    for (let i = 0; i < words.length; i++) {
-      const word = (words[i] ?? "").replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "").replace(/’/g, "'").replace(/'s$/, "").toLowerCase();
-      if (!word) continue;
-      // A name in the middle of a sentence, or any number, must come from this chapter's facts; only the opening
+    for (const [i, token] of sentence.split(/\s+/).entries()) {
+      const head = token.replace(/^[^\p{L}\p{N}]+/u, ""), parts = [...wordsOf(token)];
+      // A name in the middle of a sentence, or any number, must be a word of this chapter's facts; only the opening
       // sentence, the link, may name what an earlier scene showed.
-      const named = /^\p{Lu}/u.test(words[i]?.replace(/^[^\p{L}\p{N}]+/u, "") ?? "") && !(i === 0 ? PLAIN.has(word) : /^(i|i'm|i'll|i'd|ok)$/.test(word));
-      if ((named || /\d/.test(word)) && !now.includes(word) && !(k === 0 && before.includes(word))) return null;
+      const named = /^\p{Lu}/u.test(head) && !parts.every(part => (i === 0 ? PLAIN : SELF).has(part));
+      for (const part of parts) if ((named || /\d/.test(part)) && !now.has(part) && !(k === 0 && before.has(part))) return null;
     }
   }
   return story;
