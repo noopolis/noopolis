@@ -4,6 +4,7 @@
 // basin, a shower room). Same coordinates as plan-furnish.ts: interior metres about the room's centre, the back wall
 // at `back`, the door side toward +z. Every piece of furniture that stands on the floor claims its rectangle and is
 // only set down where the room holds it clear of the walls, the door's walk and every other piece.
+import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { plant, rug } from "./city-interiors.ts";
@@ -150,9 +151,7 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
   }
   const sx = far * (w / 2 - .5), sz = back + 2.1;
   plan.place(sx, sz, .9, 2, () => {
-    for (const dz of [-.5, .5]) plan.homePlaces.unshift(homeSeat(sx, .54, sz + dz, far > 0 ? Math.PI : 0, .45, sx - far * .8));
-    m.box(sx, FLOOR, sz, .9, .4, 2, "#a26c59");
-    m.box(sx + far * .32, .54, sz, .26, .55, 2.05, "#ce8c70");
+    plan.homePlaces.unshift(...sofa(m, sx, sz, 2, .54, far > 0 ? Math.PI : 0));
   }, true);
 }
 

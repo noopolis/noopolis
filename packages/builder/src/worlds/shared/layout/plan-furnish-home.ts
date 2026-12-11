@@ -1,9 +1,10 @@
 // The rooms of a home on a real footprint: a living room, kitchen, bedroom and bathroom at their usual size where the
 // room holds them, a smaller set where it does not, and shelves and plants in a large one. Same coordinates as
 // plan-furnish.ts: interior metres about the room's centre, back wall at `back`, the door side clear beyond `front`.
+import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
-import { bedEdges, bedPillows, modernBedding } from "./city-beds.ts";
+import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { chair, furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
@@ -82,7 +83,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   }
   m.box(x, .14, z, frame, .29, 2.29, "#9a7258");
   m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
-  m.box(x, .625, z + .32, bw + .03, modernBedding.quilt - .625, 1.35, quilt);
+  bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   const beds = bedPillows(m, room, x, z, bw, modernBedding);
   m.box(x, .29, z - 1.13, frame + .04, .68, .14, "#ac835e");
   // Toward the door: the bed's open side.
@@ -100,19 +101,17 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     return { p, x: sx, z: sz, at: [sx, 0, sz], child: room.child, aisleX: sx };
   });
   if (w >= 6) plant(m, s * (w / 2 - .45), front - .2, 0, 1);
-  return { label: room.name, seats, beds, homePlaces: bedEdges(beds, modernBedding.quilt) };
+  return { label: room.name, seats, beds, homePlaces: bedEdges(beds) };
 }
 
 // A sofa against the back wall, a low table and rug before it, an armchair and a plant where they fit.
 function sitting({ m, w, back, front }: Area): HomePlace[] {
   const length = Math.max(1.2, Math.min(2.6, w - 1.4)), z = back + .55;
-  m.box(-.2, FLOOR, z, length, .38, .9, "#a26c59");
-  m.box(-.2, .52, z - .3, length + .05, .55, .3, "#ce8c70");
+  const places = sofa(m, -.2, z, length, .52, Math.PI / 2);
   if (front - z > 2.2) {
     rug(m, -.2, z + 1.35, Math.min(2.6, w - .8), 1.6, "#91aaa0");
     m.box(-.2, FLOOR, z + 1.3, .9, .3, .55, "#aa855f");
   }
-  const places = [-1, 1].map(side => homeSeat(-.2 + side * length / 4, .52, z, Math.PI / 2, .45, -.2 + side * (length / 2 - .2)));
   if (w >= 3.6 && front - z > 2) {
     places.push(homeSeat(w / 2 - .6, .56, z + 1.1, Math.PI, .4));
     m.box(w / 2 - .6, FLOOR, z + 1.1, .8, .42, .8, "#c7876b");

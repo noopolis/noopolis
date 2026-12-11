@@ -1,3 +1,4 @@
+import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import { robotEnamel, robotHardware } from "./robot-hardware.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
@@ -5,7 +6,7 @@ import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
-import { bedEdges, bedPillows, modernBedding, romanBedding } from "./city-beds.ts";
+import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenue, venueFloorColor } from "./venue-programs.ts";
 import type { GuestPlace } from "./venue-kit.ts";
@@ -29,7 +30,7 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
   const w = room.people.length > 1 ? 2.08 : 1.35;
   m.box(x, 0.14, z, w + 0.13, 0.29, 2.29, "#9a7258");
   m.box(x, 0.4, z, w, modernBedding.mattress - 0.4, modernBedding.depth, "#f1dfbc");
-  m.box(x, 0.625, z + 0.32, w + 0.03, modernBedding.quilt - 0.625, 1.35, col);
+  bedQuilt(m, x, z, w, modernBedding, -.355, col);
   m.box(x, 0.708, z - 0.21, w + 0.04, 0.03, 0.17, "#e6d5b5");
   const beds = bedPillows(m, room, x, z, w, modernBedding);
   m.box(x, 0.29, z - 1.13, w + 0.17, 0.68, 0.14, "#ac835e");
@@ -41,14 +42,7 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
 }
 export function living(m: MeshSink, x: number, z: number): HomePlace[] {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
-  m.box(x, 0.19, z - 0.94, 2.86, 0.38, 1.07, "#a26c59");
-  m.box(x, 0.52, z - 1.27, 2.93, 0.61, 0.32, "#ce8c70");
-  const spots: HomePlace[] = [];
-  for (const side of [-1, 1]) {
-    spots.push(homeSeat(x + side * .63, .72, z - .83, deskHeading, .43, x + side * .98));
-    m.box(x + side * 0.63, 0.54, z - 0.83, 1.17, 0.18, 0.7, "#e4a586");
-    m.box(x + side * 1.35, 0.48, z - 0.85, 0.26, 0.43, 1.03, "#c7876b");
-  }
+  const spots = sofa(m, x, z - .94, 2.86, .72, deskHeading);
   m.box(x, 0.18, z + 0.56, 1.17, 0.46, 0.63, "#aa855f");
   m.box(x, 0.62, z + 0.56, 1.51, 0.12, 0.84, "#d9af78");
   m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
@@ -172,7 +166,7 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
     if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
     plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
   }
-  return { label, seats, beds, homePlaces: beds.length ? bedEdges(beds, roman ? romanBedding.mattress : modernBedding.quilt) : homePlaces, guests: venue?.guests };
+  return { label, seats, beds, homePlaces: beds.length ? bedEdges(beds) : homePlaces, guests: venue?.guests };
 }
 
 export interface InteriorFloor<M> {

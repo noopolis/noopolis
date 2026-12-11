@@ -1,4 +1,4 @@
-import { homeSeat, type HomePlace } from "./home-place.ts";
+import type { HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import type { Bed, BedRoom, PlacedBed, Point3 } from "./interior-types.ts";
 import { robotPillowHeight, robotPillowOffset } from "./robot-measures.ts";
@@ -41,8 +41,14 @@ export function projectBeds(beds: readonly Bed[], project: (point: Point3) => Po
   });
 }
 
-export function bedEdges(beds: Bed[], top: number): HomePlace[] {
-  return beds.map(({ id, at: [x, , z], scale, footroom }) => ({
-    ...homeSeat(x, top, z - robotPillowOffset * scale + footroom - .12, Math.PI / 2, .10), resident: id,
+export function bedEdges(beds: Bed[]): HomePlace[] {
+  return beds.map(({ id, at: [x, top, z], scale, footroom }) => ({
+    at: [x, top, z - robotPillowOffset * scale + footroom - .18], heading: Math.PI / 2, aisleX: x, posture: "seated", resident: id,
   }));
+}
+
+// Keep the top surface continuous to the foot, where someone sits on the bed edge.
+export function bedQuilt(m: MeshSink, x: number, z: number, width: number, bedding: Bedding, start: number, colour: string): void {
+  const end = bedding.depth / 2;
+  m.box(x, bedding.mattress, z + (start + end) / 2, width + .03, bedding.quilt - bedding.mattress, end - start, colour);
 }
