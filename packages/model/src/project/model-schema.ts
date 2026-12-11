@@ -24,6 +24,10 @@ export const BUILDING_USES: Record<string, string> = {
   gym: "Gym",
   clinic: "Clinic",
   grocery: "Grocery",
+  bakery: "Bakery",
+  bar: "Bar",
+  pharmacy: "Pharmacy",
+  "community-centre": "Community centre",
   // The civic places new to this list take their catalog label; hospital, library and archive keep theirs above.
   ...Object.fromEntries(civicPlaceKindIds.filter((id) => !["hospital", "library", "archive"].includes(id))
     .map((id) => [id, civicPlaces[id].label])),
