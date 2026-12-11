@@ -16,6 +16,7 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
+import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
@@ -52,10 +53,14 @@ export interface SocietyOptions {
   post: (event: SocietyEvent) => void;
 }
 
-export interface HistoryMessage { from: string; text: string; room: string }
+/**
+ * One line an agent said or heard: dir says which, to names who it was said to (or who heard it), time is the clock
+ * time, room the chat room or "said:"/"heard:" and the place where it was spoken aloud.
+ */
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
-export interface AgentHistory { messages: HistoryMessage[]; contacts: string[] }
+export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; decisions: Decision[] }
+export type { Decision, HistoryMessage };
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
@@ -220,8 +225,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       me.notes = [];
       decided.delete(spec.id);
       const reply = (await open.loop.wake({ id: open.wake.current, kind: "schedule", text: ask })).text.trim();
-      const choice = decided.get(spec.id);
-      if (!stopped) acted(spec, choice ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" }, at);
+      const choice = decided.get(spec.id) ?? { kind: "wait", text: reply || "stays put", reason: "its own decision" };
+      // What it chose, beside the wake it answered, so its profile shows each decision with what it saw.
+      world.log("decided", { agent: spec.id, beat: at, text: choice.text });
+      if (!stopped) acted(spec, choice, at);
     } finally {
       holdings.note();
       shareWorn();
@@ -325,11 +332,17 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const contacts = new Set<string>();
       for (const room of [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))]) {
         const page = await transport.roomMessages(room.id, { limit: 50 }, { token: agentId + "-token" });
-        for (const message of page.messages) messages.push({ from: message.from?.id ?? "", text: message.parts.map((part) => part.text ?? "").join(""), room: room.id });
+        for (const message of page.messages) {
+          const from = message.from?.id ?? "";
+          messages.push({ from, text: message.parts.map((part) => part.text ?? "").join(""), room: room.id, dir: from === agentId ? "said" : "heard",
+            ...(from === agentId ? { to: room.members.filter((member) => member !== agentId) } : {}), ...(message.created_at ? { time: message.created_at } : {}) });
+        }
         if (page.messages.length) for (const member of room.members) if (member !== agentId) contacts.add(member);
       }
-      for (const line of world.of(agentId).heard) messages.push({ from: line.speaker ?? line.who, text: line.band === "gist" ? "(" + line.text + ")" : line.text, room: "heard:" + line.place });
-      return { messages, contacts: [...contacts] };
+      // Talk aloud and its AI turns, from the world record, so the speaker and everyone who heard it keep the line.
+      const aloud = talkFromRecord(world.record, agentId);
+      for (const who of aloud.contacts) contacts.add(who);
+      return { messages: [...messages, ...aloud.messages], contacts: [...contacts], decisions: aloud.decisions };
     },
   };
 }

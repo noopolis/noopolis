@@ -1,4 +1,4 @@
-// The Tools tab: a place's bundles or an agent's items and body, and the tools an imported
+// The Tools tab (an agent's Look tab): a place's bundles or an agent's things, and the tools an imported
 // project brings for local runs (installed and inherited toolsets, per-tool switches).
 import * as React from "react";
 import { availableConnections, entity, scopes, type GraphNode, type Person, type Society, type Toolset } from "@noopolis/model";

@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { Card, Chip, Note, PanelBody, Row, SegmentedTabs, type ChipTone, type TabOption } from "@noopolis/ui/react";
-import { FeedText } from "../shared/index.ts";
+import { FeedText, liveWhereabouts, onLiveFrame } from "../shared/index.ts";
 import { getAgentPov, subscribeAgentPov, type PovEntry, type PovKind } from "./agent-pov.ts";
 import { LiveHoldingSection } from "./LiveHolding.tsx";
 import { RecentLines } from "./RecentLines.tsx";
@@ -53,6 +53,12 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
   const [filter, setFilter] = React.useState<Filter>("all");
 
   React.useEffect(() => subscribeAgentPov(() => setVersion((n) => n + 1)), []);
+  React.useEffect(() => onLiveFrame((projectId) => { if (projectId === society.id) setVersion((n) => n + 1); }), [society.id]);
+  // Where the agent is in the running city, from the last live frame, for tests and tools to read.
+  const seen = liveWhereabouts(society.id, person.id);
+  const where = seen?.where;
+  const placeName = (id: string | undefined): string => [...society.teams, ...(society.outdoorPlaces ?? [])].find((place) => place.id === id)?.name ?? id ?? "";
+  const now = !where ? "Not in the running city" : where.place ? "At " + placeName(where.place) : "Walking to " + placeName(where.to);
 
   const pov = getAgentPov(society, person);
   const visible = pov.feed.filter((entry) => matchesFilter(entry, filter));
@@ -68,7 +74,8 @@ export function AgentPovPanel({ society, person }: AgentPovPanelProps): React.JS
 
   const head = (
     <>
-      <section className="pov-now" aria-label="Current state">
+      <section className="pov-now" aria-label="Current state" data-mind-now data-tick={seen?.tick ?? ""} data-place={where?.place ?? ""}
+        data-to={where?.to ?? ""} data-progress={where?.progress ?? ""} data-state={!where ? "away" : where.place ? "at" : "moving"} data-now={now}>
         <div className="pov-now-head">
           <span className={"pov-dot" + (pov.live ? " is-live" : "")} aria-hidden="true" />
           <strong className="t-clip" title={pov.activity}>{pov.activity}</strong>

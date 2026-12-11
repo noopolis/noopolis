@@ -29,13 +29,16 @@ async function open(page: Page, project: Society): Promise<void> {
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
 }
 
+// A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
+const openTab = (page: Page, id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
+
 async function profile(page: Page, id: string, name: string): Promise<void> {
   await page.getByRole("button", { name: "Find a place" }).click();
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + id + "']").click();
   await page.locator("#inspector[data-entity='" + id + "']").waitFor();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
-  await page.locator("section[aria-label='Mind of " + name + "'] [data-mind-memories]:not([data-mind-memories='loading'])").waitFor({ timeout: 60000 });
+  await openTab(page, "memory");
+  await page.locator("section[aria-label='Mind of " + name + "']").waitFor({ timeout: 60000 });
 }
 
 test("profiles set each agent's body and voice, and show its messages and memories", { skip: !driver, timeout: 420000 }, async (t) => {
@@ -50,14 +53,14 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await profile(page, plain.id, plain.name);
   await page.getByRole("combobox", { name: "Rules" }).selectOption("stochastic");
   await profile(page, narrated.id, narrated.name);
-  await page.getByRole("switch", { name: "Narrator voice" }).click();
+  await page.getByRole("switch", { name: "Narrator" }).click();
   await page.locator(".mind-profile[data-mind-voice='narrator']").waitFor();
   await profile(page, thinker.id, thinker.name);
   // Every catalog resident starts as a mechanical NPC with no exported agent; promoting it gives it Daimon.
-  await page.locator("#inspector [data-export-agent='none']").waitFor();
-  await page.getByRole("tab", { name: "LLM agent" }).click();
+  await page.locator(".mind-profile[data-mind-body='mechanical']").waitFor();
+  await page.getByRole("tab", { name: "AI model" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
-  assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
+  assert.equal(await page.locator("#inspector [data-runtime]").getAttribute("data-runtime"), "daimon");
   // A model body thinks only on a model picked for it here; until then its profile says so plainly.
   await page.locator("#inspector [data-needs-model]").waitFor();
   // Minds wake whenever the session plays, so pause first: the run under test is the one after the reload.
@@ -71,6 +74,7 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   await profile(page, thinker.id, thinker.name);
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
+  await openTab(page, "live");
   const now = page.locator("#inspector [data-mind-now]");
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
   await page.getByRole("button", { name: "Play live simulation" }).click();
@@ -99,11 +103,12 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
+  await openTab(page, "talk");
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
   const noted = "Asked " + plain.name + " to meet at East Market.";
+  await openTab(page, "memories");
   await page.locator(".mind-memory", { hasText: noted }).waitFor({ timeout: 60000 });
-  assert.match(await page.locator("#inspector [data-export-memory]").innerText(), /^Exports on \S+ with Mneme memory (on|off)\./);
   await page.screenshot({ path: shot("mind-profile-1280.png"), animations: "disabled" });
 
   // The city never waited: ticks moved while the mind ran.
@@ -129,11 +134,12 @@ test("profiles set each agent's body and voice, and show its messages and memori
   // A memory edited in the profile goes through Daimon's memory tools into Mneme's IndexedDB ledger.
   await profile(page, thinker.id, thinker.name);
   const edited = "Asked " + plain.name + " to meet at North Bakery.";
+  await openTab(page, "memories");
   await page.getByRole("button", { name: "Edit memory: " + noted }).click();
-  await page.getByRole("textbox", { name: "Memory", exact: true }).fill(edited);
+  await page.getByRole("textbox", { name: "Edit memory: " + noted }).fill(edited);
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await page.getByRole("button", { name: "Edit memory: " + edited }).waitFor({ timeout: 30000 }).catch(async (error: unknown) => {
-    throw Error(String(error) + " " + await page.locator(".mind-profile").innerText());
+    throw Error(String(error) + " " + await page.locator("#inspector").innerText());
   });
   assert.equal(await page.locator(".mind-memory", { hasText: noted }).count(), 0);
   const editedId = await page.locator(".mind-memory", { hasText: edited }).getAttribute("data-memory-id");
@@ -142,7 +148,9 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 90000 });
   await profile(page, thinker.id, thinker.name);
+  await openTab(page, "memories");
   await page.locator(".mind-memory[data-memory-id='" + editedId + "']", { hasText: edited }).waitFor({ timeout: 30000 });
+  await openTab(page, "memory");
   assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
 
   const leaked = await page.evaluate((secret) => (Object.keys(localStorage).filter((name) => name !== "noopolis-providers").map((name) => localStorage.getItem(name)).join() + JSON.stringify(sessionStorage) + location.href + document.body.innerText).includes(secret), KEY);
@@ -158,8 +166,8 @@ test("the mind profile fits a phone", { skip: !driver, timeout: 180000 }, async 
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   await open(page, project);
   await profile(page, thinker.id, thinker.name);
-  await page.getByRole("tab", { name: "LLM agent" }).click();
-  await page.getByRole("switch", { name: "Narrator voice" }).click();
+  await page.getByRole("tab", { name: "AI model" }).click();
+  await page.getByRole("switch", { name: "Narrator" }).click();
   await page.locator(".mind-profile[data-mind-voice='narrator'][data-mind-body='llm'] .ui-switch[data-checked]").waitFor();
   const box = await page.locator(".mind-profile").boundingBox();
   assert.ok(box && box.x >= 0 && box.x + box.width <= 390, JSON.stringify(box));

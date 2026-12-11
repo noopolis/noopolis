@@ -67,7 +67,7 @@ test("the world, its trends, Add dock, outline and session panels, and the canva
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick="0"]').waitFor();
   await page.getByRole("button", { name: "Trends" }).click();
   assert.deepEqual(await violations(page), [], "world with trends");
-  await page.getByRole("button", { name: "Add to sim", exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByLabel("Search components").waitFor();
   assert.deepEqual(await violations(page), [], "Add dock");
   await page.keyboard.press("Escape");

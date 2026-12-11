@@ -95,7 +95,7 @@ export function Palette({ data, project, ui }: PaletteProps): React.JSX.Element 
   const wholeCity = tab?.id === "skins" && streetOnMap(project);
   return (
     <aside className="inspector component-palette" aria-label="Component palette" onKeyDown={navigate}>
-      <PanelHeader className="palette-head" title="Add to sim" subtitle="Click, or drag into place" icon="plus">
+      <PanelHeader className="palette-head" title="Add" subtitle="Click, or drag into place" icon="plus">
         <AppLink href={pageUrl("library")} className="icon-btn" aria-label="Browse Library" title="Browse Library"><Icon name="library" /></AppLink>
         <Action action="shelf" label="Close palette" icon="x" only />
       </PanelHeader>

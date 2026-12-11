@@ -223,6 +223,15 @@
   background: var(--surface-panel);
   box-shadow: var(--shadow-lg);
 }
+/* Over a drawn world (clouds, roofs, water) the first step sits on its own glass card, so it always reads. */
+.map-stage > .empty-canvas:not(.next-step) {
+  width: min(460px, calc(100% - 32px));
+  padding: var(--space-5) var(--space-5) var(--space-4);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: 0 12px 32px var(--shadow-md);
+}
 .empty-canvas > i,
 .empty-state > .icon {
   color: var(--coral);

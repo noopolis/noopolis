@@ -74,7 +74,7 @@ const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => 
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
   <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
 
-// Under Add to sim, once a society has a home and nobody has work yet: a workplace for them.
+// Under Add, once a society has a home and nobody has work yet: a workplace for them.
 function NextAddition({ society: s }: { society: Society }): React.JSX.Element | null {
   const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
   const home = groups.find((team) => team.groupType === "Household");
@@ -167,7 +167,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   return <>
     {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}>
-      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add to sim" icon="plus" className="button coral-action" canvas />
+      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add" icon="plus" className="button coral-action" canvas />
         <NextAddition society={s} /></div>}
       <OrbitView
         card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}

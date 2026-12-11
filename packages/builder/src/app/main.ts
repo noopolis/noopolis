@@ -136,8 +136,9 @@ const report = (error: unknown): void => toast(message(error));
 let dispatch: Dispatch | undefined;
 const handlers = (workbench: Workbench): Dispatch => (dispatch ??= workbench.createDispatcher(shell, projects));
 const action: Dispatch = async (name, id, options) => handlers(await loadWorkbench())(name, id, options);
-const createBlank = (name: string, type: string, world: string): void =>
-  void loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world))).catch(report);
+const createBlank = (name: string, type: string, world: string, template?: string): void =>
+  void (template ? action("start-template", template, { name })
+    : loadWorkbench().then(({ blankProject }) => projects.openNew(blankProject(name, type, world)))).catch(report);
 const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
@@ -239,7 +240,8 @@ function render(keepWorld = false): void {
     if (!focused || isPerson(focused)) ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     const selected = entity(s, ui.selected);
-    const agentTab = ui.tab === "memory" || ui.tab === "routine" || ui.tab === "live", groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
+    const agentTab = ["memory", "memories", "talk", "routine", "live", "look"].includes(ui.tab ?? ""),
+      groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
     if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
     // A group's tools sit in its How they work tab.
     if (ui.tab === "tools" && selected && !isPerson(selected) && selected.id !== s.id && selected.id !== s.rootGroupId) ui.tab = "dynamics";

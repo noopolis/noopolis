@@ -18,7 +18,7 @@ export function Cards(): React.JSX.Element {
           <PresetCard
             cover={<div className="gallery-cover" />}
             title="Amsterdam" description="The old centre, its canals, households and the people who keep it running." meta="63 agents · 46 buildings"
-            actions={<><Action action="gallery" label="Add to sim" icon="plus" className="button ink preset-add" /><Action action="gallery" label="Customize" icon="settings" className="button outline card-customize" /></>}
+            actions={<><Action action="gallery" label="Add" icon="plus" className="button ink preset-add" /><Action action="gallery" label="Customize" icon="settings" className="button outline card-customize" /></>}
           />
         </div>
       </Item>
@@ -27,7 +27,7 @@ export function Cards(): React.JSX.Element {
           <PresetCard
             leading={<span className="mini-face card-inline-avatar">{face("PV", "blue")}</span>}
             title="Pieter de Vries" description="Window host who catalogues old canal maps." meta="Agent · Amsterdam"
-            actions={<Action action="gallery" label="Add to sim" icon="plus" className="button ink preset-add" />}
+            actions={<Action action="gallery" label="Add" icon="plus" className="button ink preset-add" />}
           />
         </div>
       </Item>
@@ -36,7 +36,7 @@ export function Cards(): React.JSX.Element {
           <PresetCard
             leading={<span className="card-inline-icon"><Icon name="home" /></span>}
             title="Bakery" description="Bread before seven, cake after noon." meta="Place · 3 staff"
-            actions={<Action action="gallery" label="Add to…" icon="plus" className="button ink preset-add" />}
+            actions={<Action action="gallery" label="Add" icon="plus" className="button ink preset-add" />}
           />
         </div>
       </Item>

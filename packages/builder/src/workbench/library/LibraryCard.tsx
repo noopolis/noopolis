@@ -83,17 +83,17 @@ export function LibraryCard({ item, tab, project, personal, onOpen }: LibraryCar
   const actions = (
     <>
       {canUseOnCanvas &&
-        <Action action={asset ? "assign-asset" : "use-template"} id={ref} label={asset ? "Add to…" : "Add to sim"} icon="plus" className="button ink preset-add" />}
+        <Action action={asset ? "assign-asset" : "use-template"} id={ref} label="Add" icon="plus" className="button ink preset-add" />}
       {canStartTemplate &&
         <Action action="start-template" id={ref} label={agent ? "Create team with agent" : "Create " + noun} icon="plus"
           className={canUseOnCanvas ? "button outline preset-add" : "button ink preset-add"} />}
       {project && item.bundle &&
-        <Action action="add-bundle" id={item.bundle} label="Add to…" icon="plus" className="button ink preset-add" />}
+        <Action action="add-bundle" id={item.bundle} label="Add" icon="plus" className="button ink preset-add" />}
       {canApplySimOrSkin && preset &&
         <Action action="apply-blueprint" id={preset.id} label="Apply world" icon="plus" className="button ink preset-add" />}
       {canApplySimOrSkin && !preset &&
         <Action action={skin ? "apply-skin" : install?.action || "world-package"}
-          id={ref} label={skin ? "Apply world" : install?.label || "Add to simulation"}
+          id={ref} label={skin ? "Apply world" : install?.label || "Add"}
           icon={install?.icon || "plus"} className="button ink preset-add" />}
       {asset && !item.shared && <Action action="configure-asset" id={ref}
         label={personal ? "Edit" : "Customize"} icon="settings" className="button outline card-customize" />}

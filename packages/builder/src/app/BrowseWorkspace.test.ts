@@ -46,12 +46,25 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(canvas, /Welcome to Noopolis<\/h1>[\s\S]+Design teams and cities of AI agents visually[\s\S]+class="welcome-tools"/);
   assert.ok(sidebar.includes('data-action="delete-project" data-id="' + saved.id + '"'));
   assert.doesNotMatch(canvas, /Times Square, New York|data-frame=|data-node=|class="cast-strip"/i);
-  for (const kind of ["society", "organization", "presets", "saved"])
+  // One start: a new simulation, and the saved projects.
+  for (const kind of ["society", "saved"])
     assert.ok(canvas.includes('data-action="starter" data-id="' + kind + '"'));
+  for (const kind of ["organization", "presets"])
+    assert.ok(!canvas.includes('data-action="starter" data-id="' + kind + '"'));
+  assert.match(canvas, /New simulation/);
   for (const kind of ["society", "organization", "team"]) {
     ui.start = kind;
-    assert.ok(render().includes('id="blank-project" data-kind="' + kind + '"'));
+    assert.match(render(), new RegExp('id="blank-project"[^>]* data-kind="' + kind + '"'));
   }
+  // The new simulation form starts blank and offers real cities and ready-made simulations as pictures.
+  ui.start = "society";
+  const form = render();
+  assert.match(form, /New simulation/);
+  assert.match(form, /role="radio" aria-checked="true" aria-label="Empty town"/);
+  assert.match(form, /aria-label="Amsterdam"/);
+  assert.match(form, /Ready-made simulations/);
+  assert.doesNotMatch(form, /<select/);
+  assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);
   ui.start = "presets";
   ui.starterType = "organization";
   assert.match(render(), /data-id="preset-clank-and-slop"/);

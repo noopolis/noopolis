@@ -3,21 +3,29 @@
 import { characterRoleIds, type CharacterRole } from "../skins/character-dressing.ts";
 import type { Person, Society } from "../project/schema.ts";
 import {
-  civicsSchema, defaultCivicRoles, governmentPlaceKinds, type CivicPermission, type CivicRole, type CivicRule, type Civics,
+  civicsSchema, governmentPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule, type Civics,
   type LawChange, type RuleText,
 } from "./civics-schema.ts";
 
 type CivicProject = Pick<Society, "teams" | "people" | "civics">;
 
 /** The role catalog in effect: the project's own, or the default one. */
-export const civicRoles = (project: Pick<Society, "civics">): readonly CivicRole[] => project.civics?.roles ?? defaultCivicRoles;
+export const civicRoles = (project: Pick<Society, "civics"> & Partial<Pick<Society, "projectType">>): readonly CivicRole[] =>
+  project.civics?.roles ?? startingRoles(project);
 
 const isCharacterRole = (id: string | undefined): id is CharacterRole =>
   id !== undefined && (characterRoleIds as readonly string[]).includes(id);
 
 /** The catalog role a person holds, if any. */
-export function roleOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CivicRole | undefined {
+export function roleOf(project: Pick<Society, "civics"> & Partial<Pick<Society, "projectType">>, person: Pick<Person, "civicRole">): CivicRole | undefined {
   return person.civicRole === undefined ? undefined : civicRoles(project).find((role) => role.id === person.civicRole);
+}
+
+/** What a person does, as their card and profile show it: their job and the catalog role they hold, if any. */
+export function titleOf(project: Pick<Society, "civics" | "projectType">, person: Pick<Person, "civicRole" | "role">): string {
+  const job = person.role?.trim() ?? "";
+  const role = roleOf(project, person)?.name ?? "";
+  return [job, role.toLowerCase() === job.toLowerCase() ? "" : role].filter(Boolean).join(" · ");
 }
 
 /** How a skin dresses a person: its role's dress, or a costume id saved before roles had a catalog. */

@@ -63,7 +63,16 @@
 .mind-message-head { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
 .mind-message-head b { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-strong); }
 .mind-message-head small { font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
+.mind-message-head time { margin-left: auto; flex: none; font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--text-faint); }
 .mind-message p { margin: 2px 0 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.mind-decision .mind-message-head b { white-space: normal; }
+.mind-saw { margin-top: 4px; }
+.mind-saw summary { width: max-content; font-size: var(--text-sm); color: var(--text-faint); cursor: pointer; }
+.mind-saw summary:hover, .mind-saw[open] summary { color: var(--text-muted); }
+.mind-saw pre {
+  margin: 4px 0 0; padding: var(--space-2); max-height: 220px; overflow: auto; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--text-muted); font: var(--text-sm) / var(--leading-normal) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}
 
 .mind-add {
   display: flex; align-items: center; gap: var(--space-1); padding: 3px; border: var(--border-width) solid var(--line-subtle);
@@ -97,3 +106,27 @@
 .said-by { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); }
 .said-by.is-self { color: var(--brand); }
 .said-line.is-opened { background: var(--surface-raised); box-shadow: inset 3px 0 0 var(--focus-ring); }
+
+/* One memory list: each marked starting or learned, a secret marked too, edited in place. */
+.mind-memory-body { display: grid; gap: 2px; min-width: 0; }
+.mind-memory-tags { display: flex; gap: var(--space-1); }
+.mind-memory-tag { font-size: var(--text-sm); color: var(--text-faint); }
+.mind-memory-tag.secret { color: var(--warning); }
+.mind-memory[data-memory-kind="starting"] .mind-memory-tag:first-child { color: var(--text-muted); }
+.mind-memory-buttons { display: flex; }
+.mind-memory-edit { display: grid; gap: var(--space-1); }
+.mind-memory-edit textarea {
+  width: 100%; min-height: 64px; padding: var(--space-1) var(--space-2); border: var(--border-width) solid var(--accent-line);
+  border-radius: var(--radius-sm); background: var(--well); color: var(--text-strong); font: inherit; font-size: var(--text-sm); resize: vertical;
+}
+.mind-memory-actions { display: flex; justify-content: flex-end; gap: var(--space-1); }
+/* Adding a tie: who, then one press on its kind; any other kind is typed in the row below. */
+.add-tie { display: grid; gap: var(--space-2); }
+.add-tie > select { width: 100%; min-height: var(--control-sm); }
+.tie-kinds { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.ds-panel-foot .tie-kinds > .ds-chip { width: auto; }
+.ds-panel-foot .add-tie .ds-add-row-btn { width: var(--control-sm); }
+.add-tie .ds-add-row { padding: 0; }
+.add-tie .ds-add-row > input { flex: 1 1 0; min-width: 0; min-height: var(--control-sm); font-size: var(--text-sm); }
+/* The Mind tab's model, when none is set up yet: the offer to set one up spans the card. */
+.mind-model-empty { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); }

@@ -160,7 +160,7 @@ export function SavedProjects({ data, ui }: { data: LibraryWorkspace; ui: ViewSt
             className="button quiet"
           />
         )}
-        <Action action="starter" id="team" label="New team" icon="people" className="button quiet" />
+        <Action action="starter" id="society" label="New simulation" icon="plus" className="button quiet" />
         <Action action="import" label="Import project" icon="open" className="button quiet" />
       </footer>
     </section>

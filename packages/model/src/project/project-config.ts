@@ -1,6 +1,6 @@
 // The exported project checks bundle simulationSource and teamDirectory (scripts/build-project-checks.ts),
 // so type changes here must not change the emitted JavaScript.
-import { DEFAULT_RUNTIME } from "./agent-execution.ts";
+import { exportedRuntime } from "./agent-execution.ts";
 import { wireTools, type AgentManifest } from "./tool-wiring.ts";
 import { stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.ts";
@@ -87,7 +87,7 @@ export function agentSource(person: Person, wire?: (manifest: AgentManifest) => 
     kind: "agent",
     name: person.id,
     ...(person.summary ? { description: person.summary } : {}),
-    runtime: person.runtime || DEFAULT_RUNTIME,
+    runtime: exportedRuntime(person),
     workspace: { docs, ...(repos?.length ? { resources: repos } : {}) },
   };
   if (person.execution) manifest.execution = person.execution;

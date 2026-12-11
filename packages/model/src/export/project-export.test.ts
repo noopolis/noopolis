@@ -77,3 +77,24 @@ test("a group nobody is in stays a place in the world and never stops the export
   assert.ok(seen?.teams.some((team) => team.id === "jordaan-cafe"), "the live world still sees the cafe as a place");
   assert.doesNotThrow(() => compileProject(society, preview));
 });
+
+test("a design saved with an older runtime or engine still loads, and Daimon's engine follows the agent's model", () => {
+  const model = (provider: string) => ({ model: { primary: { provider, name: "m" } } });
+  const saved = ward();
+  saved.people = saved.people.map((person, index) => ({
+    ...person, mind: { body: "llm" },
+    ...[
+      { runtime: { name: "daimon", options: { engine: "grok" } }, execution: model("openai") },
+      { runtime: "daimon", execution: model("xai") },
+      { runtime: "openclaw", execution: model("google") },
+    ][index],
+  }));
+  const society = validateSociety(saved);
+  const files = compileProject(society, preview);
+  assert.deepEqual(agents(files).map((path) => runtimeOf(files, path)),
+    ["daimon", { name: "daimon", options: { engine: "grok" } }, "openclaw"]);
+  const google = society.people[0];
+  assert.ok(google);
+  google.execution = model("google");
+  assert.deepEqual(runtimeOf(compileProject(society, preview), "agents/ada/Spawnfile"), { name: "daimon", options: { engine: "agy" } });
+});

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { AddRow, Card, Choice, ChoiceTiles, CodeEditor, Dropdown, Field, InlineText, Segmented, SegmentedTabs, SelectField, ToggleSwitch } from "@noopolis/ui/react";
+import { AddRow, Card, Choice, ChoiceTiles, CodeEditor, CoverPicker, Dropdown, Field, InlineText, Segmented, SegmentedTabs, SelectField, ToggleSwitch } from "@noopolis/ui/react";
 import { Group, Item } from "./parts.tsx";
 
 const speeds = [{ id: "slow", label: "Slow" }, { id: "normal", label: "Normal" }, { id: "fast", label: "Fast" }] as const;
@@ -7,6 +7,11 @@ const views = [{ value: "all", label: "All", count: 12 }, { value: "people", lab
 const models = [{ value: "mechanical", label: "Mechanical rules", icon: "agent" }, { value: "llm", label: "LLM agent", meta: "needs a provider" }] as const;
 const kinds = [{ id: "home", label: "Household", detail: "People who live together", icon: "home" },
   { id: "work", label: "Organization", detail: "A workplace", icon: "org" }] as const;
+const places = [
+  { id: "blank", label: "Start blank", options: [{ id: "", label: "Empty town", detail: "Add people and places as you go." }] },
+  { id: "cities", label: "Real cities", options: [{ id: "amsterdam", label: "Amsterdam", detail: "Canal houses and trams." },
+    { id: "rome", label: "Imperial Rome", detail: "The city under Constantine." }] },
+];
 const yaml = "name: Bakery\nopens: \"06:00\"\nstaff:\n  - baker\n  - shop assistant\n";
 
 // Every input: switches, segmented choices, menus, fields and the code editor.
@@ -15,6 +20,7 @@ export function Controls(): React.JSX.Element {
   const [speed, setSpeed] = React.useState<string>("normal");
   const [view, setView] = React.useState("all");
   const [model, setModel] = React.useState("mechanical");
+  const [place, setPlace] = React.useState("");
   const [kind, setKind] = React.useState<"home" | "work">("home");
   const [name, setName] = React.useState("Pieter de Vries");
   const [code, setCode] = React.useState(yaml);
@@ -34,6 +40,9 @@ export function Controls(): React.JSX.Element {
       </Item>
       <Item label="ChoiceTiles (one of a few, as big buttons)">
         <ChoiceTiles label="Group type" value={kind} options={kinds} onChange={setKind} />
+      </Item>
+      <Item label="CoverPicker (one of many, searchable pictures in groups)">
+        <CoverPicker label="Where it happens" value={place} groups={places} onChange={setPlace} searchLabel="Search places" />
       </Item>
       <Item label="Dropdown">
         <Dropdown label="Mind" value={model} options={models} onChange={setModel} action={{ label: "Set up providers", icon: "settings", onSelect: () => undefined }} />

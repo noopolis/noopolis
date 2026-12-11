@@ -137,7 +137,7 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Find a place" }).click();
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
+  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
   await page.getByRole("tab", { name: "AI model" }).click();
   const picker = page.getByRole("combobox", { name: "Model", exact: true });
   const options = await picker.locator("option").allInnerTexts();
@@ -149,10 +149,11 @@ test("providers: endpoints, hosted keys and browser finders feed the agent model
   await page.getByRole("button", { name: "Find a place" }).click();
   await page.getByRole("combobox", { name: "Search places, agents and vehicles" }).fill(thinker.name);
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + thinker.id + "']").click();
-  await page.locator("#inspector button[data-action='tab'][data-id='memory']").click();
+  await page.locator("#inspector button[data-action='tab'][data-id='memory']").dispatchEvent("click");
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   // The mind wakes on its own while the session plays: there is no run to start.
   const before = Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
+  await page.locator("#inspector button[data-action='tab'][data-id='live']").dispatchEvent("click");
   const now = page.locator("#inspector [data-mind-now]");
   await now.and(page.locator("[data-to='" + MARKET + "']")).waitFor({ timeout: 90000 }).catch(async (error: unknown) => {
     throw Error(String(error) + " " + JSON.stringify(open.chats) + " " + await page.locator(".live-dock").getAttribute("data-mind-note"));

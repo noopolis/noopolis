@@ -1,4 +1,4 @@
-// The inspector's Overview tab for groups and the society, and the Mind tab's recall packet.
+// The inspector's Overview tab for groups and the society, and the Memory tab's recall file.
 import * as React from "react";
 import { children, descendants, entity, roomSummaries, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
@@ -122,14 +122,14 @@ export function Overview({ s, n, folder, showInterior = false }: { s: Society; n
   );
 }
 
-// A prepared Mneme memory packet: what this agent could recall, opened from a file.
+// A saved recall file (a prepared Mneme memory packet): what this agent could recall, opened from a file.
 export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX.Element {
   const record = ui.memories.get(ui.societyId + "/" + n.id);
   return (
-    <section className="ds-section" aria-label="Recall packet">
+    <section className="ds-section" aria-label="Recall file">
       <header className="ds-section-head">
-        <Kicker>Recall packet</Kicker>
-        <Action action="memory-file" label={record ? "Open another" : "Open packet"} icon="open" className="ds-link" id={n.id} canvas />
+        <Kicker>Recall file</Kicker>
+        <Action action="memory-file" label={record ? "Open another" : "Open a file"} icon="open" className="ds-link" id={n.id} canvas />
       </header>
       {record ? (
         <div className="ds-card insp-packet">
@@ -139,7 +139,7 @@ export function RecallPacket({ n, ui }: { n: Person; ui: ViewState }): React.JSX
             <article key={i} className="memory-entry"><b>{b.heading}</b><p>{b.text}</p></article>
           )) : <p className="ds-note">No recalled sections.</p>}
         </div>
-      ) : <p className="ds-note">Open a prepared Mneme memory packet to see what {n.name} could recall.</p>}
+      ) : <p className="ds-note">Open a saved recall file to see what {n.name} could remember from it.</p>}
     </section>
   );
 }

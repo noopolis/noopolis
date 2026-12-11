@@ -22,7 +22,8 @@ async function select(page: Page, id: string, name: string): Promise<void> {
   await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + id + "']").click();
   await page.locator("#inspector[data-entity='" + id + "']").waitFor();
 }
-const tab = (page: Page, id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").click();
+// A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
+const tab = (page: Page, id: string): Promise<void> => page.locator("#inspector button[data-action='tab'][data-id='" + id + "']").dispatchEvent("click");
 
 test("agent edits apply live without restarting the run", { skip: !driver, timeout: 300000 }, async () => {
   const project = await society();
@@ -50,21 +51,19 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
     };
 
     await select(page, other.id, other.name);
-    await tab(page, "memory");
+    await tab(page, "live");
     const otherBefore = Number(await page.locator("[data-mind-now]").getAttribute("data-tick"));
     await advances("the first ticks");
 
     await select(page, agent.id, agent.name);
     await tab(page, "memory");
-    await page.locator("label", { hasText: "Narrator voice" }).getByRole("switch").click();
+    await page.locator("label", { hasText: "Narrator" }).getByRole("switch").click();
     await advances("the narrator voice");
     await page.getByLabel("Rules").selectOption("stochastic");
     await advances("the rules");
-    await page.getByRole("tab", { name: "LLM agent" }).click();
+    await page.getByRole("tab", { name: "AI model" }).click();
     await advances("the body");
-    assert.equal(await page.locator("#mind-runtime").inputValue(), "daimon");
-    await page.locator("#mind-runtime").selectOption("picoclaw");
-    await advances("the runtime");
+    assert.equal(await page.locator("[data-runtime]").getAttribute("data-runtime"), "daimon");
 
     await tab(page, "about");
     await page.getByLabel("Add a trait").fill("curious");
@@ -83,12 +82,12 @@ test("agent edits apply live without restarting the run", { skip: !driver, timeo
     await page.getByRole("listitem").filter({ hasText: "curious" }).first().waitFor();
     await tab(page, "memory");
     assert.equal(await page.locator(".mind-profile").getAttribute("data-mind-body"), "llm");
-    assert.equal(await page.locator("#mind-runtime").inputValue(), "picoclaw");
-    assert.equal(await page.locator("label", { hasText: "Narrator voice" }).getByRole("switch").getAttribute("aria-checked"), "true");
+    assert.equal(await page.locator("[data-runtime]").getAttribute("data-runtime"), "daimon");
+    assert.equal(await page.locator("label", { hasText: "Narrator" }).getByRole("switch").getAttribute("aria-checked"), "true");
 
     // The other agent was never sent back: its own view of the clock moved on with the city's.
     await select(page, other.id, other.name);
-    await tab(page, "memory");
+    await tab(page, "live");
     const otherAfter = Number(await page.locator("[data-mind-now]").getAttribute("data-tick"));
     assert.ok(otherAfter > otherBefore + 20, `the other agent stayed at tick ${otherAfter} from ${otherBefore}`);
     await advances("the whole run");

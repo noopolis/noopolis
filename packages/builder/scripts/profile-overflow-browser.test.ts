@@ -6,7 +6,7 @@ import { driver, launchChrome } from "./chrome-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const LONG = " Of The Extraordinarily Long And Winding Municipal Boulevard Number Seventeen";
-const TABS = ["about", "live", "relations", "tools", "routine", "memory"];
+const TABS = ["about", "live", "look", "relations", "memory", "memories", "routine", "talk"];
 
 async function society(): Promise<Society> {
   const { registryDocument } = await import("../src/simulation/catalog/index.ts");
@@ -32,8 +32,9 @@ test("the profile panel fits its width with long place names", { skip: !driver, 
       await page.locator(".place-finder-result[data-type='agent'][data-place-id='" + agent.id + "']").click();
       await page.locator("#inspector[data-entity='" + agent.id + "']").waitFor();
       for (const tab of TABS) {
-        await page.locator("#inspector button[data-action='tab'][data-id='" + tab + "']").click();
-        if (tab === "memory") await page.locator("[data-mind-now]").waitFor();
+        // A tab that does not fit the panel sits under More, out of sight; its button still takes the press.
+        await page.locator("#inspector button[data-action='tab'][data-id='" + tab + "']").dispatchEvent("click");
+        if (tab === "memory") await page.locator(".mind-profile").waitFor();
         if (tab === "routine") await page.locator(".routine-live-card").waitFor();
         await page.locator("#inspector[data-tab='" + tab + "'] button.current[data-id='" + tab + "']").waitFor();
         const wide = await page.evaluate(() => [document.querySelector<HTMLElement>("#inspector")!, ...Array.from(document.querySelectorAll<HTMLElement>("#inspector *"))]

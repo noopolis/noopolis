@@ -16,7 +16,7 @@ test("the Add dock offers every civic place in the skin's names and models, and 
   url.hash = "world";
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
   await page.locator('.orbit-pane[data-live-tick="0"]').waitFor();
-  await page.getByRole("button", { name: "Add to sim", exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("tab", { name: "Places" }).click();
   const entries = page.locator('.palette-entry[data-action="add-place"]');
   assert.equal(await entries.count(), 15);

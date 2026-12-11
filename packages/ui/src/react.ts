@@ -30,3 +30,4 @@ export * from "./forms/AddRow/index.ts";
 export * from "./forms/CodeEditor/index.ts";
 export * from "./forms/ChoiceTiles/index.ts";
 export * from "./forms/NumberInput/index.ts";
+export * from "./forms/CoverPicker/index.ts";

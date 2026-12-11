@@ -63,6 +63,17 @@ export function TimelineDrawer({
   const [inspectMinute, setInspectMinute] = React.useState<number | null>(null);
   const [jumpTarget, setJumpTarget] = React.useState<number | null>(null);
   const technical = useTechnicalDetails();
+  // The map dock sits above the drawer in its own corner: it reads the drawer's height from the panel.
+  const drawer = React.useRef<HTMLElement>(null);
+  React.useLayoutEffect(() => {
+    const el = drawer.current, panel = el?.closest<HTMLElement>(".map-panel");
+    if (!el || !panel) return;
+    const write = (): void => panel.style.setProperty("--timeline-drawer-height", el.offsetHeight + "px");
+    write();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(write);
+    observer?.observe(el);
+    return () => { observer?.disconnect(); panel.style.removeProperty("--timeline-drawer-height"); };
+  }, []);
 
   React.useEffect(() => {
     if (seeking) setInspectMinute(null);
@@ -139,7 +150,7 @@ export function TimelineDrawer({
   };
 
   return (
-    <section className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
+    <section ref={drawer} className="timeline-drawer" role="region" aria-label="Expanded timeline" data-fidelity={fidelity}>
       <div className="tl-jump-deck">
         <div className="tl-deck-left">
           <button
@@ -193,9 +204,12 @@ export function TimelineDrawer({
               {seekingLabel || "Jumping…"} · Stop here
             </ChipButton>
           ) : (
-            <ChipButton tone="gold" onClick={() => triggerJump(activeTarget)}>
-              Jump to {formatTimeAt(activeTarget)}{technical ? ` (${supportsCoarseSeek ? "coarse" : "step"} · ~${jumpEstSec.toFixed(1)}s)` : ""}
-            </ChipButton>
+            // A time picked on the rail, not one of the chips, jumps from here.
+            jumpTarget !== null && !TIME_JUMP_PRESETS.some((preset) => preset.minute === jumpTarget) && (
+              <ChipButton tone="gold" title={"Takes about " + Math.max(1, Math.round(jumpEstSec)) + " s"} onClick={() => triggerJump(activeTarget)}>
+                Jump to {formatTimeAt(activeTarget)}{technical ? ` (${supportsCoarseSeek ? "coarse" : "step"} · ~${jumpEstSec.toFixed(1)}s)` : ""}
+              </ChipButton>
+            )
           )}
           <button
             type="button"

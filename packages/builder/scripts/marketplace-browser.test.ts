@@ -102,7 +102,7 @@ test(
     await page.getByRole("link", { name: "Library", exact: true }).click();
     await page
       .getByRole("article", { name: "signal-desk" })
-      .getByRole("button", { name: "Add to sim" })
+      .getByRole("button", { name: "Add", exact: true })
       .click();
     await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
     const nested = (await saved()).societies[0];

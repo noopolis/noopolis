@@ -18,7 +18,8 @@ import { saveView } from "./page-state.ts";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory", "place", "members", "dynamics"];
+const tabs: readonly string[] = ["about", "live", "look", "relations", "tools", "simulation", "routine", "memory", "memories", "talk", "place", "members",
+  "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 
@@ -104,6 +105,14 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         ui.outline = !ui.outline;
         saveView(ui);
         render(true);
+        break;
+      case "government":
+        // The Add search's Government entry: the outline opens on its Government section.
+        ui.outline = true;
+        saveView(ui);
+        if (session.page !== "map") navigate("map");
+        else render(true);
+        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-section="government"]')?.scrollIntoView({ block: "start" }));
         break;
       case "set-behavior": {
         const project = current();
@@ -210,7 +219,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         const preset = projectTemplates(session.data).find((p) => p.id === id);
         if (!preset) throw Error("Choose a project preset.");
         const create = (template: typeof preset): void =>
-          openNew(projectFromTemplate(template, availableProjectName(session.data, template.name)));
+          openNew(projectFromTemplate(template, availableProjectName(session.data, options.name || template.name)));
         create(preset);
         break;
       }

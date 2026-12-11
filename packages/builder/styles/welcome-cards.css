@@ -9,9 +9,15 @@
 }
 .canvas-greeting a:hover, .canvas-greeting a:focus-visible { color: var(--lime); text-decoration-color: currentColor; }
 .welcome-tools {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(9px, 1.5cqi, 17px);
-  width: min(100%, 890px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(9px, 1.5cqi, 17px);
+  width: min(100%, 640px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
 }
+/* The one start card lies on its side: the town on the left, what it does on the right. */
+.welcome-tools .start-card { flex-direction: row; align-items: stretch; }
+.welcome-tools .start-card .start-art { flex: 0 0 46%; aspect-ratio: 1.74; border-bottom: 0; border-right: 1px solid var(--welcome-cards-start-art-line); }
+.welcome-tools .start-card .preset-info { flex: 1 1 auto; min-width: 0; align-self: center; padding: var(--space-4) var(--space-5); }
+.welcome-tools .start-card .preset-card-title { font-size: var(--text-xl); }
+.welcome-tools .start-card .preset-desc { font-size: var(--text-md); white-space: normal; }
 /* Each start card is a PresetCard; only the tinted art and the accent of its arrow are its own. */
 .welcome-tools .start-card {
   --paper: var(--welcome-cards-start-card-paper); --light: var(--welcome-cards-start-card-light); --accent: var(--welcome-cards-start-card-accent);

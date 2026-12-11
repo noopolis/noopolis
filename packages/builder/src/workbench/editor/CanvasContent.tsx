@@ -1,6 +1,6 @@
 // The canvas markup: group frames with their members, ports, tie labels and the agent strip under the canvas.
 import * as React from "react";
-import { absolute, entity, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
+import { absolute, entity, titleOf, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { Avatar, groupIcon, needsModel, pageUrl } from "../shared/index.ts";
@@ -33,7 +33,7 @@ function Actor({ society: s, view, tile: b }: { society: Society; view: CanvasMa
   return <div className={"actor " + tone(s, p) + " " + (p.id === view.selected ? "chosen" : "")} data-node={p.id} style={position(b)}>
     <button className="actor-select" data-drag={p.id} data-action="select" data-id={p.id} aria-label={"Inspect " + p.name}>
       <span className="actor-image"><Avatar society={s} agent={p} />{lead && <i className="lead-marker" title="Group lead">◆</i>}</span>
-      <b>{p.name}</b><small>{p.role || "Agent"}</small></button>
+      <b>{p.name}</b><small>{titleOf(s, p) || "Agent"}</small></button>
     {needsModel(s, p) && <button type="button" className="actor-needs-model" data-action="select" data-id={p.id} data-tab="memory"
       title={"Pick a model for " + p.name + " in its Mind tab"}>No model</button>}
     <Handles box={b} name={p.name} /></div>;
@@ -80,7 +80,7 @@ function GroupFrame({ society: s, view, scene, frame: b }: FrameProps): React.JS
 export function MapContent({ society: s, view, scene }: { society: Society; view: CanvasMarkupView; scene: CanvasScene }): React.JSX.Element {
   const roots = scene.frames.filter((frame) => !frame.parent || !scene.byId.has(frame.parent.id));
   return <>
-    <div className={"viewport " + (view.tool === "pan" ? "pan-mode" : "")} tabIndex={0} aria-label="Project node editor"><div className="world">
+    <div className={"viewport " + (view.tool === "pan" ? "pan-mode" : "")} tabIndex={0} aria-label="Project canvas"><div className="world">
       {roots.map((frame) => <GroupFrame key={frame.id} society={s} view={view} scene={scene} frame={frame} />)}
       <svg className="wires" aria-hidden="true" width="1" height="1" />
       <div className="wire-labels">{scene.edges.flatMap(({ rel }) => rel ? [rel] : []).map((rel) =>
@@ -88,6 +88,6 @@ export function MapContent({ society: s, view, scene }: { society: Society; view
           title={entity(s, rel.from)?.name + " → " + rel.type + " → " + entity(s, rel.to)?.name}>{rel.type}<span>›</span></button>)}</div>
     </div></div>
     {!scene.frames.length && <div className="empty-canvas"><i><CanvasIcon name="nodes" /></i><h2>Empty canvas</h2>
-      <Action action="shelf" label="Add your first node" icon="plus" className="button outline" canvas /></div>}
+      <Action action="shelf" label="Add your first agent or group" icon="plus" className="button outline" canvas /></div>}
   </>;
 }

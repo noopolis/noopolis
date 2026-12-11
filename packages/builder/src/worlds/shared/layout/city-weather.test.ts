@@ -280,3 +280,10 @@ test("clouds drift at physical wind speed independent of map span, morph over 10
   const sSeek = need(playback({ renderTick: 250, tickSeconds: 5, cloudSecPerTick: cloudSecAt300x, skyEpoch: 2, weather, daylight: { light: 1 } })?.sky);
   assert.deepEqual([...sSeek.drift, sSeek.evolve], [...fresh.drift, fresh.evolve], "epoch change snaps to exact sim-time frame");
 });
+
+test("a close look at one house of a small town is clear of cloud, while the whole town keeps its sky", () => {
+  const sky = need(createCityWeather(scene)(frame({ cloud: .6 }))?.sky);
+  const [left = 0, right = 0] = scene.bounds, across = right - left;
+  assert.equal(skyFade(sky, across / 3), 0, "the camera is under the clouds, not in a fog of them");
+  assert.ok(skyFade(sky, across * 1.6) > .9, "the town from afar keeps its clouds");
+});

@@ -1,9 +1,10 @@
 /* The row of text tabs under a side panel's header: the current tab is underlined in the accent. */
 .ds-tabs {
-  flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px;
+  position: relative; flex: none; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 12px;
   border-bottom: var(--border-width) solid var(--line); overflow-x: auto; scrollbar-width: none;
 }
 .ds-tabs::-webkit-scrollbar { display: none; }
+.ds-tabs-list { display: flex; align-self: stretch; gap: inherit; }
 .ds-tabs button {
   position: relative; align-self: stretch; flex-shrink: 0; display: flex; align-items: center; gap: 3px; padding: 0 1px;
   font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--faint); white-space: nowrap;
@@ -15,3 +16,8 @@
   font: var(--text-md) var(--sans);
   font-variant-numeric: tabular-nums;
 }
+/* Tabs that do not fit stay in the row out of sight (still measured), listed under More. */
+.ds-tabs .is-overflow { position: absolute; visibility: hidden; pointer-events: none; }
+.ds-tabs .ds-tabs-more { color: var(--faint); }
+.ds-tabs .ds-tabs-more:hover, .ds-tabs .ds-tabs-more[data-popup-open] { color: var(--ink); }
+.ds-tabs .ds-tabs-more .icon { width: 12px; height: 12px; }
