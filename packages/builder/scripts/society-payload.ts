@@ -26,7 +26,7 @@ export interface PiSession {
   subscribe: (listener: (event: SessionEvent) => void) => () => void;
 }
 export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void }
-export type StreamFn = (model: unknown, context: { messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
+export type StreamFn = (model: unknown, context: { systemPrompt?: string; messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
 
 export interface SocietyModule {
   Session: new (options: object) => PiSession;

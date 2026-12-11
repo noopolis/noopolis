@@ -37,7 +37,9 @@ describe("a cafe scene on the scripted model", () => {
     const going = new Set<string>();
     let finish = (): void => undefined;
     const done = new Promise<void>((resolve) => { finish = resolve; });
+    const said: { agent: string; beat: number; text: string }[] = [];
     const post = (event: SocietyEvent): void => {
+      if (event.kind === "say") said.push({ agent: event.agent, beat: event.beat, text: event.text });
       if (event.kind !== "act") return;
       acts.push(event.agent + " " + event.text);
       if ("go" in event && event.go) going.add(event.agent);
@@ -59,6 +61,14 @@ describe("a cafe scene on the scripted model", () => {
     const text = acts.join("\n");
     for (const want of ["dev arrives at Brewed Awakening", "dev says at the counter: “@max one flat white please”", "dev holds out cash 4 to Max", "max takes cash 4 from Dev",
       "max makes a flat white at the espresso machine", "dev takes the flat white from the counter", "dev drinks the flat white"]) expect(text).toContain(want);
+    // Every line said aloud links to what its model was given and what it answered, for See prompt.
+    expect(said.length).toBeGreaterThan(1);
+    for (const line of said) {
+      const trace = started.line(line.agent, line.beat, line.text);
+      expect(trace?.said).toBe(line.text);
+      expect(trace?.asks.at(-1)?.prompt).toMatch(/\S/);
+      expect(trace?.asks.at(-1)?.reply).toContain(line.text);
+    }
     const files = await started.files();
     const world = (files.find((file) => file.path.endsWith("world.jsonl"))?.text ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { kind: string; agent?: string; band?: string; text?: string });
     const gusHeard = world.filter((entry) => entry.kind === "heard" && entry.agent === "gus");
