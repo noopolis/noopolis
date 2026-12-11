@@ -114,6 +114,8 @@ export function storyCard(pane: HTMLElement): StoryCard {
       stop.hidden = resume.hidden = live.hidden = true;
       root.dataset["state"] = "ended";
       name.textContent = "The end";
+      step.textContent = "Tour complete";
+      for (const dot of marks) dot.dataset["state"] = "done";
       const block = el("article", "city-story-block");
       block.append(el("p", "city-story-line", text));
       add(block);

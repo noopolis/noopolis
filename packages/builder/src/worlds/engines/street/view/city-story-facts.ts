@@ -140,7 +140,7 @@ function journeyFacts(moment: Moment, v: MomentVehicle | undefined, agents: read
       "We will follow riders who change there."].filter(Boolean),
     authored: told(link, lead(link, line + " heads" + toward + (count ? " with " + riders(count) + " aboard." : ".")),
       station && "At " + station + ", riders can change to other lines.",
-      named[0] ? named[0] + " is one of them. Let's see where " + named[0] + " goes." : "Let's see where some of them go next."),
+      named[0] ? named[0] + " is one of them. Let's see if " + named[0] + " changes there." : "Let's see if any of them change there."),
   };
 }
 
