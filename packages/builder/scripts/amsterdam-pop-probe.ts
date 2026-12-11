@@ -11,7 +11,7 @@ import { writeFile } from "node:fs/promises";
 import type { Page } from "playwright-core";
 import { launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
-import { openAmsterdam, settled, setPose, type Pose } from "./amsterdam-look-probe.ts";
+import { openAmsterdam, settled, type Pose } from "./amsterdam-look-probe.ts";
 
 const POP_LEVEL = 32, POP_PIXELS = 25, EDGE = 0.06;
 const FAR: Pose = { anchor: [-150, 4, -38], yaw: -0.12, tilt: 0.3, zoom: 0.8 };
