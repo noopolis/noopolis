@@ -4,7 +4,7 @@ import { householdMeals, isHousehold } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../../simulation/world/index.ts";
 import { streetContext } from "./street-paths-context.ts";
-import { streetLocator, streetNavigation, floorInWorld, housePhase, isBedtime } from "../../../shared/layout/index.ts";
+import { streetLocator, streetNavigation, floorInWorld, homeActivity, housePhase, houseRoutineSpot, isBedtime } from "../../../shared/layout/index.ts";
 import { anchorsOnly, trafficInstances } from "../../../shared/three/index.ts";
 
 test("housePhase maps local minutes to sleep, kitchen, living and day windows", () => {
@@ -150,4 +150,35 @@ test("neighborVisits schedules extended-family and neighbor visits that walk bac
   neighborVisits([...homesMap.values()], slice.relations);
   const sliceVisits = slice.people.flatMap(p => (p.trips || []).filter(t => t.id === "visit-neighbor"));
   assert.ok(sliceVisits.length >= 1, "neighborVisits honors extended-family ties in Amsterdam grid");
+});
+
+test("one member cooks at the stove before dinner and works at the kitchen table when home all day", () => {
+  const project = gridSociety(2);
+  const context = streetContext(project)();
+  assert.ok(context, "street context builds for Amsterdam grid");
+  const { city } = context;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve), meals = householdMeals(project);
+  const site = city.places.get("home-1");
+  const own = meals.get("home-1");
+  assert.ok(site?.kind === "house" && own, "home-1 is a house with meals");
+  const [cook, other] = site.members;
+  assert.ok(cook && other, "home-1 has two members");
+
+  const before = own.dinner.start - 20;
+  assert.equal(locate.housePhase("home-1", before, cook.id), "cook");
+  assert.notEqual(locate.housePhase("home-1", before, other.id), "cook", "only one member cooks");
+  const stove = locate.houseSpot("home-1", cook.id, before);
+  assert.ok(stove, "the cook gets a spot");
+  assert.equal(stove.room, "kitchen");
+  assert.equal(stove.posture, "working");
+  assert.equal(stove.rest?.kind, "stove");
+
+  const athome = { ...site, members: site.members.map((person, i) => (i === 0 ? { ...person, trips: [] } : person)) };
+  assert.equal(homeActivity(athome, cook.id, 10 * 60 + 30, own), "work");
+  assert.equal(homeActivity(athome, cook.id, 12 * 60 + 15, own), "kitchen", "lunch breaks the working day");
+  assert.equal(homeActivity(athome, cook.id, 20 * 60 + 30, own), "living", "work ends in the evening");
+  const desk = houseRoutineSpot(athome, cook.id, 10 * 60 + 30, (building, floor) => floorInWorld(building, floor, anchorsOnly), locate.bed, own);
+  assert.ok(desk, "the worker gets a spot");
+  assert.equal(desk.posture, "seated");
+  assert.equal(desk.rest?.kind, "desk");
 });

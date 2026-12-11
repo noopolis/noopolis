@@ -259,15 +259,16 @@ export function bedPose(turned: number, r: RestSkeleton): HeldPose {
 }
 
 /** Standing at a counter (the stove, the sink): hands on the worktop, the head down over it. */
-export function counterPose(r: RestSkeleton, v: number, top = .62): HeldPose {
+export function counterPose(r: RestSkeleton, v: number, top = .62, front = .26): HeldPose {
   const p = base(r), k = (v * 3.7) % 1;
   p.pelvis = [-.04, 0, 0];
   p.chest = [-.12, 0, 0];
   p.head = [-.38, 0, 0];
   p.feet = [foot(r, 0, -.02 + .04 * k, 0, -.01, undefined, [1, 0, 0]), foot(r, 1, .03 - .04 * k, 0, .01, undefined, [1, 0, 0])];
   // The left hand on the worktop, the right over the pot with the spoon in it.
-  p.hands = [{ at: abs(r, .26, top, -.11), pole: [-.6, -1, -.6], turn: [-.2, 0, .4] }, { at: abs(r, .3, top + .15, .1), pole: [-.6, -1, .6], turn: [.6, 0, -.2] }];
+  p.hands = [{ at: abs(r, front + .02, top, -.11), pole: [-.6, -1, -.6], turn: [-.2, 0, .4] },
+    { at: abs(r, front + .08, top + .15, .1), pole: [-.6, -1, .6], turn: [.6, 0, -.2] }];
   p.props = ["spoon", "pot"];
-  p.place = abs(r, .32, top, .1);
+  p.place = abs(r, front + .14, top, .1);
   return p;
 }

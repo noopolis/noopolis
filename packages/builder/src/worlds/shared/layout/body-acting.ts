@@ -52,7 +52,7 @@ interface Key { name: string; start: number; build(): HeldPose }
 function keyAt(input: ActInput, t: number): Key {
   const { id, rest, place, mateId } = input, seed = liveNoise(id, "body-acting"), v = liveNoise(id, "body-acting-side");
   if (place.kind === "bed") return { name: "bed", start: -Infinity, build: () => bedPose(0, rest) };
-  if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v, place.top) };
+  if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v, place.top, place.front) };
   if (place.kind === "table" || place.kind === "desk") {
     const work = place.kind === "desk" ? "type" : "eat", s = segment(t, 25, 70, seed);
     const name = slotUnit(seed + .3, s.n) < .7 ? work : pick(tableWeights, slotUnit(seed + .4, s.n));
@@ -239,7 +239,7 @@ export function act(input: ActInput): Acting {
   const { back, front } = input.place, lean = final.lean ?? 0;
   if (back !== undefined && lean > 0) {
     const j = input.rest.joints, knee = j[bone.shin[0]!]![0] - j[bone.pelvis]![0];
-    const reach = -back - backMost(input, solved), x = Math.max(-back + .1, front === undefined ? -Infinity : front - .04 - knee,
+    const reach = -back - backMost(input, solved), x = Math.max(-back + .1, front === undefined ? -Infinity : front + .015 - knee,
       final.root[0] + Math.max(-.16, Math.min(.06, reach)) * lean);
     if (Math.abs(x - final.root[0]) > 1e-4) solved = solvePose(input.rest, final = { ...final, root: [x, final.root[1], final.root[2]] });
     const left = -back - backMost(input, solved);
