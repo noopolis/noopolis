@@ -100,6 +100,8 @@ export interface TitleDraw {
   letters: Vertices;
   accent: Vertices | null;
   matrix: readonly number[];
+  // Below 1 the title blends over what is drawn (it is fading in or out).
+  alpha?: number | undefined;
 }
 
 // District names over the city and the outline of the hovered district: a wash blended at `alpha`, then

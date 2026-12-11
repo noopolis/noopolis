@@ -10,6 +10,10 @@ type Basis = [Vec3, Vec3, Vec3];
 const axisIndex = [0, 1, 2] as const;
 const tri = (f: (k: 0 | 1 | 2) => number): Vec3 => [f(0), f(1), f(2)];
 const dot = (a: Vec3, b: Vec3): number => a[0]*b[0] + a[1]*b[1] + a[2]*b[2];
+const ease = (from: number, to: number, x: number): number => {
+  const t = Math.min(1, Math.max(0, (x - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
 const bias=-Math.PI/4-cityHome.yaw, cosine=Math.cos(bias), sine=Math.sin(bias);
 
 // One side of a title's projected hexagon: the unit normal and the half span along it.
@@ -19,6 +23,8 @@ export interface DistrictLabel {
   id: string; name: string; at: Vec3; mesh: CityMesh; accent: CityMesh;
   view: { right: Vec3; down: Vec3; front: Vec3; x: number; y: number; depth: number };
   matrix: number[]; x: number; y: number; width: number; height: number; hull: (HullAxis | null)[];
+  // How solid it draws: names fade over a short zoom range where they come and go, never popping.
+  alpha: number;
   worldPoint(local: Vec3): Vec3;
   project(local: Vec3): ScreenPoint;
   depthAt(px: number, py: number): number;
@@ -31,7 +37,7 @@ export interface DistrictFrame {
 export interface DistrictOptions {
   plan?: boolean; interior?: boolean; focusId?: string | null; visibleIds?: ReadonlySet<string> | null; hoverId?: string | null;
 }
-interface Choice { area: DistrictFootprint; type: DistrictLetters; size: number; physical: number; first: DistrictLabel }
+interface Choice { area: DistrictFootprint; type: DistrictLetters; size: number; physical: number; first: DistrictLabel; alpha: number }
 
 function sameView(a: SceneCamera | undefined, b: SceneCamera): boolean {
   return a === b || !!a && a.w === b.w && a.h === b.h && a.scale === b.scale &&
@@ -70,7 +76,7 @@ function titlePose(area: DistrictFootprint, type: DistrictLetters, camera: Scene
   // Column-major local-to-world matrix: the three scaled axes, then the origin.
   const matrix=[...axes.flatMap(a => [...a,0]),...origin,1];
   return { id:area.id,name:area.name,at,mesh,accent:type.accent,view,matrix,x:q.x,y:q.y,width:span(view.right),height:span(view.down),
-    hull,
+    hull,alpha:1,
     worldPoint(local) { return tri(k => origin[k]+axes[0][k]*local[0]+axes[1][k]*local[1]+axes[2][k]*local[2]); },
     project(local) {
       return { x:p.x+camera.scale*dot(view.right,local), y:p.y+camera.scale*dot(view.down,local),
@@ -141,21 +147,36 @@ export function createDistrictView(footprints: Map<string, DistrictFootprint> = 
           // Size depends on the local footprint. The limits soften the
           // transition from a city overview to a closer street or facade.
           const fit=physical*camera.scale;
-          if (fit < 4 || (camera.fit && camera.scale/camera.fit > 2.8 && span*camera.scale > camera.w*1.25)) continue;
+          // A name shows from 4 pixels tall and leaves once the camera is well inside a district that fills the
+          // view; it fades over the last part of each range instead of popping.
+          const inside=camera.fit ? ease(2.5,2.8,camera.scale/camera.fit)*ease(1.1,1.25,span*camera.scale/camera.w) : 0;
+          const alpha=ease(4,5.5,fit)*(1-inside);
+          if (alpha <= 0) continue;
           const size=Math.min(physical*1.4, Math.max(10,Math.min(24,fit))/camera.scale);
           const first=titlePose(area,type,camera,basis,size,physical);
-          if (onScreen(first,camera)) choices.push({ area,type,size,physical,first });
+          if (onScreen(first,camera)) choices.push({ area,type,size,physical,first,alpha });
         }
         const distance = (t: DistrictLabel) => Math.hypot((t.x-camera.w/2)/camera.w,(t.y-camera.h/2)/camera.h);
         choices.sort((a,b) => distance(a.first)-distance(b.first));
         const gap=camera.w < 500 ? 1.5 : 3;
-        for (const {area,type,size,physical,first} of choices) {
-          let label = first;
+        for (const {area,type,size,physical,first,alpha} of choices) {
+          let label: DistrictLabel | null = first, shrink = 1;
           if (titles.some(t => overlap(t,first,gap))) {
-            label=titlePose(area,type,camera,basis,size*.8,physical);
-            if (size*camera.scale*.8 < 9 || titles.some(t => overlap(t,label,gap))) continue;
+            // A crowded name shrinks only as far as it must (to 0.8 at most), so it grows back smoothly as
+            // the names round it move apart, and fades out as it nears 9 pixels.
+            const fits=(k: number): DistrictLabel | null => {
+              const pose=titlePose(area,type,camera,basis,size*k,physical);
+              return titles.some(t => overlap(t,pose,gap)) ? null : pose;
+            };
+            label=fits(.8); shrink=.8;
+            if (!label) continue;
+            for (let i=0, lo=.8, hi=1; i<6; i++) {
+              const mid=(lo+hi)/2, wider=fits(mid);
+              if (wider) { label=wider; shrink=lo=mid; } else hi=mid;
+            }
           }
-          titles.push(label);
+          label.alpha=alpha*ease(9,11,size*shrink*camera.scale);
+          if (label.alpha > 0) titles.push(label);
         }
       }
     }

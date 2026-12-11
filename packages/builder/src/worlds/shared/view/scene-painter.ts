@@ -191,7 +191,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
           alpha: districts.highlight.alpha },
-        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix,
+        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix, alpha: title.alpha,
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
       const groundCut = overlay?.groundCut

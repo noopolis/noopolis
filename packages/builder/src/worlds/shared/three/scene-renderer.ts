@@ -192,9 +192,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       emit(whole(highlight.line), materials.model(false, "solid"));
     }
     titles.forEach((title, i) => {
-      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix);
-      emitTo(titlesTarget, whole(title.letters), materials.model(false, "solid"), false, place);
-      if (title.accent) emitTo(titlesTarget, whole(title.accent), materials.model(false, "solid"), false, place);
+      const place = (titleFrames[i] ??= titleFrame.clone()).fromArray(title.matrix), alpha = title.alpha ?? 1;
+      for (const pass of alpha >= 1 ? ["solid"] as const : ["depth", "blend"] as const) {
+        const material = materials.model(false, pass, alpha);
+        emitTo(titlesTarget, whole(title.letters), material, false, place);
+        if (title.accent) emitTo(titlesTarget, whole(title.accent), material, false, place);
+      }
     });
   }
   // A model's ranges; an array keeps the layout it was first drawn with.

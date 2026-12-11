@@ -45,7 +45,8 @@ export interface Overlay {
 }
 
 // Street district names and the hovered district's outline, as the street's district view prepares them.
-export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string }
+// alpha below 1 blends the title over the city while it fades in or out.
+export interface DistrictTitle { mesh: SceneMesh; accent: SceneMesh; matrix: readonly number[]; id: string; alpha?: number | undefined }
 export interface DistrictScene {
   titles: readonly DistrictTitle[];
   highlight: { wash: SceneMesh; line: SceneMesh; alpha: number; title?: DistrictTitle } | null;
