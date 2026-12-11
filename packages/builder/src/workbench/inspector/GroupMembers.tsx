@@ -2,8 +2,8 @@
 // to add someone: a new person through the short agent step, shown right here, or someone already in the project, who
 // keeps the groups they are in (a household, a workplace and a club at once).
 import * as React from "react";
-import { children, isPerson, tone, type Person, type Society, type Team } from "@noopolis/model";
-import { AddRow, CanvasIcon, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
+import { children, isPerson, isSchool, lookingForWork, tone, type Person, type Society, type Team } from "@noopolis/model";
+import { AddRow, CanvasIcon, ChipButton, Empty, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openSidebar, type ViewState } from "../shared/index.ts";
 import { AgentStep } from "./AgentStep.tsx";
 import { startAgent } from "./agent-draft.ts";
@@ -60,6 +60,19 @@ export function JoinSomeone({ s, team, onJoin }: { s: Society; team: Team; onJoi
   </AddRow>;
 }
 
+/** The people already here with no job (or, for a school, no school) yet, each offered with one press: nobody is
+ *  moved to a new workplace without being asked for. */
+export function LookingForWork({ s, team, onJoin }: { s: Society; team: Team; onJoin: (id: string) => void }): React.JSX.Element | null {
+  const people = lookingForWork(s, team);
+  if (!people.length) return null;
+  const school = isSchool(team);
+  return <Row label={school ? "No school yet" : "No job yet"} hint={school ? "Press a name to send them to school here." : "Press a name to give them a job here."}>
+    <span className="draft-looking">{people.map((p) => <ChipButton key={p.id} onClick={() => onJoin(p.id)}
+      aria-label={(school ? "Send " + p.name + " to school at " : "Give " + p.name + " a job at ") + team.name}>
+      <Icon name="plus" />{p.name}</ChipButton>)}</span>
+  </Row>;
+}
+
 export function GroupMembers({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): React.JSX.Element {
   const members = children(s, team.id), people = members.filter(isPerson), groups = members.filter((n): n is Team => !isPerson(n));
   const draft = ui.draft?.kind === "agent" && ui.draft.inline && ui.draft.group === team.id ? ui.draft : null;
@@ -82,6 +95,7 @@ export function GroupMembers({ s, team, ui }: { s: Society; team: Team; ui: View
       {people.length ? <ul className="insp-list" aria-label="People">
         {people.map((person) => <MemberItem key={person.id} s={s} person={person} team={team} editing={person.id === draft?.id} />)}
       </ul> : !draft && <Empty icon="people">Nobody yet.</Empty>}
+      {!draft && <LookingForWork s={s} team={team} onJoin={join} />}
       {!draft && <JoinSomeone s={s} team={team} onJoin={join} />}
     </Section>
     {groups.length > 0 && <Section title="Groups inside">

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { dropNode, teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { dailyPlan, livesAt, setTrip, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
-import { settledNote, settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
+import { lookingForWork, settledNote, settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
 
 const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
 const person = (id: string, teamIds: string[], extra: Partial<Person> = {}): Person =>
@@ -93,7 +93,7 @@ test("removing a workplace clears it so the person's day follows what is left", 
   assert.equal(p.trips, undefined);
 });
 
-test("a family added before any workplace takes a job and a school once they open, unless it chose none", () => {
+test("a workplace or school that opens later takes nobody already here; it lists who could come, unless they chose none", () => {
   const s = city();
   s.teams = s.teams.filter((team) => team.id === "jordaan" || team.id === "moreno");
   const ana = person("ana", ["moreno"]), luis = person("luis", ["moreno"], { work: null }), mia = person("mia", ["moreno"], { householdRole: "child" });
@@ -101,12 +101,14 @@ test("a family added before any workplace takes a job and a school once they ope
   settleWhereabouts(s, s.people);
   assert.equal(worksAt(s, ana), undefined, "nowhere to work yet");
   const before = settledState(s);
-  s.teams.push(place("bakery", "Corner bakery", { groupType: "Organization" }), place("school", "Westerpark School", { mapSymbol: "school", buildingUse: "school" }));
-  settleSince(s, before);
-  assert.equal(worksAt(s, ana)?.id, "bakery");
-  assert.equal(worksAt(s, mia)?.id, "school");
-  assert.equal(worksAt(s, luis), undefined, "no job stays no job");
-  assert.ok(tripsOf(s, ana).some((trip) => trip.to === "bakery"));
+  const bakery = place("bakery", "Corner bakery", { groupType: "Organization" }), school = place("school", "Westerpark School", { mapSymbol: "school" });
+  s.teams.push(bakery, school);
+  assert.equal(settledNote(settleSince(s, before)), "", "opening says nothing and moves nobody");
+  assert.equal(worksAt(s, ana), undefined);
+  assert.equal(worksAt(s, mia), undefined);
+  assert.deepEqual(lookingForWork(s, bakery).map((p) => p.id), ["ana"], "the bakery could take the adult who has no job");
+  assert.deepEqual(lookingForWork(s, school).map((p) => p.id), ["mia"], "the school the child");
+  assert.deepEqual(lookingForWork(s, s.teams.find((team) => team.id === "moreno")!), [], "a home is no job");
 });
 
 test("changing one leg of a derived day keeps the rest of the day", () => {

@@ -9,7 +9,7 @@ import { BuildingPicker, type GroupDraft, type ViewState } from "../shared/index
 import { changeGroup, confirmDraft } from "./draft-actions.ts";
 import { DraftFoot, LiveText, Stepper, useDraftLeave } from "./draft-fields.tsx";
 import { joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup } from "./group-draft.ts";
-import { JoinSomeone } from "./GroupMembers.tsx";
+import { JoinSomeone, LookingForWork } from "./GroupMembers.tsx";
 import { ChosenBuilding, LotKind, placeMode } from "./GroupPlace.tsx";
 
 const typeTiles: Record<AddedGroupType, Omit<ChoiceTile<string>, "id">> = {
@@ -54,6 +54,11 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
   const parent = s.teams.find((group) => group.id === team.parentId);
   const people = draft.people.map((id) => s.people.find((p) => p.id === id)?.name).filter(Boolean);
   const joined = s.people.filter((p) => p.teamIds.includes(team.id) && !draft.people.includes(p.id));
+  const join = (id: string): void => changeGroup(ui, draft, (society, t) => {
+    const person = society.people.find((p) => p.id === id);
+    const moved = person && joinGroup(society, person, t.id);
+    if (moved) draft.moved = [...draft.moved ?? [], moved];
+  }, true);
   return <PanelBody label="New group" foot={<DraftFoot ui={ui} add={"Add " + typeWord(s, team)} />}>
     <Section title="Kind of group">
       <ChoiceTiles label="Group type" value={team.groupType ?? "Team"} options={typesIn(parent)} className="group-types"
@@ -86,12 +91,9 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
         {joined.length > 0 && <Row label="Already here">
           <span className="draft-joined">{joined.map((p) => p.name).join(", ")}</span>
         </Row>}
+        <LookingForWork s={s} team={team} onJoin={join} />
       </Card>
-      <JoinSomeone s={s} team={team} onJoin={(id) => changeGroup(ui, draft, (society, t) => {
-        const person = society.people.find((p) => p.id === id);
-        const moved = person && joinGroup(society, person, t.id);
-        if (moved) draft.moved = [...draft.moved ?? [], moved];
-      }, true)} />
+      <JoinSomeone s={s} team={team} onJoin={join} />
     </Section>
     <Where s={s} team={team} ui={ui} />
   </PanelBody>;
