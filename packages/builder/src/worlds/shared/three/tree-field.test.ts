@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { AxisView } from "../layout/index.ts";
+import { loadTreeAsset, treeAssetVersion } from "./tree-assets.ts";
 import { pickTrees, TREE_BANDS, TREE_FAR, TREE_MID, TREE_NEAR, type TreeSource } from "./tree-field.ts";
 
 // Three trees in one cell at the origin, one in a cell far east; each band's model is its own array.
@@ -34,11 +35,11 @@ test("a frame that picks what the last did is the last frame, so nothing is uplo
   assert.equal(later.instances[0], 101);
 });
 
-test("a loaded species replaces its stand-in even with a stationary camera", () => {
-  let revision = 0;
-  const field = { ...source, revision: () => revision, model: () => models[revision]! };
+test("a loaded species replaces its stand-in even with a stationary camera", async () => {
+  const revision = treeAssetVersion();
+  const field = { ...source, model: () => models[treeAssetVersion() - revision]! };
   const first = pickTrees(field, view(10), new Set(), 100, null)!;
-  revision++;
+  await loadTreeAsset("elm");
   const second = pickTrees(field, view(10), new Set(), 100, first)!;
   assert.equal(first.groups[0]!.model, models[0]);
   assert.equal(second.groups[0]!.model, models[1]);

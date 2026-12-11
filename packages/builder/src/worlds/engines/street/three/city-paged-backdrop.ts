@@ -12,11 +12,11 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview } from "../layout/city-overview-format.ts";
 import { pageKey } from "../layout/city-pages.ts";
 import type { Backdrop, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
-import { joinTreeFields } from "./city-tree-field.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { overviewLevel } from "./city-overview-tiles.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
 
 // Canvas pixels per unit from which pages replace the overview.
 export const PAGES_FROM = 0.9;
@@ -143,17 +143,22 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
   const land = new BackdropSink(1 << 12);
   land.polygon([overview.outline], GROUND_Y, groundPalette(city).land.color);
   const [l, r, n, f] = overview.bounds, top = Math.max(...overview.towers.map((tower) => tower.top), 0);
-  let treeGeneration = -1, trees: ReturnType<typeof joinTreeFields> = null;
+  let planted = -1, field: ReturnType<typeof joinedTrees> = null;
   return {
     ...inner,
     trees() {
-      if (treeGeneration !== generation) {
-        const fields = [inner.trees?.()];
-        for (const page of pages.values()) if (page.state === "ready") fields.push(page.backdrop.trees?.());
-        trees = joinTreeFields(fields);
-        treeGeneration = generation;
+      if (planted !== generation) {
+        const workingTrees = inner.trees?.();
+        const sources = workingTrees ? [workingTrees] : [];
+        for (const page of pages.values()) {
+          if (page.state !== "ready") continue;
+          const other = page.backdrop.trees?.();
+          if (other) sources.push(other);
+        }
+        field = joinedTrees(sources);
+        planted = generation;
       }
-      return trees;
+      return field;
     },
     tiles,
     land: land.result(),

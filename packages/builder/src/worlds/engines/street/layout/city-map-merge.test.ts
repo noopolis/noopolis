@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeRuns, encodeRun, type CityMapFile } from "./city-map-format.ts";
+import { decodeRuns, encodeRun, treeCodes, type CityMapFile } from "./city-map-format.ts";
 import { mergeCityMapFiles } from "./city-map-merge.ts";
 import type { CityMapFiles, SettledBuilding } from "./city-map-settled.ts";
 import { pageAt, pageBox, pageGrid, pageKey, pageOf, pagesInBox } from "./city-pages.ts";
@@ -35,8 +35,9 @@ describe("mergeCityMapFiles", () => {
     const pages = [0, 20, 40].map(x => page(x, [], 0, {}, []));
     pages[0]!.map.treeSpecies = { names: ["ash"], kind: "0", height: "8" };
     pages[2]!.map.treeSpecies = { names: ["jacaranda"], kind: "0", height: "9" };
-    expect(mergeCityMapFiles(pages, square(0, 0, 60), [0, 60, 0, 20]).map.treeSpecies)
-      .toEqual({ names: ["unknown", "ash", "jacaranda"], kind: "102", height: "809" });
+    const column = mergeCityMapFiles(pages, square(0, 0, 60), [0, 60, 0, 20]).map.treeSpecies!;
+    expect(treeCodes(column.kind).map(code => column.names[code])).toEqual(["ash", "unknown", "jacaranda"]);
+    expect(column.height).toBe("809");
   });
 
   it("joins pages, shifting every name and building index past the pages before", () => {

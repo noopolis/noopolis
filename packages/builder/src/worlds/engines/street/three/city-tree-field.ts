@@ -5,7 +5,7 @@
 import type { CityMap } from "../layout/city-map-data.ts";
 import { leafState, plantTrees, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, TREE_MID, trafficInstanceFloats, treeAssetVersion, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { TREE_FAR, TREE_MID, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeModel, type TreeLod } from "./city-tree-models.ts";
 
 export const TREE_CELL = 32;
@@ -60,7 +60,7 @@ export function cityTreeField(map: CityMap): TreeSource | null {
     planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, on, instances, i * trafficInstanceFloats)); });
   };
   return {
-    cells, count, revision: treeAssetVersion, stride: trafficInstanceFloats,
+    cells, count, stride: trafficInstanceFloats,
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
@@ -69,38 +69,6 @@ export function cityTreeField(map: CityMap): TreeSource | null {
     instances(on) {
       settle(on);
       return instances;
-    },
-  };
-}
-
-// Keep the working map first so its cutaways and followed agents retain their
-// tree indices. Reuse each page's plantings and batch across page boundaries.
-export function joinTreeFields(fields: readonly (TreeSource | null | undefined)[]): TreeSource | null {
-  const sources = fields.filter((s): s is TreeSource => !!s);
-  if (sources.length < 2) return sources[0] ?? null;
-  const cells: TreeCell[] = [], offsets: number[] = [];
-  const count = sources.reduce((sum, s) => sum + s.count, 0), owner = new Uint16Array(count);
-  let base = 0;
-  sources.forEach((s, i) => {
-    offsets.push(base);
-    owner.fill(i, base, base + s.count);
-    for (const cell of s.cells) cells.push(base ? { ...cell, trees: cell.trees.map(t => t + base) } : cell);
-    base += s.count;
-  });
-  let day = NaN, data: Float32Array;
-  return {
-    cells, count, stride: trafficInstanceFloats, revision: treeAssetVersion,
-    model(tree, lod, on) {
-      const index = owner[tree]!;
-      return sources[index]!.model(tree - offsets[index]!, lod, on);
-    },
-    instances(on) {
-      if (day !== on) {
-        day = on;
-        data = new Float32Array(count * trafficInstanceFloats);
-        sources.forEach((s, i) => data.set(s.instances(on), offsets[i]! * trafficInstanceFloats));
-      }
-      return data;
     },
   };
 }

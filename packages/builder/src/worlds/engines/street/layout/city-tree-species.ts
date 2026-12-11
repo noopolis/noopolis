@@ -7,12 +7,12 @@
 
 /** The kinds, in file order (a baked map's `treeSpecies.names` lists them by these keys). */
 export const TREE_KINDS = ["elm", "plane", "linden", "maple", "chestnut", "ash", "blossom", "birch", "willow", "poplar", "conifer", "oak", "beech", "robinia", "unknown",
-  "jacaranda", "lapacho", "ceiba", "tipa", "ficus", "olive", "umbrella", "pine", "cypress", "cherry", "palm", "ginkgo"] as const;
+  "jacaranda", "lapacho", "silk-floss", "tipa", "ficus", "olive", "umbrella", "pine", "cypress", "cherry", "palm", "ginkgo"] as const;
 export type TreeKind = typeof TREE_KINDS[number];
 
 // Genus (the register's first word) to kind. A genus not listed is a broad round crown, like a maple.
 const GENUS: Readonly<Record<string, TreeKind>> = {
-  Jacaranda: "jacaranda", Tabebuia: "lapacho", Handroanthus: "lapacho", Ceiba: "ceiba", Chorisia: "ceiba", Tipuana: "tipa",
+  Jacaranda: "jacaranda", Tabebuia: "lapacho", Handroanthus: "lapacho", Ceiba: "silk-floss", Chorisia: "silk-floss", Tipuana: "tipa",
   Olea: "olive", Washingtonia: "palm", Phoenix: "palm", Syagrus: "palm", Butia: "palm", Melia: "ash", Ligustrum: "ficus",
   Ulmus: "elm", Zelkova: "elm",
   Platanus: "plane",
@@ -139,7 +139,7 @@ export const TREE_FORMS: Readonly<Record<TreeKind, TreeForm>> = {
   lapacho: { heightM: 11, trunk: .34, width: .89, form: "broad", bark: ["#514238", "#675546"],
     leaves: { out: 62, full: 103, turn: 290, fall: 333, spring: "#93a966", summer: ["#4c733a", "#63854b"],
       autumn: ["#c59f46"], blossom: "#ed88b6", bloom: [62, 92] } },
-  ceiba: { heightM: 14, trunk: .39, width: .94, form: "round", bark: ["#6e784d", "#554e39"],
+  "silk-floss": { heightM: 14, trunk: .39, width: .94, form: "round", bark: ["#6e784d", "#554e39"],
     leaves: { out: 92, full: 116, turn: 265, fall: 312, spring: "#92a45e", summer: ["#608540", "#577542"],
       autumn: ["#ac8637"], blossom: "#e088ab", bloom: [228, 287] } },
   tipa: { heightM: 18, trunk: .29, width: 1.15, form: "broad", bark: ["#594738", "#473629"],
@@ -167,7 +167,7 @@ export const GARDEN_KINDS: readonly Exclude<TreeKind, "unknown">[] = ["maple", "
 
 // Where a map records only positions, use a repeatable local mix. Register entries always take precedence.
 const mediterranean = ["cypress", "olive", "umbrella", "olive", "plane", "pine"] as const;
-const buenosAires = ["ash", "plane", "tipa", "jacaranda", "ficus", "ash", "linden", "ceiba", "lapacho"] as const;
+const buenosAires = ["ash", "plane", "tipa", "jacaranda", "ficus", "ash", "linden", "silk-floss", "lapacho"] as const;
 const regional: Readonly<Record<string, readonly Exclude<TreeKind, "unknown">[]>> = {
   "amsterdam-ndsm": ["elm", "poplar", "elm", "willow", "plane", "birch"],
   "berlin-zehlendorf": ["linden", "maple", "oak", "pine", "beech", "birch"],

@@ -6,7 +6,8 @@ import { treeCodes } from "../layout/city-map-format.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, TREE_NEAR } from "../../../shared/three/index.ts";
-import { cityTreeField, joinTreeFields } from "./city-tree-field.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
+import { cityTreeField } from "./city-tree-field.ts";
 
 const amsterdam = () => decodeCityMap("amsterdam", cityMapFiles("amsterdam")!, "kept");
 
@@ -73,13 +74,13 @@ test("a bare tree near the eye is wood only: thin branches and twigs, no lumps o
 test("trees on a newly streamed page batch with the working map, preserving its indices", () => {
   const page = (x: number) => cityTreeField({ city: "rome", trees: [[x, 0]], hasTerrain: false } as unknown as Parameters<typeof cityTreeField>[0])!;
   const local = page(10), streamed = page(400);
-  const field = joinTreeFields([local, null, streamed])!;
+  const field = joinedTrees([local, streamed])!;
   assert.equal(field.count, 2);
   assert.deepEqual(field.cells.map(c => c.trees), [[0], [1]]);
   assert.equal(field.instances(150)[0], 10);
   assert.equal(field.instances(150)[field.stride], 400);
   assert.equal(field.model(1, TREE_FAR, 150), streamed.model(0, TREE_FAR, 150));
-  assert.equal(joinTreeFields([local]), local);
+  assert.equal(joinedTrees([local]), local);
 });
 
 test("Almagro keeps the street census and a surveyed pair of jacarandas on Guardia Vieja", () => {

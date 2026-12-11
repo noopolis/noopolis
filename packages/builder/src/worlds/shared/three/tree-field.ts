@@ -5,6 +5,7 @@
 // Trees the view leaves out (under an opened station, in front of a followed body) are left out. A frame that picks
 // what the last one did returns the same groups, so the renderer uploads nothing. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
+import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, type TileBox } from "./map-tiles-view.ts";
 // One model's vertices (scene-frame.ts Vertices).
 type Vertices = Float32Array;
@@ -21,7 +22,6 @@ export const TREE_NEAR = 0, TREE_MID = 1, TREE_FAR = 2;
 export const TREE_BANDS: readonly [near: number, mid: number, far: number] = [7, 2.2, .55];
 
 export interface TreeSource {
-  readonly revision?: () => number;
   readonly cells: readonly TreeCell[];
   readonly count: number;
   // The model a tree takes at a distance (TREE_NEAR, TREE_MID, TREE_FAR) on a day of the year: the same array for the
@@ -69,7 +69,7 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null): TreeFrame | null {
   // A still camera on the same day with the same trees hidden picks what it picked: skip the cells altogether.
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
-  const state = "|" + day + "|" + hide + "|" + (source.revision?.() ?? 0);
+  const state = "|" + day + "|" + hide + "|" + treeAssetVersion();
   const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") + state;
   if (last && last.source === source && looks.get(last) === look) return last;
   const bands = source.cells.map((cell) => cellBand(view, cell));

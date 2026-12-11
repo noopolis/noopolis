@@ -63,7 +63,7 @@ test("southern spring flowers and density follow the tree through a page change"
   assert.equal(leafState(tree, 200).stage, "bare");
   assert.equal(leafState(tree, 25).stage, "full");
   assert.equal(treeKindOf("Jacaranda mimosifolia"), "jacaranda");
-  assert.equal(treeKindOf("Ceiba speciosa"), "ceiba");
+  assert.equal(treeKindOf("Ceiba speciosa"), "silk-floss");
   assert.equal(treeKindOf("Handroanthus impetiginosus"), "lapacho");
   assert.equal(treeKindOf("Pinus pinea"), "umbrella");
 });

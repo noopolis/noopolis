@@ -33,7 +33,7 @@ HABIT = {
     "robinia":   ("round", 11, .023, .108, .86, .57, .25),
     "jacaranda": ("broad", 13, .021, .124, .76, .27, .23),
     "lapacho":   ("vase",  12, .024, .134, .88, .48, .17),
-    "ceiba":     ("round", 12, .036, .124, .85, .34, .21),
+    "silk-floss":     ("round", 12, .036, .124, .85, .34, .21),
     "tipa":      ("broad", 14, .023, .123, .74, .44, .24),
     "ficus":     ("dome",  14, .034, .153, .98, .44, .11),
     "olive":     ("broad", 11, .046, .110, .89, .22, .32),
@@ -106,7 +106,7 @@ def grow(kind, variant):
                 offset = axis * math.cos(a) + tangent * math.sin(a)
                 flare = 1.38 if trunk and not j and i % 2 else 1
                 shade = .74 + .20 * (i % 2) + between(-.09, .12)
-                fleck = kind in ("birch", "plane", "palm", "ceiba", "cherry") and rng.random() < .29
+                fleck = kind in ("birch", "plane", "palm", "silk-floss", "cherry") and rng.random() < .29
                 ring.append(part.add(centre + offset * r * flare, shade, int(fleck)))
             if last:
                 for i in range(sides):
@@ -137,7 +137,7 @@ def grow(kind, variant):
 
     # Root buttresses, bole, collar and tapered leader.
     fork = radial(between(0, math.tau)) * (kink * .15) + UP * .3
-    bulge = 1.65 if kind == "ceiba" else 1
+    bulge = 1.65 if kind == "silk-floss" else 1
     branch([Vector(), fork * .22, fork * .55, fork * .83, fork],
            [radius * 1.55, radius * 1.1, radius * bulge, radius * .94, radius], 10, trunk=True)
     crown = fork + UP * (.66 * leader)
