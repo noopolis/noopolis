@@ -2,11 +2,11 @@
 // as a map's backdrop (city-backdrop.ts) over the city's page grid, and a fifth from afar, the overview
 // (city-overview-tiles.ts). Up to PAGES_FROM the overview draws the city, and the working map its own ground and blocks.
 // Nearer, each tile is a page's: the working map's own backdrop draws the pages the world is laid out on, and every
-// other page is loaded when a tile of it comes
-// into view, decoded, indexed a step a frame and drawn by a backdrop of its own; meanwhile, and while it is out of
-// reach, the overview's tile stands in for it. The least recently drawn pages go past MAX_PAGES. Buildings outside
-// the working map are drawn but never opened, so their tiles keep no spans. Everything the view asks of a backdrop
-// besides its tiles (opening a building, ghosts, the night light) is the working map's.
+// other page is loaded when a tile of it comes into view, decoded, indexed a step a frame and drawn by a backdrop of
+// its own. While a page loads, is out of reach or its tiles are over the tile budget, the overview's tile stands in
+// for it. The least recently drawn pages go past MAX_PAGES. Buildings outside the working map are drawn but never
+// opened, so their tiles keep no spans. Everything the view asks of a backdrop besides its tiles (opening a building,
+// ghosts, the night light) is the working map's.
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview } from "../layout/city-overview-format.ts";
@@ -22,8 +22,9 @@ export const PAGES_FROM = 0.9;
 // Pages held besides the working map's, and how many load at once.
 export const MAX_PAGES = 40;
 const LOADS = 2;
-// The overview's level, after the four page levels (so the renderer's shadow casters stay the first three).
-const OVERVIEW = 4;
+// The overview as it stands in for the page levels' tiles, whose ground and blocks over the budget or still loading
+// it draws, last (so the renderer's shadow casters stay the first three).
+const STAND_IN = 7;
 
 type PageState = { state: "loading" } | { state: "indexing" | "ready"; backdrop: Backdrop; used: number } | { state: "failed" };
 
@@ -57,7 +58,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
   const pageLevel = (index: number, inherited: TileLevel): TileLevel => ({
     ...inherited,
     from: Math.max(PAGES_FROM, inherited.from),
-    ...(index < 3 && { standIn: OVERVIEW }),
+    ...(index < 3 && { standIn: STAND_IN }),
     pending(column, row) {
       const key = pageOfTile(inherited.size, column, row);
       const state = pages.get(key)?.state;
@@ -99,7 +100,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
       generation++;
     }
   };
-  const levels = inner.tiles.levels.map((level, index) => pageLevel(index, level));
+  const levels = inner.tiles.levels.map((level, index) => pageLevel(index, level)), whole = overviewLevel(overview, city, PAGES_FROM);
   // From afar the working map's own ground and blocks, in place of the overview there.
   const workingLevel = (index: number): TileLevel => {
     const level = inner.tiles.levels[index]!, local = (column: number, row: number): [number, number] =>
@@ -115,7 +116,8 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
     ...(inner.tiles.groundFloats && { groundFloats: inner.tiles.groundFloats }),
     ...(inner.tiles.prepare && { prepare: () => inner.tiles.prepare!() }),
     ...(inner.tiles.idle && { idle: () => inner.tiles.idle!() }),
-    levels: [...levels, overviewLevel(overview, city, PAGES_FROM, working), workingLevel(0), workingLevel(1)],
+    levels: [...levels, { ...whole, box: (column, row) => working.has(pageKey(column, row)) ? null : whole.box(column, row) },
+      workingLevel(0), workingLevel(1), { ...whole, from: PAGES_FROM, until: PAGES_FROM }],
     generation: () => generation,
     step(deadline) {
       frame++;

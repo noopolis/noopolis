@@ -58,7 +58,7 @@ export function cutLine(points: readonly Point2[], left: number, near: number, s
 }
 
 /** The overview's far level: one tile a page, from zoom 0 until `until`, leaving out the pages in `skip`. */
-export function overviewLevel(overview: CityOverview, city: string, until: number, skip: ReadonlySet<string> = new Set()): TileLevel {
+export function overviewLevel(overview: CityOverview, city: string, until: number): TileLevel {
   const { grid } = overview, size = grid.size, items = new Map<number, OverviewItems>(), boxes = new Map<number, Box>();
   const keyOf = (box: Box): number => {
     const column = Math.min(grid.columns - 1, Math.max(0, Math.floor(((box[0] + box[1]) / 2 - grid.left) / size)));
@@ -96,7 +96,7 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
   const streets: Look = { color: [(a0 + s0) / 2, (a1 + s1) / 2, (a2 + s2) / 2], surface: palette.land.surface };
   return {
     size, from: 0, until, floor: GROUND_Y, ceiling: GROUND_Y + top,
-    box: (column, row): TileBox | null => skip.has(column + "-" + row) ? null : boxes.get(row * grid.columns + column) ?? null,
+    box: (column, row): TileBox | null => boxes.get(row * grid.columns + column) ?? null,
     build(column, row): TileData {
       const held = items.get(row * grid.columns + column), sink = new BackdropSink(1 << 14), facades = new FacadeSink(1 << 14);
       const ground = new GroundSink(LAYERS, 1 << 12), spans = new Map<number, TileSpan>();
