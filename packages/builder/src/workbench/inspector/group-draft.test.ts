@@ -65,10 +65,14 @@ test("a new home takes in people with none, and a department starts empty for it
   const s = gridSociety(6);
   const { team: shop } = startGroup(s, { parent: null, type: "Organization", back });
   const staff = s.people.filter((p) => p.teamIds.includes(shop.id));
+  // A machine at work, such as an espresso robot, is not taken home.
+  const robot = staff[0]!;
+  robot.senses = { body: "robot" };
   const { team: home, draft } = startGroup(s, { parent: null, type: "Household", back });
   const living = s.people.filter((p) => p.teamIds.includes(home.id));
   assert.deepEqual([draft.people.length, living.length], [0, 2], "no one new: two of the staff move in");
   assert.ok(living.every((p) => staff.includes(p) && p.teamIds.includes(shop.id)), "they keep their work");
+  assert.ok(!living.includes(robot), "the robot stays at work");
   assert.match(home.name, / family/);
   const { team: unit, draft: department } = startGroup(s, { parent: shop.id, back });
   assert.deepEqual([unit.groupType, department.people.length], ["Team", 0]);

@@ -45,8 +45,10 @@ export function startGroup(s: Society, { parent, building, type: asked, back }: 
   const name = suggestGroupName(type, s.teams.map((team) => team.name), sceneLayout(s));
   const team: Team = { ...teamFields(uid(name), name, parent ?? s.rootGroupId ?? null, COLORS[s.teams.length % COLORS.length]),
     groupType: type, description: groupPurpose(type), ...(building !== undefined ? { mapBuilding: building } : {}) };
-  // A home for people who have none yet takes them in; a department starts empty, for people from its organization.
-  const homeless = type === "Household" ? s.people.filter((p) => !hasHome(s, p)).slice(0, startingCount.Household) : [];
+  // A home for people who have none yet takes them in (not a machine, such as a café's espresso robot, which stays at
+  // work); a department starts empty, for people from its organization.
+  const homeless = type === "Household"
+    ? s.people.filter((p) => !hasHome(s, p) && p.senses?.body !== "robot").slice(0, startingCount.Household) : [];
   s.teams.push(team);
   for (const p of homeless) joinGroup(s, p, team.id);
   const first = homeless[0];
