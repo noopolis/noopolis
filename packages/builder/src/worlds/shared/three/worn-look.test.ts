@@ -9,7 +9,7 @@ import { personOf } from "./look-person-traits.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { robotBodyFrame, type BodyPart } from "./robot-body-render.ts";
 import { trafficInstances, type TrafficInstance } from "./traffic-models.ts";
-import { umbrellaUp, wornKey, wornLook, wornParts } from "./worn-look.ts";
+import { momentLook, umbrellaUp, wornKey, wornLook, wornParts, type WornLook } from "./worn-look.ts";
 
 const warm: Clothes = { head: "hat", top: "sweater", legs: "trousers", feet: "boots", outerwear: "coat", accessory: "umbrella" };
 
@@ -85,4 +85,11 @@ test("the frame's outfit dresses a near walker, its umbrella up only out in the 
   assert.equal(indoors, dry);
   assert.ok(Math.max(...open.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0))) > 1.4, "the open canopy is over the head");
   assert.equal(partsOf({ of: () => undefined, rain: 1 }).length, plain.length);
+});
+
+test("a body out of doors with empty hands shares one empty moment look, and the key of any look joins its parts", () => {
+  assert.equal(momentLook(undefined, false, "standing"), momentLook(undefined, false, "seated"));
+  assert.deepEqual(momentLook(undefined, true, "seated"), { settled: "chair" });
+  const looks: WornLook[] = [{}, { top: "shirt", legs: "trousers" }, { tray: "full", settled: "hook" }];
+  for (const look of looks) assert.equal(wornKey(look), wornParts(look).join(","));
 });

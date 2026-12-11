@@ -104,19 +104,19 @@ export class BodyDraws {
     // A group shared with an outdoor pedestrian must still cast its shadow.
     entry.geometry.userData["cabin"] = !!items[0]?.cabin && items.every(item => item.cabin);
     let i = 0, posed = false;
-    for (const [n, item] of items.entries()) {
-      const row = item.pose && item.bones ? this.posed(item.pose) : 0;
+    // Written float by float: a typed array's set() from a short plain array costs more than the copy itself.
+    for (let n = 0; n < items.length; n++) {
+      const item = items[n]!, row = item.pose && item.bones ? this.posed(item.pose) : 0;
       if (row || rows[n]) { rows[n] = row; posed = true; }
-      data.set(item.at, i);
-      data[i + 3] = item.scale;
-      data.set(item.turn, i + 4);
-      data[i + 6] = item.step;
-      data.set(item.ink, i + 7);
-      data[i + 10] = (item.roomLight ?? 0) + smooth;
-      data.set(item.deformation ?? still, i + 11);
-      data.set(item.gait ?? robotWalk, i + 14);
-      data.set(item.palette ?? noPalette, i + 16);
-      data.set(item.frame ?? ownFrame, i + 24);
+      const { at, turn, ink } = item, deformation = item.deformation ?? still, gait = item.gait ?? robotWalk;
+      const palette = item.palette ?? noPalette, frame = item.frame ?? ownFrame;
+      data[i] = at[0] ?? 0; data[i + 1] = at[1] ?? 0; data[i + 2] = at[2] ?? 0; data[i + 3] = item.scale;
+      data[i + 4] = turn[0] ?? 1; data[i + 5] = turn[1] ?? 0; data[i + 6] = item.step;
+      data[i + 7] = ink[0] ?? 0; data[i + 8] = ink[1] ?? 0; data[i + 9] = ink[2] ?? 0; data[i + 10] = (item.roomLight ?? 0) + smooth;
+      data[i + 11] = deformation[0] ?? 0; data[i + 12] = deformation[1] ?? 0; data[i + 13] = deformation[2] ?? 0;
+      data[i + 14] = gait[0]; data[i + 15] = gait[1];
+      for (let k = 0; k < 8; k++) data[i + 16 + k] = palette[k] ?? 0;
+      data[i + 24] = frame[0] ?? 1; data[i + 25] = frame[1] ?? 0; data[i + 26] = frame[2] ?? 0; data[i + 27] = frame[3] ?? 0;
       i += trafficInstanceFloats;
     }
     entry.stream.clearUpdateRanges();

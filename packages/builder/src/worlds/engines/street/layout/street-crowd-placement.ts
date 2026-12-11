@@ -1,7 +1,7 @@
 // Pure, view-only, deterministic crowd placement for drawing unrecorded Simfile cohort members
 // inside the current camera frustum. Never imports simulation, runtime, ledger, DOM or three.js,
 // so camera moves can never influence simulation outcomes or session digests.
-import type { GroupColorKey } from "../../../shared/layout/index.ts";
+import { inGroundView, outOfGroundView, type GroupColorKey } from "../../../shared/layout/index.ts";
 import {
   buildCrowdWalkIndex, crowdHalfWidth, nearestWalkCorridor,
   type CorridorBounds, type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex, type WalkPolyline,
@@ -16,6 +16,8 @@ export type { CorridorBounds, CrowdGroupBand, CrowdPlaceArea, CrowdSnapshot, Cro
 export interface VisibleCrowdInput {
   readonly index: CrowdWalkIndex;
   readonly bounds: readonly [minX: number, maxX: number, minZ: number, maxZ: number];
+  /** The ground in view inside `bounds` (`visibleGroundEdges`): paths and walkers off it are skipped before they are placed. */
+  readonly view?: ArrayLike<number> | undefined;
   readonly crowd: CrowdSnapshot;
   /** Cohort members already moving in `frame.agents`, subtracted from `crowd.travelling`. */
   readonly recordedMoving: number;
@@ -174,7 +176,7 @@ function pathSquares(index: CrowdWalkIndex): (readonly CrowdPlaceArea[])[] {
  * from the run seed and immutable crowd counts. Returns the number of emitted walkers.
  */
 export function placeVisibleCrowd(input: VisibleCrowdInput): number {
-  const { index, bounds, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, emit } = input;
+  const { index, bounds, view, crowd, recordedMoving, seed, renderTick, residentScale, openCutaway, emit } = input;
   const maxTotal = input.maxTotal ?? DEFAULT_MAX_TOTAL;
   const maxPerPlace = input.maxPerPlace ?? DEFAULT_MAX_PER_PLACE;
   if (maxTotal <= 0) return 0;
@@ -212,7 +214,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           const speed = baseSpeed * 0.86;
           const lateral = (rand() - 0.5) * Math.min(0.35 * residentScale, poly.halfWidth * 0.6);
           const travel = renderTick * speed;
-          const inBounds = !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ);
+          const inBounds = !(poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ)
+            && !(view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ));
           if (inBounds) {
             for (let m = 0; m < size; m++) {
               const id = `crowd-tour.${tourIdx}.${m}`;
@@ -221,7 +224,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
               const lat = Math.max(-poly.halfWidth, Math.min(poly.halfWidth, lateral + side * residentScale * dir));
               const at = samplePolyline(poly, segmentFlatLengths(poly), dist, dir, lat);
               const x = at[0]!, y = at[1]!, z = at[2]!, heading = at[3]!;
-              if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+              if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
                 emit(pose(x, y, z, heading, travel), "blue", id, true, size, m === 0, false);
                 placed++;
               }
@@ -244,6 +247,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
     for (let p = 0; p < index.polylines.length && placed < maxTotal; p++) {
       const poly = index.polylines[p]!;
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
+      if (view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ)) continue;
       const expected = density * poly.weight + routeShare * route.loads[p]!;
       const whole = Math.floor(expected);
       const frac = expected - whole;
@@ -306,7 +310,7 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
             x = cx + at[4]! * lat;
             z = cz + at[5]! * lat;
           }
-          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ) {
+          if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
             emit(pose(x, y, z, heading, travel), group, crowdId(poly.index, i + m), true, cluster, false, isChild);
             placed++;

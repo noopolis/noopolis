@@ -15,16 +15,16 @@ export type Span = readonly [number, number];
 
 // One robot or walker: its model drawn at a place, size, heading, stride, paint and breathing.
 export interface BodyInstance {
-  cabin?: boolean;
+  cabin?: boolean | undefined;
   shape: Vertices;
-  at: Vec3;
+  // Place, heading (cos and sin), paint and squash: the first three, two, three and three numbers are read.
+  at: readonly number[];
   scale: number;
-  // cos and sin of the heading.
-  turn: readonly [number, number];
+  turn: readonly number[];
   step: number;
-  ink: Vec3;
-  roomLight?: number;
-  deformation: Vec3 | null;
+  ink: readonly number[];
+  roomLight?: number | undefined;
+  deformation: readonly number[] | null;
   // The look's gait (body-gait.ts); the robot walk when unset.
   gait?: BodyGait | undefined;
   // The look's own colours, eight packed 24-bit integers (look-kit.ts); unset for robots and vehicles.
@@ -33,8 +33,8 @@ export interface BodyInstance {
   frame?: readonly number[] | undefined;
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
   normals?: Float32Array | undefined;
-  surface?: Float32Array;
-  triangleIndices?: Uint16Array | Uint32Array;
+  surface?: Float32Array | undefined;
+  triangleIndices?: Uint16Array | Uint32Array | undefined;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;

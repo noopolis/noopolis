@@ -121,6 +121,44 @@ export function visibleGroundBounds(
   return [minX, maxX, minZ, maxZ];
 }
 
+/**
+ * The ground a view sees (y = `groundY`) as the four edges of the quad under the canvas corners, each `nx, nz, c` facing
+ * in with `pad` units to spare: (x, z) is in view when `nx * x + nz * z + c >= 0` for all four. A real eye's box round
+ * that quad holds as much ground again beside it. Undefined when the quad is not convex (an eye looking up).
+ */
+export function visibleGroundEdges(camera: AxisView, groundY = 0, pad = 8): Float64Array | undefined {
+  const corners = [screenToPlane(camera, 0, 0, groundY), screenToPlane(camera, camera.w, 0, groundY),
+    screenToPlane(camera, camera.w, camera.h, groundY), screenToPlane(camera, 0, camera.h, groundY)];
+  const edges = new Float64Array(12);
+  let turn = 0;
+  for (let k = 0; k < 4; k++) {
+    const a = corners[k]!, b = corners[(k + 1) % 4]!, c = corners[(k + 2) % 4]!;
+    const dx = b[0] - a[0], dz = b[2] - a[2], length = Math.hypot(dx, dz);
+    const cross = dx * (c[2] - b[2]) - dz * (c[0] - b[0]);
+    if (length < 1e-6 || Math.abs(cross) < 1e-9 || (turn && Math.sign(cross) !== turn)) return undefined;
+    turn = Math.sign(cross);
+    edges[3 * k] = -dz / length * turn;
+    edges[3 * k + 1] = dx / length * turn;
+    edges[3 * k + 2] = -(edges[3 * k]! * a[0] + edges[3 * k + 1]! * a[2]) + pad;
+  }
+  return edges;
+}
+
+/** Whether (x, z) lies on the ground a view sees (`visibleGroundEdges`). */
+export function inGroundView(edges: ArrayLike<number>, x: number, z: number): boolean {
+  for (let k = 0; k < 12; k += 3) if (edges[k]! * x + edges[k + 1]! * z + edges[k + 2]! < 0) return false;
+  return true;
+}
+
+/** Whether a box on the ground lies wholly beyond one edge of the ground a view sees. */
+export function outOfGroundView(edges: ArrayLike<number>, minX: number, maxX: number, minZ: number, maxZ: number): boolean {
+  for (let k = 0; k < 12; k += 3) {
+    const nx = edges[k]!, nz = edges[k + 1]!;
+    if (nx * (nx > 0 ? maxX : minX) + nz * (nz > 0 ? maxZ : minZ) + edges[k + 2]! < 0) return true;
+  }
+  return false;
+}
+
 /** The ring value of a far figure: a body seen from a real eye, in its own colour and the scene's light, with no
  *  marker rim (dot-draws.ts). */
 export const FIGURE_RING = 2;

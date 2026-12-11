@@ -186,8 +186,10 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   frame?: StreetBounds | undefined;
   hub?: TransitHub | null | undefined;
   height: number;
-  // The size of a person relative to a metropolis building.
+  // The size of a person relative to a metropolis building: the street's scale for speeds, lanes and queues.
   residentScale?: number;
+  // The size people, furniture and vehicles are drawn at, when it differs from the street's (a real map's true metre).
+  bodyScale?: number;
   buildings: Map<string, StreetBuilding>;
   places: Map<string, StreetSite>;
   memberships: Map<string, StreetSite[]>;
@@ -250,3 +252,6 @@ export const drawnMetropolis = (layout: LaidOutMetropolis): MetropolisLayout => 
 // The fields of a built street scene that routing reads. A scene fits.
 export type RouterCity = Pick<StreetScene, "bounds" | "mesh" | "streetPaths"> &
   Partial<Pick<StreetScene, "id" | "residentScale" | "buildings" | "places" | "transit" | "mapCity" | "mapArea">>;
+
+/** The scale people, pets, furniture and vehicles are drawn at in a scene: its body scale, else its street scale. */
+export const drawScale = (city: Pick<StreetScene, "bodyScale" | "residentScale">): number => city.bodyScale ?? city.residentScale ?? 1;

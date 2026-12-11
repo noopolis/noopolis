@@ -5,7 +5,7 @@ import type { Point } from "../../../shared/layout/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import type { RailFollower } from "../layout/city-rail-follow.ts";
 import { carKind, carPivots, setCarMesh } from "./train-car-mesh.ts";
-import { carLength, setLength, TRAIN_SETS, type TrainSet } from "./train-sets.ts";
+import { carCount, carLength, setLength, TRAIN_SETS, type TrainSet } from "./train-sets.ts";
 
 // A track to run on: its length in units and the point at a distance along it.
 export interface Track { length: number; atDistance(distance: number): { at: readonly number[] } }
@@ -19,7 +19,7 @@ export interface PlacedCar { id: string; mesh: CityMesh; at: Point; heading: num
 function stringCars(set: TrainSet, behind: (back: number) => readonly number[] | undefined, unit: number, id: string): PlacedCar[] {
   const cars: PlacedCar[] = [];
   let nose = 0;
-  for (let index = 0; index < set.cars; index++) {
+  for (let index = 0; index < carCount(set); index++) {
     const length = carLength(set, index), { role, raised } = carKind(set, index);
     const centre = nose + length / unit / 2;
     nose += length / unit;

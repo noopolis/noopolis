@@ -25,8 +25,10 @@ export interface FootprintInput<R> {
   base: number;
   eave: number;
   kind: string;
-  // World units per interior metre: the size of the people outside, and so of the furniture and people inside.
+  // World units per interior metre the rooms are planned at: the street's scale.
   scale: number;
+  // World units per interior metre of the furniture and people inside, when they draw smaller than the plan.
+  body?: number;
   // The place's own floors, bottom first.
   floors: readonly (readonly R[])[];
   // A room the place leaves free: its floor and its place on that floor.
@@ -72,7 +74,7 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
 });
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
-export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "storeys" | "rows" | "axis"
+export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "body" | "storeys" | "rows" | "axis"
   | "hall">;
 
 /** How many storeys a building holds from its floor to its eave. */
@@ -253,7 +255,8 @@ function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Fo
   const k = Math.min(scale, deepest / (NARROW + .05));
   // The stairwell's foot line: its flights and half landing take the hall's far end, or what a short hall leaves.
   const stairX = Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
-  return { scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
+  return { scale: k, ...(input.body !== undefined && { body: k * input.body / input.scale }), room: [rw, rd], rows,
+    hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
 }
 
 export interface FootprintGrid { storeys: number; rows: 1 | 2; cells: number }

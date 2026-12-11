@@ -118,26 +118,28 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
   // A look draws its near model close by (robot-body-render.ts), whose head is truer to life than the plain one's.
   const shape = (look: LookModel, at: Point, scale: number): readonly CityMesh[] =>
     camera && drawnNear(camera, at, scale) ? look.near : [look.mid, ...look.parts];
-  let index: Map<string, () => Vec3> | undefined;
-  const build = (): Map<string, () => Vec3> => {
-    const found = new Map<string, () => Vec3>();
+  // Who is where, found on first ask: the item a walker or driver is drawn by, a rider in a cabin, a figure on a floor.
+  // Kept as the things themselves, not a closure each, since a crowd puts thousands of bodies in every frame.
+  type Rider = NonNullable<CrownTraffic["riders"]>[number];
+  type Found = { item: CrownTraffic } | { rider: Rider; turn: readonly number[] } | { seated: SeatedBody; floor: CityMesh };
+  let index: Map<string, CrownTraffic | Found> | undefined;
+  const build = (): Map<string, CrownTraffic | Found> => {
+    const found = new Map<string, CrownTraffic | Found>();
     for (const item of traffic) {
       const own = item.body?.id ?? (item.mode === "walk" ? item.id : item.driver);
-      if (own && !found.has(own)) {
-        const look = item.body?.look, carried = !!item.body?.carrierMesh || item.mode !== "walk";
-        const idle = !!item.body?.idle || item.body?.posture === "sleeping";
-        found.set(own, () => look && !carried
-          ? placedCrown(modelCrown(shape(look, item.at, item.scale)), { ...item, ...bend(look, own, idle) }, camera)
-          : placedCrown(modelCrown([item.mesh], carried ? "up" : "auto"), item, camera));
-      }
-      for (const rider of item.riders ?? []) if (!found.has(rider.id)) {
-        const turn = rider.heading === undefined ? item.turn : turnOf(rider.heading);
-        found.set(rider.id, () => placedCrown(modelCrown([rider.fallbackMesh], "up"), { at: rider.at, scale: rider.scale, turn, step: 0 }, camera));
-      }
+      if (own && !found.has(own)) found.set(own, item);
+      if (item.riders) for (const rider of item.riders) if (!found.has(rider.id))
+        found.set(rider.id, { rider, turn: rider.heading === undefined ? item.turn : turnOf(rider.heading) });
     }
-    for (const floor of floors) for (const body of floor.robotBodies) if (!found.has(body.id))
-      found.set(body.id, () => seatedCrown(body, floor));
+    for (const floor of floors) for (const body of floor.robotBodies) if (!found.has(body.id)) found.set(body.id, { seated: body, floor });
     return found;
+  };
+  const ownCrown = (item: CrownTraffic, own: string): Vec3 => {
+    const look = item.body?.look, carried = !!item.body?.carrierMesh || item.mode !== "walk";
+    const idle = !!item.body?.idle || item.body?.posture === "sleeping";
+    return look && !carried
+      ? placedCrown(modelCrown(shape(look, item.at, item.scale)), { ...item, ...bend(look, own, idle) }, camera)
+      : placedCrown(modelCrown([item.mesh], carried ? "up" : "auto"), item, camera);
   };
   // A figure seated or asleep at its place, drawn as its look fitted to the furniture or as today's robot.
   const seatedCrown = (body: SeatedBody, floor: CityMesh): Vec3 => {
@@ -148,5 +150,11 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
     const parts = detailedRobotParts(body.hardware, body.posture, floor.outfits?.get(body.id));
     return placedCrown(modelCrown(parts, body.posture === "sleeping" ? "auto" : "up"), { ...placement, scale: body.scale }, camera);
   };
-  return (id) => (index ??= build()).get(id)?.();
+  return (id) => {
+    const at = (index ??= build()).get(id);
+    if (!at) return undefined;
+    if ("rider" in at) return placedCrown(modelCrown([at.rider.fallbackMesh], "up"), { at: at.rider.at, scale: at.rider.scale, turn: at.turn, step: 0 }, camera);
+    if ("seated" in at) return seatedCrown(at.seated, at.floor);
+    return ownCrown("item" in at ? at.item : at, id);
+  };
 }
