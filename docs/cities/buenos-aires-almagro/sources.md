@@ -9,12 +9,23 @@ The map behind the Covid 2020 couple scene (`packages/registry/cities/buenos-air
 - Extent: Almagro between Avenida Corrientes (Subte B, Medrano) and Avenida Rivadavia (Subte A, Castro Barros and
   Loria), from the Abasto edge in the east to Avenida La Plata, plus the Caballito edge along Rivadavia to Parque
   Rivadavia and its pond. The Almagro boundary is OpenStreetMap relation 2222269.
-- OpenStreetMap maps few building footprints in Almagro (265 in the extent). The map keeps only what is mapped; empty
-  blocks stay empty rather than being filled with invented buildings.
+- OpenStreetMap maps few building footprints in Almagro (about 265 in the extent) and 24 trees. The rest come from the
+  city's own surveys, imported by `city-map-import.ts` (`map.imports` in `city.json`) and credited over the view:
+  - Buildings: Tejido urbano, Secretaría de Desarrollo Urbano, Buenos Aires Ciudad (CC BY 2.5 AR), a photogrammetric
+    survey of every building volume with its height in metres and its lot (`smp`). Each lot's touching volumes of one
+    storey band (1, 2, 3 to 4, 5 to 7, 8 to 11, 12 and up) are joined into one outline at the tallest height; volumes
+    under 8 m² are left out, and so is any volume whose centre lies in a building OpenStreetMap maps. About 18,000
+    buildings result, with their real heights: the narrow deep lots, one-storey back rooms, PH blocks and towers.
+  - Street trees: Arbolado público lineal 2017-2018, Buenos Aires Ciudad (CC BY 2.5 AR), every tree with its species
+    (mostly ash, plane, tipa and paraíso). Trees within 1.5 m of a mapped one are left out.
+- Ground floors holding a mapped shop, café, bar, restaurant or pharmacy draw as shopfronts (`city-map-shops.ts`).
+- Palette (`palette` in `city.json`): plaster fronts in cream, ochre, grey and white, a fifth in bare brick (the
+  1960s and 1970s blocks), red-tile and grey-membrane flat roofs, grey vereda slabs, brick-dust park paths.
+- Night: the ground floors along Corrientes, Rivadavia, Medrano and Díaz Vélez are lit after dusk.
 - Housing typologies: the casa chorizo (a long one-storey house on a deep, narrow lot, rooms along a side patio) and
   the propiedad horizontal block of flats. Interiors are designed, not surveyed.
-- Transport: colectivo buses from the mapped bus stops. The Subte A and B lines are mapped (stations and platforms) but
-  not yet baked as ridable lines.
+- Transport: Subte A and eight colectivo lines baked from OpenStreetMap routes ([transit.md](transit.md)); road
+  traffic with black-and-yellow taxis (`traffic` in `city.json`).
 
 ## Places of the scene
 

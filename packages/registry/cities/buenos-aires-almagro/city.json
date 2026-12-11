@@ -151,7 +151,217 @@
   "landmarks": {},
   "transport": {
     "tram": false,
-    "bus": true
+    "bus": true,
+    "lines": [
+      {
+        "id": "subte-a",
+        "name": "Línea A",
+        "ref": "A",
+        "mode": "subway",
+        "colour": "#1CA4CB",
+        "operator": "Metrovías",
+        "headway": {
+          "peak": 3,
+          "offPeak": 5
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "05:30",
+          "to": "23:30"
+        },
+        "speedKmh": 30,
+        "vehicleModel": "metro-large",
+        "capacity": 900,
+        "underground": true
+      },
+      {
+        "id": "bus-2",
+        "name": "Línea 2",
+        "ref": "2",
+        "mode": "bus",
+        "colour": "#C8202F",
+        "operator": "Transportes Veintidós de Septiembre",
+        "headway": {
+          "peak": 6,
+          "offPeak": 10,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-26",
+        "name": "Línea 26",
+        "ref": "26",
+        "mode": "bus",
+        "colour": "#1F4E9A",
+        "operator": "Nuevos Rumbos",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-86r3",
+        "name": "Línea 86",
+        "ref": "86R3",
+        "mode": "bus",
+        "colour": "#1F4E9A",
+        "operator": "Vecinal Ideal",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-132f",
+        "name": "Línea 132",
+        "ref": "132F",
+        "mode": "bus",
+        "colour": "#1F4E9A",
+        "operator": "Nuevos Rumbos",
+        "headway": {
+          "peak": 4,
+          "offPeak": 7,
+          "night": 15
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-146",
+        "name": "Línea 146",
+        "ref": "146",
+        "mode": "bus",
+        "colour": "#007DC5",
+        "operator": "Rocaraza",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-168",
+        "name": "Línea 168",
+        "ref": "168",
+        "mode": "bus",
+        "colour": "#C8202F",
+        "operator": "Expreso San Isidro",
+        "headway": {
+          "peak": 5,
+          "offPeak": 8,
+          "night": 20
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-24-1",
+        "name": "Línea 24",
+        "ref": "24-1",
+        "mode": "bus",
+        "colour": "#2E8540",
+        "operator": "Transporte Automotor de Pasajeros",
+        "headway": {
+          "peak": 6,
+          "offPeak": 10,
+          "night": 25
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      },
+      {
+        "id": "bus-19",
+        "name": "Línea 19",
+        "ref": "19",
+        "mode": "bus",
+        "colour": "#C8202F",
+        "operator": "ERSA",
+        "headway": {
+          "peak": 6,
+          "offPeak": 10,
+          "night": 25
+        },
+        "dwellSeconds": 20,
+        "hours": {
+          "from": "00:00",
+          "to": "23:59"
+        },
+        "speedKmh": 14,
+        "vehicleModel": "bus",
+        "capacity": 70
+      }
+    ]
   },
-  "night": { "windows": [] }
+  "night": {
+    "windows": [
+      { "streets": ["Avenida Corrientes", "Avenida Rivadavia", "Avenida Medrano", "Avenida Díaz Vélez"], "uses": ["house", "shop"] }
+    ]
+  },
+  "traffic": {
+    "driveSide": "right",
+    "preferArterial": true,
+    "carShare": 0.24,
+    "speedKmh": 30,
+    "taxiCount": 40,
+    "vanCount": 30,
+    "kerbRadiusM": 4,
+    "vehicles": {
+      "carForm": "hatchback",
+      "carPalette": ["#e9e9e6", "#b9bcc0", "#8c9096", "#3b3e43", "#1f2124", "#9b2a2a", "#2f4b6e", "#d7d2c6"],
+      "van": { "main": "#e8e6e1", "stripe": "#2f5d8a", "trim": "#2b2e33" },
+      "taxi": { "body": "#1c1c1e", "sign": "#f2c12e" }
+    }
+  }
 }
