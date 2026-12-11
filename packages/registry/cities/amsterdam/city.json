@@ -270,6 +270,7 @@
       "what": "A canal house: front and back rooms en suite, bedrooms above and the attic under the roof"
     }
   ],
+  "air": {"visibilityKm": 25, "angstrom": 0.9, "albedo": 0.95, "mixingM": 900, "glow": "#d2ae8c", "glowLevel": 0.55},
   "landmarks": {
     "oude-kerk": "amsterdam/oude-kerk",
     "paleis": "amsterdam/paleis",
