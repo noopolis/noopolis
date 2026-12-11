@@ -90,7 +90,8 @@ export function resolveCityTransit(project: Society): ResolvedTransitNetwork | u
   // When a society (e.g. Berlin) is relocated onto another city with baked transit (e.g. Amsterdam),
   // adopt the host city's real lines so transit continues to work on the new map.
   const hostLines = city.definition.transport.lines ?? [];
-  const relocated = !matched.length && cityIds().some(id => id !== city.id && declared.every(spec =>
+  const usesHostLines = declared.every(spec => hostLines.some(line => line.id === spec.id && line.mode === spec.mode));
+  const relocated = !usesHostLines && cityIds().some(id => id !== city.id && declared.every(spec =>
     cityById(id).definition.transport.lines?.some(other => other.id === spec.id && other.mode === spec.mode)));
   const selected = relocated ? baked.lines : matched;
   const ids = new Set<string>();
