@@ -2,7 +2,7 @@
 // pure function of the clock: the distance its wheels have rolled, its speed, the acceleration its springs feel
 // (diving under braking, squatting as it pulls away, rocking back once it stops), how fast it turns, whether its brake
 // lights burn and which indicator blinks before a turn.
-import type { VehicleMotion } from "../../../shared/layout/index.ts";
+import type { VehicleMotion } from "./vehicle-rig.ts";
 
 // The springs: a body pitches about 1.1 times a second and settles in a couple of rocks.
 const SPRING_HZ = 1.1, DAMPING = .42;

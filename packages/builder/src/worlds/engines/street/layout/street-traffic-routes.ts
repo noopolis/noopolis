@@ -6,24 +6,13 @@ import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
 import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
-import { queuedDistance } from "./street-signal-queue.ts";
-import { routeMotion } from "./street-vehicle-motion.ts";
+import { queuedDistance, type RoadSignalTiming, type RouteSignalStop } from "./street-signal-queue.ts";
+export type { RoadSignalTiming, RouteSignalStop } from "./street-signal-queue.ts";
 import { worldUnitsPerMeter } from "@noopolis/model";
-import type { VehicleMotion } from "../../../shared/layout/index.ts";
+import { routeMotion, type VehicleMotion } from "../../../shared/layout/index.ts";
 
 export type RoadDriveSide = "left" | "right";
 export type RoadSignalPhase = "green" | "amber" | "red";
-
-export interface RoadSignalTiming {
-  readonly cycleTicks: number;
-  readonly openTicks: number;
-  readonly offsetTicks: number;
-}
-
-export interface RouteSignalStop {
-  readonly dist: number;
-  readonly signalIdx: number;
-}
 
 export interface ViewRoadRoute {
   readonly index: number;
