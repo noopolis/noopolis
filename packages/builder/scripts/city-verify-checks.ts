@@ -165,6 +165,13 @@ function mapChecks(id: string, city: City, check: Add): void {
       kinds.length === map.trees.length && known * 2 > kinds.length && raw.attribution.includes(register.attribution),
       known + " of " + map.trees.length + " trees with a species");
   }
+  const roofModel = city.definition.map.roofModel;
+  if (roofModel) {
+    const real = drawn.filter((b) => b.roofModel).length;
+    check("Map", "real roofs from the city's 3D building model for most buildings, credited beside OpenStreetMap",
+      real * 2 > drawn.length && files.roofs?.attribution === roofModel.attribution && map.attribution.includes(roofModel.attribution),
+      real + " of " + drawn.length + " buildings with a real roof");
+  }
   const needsRail = !historical && (city.definition.transport.tram || !!city.definition.transport.trains);
   if (needsRail) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
   else if (!historical && (city.definition.transport.bus || city.definition.transport.lines?.length))

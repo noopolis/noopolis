@@ -23,6 +23,8 @@ import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
+import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
+import { roofHeight, roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
 import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
@@ -30,6 +32,8 @@ import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
+  // Its real roof (from the city's 3D building model) and the colour its flat stretches take; it then has no gable.
+  model?: RoofModel; flatRoof?: Rgb;
   style: FacadeStyleId; seed: number; area: number;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -122,8 +126,20 @@ function spireOf(outer: readonly Point2[], top: number, floor: number, size: num
   return rise > 0.2 ? { x, z, eave: top - rise, rise } : undefined;
 }
 
-// A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof.
+// A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof, and a
+// building with a real roof wears that instead of the guessed one, in today's roof colours.
 export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam", maxTop?: number): Shell {
+  const shell = guessedShell(building, outline, city, maxTop), model = building.roofModel;
+  if (!model || shell.capped || building.use === "houseboat") return shell;
+  const real: Shell = { ...shell }, plain = city === "amsterdam";
+  delete real.gable;
+  delete real.spire;
+  delete real.platform;
+  return { ...real, model, top: GROUND_Y + roofRange(model, building.rings)[1],
+    roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, flatRoof: plain ? pick(FLATS, shell.seed >>> 5) : shell.roof };
+}
+
+function guessedShell(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
   const floor = boat ? cabinFloor(city) : GROUND_Y + building.base, capped = maxTop !== undefined && !boat && building.top > maxTop;
   const top = boat ? houseboatPrism(building, city)[1] : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
@@ -172,6 +188,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
 
 // Height of a shell's wall top (its roof line) over a point of its footprint.
 export function heightAt(shell: Shell, x: number, z: number): number {
+  if (shell.model) return GROUND_Y + roofHeight(shell.model, x, z);
   if (shell.platform) return shell.platform.eave;
   if (shell.spire) return shell.spire.eave;
   return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
@@ -260,7 +277,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
-          const hp = heightAt(shell, p[0], p[1]), hr = heightAt(shell, r[0], r[1]);
+          const [hp, hr] = runOf(shell, p, r);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.
             const tp = Math.max(shell.floor, heightAt(twin, p[0], p[1])), tr = Math.max(shell.floor, heightAt(twin, r[0], r[1]));
@@ -302,7 +319,13 @@ function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
 interface Face { a: Point2; wall: FacadeWall; shade: number }
 
 // An edge, split where it crosses a ridge or a valley so the wall top follows each gable.
-export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] => splitAtFolds(shell.gable, a, b);
+export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] =>
+  shell.model ? realRoofBreaks(shell.model, a, b) : splitAtFolds(shell.gable, a, b);
+
+// The roof line at either end of a run between two splits: a real roof's read just inside the run, so a step at an end
+// belongs to the run it bounds.
+const runOf = (shell: Shell, p: Point2, r: Point2): [number, number] =>
+  shell.model ? realRoofRun(shell.model, p, r) : [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
 
 // A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
 // above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
@@ -324,6 +347,7 @@ function piece(sink: FacadeSink, shell: Shell, { a, wall, shade }: Face, p: Poin
 }
 
 function roof(sink: BackdropSink, shell: Shell, coveredOuter?: Uint8Array): void {
+  if (shell.model) return drawRealRoof(sink, shell.model, shell.building.rings, shell.wall, shell.roof, shell.flatRoof ?? shell.roof);
   if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
   const spire = shell.spire;
   if (spire) {
