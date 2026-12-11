@@ -6,7 +6,9 @@
 // p99 and max, frames over 20 and 33 ms, long tasks, shader compile time, GPU uploads, garbage collections, worker
 // messages), what ran in each frame over 33 ms (by the sampled profile), and the long tasks. PROBE_SHEET=1 instead
 // takes a screenshot two seconds into each shot (sheet-<n>.png) and records the story card and message bubbles shown.
-// PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile.
+// PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile; PROBE_LIGHT=1 leaves WebGL
+// unwrapped (no draw, upload or GPU counts) for frame times undisturbed by the probe. `visible` leaves out the frames
+// behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -102,11 +104,13 @@ async function main(origin: string, out: string): Promise<void> {
       seconds, timer: sample.timer, order,
       all: summary(sample.frames, sample.tasks),
       afterFirstShot: summary(after, sample.tasks.filter((t) => t.at >= afterAt)),
+      // The frames the viewer saw: not those behind the veil of a cut or a jump of the clock.
+      visible: summary(after.filter((f) => !f.veil)),
       byTour: Object.fromEntries([...byTour].map(([k, v]) => [k, { seconds: Math.round(v.reduce((a, f) => a + f.gap, 0) / 1000), ...summary(v, tasksBy.get(k)) }])),
       cpu, long, tasks: sample.tasks, slow: sample.slow, errors,
       timeline: sample.frames.map((f) => [Math.round(f.at), Math.round(f.gap * 10) / 10, Math.round(f.work * 10) / 10, f.tour]),
     };
-    console.log(JSON.stringify({ seconds, all: result.all, afterFirstShot: result.afterFirstShot }));
+    console.log(JSON.stringify({ seconds, all: result.all, afterFirstShot: result.afterFirstShot, visible: result.visible }));
     await writeFile(path.join(out, "tour.json"), JSON.stringify(result, null, 1));
   } finally { await browser.close(); await site?.close(); }
 }

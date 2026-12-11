@@ -7,6 +7,7 @@
 // for; the clock's pace bends so those moments fall where the film needs them. A cut dips through black and waits there
 // for the new view's map tiles, so no half-built city shows.
 import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
+import { requestInteriorKit } from "../../../shared/three/index.ts";
 import type { ShotMode } from "../layout/street-shot.ts";
 import type { AerialPose, Drift, FilmCamera } from "./city-film-camera.ts";
 import type { FilmChat, FilmBubble } from "./city-film-chat.ts";
@@ -46,7 +47,10 @@ export interface CityFilmDeps {
 }
 export interface CityFilm { play(): void; stop(): void; frame(raw: unknown): void; viewerShot(): void; readonly playing: boolean }
 
-const STEP_MS = 100, DIP_MS = 320, TILE_WAIT_MS = 900, SEEK_WAIT_MS = 10000;
+const STEP_MS = 100, DIP_MS = 320, SETTLE_MS = 1600, SEEK_WAIT_MS = 10000;
+// A cut shows its view once the view draws this many frames in a row within this budget: the first frames of a new view
+// build what it shows for the first time (map tiles, close bodies, an opened floor), and those stay behind the veil.
+const CALM_FRAMES = 3, CALM_FRAME_MS = 20;
 // When a message's bubble shows it is being typed, and how long it waits for the model's words before the authored ones.
 const TYPING_S = 1, MODEL_WAIT_S = 4.5;
 // The clock's pace while it jumps (its last steps land near the minute asked for), before the story and after the
@@ -72,6 +76,8 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   pane.append(veil, title);
   let raw: unknown, agents: LiveAgent[] = [], seen: unknown;
   let playing = false, index = -1, began = 0, timer = 0, waitFrom = 0, cutting = false, jumping = false;
+  // Whether the shot on screen looks in through a window, so its cut waits for the floor to open.
+  let inside = false;
   let left = false, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
   const asked = new Map<string, Narration>();
   const agent = (id: string): LiveAgent | undefined => {
@@ -120,6 +126,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   }
   // Frames a shot's subject, at once behind the veil or flying on from the last shot.
   function frame(shot: FilmShot, cut: boolean): void {
+    inside = false;
     const fly = (pose: AerialPose | undefined, ms: number, drift: Drift): void => {
       if (!pose) return;
       d.follow.stop();
@@ -149,6 +156,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const person = subject.person ? agent(subject.person) : undefined;
     if (!person || person.moving || person.place !== subject.id) return fly(d.placePose(subject.id, true), cut ? 0 : 2400, SLOW_DRIFT);
     camera.stop();
+    inside = true;
     d.shot("sky", cut);
     d.tilt(.72);
     d.follow.follow({ id: person.id, name: person.id, type: "agent", span: 2.2 });
@@ -168,8 +176,9 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
       // Behind the veil, the title card names the time while the clock jumps there.
       jumping = cutting = true;
       title.textContent = shot.at.label + ", " + clockText(shot.at.minute);
-      title.hidden = veil.hidden = false;
-      title.dataset["state"] = veil.dataset["state"] = "in";
+      title.hidden = false;
+      title.dataset["state"] = "in";
+      shade(true);
       d.seek(shot.at.minute);
       d.pace(paced = JUMP);
       waitFrom = performance.now();
@@ -188,20 +197,32 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     if (shot.enter === "cut") dip(() => frame(shot, true));
     else frame(shot, false);
   }
-  // Fades to black, changes the view, waits for its tiles (or a moment at most) and fades back in.
+  // Fades the veil in or out. The pane says `data-tour-veil="dark"` once it is fully in, so a probe can tell frames the
+  // viewer sees from frames behind it.
+  function shade(on: boolean): void {
+    veil.hidden = false;
+    veil.dataset["state"] = on ? "in" : "out";
+    pane.dataset["tourVeil"] = on ? "in" : "out";
+    if (on) window.setTimeout(() => { if (veil.dataset["state"] === "in") pane.dataset["tourVeil"] = "dark"; }, DIP_MS);
+  }
+  // Fades to black, changes the view, waits until its tiles are in and it draws smoothly (or a moment at most), and
+  // fades back in.
   function dip(change: () => void): void {
     const dark = !veil.hidden && veil.dataset["state"] === "in";
     cutting = true;
-    veil.hidden = false;
-    veil.dataset["state"] = "in";
+    if (!dark) shade(true);
     window.setTimeout(() => {
       if (!playing) return;
       change();
       const start = performance.now();
-      const clear = (): void => {
+      let last = 0, calm = 0;
+      const clear = (now: number): void => {
         if (!playing) return;
-        if (d.tilesPending() > 0 && performance.now() - start < TILE_WAIT_MS) { requestAnimationFrame(clear); return; }
-        veil.dataset["state"] = "out";
+        // A floor opened for the first time loads its furniture and shaders: the calm counts from when it is open.
+        calm = last && now - last < CALM_FRAME_MS && (!inside || !!pane.dataset["cutaway"]) ? calm + 1 : 0;
+        last = now;
+        if ((d.tilesPending() > 0 || calm < CALM_FRAMES) && performance.now() - start < SETTLE_MS) { requestAnimationFrame(clear); return; }
+        shade(false);
         cutting = false;
         began = performance.now();
       };
@@ -243,6 +264,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     cutting = jumping = false;
     veil.hidden = title.hidden = true;
     delete pane.dataset["tourShot"];
+    delete pane.dataset["tourVeil"];
     delete pane.dataset["tourPace"];
   }
   function finish(): void {
@@ -259,6 +281,9 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
       left = arrived = false;
       paced = 0;
       d.writer?.warm();
+      // The furniture models load while the opening flies, not when the first window opens: each file that lands lays
+      // the open floor out again, which in a shot is a stall.
+      requestInteriorKit();
       chat.open("The " + story.family + " family");
       timer = window.setInterval(step, STEP_MS);
       begin(0);

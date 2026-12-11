@@ -16,6 +16,8 @@ export interface Frame {
   /** Messages the page got from its workers since the frame before. */
   messages: number;
   shot: string; tour: string; tiles: number;
+  /** Whether the tour's veil covered the view (`data-tour-veil="dark"`): the viewer saw nothing of the frame. */
+  veil: boolean;
 }
 export interface LongTask { at: number; ms: number; tour: string }
 /** A long animation frame as Chrome attributes it: its rendering time and the scripts that ran in it, longest first. */
@@ -99,7 +101,8 @@ export const armFrames = (light = false): void => {
     let rec = byAt.get(time);
     if (rec) return rec;
     const d = pane()?.dataset;
-    rec = { at: time, work: 0, gpu: 0, heap: 0, freed: 0, ...between, shot: d?.["cameraShot"] ?? "none", tour: tourOf(), tiles: Number(d?.["mapTilesPending"] ?? 0) };
+    rec = { at: time, work: 0, gpu: 0, heap: 0, freed: 0, ...between, shot: d?.["cameraShot"] ?? "none", tour: tourOf(), tiles: Number(d?.["mapTilesPending"] ?? 0),
+      veil: d?.["tourVeil"] === "dark" };
     Object.assign(between, { compile: 0, upload: 0, messages: 0, draws: 0, tris: 0, offDraws: 0, offTris: 0 });
     frames.push(rec);
     byAt.set(time, rec);
@@ -165,7 +168,7 @@ const sum = (values: number[]): number => Math.round(values.reduce((a, b) => a +
 
 /** The numbers of a stretch of frames. A frame "over 20" or "over 33" is a gap longer than that, in milliseconds. */
 export function summary(frames: Frame[], tasks: LongTask[] = []) {
-  const of = (k: keyof Omit<Frame, "shot" | "tour" | "at">): number[] => frames.map((f) => f[k]);
+  const of = (k: keyof Omit<Frame, "shot" | "tour" | "at" | "veil">): number[] => frames.map((f) => f[k]);
   const gaps = of("gap");
   return { frames: frames.length, gapMedian: pct(gaps, .5), gapP95: pct(gaps, .95), gapP99: pct(gaps, .99), gapMax: pct(gaps, 1),
     over20: gaps.filter((g) => g > 20).length, over33: gaps.filter((g) => g > 33).length, longTasks: tasks.length,
