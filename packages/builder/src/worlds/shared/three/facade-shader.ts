@@ -303,8 +303,8 @@ void main(){
       // Adjoining rooms can use different paint tins. Keep sheets continuous
       // across floors and vary the length of each run, as on the conventillos.
       float room=floor(col/(1.6+rand(seed,17.,9.)*1.7)+.5);
-      float patch=rand(seed,room,32.);
-      vec3 panel=patch<.16?vec3(.85,.51,.099):patch<.32?vec3(.31,.69,.65):albedo;
+      float paintChoice=rand(seed,room,32.);
+      vec3 panel=paintChoice<.16?vec3(.85,.51,.099):paintChoice<.32?vec3(.31,.69,.65):albedo;
       if(seed<384.)panel=albedo;
       vec3 paint=sunShadeWith(panel*1.29,sunFace,shadowVis)+panel*spill;
       paint+=panel*vec3(.11,.093,.069)*(1.-nightGlow);
