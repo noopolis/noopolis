@@ -123,8 +123,9 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       const s = side(lead), knee = r.joints[bone.shin[other]!]!;
       p.feet[lead] = { at: [knee[0] - .02, knee[1] + .07, knee[2] - s * .02], pole: [.15, .4, s], turn: [0, s * .5, -s * .5] };
       p.feet[other] = foot(r, other, .06, 0, -s * .03);
-      p.hands = [{ thigh: lead, u: .75, lift: .02 }, { thigh: other, u: .7 }];
-      if (lead) p.hands = [p.hands[1]!, p.hands[0]!];
+      // One hand on the raised knee, the other on the ankle crossed over its knee.
+      p.hands[lead] = { thigh: lead, u: .92, lift: .03 };
+      p.hands[other] = { at: [knee[0] - .14, knee[1] + .13, knee[2] - s * .01], pole: [-.3, -1, -s * .5], turn: [0, 0, s * .15] };
       break;
     }
     case "tuck": {
