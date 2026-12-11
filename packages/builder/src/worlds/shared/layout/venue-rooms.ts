@@ -4,6 +4,7 @@
 import type { Person } from "@noopolis/model";
 import { chair, chairTop, desk, FLOOR, plant, rug } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
+import { fitFixture } from "./kit-furnish.ts";
 import { counter, crowd, FACE_BACK, FACE_DOOR, FACE_LEFT, FACE_RIGHT, longTable, beside, seatedStaff, shelfUnit, sitAt, standAt,
   staffAt, tableFor, wallShelves } from "./venue-kit.ts";
 import type { GuestPlace, VenueArea, VenueFurnished } from "./venue-kit.ts";
@@ -31,11 +32,13 @@ export function kitchenRoom(a: VenueArea, people: readonly Person[], bakehouse: 
   const { m, x, w, back, front } = a, run = Math.min(w - 1, 6);
   for (const [i, ox] of along(x - run / 2 + .6, x + run / 2 - .6, 1.25).entries()) {
     if (bakehouse) {
+      if (fitFixture(m, "deck-oven", ox, FLOOR, back + .5, 1.1, 1.5, .93)) continue;
       // Deck ovens with glowing doors.
       m.box(ox, FLOOR, back + .5, 1.1, 1.5, .9, "#8a8f8c");
       m.box(ox, .55, back + .96, .8, .32, .03, { hex: "#e8964a", emissive: true });
       m.box(ox, 1.05, back + .96, .8, .32, .03, { hex: "#e8964a", emissive: true });
     } else {
+      if (fitFixture(m, i % 2 ? "base-60" : "cooker-60", ox, FLOOR, back + .45, 1.15, .835, .8)) continue;
       m.box(ox, FLOOR, back + .45, 1.15, .78, .8, i % 2 ? "#b7bdbb" : "#6d7472");
       m.box(ox, .92, back + .45, 1.15, .05, .8, "#d9dcd8");
       if (!(i % 2)) for (const dx of [-.25, .25]) m.oval(ox + dx, .975, back + .4, .14, .14, "#3c4244", 8);
@@ -47,7 +50,10 @@ export function kitchenRoom(a: VenueArea, people: readonly Person[], bakehouse: 
     for (const [i, lx] of along(x - length / 2 + .4, x + length / 2 - .4, .5).entries())
       m.oval(lx, .995, iz, .16, .11, i % 2 ? "#e9d3a8" : "#d9b47a", 8);
     // Racks of trays proving by the wall.
-    for (const side of [-1, 1]) m.box(x + side * (w / 2 - .5), FLOOR, Math.min(front - .6, iz + 1.8), .6, 1.6, .6, "#9aa09c");
+    for (const side of [-1, 1]) {
+      const rx = x + side * (w / 2 - .5), rz = Math.min(front - .6, iz + 1.8);
+      if (!fitFixture(m, "bread-rack", rx, FLOOR, rz, .6, 1.6, .6)) m.box(rx, FLOOR, rz, .6, 1.6, .6, "#9aa09c");
+    }
   }
   const spots: [number, number][] = along(x - length / 2 + .5, x + length / 2 - .5, 1.1).flatMap((sx): [number, number][] =>
     [[sx, iz - .78], [sx, iz + .78]]);
@@ -70,11 +76,15 @@ export function classroomDesks(w: number, back: number, front: number): number {
 
 export function classroomRoom(a: VenueArea, people: readonly Person[]): VenueFurnished {
   const { m, x, w, back, front } = a;
-  m.box(x, 1.05, back + .15, Math.min(w - 1, 3.4), .81, .085, "#527a70");
-  m.box(x, .98, back + .2, Math.min(w - 1.2, 3.2), .05, .12, "#d7d2c4");
+  if (!fitFixture(m, "menu", x, .98, back + .15, Math.min(w - 1, 3.4), .88, .085, FACE_DOOR, { screen: "#527a70" })) {
+    m.box(x, 1.05, back + .15, Math.min(w - 1, 3.4), .81, .085, "#527a70");
+    m.box(x, .98, back + .2, Math.min(w - 1.2, 3.2), .05, .12, "#d7d2c4");
+  }
   const deskX = x + (a.door <= x ? -1 : 1) * Math.min(w / 2 - 1, 2.4), deskZ = back + 1.2;
-  m.box(deskX, FLOOR, deskZ, 1.3, .64, .7, "#8a6c50");
-  m.box(deskX, .78, deskZ, 1.4, .06, .76, "#c9a66f");
+  if (!fitFixture(m, "desk", deskX, FLOOR, deskZ, 1.4, .7, .76, FACE_BACK, { top: "#c9a66f" })) {
+    m.box(deskX, FLOOR, deskZ, 1.3, .64, .7, "#8a6c50");
+    m.box(deskX, .78, deskZ, 1.4, .06, .76, "#c9a66f");
+  }
   chair(m, deskX, deskZ - .68, "#7f9b96");
   // Desk rows close up (to ROW apart) until every pupil has a desk; the last row keeps clear of the way in. Each
   // desk is turned round, so its pupil faces the board.
@@ -130,12 +140,13 @@ export function communityRoom(a: VenueArea, people: readonly Person[], hall: boo
     for (const tz of along(back + 2.2, front - 1, 2.4)) for (const tx of beside(a, 1.05, 3.4)) {
       guests.push(...longTable(m, tx, tz, 2, "#c7b08a", "#c27b5c"));
     }
-    m.box(x, FLOOR, back + .3, 1.6, 1.5, .5, "#a98a62");
+    if (!fitFixture(m, "wardrobe", x, FLOOR, back + .3, 1.6, 1.5, .5)) m.box(x, FLOOR, back + .3, 1.6, 1.5, .5, "#a98a62");
     return { seats: staffAt(a, people, [[a.door, back + .6]], FACE_DOOR, "hosting"), guests };
   }
   const stage = Math.min(w - 1.2, 4.4);
   m.box(x, FLOOR, back + .75, stage, .3, 1.3, "#9c7a56");
-  m.box(x, .44, back + .2, stage - .4, 1.4, .06, "#8a3f45");
+  if (!fitFixture(m, "curtains", x, .44, back + .2, stage - .4, 1.4, .06, FACE_DOOR, { sheet: "#8a3f45" }))
+    m.box(x, .44, back + .2, stage - .4, 1.4, .06, "#8a3f45");
   for (const z of along(back + 2.8, front - .5, .95)) for (const cx of beside(a, .35, .75)) {
     chair(m, cx, z, "#5f7f9a", FACE_BACK);
     guests.push(sitAt(cx, z, FACE_BACK));
@@ -156,14 +167,18 @@ export function gymRoom(a: VenueArea, people: readonly Person[], studio: boolean
     }
   } else {
     for (const tx of beside(a, .45, 1.2)) {
-      m.box(tx, FLOOR, back + 1, .72, .14, 1.38, "#4b5558");
-      m.box(tx, .29, back + .44, .68, .82, .14, "#5c7072");
-      m.box(tx, 1.05, back + .46, .64, .16, .28, "#8dbab0");
+      if (!fitFixture(m, "treadmill", tx, FLOOR, back + 1, .72, 1.07, 1.38)) {
+        m.box(tx, FLOOR, back + 1, .72, .14, 1.38, "#4b5558");
+        m.box(tx, .29, back + .44, .68, .82, .14, "#5c7072");
+        m.box(tx, 1.05, back + .46, .64, .16, .28, "#8dbab0");
+      }
       guests.push(standAt(tx, back + 1.15, FACE_BACK));
     }
     for (const bz of along(back + 2.8, front - .9, 2)) for (const bx of beside(a, .8, 2.2)) {
-      m.box(bx, FLOOR, bz, .58, .38, 1.45, "#506466");
-      m.box(bx, .53, bz, .54, .1, 1.38, "#c27b5c");
+      if (!fitFixture(m, "couch", bx, FLOOR, bz, .58, .49, 1.45)) {
+        m.box(bx, FLOOR, bz, .58, .38, 1.45, "#506466");
+        m.box(bx, .53, bz, .54, .1, 1.38, "#c27b5c");
+      }
       guests.push(standAt(bx + .75, bz, FACE_LEFT));
     }
   }
@@ -175,9 +190,12 @@ export function clinicRoom(a: VenueArea, people: readonly Person[], exam: boolea
   const { m, x, w, back, front } = a, guests: GuestPlace[] = [];
   if (exam) {
     const tx = x + (a.door <= x ? 1 : -1) * Math.min(1.6, w / 2 - 1);
-    m.box(tx, FLOOR, back + 1.6, .92, .52, 1.85, "#8ca39d");
-    m.box(tx, .66, back + 1.6, .88, .14, 1.8, "#f0f2e8");
-    m.box(x - (a.door <= x ? 1 : -1) * (w / 2 - .6), FLOOR, back + .5, 1.2, 1.15, .46, "#dce5de");
+    if (!fitFixture(m, "couch", tx, FLOOR, back + 1.6, .92, .66, 1.85, FACE_DOOR, { cushion: "#f0f2e8" })) {
+      m.box(tx, FLOOR, back + 1.6, .92, .52, 1.85, "#8ca39d");
+      m.box(tx, .66, back + 1.6, .88, .14, 1.8, "#f0f2e8");
+    }
+    const cx = x - (a.door <= x ? 1 : -1) * (w / 2 - .6);
+    if (!fitFixture(m, "wardrobe", cx, FLOOR, back + .5, 1.2, 1.15, .46)) m.box(cx, FLOOR, back + .5, 1.2, 1.15, .46, "#dce5de");
     guests.push(standAt(tx, back + 3, FACE_BACK));
     return { seats: staffAt(a, people, [[tx - (a.door <= x ? 1 : -1) * .9, back + 1.6]], a.door <= x ? FACE_RIGHT : FACE_LEFT, "caring"), guests };
   }
@@ -196,8 +214,10 @@ export function cinemaRoom(a: VenueArea, people: readonly Person[]): VenueFurnis
   m.box(x, .72, back + .24, Math.min(w - 1, 4.9), 1.32, .14, "#3b3a42");
   m.box(x, .82, back + .33, Math.min(w - 1.4, 4.45), 1.08, .05, "#e6e2cf");
   for (const z of along(back + 2.2, front - .4, 1.1)) for (const sx of beside(a, .35, .8)) {
-    m.box(sx, FLOOR, z, .68, .5, .54, "#8d3f4a");
-    m.box(sx, .5, z + .24, .68, .5, .12, "#a54d58");
+    if (!fitFixture(m, "armchair", sx, FLOOR, z, .68, .84 * .5 / .44, .54, FACE_BACK, { back: "#a54d58", cushion: "#8d3f4a" })) {
+      m.box(sx, FLOOR, z, .68, .5, .54, "#8d3f4a");
+      m.box(sx, .5, z + .24, .68, .5, .12, "#a54d58");
+    }
     guests.push(sitAt(sx, z, FACE_BACK, .64));
   }
   return { seats: staffAt(a, people, [[x + w / 2 - .5, back + 1.1]], FACE_DOOR, "ushering"), guests };

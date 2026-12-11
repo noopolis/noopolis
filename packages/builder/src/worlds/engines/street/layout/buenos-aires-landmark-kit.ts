@@ -1,6 +1,6 @@
 // What Almagro's landmarks share: the street a front faces (by its mapped name), rows of French windows on iron
 // balconies, a slate mansard, a rose window and the pews and altar a church floor holds.
-import { citySolids, illuminated, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, fitFixture, illuminated, inFootprint } from "../../../shared/layout/index.ts";
 import type { CitySolids, FloorFixtures, Material, PlaceFrame } from "../../../shared/layout/index.ts";
 import { edgesOf, facing, onEdge, opening, polygon, type Edge } from "./city-landmark-kit.ts";
 import type { CityMap } from "./city-map-data.ts";
@@ -134,6 +134,7 @@ export function churchFixtures(altarName: string, upperName: string) {
       for (const side of [-1, 1]) {
         const z = mid + side * 1.6 * k;
         if (onFloor(frame, x, z, 1.1 * k)) {
+          if (fitFixture(nave, "pew", x, FLOOR_Y, z, 2.2 * k, .92 * .45 / .44 * k, pew, 0, { wood: P.iron })) continue;
           nave.box(x, FLOOR_Y, z, pew, 0.45 * k, 2.2 * k, P.iron);
           nave.box(x - pew * 0.45, FLOOR_Y, z, 0.08 * k, 0.95 * k, 2.2 * k, P.iron);
         }
@@ -145,7 +146,7 @@ export function churchFixtures(altarName: string, upperName: string) {
       nave.box(ax + 0.6 * k, FLOOR_Y + 1.1 * k, mid, 0.08 * k, 1.4 * k, 0.08 * k, P.gold);
     }
     const loft = citySolids(), lx = x0 + 1.4 * k;
-    if (onFloor(frame, lx, mid, 0.8 * k))
+    if (onFloor(frame, lx, mid, .8 * k) && !fitFixture(loft, "organ", lx, FLOOR_Y, mid, 1.54 * k, 1.9 * k, .4 * k, 0, { brass: P.gold }))
       for (let i = -2; i <= 2; i++) loft.box(lx, FLOOR_Y, mid + i * 0.34 * k, 0.4 * k, (1.2 + (2 - Math.abs(i)) * 0.35) * k, 0.18 * k, P.gold);
     return [
       { faces: nave.faces, labels: [{ name: altarName, at: [ax, 0.9, mid] }] },
@@ -164,13 +165,17 @@ export function cafeFixtures(counterName: string, upperName: string) {
       for (const side of [-1, 1]) {
         const z = mid + side * 0.9 * k;
         if (!onFloor(frame, x, z, 0.6 * k)) continue;
+        if (fitFixture(ground, "cafe-table", x, FLOOR_Y, z, .7 * k, .76 * k, .7 * k)) continue;
         ground.box(x, FLOOR_Y, z, 0.08 * k, 0.72 * k, 0.08 * k, P.iron);
         ground.box(x, FLOOR_Y + 0.72 * k, z, 0.7 * k, 0.04 * k, 0.7 * k, P.cornice);
       }
     const cx = x1 - 1.2 * k;
-    if (onFloor(frame, cx, mid, 0.7 * k)) ground.box(cx, FLOOR_Y, mid, 0.6 * k, 1.05 * k, 2.6 * k, P.brickDark);
+    if (onFloor(frame, cx, mid, .7 * k) && !fitFixture(ground, "counter", cx, FLOOR_Y, mid, 2.6 * k, 1.05 * k, .6 * k, Math.PI))
+      ground.box(cx, FLOOR_Y, mid, .6 * k, 1.05 * k, 2.6 * k, P.brickDark);
     const upper = citySolids();
-    if (onFloor(frame, x0 + 1.2 * k, mid, 0.5 * k)) upper.box(x0 + 1.2 * k, FLOOR_Y, mid, 0.4 * k, 1.8 * k, 1.8 * k, P.warmGlass);
+    const sx = x0 + 1.2 * k;
+    if (onFloor(frame, sx, mid, .5 * k) && !fitFixture(upper, "stock-shelves", sx, FLOOR_Y, mid, 1.8 * k, 1.8 * k, .4 * k, 0))
+      upper.box(sx, FLOOR_Y, mid, .4 * k, 1.8 * k, 1.8 * k, P.warmGlass);
     return [
       { faces: ground.faces, labels: [{ name: counterName, at: [cx, 0.8, mid] }] },
       { faces: upper.faces, labels: [{ name: upperName, at: [x0 + 1.2 * k, 0.8, mid] }] },

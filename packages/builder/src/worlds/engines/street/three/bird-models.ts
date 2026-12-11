@@ -2,7 +2,7 @@
 // feral pigeon standing, pecking and with its wings up or down, and a herring gull gliding or beating its wings. Local
 // +X is the way the bird faces, +Y up, in metres from its feet (a gull's from its belly).
 import { cityMesh, finishTintedMesh, type CityMesh, type Material, type MeshSink } from "../../../shared/three/index.ts";
-import { instanceEnamel } from "../../../shared/three/index.ts";
+import { flockModel, instanceEnamel } from "../../../shared/three/index.ts";
 
 export type PigeonPose = "stand" | "peck" | "up" | "down";
 export type GullPose = "glide" | "flap";
@@ -63,5 +63,7 @@ const built = (key: string, draw: (m: MeshSink) => void): CityMesh => {
   return mesh;
 };
 
-export const pigeonMesh = (pose: PigeonPose): CityMesh => built("pigeon/" + pose, (m) => { pigeon(m, pose); });
-export const gullMesh = (pose: GullPose): CityMesh => built("gull/" + pose, (m) => { gull(m, pose); });
+export const pigeonMesh = (pose: PigeonPose, near = false): CityMesh =>
+  flockModel("pigeon/" + pose, near) ?? built("pigeon/" + pose, (mesh) => { pigeon(mesh, pose); });
+export const gullMesh = (pose: GullPose, near = false): CityMesh =>
+  flockModel("gull/" + pose, near) ?? built("gull/" + pose, (mesh) => { gull(mesh, pose); });

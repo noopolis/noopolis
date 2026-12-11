@@ -18,6 +18,7 @@ import { catCoat, catCoats, catLegs, catMarking, catScale, dogBreeds, dogCoat, d
   type PetPose } from "./look-pets.ts";
 import { authoredAnimal } from "./look-authored.ts";
 import { bodyModelsVersion } from "./body-models.ts";
+import { creatureLook } from "./creature-parts.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
 export type { BodyLookOf };
@@ -97,8 +98,11 @@ const creature: Resting = { reach: true };
 function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, child: boolean, worn?: WornLook, profile?: ProfileLook, task = 0): Built {
   const rest = pose === "standing" ? null : pose;
   const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
-    const paint = pickOf(robotPaints, id, 1);
-    return rest ? rested(look, gait, draw, rest, how, paint, scale) : single(look, gait, draw, paint, scale, none, [1, 0, 0, .3]);
+    const bent = look === "robot-dog" ? !!rest : rest === "seated" && (look === "android" || look === "tin-bot");
+    const art = creatureLook("automata", look + (bent ? "/rest" : ""), draw);
+    const paint = pickOf(robotPaints, id, 1), key = look + art.tag + (task ? "/t" + task : "");
+    if (look === "counter-bot") return single(key, gait, art.draw, paint, scale);
+    return rest ? rested(key, gait, art.draw, rest, how, paint, scale) : single(key, gait, art.draw, paint, scale, none, [1, 0, 0, .3]);
   };
   const animal = (key: string, gait: BodyGait, draw: (m: MeshSink, rest: boolean, near: boolean) => void, paint: string, scale: number,
     palette = none, legs = .3): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
@@ -117,7 +121,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
     // Built into its counter: it never sits or lies down, so it stands in every pose.
-    case "counter-bot": return single(task ? look + "/t" + task : look, [g.barista, task], counterBot, pickOf(robotPaints, id, 1), COUNTER_BOT_SIZE);
+    case "counter-bot": return robot(counterBot, [g.barista, task], COUNTER_BOT_SIZE);
     case "robot-dog": return robot((m, near) => robotDog(m, near, !!rest), [g.trot, 0], .8, creature);
     case "vacuum-bot": return robot(vacuumBot, [g.glide, 0]);
     case "delivery-bot": return robot(deliveryBot, [g.glide, 0]);
@@ -142,8 +146,14 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
       return shaped("horse", "horse", [g.trot, .2], (m, pose, near) => horse(m, pose !== "standing", near), { marking: "socks", mane: "#2a2320" },
         coat, horseScale, paletteOf([socks ? "#efe9dc" : coat]), horseLegs);
     }
-    case "pigeon": return animal("pigeon", [g.hop, 0], pigeon, pickOf(pigeonGreys, id, 1), .55);
-    case "gull": return animal("gull", [g.hop, 0], gull, "#b9b4ab", .8);
+    case "pigeon":
+    case "gull": {
+      const small = look === "pigeon";
+      const art = creatureLook("birds", look + (rest ? "/rest" : "/stand"),
+        (mesh, close) => (small ? pigeon : gull)(mesh, !!rest, close), small ? 1.45 : 1.1);
+      return animal(look + art.tag, [g.hop, 0], (mesh, _rest, close) => art.draw(mesh, close),
+        small ? pickOf(pigeonGreys, id, 1) : "#b9b4ab", small ? .55 : .8);
+    }
     case "duck": {
       const drake = idHash(id, 5) % 2 === 0;
       return animal("duck/" + drake, [g.waddle, 0], (m, r, near) => duck(m, drake, r, near), "#b9b4ab", .7);

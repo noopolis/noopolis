@@ -5,7 +5,7 @@
 // and shows the city far below and the sky over it. The outer ring of the floor is the Drehring, the turning floor
 // along the windows, set with tables for two all round: the rooms' own where they lie, more at the open ends of the hall.
 import {
-  cafeTable, citySolids, inFootprint, outlook, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
+  cafeTable, citySolids, inFootprint, outlook, placeFixture, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { middleFloor } from "./berlin-landmark-fernsehturm-band.ts";
@@ -36,6 +36,7 @@ function ring(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, r0: numb
 // (doors, steel frame, the lit floor sign over them and a call button), and the cut itself: the wall's section as a dark
 // band round a concrete slab, the two lift shafts' dark mouths in it behind their doors.
 function liftCore(m: CitySolids, cx: number, cz: number, k: number): void {
+  if (placeFixture(m, "lift-core", [cx, FLOOR, cz], Math.PI / 2, { scale: [k, k, k] })) return;
   const r = SPHERE_CORE_M * k, top = FLOOR + CUT * k, sides = 20, step = TAU / sides;
   lathe(m, cx, cz, [[r + .02 * k, FLOOR], [r + .02 * k, FLOOR + .1 * k]], sides, LOOK.plinth, step / 2);
   const doors = [0, Math.PI];

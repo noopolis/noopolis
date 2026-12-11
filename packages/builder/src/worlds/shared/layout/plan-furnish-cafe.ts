@@ -8,7 +8,7 @@ import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
-import { kitAt, kitChair, kitTable } from "./kit-furnish.ts";
+import { fitFixture, kitAt, kitChair, kitTable } from "./kit-furnish.ts";
 import { FACE_BACK, FACE_DOOR, FACE_LEFT, offset, sitAt, standAt } from "./venue-kit.ts";
 import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
 
@@ -70,25 +70,33 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
 // with cups and the menu board on the wall behind, and three warm pendants hanging over it.
 function espressoCounter(m: MeshSink, width: number, z: number, back: number, builtIn: boolean): void {
   const top = FLOOR + 1.02, half = width / 2;
+  const mx = -half + MACHINE_X, px = half - .65, board = Math.min(width - .4, 2.6);
+  if (fitFixture(m, "counter", 0, FLOOR, z, width + .1, 1.08, .72, FACE_DOOR, { wood: WOOD_LIGHT, marble: MARBLE })) {
+    kitAt(m, "espresso", mx, z - .02, FACE_BACK, {}, 1.08);
+    kitAt(m, "grinder", builtIn ? mx - .55 : mx + .72, z, FACE_BACK, {}, 1.08);
+    kitAt(m, "pastry-case", px, z, FACE_DOOR, {}, 1.08);
+    fitFixture(m, "counter", 0, FLOOR, back + .22, width + .06, .96, .44, FACE_DOOR, { wood: WOOD, marble: MARBLE });
+    for (const x of along(-half + .4, half - .4, .34)) kitAt(m, "cup", x, back + .2, FACE_DOOR, {}, .96);
+    fitFixture(m, "menu", 0, FLOOR + 1.62, back + .065, board + .12, 1.02, .08);
+    for (const x of [-half * .62, 0, half * .62]) kitAt(m, "pendant", x, z, FACE_DOOR, {}, 2.14 - FLOOR);
+    return;
+  }
   m.box(0, FLOOR, z, width, 1.02, .62, WOOD);
   m.box(0, FLOOR + .1, z + .32, width - .1, .82, .02, WOOD_LIGHT);
   m.box(0, top, z, width + .1, .06, .72, MARBLE);
   // The espresso machine: a steel body with its group heads, a cup warmer on top.
-  const mx = -half + MACHINE_X;
   m.box(mx, top + .06, z - .02, .86, .46, .5, STEEL);
   m.box(mx, top + .52, z - .02, .82, .05, .46, DARK);
   for (const dx of [-.22, .22]) m.box(mx + dx, top + .2, z + .24, .12, .1, .08, "#b8322a");
   for (const dx of [-.3, -.1, .1, .3]) m.box(mx + dx, top + .57, z - .02, .12, .1, .12, "#f4efe6");
   m.box(builtIn ? mx - .55 : mx + .72, top + .06, z, .22, .52, .22, DARK);
   // The pastry case: glass over trays of pastries.
-  const px = half - .65;
   m.box(px, top + .06, z, .95, .36, .52, "#d7ecef");
   for (const dx of [-.28, 0, .28]) m.oval(px + dx, top + .14, z, .1, .1, "#d39a55", 8);
   // The back bar, cups along it, and the menu board above.
   m.box(0, FLOOR, back + .22, width, .92, .4, WOOD);
   m.box(0, FLOOR + .92, back + .22, width + .06, .04, .44, MARBLE);
   for (const x of along(-half + .4, half - .4, .34)) m.box(x, FLOOR + .96, back + .2, .1, .11, .1, "#f4efe6");
-  const board = Math.min(width - .4, 2.6);
   m.box(0, FLOOR + 1.62, back + .06, board + .12, 1.02, .05, WOOD);
   m.box(0, FLOOR + 1.68, back + .09, board, .9, .02, "#273330");
   for (const [k, span] of [.8, .62, .7, .5].entries())
@@ -102,11 +110,15 @@ function espressoCounter(m: MeshSink, width: number, z: number, back: number, bu
 // A standing bar along a side wall, a ledge with high stools, a guest's place on each stool.
 function standingBar(m: MeshSink, x: number, from: number, to: number): GuestPlace[] {
   const length = to - from, mid = (from + to) / 2, guests: GuestPlace[] = [];
-  m.box(x, FLOOR, mid, .1, 1.04, length, WOOD);
-  m.box(x + .08, FLOOR + 1.04, mid, .42, .05, length, WOOD_LIGHT);
+  if (!fitFixture(m, "counter", x + .08, FLOOR, mid, length, 1.09, .42, 0, { wood: WOOD, marble: WOOD_LIGHT })) {
+    m.box(x, FLOOR, mid, .1, 1.04, length, WOOD);
+    m.box(x + .08, FLOOR + 1.04, mid, .42, .05, length, WOOD_LIGHT);
+  }
   for (const z of along(from + .45, to - .45, .8)) {
-    m.box(x + .62, FLOOR, z, .06, .74, .06, DARK);
-    m.oval(x + .62, STOOL_TOP, z, .2, .2, LEATHER, 10);
+    if (!kitAt(m, "stool", x + .62, z, FACE_LEFT, { colors: { cushion: LEATHER } })) {
+      m.box(x + .62, FLOOR, z, .06, .74, .06, DARK);
+      m.oval(x + .62, STOOL_TOP, z, .2, .2, LEATHER, 10);
+    }
     guests.push(sitAt(x + .62, z, FACE_LEFT, STOOL_TOP));
   }
   return guests;
@@ -140,7 +152,7 @@ export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = fal
       m.box(x + side * .78 * c, FLOOR + .44, z + side * .78 * s, .06, .42, .36, LEATHER, yaw);
     }
   }
-  if (!lamp) return;
+  if (!lamp || fitFixture(m, "pendant", x, FLOOR + 2.06, z, .36, .84, .36)) return;
   m.box(x, FLOOR + 2.3, z, .02, .6, .02, DARK);
   m.crown(x, FLOOR + 2.06, z, .18, .24, PENDANT);
 }

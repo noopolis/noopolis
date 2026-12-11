@@ -33,7 +33,7 @@ export function cityDetail(
       return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
     },
     build(column, row) {
-      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16);
+      const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
       // The paint joins the ground's layers, so on a hilly map it carries the ground's normals too (10 floats).
       const ground = new GroundSink(LAYERS, 1 << 14, detail.map.hasTerrain ? detail.map.groundNormal : undefined);
       drawDetailRails(sink, detail, items);
@@ -41,12 +41,13 @@ export function cityDetail(
       drawDetailFurniture(sink, ground, detail, items);
       const spans = extra ? new Map<number, TileSpan>() : undefined;
       if (extra && spans) extra(sink, column, row, spans);
+      const props = sink.props.length ? { props: sink.props } : {};
       if (hasStreetscapeDetail(detail.map.city)) {
         const facades = new FacadeSink(1 << 14);
         drawStreetscapeDetail(sink, facades, detail, items);
-        return { flats: sink.result(), facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
+        return { flats: sink.result(), ...props, facades: facades.result(), ...ground.result(), ...(spans?.size && { spans }) };
       }
-      return { flats: sink.result(), ...ground.result(), ...(spans?.size && { spans }) };
+      return { flats: sink.result(), ...props, ...ground.result(), ...(spans?.size && { spans }) };
     },
   };
 }

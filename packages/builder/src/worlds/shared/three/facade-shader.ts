@@ -85,6 +85,7 @@ void main(){
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
 function buildFacadeFragmentShader(detailed: boolean): string {
   return `precision highp float;
+precision highp int;
 in vec3 wall;
 in vec3 albedo;
 in vec3 point;
@@ -144,7 +145,8 @@ void main(){
   bool classical=facadeMode>.5&&facadeMode<1.5;
   // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
   // windows, a string course at each floor, a cornice band over a rusticated ground floor.
-  bool stucco=facadeMode>1.5&&style>.5&&style<2.5;
+  bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
+  bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
   bool house=style<3.5;
   bool curtain=style>6.5;
   float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
@@ -282,6 +284,29 @@ void main(){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }` : ""}
   vec3 detail=base;
+  if(localFront){
+    float wear=rand(seed,col,8.);
+    detail*=1.-.15*wear*(1.-smoothstep(0.,.68,up));
+    if(seed>=256.){
+      if(seed>=384.){
+        float paint=mod(seed+floor(col/2.)+k*(1.+mod(seed,3.)),5.);
+        vec3 pigment=paint<1.?vec3(1.,.71,.06):paint<2.?vec3(.04,.5,.88):paint<3.?vec3(.06,.76,.53):
+          paint<4.?vec3(.99,.16,.09):vec3(.94,.38,.07);
+        detail=mix(detail,sunShadeWith(pigment*shade,sunFace,shadowVis),.93);
+      }
+      detail*=1.+.11*cos(along*bay*124.)*(1.-smoothstep(.01,.055,wx));
+      detail=mix(detail,trim,span(y,0.,.045,wy)*fine);
+    }
+    if(shows&&!door){
+      bool shop=k<.5&&style>1.5&&style<2.5;
+      float draw=rand(seed,col,k+183.);
+      float closed=shop?(draw<.18?1.:.05):smoothstep(.38,1.,draw)*.88;
+      float roll=span(y,hi-(hi-lo)*closed,hi,wy);
+      vec3 slats=shop?mix(trim,wood,.52):mix(trim,wood,.12+.5*wear);
+      slats*=.88+.12*cos(y*104.)*(1.-smoothstep(.02,.07,wy));
+      glass=mix(glass,slats,roll*fine);
+    }
+  }
   if(stucco){
     vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);
     float framed=shows&&!door?1.:0.,upper=k>.5?1.:0.;

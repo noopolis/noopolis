@@ -15,6 +15,7 @@ import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeDraws } from "./tree-draws.ts";
+import { TileProps } from "./tile-props.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
@@ -58,12 +59,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   if (!surface) return null;
   const { renderer } = surface;
   renderer.sortObjects = false;
-  const bodies = new BodyDraws(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
+  const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
-  const sections = new StoreySections();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -226,9 +226,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     opacity(draw.alpha, parts, bodies.draw(draw.bodies), draw.indoor);
   }
-  function moving(alpha: number, items: readonly BodyInstance[]): void {
-    if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items));
-  }
+  function moving(alpha: number, items: readonly BodyInstance[]): void { if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items)); }
   function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
@@ -280,7 +278,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
-        for (const geometry of trees.draw(frame.backdrop.trees ?? null)) { emit(geometry, materials.model(true, "solid")); casters.push({ geometry, instanced: true, still: true }); }
+        for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
+          emit(geometry, materials.model(true, "solid")); casters.push({ geometry, instanced: true, still: true });
+        }
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);
           if (!id) tileIds.set(draw.tile, (id = nextTileId++));
@@ -295,7 +295,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (dotMesh) (isPixel ? sharp : list).push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
-      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}`;
+      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
       const ghosts = frame.backdrop?.ghosts;
@@ -391,7 +391,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, props, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },
