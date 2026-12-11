@@ -33,6 +33,8 @@ export interface MomentWorld {
 export interface MomentVehicle {
   id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
   boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
+  /** Where it is on the ground plan (world x and z). */
+  x: number; z: number;
 }
 
 const RAIL = new Set(["train", "subway", "rail"]);
@@ -54,7 +56,8 @@ export function frameVehicles(frame: unknown): MomentVehicle[] {
     const at = Array.isArray(v["at"]) ? v["at"] : [];
     const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
     out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
-      alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5 });
+      alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5,
+      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN });
   }
   return out;
 }
