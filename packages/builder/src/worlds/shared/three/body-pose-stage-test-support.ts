@@ -7,7 +7,8 @@ import { lookModel, type LookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { bodyFiles, stageGeometry } from "./body-stage-test-support.ts";
 
-export interface PoseShot { kind: RestKind; ids: readonly string[]; size: number; yaw?: number; within?: number; at?: readonly number[] }
+/** `talk`: which of `ids` is talking, if any. */
+export interface PoseShot { kind: RestKind; ids: readonly string[]; size: number; yaw?: number; within?: number; at?: readonly number[]; talk?: number }
 export interface PosePicture { key: string; at: number; png: string }
 
 const sofa = sofaMeasures;
@@ -77,7 +78,8 @@ export async function renderPoses(shot: PoseShot): Promise<PosePicture[]> {
     for (const [i, model] of (models.filter((m): m is LookModel => !!m)).entries()) {
       const own = skinOf(model), side = sides[i] ?? 1, place = placeOf(shot.kind, side, two), id = shot.ids[i]!;
       if (!own) continue;
-      const acted = act({ id, t, rest: own.rest, measures: own.measures, place, mateId: two ? shot.ids[1 - i] : undefined });
+      const acted = act({ id, t, rest: own.rest, measures: own.measures, place, mateId: two ? shot.ids[1 - i] : undefined,
+        talking: shot.talk === i, mateTalking: two && shot.talk === 1 - i });
       const posed = new Float32Array(poseFloats), at: Point = [0, 0, side * half];
       // The skin twin via the painter's own placement, at unit size.
       skinMatrices(own.rest, acted.solved, posed);

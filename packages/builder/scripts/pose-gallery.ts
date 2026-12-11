@@ -1,6 +1,7 @@
 // Pictures of every held pose of people at rest (body-acting.ts) on a plain stage, tiled per piece of furniture. Needs
 // the dev server (it loads the stage module from source):
 //   node --conditions=noopolis-source scripts/pose-gallery.ts --origin=http://localhost:56700/ --out=<dir> [--only=sofa]
+//   [--at=t,t,...] (idle seconds to draw instead of each held pose) [--talk=0] (which person talks) [--yaw=] [--size=]
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -24,7 +25,7 @@ const shots: readonly Shot[] = [
 
 async function main(): Promise<void> {
   const origin = arg("origin", "http://localhost:56700/"), out = path.resolve(arg("out", "pose-gallery")), only = arg("only", "");
-  const at = arg("at", ""), size = Number(arg("size", "360")), yaw = arg("yaw", "");
+  const at = arg("at", ""), size = Number(arg("size", "360")), yaw = arg("yaw", ""), talk = arg("talk", "");
   await mkdir(out, { recursive: true });
   const browser = await launchChrome();
   try {
@@ -32,7 +33,7 @@ async function main(): Promise<void> {
     page.on("pageerror", (e) => console.error(e.message));
     await page.goto(origin + "about/");
     for (const shot of shots.filter((s) => !only || s.name.startsWith(only))) {
-      const spec = { kind: shot.kind, ids: shot.ids, size, ...((yaw || shot.yaw !== undefined) && { yaw: yaw ? Number(yaw) : shot.yaw }), ...(at && { at: at.split(",").map(Number) }) };
+      const spec = { kind: shot.kind, ids: shot.ids, size, ...((yaw || shot.yaw !== undefined) && { yaw: yaw ? Number(yaw) : shot.yaw }), ...(at && { at: at.split(",").map(Number) }), ...(talk && { talk: Number(talk) }) };
       const pictures: unknown = await page.evaluate(`import("${stage}").then((m) => m.renderPoses(${JSON.stringify(spec)}))`);
       if (!Array.isArray(pictures)) throw new Error("the stage drew nothing");
       const files: string[] = [];

@@ -162,11 +162,16 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   // Talking: the free hand comes up and moves on the words, the head bobs a little.
   if (talking) {
     const lead = (s2 < .5 ? 0 : 1) as 0 | 1, s = lead ? 1 : -1, on = .6 + .4 * Math.max(0, wander(t, .4, s2 + 5));
-    const g = out.hands[lead];
-    g.at = lerp(g.at, chest([.24 + .04 * wander(t, .9, s2 + 6), .07 + .05 * Math.max(0, beat(t, 1.6, s2)), s * .13]), on);
-    g.pole = lerp(g.pole, along([-.3, -1, s * .8]), on);
-    g.turn = [-.6 + .3 * beat(t, 1.1, s2), 0, -s * .5];
-    out.head[0] += .04 * beat(t, 1.6, s2 + .3);
+    // Beats on the stressed words, the hand opening outward; on emphasis the other hand joins, mirrored.
+    const stress = Math.max(0, beat(t, 1.6, s2)), both = Math.max(0, wander(t, .23, s2 + 9) - .35) / .65;
+    for (const [i, k] of [[lead, on], [lead ? 0 : 1, on * both]] as const) {
+      const g = out.hands[i], si = i ? 1 : -1;
+      g.at = lerp(g.at, chest([.25 + .06 * wander(t, .9, s2 + 6 + i), .05 + .11 * stress, si * (.14 + .05 * wander(t, .7, s2 + 11 + i))]), k);
+      g.pole = lerp(g.pole, along([-.3, -1, si * .8]), k);
+      g.turn = [-.6 + .45 * beat(t, 1.1, s2 + i), 0, -si * (.4 + .3 * stress)];
+    }
+    out.head[0] += .05 * beat(t, 1.6, s2 + .3);
+    out.chest[0] -= .03 * stress;
   }
   // Habits now and then: a stretch, a hand to the face, the chin on a hand.
   const now = busy || talking ? null : habit(t, [40, 120], [{ weight: 1, lasts: 5.5 }, { weight: 2, lasts: 4.5 }, { weight: 1, lasts: 4.5 }], s2 + 7);
