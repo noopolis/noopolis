@@ -5,6 +5,7 @@ import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { Empty, PanelBody, Section } from "@noopolis/ui/react";
 import { askMind, Avatar, onMindEvent, type MindHistory, type MindMemory } from "../shared/index.ts";
+import { Councils } from "./InnerMind.tsx";
 import { RecentLines } from "./RecentLines.tsx";
 
 /** The agent's learned memories, reloaded when a run starts or the agent acts; null while loading. */
@@ -30,7 +31,7 @@ function useMindHistory(society: Society, person: Person): { history: MindHistor
     void askMind(society.id, { op: "history", agent: person.id }).then((value) => setHistory(value as MindHistory), (failure: unknown) => setError(String(failure)));
   }, [society.id, person.id]);
   React.useEffect(load, [load]);
-  React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && event.kind === "act") load(); }), [society.id, load]);
+  React.useEffect(() => onMindEvent((projectId, event) => { if (projectId === society.id && (event.kind === "act" || event.kind === "say")) load(); }), [society.id, load]);
   return { history, error };
 }
 
@@ -61,6 +62,7 @@ export function TalkTab({ society, person }: { society: Society; person: Person 
   return (
     <PanelBody label="Talk">
       <RecentLines society={society} person={person} />
+      <Councils society={society} person={person} />
       <Section title="Talked to">
         <ul className="mind-contacts" data-mind-contacts aria-label="Talked to">
           {history.contacts.length

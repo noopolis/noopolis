@@ -130,3 +130,14 @@
 .add-tie .ds-add-row > input { flex: 1 1 0; min-width: 0; min-height: var(--control-sm); font-size: var(--text-sm); }
 /* The Mind tab's model, when none is set up yet: the offer to set one up spans the card. */
 .mind-model-empty { display: grid; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+.inner-parts, .inner-councils, .inner-councils ul { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.inner-part { display: grid; gap: var(--space-1); }
+.inner-part-head { display: flex; align-items: center; gap: var(--space-1); }
+.inner-part-head input { flex: 1; min-width: 0; font-weight: var(--weight-strong); }
+.inner-councils:has(.inner-council) { max-height: 360px; overflow-y: auto; scrollbar-width: thin; }
+.inner-council { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel); }
+.inner-council p, .inner-push { margin: 0; font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.inner-push b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.inner-push[data-winner] { padding-left: var(--space-2); border-left: 2px solid var(--accent-line); }
+.inner-council-heard { font-style: italic; }
+.inner-council-said { display: flex; gap: var(--space-1); align-items: baseline; color: var(--text-strong); }

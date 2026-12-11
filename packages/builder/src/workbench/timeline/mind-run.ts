@@ -2,7 +2,7 @@
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
 import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
-import { onMindEvent, ownRunModel, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { innerRunModel, onMindEvent, ownRunModel, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
 
 export interface MindLine { agent: string; text: string; kind: string }
 
@@ -26,7 +26,7 @@ export function useProfileMinds(project: Society, playing: boolean): MindRun {
   // while the session plays, wakes the minds again on it.
   const narrator = useConfiguredModels()[0]?.ref ?? "";
   const key = minded.length ? JSON.stringify([narrator, societyNetworks(project), minded.map((person) =>
-    [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", person.soul ?? "", person.seed ?? ""])]) : "";
+    [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", innerRunModel(project, person)?.ref ?? "", person.soul ?? "", person.seed ?? ""])]) : "";
   const projectRef = React.useRef(project);
   projectRef.current = project;
   const [run, setRun] = React.useState<MindRun>({ phase: "", note: "", lines: [] });
@@ -38,9 +38,12 @@ export function useProfileMinds(project: Society, playing: boolean): MindRun {
     }
     if (current?.stop !== undefined) { clearTimeout(current.stop); delete current.stop; }
     if (playing && current?.key !== key) {
-      const { started: count, missing } = startProfileRun(projectRef.current);
+      const { started: count, missing, quiet } = startProfileRun(projectRef.current);
       awake.set(id, { key });
-      const note = missing.length ? "No model for " + missing.join(", ") + ". Pick one in each agent's Mind tab." : count ? "started" : "";
+      const note = [
+        missing.length ? "No model for " + missing.join(", ") + ". Pick one in each agent's Mind tab." : "",
+        quiet.length ? "No chat model, so the inner parts of " + quiet.join(", ") + " stay quiet and they follow their rules. Set one up in Settings > Providers." : "",
+      ].filter(Boolean).join(" ") || (count ? "started" : "");
       setRun((old) => ({ ...old, phase: count ? "running" : "idle", note }));
     } else if (current) {
       pauseProfileRun(id, !playing);
@@ -61,7 +64,8 @@ export function useProfileMinds(project: Society, playing: boolean): MindRun {
         return;
       }
       const who = names.get(event.agent ?? "") ?? event.agent ?? "";
-      const text = event.kind === "voice" ? quote(event.text)
+      const text = event.kind === "council" ? "inner council: followed " + (event.council?.winner || "no one") + " (" + (event.council?.pushes.map((push) => push.part).join(", ") ?? "") + " spoke)"
+        : event.kind === "voice" ? quote(event.text)
         : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
           : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
       setRun((old) => ({ ...old, lines: [...old.lines, { agent: who, text, kind: event.kind }].slice(-30) }));

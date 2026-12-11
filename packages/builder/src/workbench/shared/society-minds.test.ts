@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { clothesOf, defaultDressRules, emptySociety, setAgentMind, type Person, type Society } from "@noopolis/model";
-import { agentMind, clothingRules, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
+import { clothesOf, defaultDressRules, emptySociety, jungianParts, setAgentMind, setInnerModel, setInnerParts, type Person, type Society } from "@noopolis/model";
+import type { ProvidersState } from "./model-providers.ts";
+import { agentMind, clothingRules, innerRunModel, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
 
 const person = (id: string): Person => ({ id, name: id, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [] });
 const society = (): Society => ({ ...emptySociety("S"), people: [person("a"), person("b"), person("c")] });
@@ -56,4 +57,19 @@ test("while Banking is installed the world run takes agents on default rules tha
   s.liveSession = { banking: { balance: 100, creditLimit: 200 } };
   assert.deepEqual(profileRunAgents(s).map((agent) => [agent.id, agent.body, agent.rules]), [["a", "mechanical", "deterministic"], ["b", "mechanical", "deterministic"]]);
   assert.equal(runsInWorld(s)(s.people[2]!), false);
+});
+
+test("an inner mind runs as one person: its parts ride along bodiless, on one model, the first chat model by default", () => {
+  const s = society();
+  setInnerParts(s.people[0]!, jungianParts("animus"));
+  const [mara, ...rest] = profileRunAgents(s);
+  assert.equal(rest.length, 0, "parts are not people: only the person with them runs");
+  assert.deepEqual(mara?.parts?.map((part) => part.name), ["Persona", "Ego", "Shadow", "Self", "Animus"]);
+  assert.equal(mara?.body, "mechanical");
+  const endpoint = (models: string[]): ProvidersState => ({ memorySearch: "", providers: [{ id: "local", type: "endpoint", label: "Local", baseUrl: "http://x/v1", models: models.map((id) => ({ id, kind: "chat" })) }] });
+  assert.equal(innerRunModel(s, s.people[0]!, endpoint(["small", "big"]))?.ref, "local/small");
+  setInnerModel(s.people[0]!, "local/big");
+  assert.equal(innerRunModel(s, s.people[0]!, endpoint(["small", "big"]))?.ref, "local/big");
+  assert.equal(innerRunModel(s, s.people[0]!, { memorySearch: "", providers: [] }), null, "no model: the parts stay quiet");
+  assert.equal(innerRunModel(s, s.people[1]!, endpoint(["small"])), null, "one voice: no inner model");
 });

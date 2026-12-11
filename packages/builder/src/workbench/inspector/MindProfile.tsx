@@ -6,6 +6,7 @@ import { isSimulation, setAgentMind, type AgentBody, type Person, type Society }
 import { Card, Row, PanelBody, Section, SegmentedTabs, ToggleSwitch } from "@noopolis/ui/react";
 import { agentMind, editProject, useTechnicalDetails, type AgentMind } from "../shared/index.ts";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { InnerMind } from "./InnerMind.tsx";
 import { MindRuntime, ModelPick } from "./MindRuntime.tsx";
 import { VoicePicker } from "./MindPresets.tsx";
 
@@ -62,6 +63,7 @@ export function MindProfile({ society, person, data }: { society: Society; perso
             </div>
           </Card>
         </Section>}
+        {isSimulation(society) && <InnerMind society={society} person={person} llm={mind.body === "llm"} />}
         {!isSimulation(society) && <Section title="Model" label="Model"><Card><ModelPick society={society} person={person} /></Card></Section>}
         <MindRuntime society={society} person={person} llm={mind.body === "llm"} />
         <VoicePicker person={person} data={data} />
