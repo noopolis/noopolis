@@ -1,7 +1,7 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, solidAlpha, vehicleRigShader } from "../layout/index.ts";
+import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
@@ -44,10 +44,18 @@ vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){
 // A tree (itemRoom 8, engines/street/three/city-tree-field.ts): its unit-tall model widened by the deformation's x,
 // its trunk stretched by y from the model's fork at z (the crown keeps the rest of the height), its top leaning by the
 // gait's two floats, units across per unit up.
-export const treePointShader = `vec3 treePoint(vec3 p,vec3 d,vec2 lean){
+// Use the playback clock shared with ripples. Reduced motion holds it at zero.
+export const treePointShader = `uniform float treeClock;
+vec3 treePoint(vec3 p,vec3 d,vec2 lean){
   float ty=d.z*d.y;
   p.y=p.y<d.z ? p.y*d.y : ty+(p.y-d.z)*(1.-ty)/max(1.-d.z,.001);
-  p.xz=p.xz*d.x+lean*p.y;
+  float crown=smoothstep(ty*.8,ty+.18,p.y);
+  p.xz*=d.x*mix(1.,itemIdle.x,crown);
+  p.xz+=lean*p.y;
+  float phase=dot(itemAtScale.xz,vec2(.21,.17));
+  float wave=.008*sin(treeClock*1.52+phase)+.003*sin(treeClock*3.1+phase+p.x*6.);
+  vec2 turn=itemTurnStep.xy;
+  p.xz+=vec2(turn.x+.38*turn.y,.38*turn.x-turn.y)*wave*p.y*p.y;
   return p;
 }`;
 
@@ -94,6 +102,7 @@ ${trafficWorldPointShader}`;
 // Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
 out vec3 inkBase;
+out vec4 leafPoint;
 flat out float lampFlag;
 flat out vec3 roomLampDir;
 vec3 paletteRgb(float slot) {
@@ -111,7 +120,9 @@ void sceneInk(vec3 color) {
   // An idle look's own lights burn brighter and dimmer with its light signal.
   if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
-  lampFlag=view?3.:ownGlow?2.:(color.b<0.?1.:0.);
+  bool leaf=trafficPass && itemRoom>7.5 && color.b>.5;
+  leafPoint=leaf ? vec4(position*itemAtScale.w,itemIdle.x) : vec4(0.);
+  lampFlag=leaf?-1.:view?3.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
@@ -143,6 +154,7 @@ const indoorChunk = `vec3 indoorLight(vec3 N){
 // pass 1 draws solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
+in vec4 leafPoint;
 flat in float lampFlag;
 flat in vec3 roomLampDir;
 in vec3 lightPoint;
@@ -208,22 +220,71 @@ void main(){
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
+  if(lampFlag<-.5){
+    // Break the near sprays into leaf-sized flecks in the model's frame.
+    // Fade before they become subpixel to keep a moving canopy stable.
+    vec3 q=leafPoint.xyz*vec3(16.,22.,16.);
+    float detail=1.-smoothstep(.24,1.05,length(fwidth(q)));
+    vec3 h=fract(floor(q)*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    float noise=fract((h.x+h.y)*h.z);
+    if(noise<(1.18-leafPoint.w)*detail) discard;
+    c*=1.+detail*(noise-.51)*.65;
+  }
+#ifdef AUTHORED_SURFACE
+  vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  c=surfaceColour(c,N,lightPoint,direction,nightGlow);
+#endif
   fragColor=vec4(skyTint(c),opacity);
 }`;
 
 // The sky over a lit surface: moving cloud shadows (red of a texture on the ground, cast along the sun), wet darkening
-// near the ground where it is wet (green) and haze that thickens with distance from the camera. By night (skyShade.z)
-// the sky only lightens, as the clouds do: a lit window or lamp keeps its colour through haze and over wet walls.
-// `glsl3` picks in/out and texture().
+// near the ground where it is wet (green), then the air between it and the eye. With the sky's table (sky-draws.ts)
+// that air is the city's (skyAir: extinction per unit, the most a parallel view fades, on, wet mirror): it fades toward
+// the colour of the sky low on the horizon behind it, by the visibility, and a
+// low deck or fog hides what stands in it (skyDeck), softly from its base up. Without the table it is the older
+// haze that thickens with distance (skyHaze). By night (skyShade.z) the sky only lightens, as the clouds do: a lit
+// window or lamp keeps its colour through haze and over wet walls. `glsl3` picks in/out and texture().
 // With the uniforms at zero the colour passes through unchanged.
 export function skyVertexChunk(glsl3: boolean): string {
   return `uniform vec4 skyShadowFrame;
 uniform vec3 skyShadowSlope;
 uniform vec4 skyHazeAxis;
 ${glsl3 ? "out" : "varying"} vec4 skyCoord;
+${glsl3 ? "out" : "varying"} vec3 skyWorld;
 void skyVertex(vec3 p){
   vec2 q=p.xz-skyShadowSlope.xy*(p.y-skyShadowSlope.z);
   skyCoord=vec4((q-skyShadowFrame.xy)*skyShadowFrame.zw,dot(skyHazeAxis.xyz,p)+skyHazeAxis.w,p.y-skyShadowSlope.z);
+  skyWorld=p;
+}`;
+}
+
+// The sky's colour along a direction, from its table: bearing from the sun across, elevation (as its square root) up.
+export function skyLookupChunk(glsl3: boolean): string {
+  return `uniform sampler2D skyTable;
+uniform vec4 skySun;
+vec3 skyLookup(vec3 d){
+  float v=sqrt(asin(clamp(d.y,0.,1.))/1.5707963);
+  vec2 h=d.xz/max(length(d.xz),1e-5),s=skySun.xz/max(length(skySun.xz),1e-5);
+  float u=acos(clamp(dot(h,s),-1.,1.))/3.1415927;
+  return ${glsl3 ? "texture" : "texture2D"}(skyTable,vec2((u*${SKY_COLS - 1}.+.5)/${SKY_COLS}.,(v*${SKY_ROWS - 1}.+.5)/${SKY_ROWS}.)).rgb;
+}`;
+}
+
+// What a low deck hides of a point p seen from the eye e: the share of the light lost along the stretch of the ray that
+// runs inside the deck (base x, top y, extinction per unit z). Seen from over its top the deck veils what lies under
+// it at most w and what stands inside it a little more, so the city still reads through it from a tour's height.
+// A function, not a constant: shaders built at module load (sceneFragmentShader) reach it before this line runs.
+export function skyDeckChunk(): string {
+  return `uniform vec4 skyDeck;
+uniform vec4 skyDeckBelow;
+uniform vec4 skyDeckAbove;
+float deckHidden(vec3 p,vec3 e,bool above){
+  float lo=min(p.y,e.y),hi=max(p.y,e.y),dy=hi-lo;
+  float inside=max(0.,min(hi,skyDeck.y)-max(lo,skyDeck.x));
+  float run=dy>1e-3 ? inside*distance(p,e)/dy : (p.y>skyDeck.x && p.y<skyDeck.y ? distance(p,e) : 0.);
+  float hidden=1.-exp(-skyDeck.z*run);
+  return above ? min(hidden,mix(skyDeck.w,min(.97,skyDeck.w+.22),smoothstep(skyDeck.x,mix(skyDeck.x,skyDeck.y,.25),p.y))) : hidden;
 }`;
 }
 
@@ -231,7 +292,14 @@ export function skyFragmentChunk(glsl3: boolean): string {
   return `uniform sampler2D skyShadow;
 uniform vec4 skyHaze;
 uniform vec3 skyShade;
+uniform vec4 skyAir;
+uniform vec3 skyMirror;
+uniform vec4 skyEye;
+uniform vec3 skyFront;
 ${glsl3 ? "in" : "varying"} vec4 skyCoord;
+${glsl3 ? "in" : "varying"} vec3 skyWorld;
+${skyLookupChunk(glsl3)}
+${skyDeckChunk()}
 vec3 skyTint(vec3 c){
   vec3 own=c;
   if(skyShade.x+skyShade.y>0.){
@@ -239,9 +307,24 @@ vec3 skyTint(vec3 c){
     float inside=step(0.,uv.x)*step(uv.x,1.)*step(0.,uv.y)*step(uv.y,1.);
     vec2 s=${glsl3 ? "texture" : "texture2D"}(skyShadow,clamp(uv,0.,1.)).rg;
     c*=1.-skyShade.x*inside*s.r;
-    c*=1.-skyShade.y*s.g*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
+    float wet=skyShade.y*s.g*(.45+.55*clamp(1.-skyCoord.w*.35,0.,1.));
+    c*=1.-wet;
+    // Wet ground and walls mirror a little of the sky over them.
+    c+=skyAir.w*wet*skyMirror;
   }
-  vec3 hazed=mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
+  vec3 hazed;
+  if(skyAir.z>0.){
+    bool eye=skyEye.w>.5;
+    vec3 away=eye ? skyWorld-skyEye.xyz : -skyFront;
+    float dist=eye ? length(away) : max(skyCoord.z,0.);
+    float fade=1.-exp(-skyAir.x*dist);
+    hazed=mix(c,skyLookup(vec3(away.x,0.,away.z)),eye ? fade : min(fade,skyAir.y));
+    if(skyDeck.z>0.){
+      vec3 e=eye ? skyEye.xyz : skyWorld+skyFront*1e4;
+      bool above=!eye || e.y>skyDeck.y;
+      hazed=mix(hazed,above ? skyDeckAbove.rgb : skyDeckBelow.rgb,deckHidden(skyWorld,e,above));
+    }
+  } else hazed=mix(c,skyHaze.rgb,skyHaze.a*(1.-exp(-max(skyCoord.z,0.))));
   return mix(hazed,max(own,hazed),skyShade.z);
 }`;
 }

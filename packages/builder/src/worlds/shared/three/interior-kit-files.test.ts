@@ -31,6 +31,18 @@ test("every indoor and street fixture has both authored meshes with valid parts 
   }
 });
 
+test("the woven rug pattern leaves the fabric open to light at both detail levels", async () => {
+  for (const detail of ["near", "far"]) {
+    const { meshes } = readGlb(await loadModelFile("interiors/" + detail));
+    const { partOf, parts, fields } = meshes.get("rug/" + detail)!;
+    const fabric = parts.indexOf("fabric");
+    assert.ok(partOf.includes(fabric));
+    partOf.forEach((part, vertex) => {
+      if (part === fabric) assert.ok(fields[4 * vertex]! > .9, detail + " rug fabric is in shadow");
+    });
+  }
+});
+
 test("the espresso station has twin portafilters, two pressure gauges, wands, cups and a bean hopper", async () => {
   const { meshes } = readGlb(await loadModelFile("interiors/near"));
   const station = meshes.get("espresso/near")!, grinder = meshes.get("grinder/near")!;

@@ -2,7 +2,7 @@
 // chunk of their own the first time a city with boats asks for them, each model built once and shared by every boat
 // drawn as it. A triangle's shade follows which way it faces, as the city's boxes are shaded; a lit palette entry glows
 // after dusk.
-import { cityMesh, finishTintedMesh, illuminated, type CityMesh, type Material } from "../../../shared/three/index.ts";
+import { bindFleetPart, cityMesh, finishTintedMesh, illuminated, type CityMesh, type Material } from "../../../shared/three/index.ts";
 import type { CanalBoatModel } from "../layout/city-canal-boats.ts";
 
 interface BoatTriangles { palette: (string | string[])[]; triangles: number[]; colours: number[] }
@@ -14,7 +14,7 @@ let loading: Promise<void> | undefined, ready: CanalBoatMeshes | undefined;
 export function canalBoatMeshes(): CanalBoatMeshes | undefined {
   loading ??= import("./canal-boat-data.ts").then(({ canalBoatData: models }) => {
     const built: Partial<Record<CanalBoatModel, CityMesh>> = {};
-    for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = boatMesh(model);
+    for (const [name, model] of Object.entries(models)) built[name as CanalBoatModel] = bindFleetPart(boatMesh(model), { name, section: "body", unit: 1 });
     ready = built as CanalBoatMeshes;
   });
   return ready;

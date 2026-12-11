@@ -3,6 +3,8 @@
 // line, so they swing with it; a backpack and a scarf stay on the body.
 import { tube } from "./look-tube.ts";
 import { accent, limb, shell, tinted, type MeshSink } from "./look-kit.ts";
+import type { Point } from "../layout/index.ts";
+import { surfaceLight } from "./robot-body-geometry.ts";
 import { seatContact, type Bag, type Frame } from "./look-person-traits.ts";
 
 const leather = "#4a3324", strap = "#2c2622", wood = "#6b4a2e", metal = "#b9b4ab";
@@ -23,16 +25,18 @@ export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: 
   if (bag === "briefcase") {
     const z = f.armZ + .004, y = seated ? seatContact(f) : .2;
     m.box(.03, y, z, .2, .16, .045, leather);
-    if (near) m.box(.03, y + .16, z, .07, .025, .016, metal);
+    m.box(.03, y + .16, z, .07, .047, .016, metal);
     return;
   }
   // A shoulder bag or tote hangs from the left shoulder at the hip, outside the arm.
   const z = -(f.armZ + f.armR + .03), tote = bag === "tote";
   m.box(-.01, tote ? Math.max(.34, seated ? seatContact(f) : 0) : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
-  if (near) {
-    m.box(-.01, tote ? .53 : .52, z, .012, tote ? .22 : .24, .012, tote ? accent : strap);
-    if (!tote) m.box(-.01, .74, -f.shoulder * .6, .012, .02, f.shoulder * .9 + f.armR, strap);
+  const paint = tote ? accent : strap, grip = -f.armZ;
+  for (const side of [-1, 1]) {
+    const start = -.01 + side * .054, end = -.01 + side * .022;
+    m.face([[start, .51, z], [start + .014, .51, z], [end + .014, .758, grip], [end, .758, grip]], paint);
   }
+  if (near) m.box(-.003, .751, grip, .063, .011, .015, paint);
 }
 
 /** A walking cane in the right hand, its tip on the ground ahead of the foot. */
@@ -76,10 +80,30 @@ export function drawUmbrella(m: MeshSink, f: Frame, open: boolean, near: boolean
 
 const apron = "#efe9de", apronTie = "#d8d0c2";
 
-/** A short waist apron: its band round the front of the waist and the cloth down over the thighs, a pocket close up. */
+/** A short waist apron tied round the waist. The cloth wraps the front of the hips from side to side and falls over the
+ * thighs, close in front of them, so from the side it follows the body instead of standing off it as a board; close up
+ * a pocket sits on it and the tie's bow at the back. */
 export function drawApron(m: MeshSink, f: Frame, near: boolean): void {
-  const front = f.depth + f.belly * .6 + .012, wide = f.waist * 2.05;
-  m.box(front - .004, .45, 0, .022, .035, wide, apronTie);
-  m.box(front, .3, 0, .012, .155, wide * .92, apron);
-  if (near) m.box(front + .008, .36, f.waist * .3, .006, .055, wide * .34, apronTie);
+  const cols = near ? 10 : 5, wrap = 1.2, round = .8, thigh = f.legR * 1.2;
+  // Rows from the hem up: height, reach ahead of the body's middle, half width.
+  const rows: readonly (readonly [number, number, number])[] = [
+    [.27, thigh + .022, f.legZ + thigh + .012], [.36, Math.max(thigh + .02, f.depth * .92 + .012), f.hip * .98 + .01],
+    [.42, f.depth + .014, f.hip + .012], [.46, f.depth + f.belly * .6 + .012, f.waist + .012],
+  ];
+  const at = (row: readonly [number, number, number], a: number): Point => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return [row[1] * Math.sign(c) * Math.abs(c) ** round, row[0], row[2] * Math.sign(s) * Math.abs(s) ** round];
+  };
+  for (let r = 1; r < rows.length; r++) for (let j = 0; j < cols; j++) {
+    const a = -wrap + 2 * wrap * j / cols, b = -wrap + 2 * wrap * (j + 1) / cols;
+    const low = rows[r - 1]!, up = rows[r]!, sj = at(low, a), sk = at(low, b), ek = at(up, b), ej = at(up, a);
+    m.face([sj, sk, ek, ej], apron, surfaceLight(sj, sk, ek));
+  }
+  // The waist band, tied all round.
+  shell(m, "y", [[0, .45, 0, f.depth + f.belly * .6 + .016, f.waist + .016], [0, .482, 0, f.depth + f.belly * .6 + .014, f.waist + .014]],
+    apronTie, near ? 12 : 6, round);
+  if (!near) return;
+  const pocket = rows[1]![1] + .004;
+  m.box(pocket, .33, f.hip * .35, .008, .06, f.hip * .5, apronTie);
+  m.box(-f.depth - .012, .43, 0, .016, .05, .05, apronTie);
 }

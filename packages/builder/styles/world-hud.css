@@ -72,6 +72,8 @@
 /* Each figure is a stat tile (src/ui/tokens.css). */
 .world-kpis dt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .world-kpis dd { display: flex; align-items: baseline; gap: var(--space-1); margin: 0; white-space: nowrap; }
+/* Keep the trend in place when a live count grows from one digit to two during startup. */
+.world-kpis:not(.expanded) dd b { min-width: 2ch; }
 /* A change reads by its sign and an arrow as well as its colour. */
 .world-kpis small[data-direction="up"] { color: var(--positive); }
 .world-kpis small[data-direction="down"] { color: var(--negative); }

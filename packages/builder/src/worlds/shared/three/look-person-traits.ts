@@ -7,6 +7,7 @@ import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
 import type { Presentation, ProfileLook } from "../../core/index.ts";
 
 export type Age = "child" | "adult" | "elder";
+export type PersonPose = "standing" | "seated" | "sleeping";
 export type Build = "slim" | "average" | "broad" | "heavy" | "tall" | "short";
 export type Garment = "fitted" | "tee" | "hoodie" | "jacket" | "coat" | "dress" | "skirt";
 export type HeadShape = "round" | "oval" | "square" | "long";
@@ -50,8 +51,8 @@ export interface Person {
   apron?: boolean;
   // A tray carried at the waist in the right hand (worn-look.ts momentLook).
   tray?: "full" | "empty";
-  // Seated indoors: the coat and bag put by on the chair behind them, in the accent colour.
-  putBy?: { coat: boolean; bag: Bag };
+  // Seated indoors: the coat, bag and hat put by on the chair behind them, in the accent colour.
+  putBy?: { coat: boolean; bag: Bag; hat?: Hat };
 }
 
 type Weighted<T> = readonly (readonly [T, number])[];

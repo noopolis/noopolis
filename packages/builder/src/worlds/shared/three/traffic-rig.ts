@@ -13,6 +13,10 @@ export interface VehicleParts { bare: CityMesh; wheels: readonly VehicleWheel[] 
 const builders = new WeakMap<CityMesh, (sink: MeshSink) => void>(), parts = new WeakMap<CityMesh, VehicleParts>();
 const wheelModels = new Map<string, CityMesh>();
 
+export function attachVehicleWheels(bare: CityMesh, wheels: readonly VehicleWheel[]): void {
+  if (wheels.length) parts.set(bare, { bare, wheels });
+}
+
 /** Builds a vehicle model through `build` and remembers how to draw it apart, when it has wheels. */
 export function riggedModel(build: (sink: MeshSink) => void, finish: (sink: CityMesh) => CityMesh): CityMesh {
   const sink = cityMesh();
@@ -130,7 +134,7 @@ export function rollingParts<T extends Rolling>(item: T, unit: number): T[] {
   if (item.travel === undefined || !item.rig) return [item];
   const parts = vehicleParts(item.mesh);
   const largest = parts?.wheels.reduce((r, w) => Math.max(r, w.spec.radius), 0) ?? 0;
-  if (!parts || 2 * largest * item.scale * unit < WHEEL_PIXELS) return [item];
+  if (!parts || (parts.bare !== item.mesh && 2 * largest * item.scale * unit < WHEEL_PIXELS)) return [item];
   const [c = 1, s = 0] = item.turn, [x = 0, y = 0, z = 0] = item.at, k = item.scale, out: T[] = [{ ...item, mesh: parts.bare }];
   for (const { mesh, spec } of parts.wheels) {
     out.push({ ...item, mesh, id: (item.id ?? "vehicle") + "/wheel", rig: wheelRig(spec, item.travel, k, item.rig),

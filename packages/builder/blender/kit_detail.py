@@ -71,15 +71,31 @@ def books(shape):
 
 
 def rug(shape):
-    for index, (width, depth, part) in enumerate([(2, 1.5, "wood-dark"), (1.95, 1.45, "cup"), (1.91, 1.41, "fabric"),
-                                                  (1.7, 1.2, "cup"), (1.66, 1.16, "fabric")]):
-        level = .005 + index * .002
-        shape.add(part, [(width * east / 2, level, depth * south / 2) for east, south in [(-1,-1),(-1,1),(1,1),(1,-1)]])
-    for centre in (-.53, 0, .53):
-        for index, part in enumerate(("cup", "wood-dark", "fabric", "paper")):
-            radius = .24 - index * .065
-            level = .015 + .0013 * index
-            shape.add(part, [(centre + east * radius, level, south * radius * 1.65) for east, south in [(-1,0),(0,1),(1,0),(0,-1)]])
+    def field(left, right, depth, level):
+        return [(left, level, -depth), (left, level, depth), (right, level, depth), (right, level, -depth)]
+
+    def band(part, outer, inner):
+        for i in range(4):
+            shape.add(part, [outer[i - 1], outer[i], inner[i], inner[i - 1]])
+
+    outer = field(-1, 1, .75, .005)
+    for width, depth, level, part in [(.975, .725, .007, "wood-dark"), (.955, .705, .009, "cup"),
+                                       (.85, .6, .011, "fabric"), (.83, .58, .013, "cup")]:
+        inner = field(-width, width, depth, level)
+        band(part, outer, inner)
+        outer = inner
+    for left, centre, right in [(-.83, -.53, -.265), (-.265, 0, .265), (.265, .53, .83)]:
+        corners = field(left, right, .58, .013)
+        edge = [(left, .013, 0), (centre, .013, .58), (right, .013, 0), (centre, .013, -.58)]
+        for i in range(4):
+            shape.add("fabric", [edge[i - 1], corners[i], edge[i]])
+        outer = edge
+        for index, part in enumerate(("fabric", "cup", "wood-dark", "fabric")):
+            radius, level = .24 - index * .065, .015 + .0013 * index
+            inner = [(centre + east * radius, level, south * radius * 1.65) for east, south in [(-1,0),(0,1),(1,0),(0,-1)]]
+            band(part, outer, inner)
+            outer = inner
+        shape.add("paper", outer)
     if shape.near:
         for side in (-1, 1):
             for index in range(32):

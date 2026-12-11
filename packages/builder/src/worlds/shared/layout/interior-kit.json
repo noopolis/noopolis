@@ -965,8 +965,8 @@
   "rug": {
    "contacts": {},
    "decor": true,
-   "far": 34,
-   "near": 182,
+   "far": 146,
+   "near": 294,
    "size": [
     2,
     0.019,

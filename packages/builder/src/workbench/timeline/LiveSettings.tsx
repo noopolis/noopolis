@@ -3,12 +3,12 @@
 import * as React from "react";
 import { parseDocument } from "yaml";
 import {
-  DEFAULT_STREET_TICK, DEFAULT_CLIMATE_DAY, TRAVEL_MODES, climatePresets, daylightState, defaultForecast, forecastState, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
+  DEFAULT_STREET_TICK, DEFAULT_CLIMATE_DAY, TRAVEL_MODES, climatePresets, daylightState, defaultForecast, forecastState, simulatedForecast, simulationSource, tickMinutes, type Forecast, type SimWorld, type Society,
 } from "@noopolis/model";
 import { streetTrafficSetting } from "../../simulation/catalog/index.ts";
 import { MAX_WORLD_TICKS, type SessionInput } from "../../simulation/live/index.ts";
 import { Field, NumberInput } from "@noopolis/ui/react";
-import { applyWorldTransport, configureDaylight, configureWeather, readWorldTransport } from "../../simulation/world/index.ts";
+import { applyWorldTransport, configureDaylight, configureWeather, hasTodayWeather, readWorldTransport, todayForecast } from "../../simulation/world/index.ts";
 import { PublicTransportFields, useTechnicalDetails, type ServicePatch } from "../shared/index.ts";
 import { messageOf } from "./live-log.ts";
 import { dayOfYear, daysInMonth, monthDay, monthNames, ticksFrom, ticksShown } from "./session-units.ts";
@@ -36,10 +36,12 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
   const world = React.useMemo(() => parseDocument(simulationSource(project)).toJS() as SimWorld, [project, input]);
   const sky = React.useMemo(() => forecastState(project, world), [project, world]);
   const lighting = daylightState(world, input.settings.startMinute);
-  const [weather, setWeather] = React.useState(sky.mode);
+  // Today's weather keeps the simulated forecast beside it: the fields show that one, the box says which runs.
+  const simulated = simulatedForecast(sky.forecast), [today, setToday] = React.useState(sky.mode === "today");
+  const [weather, setWeather] = React.useState(sky.mode === "today" ? simulated?.mode ?? "off" : sky.mode);
   const [error, setError] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const config = sky.forecast || defaultForecast;
+  const config = simulated || defaultForecast;
   const services = React.useMemo(() => readWorldTransport(project, { capacity: true }), [project, input]);
   const [serviceChanges, setServiceChanges] = React.useState<ServicePatch>({});
   const traffic = project.liveSession?.publicTransport === undefined && streetTrafficSetting(project, world, input);
@@ -101,10 +103,16 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
       if (shows("transit")) next = applyWorldTransport(next, serviceChanges);
       if (shows("transit") && (traffic === "on" || traffic === "off") && val("streetTraffic") !== traffic)
         (next.liveSession ??= {}).streetTraffic = val("streetTraffic") === "on";
-      const forecast: Forecast | null = weather === "off" || weather === "native" ? null :
+      let forecast: Forecast | null = weather === "off" || weather === "native" ? null :
         weather === "climate" ? { mode: weather, preset: val("climate"), day: technical ? Number(val("climateDay")) : dayOfYear(Number(val("climateMonth")), Number(val("climateDate"))) } : { mode: weather,
           pattern: weather === "scripted" ? val("pattern").split(",").map(s => s.trim().toLowerCase()) : config.pattern,
           interval: technical ? Number(val("interval")) : ticksFrom(val("interval"), config.interval, step), chance: weather === "weighted" ? Number(val("rain")) : config.chance };
+      let offline = "";
+      if (shows("weather") && today && weather !== "off" && weather !== "native")
+        forecast = await todayForecast(next, forecast).catch((err: unknown) => {
+          offline = "Today's weather could not be read (" + messageOf(err) + "), so the simulated weather runs.";
+          return forecast;
+        });
       if (shows("daylight") && lighting !== "native" && val("daylight") !== lighting) configureDaylight(next, val("daylight") === "on");
       if (shows("weather") && weather !== "native" && JSON.stringify(forecast) !== JSON.stringify(sky.forecast || null)) configureWeather(next, forecast);
       if (engine) {
@@ -113,7 +121,8 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         if (decisions.length || next.liveDecisions) next.liveDecisions = decisions;
       }
       await onSave(next);
-      close();
+      if (offline) setError(offline);
+      else close();
     } catch (err) { setError(messageOf(err)); }
     finally { setSaving(false); }
   }
@@ -168,8 +177,11 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
             {Array.from({ length: daysInMonth(climateMonth) }, (_, i) => <option key={i} value={i + 1}>{i + 1}</option>)}</select></label></div>}</>}
     {(weather === "scripted" || weather === "weighted") && <><label>{technical ? "Ticks between forecasts" : "Minutes between forecasts"}<NumberInput name="interval" min={technical ? 1 : ticksShown(1, step)} max={technical ? 1440 : ticksShown(1440, step)} step={technical ? 1 : "any"}
       defaultValue={technical ? config.interval : ticksShown(Number(config.interval), step)} required /></label>
-      {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={(config.pattern ?? []).join(", ")} required /><small>Use sun, cloud, wind or rain, separated by commas.</small></label> :
+      {weather === "scripted" ? <label>Forecast sequence<input name="pattern" defaultValue={(config.pattern ?? []).join(", ")} required /><small>Use sun, cloud, wind, rain, haze, overcast, drizzle, fog or lowcloud, separated by commas.</small></label> :
         <label>Chance of rain per forecast (%)<NumberInput name="rain" min="0" max="100" defaultValue={config.chance} required /></label>}</>}
+    {weather !== "off" && weather !== "native" && hasTodayWeather(project) && <label className="live-check">
+      <input type="checkbox" name="today" checked={today} onChange={e => setToday(e.target.checked)} />Use today's weather in this city
+      <small>Reads the conditions now from Open-Meteo, sending only the city's coordinates. Without a connection the weather above runs.</small></label>}
     </>}
     {shows("engine") && (technical ? <details><summary>Agent script</summary><label>Additional decisions (JSON)<textarea name="decisions" rows={6} defaultValue={JSON.stringify(project.liveDecisions || [], null, 2)} /></label></details>
       : <input type="hidden" name="decisions" value={JSON.stringify(project.liveDecisions || [])} />)}

@@ -18,7 +18,11 @@ export function chaseMove(live: number, ready: number | null): "step" | "take" |
  * as many again as the clock plays while the catching-up session steps the `distance` it is behind and that lead, at
  * `pace` clock ticks to each of its own. */
 export function chaseTarget(live: number, running: boolean, pace = 0, distance = 0): number {
-  return running ? live + 1 + Math.ceil((2 * pace * distance) / Math.max(0.1, 1 - pace)) : live;
+  if (!running) return live;
+  // Near equal speeds the estimate diverges. Budget at most two gaps of lead (the 2x replay case),
+  // then measure again if still behind instead of parking the worker minutes into the future.
+  const rate = Math.max(0, Math.min(0.5, pace));
+  return live + 1 + Math.ceil(2 * rate * distance / (1 - rate));
 }
 
 export interface Handover {
@@ -60,7 +64,7 @@ export function useHandover(): Handover {
     open(input, clock, ready, spare) {
       const next = spare ?? openWorldWorker();
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
-      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = clock().tick, legFrom = passStart(legClock, input.settings);
+      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = 0, legFrom = 0;
       const aim = (pace: number, distance: number): void => {
         const { tick, running } = clock();
         legClock = tick;
@@ -81,8 +85,13 @@ export function useHandover(): Handover {
         const data = replyOf(event);
         if (data.type === "error") { next.terminate(); chase.current = null; setBusy(false); return; }
         if (data.type !== "frame") return;
-        // Opening already supplies tick zero. Seeking to zero after that would advance to tick one.
-        if (!data.sought && (clock().tick !== 0 || clock().running)) return;
+        // Opening a whole city takes seconds. Pick the first target only when it opens, so the pace
+        // measures replay alone. A clock paused at zero already has its frame (a seek would step it).
+        if (!data.sought && (clock().tick !== 0 || clock().running)) {
+          legFrom = passStart(clock().tick, input.settings);
+          aim(0, 0);
+          return;
+        }
         const at = data.frame.tick, now = clock().tick;
         // Caught up with a clock that stands still: it shows this tick in place of its own.
         if (at === now) handOver(event);
@@ -102,11 +111,9 @@ export function useHandover(): Handover {
         if (waitsAt === null) return;
         waitsAt = null; waiting = null;
         next.postMessage({ type: "open", input });
-        if (clock().tick > 0) aim(0, 0);
       };
       setBusy(true);
       next.postMessage({ type: "open", input });
-      if (clock().running || clock().tick > 0) aim(0, 1);
       return next;
     },
     step(tick) {

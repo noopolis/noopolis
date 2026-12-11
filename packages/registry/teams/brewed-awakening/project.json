@@ -35,6 +35,7 @@
           {
             "bundle": "counter-service",
             "params": {
+              "payment": "both",
               "staff": [
                 "crema-12",
                 "max-blackwood"

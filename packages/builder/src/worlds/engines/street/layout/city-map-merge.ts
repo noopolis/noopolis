@@ -2,7 +2,8 @@
 // laid out on: every list concatenated in page order, with the name and building indices each page refers to shifted
 // past the pages before it, and what settling each page changed shifted the same way. Pages hold what their square
 // holds, so nothing appears twice.
-import { decodeRuns, encodeRun, type CityMapFile } from "./city-map-format.ts";
+import { decodeRuns, encodeRun, treeCode, treeCodes, type CityMapFile } from "./city-map-format.ts";
+import { TREE_KINDS } from "./city-tree-species.ts";
 import type { CityMapFiles, SettledBuilding, SettledMap } from "./city-map-settled.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -37,6 +38,7 @@ export function mergeCityMapFiles(pages: readonly CityMapFiles[], outline: reado
   encodeRun(outline, map.outline);
   const trees: Point2[] = [], furniture: Point2[] = [], changes: SettledBuilding[] = [];
   let buildings = 0;
+  if (pages.some(page => page.map.treeSpecies)) map.treeSpecies = { names: [...TREE_KINDS], kind: "", height: "" };
   for (const { map: page, settled } of pages) {
     const names = map.names.length, b = map.buildings, p = page.buildings;
     append(map.names, page.names);
@@ -69,6 +71,16 @@ export function mergeCityMapFiles(pages: readonly CityMapFiles[], outline: reado
     append(map.rails.flags, page.rails.flags);
     append(map.rails.points, page.rails.points);
     append(trees, decodeRuns(page.trees).flat());
+    if (map.treeSpecies) {
+      const source = page.treeSpecies, count = page.trees[0] ?? 0;
+      const indices = source?.names.map(name => map.treeSpecies!.names.indexOf(name));
+      const unknown = TREE_KINDS.indexOf("unknown");
+      map.treeSpecies.kind += source ? treeCode(treeCodes(source.kind).map(code => {
+        const index = indices?.[code] ?? -1;
+        return index < 0 ? unknown : index;
+      })) : treeCode([unknown]).repeat(count);
+      map.treeSpecies.height += source?.height ?? treeCode([0]).repeat(count);
+    }
     append(map.stops.kind, page.stops.kind);
     append(map.stops.name, page.stops.name.map(shiftName(names)));
     append(map.stops.points, page.stops.points);

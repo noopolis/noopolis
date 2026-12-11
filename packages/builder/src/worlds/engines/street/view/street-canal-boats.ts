@@ -47,7 +47,9 @@ export function canalBoatTraffic(map: CityMap | undefined, seconds: number, came
   for (const boat of canalBoatPoses(fleet, seconds)) {
     const [x, , z] = boat.at;
     if (x < l || x > r || z < n || z > f) continue;
+    const riderCount = boat.model === "sloep" ? 4 : boat.model === "sloep-wood" ? 3 : 12;
     out.push({ id: boat.id, mode: "boat", model: "boat", at: boat.at, heading: boat.heading,
+      fleet: { pose: { id: boat.id, riderCount } },
       turn: [Math.cos(boat.heading), Math.sin(boat.heading)], scale: 1 / CITY_UNIT, step: 0, ink: INK, mesh: meshes[boat.model] });
   }
   return out;

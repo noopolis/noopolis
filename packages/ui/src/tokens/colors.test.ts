@@ -25,6 +25,7 @@ function resolveToken(name: string, root: Map<string, string>, scope: Map<string
   return value;
 }
 
+const speakers = Array.from({ length: 6 }, (_, i) => "--speaker-" + (i + 1));
 const surfaces = ["--surface-base", "--surface-chrome", "--surface-panel", "--surface-raised"];
 // The blurred world behind HUD glass: mid-bright backdrop for dark glass, dim backdrop for light glass.
 const worldSample: Record<"dark" | "light", Rgba> = {
@@ -45,9 +46,9 @@ for (const { name, root, tonePrefix } of themeRoots) {
     const text = [
       "--text-strong", "--text-muted", "--text-faint", "--accent", "--brand",
       "--positive", "--negative", "--warning", "--info",
-      "--group-blue", "--group-coral", "--group-green", "--group-gold",
+      "--group-blue", "--group-coral", "--group-green", "--group-gold", ...speakers,
     ];
-    const hud = ["--ink-strong", "--ink-soft", "--ink-dim", "--ink-on-soft", "--positive", "--negative"];
+    const hud = ["--ink-strong", "--ink-soft", "--ink-dim", "--ink-on-soft", "--positive", "--negative", ...speakers];
     const world = worldSample[name];
     const glass: Record<string, Rgba> = {
       "--glass over the world": over(color("--glass"), world),
@@ -79,6 +80,7 @@ for (const { name, root, tonePrefix } of themeRoots) {
     assert.ok(closest(["--positive", "--negative"]) >= 10);
     assert.ok(closest(["--positive", "--negative", "--warning", "--info"]) >= 6);
     assert.ok(closest(Array.from({ length: 7 }, (_, i) => "--series-" + (i + 1))) >= 7.6);
+    assert.ok(closest(speakers) >= 8, "speakers stay apart");
   });
 
   test(`${name}: primary accent stays neutral (never semaphore green, yellow or red)`, () => {

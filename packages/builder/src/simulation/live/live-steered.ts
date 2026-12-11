@@ -3,6 +3,7 @@
 // Mechanical bodies keep the routine the world already runs.
 import { tripSites, worldUnitsPerMeter, type Society } from "@noopolis/model";
 import type { LiveWorld } from "./live-routines.ts";
+import { orderedTrips } from "./live-goals.ts";
 
 const STEERED_ACCESS = "mind-steered";
 
@@ -14,10 +15,23 @@ export function withoutSteeredTrips(project: Society): Society {
 }
 
 /**
+ * Where each steered resident is when the session opens: where their own day has them then, the place their next
+ * trip sets off from, so a waitress whose shift began before the opening starts at work, not at home.
+ */
+export function steeredStarts(project: Society, opening: number): Record<string, string> {
+  const steered = new Set(project.liveSession?.agents), sites = tripSites(project), starts: Record<string, string> = {};
+  for (const person of project.people) {
+    const from = steered.has(person.id) ? orderedTrips(person, sites, opening)[0]?.from : undefined;
+    if (from) starts[person.id] = from;
+  }
+  return starts;
+}
+
+/**
  * Declares the steered residents as agents granted `affordance:go`, walking at a person's pace (1.34 m/s) along the
  * network to any place, and every place they may walk to.
  */
-export function installSteeredAgents(project: Society, world: LiveWorld, residentScale = 1): boolean {
+export function installSteeredAgents(project: Society, world: LiveWorld, residentScale = 1, starts: Record<string, string> = {}): boolean {
   const people = new Set(project.people.map((person) => person.id));
   const steered = (project.liveSession?.agents ?? []).filter((id) => people.has(id));
   if (!steered.length) return false;
@@ -30,6 +44,7 @@ export function installSteeredAgents(project: Society, world: LiveWorld, residen
     if (site.id === project.rootGroupId || world.places[site.id]) continue;
     world.places[site.id] = { label: site.name, ...("kind" in site && site.kind === "park" && { kind: "square" }) };
   }
+  for (const id of steered) if (starts[id] && world.places[starts[id]]) (world.presence ??= {})[id] = starts[id];
   installStopRoutes(project, world);
   return true;
 }

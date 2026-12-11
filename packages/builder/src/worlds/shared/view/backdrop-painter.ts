@@ -6,7 +6,7 @@
 // planted once its tiles in view are built, and count as pending until then.
 import type { AxisView } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { MapTiles, pickTrees, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
@@ -88,7 +88,7 @@ export function backdropPainter(): BackdropPainter {
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
-      if (plant === backdrop && tiles && !tiles.pending) {
+      if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
         trees = backdrop.trees?.() ?? null;
         plant = null;
       }
@@ -114,7 +114,7 @@ export function backdropPainter(): BackdropPainter {
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && treeAssetsPending()) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();
       tiles = source = trees = picked = plant = null;

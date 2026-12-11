@@ -59,7 +59,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   if (!surface) return null;
   const { renderer } = surface;
   renderer.sortObjects = false;
-  const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections();
+  const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
@@ -75,7 +75,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
-
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -237,12 +236,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (instanced.length) {
         const material = materials.model(true, pass, alpha);
-        for (const part of instanced) emit(part, material);
+        let authored: Material | undefined;
+        for (const part of instanced) emit(part, part.hasAttribute("surface") ? authored ??= materials.surface(pass, alpha, compressed) : material);
       }
     }
     if (alpha >= 1) {
       for (const part of parts) casters.push({ geometry: part, instanced: false });
-      if (castTraffic) for (const part of instanced) casters.push({ geometry: part, instanced: true });
+      if (castTraffic) for (const part of instanced) if (!part.userData["cabin"]) casters.push({ geometry: part, instanced: true });
     }
   }
 
@@ -258,11 +258,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
       materials.roomWith(frame.layers);
       materials.waterWith(frame.water);
-      sky.prepare(frame.atmosphere?.sky, frame.view);
+      sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
+      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
       bodies.begin();
       sections.begin();
-      drawn.clear();
-      tilesDrawn.clear();
+      drawn.clear(); tilesDrawn.clear();
       list.length = sharp.length = usedMeshes = usedLines = 0;
       casters.length = 0;
       uploadedTiles = false;
@@ -311,6 +311,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       sky.emit(emit);
       moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
         camera.setHorizon(activeView, Math.max(frame.reach, horizon.reach));
@@ -342,7 +343,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear();
       pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"),
+      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
@@ -352,8 +353,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         pendingUse.push(probe);
       }
       const dotProbe = dots.warmMesh();
-      programs.add(dotProbe);
-      pendingUse.push(dotProbe);
+      programs.add(dotProbe); pendingUse.push(dotProbe);
       return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
     },
     use() {

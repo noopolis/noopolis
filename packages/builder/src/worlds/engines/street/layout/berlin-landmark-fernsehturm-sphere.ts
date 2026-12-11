@@ -8,6 +8,7 @@ import {
   cafeTable, citySolids, inFootprint, outlook, placeFixture, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
+import { middleFloor } from "./berlin-landmark-fernsehturm-band.ts";
 import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -123,13 +124,14 @@ function windowTables(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, 
 /** Where the walk round the core runs, from the core's middle: the core and the clear walk round it, in plan units. */
 export const coreHalf = (k: number): number => (SPHERE_CORE_M + CORE_WALK_M) * k;
 
-/** The Sphere café's own fixtures round its rooms' furniture: floors, core and glazing. */
+/** The Sphere café's own fixtures round its rooms' furniture: floors, the middle floor's dressing, core and glazing. */
 export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number): MeshFace[] {
   const k = frame.layout.scale, m = citySolids();
   ring(m, frame, cx, cz, SPHERE_CORE_M * k, (SPHERE_CORE_M + .9) * k, FLOOR, LOOK.terrazzo);
   ring(m, frame, cx, cz, (SPHERE_CORE_M + .9) * k, r - DREHRING * k, FLOOR, LOOK.oak);
   ring(m, frame, cx, cz, r - DREHRING * k, r - DREHRING * k + .05 * k, FLOOR + .002, LOOK.drehJoint);
   ring(m, frame, cx, cz, r - DREHRING * k + .05 * k, r, FLOOR, LOOK.drehring);
+  middleFloor(m, cx, cz, k);
   liftCore(m, cx, cz, k);
   glazing(m, frame, cx, cz, r, k);
   windowTables(m, frame, cx, cz, r, k);

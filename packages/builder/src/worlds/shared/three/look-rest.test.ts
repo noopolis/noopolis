@@ -69,8 +69,13 @@ function restsEveryLook(looks: readonly (typeof bodyLookIds)[number][]): void {
 test("every look sits on the robot's seat and sleeps on its bed, at both levels of detail", () => restsEveryLook(bodyLookIds));
 
 test("the authored animals sit and sleep there too once their files are in", async () => {
-  await preloadBodyModels(["far", ...Object.keys(authoredSizes)]);
-  restsEveryLook(["dog", "cat", "horse"]);
+  await preloadBodyModels(["far", ...Object.keys(authoredSizes), "birds", "birds-far"]);
+  restsEveryLook(["dog", "cat", "horse", "pigeon", "gull"]);
+});
+
+test("the mobile machines fit their furniture with the authored joints", async () => {
+  await preloadBodyModels(["automata", "automata-far"]);
+  restsEveryLook(["coffee-bot", "android", "tin-bot", "delivery-bot", "drone", "robot-dog", "vacuum-bot", "hexapod", "patrol-bot"]);
 });
 
 test("resting bodies are never larger than their walking selves, and people keep their height on a chair", () => {

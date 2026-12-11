@@ -198,6 +198,14 @@ export function prepareExample(s: Society): void {
 export function personColor(s: Society, p: Person): string {
   return s.teams.find((t) => p.teamIds[0] === t.id)?.color || "gold";
 }
+/** How many speaker colours the design tokens hold (`--speaker-1` to `--speaker-6`). */
+export const SPEAKER_COLORS = 6;
+/** The token a person is marked in when they talk, the same in the chat window, the speaking dot and the name tag:
+ * by their place in the design, so it stays theirs across views and reloads and the first six people never share one. */
+export function speakerColor(s: Society, id: string): string {
+  const at = s.people.findIndex((p) => p.id === id);
+  return "speaker-" + ((at < 0 ? [...id].reduce((sum, c) => sum + c.charCodeAt(0), 0) : at) % SPEAKER_COLORS + 1);
+}
 export function tone(s: Society, n: GraphNode): string {
   return typeof n.color === "string" && n.color || (isPerson(n) ? personColor(s, n) : "ink");
 }

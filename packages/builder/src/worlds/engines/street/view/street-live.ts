@@ -83,8 +83,6 @@ export interface StreetLive {
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
 }
-
-
 /** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
 export const countRecordedCohortWalkers = (
   agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
@@ -96,7 +94,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
-  const roadVehicles = withCarLook(city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined, project);
+  const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
+  const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
   // The body each walker wears (looks only); a body edit shows without drawing the world again.
   const looks = liveBodyLooks(project);
   let lastSessionTraffic: unknown;
@@ -196,7 +195,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const previous = still && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
-          return previous.moving ? { ...previous, step } : previous;
+          return previous.moving ? { ...previous, step, passing: walkGait.passingOf(agent.id) } : previous;
         }
         const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
         const aboard = typeof agent.vehicleId === "string" ? (vehicles.get(agent.vehicleId) ?? liftBodies.get(agent.vehicleId)) : undefined;
@@ -212,7 +211,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot);
         }
         const step = walkGait.sample(agent.id, pose, tick);
-        if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };
+        if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step, passing: walkGait.passingOf(agent.id) };
         return pose;
       });
       const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;
@@ -309,7 +308,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       }
       // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit. An empty project
       // holds its clouds until its first group, so its first step reads clearly over the city.
-      if (frame.weather && project.teams.some((team) => team.id !== project.rootGroupId)) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / scale });
+      if (frame.weather && (definition?.riverHaze || project.teams.some(team => team.id !== project.rootGroupId)))
+        weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / scale, riverHaze: !!definition?.riverHaze });
       const weathered = frame.weather && weather ? weather({ ...frame, sun: layer.lighting.sun }, camera) : null;
       const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;
@@ -369,7 +369,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...prepared.vehicles, ...interior, ...props, ...stationRiders]
         : prepared.vehicles;
-      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined, transit = transitConsists(combined, city.mapCity, map, renderTick);
+      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined, transit = transitConsists(combined, city.mapCity, map, renderTick, looks);
       return {
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
           boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots)),

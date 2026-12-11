@@ -61,6 +61,17 @@ test("a standing animal's four paws sit under its legs, front ahead and hind beh
   }
 });
 
+test("close faces have nostrils, sleeping eyes have shut lids, and cats have whiskers", async () => {
+  await preloadBodyModels(animals);
+  for (const animal of animals) {
+    const own = loadedBodyModels(animal);
+    const awake = bodyMesh(own, "standing/near")!, asleep = bodyMesh(own, "sleeping/near")!;
+    assert.ok(awake.parts.includes("nostril") && awake.parts.includes("glint"), animal);
+    assert.ok(asleep.parts.includes("pupil") && !asleep.parts.includes("glint") && !asleep.parts.includes("eye"), animal);
+    if (animal === "cat") assert.ok(partPoints(awake, "whisker").length >= 24);
+  }
+});
+
 test("the looks draw the authored animals once their files are in, light enough for crowds", async () => {
   await preloadBodyModels(files);
   assert.ok(bodyModels("far") && bodyModelsVersion() > 0);

@@ -2,7 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { cafeService, floorInWorld, streetLocator, streetNavigation, type Placed } from "../../../shared/layout/index.ts";
+import { cafeService, floorInWorld, materialRgb, streetLocator, streetNavigation, type Placed } from "../../../shared/layout/index.ts";
+import { CORE_WALK_M, SPHERE_CORE_M } from "./berlin-landmark-fernsehturm-sphere.ts";
+import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { preloadInteriorKit } from "../../../shared/three/index.ts";
 
@@ -85,4 +87,35 @@ test("Max has 80 cm aisles to the pass, till and every table before and after th
   const after = obstaclesAtFloor();
   assert.ok(after.length > before.length);
   checkAisles(after);
+});
+
+test("Max stops beside every guest at an open side of the table, clear of each chair, table and the glass", () => {
+  const regulars = new Map(["gus-ledger", "dev-hayes"].map((id) => [id, anchor(id)] as const));
+  const all = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => regulars.get(id) ?? guests.get(id), 1.34)!;
+  const obstacles = obstaclesAtFloor();
+  for (const id of [...regulars.keys(), ...guests.keys()]) {
+    const walk = all.route("post", { guest: id }), { at } = walk.at(walk.length), clear = clearance([at[0], at[2]], obstacles) / m;
+    assert.ok(clear >= AISLE_M / 2, `${id}: Max stands ${clear.toFixed(2)} m from the nearest chair, table or wall`);
+  }
+});
+
+test("the regulars are shown to tables, not left standing at the counter while a seat is free", () => {
+  for (const id of ["gus-ledger", "dev-hayes"]) assert.equal(anchor(id).posture, "seated", id + " sits at a table");
+});
+
+test("the middle floor round the core is dressed with a rug, standing tables, plants and a pastry case", () => {
+  const faces = floorInWorld(cafe, 2).faces, xs = faces.flatMap((f) => f.points.map((p) => p[0] ?? 0)), zs = faces.flatMap((f) => f.points.map((p) => p[2] ?? 0));
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  // Faces in a colour, whatever light their side takes: each channel scaled alike.
+  const tinted = (rgb: readonly number[], hex: string): boolean => {
+    const base = materialRgb(hex), k = (rgb[0] ?? 0) / base[0];
+    return k > .5 && k < 1.01 && base.every((v, i) => Math.abs((rgb[i] ?? 0) - v * k) < .005);
+  };
+  const painted = (hex: string): { r: number; top: number }[] => faces.filter((f) => tinted(f.paint.rgb, hex))
+    .map((f) => ({ r: Math.min(...f.points.map((p) => Math.hypot((p[0] ?? 0) - cx, (p[2] ?? 0) - cz))) / m, top: (Math.max(...f.points.map((p) => p[1] ?? 0)) - floorY) / m })).filter(({ top }) => top > -.05);
+  const band = (pieces: { r: number }[]): boolean => pieces.filter(({ r }) => r > SPHERE_CORE_M + CORE_WALK_M + .4 && r < 6.7).length >= 4;
+  assert.ok(band(painted(LOOK.rug)), "a rug lies on the middle floor");
+  assert.ok(band(painted(LOOK.standTop)) && painted(LOOK.standTop).some(({ top }) => top > 1), "standing tables stand there, their tops at bar height");
+  assert.ok(band(painted(LOOK.pot)), "plants in pots");
+  assert.ok(band(painted(LOOK.caseBody)) && band(painted(LOOK.caseGlass)), "and a pastry case with its glass shelf of cakes");
 });

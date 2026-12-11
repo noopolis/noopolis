@@ -45,3 +45,10 @@ test("a session catching up behind a playing clock takes over with no tick skipp
     assert.deepEqual(ticks, Array.from({ length: ticks.length }, (_, n) => edit + n), "one tick per frame, never a stall");
   }
 });
+
+test("a slow opening cannot send the crowd hundreds of ticks into the future", () => {
+  // At 60x the clock can advance 15 ticks while the worker opens and replays its first 12.
+  const live = 26, behind = live - 12;
+  assert.ok(chaseTarget(live, true, 15 / 12, behind) <= live + 1 + 2 * behind);
+  assert.equal(chaseTarget(live, false, 15 / 12, behind), live);
+});

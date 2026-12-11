@@ -47,6 +47,7 @@ interface GaitEntry {
 export interface WalkGaitTracker {
   sample(id: string, pose: WalkGaitPose, tick?: number): number;
   phaseOf(id: string): number;
+  passingOf(id: string): number;
   prune(activeIds: { has(id: string): boolean }): void;
   reset(): void;
 }
@@ -136,5 +137,9 @@ export function createWalkGaitTracker(): WalkGaitTracker {
     entries.clear();
   }
 
-  return { sample, phaseOf, prune, reset };
+  function passingOf(id: string): number {
+    const entry = entries.get(id);
+    return entry ? Math.cos(entry.phase) * entry.blend : 0;
+  }
+  return { sample, phaseOf, passingOf, prune, reset };
 }

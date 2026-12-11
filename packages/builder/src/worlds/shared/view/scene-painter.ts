@@ -1,13 +1,13 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3, MoonLight, SunLight } from "../layout/index.ts";
+import type { Point, SceneCamera, Vec3, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -91,6 +91,10 @@ function isMoonLight(value: unknown): value is MoonLight {
   return !!value && typeof value === "object" && "direction" in value && "visible" in value && "illuminated" in value;
 }
 
+function isSkyLight(value: unknown): value is SkyLight {
+  return !!value && typeof value === "object" && "key" in value && "setup" in value && "tones" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
@@ -98,12 +102,14 @@ function lightingOf(value: unknown): SceneLighting {
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
   const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
     glow,
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
     ...(day !== undefined ? { day } : {}),
+    ...(sky ? { sky } : {}),
   };
 }
 
@@ -124,6 +130,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const bones = (mesh: SceneMesh): Float32Array | undefined => {
     const skin = mesh.skin;
     if (!skin) return undefined;
+    if (skin.buffer) return skin.buffer;
     let baked = skins.get(mesh);
     if (!baked) skins.set(mesh, (baked = bakeBones(vertices(mesh), skin.rest, skin.measures, skin.bone)));
     return baked;
@@ -149,6 +156,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}),
       deformation: rig?.deformation ?? (item.deformation ? vec3(item.deformation) : null),
       ...(gait && { gait }), ...(item.palette && { palette: item.palette }),
+      ...(item.mesh.surfaceData && { surface: item.mesh.surfaceData }),
+      ...(item.mesh.triangleIndices && { triangleIndices: item.mesh.triangleIndices }),
+      ...(item.cabin && { cabin: true }),
       ...(item.mesh.normals && { normals: item.mesh.normals }), ...(item.mesh.idleFrame && { frame: item.mesh.idleFrame }),
       ...(item.mesh.skin && { bones: bones(item.mesh) }), ...(item.pose && { pose: item.pose }),
       };
@@ -164,7 +174,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
       const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);

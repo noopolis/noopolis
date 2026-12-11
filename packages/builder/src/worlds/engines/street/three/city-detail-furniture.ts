@@ -21,6 +21,8 @@ import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { appendFaces, beam, block, edgeFace, jitter, post, seedAt, spots, stripPiece } from "./city-detail-parts.ts";
 import { SIDEWALK_Y, wayFrame } from "./city-detail-streets.ts";
 import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
+import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
@@ -44,7 +46,8 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): 
   if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
   const customLamp = cityPalette(city).lamp;
-  if (customLamp) customLamp(solids, base, LANTERN_SCALE);
+  if (cityStreetscape(city)?.portenoPavement) boulevardLamp(solids, base);
+  else if (customLamp) customLamp(solids, base, LANTERN_SCALE);
   else if (city === "florence") florenceLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "paris") parisLantern(solids, { id: "", base, center: base, emission: base, radius: 0 }, LANTERN_SCALE, 1, 0);
   else if (city === "berlin") drawBerlinGasLantern(solids, base, LANTERN_SCALE);

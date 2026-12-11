@@ -5,7 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { TreeFrame } from "./tree-field.ts";
-import type { BodyGait, Palette, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
+import type { BodyGait, Palette, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -15,6 +15,7 @@ export type Span = readonly [number, number];
 
 // One robot or walker: its model drawn at a place, size, heading, stride, paint and breathing.
 export interface BodyInstance {
+  cabin?: boolean;
   shape: Vertices;
   at: Vec3;
   scale: number;
@@ -32,6 +33,8 @@ export interface BodyInstance {
   frame?: readonly number[] | undefined;
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
   normals?: Float32Array | undefined;
+  surface?: Float32Array;
+  triangleIndices?: Uint16Array | Uint32Array;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;
@@ -95,6 +98,8 @@ export interface SceneLighting {
   moon?: MoonLight | undefined;
   // The day of the year it lights (1 to 366), which the trees' leaves follow.
   day?: number | undefined;
+  // The sky behind the scene and the city's air (sky-light.ts), with a real sun.
+  sky?: SkyLight | undefined;
 }
 
 // A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix

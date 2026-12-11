@@ -5,7 +5,7 @@ import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import { cityById, type City } from "../layout/city-registry.ts";
-import { cityRoofStyle } from "../layout/city-roof-style.ts";
+import { cityRoofStyle, mansardProfile } from "../layout/city-roof-style.ts";
 import { BERLIN_ROOF_SKIN, type CityRoofSkin } from "../layout/skin-berlin.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 
@@ -134,8 +134,7 @@ export function resolveDataDrivenRoof(
     // Wide or courtyard-ring buildings with gabled style fall through to hipped platform.
   }
   if (style === "berliner-dach" || style === "mansard") {
-    const rise = Math.min(1.4, Math.max(0.75, height * 0.24));
-    const inset = Math.min(0.95, Math.max(0.55, rise * 0.65));
+    const { rise, inset } = mansardProfile(height);
     const deck = pick(skin.berlinerDeck, seed >>> 7);
     return {
       kind: "platform",
