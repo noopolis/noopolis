@@ -9,7 +9,9 @@ export type WornTop = "shirt" | "tunic" | "sweater";
 export type WornLegs = "trousers" | "skirt" | "shorts";
 export type WornFeet = "shoes" | "boots" | "sandals";
 export type WornOuter = "coat" | "cloak" | "raincoat" | "jacket";
-export type WornCarry = "bag" | "basket" | "scarf" | "umbrella-open" | "umbrella-furled";
+export type WornCarry = "bag" | "basket" | "scarf" | "apron" | "umbrella-open" | "umbrella-furled";
+/** A tray carried at the waist in the right hand, its cups full or empty. */
+export type Tray = "full" | "empty";
 
 /** The garment parts one figure wears. */
 export interface WornLook {
@@ -19,6 +21,9 @@ export interface WornLook {
   feet?: WornFeet;
   outer?: WornOuter;
   carry?: WornCarry;
+  // What the moment adds: a tray carried, and coat and bag put by indoors, on the chair once seated, else on a hook.
+  tray?: Tray;
+  settled?: "chair" | "hook";
 }
 
 const heads: readonly string[] = ["hat", "cap", "hood", "headscarf"];
@@ -26,7 +31,7 @@ const tops: readonly string[] = ["shirt", "tunic", "sweater"];
 const legs: readonly string[] = ["trousers", "skirt", "shorts"];
 const feet: readonly string[] = ["shoes", "boots", "sandals"];
 const outers: readonly string[] = ["coat", "cloak", "raincoat", "jacket"];
-const carried: readonly string[] = ["bag", "basket", "scarf"];
+const carried: readonly string[] = ["bag", "basket", "scarf", "apron"];
 const one = <T extends string>(list: readonly string[], id: string | undefined): T | undefined =>
   (id && list.includes(id) ? (id as T) : undefined);
 
@@ -55,9 +60,15 @@ export function wornLook(clothes: Clothes, posture: Posture, outdoors: boolean, 
   return look;
 }
 
+/** What a body's moment adds to its look, whatever it wears: a tray it carries while standing or walking, and inside a
+ * place its coat and bag put by, on its chair while it sits, else on a hook by the door, taken up again when it leaves. */
+export function momentLook(tray: Tray | undefined, indoors: boolean, posture: Posture): WornLook {
+  return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && { settled: posture === "seated" ? "chair" as const : "hook" as const }) };
+}
+
 /** The shared parts a look draws, one name per worn garment, in slot order: the keys garment meshes are cached by. */
 export const wornParts = (look: WornLook): string[] =>
-  (["head", "top", "legs", "feet", "outer", "carry"] as const).flatMap((slot) => (look[slot] ? [slot + ":" + look[slot]] : []));
+  (["head", "top", "legs", "feet", "outer", "carry", "tray", "settled"] as const).flatMap((slot) => (look[slot] ? [slot + ":" + look[slot]] : []));
 
 /** A look as one cache key; empty for no garment at all. */
 export const wornKey = (look: WornLook | undefined): string => (look ? wornParts(look).join(",") : "");

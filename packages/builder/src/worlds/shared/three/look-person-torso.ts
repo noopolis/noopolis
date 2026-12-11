@@ -138,12 +138,13 @@ function ring(rx: number, rz: number, y: number, steps: number): [number, number
 
 
 /** A person's body below the head close up: legs, torso and garment, arms and hands, and the neck. */
-export function drawCloseBody(m: MeshSink, f: Frame, garment: Garment, seated: boolean, age: Age): void {
+export function drawCloseBody(m: MeshSink, f: Frame, garment: Garment, seated: boolean, age: Age, free = false): void {
   const top = garmentPaints(garment).top, h = headOf(age, true);
   for (const side of [-1, 1]) {
     if (seated) closeSeatedLeg(m, f, side, garment);
     else closeLeg(m, f, side, garment);
-    closeArm(m, f, side, top, seated, garment === "tee");
+    // A right arm that holds something is drawn with what it holds (look-person-tray.ts).
+    if (!(free && side > 0 && !seated)) closeArm(m, f, side, top, seated, garment === "tee");
   }
   closeTorso(m, f, garment, seated);
   closeNeck(m, f, h.y - h.ry * .7);

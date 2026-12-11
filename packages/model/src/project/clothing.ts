@@ -35,7 +35,7 @@ export const garments: readonly Garment[] = [
   garment("coat", "outerwear", 8, 1, "coat"), garment("cloak", "outerwear", 6, 1, "coat"), garment("raincoat", "outerwear", 3, 2, "coat"),
   garment("jacket", "outerwear", 4, 0, "coat"),
   garment("umbrella", "accessory", 0, 2, "umbrella"), garment("bag", "accessory", 0, 0, "bag"), garment("scarf", "accessory", 2, 0, "scarf"),
-  garment("basket", "accessory", 0, 0, "bag"),
+  garment("basket", "accessory", 0, 0, "bag"), garment("apron", "accessory", 0, 0, "shirt"),
 ];
 const byId = new Map(garments.map((entry) => [entry.id, entry]));
 export const garmentById = (id: string | undefined): Garment | undefined => (id ? byId.get(id.trim().toLowerCase()) : undefined);

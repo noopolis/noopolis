@@ -12,7 +12,7 @@ import type { WornCarry, WornFeet, WornHead, WornLegs, WornLook, WornOuter, Worn
 const cloth = {
   shirt: "#dfe5ea", tunic: "#c9a874", sweater: "#8e4b46", trousers: "#3d4a5e", skirt: "#6d5480", shorts: "#8a7a5a",
   coat: "#3a4150", cloak: "#5b4a3c", raincoat: "#e2b43a", jacket: "#6a5640", hat: "#3b3530", band: "#8c2f3a", cap: "#3f5a6e",
-  hood: "#5b4a3c", headscarf: "#a8432f", bag: "#6b4a2e", strap: "#2c2622", basket: "#b08a4e", scarf: "#b8475f",
+  hood: "#5b4a3c", headscarf: "#a8432f", bag: "#6b4a2e", strap: "#2c2622", basket: "#b08a4e", scarf: "#b8475f", apron: "#efe9de",
   umbrella: "#2e4a7a", shaft: "#2a2522", shoes: "#2a2522", boots: "#4a3324",
 } as const;
 
@@ -59,6 +59,11 @@ function carried(mesh: MeshSink, kind: WornCarry, posture: Posture, trim: number
   if (kind === "scarf") {
     shell(mesh, "y", [[-.01, .74, 0, .175, .21 * trim], [-.01, .79, 0, .15, .18 * trim], [-.01, .82, 0, .1, .13 * trim]], cloth.scarf, 12, .8);
     mesh.box(.17, .55, .05, .025, .21, .055, cloth.scarf);
+    return;
+  }
+  if (kind === "apron") {
+    // A waist apron: its band round the front of the hips and the bib of cloth down over the thighs.
+    mesh.box(.15, standing ? .27 : .44, 0, .02, standing ? .25 : .08, .2 * trim + .08, cloth.apron);
     return;
   }
   if (!standing) return;

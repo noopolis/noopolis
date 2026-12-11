@@ -89,6 +89,8 @@ export interface PlaceFrame {
   underground?: UndergroundCutSpec | undefined;
   // Halls open through several storeys.
   wells?: readonly OpenWell[] | undefined;
+  // Floors laid out open: their rooms share one space, with no walls between them (a café round a tower's core).
+  openFloors?: readonly number[] | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).

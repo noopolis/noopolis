@@ -4,10 +4,12 @@
 import type { Point } from "./scene-camera.ts";
 import type { RobotHardware } from "./robot-hardware.ts";
 
-// A colour, or a luminaire that keeps its colour by day and emits light after dusk.
+// A colour, or a luminaire that keeps its colour by day and emits light after dusk, or a window's view out (an outlook):
+// what the glass shows of the world outside, lit by the daylight out there rather than the room's light.
 export interface Lamp { hex: string; emissive: true; selfLit?: true }
-export type Material = string | Lamp;
-export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true }
+export interface Outlook { hex: string; emissive: false; outlook: true }
+export type Material = string | Lamp | Outlook;
+export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true; outlook?: true }
 // One polygon: its corners, paint, the design id it belongs to and the agent figure it draws.
 export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean }
 // The faces of one owner and their box, for picking.
@@ -73,6 +75,13 @@ export function selfLit(hex: string, on = true): Material {
   if (!lamp) selfLamps.set(hex, (lamp = { hex, emissive: true, selfLit: true }));
   return lamp;
 }
+// The world outside seen through a window from indoors: by day as bright as out there, by night as dark.
+const outlooks = new Map<string, Outlook>();
+export function outlook(hex: string): Material {
+  let view = outlooks.get(hex);
+  if (!view) outlooks.set(hex, (view = { hex, emissive: false, outlook: true }));
+  return view;
+}
 // Seat lookup runs the same furnishing layout as the cutaway. A closed floor
 // needs only its anchors, so none of its furniture polygons are allocated.
 const skip = (): void => {};
@@ -80,9 +89,10 @@ export const anchorsOnly: MeshSink = Object.freeze({
   faces: Object.freeze([]), box: skip, ground: skip, crown: skip, oval: skip, face: skip, tag: skip, figure: skip,
 });
 function pigment(material: Material, light: number): Paint {
-  const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string";
-  const own = typeof material !== "string" && !!material.selfLit;
-  const key = hex + "/" + light + (own ? "/self" : emissive ? "/lamp" : "");
+  const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string" && material.emissive;
+  const own = typeof material !== "string" && material.emissive && !!material.selfLit;
+  const view = typeof material !== "string" && !material.emissive;
+  const key = hex + "/" + light + (own ? "/self" : emissive ? "/lamp" : view ? "/view" : "");
   let paint = colors.get(key);
   if (!paint) {
     const n = parseInt(hex.slice(1), 16);
@@ -90,6 +100,7 @@ function pigment(material: Material, light: number): Paint {
     const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
     colors.set(key, (paint = own
       ? { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive, selfLit: true }
+      : view ? { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive, outlook: true }
       : { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive }));
   }
   return paint;

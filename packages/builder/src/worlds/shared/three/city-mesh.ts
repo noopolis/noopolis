@@ -112,6 +112,8 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       const [r, g, b] = face.paint.rgb;
       // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
       const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
+      // A negative green marks a window's view out (an outlook), lit by the daylight outside.
+      const green = face.paint.outlook ? -1 - g : g;
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in without per-face closures or destructuring.
@@ -119,9 +121,9 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       for (let i = 1; i + 1 < points.length; i++) {
         const p1 = points[i]!, p2 = points[i + 1]!;
         vertices.push(
-          fx, fy, fz, r, g, blue,
-          p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r, g, blue,
-          p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r, g, blue,
+          fx, fy, fz, r, green, blue,
+          p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r, green, blue,
+          p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r, green, blue,
         );
       }
     }

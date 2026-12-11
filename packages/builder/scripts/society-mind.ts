@@ -18,7 +18,7 @@ import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
 import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { sceneCast, type ScenePerson } from "./society-scene.ts";
-import { placeNews, placeScene } from "./society-focus.ts";
+import { placeNews, placeScene, placeSubjects } from "./society-focus.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -263,6 +263,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const talk = !agents.some(talkModel) ? undefined : roomTalk({
     agents, view, cast: (id) => [cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
     news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
+    subjects: (id) => placeSubjects(world.placeOf(id)),
     speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt) => lineOn(run, system, prompt)); },
     heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },

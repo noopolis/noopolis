@@ -4,6 +4,8 @@ import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, SeatedBody } from "./city-mesh.ts";
 import { eyeCamera, robotHardware } from "../layout/index.ts";
 import type { SceneCamera } from "../layout/index.ts";
+import { personModel } from "./look-people.ts";
+import { personOf } from "./look-person-traits.ts";
 import { robotBodyFrame, robotDetailBudget } from "./robot-body-render.ts";
 import type { BodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
@@ -27,6 +29,19 @@ function furnish(mesh: CityMesh, id: string, x: number): SeatedBody {
   mesh.figure(null);
   return body;
 }
+
+test("a person furnished at work in a room has hung up the bag it came in with", () => {
+  const id = Array.from({ length: 200 }, (_, i) => "staff-" + i).find((who) => personOf(who, false).bag === "backpack");
+  assert.ok(id);
+  const floor = cityMesh();
+  floor.looks = Object.assign(() => "person" as const, {});
+  floor.robotBodies.push({ id, at: [0, 0, 0], heading: 0, scale: 1, posture: "working", ink: [1, 0, 0], hardware: robotHardware(id) });
+  const layer = { mesh: floor, alpha: 1 }, plan = robotBodyFrame(camera(30), floor, { replaceAll: true, layers: [layer] }, [], Infinity);
+  const shape = (meshes: readonly CityMesh[]): string => meshes.map((mesh) => mesh.vertices.length).join(",");
+  const drawnShape = shape(plan.layers.get(layer)?.parts.filter((part) => part.id === id).map((part) => part.mesh) ?? []);
+  assert.equal(drawnShape, shape(personModel(id, false, "standing", { settled: "hook" }).near));
+  assert.notEqual(drawnShape, shape(personModel(id, false, "standing").near), "no backpack on at work");
+});
 
 test("far, offscreen and absent bodies never ask for detailed geometry", () => {
   const floor = cityMesh(), closed = furnish(floor, "away", 0);

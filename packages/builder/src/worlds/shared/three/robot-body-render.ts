@@ -1,7 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
-import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
+import { momentLook, wornKey, wornLook, type Tray, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
@@ -27,6 +27,8 @@ export interface RobotBody {
   look?: LookModel | undefined;
   // What it rests on at home (home-place.ts), which its acting poses it for.
   rest?: RestTag | undefined;
+  // A tray it carries (worn-look.ts momentLook).
+  tray?: Tray | undefined;
 }
 
 // A seated agent rendered inside an open-cabin vehicle, with a lightweight mesh when distant.
@@ -190,11 +192,12 @@ function wornOf(motion: unknown): WornNow | undefined {
     ? worn as WornNow : undefined;
 }
 
-// The garments a detailed body wears: its Clothing outfit, the umbrella up only for a walker out in the rain.
+// The garments a detailed body wears: its Clothing outfit, the umbrella up only for a walker out in the rain, and what
+// its moment adds (a tray, or coat and bag put by indoors). A furnished body sits or works in a room (city-interiors.ts),
+// so it is always indoors; a walker is when its pose says.
 function dressOf<K>({ body, traffic, rider, id }: Candidate<K>, worn: WornNow | undefined): WornLook | undefined {
-  const clothes = worn?.of(id);
-  if (!clothes || !worn) return undefined;
-  const look = wornLook(clothes, body.posture, !!traffic && !rider && !body.carrierMesh && !traffic.indoors, worn.rain);
+  const clothes = worn?.of(id), moment = momentLook(body.tray, traffic ? !!traffic.indoors : !rider, body.posture);
+  const look = clothes && worn ? { ...wornLook(clothes, body.posture, !!traffic && !rider && !body.carrierMesh && !traffic.indoors, worn.rain), ...moment } : moment;
   return wornKey(look) ? look : undefined;
 }
 

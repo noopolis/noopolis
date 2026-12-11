@@ -35,6 +35,7 @@ export interface LandmarkPlan {
   guestFloor?: number;
   // Halls open through several storeys (a chamber under its galleries) and each floor's own name.
   wells?: FootprintInput<StreetRoom>["wells"];
+  openFloors?: readonly number[];
   levelNames?: readonly string[];
   axis: Point2;
   hall: { width: number; through: Point2 };
@@ -72,10 +73,11 @@ export interface MapLandmark {
 
 /** What a landmark's plan sets of its footprint's planning, beside the outline, door, height and scale. */
 export const landmarkFootprint = (own: LandmarkPlan): Pick<FootprintInput<StreetRoom>, "floors" | "spare" | "storeys" | "fill" | "axis"
-  | "hall" | "fixtures" | "levels" | "ceilings" | "lifts" | "guestFloor" | "wells" | "levelNames"> => ({
+  | "hall" | "fixtures" | "levels" | "ceilings" | "lifts" | "guestFloor" | "wells" | "levelNames" | "openFloors"> => ({
   floors: own.floors, spare: own.spare, storeys: own.storeys, ...(own.fill !== undefined && { fill: own.fill }),
   axis: own.axis, hall: own.hall, fixtures: own.fixtures,
   ...(own.levels && { levels: own.levels }), ...(own.ceilings && { ceilings: own.ceilings }),
   ...(own.lifts && { lifts: own.lifts }), ...(own.guestFloor !== undefined && { guestFloor: own.guestFloor }),
   ...(own.wells && { wells: own.wells }), ...(own.levelNames && { levelNames: own.levelNames }),
+  ...(own.openFloors && { openFloors: own.openFloors }),
 });

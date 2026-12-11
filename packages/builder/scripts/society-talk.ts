@@ -8,7 +8,7 @@ import { inWorld, IN_WORLD } from "./in-world.ts";
 import { FOCUS, nowDoing } from "./society-focus.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import { REST, talkPulse } from "./society-talk-pulse.ts";
-import { avoidRule, notAReply, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
+import { avoidRule, mentions, notAReply, spentSubjects, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
 export { repeats } from "./society-talk-repeats.ts";
@@ -50,11 +50,15 @@ export interface TalkOptions {
   failed: (error: unknown) => void;
   /** What happened in a place since minute `since` (an order made or served), in a few words each. */
   news?: (place: string, since: number) => string[];
+  /** The named things the agent's place offers to talk about (its menu): one the talk keeps coming back to is spent. */
+  subjects?: (agent: string) => string[];
 }
 
-/** What the room already went over today, so the next line picks up another part of the work. */
-const covered = (words: readonly string[]): string =>
-  words.length ? " Already talked about here today: " + words.join(", ") + ". Bring up something else you are here for: something on offer here, a sign, your next task." : "";
+/** What the room already went over today, so the next line picks up another part of the work: the subjects it wore out
+ * stay out, and the ones not raised yet are offered instead. */
+const covered = (words: readonly string[], spent: readonly string[], open: readonly string[]): string =>
+  (words.length || spent.length ? " Already talked about here today: " + [...spent, ...words].join(", ") + ". Bring up something else you are here for: "
+    + [...open, "someone here", "your next task"].join(", ") + "." : "") + (spent.length ? " Leave " + spent.join(" and ") + " be until something new happens to it." : "");
 
 const textOf = (line: string): string => line.slice(line.indexOf(": ") + 2).replace(/[“”]/g, "");
 
@@ -93,6 +97,10 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const kept = pulse.heard(place, said.length, HEARD);
     const heard = (kept ? options.heard(speaker.id).slice(-kept) : []).map((entry) => entry.replace(/[“”]/g, ""));
     const news = pulse.news(place);
+    // A named subject the last lines here kept coming back to is spent until something happens to it (an order, a cup
+    // served): naming it is not enough, since a goal or a sign that names it would pull the talk back to it all day.
+    const subjects = options.subjects?.(speaker.id) ?? [];
+    const spent = spentSubjects(said, subjects, news), open = subjects.filter((subject) => !said.some((line) => mentions(line.text, subject)));
     const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
     const avoid = turnedDown.get(speaker.id) ?? [];
     const time = view.time;
@@ -101,7 +109,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (speaker.parts?.length) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
-      const result = await deliberate({ speaker, others, where, cast, doing: [nowDoing(speaker, view), news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      const result = await deliberate({ speaker, others, where, cast, doing: [nowDoing(speaker, view), news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: [...spent, ...talkedAbout(said, names)] });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
@@ -111,7 +119,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
         + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
         + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
-        + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names))
+        + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names), spent, open)
         + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
           + " bring it back to what you are here for. Do not greet again." : " Open with what you are here for right now.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
@@ -121,7 +129,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
     // opens like a recent line or answers a question with a question.
     const own = options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": ")).map((entry) => ({ who: speaker.id, text: textOf(entry) }));
-    const why = text ? notAReply(text, speaker.id, [...own, ...said], vocabulary([cast, speaker.role ?? "", speaker.duties ?? ""].join(" "))) : "";
+    const worn = text ? spent.find((subject) => mentions(text ?? "", subject)) : undefined;
+    const why = text ? notAReply(text, speaker.id, [...own, ...said], vocabulary([cast, speaker.role ?? "", speaker.duties ?? ""].join(" "))) || (worn ? "it brings up the " + worn + " again" : "") : "";
     if (!text || why) {
       if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });

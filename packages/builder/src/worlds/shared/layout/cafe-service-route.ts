@@ -6,10 +6,11 @@ import type { Placed } from "./live-anchor-types.ts";
 import type { Point3 } from "./interior-types.ts";
 import type { ServiceSetup, ServiceSpot, ServiceWalk } from "./cafe-service.ts";
 import { FLOOR } from "./furniture.ts";
+import { STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
-const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = .44, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .6;
+const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = STAFF_TO_COUNTER - .1, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .6;
 
 export interface CafeService extends ServiceSetup {
   /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */

@@ -1,6 +1,7 @@
 // Keeps a venue's people out of each other's way. A walker keeps a body's width from anyone standing still, so a
 // member of staff who would walk out past another (a line behind one counter, sharing its aisle) is moved where each
-// walks straight out instead (plan-standing.ts), and no guest place stays on a member of staff's way out.
+// walks straight out instead (plan-standing.ts), and no guest place stays on a member of staff's way out. A stationary
+// body (a robot built into its counter) never walks out, so it needs no way of its own; the others walk round it.
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
@@ -29,13 +30,13 @@ function gap([px, pz]: Spot, path: readonly Spot[]): number {
  * middle, `w` its width and `back` its back wall, in the walk's metres. */
 export function clearWays(seats: InteriorSeat[], guests: GuestPlace[], walk: RoomWalk, x: number, w: number, back: number):
   { seats: InteriorSeat[]; guests: GuestPlace[] } {
-  const standing = seats.filter((seat) => !seat.seated);
-  const blocked = standing.some((seat) => standing.some((other) => other !== seat && gap([other.x, other.z], wayOut(seat, walk)) < CLEAR));
+  const standing = seats.filter((seat) => !seat.seated), walkers = standing.filter((seat) => seat.p.stationary !== true);
+  const blocked = walkers.some((seat) => standing.some((other) => other !== seat && gap([other.x, other.z], wayOut(seat, walk)) < CLEAR));
   // clearSeats lays a room out about its middle, so the room is moved there and back.
   const moved = blocked ? clearSeats(standing.map((seat) => ({ ...seat, x: seat.x - x, aisleX: seat.aisleX - x })), w, back,
     { door: [walk.door[0] - x, walk.door[1]], apron: walk.apron }).map((seat) => ({ ...seat, x: seat.x + x, aisleX: seat.aisleX + x,
     at: [seat.x + x, seat.at[1], seat.z] as InteriorSeat["at"] })) : standing;
-  const ways = moved.map((seat) => wayOut(seat, walk));
+  const ways = moved.filter((seat) => seat.p.stationary !== true).map((seat) => wayOut(seat, walk));
   return {
     seats: seats.map((seat) => seat.seated ? seat : moved[standing.indexOf(seat)]!),
     guests: guests.filter(({ at: [gx = 0, , gz = 0] }) => ways.every((way) => gap([gx, gz], way) >= CLEAR)),

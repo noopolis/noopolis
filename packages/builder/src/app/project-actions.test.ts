@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person } from "@noopolis/model";
-import { pickedPresets, projectFromTemplate } from "../simulation/catalog/index.ts";
+import { pickedPresets, projectFromTemplate, registryDocument } from "../simulation/catalog/index.ts";
 import { gridSociety } from "../simulation/cities/index.ts";
 import { morningStart, noteKnownPeople, settleAdded } from "./project-actions.ts";
 
@@ -31,4 +31,14 @@ test("a picked scene set in one place starts in real time, a picked city at a mi
   assert.deepEqual(speeds, {
     "society-amsterdam": 60, "society-scene-brewed-awakening": 1, "society-scene-covid-couple": 1, "society-scene-clank-and-slop": 1,
   });
+});
+
+test("a new city plays at a minute a second, and the Brewed Awakening scene opens at real time", () => {
+  const city = gridSociety(6);
+  morningStart(city);
+  assert.equal(city.liveSession?.speed, 60);
+  const cafe = registryDocument("society/scene-brewed-awakening");
+  morningStart(cafe);
+  assert.equal(cafe.liveSession?.speed, 1, "the café plays at 1x");
+  assert.equal(cafe.liveSession?.startMinute, 7 * 60);
 });

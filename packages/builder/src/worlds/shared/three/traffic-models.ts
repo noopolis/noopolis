@@ -22,12 +22,13 @@ import {
 } from "./city-road-vehicles.ts";
 import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
-  type EnclosedVehicleModel,
 } from "./vehicle-interiors.ts";
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
 import type { LiveLooks } from "../../core/index.ts";
 import type { VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
+import { momentLook, type Tray } from "./worn-look.ts";
+import { vehicleOccupants } from "./vehicle-occupants.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
@@ -86,6 +87,7 @@ export interface TrafficPose {
   roomLight?: number | undefined;
   task?: number | undefined; // what a working body's arms do (barista-gait.ts)
   motion?: (() => VehicleMotion) | undefined; // how a vehicle rolls, brakes and turns, asked only when it is drawn
+  tray?: Tray | undefined; // a tray carried in the right hand at the waist (worn-look.ts momentLook)
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -285,20 +287,6 @@ function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   return mesh;
 }
 
-function vehicleOccupants(model: EnclosedVehicleModel, pose: TrafficPose, maxSeats = 24): string[] {
-  const ids: string[] = [];
-  if (model === "car" && !pose.parked && typeof pose.driver === "string" && pose.driver) ids.push(pose.driver);
-  if (Array.isArray(pose.passengers)) {
-    for (const rider of pose.passengers) if (typeof rider === "string" && rider && !ids.includes(rider)) ids.push(rider);
-  }
-  const reported = typeof pose.riderCount === "number" && Number.isFinite(pose.riderCount) ? Math.round(pose.riderCount)
-    : typeof pose.crowdRiders === "number" && Number.isFinite(pose.crowdRiders) ? Math.round(pose.crowdRiders) : 0;
-  const target = Math.min(maxSeats, Math.max(ids.length, reported));
-  const baseId = String(pose.vehicleId ?? pose.id ?? model);
-  for (let i = ids.length; i < target; i++) ids.push(`crowd-rider.${baseId}.${i}`);
-  return ids;
-}
-
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
   const hasRider = model === "robot" || !!saddles[model];
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
@@ -348,9 +336,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
-        ? pose.posture : "standing", look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, undefined, looks.profile?.(poseId), pose.task);
+        ? pose.posture : "standing", moment = momentLook(pose.tray, !!pose.inside, posture);
+      const look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, moment, looks.profile?.(poseId), pose.task);
       const rest = restTagOf(pose.rest);
-      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(rest && { rest }),
+      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(rest && { rest }), ...(pose.tray && { tray: pose.tray }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
       if (look) scale *= look.scale; // a body look draws its own model, size and paint

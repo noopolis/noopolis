@@ -4,6 +4,7 @@
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, solidAlpha, vehicleRigShader } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
+import { roomLightChunk } from "./room-light-chunks.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -88,7 +89,8 @@ uniform bool trafficPass;
 ${trafficWorldPointShader}`;
 
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
-// slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour).
+// slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour). On a model a negative green is a
+// view out through glazing (city-solids.ts outlook), lit by the sky outside (lamp flag 3).
 // Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
 out vec3 inkBase;
@@ -103,11 +105,13 @@ vec3 paletteRgb(float slot) {
 void sceneInk(vec3 color) {
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
-  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g):vec3(color.rg,blue);
+  bool view=!trafficPass && color.g<0.;
+  vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g)
+    :vec3(color.r,view?-1.-color.g:color.g,blue);
   // An idle look's own lights burn brighter and dimmer with its light signal.
   if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
-  lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
+  lampFlag=view?3.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
@@ -151,6 +155,7 @@ in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
+${roomLightChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
@@ -171,9 +176,12 @@ void main(){
   }
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
-  vec3 shaded=indoorLit>0.5 && sunReceive>0.5 ? inkBase*indoorLight(N) : sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
+  bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
+  vec3 shaded=lampFlag>2.5 ? inkBase*outlookLight() : room ? inkBase*roomLight(lightPoint,N)
+    : indoorLit>0.5 && sunReceive>0.5 ? inkBase*indoorLight(N) : sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
-  vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
+  // A lamp in a lit room glows a little by day too; glazing never does.
+  vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
   if(lampFlag<0.5 && lightOn>0. && indoorLit<0.5) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
@@ -184,7 +192,7 @@ void main(){
   // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
   if(smoothLit>0.5 && lampFlag<0.5){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
-    vec3 ambient=indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
+    vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
   fragColor=vec4(skyTint(c),opacity);
