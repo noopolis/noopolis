@@ -81,6 +81,8 @@
   --glass-line: rgb(255 255 255 / 0.09);
   --glass-line-hover: rgb(255 255 255 / 0.16);
   --glass-shadow: 0 12px 32px rgb(4 6 12 / 0.42), 0 1px 0 rgb(255 255 255 / 0.04) inset;
+  /* Clearer glass for chrome over an already dimmed backdrop (the home scene loop under its scrim), never over the bright world. */
+  --glass-clear: rgb(22 25 33 / 0.3);
   --scrim: rgb(10 11 16 / 0.62);
   --shadow-sm: rgb(0 0 0 / 0.22);
   --shadow-md: rgb(0 0 0 / 0.42);
@@ -190,6 +192,7 @@
   --glass-line: rgb(23 25 32 / 0.12);
   --glass-line-hover: rgb(23 25 32 / 0.22);
   --glass-shadow: 0 10px 26px rgb(20 24 34 / 0.12), 0 1px 0 rgb(255 255 255 / 0.6) inset;
+  --glass-clear: rgb(252 252 250 / 0.62);
   --scrim: rgb(23 25 32 / 0.34);
   --shadow-sm: rgb(20 24 34 / 0.08);
   --shadow-md: rgb(20 24 34 / 0.14);

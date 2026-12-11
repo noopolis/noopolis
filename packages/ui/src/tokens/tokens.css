@@ -58,6 +58,9 @@
   --topbar-height: 52px;
   --rail-width: 52px;
 
+  /* The frosted glass every floating panel blurs its backdrop through (with --glass fills from colors.css). */
+  --glass-blur: blur(16px) saturate(1.15);
+
   /* Elevation layers. */
   --z-base: 1;
   --z-hud: 10;
