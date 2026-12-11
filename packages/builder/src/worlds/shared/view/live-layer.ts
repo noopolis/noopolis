@@ -9,6 +9,7 @@ import { idleSeconds } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
 import { shownLines } from "./city-speech-lines.ts";
+import { namesShown } from "./names-shown.ts";
 import { renderRatio } from "../three/index.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
@@ -244,7 +245,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       });
     }
     drawn.sort((a, b) => a.depth - b.depth);
-    const labelled = drawn.length <= 8;
+    const labelled = drawn.length <= 8 && namesShown();
     for (const sprite of drawn) {
       if (labelled && sprite.size >= 20) sprite.name = names.get(sprite.id);
       paintAvatar(ctx, sprite);

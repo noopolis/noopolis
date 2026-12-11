@@ -7,7 +7,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import { zoomAt as zoomTo, renderRatio } from "../../../shared/three/index.ts";
 import {
-  cityWallContours as contours, floorNavigation as navigation, bindOrbitInput as orbitInput, placeAt, pedestrianFlow, walkingLayerButton, viewLayerButton as layerButton, scenePainter,
+  cityWallContours as contours, floorNavigation as navigation, bindOrbitInput as orbitInput, placeAt, pedestrianFlow, walkingLayerButton, viewLayerButton as layerButton, scenePainter, onNamesChange,
 } from "../../../shared/view/index.ts";
 import { bindBuildingInput } from "./building-input.ts";
 import { describe, roomFinder, showRoom } from "./building-controls.ts";
@@ -65,7 +65,7 @@ export function buildingView(canvas: HTMLCanvasElement, s: Society, u: BuildingU
   const room = (): void => showRoom(crumb, select, s, focus);
   room();
   const abort = new AbortController(), { signal } = abort;
-  onLookChange(() => draw(), signal);
+  onLookChange(() => draw(), signal); onNamesChange(() => draw(), signal);
   let scene: BuildingScene | undefined, position: PlaceLabels | undefined, labelScene: BuildingScene | undefined;
   let labelFocus: BuildingRoom | null | undefined, cam: SceneCamera | undefined, roomCamera: SceneCamera | undefined;
   const floors = floorSections(b), outlines = contours(space), painter = scenePainter(canvas), live = buildingLive(canvas, b, s);
