@@ -11,7 +11,7 @@ import { clipRing, type Point2, type Rect } from "./footprint-geometry.ts";
 // a wall's foot and a piece's contact shadow spread, and the height over which a piece brightens to its full light.
 const CELL = .6, DAYLIGHT = 2.4, WALL_FOOT = .4, CONTACT = .22, FOOT = .8;
 // The lightest and darkest a corner gets.
-const WINDOW_GAIN = .3, BASE = .84, WALL_DARK = .16, CONTACT_DARK = .38, FOOT_DARK = .24;
+const WINDOW_GAIN = .24, BASE = .96, WALL_DARK = .16, CONTACT_DARK = .38, FOOT_DARK = .24;
 // A face is an occluder over the floor once it rises this far above it and covers this much plan area.
 const OCCLUDER_RISE = .25, OCCLUDER_AREA = .03;
 
