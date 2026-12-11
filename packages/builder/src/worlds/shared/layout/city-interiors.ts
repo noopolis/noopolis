@@ -242,7 +242,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
     }
     if (!embedded && col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
     const doorZ = row ? far : near;
-    const passage: LocalPassage = { door: [x, 0, doorZ], bounds: [outerLeft, outerRight, far, near] };
+    const passage: LocalPassage = { door: [x, 0, doorZ], bounds: [outerLeft, outerRight, far, near], ...(room.staffOnly && { staffOnly: true }) };
     passages.push(passage);
     for (const side of [-1, 1]) {
       const middle = x + side * (rw / 4 + 0.29),

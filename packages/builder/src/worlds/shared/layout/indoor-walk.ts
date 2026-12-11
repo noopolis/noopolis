@@ -16,9 +16,11 @@ export type { Pose4 };
 // is the body's foot point on the seat, so the body sits on it.
 export interface GuestPlace { at: Point3; heading: number; seated?: true | undefined }
 // A room's guest places, in the same metres, come first when guests are shown in.
+// `room` is the room's index in its floor's plan: a floor may list its passages in another order (the street door's
+// room last), so a plan room is found by it (`passageOf`), never by its place in the list.
 export interface LocalPassage {
   door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined;
-  guests?: readonly GuestPlace[] | undefined;
+  guests?: readonly GuestPlace[] | undefined; room?: number | undefined; staffOnly?: boolean | undefined;
 }
 export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
 export interface LocalFloor {
@@ -28,7 +30,14 @@ export interface LocalFloor {
   stairs?: LocalStairs | undefined;
   lifts?: WalkLift[] | undefined;
 }
-export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number; guests?: readonly GuestPlace[] }
+export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number; guests?: readonly GuestPlace[]; room?: number; staffOnly?: boolean }
+
+/** The passage of the plan's room `room` on a floor: by the room index it carries, else (a floor in plan order) by
+ * its place in the list. */
+export function passageOf<P extends { room?: number | undefined }>(floor: { passages: readonly P[] }, room: number): P | undefined {
+  return floor.passages.some((passage) => passage.room !== undefined) ? floor.passages.find((passage) => passage.room === room)
+    : floor.passages[room];
+}
 export interface StairAisle { left: number; right: number; z: number }
 export interface WalkFloor {
   index: number;
@@ -105,10 +114,11 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests }): WalkPassage => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests, room, staffOnly }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
       return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }),
-        ...(apron !== undefined && { apron }), ...(guests && { guests: guests.map((guest) => ({ ...guest, at: project(guest.at) })) }) };
+        ...(apron !== undefined && { apron }), ...(guests && { guests: guests.map((guest) => ({ ...guest, at: project(guest.at) })) }),
+        ...(room !== undefined && { room }), ...(staffOnly && { staffOnly }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },

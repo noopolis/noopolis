@@ -54,6 +54,8 @@ export interface PlanRoom {
   people: Person[];
   child?: boolean | undefined;
   sleepers?: Person[] | undefined;
+  // A back room only its staff use (a bakehouse, a stockroom): visitors are shown into the other rooms.
+  staffOnly?: boolean | undefined;
   // Its share of a footprint floor's area: by default one, and a quarter more for each person.
   share?: number | undefined;
   // A small room (a WC, a shower room) carved from the hall-side corner of the next room on its floor, with a door of

@@ -134,7 +134,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       heading: bed.heading + spin })));
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
-    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k,
+    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),
       ...(furnished.guests?.length && { guests: furnished.guests.map((guest) => ({ ...guest, at: inRoom(guest.at),
         heading: guest.heading + spin })) }) });
   }

@@ -1,5 +1,5 @@
 import type { Posture } from "./city-solids.ts";
-import type { WalkFloor } from "./indoor-walk.ts";
+import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
@@ -110,7 +110,7 @@ export function houseRoomSpot(
   const target = findRoom(site, roomType);
   if (!target) return undefined;
   const floor = readFloor(site.building, target.floor);
-  const passage = floor.passages[target.roomIndex];
+  const passage = passageOf(floor, target.roomIndex);
   if (!passage) return undefined;
   const [left, right, back, front] = passage.bounds;
   const width = right - left;

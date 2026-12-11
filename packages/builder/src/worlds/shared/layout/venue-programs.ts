@@ -83,8 +83,8 @@ export function venueRooms(program: Program, members: readonly Person[]): FloorR
   const count = program.count ?? program.rooms.length, kinds = program.rooms.length, rooms: FloorRoom[] = [];
   const another = (): void => {
     for (let i = 0; i < count; i++) {
-      const [type, name] = program.rooms[i % kinds]!;
-      rooms.push({ type, name, people: [] });
+      const [type, name, back] = program.rooms[i % kinds]!;
+      rooms.push({ type, name, people: [], ...(back && { staffOnly: true }) });
     }
   };
   another();

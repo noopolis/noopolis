@@ -2,7 +2,7 @@ import { buildingFloor } from "./building-floor.ts";
 import { floorInPlanInSteps } from "./city-floors.ts";
 import { finishSteps, inOneStep, type Steps, type WorkSteps, liveNoise } from "../../core/index.ts";
 import type { WorldFloor } from "./city-floors.ts";
-import { indoorWalk, projectWalkFloor } from "./indoor-walk.ts";
+import { indoorWalk, passageOf, projectWalkFloor } from "./indoor-walk.ts";
 import type { WalkFloor, WalkPoint } from "./indoor-walk.ts";
 import type { BuildingLayout, BuildingRoom } from "./building-layout.ts";
 import { anchorsOnly } from "./city-solids.ts";
@@ -110,11 +110,12 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     }
     if (checkMember && (room ? room.people.some(p => p.id === id) : site.members.some(p => p.id === id))) return;
     const floor = floorOf(site, room, id, common), plan = planRooms(building, floor);
-    const index = room
-      ? plan.indexOf(room)
-      : plan.findIndex((r) => r.type === "living" || r.type === "council" || r.type === "meeting" || r.type === "lobby");
+    // A visitor goes to the room it came for, unless only staff use it; else the room guests are shown into.
+    const asked = room ? plan.indexOf(room) : -1, open = (r: PlanRoomShape): boolean => !r.staffOnly;
+    const shown = plan.findIndex((r) => open(r) && (r.type === "living" || r.type === "council" || r.type === "meeting" || r.type === "lobby"));
+    const index = asked >= 0 && open(plan[asked]!) ? asked : shown >= 0 ? shown : plan.findIndex(open);
     const inside = interior(building, floor);
-    const passage = inside.passages[Math.max(0, index)];
+    const passage = passageOf(inside, Math.max(0, index));
     if (!passage) return;
     const area = inside.guestArea(passage);
     area.outside ??= () => outdoors(building.entrance);
