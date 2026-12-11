@@ -19,6 +19,8 @@ const actsOnLoad = (id: string): boolean =>
 // The CLI's `pnpm start <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({
   base: "./",
+  // The authored body models (blender/build_bodies.py), each loaded inline in a lazy chunk of its own (body-files-browser.ts).
+  assetsInclude: ["**/*.glb"],
   // The models worker first runs on Install. Late dependency optimization would reload the page mid-download.
   optimizeDeps: { include: ["@huggingface/transformers", "@mlc-ai/web-llm"] },
   resolve: {

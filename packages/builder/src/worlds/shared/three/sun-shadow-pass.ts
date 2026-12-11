@@ -45,7 +45,7 @@ vec3 worldPoint(vec3 p){
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else {
     p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
-    p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
+    p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
   }
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);

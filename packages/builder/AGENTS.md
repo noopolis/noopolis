@@ -134,6 +134,10 @@ what the other folders use; when a new caller needs a file the facade does not l
   router and pedestrian navigation from `layout/` with their real types.
 - Helpers only tests import are named `*-test-support.ts`; the dependency rules treat them as tests.
 - A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
+- Cats, dog breeds and the horse are authored models (`blender/`, its own guide), built headless into
+  `shared/three/bodies/*.glb`. They load lazily through `#body-models` (`body-models.ts`): the far file when the first
+  animal is drawn, an animal's own file when one comes close; until then the look draws its procedural stand-in.
+  A four-legged walk reads the model's leg height from its idle frame, so short legs take short steps.
 
 ## Loading
 

@@ -4,6 +4,7 @@
 // shared models wear every coat its breed comes in. Resting lies down with the paws ahead; asleep, the head drops onto
 // the paws and the tail curls along the side.
 import { ball, limb, paletteOf, pickOf, shell, slot, tinted, type Material, type MeshSink, type Palette, type Section } from "./look-kit.ts";
+import type { Coat } from "./body-glb-pets.ts";
 
 const [mark, second, eyes, collar] = slot as [string, string, string, string];
 const nose = "#1d1a18", pupil = "#121010", whisker = "#e9e5dc";
@@ -20,7 +21,7 @@ export type DogBreed = "retriever" | "shepherd" | "husky" | "poodle" | "dachshun
 export const dogBreeds: readonly DogBreed[] = ["retriever", "shepherd", "husky", "poodle", "dachshund", "corgi", "beagle", "frenchie", "terrier",
   "dalmatian", "spaniel", "retriever", "shepherd"];
 const dogs: Readonly<Record<DogBreed, Pet>> = {
-  retriever: { legH: .3, bodyR: .14, bodyW: .13, headR: .12, snout: .13, ears: "flop", tail: "otter", marking: "none" },
+  retriever: { legH: .35, bodyR: .14, bodyW: .13, headR: .12, snout: .13, ears: "flop", tail: "otter", marking: "none" },
   shepherd: { legH: .32, bodyR: .14, bodyW: .12, headR: .11, snout: .15, ears: "tall", tail: "bushy", marking: "saddle", muzzle: mark },
   husky: { legH: .3, bodyR: .14, bodyW: .13, headR: .115, snout: .12, ears: "up", tail: "curl", marking: "chest", muzzle: mark },
   poodle: { legH: .36, bodyR: .12, bodyW: .1, headR: .1, snout: .12, ears: "flop", tail: "pompon", marking: "none", fluff: "poodle" },
@@ -32,11 +33,19 @@ const dogs: Readonly<Record<DogBreed, Pet>> = {
   dalmatian: { legH: .34, bodyR: .13, bodyW: .11, headR: .105, snout: .13, ears: "flop", tail: "thin", marking: "spots" },
   spaniel: { legH: .26, bodyR: .13, bodyW: .12, headR: .11, snout: .1, ears: "long", tail: "stub", marking: "patches" },
 };
-/** How tall a breed's legs stand in the trot frame, for its idle signals (body-idle-pose.ts). */
-export const dogLegs = (breed: DogBreed): number => dogs[breed].legH;
-export const dogScale: Readonly<Record<DogBreed, number>> = {
-  retriever: .72, shepherd: .78, husky: .72, poodle: .62, dachshund: .55, corgi: .56, beagle: .56, frenchie: .5, terrier: .46, dalmatian: .74, spaniel: .58,
-};
+// Each authored animal's size against the robot and how tall its legs stand in the trot frame, as its model file
+// gives them (blender/quadrupeds.py fits each from real measures; body-models.test.ts holds the two together).
+export const authoredSizes = {
+  cat: [.3845, .207], retriever: [.5959, .3484], shepherd: [.6728, .3394], husky: [.5767, .36], poodle: [.5286, .432], dachshund: [.4421, .133],
+  corgi: [.4806, .1728], beagle: [.4037, .3257], frenchie: [.3172, .3273], terrier: [.3172, .3491], dalmatian: [.5959, .3716], spaniel: [.4037, .3257],
+  horse: [1.5379, .3825],
+} as const satisfies Record<string, readonly [scale: number, legs: number]>;
+
+/** How tall a breed's legs stand in the trot frame, for its walk and idle signals (body-gait.ts, body-idle-pose.ts). */
+export const dogLegs = (breed: DogBreed): number => authoredSizes[breed][1];
+export const dogScale = (breed: DogBreed): number => authoredSizes[breed][0];
+/** How a breed's coat is marked on its authored model (body-glb-pets.ts). */
+export const dogMarking = (breed: DogBreed): Coat => ({ marking: dogs[breed].marking, earIn: "#c98f86" });
 // Coat, markings and second markings each breed comes in.
 const white = "#f1ece2", black = "#232020", tan = "#b5783e";
 const dogCoats: Readonly<Record<DogBreed, readonly (readonly [string, string, string?])[]>> = {
@@ -56,8 +65,11 @@ const collars = ["#c9453f", "#3f6fb0", "#3e8f62", "#e0b13a", "#8a5aa8", "#e07a3e
 
 export type CatCoat = "solid" | "tabby" | "tuxedo" | "siamese" | "calico" | "longhair";
 export const catCoats: readonly CatCoat[] = ["solid", "tabby", "tabby", "tuxedo", "siamese", "calico", "longhair", "solid"];
-export const catLegs = .24;
-const cat: Pet = { legH: catLegs, bodyR: .11, bodyW: .1, headR: .11, snout: .035, ears: "up", tail: "up", marking: "none" };
+export const catLegs = authoredSizes.cat[1];
+// A long coat draws a little fuller.
+export const catScale = (coat: CatCoat): number => authoredSizes.cat[0] * (coat === "longhair" ? 1.06 : 1);
+export const horseScale = authoredSizes.horse[0], horseLegs = authoredSizes.horse[1];
+const cat: Pet = { legH: catLegs, bodyR: .1, bodyW: .09, headR: .11, snout: .035, ears: "up", tail: "up", marking: "none" };
 const catLooks: Readonly<Record<CatCoat, Partial<Pet>>> = {
   solid: {}, tabby: { marking: "stripes" }, tuxedo: { marking: "chest", muzzle: mark }, siamese: { marking: "points", muzzle: mark },
   calico: { marking: "patches" }, longhair: { fluff: "long", tail: "bushy", bodyR: .12, bodyW: .115 },
@@ -71,6 +83,9 @@ const catColors: Readonly<Record<CatCoat, readonly (readonly [string, string, st
   longhair: [["#8e8e8a", "#8e8e8a"], ["#d9893f", "#d9893f"], ["#26231f", "#26231f"], ["#e8dcc6", "#e8dcc6"]],
 };
 const catEyes = ["#8fb14a", "#d9b23a", "#5a9ac8", "#c98a3a"] as const;
+/** How a cat's coat is marked on its authored model: a pink nose and inner ears on pale coats. */
+export const catMarking = (coat: CatCoat): Coat => ({ marking: { ...cat, ...catLooks[coat] }.marking, earIn: "#d9a49c",
+  nose: coat === "siamese" || coat === "tuxedo" || coat === "solid" ? "#3a2c2a" : "#c98078" });
 
 // A pet's palette and coat from its id: the coat as paint, then markings, second markings, eyes and collar.
 function coatOf(coats: readonly (readonly [string, string, string?])[], eyeList: readonly string[], id: string): { coat: string; palette: Palette } {
@@ -195,6 +210,6 @@ function pet(m: MeshSink, p: Pet, pose: PetPose, near: boolean): void {
 }
 
 /** A dog of a breed, walking, lying down or asleep. */
-export const drawDog = (m: MeshSink, breed: DogBreed, pose: PetPose, near: boolean): void => pet(m, dogs[breed], pose, near);
+export const drawDog = (m: MeshSink, breed: DogBreed, pose: PetPose, near: boolean): void => pet(m, { ...dogs[breed], legH: dogLegs(breed) }, pose, near);
 /** A cat with a coat pattern, walking, lying down or asleep. */
 export const drawCat = (m: MeshSink, coat: CatCoat, pose: PetPose, near: boolean): void => pet(m, { ...cat, ...catLooks[coat] }, pose, near);

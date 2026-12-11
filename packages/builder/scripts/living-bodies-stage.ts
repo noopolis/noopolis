@@ -17,8 +17,10 @@ const stage = "/src/worlds/shared/three/body-stage-test-support.ts";
 type Posture = "standing" | "seated" | "sleeping";
 type Plan = { span: readonly [number, number, number] } | { walk: number }
   | { peak: { channel: string; above: number; count: number; every: number; before: number } } | { blink: { count: number; every: number; before: number } };
-interface Shot { look: string; id: string; posture: Posture; level: "mid" | "near" | "close"; plan: Plan; size: number; yaw?: number; distance?: number; aim?: number }
-interface Strip { name: string; look: string; id: string; posture?: Posture; level?: Shot["level"]; plan: Plan; yaw?: number }
+interface Shot { look: string; id: string; posture: Posture; level: "mid" | "near" | "close"; plan: Plan; size: number; yaw?: number; distance?: number;
+  aim?: number; child?: boolean }
+// `variant` picks the id by breed, coat or age (stageId) in place of `id`.
+interface Strip { name: string; look: string; id: string; variant?: string; posture?: Posture; level?: Shot["level"]; plan: Plan; yaw?: number }
 
 const peak = (channel: string, above: number, count: number, every: number, before: number): Plan => ({ peak: { channel, above, count, every, before } });
 const strips: readonly Strip[] = [
@@ -38,6 +40,12 @@ const strips: readonly Strip[] = [
   { name: "cat-curl", look: "cat", id: "stage-mia", plan: peak("lie", .5, 8, .4, 1.2), yaw: 1.5 },
   { name: "cat-tail", look: "cat", id: "stage-mia", plan: { span: [2, 8, .5] }, yaw: 2.2 },
   { name: "android-servo", look: "android", id: "stage-unit", plan: { span: [0, 8, 1.2] } },
+  { name: "child-walk", look: "person", id: "", variant: "child", plan: { walk: 8 }, yaw: 1.2 },
+  { name: "dachshund-trot", look: "dog", id: "", variant: "dachshund", plan: { walk: 8 }, yaw: 1.4 },
+  { name: "cat-walk", look: "cat", id: "stage-mia", plan: { walk: 8 }, yaw: 1.4 },
+  { name: "horse-walk", look: "horse", id: "stage-unit", plan: { walk: 8 }, yaw: 1.4 },
+  { name: "horse-idle", look: "horse", id: "stage-unit", plan: { span: [0, 8, 1.2] } },
+  { name: "android-walk", look: "android", id: "stage-unit", plan: { walk: 8 }, yaw: 1.2 },
 ];
 
 async function render(page: Page, shot: Shot): Promise<string[]> {
@@ -62,14 +70,23 @@ async function main(): Promise<void> {
   try {
     const page = await browser.newPage();
     await page.goto(origin + "about/");
-    for (const [look, id] of [["person", "stage-ana"], ["dog", "stage-rex"], ["cat", "stage-mia"], ["android", "stage-unit"]] as const)
+    // A close and a far portrait of each kind: people (adult, elder, child), every dog breed, cat coats, the horse, robots.
+    const kinds: readonly (readonly [string, string])[] = [["person", "adult"], ["person", "elder"], ["person", "child"], ...["retriever", "shepherd",
+      "husky", "poodle", "dachshund", "corgi", "beagle", "frenchie", "terrier", "dalmatian", "spaniel"].map((b) => ["dog", b] as const),
+      ...["tabby", "solid", "tuxedo", "siamese", "calico", "longhair"].map((c) => ["cat", c] as const), ["horse", ""], ["android", ""], ["tin-bot", ""]];
+    const idOf = async (look: string, variant: string): Promise<string> =>
+      String(await page.evaluate(`import("${stage}").then((m) => m.stageId(${JSON.stringify(look)}, ${JSON.stringify(variant)}))`));
+    for (const [look, variant] of kinds.filter(([look, variant]) => !only || (look + "-" + variant).startsWith(only))) {
+      const id = variant ? await idOf(look, variant) : "stage-unit", name = variant ? `${look}-${variant}` : look, child = variant === "child";
       for (const level of ["close", "mid"] as const) {
-        const [picture = ""] = await render(page, { look, id, posture: "standing", level, plan: { span: [0, 1, 0] }, size: level === "close" ? 640 : 160 });
-        await save(out, `${look}-${level}`, [picture]);
+        const [picture = ""] = await render(page, { look, id, posture: "standing", level, plan: { span: [0, 1, 0] }, size: level === "close" ? 640 : 160, child });
+        await save(out, `${name}-${level}`, [picture]);
       }
+    }
     for (const strip of strips.filter((s) => !only || s.name.startsWith(only))) {
-      const files = await save(frames, strip.name, await render(page, { look: strip.look, id: strip.id, posture: strip.posture ?? "standing",
-        level: strip.level ?? "near", plan: strip.plan, size: 320, ...(strip.yaw !== undefined && { yaw: strip.yaw }),
+      const id = strip.variant ? await idOf(strip.look, strip.variant) : strip.id;
+      const files = await save(frames, strip.name, await render(page, { look: strip.look, id, posture: strip.posture ?? "standing",
+        level: strip.level ?? "near", plan: strip.plan, size: 320, child: strip.variant === "child", ...(strip.yaw !== undefined && { yaw: strip.yaw }),
         ...(strip.level === "close" && { distance: .55, aim: .9 }) }));
       const file = path.join(out, `${strip.name}-strip.png`);
       await run("ffmpeg", ["-y", "-loglevel", "error", "-i", path.join(frames, `${strip.name}-%02d.png`), "-vf", `tile=${files.length}x1`, file]);
