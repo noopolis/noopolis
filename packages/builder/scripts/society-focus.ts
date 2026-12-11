@@ -41,6 +41,10 @@ export function placeScene(place: WorldPlace | undefined, at: { outside?: boolea
   ].filter(Boolean).join(" ");
 }
 
+/** The named things talk in a place can turn to: what its things make or hand out (a café's menu), each once. */
+export const placeSubjects = (place: WorldPlace | undefined): string[] =>
+  [...new Set((place?.setup.things ?? []).flatMap((thing) => thing.actions.map((action) => action.gives?.label ?? "")).filter(Boolean))];
+
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 /** What happened at a place after minute `since` that talk there would pick up: drinks and dishes made, ready, served or

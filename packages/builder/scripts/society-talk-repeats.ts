@@ -82,3 +82,21 @@ export function talkedAbout(lines: readonly PlaceLine[], names: readonly string[
   for (const line of lines) for (const word of topicsOf(line.text)) if (!skip.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
   return [...counts].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1]).slice(0, most).map(([word]) => word);
 }
+
+/** Lines back a named subject may come up in at most once before it is spent, while nothing new happens to it. */
+export const SPENT = 6;
+const keysOf = (subject: string): string[] =>
+  [...new Set(subject.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => /\p{N}/u.test(word) || (word.length >= 3 && !COMMON.has(word))))];
+
+/** Whether `line` brings up `subject`: a word of it with a number in it ("v7"), or half its words and at least two of them. */
+export function mentions(line: string, subject: string): boolean {
+  const keys = keysOf(subject), words = new Set(line.toLowerCase().split(/[^\p{L}\p{N}]+/u));
+  const shared = keys.filter((key) => words.has(key));
+  return shared.some((key) => /\p{N}/u.test(key)) || (shared.length > 0 && shared.length >= Math.min(keys.length, Math.max(2, Math.ceil(keys.length / 2))));
+}
+
+/** The subjects the last SPENT lines in a place came back to twice or more, unless what just happened there (`fresh`)
+ * names them again: a named drink the staff keep praising is spent, a drink just ordered is not. */
+export const spentSubjects = (lines: readonly PlaceLine[], subjects: readonly string[], fresh: readonly string[] = []): string[] =>
+  subjects.filter((subject) => !fresh.some((news) => mentions(news, subject))
+    && lines.slice(-SPENT).filter((line) => mentions(line.text, subject)).length >= 2);
