@@ -10,6 +10,7 @@ import {
 } from "three";
 import { poseFloats } from "../layout/index.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
+import { indexBody } from "./body-indices.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
 interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean }
@@ -87,8 +88,10 @@ export class BodyDraws {
     let entry = list[slot];
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
-      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones, items[0]?.surface);
-      const indices = items[0]?.triangleIndices;
+      const { normals, surface, triangleIndices } = items[0]!, bones = items.find(item => item.bones)?.bones;
+      const shared = items.length >= 6 && !triangleIndices && !normals && !bones && !surface ? indexBody(shape) : null;
+      entry = create(shared?.vertices ?? shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), normals, bones, surface);
+      const indices = triangleIndices ?? shared?.indices;
       if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
       list[slot] = entry;
     }
