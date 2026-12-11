@@ -59,8 +59,13 @@ describe("paged backdrop", () => {
     const log: string[] = [], asked: string[] = [];
     const backdrop = pagedBackdrop(inner(log), map, { city: "buenos-aires", overview, working: ["0-0"], loadPage: (key) => { asked.push(key); return Promise.resolve(undefined); } });
     const { levels } = backdrop.tiles;
-    expect(levels.length).toBe(5);
+    // Four page levels, the overview, then the working map's own ground and blocks from afar.
+    expect(levels.length).toBe(7);
     expect(backdrop.extent).toEqual([0, 768, 0, 384]);
+    expect(levels[4]!.box(0, 0)).toBeNull();
+    expect(levels[4]!.box(1, 0)).not.toBeNull();
+    expect(levels[5]!.box(1, 0)).toEqual([192, 384, 0, 192]);
+    expect(levels[5]!.box(2, 0)).toBeNull();
     expect(levels[0]!.pending!(1, 0)).toBe(false);
     levels[0]!.build(1, 1);
     expect(log).toEqual(["192:1,1"]);

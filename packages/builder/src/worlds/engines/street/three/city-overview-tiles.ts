@@ -57,8 +57,8 @@ export function cutLine(points: readonly Point2[], left: number, near: number, s
   return pieces;
 }
 
-/** The overview's far level: one tile a page, from zoom 0 until `until`. */
-export function overviewLevel(overview: CityOverview, city: string, until: number): TileLevel {
+/** The overview's far level: one tile a page, from zoom 0 until `until`, leaving out the pages in `skip`. */
+export function overviewLevel(overview: CityOverview, city: string, until: number, skip: ReadonlySet<string> = new Set()): TileLevel {
   const { grid } = overview, size = grid.size, items = new Map<number, OverviewItems>(), boxes = new Map<number, Box>();
   const keyOf = (box: Box): number => {
     const column = Math.min(grid.columns - 1, Math.max(0, Math.floor(((box[0] + box[1]) / 2 - grid.left) / size)));
@@ -91,9 +91,12 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
   for (const rail of overview.rails)
     for (const points of cutLine(rail.points, grid.left, grid.near, size)) place(boxOf(points, 3)).rails.push({ kind: rail.kind, points });
   const palette = groundPalette(city);
+  // From afar the ground between the blocks is the streets: half carriageway, half sidewalk.
+  const [a0, a1, a2] = palette.asphalt.color, [s0, s1, s2] = palette.sidewalk.color;
+  const streets: Look = { color: [(a0 + s0) / 2, (a1 + s1) / 2, (a2 + s2) / 2], surface: palette.land.surface };
   return {
     size, from: 0, until, floor: GROUND_Y, ceiling: GROUND_Y + top,
-    box: (column, row): TileBox | null => boxes.get(row * grid.columns + column) ?? null,
+    box: (column, row): TileBox | null => skip.has(column + "-" + row) ? null : boxes.get(row * grid.columns + column) ?? null,
     build(column, row): TileData {
       const held = items.get(row * grid.columns + column), sink = new BackdropSink(1 << 14), facades = new FacadeSink(1 << 14);
       const ground = new GroundSink(LAYERS, 1 << 12), spans = new Map<number, TileSpan>();
@@ -102,7 +105,7 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
       const flat = (layer: number, rings: readonly Point2[][], look: Look): void => {
         for (const ring of rings) ground.polygon(layer, [ring], GROUND_Y, look.color, look.surface);
       };
-      flat(Layer.land, clipPolygonPieces(overview.outline, square, true), palette.land);
+      flat(Layer.land, clipPolygonPieces(overview.outline, square, true), streets);
       if (held) {
         flat(Layer.water, held.water, palette.water);
         flat(Layer.cover, held.green, palette.cover.grass);
