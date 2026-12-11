@@ -4,6 +4,7 @@ import { beforeAll, test } from "vitest";
 import { act, bone, markedSlot, robotSeatHeight, skinMatrices, skinPoint, trafficPoint, type MeshSkin, type Point } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { BodyDraws } from "./body-draws.ts";
+import { restingPose } from "./body-rest-acting.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
@@ -145,6 +146,17 @@ test("the tray stays level on the right palm, including during idle gestures", (
     assert.ok(Math.abs(Math.max(...hand.map((point) => point[1]!)) - level) < .004);
     assert.ok(hand.every((point) => Math.hypot(point[0]! - .23, point[2]! - body!.skin!.measures.armZ + .05) < .14));
   }
+});
+
+test("the supporting shin clears the cushion when the other foot tucks under a thigh", () => {
+  const model = lookModel("person", "mara", "seated")!, skin = model.close[0]!.skin!;
+  const place = { kind: "sofa", back: .24, front: .23, armrest: -1 } as const;
+  const mate = { id: "julian", side: 1, gap: .98 } as const;
+  const { pose } = restingPose(skin, "mara", place, 6, mate, () => false, false)!;
+  const down = [0, 1].filter((side) => joint(skin, pose, bone.foot[side]!)[1]! < skin.rest.seat - .15);
+  assert.equal(down.length, 1);
+  const knee = joint(skin, pose, bone.shin[down[0]!]!);
+  assert.ok(knee[0]! > place.front + .035, "supporting knee at " + knee[0]);
 });
 
 test("the seated hips land on the seat, a sleeper on the pillow and the cook reaches the counter", () => {
