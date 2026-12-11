@@ -10,7 +10,6 @@ import { promisify } from "node:util";
 import type { Browser, Page } from "playwright-core";
 import type { BodyLookId, Society } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
-import { bodyIdle, idleChannels as c } from "../src/worlds/shared/layout/index.ts";
 import { openWorldForCapture } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import { painted } from "./time-driver.ts";
@@ -21,21 +20,20 @@ const arg = (name: string, fallback: string): string =>
 const who = "max-blackwood";
 
 // The habit each look's strip shows: the channel that peaks in it and how high.
-const habits: Readonly<Record<string, readonly (readonly [string, number, number])[]>> = {
-  person: [["sip", c.sip, .8], ["stretch", c.stretch, .8]],
-  dog: [["scratch", c.scratch, .8], ["lie", c.lie, .95], ["sniff", c.pitch, .85]],
-  cat: [["groom", c.paw, .9], ["curl", c.lie, .95], ["lick", c.pitch, .8]],
-  android: [["light", c.light, .5]],
+const habits: Readonly<Record<string, readonly (readonly [string, string, number])[]>> = {
+  person: [["sip", "sip", .8], ["stretch", "stretch", .8]],
+  dog: [["scratch", "scratch", .8], ["lie", "lie", .95], ["sniff", "pitch", .85]],
+  cat: [["groom", "paw", .9], ["curl", "lie", .95], ["lick", "pitch", .8]],
+  android: [["light", "light", .5]],
 };
 
-// The first idle second ahead when the look's habit peaks, searched a tenth of a second at a time.
-function nextHabit(look: string, from: number, within: number): { name: string; at: number } | null {
-  for (let at = from; at < from + within; at += .1)
-    for (const [name, channel, peak] of habits[look] ?? []) {
-      const value = Math.abs(bodyIdle(look as BodyLookId, who, "standing", at)[channel] ?? 0);
-      if (value >= peak) return { name, at };
-    }
-  return null;
+// The first idle second ahead when the look's habit peaks, worked out in the page from the look's signals (the stage
+// helper, loaded by URL, so this driver reaches no world code itself).
+async function nextHabit(page: Page, look: string, from: number, within: number): Promise<{ name: string; at: number } | null> {
+  const found: unknown = await page.evaluate(`import("/src/worlds/shared/three/body-stage-test-support.ts").then((m) =>
+    m.nextPeak(${JSON.stringify(look)}, ${JSON.stringify(who)}, "standing", ${from}, ${within}, ${JSON.stringify(habits[look] ?? [])}))`);
+  if (!found || typeof found !== "object" || !("name" in found) || !("at" in found)) return null;
+  return { name: String(found.name), at: Number(found.at) };
 }
 
 // The idle bodies' clock, in whole seconds, as the street view shows it.
@@ -73,7 +71,7 @@ async function shoot(browser: Browser, origin: string, look: string, out: string
     // The session plays in real time: find how fast the idle clock runs, the next habit within reach, and wait for it.
     const s0 = await secondOf(page), ms0 = Date.now();
     await reach(page, s0 + 2, 60_000);
-    const now = await secondOf(page), rate = (now - s0) / ((Date.now() - ms0) / 1000), next = nextHabit(look, now + 1, rate * 150);
+    const now = await secondOf(page), rate = (now - s0) / ((Date.now() - ms0) / 1000), next = await nextHabit(page, look, now + 1, rate * 150);
     if (!next) { console.log(JSON.stringify({ look, now, rate, habit: null })); return; }
     await reach(page, Math.floor(next.at - frames / 2 * every / 1000 * rate), 200_000);
     for (let i = 0; i < frames; i++) {
