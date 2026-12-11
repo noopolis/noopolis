@@ -9,15 +9,15 @@
 .city-story-title { font: var(--weight-strong) var(--text-lg) / 1.2 var(--sans, sans-serif); }
 .city-story-text { margin: 0 0 var(--space-1); color: var(--ink-dim); }
 .city-story-choices { display: flex; gap: var(--space-2); }
-.city-story-choices button, .city-story-resume {
+.city-story-choices button, .city-story-resume, .city-story-stop {
   flex: 1 1 0; height: 32px; padding: 0 12px; border-radius: var(--radius-md); cursor: pointer;
   font: var(--weight-strong) var(--text-sm) / 1 var(--sans, sans-serif); white-space: nowrap;
 }
 .city-story-play { border: 0; background: var(--accent); color: var(--text-on-accent); }
 .city-story-play:hover { background: var(--accent-hover); }
-.city-story-explore, .city-story-resume { border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }
+.city-story-explore, .city-story-resume, .city-story-stop { border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }
 .city-story-explore:hover, .city-story-resume:hover { background: var(--soft-hover); }
-.city-story-card button:focus-visible, .city-story-resume:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.city-story-card button:focus-visible, .city-story-resume:focus-visible, .city-story-stop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 /* At the top: the bottom of the world holds the playback dock and the map controls. */
 .orbit-pane .city-story {
   position: absolute; z-index: 8; left: 50%; top: var(--space-4); transform: translateX(-50%);
@@ -28,9 +28,14 @@
   background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); color: var(--ink-strong);
   font: var(--weight-medium) var(--text-md) / 1.35 var(--sans, sans-serif); text-align: center; text-wrap: balance;
 }
-.city-story-resume { pointer-events: auto; flex: none; background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); }
+.city-story-resume, .city-story-stop { pointer-events: auto; flex: none; background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); }
+.city-story { gap: var(--space-2); }
 .city-story[hidden], .city-story-card[hidden], .city-story > [hidden] { display: none !important; }
 
 /* While the tour plays, the camera is not the viewer's: the gesture hint and the rules notice step aside. They keep
    their boxes, so nothing moves when the tour stops. */
 body:has(.orbit-pane[data-tour="playing"]) :is(.gesture-hint, .live-model-notice) { visibility: hidden; }
+
+/* The shot is the city's: the world card and the inspector, which stand over the world, step aside while the tour
+   plays (the sky's clouds leave it too, street-live.ts), and come back as they were when it stops. */
+body:has(.orbit-pane[data-tour="playing"]) :is(.orbit-pane > .world-hud, .inspector) { visibility: hidden; }

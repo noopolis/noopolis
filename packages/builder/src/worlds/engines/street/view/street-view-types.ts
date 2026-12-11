@@ -68,4 +68,5 @@ export interface ActorPose {
 }
 
 // What the finder and the follow button need of a place: an agent or a vehicle by id and type.
-export interface FollowEntry { id: string; name: string; type: string; vehicleId?: string | undefined }
+/** A body to follow; `span` widens the follow's shot by that factor (the city tour pulls back to show the crowd). */
+export interface FollowEntry { id: string; name: string; type: string; vehicleId?: string | undefined; span?: number | undefined }

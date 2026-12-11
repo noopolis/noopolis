@@ -187,7 +187,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     syncHint();
     if (!framed) {
       framed = true;
-      start({ at: pose.at ?? anchor, anchor: [...anchor], span: 5.6 * scale });
+      start({ at: pose.at ?? anchor, anchor: [...anchor], span: 5.6 * scale * (followed.span ?? 1) });
     }
     return changed;
   }
