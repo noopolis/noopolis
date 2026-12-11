@@ -88,6 +88,8 @@ export class BodyDraws {
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
       entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones, items[0]?.surface);
+      const indices = items[0]?.triangleIndices;
+      if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
       list[slot] = entry;
     }
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;

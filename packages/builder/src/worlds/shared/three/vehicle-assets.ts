@@ -67,6 +67,7 @@ const inks: Record<string, Vec3> = {
 class Shell {
   readonly mesh = cityMesh();
   private readonly uv: number[] = [];
+  private readonly triangles: number[] = [];
   private reach = 0;
 
   append(model: GlbMesh, unit: number, glass: boolean, tail: boolean, offset: Vec3 = [0,0,0], turn = 1): void {
@@ -77,9 +78,20 @@ class Shell {
       const tint = tail && paint === "head" ? [1,.13,-3.04] : inks[paint] ?? materialRgb(paint);
       return { glass: paint === "glass", tint, column: Number(tile) % 4, row: Math.floor(Number(tile) / 4) };
     });
+    // Keep the GLB's vertex sharing, including the splits at paint and UV seams.
+    // Each mounted part has its own offset and therefore its own remap.
+    const remap = new Uint32Array(partOf.length);
     for (const index of indices) {
       const part = parts[partOf[index]!]!;
       if (part.glass !== glass) continue;
+      const mapped = remap[index]!;
+      if (mapped) {
+        this.triangles.push(mapped-1);
+        continue;
+      }
+      const vertex = vertices.length / 6;
+      this.triangles.push(vertex);
+      remap[index] = vertex+1;
       const along = (positions[index*3]! * turn + offset[0]) * unit;
       const up = (positions[index*3+1]! + offset[1]) * unit;
       const across = (positions[index*3+2]! * turn + offset[2]) * unit;
@@ -92,6 +104,8 @@ class Shell {
 
   finish(near: boolean): CityMesh {
     this.mesh.radius = Math.sqrt(this.reach) + .01;
+    this.mesh.triangleIndices = this.mesh.vertices.length / 6 < 65535
+      ? Uint16Array.from(this.triangles) : Uint32Array.from(this.triangles);
     if (near) this.mesh.surfaceData = Float32Array.from(this.uv);
     return this.mesh;
   }

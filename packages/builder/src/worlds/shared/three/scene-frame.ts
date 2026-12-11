@@ -33,6 +33,7 @@ export interface BodyInstance {
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
   normals?: Float32Array | undefined;
   surface?: Float32Array;
+  triangleIndices?: Uint16Array | Uint32Array;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;

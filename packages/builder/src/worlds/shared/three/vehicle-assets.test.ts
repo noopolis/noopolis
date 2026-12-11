@@ -47,6 +47,12 @@ it("exports matched close and distant variants with seats inside the body", asyn
     const close = vehicleAsset(part,true)!, far = vehicleAsset(part,false)!;
     expect(close.body.vertices.length,name).toBeGreaterThan(far.body.vertices.length);
     expect(close.body.surfaceData?.length,name).toBe(close.body.vertices.length / 6 * 4);
+    for (const mesh of [close.body,far.body,close.glass]) if (mesh) {
+      const indices = mesh.triangleIndices!;
+      expect(indices.length%3,name).toBe(0);
+      expect(indices.length,name).toBeGreaterThan(mesh.vertices.length/6);
+      expect(indices.reduce((a,b) => Math.max(a,b),0),name).toBe(mesh.vertices.length/6-1);
+    }
     expect(far.body.surfaceData).toBeUndefined();
     const bounds = [0,1,2].map(axis => {
       const values = close.body.vertices.filter((_,index) => index % 6 === axis);
@@ -88,10 +94,12 @@ it("instances the same textured car with different lamps and rolls its four whee
   expect(rollingParts(first!,80)).toHaveLength(5);
   const shape = Float32Array.from(first!.mesh.vertices);
   const draws = new BodyDraws();
-  const batches = draws.draw([first!,second!].map(item => ({ shape, surface: item.mesh.surfaceData!, at: [0,0,0],
+  const batches = draws.draw([first!,second!].map(item => ({ shape, surface: item.mesh.surfaceData!, triangleIndices: item.mesh.triangleIndices!, at: [0,0,0],
     scale: MODEL_PER_METRE, turn: [1,0], step: 0, ink: [1,1,1], deformation: null })));
   expect(batches).toHaveLength(1);
   expect(batches[0]!.instanceCount).toBe(2);
+  expect(batches[0]!.getIndex()!.array).toBe(first!.mesh.triangleIndices);
+  expect(batches[0]!.getIndex()!.count).toBeGreaterThan(3*shape.length/6);
   expect(batches[0]!.getAttribute("surface").count).toBe(shape.length/6);
   draws.dispose();
 });
