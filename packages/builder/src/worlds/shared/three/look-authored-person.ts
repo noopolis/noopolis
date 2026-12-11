@@ -25,6 +25,7 @@ function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: numb
   if (pose !== "standing") return { rest, measures };
   const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]]): Triple => [ahead, height, across * width]);
   joints.unshift([0, 0, 0]);
+  joints.push([0, .875, 0]);
   return { rest: { ...rest, joints }, measures };
 }
 
@@ -79,7 +80,7 @@ export interface AuthoredPerson {
   carry: Carry;
   skin: MeshSkin;
   headMap(point: Point): Triple;
-  portrait(expression: FaceExpression, shut: boolean): (sink: MeshSink) => void;
+  portrait(expression: FaceExpression, shut: boolean, jaw?: WeakMap<Point, number>): (sink: MeshSink) => void;
 }
 
 export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, scale: number, close: boolean,
@@ -98,8 +99,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
     ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
-  const portrait = (expression: FaceExpression, shut: boolean) => (sink: MeshSink) =>
-    drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point) => headMap(skull(person, point)));
+  const portrait = (expression: FaceExpression, shut: boolean, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
+    drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point, weight) => {
+      const fitted = headMap(skull(person, point));
+      if (weight) jaw?.set(fitted, weight);
+      return fitted;
+    });
   const part = (name: string, variant = "", onHead = false): CityMesh => weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
     + name + variant, base, (sink, weights) => {
     const source = file.meshes.get(name);
@@ -119,7 +124,10 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const primary = seated(value, first, base), other = seated(value, second, base);
         value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
       }
-      weights.set(value, [first, second + blend]);
+      if (close && name === "head" && !lying && raw[1] < .874) {
+        const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
+        weights.set(value, [bone.head, bone.jaw + weight]);
+      } else weights.set(value, [first, second + blend]);
       return value;
     });
     for (let index = 0; index < indices.length; index += 3) {

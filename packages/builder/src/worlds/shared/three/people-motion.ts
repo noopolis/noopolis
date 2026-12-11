@@ -10,7 +10,7 @@ export interface Carry {
 }
 
 export function peopleMotion(skin: MeshSkin, step: number, passing: number, signals: IdleSignals, carry: Carry,
-  talking = false, time = 0): Float32Array {
+  talking = false, time = 0, emphasis?: number): Float32Array {
   const { rest, measures } = skin, pose = restPose(rest);
   const [breath = 0, yaw = 0, pitch = 0, shift = 0, sip = 0, stretch = 0] = signals;
   const sway = .021 * shift - .016 * passing, bob = step * step;
@@ -31,7 +31,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
     };
     const held = index ? carry.tray || carry.cane || carry.umbrella : carry.left;
     const drink = !held && Math.sign(sip) === side ? Math.abs(sip) : 0;
-    const reach = held ? 0 : stretch, gesture = !held && talking && index ? .5 + .5 * Math.sin(time * 4) : 0;
+    const reach = held ? 0 : stretch, gesture = !held && talking && index ? emphasis ?? .5 + .5 * Math.sin(time * 4) : 0;
     const swing = held ? -.076 * stride : -.125 * stride + .024 * rate;
     const across = measures.armZ * side;
     const wrist: Triple = [.024 + swing + .094 * drink + .036 * reach + .127 * gesture,

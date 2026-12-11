@@ -38,17 +38,20 @@ const dark = "#382524", sclera = "#f3e7d8";
 const arch = (u: number): number => Math.max(0, 1 - u * u);
 
 export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expression: FaceExpression, shut: boolean,
-  fit: (point: Triple) => Triple): void {
+  fit: (point: Triple, jaw: number) => Triple): void {
   const rows = profile(source), smiling = expression === "smiling", worried = expression === "worried";
   const woman = person.presents === "woman" && person.age !== "child", talking = expression === "talking";
-  const patch = (z: number, w: number, paint: string, light: number, band: Band, depth: number, bulge = 0, steps = 14): void => {
+  const patch = (z: number, w: number, paint: string, light: number, band: Band, depth: number, bulge = 0, steps = 14,
+    move: "fixed" | "lip" | "inside" | "teeth" = "fixed"): void => {
     const n = bulge ? 4 : 1;
     let last: Triple[] = [];
     for (let i = 0; i <= steps; i++) {
       const t = 2 * i / steps - 1, [lo, hi, lift] = band(t), lateral = z + t * w;
       const column = Array.from({ length: n + 1 }, (_, j): Triple => {
         const y = lo + (hi - lo) * j / n;
-        return fit([sample(rows, y, lateral) + depth + lift + bulge * arch(t) * Math.sin(Math.PI * j / n), y, lateral]);
+        const weight = move === "lip" ? 1 : move === "inside" ? 1 - j / n : move === "teeth" ? .26 * (1 - j / n) : 0;
+        return fit([sample(rows, y, lateral) + depth + lift + bulge * arch(t) * Math.sin(Math.PI * j / n), y, lateral],
+          weight * arch(t) ** .68);
       });
       if (i) for (let j = 0; j < n; j++) {
         const a = last[j]!, b = column[j]!, c = column[j + 1]!, d = last[j + 1]!;
@@ -101,11 +104,11 @@ export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expre
   const width = (person.mouth === "small" ? .016 : person.mouth === "grin" ? .022 : .0195) * (smiling ? 1.14 : 1);
   const height = person.mouth === "full" ? .0055 : .004;
   const line = (t: number): number => .869 + (smiling ? .0055 : worried ? -.002 : .0013) * t * t;
-  const opening = (t: number): number => arch(t) * (talking ? .0055 : smiling ? .0018 : .0006);
+  const opening = (t: number): number => arch(t) * (smiling ? .0018 : .0006);
   const lips = woman ? "#a35e59" : skin;
   patch(0, width, lips, woman ? 1 : .79, (t) => [line(t), line(t) + height * arch(t) * (.78 + .3 * Math.sin(4 * t) ** 2), 0], .0009, .0024);
-  patch(0, width, lips, woman ? 1.12 : .91, (t) => [line(t) - opening(t) - height * arch(t), line(t) - opening(t), 0], .0009, .0028);
-  patch(0, width, "#612e2d", 1, (t) => [line(t) - opening(t), line(t) + .00045 * arch(t), 0], .0022);
-  if (talking || smiling) patch(0, width * .8, sclera, .88, (t) =>
-    [line(t * .8) - .0015 * arch(t), line(t * .8), 0], .0025);
+  patch(0, width, lips, woman ? 1.12 : .91, (t) => [line(t) - opening(t) - height * arch(t), line(t) - opening(t), 0], .0016, .0028, 18, "lip");
+  patch(0, width, "#482121", 1, (t) => [line(t) - opening(t), line(t) + .00045 * arch(t), 0], .0022, 0, 18, "inside");
+  if (talking || smiling) patch(0, width * .74, sclera, .8, (t) =>
+    [line(t * .74) - (talking ? .0001 : .0015) * arch(t), line(t * .74), 0], .0025, 0, 16, talking ? "teeth" : "fixed");
 }

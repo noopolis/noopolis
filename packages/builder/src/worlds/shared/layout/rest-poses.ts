@@ -33,7 +33,7 @@ export interface HeldPose extends Omit<BodyPose, "hands"> { hands: [HandGoal, Ha
 /** Something a hand holds while the pose lasts. */
 export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot";
 
-export type SofaKey = "settled" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
+export type SofaKey = "settled" | "listen" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
 export type PairKey = "lean" | "hold" | "feet" | "lap";
 export type ChairKey = "settled" | "cross" | "elbows" | "back";
 
@@ -82,6 +82,12 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
   };
   switch (key) {
     case "settled": settle(.2, 0); feet(.03, .03); p.hands = [{ thigh: 0, u: .42 + .12 * k }, { thigh: 1, u: .58 - .15 * k }]; break;
+    case "listen":
+      settle(.2, .02); feet(.012, .012);
+      p.chest = [-.02, 0, arm * .1];
+      p.head = [-.05, 0, arm * .15];
+      p.hands = [{ thigh: 0, u: .63, across: .026 }, { thigh: 1, u: .58, across: -.025 }];
+      break;
     case "back":
       settle(.32, .02); feet(.07, .06);
       p.hands = [{ thigh: 0, u: .45 }, { thigh: 1, u: .45 }];
@@ -168,7 +174,7 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
     case "phone": {
       // Head down over a phone held in both hands in the lap.
       settle(.24, .02); feet(.08, .05);
-      p.head = [-.55, 0, 0];
+      p.head = [-.4, 0, 0];
       // The phone in the right hand, the left steadying it, both low over the lap.
       p.hands = [{ on: "chest", offset: [.2, -.05, -.025], pole: [-.4, -1, -.6], turn: [.2, 0, .3] }, { on: "chest", offset: [.2, -.04, .045], pole: [-.4, -1, .6], turn: [.2, 0, -.3] }];
       p.props = ["phone"];

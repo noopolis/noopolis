@@ -3,7 +3,7 @@ import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
 import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
-import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
+import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
 import type { Point, SceneCamera } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
@@ -155,14 +155,21 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
     const live = idleAt !== undefined && Number.isFinite(idleAt);
-    const shown = face && look.face(face, live && blinking(id, idleAt)), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
+    const speech = acting.speech?.get(id);
+    const shown = face && look.face(speech ? "talking" : face, live && blinking(id, idleAt));
+    const meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
-    const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face);
+    const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
     const signals = live && !resting ? bodyIdle(look.look, id, look.pose, idleAt, !idle) : undefined;
     const skin = meshes[0]?.skin;
     const pose = resting?.pose ?? (skin?.weights && skin.rest.kind === "standing" && look.carry
-      ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], look.carry, live && acting.talking(id), idleAt) : undefined);
+      ? peopleMotion(skin, step, body.passing ?? 0, signals ?? [], look.carry, live && acting.talking(id), idleAt, speech?.gesture) : undefined);
+    if (pose && speech && face && skin?.weights) {
+      const jaw = bone.jaw * 12;
+      for (let row = jaw; row < jaw + 12; row += 4)
+        pose[row + 3] = pose[row + 3]! - speech.jaw * (.0013 * pose[row]! + .0065 * pose[row + 1]!);
+    }
     const deformation = signals && !pose ? packIdle(signals) : undefined;
     const things = resting?.props.flatMap((prop) => look.prop(prop) ?? []) ?? [];
     return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
@@ -237,7 +244,9 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   const close = closest(candidates), face = faceOf(motion);
-  const acting: FrameActing = { talking: (id) => face?.(id) === "talking",
+  const speech: FrameActing["speech"] = motion && typeof motion === "object" && "speech" in motion && motion.speech instanceof Map
+    ? motion.speech : undefined;
+  const acting: FrameActing = { speech, talking: (id) => speech ? speech.has(id) : face?.(id) === "talking",
     mates: matesOf(candidates.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;

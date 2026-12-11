@@ -223,15 +223,17 @@ test("the tray stays level on the right palm, including during idle gestures", (
   }
 });
 
-test("the supporting shin clears the cushion when the other foot tucks under a thigh", () => {
+test("both shins clear the cushion with the feet down at the start of the couple's conversation", () => {
   const model = lookModel("person", "mara", "seated")!, skin = model.close[0]!.skin!;
   const place = { kind: "sofa", back: .24, front: .23, armrest: -1 } as const;
   const mate = { id: "julian", side: 1, gap: .98 } as const;
   const { pose } = restingPose(skin, "mara", place, 6, mate, () => false, false)!;
   const down = [0, 1].filter((side) => joint(skin, pose, bone.foot[side]!)[1]! < skin.rest.seat - .15);
-  assert.equal(down.length, 1);
-  const knee = joint(skin, pose, bone.shin[down[0]!]!);
-  assert.ok(knee[0]! > place.front + .035, "supporting knee at " + knee[0]);
+  assert.equal(down.length, 2);
+  for (const index of down) {
+    const knee = joint(skin, pose, bone.shin[index]!);
+    assert.ok(knee[0]! > place.front + .035, "supporting knee at " + knee[0]);
+  }
 });
 
 test("the seated hips land on the seat, a sleeper on the pillow and the cook reaches the counter", () => {

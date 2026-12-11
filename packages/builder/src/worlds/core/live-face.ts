@@ -28,3 +28,24 @@ export function mouthOpen(id: string, ms: number): boolean {
 /** The face a person shows now: mid-word while their line is up, else their mood's. */
 export const faceNow = (id: string, sentiment: AgentSentiment | undefined, talking: boolean, ms: number): FaceExpression =>
   talking && mouthOpen(id, ms) ? "talking" : moodFace(sentiment);
+
+export interface SpeechPose { attention: number; gesture: number; nod: number; jaw: number }
+const ease = (n: number): number => {
+  const u = Math.max(0, Math.min(1, n));
+  return u * u * (3 - 2 * u);
+};
+
+/** Separate the line, phrase and syllable clocks. All three settle before the bubble fades. */
+export function speechAt(line: { agent: string; text: string; since: number; until: number }, now: number): SpeechPose {
+  const t = (now - line.since) * .001, left = (line.until - now) * .001, seed = seedOf(line.agent);
+  const attention = ease(t / .68) * ease(left / .76);
+  const phrase = t / (1.95 + .19 * Math.cos(seed)), u = phrase - Math.floor(phrase);
+  const gesture = attention * ease(u / .32) * ease((1 - u) / .4);
+  const nod = attention * Math.sin(u * Math.PI * 2) * Math.sin(u * Math.PI) ** 2;
+  const progress = Math.max(0, Math.min(1, t / Math.max(.001, t + left)));
+  const letter = line.text[Math.floor(progress * line.text.length)] ?? "";
+  const articulation = .5 - .5 * Math.cos(2 * Math.PI * (3.4 * t + .13 * Math.sin(4 * t + seed)));
+  const jaw = ease(t / .14) * ease(left / .2) * articulation * (.76 + .24 * Math.sin(6 * t + seed))
+    * (/[,.!?:;]/.test(letter) ? .12 : 1);
+  return { attention, gesture, nod, jaw };
+}

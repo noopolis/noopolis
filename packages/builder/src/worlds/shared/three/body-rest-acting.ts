@@ -2,6 +2,7 @@
 // the acting (body-acting.ts), for the painters to skin their near and close models with. Looks only.
 import { act, bone, poseFloats, scaleRest, skinMatrices, type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
 import type { Posture } from "./city-mesh.ts";
+import type { SpeechPose } from "../../core/index.ts";
 
 /** A person drawn close enough to pose: where it is, which way it faces (cos, sin) and what it rests on. */
 export interface Resting { id: string; at: Point; scale: number; turn: readonly number[]; posture: Posture; rest?: RestTag | undefined }
@@ -17,7 +18,7 @@ export function restPlaceOf(posture: Posture, rest: RestTag | undefined, size: n
 
 export interface Mate { id: string; side: -1 | 1; gap: number }
 /** How a frame's people at rest act: who sits beside whom and who is talking. */
-export interface FrameActing { mates: Map<string, Mate>; talking(id: string): boolean }
+export interface FrameActing { mates: Map<string, Mate>; talking(id: string): boolean; speech?: ReadonlyMap<string, SpeechPose> | undefined }
 
 /** Who sits beside whom on a sofa: the nearest other sofa sitter facing the same way, side by side within a sofa's
  * length. `gap` and `side` are in the sitter's own model frame (+Z its right). */
@@ -44,15 +45,17 @@ const coarseStep = .1, cache = new Map<string, { t: number; pose: Float32Array<A
 
 /** The bone matrices of a resting person at idle second `t` and what it holds, or undefined when its model has no skin. */
 export function restingPose(skin: MeshSkin | undefined, id: string, place: RestPlace, t: number, mate: Mate | undefined,
-  talking: (id: string) => boolean, coarse: boolean): Posed | undefined {
+  talking: (id: string) => boolean, coarse: boolean, voices?: ReadonlyMap<string, SpeechPose>): Posed | undefined {
   if (!skin) return undefined;
-  const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t;
-  const key = `${id}|${place.kind}|${place.front}|${mate?.id ?? ""}|${skin.rest.kind}|${skin.measures.armZ}|${skin.rest.seat}`;
+  const speech = voices?.get(id), listener = mate && voices?.get(mate.id);
+  const at = coarse && !speech && !listener ? Math.floor(t / coarseStep) * coarseStep : t;
+  const key = [id, place.kind, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top,
+    mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.weights].join("|");
   const kept = cache.get(key);
-  if (kept && kept.t === at) return kept;
+  if (kept && kept.t === at && !speech && !listener) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
-    mateTalking: !!mate && talking(mate.id) });
+    mateTalking: !!mate && talking(mate.id), speech, listening: listener?.attention });
   if (skin.weights && place.kind === "sofa" && place.front !== undefined) {
     const joints = acted.solved.at, clearance = skin.measures.legR * 1.8;
     let slide = 0;
@@ -64,8 +67,13 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
     if (slide) for (const point of joints) point[0] += slide;
   }
   if (cache.size > 256) cache.clear();
-  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: at, pose, props: acted.props };
+  const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);
+  if (skin.weights && place.kind === "sofa") {
+    const seat = skin.rest.seat;
+    pose.set([seat, place.front ?? .23, place.back ?? .24, seat + (place.backTop ?? .49),
+      place.arm ?? .49, place.armrest ?? 0, seat + (place.armTop ?? .13)]);
+  }
   cache.set(key, entry);
   return entry;
 }

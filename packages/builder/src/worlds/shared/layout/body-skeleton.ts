@@ -11,10 +11,10 @@ export type SkeletonShape = "standing" | "seated" | "lying";
 
 // `prop` is no part of the body: it carries what the body uses where it lies (a laptop on the table, a pot on the stove).
 export const bone = Object.freeze({ pelvis: 1, chest: 2, head: 3, upperArm: [4, 7], forearm: [5, 8], hand: [6, 9], thigh: [10, 13], shin: [11, 14], foot: [12, 15],
-  prop: 16 });
-export const boneCount = 17;
+  prop: 16, jaw: 17 });
+export const boneCount = 18;
 // Each bone's parent (0 for the root and for "no bone").
-export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14, 0];
+export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14, 0, 3];
 // Twelve floats a bone: three rows of a 3x4 matrix taking a rest point to its posed place.
 export const poseFloats = boneCount * 12;
 
@@ -165,9 +165,24 @@ export function skinPoint(p: readonly number[], a: number, second: number, pose:
   };
   if (a < .5) return [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
   const q = apply(Math.round(a)), b = Math.floor(second), w = second - b;
-  if (w <= 0) return q;
-  const r = apply(b);
-  return [q[0] + (r[0] - q[0]) * w, q[1] + (r[1] - q[1]) * w, q[2] + (r[2] - q[2]) * w];
+  if (w > 0) {
+    const r = apply(b);
+    for (let i = 0; i < 3; i++) q[i] = q[i]! + (r[i]! - q[i]!) * w;
+  }
+  // The unbound root's first two texels carry the cushion planes in the sitter's frame.
+  if (pose[0]! > 0) {
+    const seat = pose[0]!, front = pose[1]!, back = pose[2]!, arm = pose[4]!, side = pose[5]!;
+    if (q[1] < pose[3]!) q[0] = Math.max(q[0], -back);
+    if (q[1] < seat && q[0] < front) {
+      if (front - q[0] < seat - q[1]) q[0] = front;
+      else q[1] = seat;
+    }
+    if (side && q[2] * side > arm && q[1] < pose[6]! && q[0] < front) {
+      if (q[2] * side - arm < pose[6]! - q[1]) q[2] = side * arm;
+      else q[1] = pose[6]!;
+    }
+  }
+  return q;
 }
 
 // The GLSL twin: `vec3 bodySkinPoint(vec3 p)` with the per-vertex `bones` and the instance's `itemPose` (row + 1, or 0).
@@ -185,5 +200,19 @@ vec3 bodySkinPoint(vec3 p){
   int row=int(itemPose-.5), a=int(bones.x+.5);
   float b=floor(bones.y), w=bones.y-b;
   vec3 q=skinBone(p,a,row);
-  return w>0. ? mix(q,skinBone(p,int(b+.5),row),w) : q;
+  if(w>0.) q=mix(q,skinBone(p,int(b+.5),row),w);
+  vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
+  if(seat.x>0.){
+    if(q.y<seat.w) q.x=max(q.x,-seat.z);
+    if(q.y<seat.x && q.x<seat.y){
+      if(seat.y-q.x<seat.x-q.y) q.x=seat.y;
+      else q.y=seat.x;
+    }
+    vec3 arm=texelFetch(bodyPoses,ivec2(1,row),0).xyz;
+    if(arm.y!=0. && q.z*arm.y>arm.x && q.y<arm.z && q.x<seat.y){
+      if(q.z*arm.y-arm.x<arm.z-q.y) q.z=arm.y*arm.x;
+      else q.y=arm.z;
+    }
+  }
+  return q;
 }`;

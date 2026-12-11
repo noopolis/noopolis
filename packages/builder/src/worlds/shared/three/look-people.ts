@@ -18,6 +18,7 @@ import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
+import type { Point } from "../layout/index.ts";
 import { authoredPerson, type AuthoredPerson } from "./look-authored-person.ts";
 import type { Carry } from "./people-motion.ts";
 
@@ -168,8 +169,28 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     face: (expression, shut = false) => {
       if (pose === "sleeping") return undefined;
       artClose ??= authored(true);
-      if (artClose) return headDetail(artClose, "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut,
-        artClose.portrait(expression, shut), true);
+      if (artClose) {
+        const key = "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut;
+        const held = faces.get(key);
+        if (held) return held;
+        const jaw = new WeakMap<Point, number>();
+        const mesh = headDetail(artClose, key, artClose.portrait(expression, shut, jaw), true);
+        if (expression === "talking" && !mesh.skin?.buffer) {
+          const weights = new WeakMap<Point, readonly [number, number]>(), buffer = new Float32Array(mesh.vertexCount * 2);
+          let cursor = 0;
+          for (const { points } of mesh.faces) for (let i = 1; i + 1 < points.length; i++) {
+            for (const point of [points[0]!, points[i]!, points[i + 1]!]) {
+              const pair = [bone.head, bone.jaw + .995 * (jaw.get(point) ?? 0)] as const;
+              weights.set(point, pair);
+              buffer.set(pair, cursor);
+              cursor += 2;
+            }
+          }
+          mesh.skin = { ...artClose.skin, weights, buffer };
+        }
+        faces.set(key, mesh);
+        return mesh;
+      }
       const key = shut ? expression + "/shut" : expression;
       let mesh = faces.get(key);
       if (!mesh) faces.set(key, mesh = face(expression, shut));
