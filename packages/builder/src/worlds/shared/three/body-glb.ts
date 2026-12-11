@@ -21,9 +21,14 @@ export interface GlbModels {
 }
 
 interface Accessor { bufferView: number; byteOffset?: number; componentType: number; normalized?: boolean; count: number; type: string }
-interface View { byteOffset?: number; byteLength: number; byteStride?: number }
+interface Block { byteOffset: number; byteLength: number; byteStride: number; count: number; mode: string }
+interface View {
+  byteOffset?: number; byteLength: number; byteStride?: number;
+  extensions?: { EXT_meshopt_compression?: Block };
+}
+type Decode = (target: Uint8Array, count: number, stride: number, source: Uint8Array, mode: string) => void;
 interface Doc {
-  accessors: Accessor[]; bufferViews: View[]; extras?: Record<string, unknown>;
+  buffers: { byteLength: number }[]; accessors: Accessor[]; bufferViews: View[]; extras?: Record<string, unknown>;
   meshes: { name?: string; extras?: { parts?: string[] }; primitives: { attributes: Record<string, number>; indices?: number }[] }[];
   nodes?: { mesh?: number; scale?: number[] }[];
 }
@@ -49,11 +54,22 @@ function values(doc: Doc, bin: DataView, index: number | undefined, scale = 1): 
 }
 
 /** The meshes of a body model file by name ("standing/near", "cat/standing/mid", ...) and the file's extras. */
-export function readGlb(bytes: Uint8Array): GlbModels {
+export function readGlb(bytes: Uint8Array, decode?: Decode): GlbModels {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (data.getUint32(0, true) !== 0x46546c67) throw new Error("body model: not a GLB");
   const jsonLength = data.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as Doc;
-  const binStart = 20 + jsonLength + 8, bin = new DataView(bytes.buffer, bytes.byteOffset + binStart, data.getUint32(20 + jsonLength, true));
+  const binStart = 20 + jsonLength + 8;
+  let bin = new DataView(bytes.buffer, bytes.byteOffset + binStart, data.getUint32(20 + jsonLength, true));
+  // The close people kit compresses all buffer views together into buffer 0. Buffer 1 is their decoded layout.
+  if (doc.bufferViews[0]?.extensions?.EXT_meshopt_compression) {
+    if (!decode) throw new Error("body model: compressed kit needs a decoder");
+    bin = new DataView(new ArrayBuffer(doc.buffers[1]!.byteLength));
+    for (const view of doc.bufferViews) {
+      const block = view.extensions!.EXT_meshopt_compression!, start = binStart + block.byteOffset;
+      const target = new Uint8Array(bin.buffer, view.byteOffset, view.byteLength);
+      decode(target, block.count, block.byteStride, bytes.subarray(start, start + block.byteLength), block.mode);
+    }
+  }
   const meshes = new Map<string, GlbMesh>();
   for (const node of doc.nodes ?? []) {
     const mesh = node.mesh === undefined ? undefined : doc.meshes[node.mesh], p = mesh?.primitives[0];

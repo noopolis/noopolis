@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
+import { gzipSync } from "node:zlib";
+import { loadBodyFile } from "#body-models";
 import { beforeAll, test } from "vitest";
 import { bone } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
 
 beforeAll(async () => preloadBodyModels(["people-mid", "people-near"]));
+
+test("the compressed close kit stays below the previous people download without dropping the sculpt", async () => {
+  const bytes = await loadBodyFile("people-near");
+  assert.ok(bytes.length < 250000);
+  assert.ok(gzipSync(bytes).length < 60000);
+  assert.equal(lookModel("person", "walk-29")!.close[3]!.vertexCount, 9620 * 3);
+});
 
 test("the glasses bridge each lens rim to its temple without a gap", () => {
   for (const glasses of ["round", "square", "sun"] as const) {

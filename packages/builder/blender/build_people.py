@@ -1,6 +1,7 @@
 import os
 import math
 import sys
+import subprocess
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -349,8 +350,10 @@ def main():
         bags(model)
         quilt(model)
         path = directory / ("people-" + level + ".glb")
-        size = write_glb(path, list(model.meshes.items()), {"joints": JOINTS}, generator="noopolis blender/build_people.py")
-        print(level, size, {name: sum(len(part[3]) for part in pieces) for name, pieces in model.meshes.items()})
+        write_glb(path, list(model.meshes.items()), {"joints": JOINTS}, generator="noopolis blender/build_people.py")
+        if fine:
+            subprocess.run(["node", str(Path(__file__).with_name("pack_people.mjs")), str(path)], check=True)
+        print(level, path.stat().st_size, {name: sum(len(part[3]) for part in pieces) for name, pieces in model.meshes.items()})
 
 
 main()
