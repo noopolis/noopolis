@@ -1,7 +1,8 @@
 // The buildings of the Amsterdam backdrop that stand between the camera and a building opened in the cutaway, and
 // the contours they are drawn with instead. A building hides the opened one when its block, seen from the camera,
 // overlaps the open floor and stands nearer: the view leaves those out of the solid city and draws them as faint
-// volumes with these edges, so the open floor shows and the street keeps its shape.
+// volumes with these edges, so the open floor shows and the street keeps its shape. A followed body (a tram the city
+// tour rides with, a stop it holds on) clears the street trees whose crowns stand between it and the camera the same way.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { MapBuilding } from "../layout/city-map-data.ts";
 import type { Point2, AxisView } from "../../../shared/layout/index.ts";
@@ -14,6 +15,9 @@ import { heightAt, shellOf, splitAtRidge } from "./city-backdrop-buildings.ts";
 
 // A storey over the open floor is what must show; how far round it to look for buildings, past their height.
 const STOREY = 1.3, REACH = 12;
+// A street tree's crown at its largest (city-backdrop-lines.ts drawTrees): half its width and how high it hangs, and
+// how far round the followed point it clears them (wider than a person: a tram runs a few lengths of one).
+const CROWN = 2, CROWN_LOW = 1.4, CROWN_TOP = 6.2, TREE_PAD = 2.6;
 // The contour's colour, a calm translucent stone.
 const EDGE = [0.78, 0.80, 0.84] as const;
 
@@ -44,6 +48,11 @@ export function backdropGhosts(index: BackdropIndex, focus: BackdropFocus, view:
     found.add(building.index);
     if (building.partOf !== undefined) found.add(building.partOf);
   }
+  if (agent) for (const i of index.treesIn([box[0] - reach, box[1] + reach, box[2] - reach, box[3] + reach])) {
+    const [x, z] = index.map.trees[i]!, ground = GROUND_Y + (index.map.hasTerrain ? index.map.groundOffset(x, z) : 0);
+    const crown: Point2[] = [[x - CROWN, z - CROWN], [x + CROWN, z - CROWN], [x + CROWN, z + CROWN], [x - CROWN, z + CROWN]];
+    if (rayOccludesPrism(agent, ground + CROWN_LOW, ground + CROWN_TOP, crown, view, TREE_PAD)) found.add(-(i + 1));
+  }
   return [...found].sort((a, b) => a - b);
 }
 
@@ -54,7 +63,7 @@ export function ghostLines(index: BackdropIndex, buildings: readonly number[]): 
   const out: number[] = [];
   const segment = (a: Point2, ya: number, b: Point2, yb: number): void => { out.push(a[0], ya, a[1], ...EDGE, b[0], yb, b[1], ...EDGE); };
   for (const i of buildings) {
-    const building = index.building(i);
+    const building = i < 0 ? undefined : index.building(i); // a tree has no contour
     if (!building || !index.drawsHouse(building)) continue;
     const shell = shellOf(building, index.outlineOf(building)), ring = building.rings[0] ?? [], { floor } = shell;
     const top = (p: Point2): number => heightAt(shell, p[0], p[1]), ridge: [Point2, number][] = [];
