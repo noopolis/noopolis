@@ -5,6 +5,8 @@
 // hours, lunch, an evening out now and then and the night at home.
 import { isHousehold } from "../skins/renderers.ts";
 import { ageGroup, isMinor } from "./age.ts";
+import { openThrough, placeWindows } from "./opening-hours.ts";
+import { resolvePlaceAffordances } from "./place-purposes.ts";
 import type { Person, Society, Team, Trip } from "./schema.ts";
 
 const SCHOOL = /school|college|universit|academy|kindergarten|nursery/i;
@@ -12,6 +14,9 @@ const SHIFT = /cafe|café|coffee|bakery|bar\b|restaurant|kitchen|shop|store|mark
 const EAT = /cafe|café|coffee|bakery|restaurant|kitchen|canteen|deli|market|bar\b|pub\b|bistro|food/i;
 
 const nameOf = (team: Team): string => [team.name, team.buildingUse, team.mapSymbol].filter(Boolean).join(" ");
+/** Whether a place serves food to its visitors: by what it offers, else by its name ("canteen", "deli"). */
+const servesFood = (s: Society, team: Team): boolean =>
+  resolvePlaceAffordances(s, team.id).some((affordance) => affordance.kind !== "work" && affordance.satisfies.includes("eating")) || EAT.test(nameOf(team));
 export const isSchool = (team: Team): boolean => team.mapSymbol === "school" || SCHOOL.test(team.buildingUse ?? "") || SCHOOL.test(team.name);
 
 /** Whether a group stands as a place a person can live or work in: not a circle of friends, a district or a mind. */
@@ -98,14 +103,15 @@ export function dailyPlan(s: Society, person: Person): Trip[] {
   const { start, end } = hoursOf(person, work);
   const trips = [trip("to-work", home.id, work.id, start - 30 + (seed % 16))];
   const places = workPlaces(s).filter((team) => team.id !== work.id && !isSchool(team));
-  const lunch = isMinor(person) || start > 720 || end < 800 ? undefined : near(s, work, places.filter((team) => EAT.test(nameOf(team))), person.id + "/lunch");
-  if (lunch) {
-    const out = 735 + ((seed >> 4) % 4) * 5;
-    trips.push(trip("lunch", work.id, lunch.id, out), trip("after-lunch", lunch.id, work.id, out + 40));
-  }
+  // A place to eat that is open from arriving (a walk after setting off) to leaving.
+  const eatingOpen = (out: number, back: number) => places.filter((team) => servesFood(s, team) && openThrough(placeWindows(s, team.id), out + 15, back));
+  const out = 735 + ((seed >> 4) % 4) * 5;
+  const lunch = isMinor(person) || start > 720 || end < 800 ? undefined : near(s, work, eatingOpen(out, out + 40), person.id + "/lunch");
+  if (lunch) trips.push(trip("lunch", work.id, lunch.id, out), trip("after-lunch", lunch.id, work.id, out + 40));
   trips.push(trip("home", work.id, home.id, end + ((seed >> 8) % 21)));
-  const evening = isMinor(person) || (seed >> 12) % 3 ? undefined : near(s, home, places.filter((team) => EAT.test(nameOf(team))), person.id + "/evening");
-  if (evening) trips.push(trip("evening-out", home.id, evening.id, 1170 + ((seed >> 16) % 4) * 5), trip("evening-home", evening.id, home.id, 1290));
+  const night = 1170 + ((seed >> 16) % 4) * 5;
+  const evening = isMinor(person) || (seed >> 12) % 3 ? undefined : near(s, home, eatingOpen(night, 1290), person.id + "/evening");
+  if (evening) trips.push(trip("evening-out", home.id, evening.id, night), trip("evening-home", evening.id, home.id, 1290));
   return trips;
 }
 

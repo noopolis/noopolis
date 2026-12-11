@@ -23,6 +23,8 @@ export * from "./project/opening-daylight.ts";
 export * from "./project/orbit-camera.ts";
 export * from "./project/place-kinds.ts";
 export * from "./project/place-purposes.ts";
+export * from "./project/place-names.ts";
+export * from "./project/opening-hours.ts";
 export * from "./project/project-config.ts";
 export * from "./project/project-id.ts";
 export * from "./project/public-transport.ts";

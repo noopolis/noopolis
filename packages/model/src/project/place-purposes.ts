@@ -11,6 +11,7 @@ import {
 import { canonicalPlaceId, commonAreaGroup, tripSites } from "./routine-places.ts";
 import type { OutdoorPlace, Place, Society, Team } from "./schema.ts";
 import { isHousehold } from "../skins/renderers.ts";
+import { kindOfName } from "./place-names.ts";
 
 export { minuteOf };
 export const PLACE_NEEDS: string[] = [...placeNeeds];
@@ -277,5 +278,7 @@ export function resolvePlaceAffordances(society: Society, placeKey: string): rea
   if (team.buildingUse) return placeAffordances({ use: team.buildingUse, kind: isHousehold(team) ? "house" : team.mapSymbol });
   if (isHousehold(team)) return placeAffordances({ kind: "house" });
   if (team.mapSymbol === "district") return [];
-  return placeAffordances({ kind: team.mapSymbol });
+  // A place drawn as a kind keeps that kind's hours; else its name may say what it is ("Jordaan Bakery").
+  const drawnAs = team.mapSymbol && Object.hasOwn(defaultAffordances, team.mapSymbol) ? team.mapSymbol : undefined;
+  return placeAffordances({ kind: drawnAs ?? kindOfName(team.name) ?? team.mapSymbol });
 }

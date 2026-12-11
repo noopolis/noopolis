@@ -23,6 +23,14 @@ describe("society bodies", () => {
     for (const action of goes) expect(["home-1", "east-market"]).toContain(action.kind === "go" ? action.to : "");
   });
 
+  it("never draws an errand to a shop outside its opening hours", () => {
+    const late = { ...view({ place: "home-1", moving: false }, 1290) };
+    late.places = late.places.map((place) => (place.id === "east-market" ? { ...place, hours: [[420, 1140]] as const } : place));
+    const night = Array.from({ length: 24 }, (_, beat) => mechanicalAction(spec("stochastic"), late, beat, "evening"));
+    expect(night.some((action) => action.kind === "go" && action.to === "east-market")).toBe(false);
+    expect(night.some((action) => action.text.includes("East Market is closed until 07:00"))).toBe(true);
+  });
+
   it("waits while walking and never sends an agent where it already is", () => {
     const walking = mechanicalAction(spec("deterministic"), view({ to: "east-market", moving: true }), 4, "a");
     expect(walking).toMatchObject({ kind: "wait", text: "keeps walking to East Market" });
