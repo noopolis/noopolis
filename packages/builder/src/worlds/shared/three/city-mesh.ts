@@ -70,8 +70,8 @@ export interface Backdrop {
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.
   ghostLines?(buildings: readonly number[]): Float32Array;
-  // The night light of its lamps and windows, once baked.
-  light?(): LightMap | null;
+  // The night light of its lamps and windows. A view is supplied after dusk.
+  light?(view?: AxisView): LightMap | null;
   // True when the map carries 3D terrain elevation (uses depth-tested ground rendering instead of flat stencil).
   readonly hasTerrain?: boolean;
   // Water sunk below the street, drawn through openings at street level (flat maps only).

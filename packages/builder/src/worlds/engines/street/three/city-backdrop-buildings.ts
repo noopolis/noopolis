@@ -22,6 +22,8 @@ import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
+import { zincRise } from "../layout/city-roof-style.ts";
+import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
@@ -32,7 +34,7 @@ import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
-  style: FacadeStyleId; seed: number; area: number;
+  style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
 }
@@ -47,7 +49,8 @@ const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
 const STATION = palette("#86463a"), RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
 const FLATS = palette("#4a4744", "#55514c", "#3f3d3b"), BOAT_ROOF = palette("#2b2f30", "#3a3330");
-const CHAPA = palette("#cf412f", "#efae26", "#166995", "#15968b", "#bd4534", "#21765b", "#df7533");
+const CHAPA = palette("#c53b28", "#ecb62c", "#358db5", "#5db7a1", "#d15039", "#3b9366", "#d97c39", "#deb47c", "#57a5a9");
+const REVOQUE = palette("#eadcc3", "#d0ad7b", "#e7c89a", "#e8d1b1", "#d2c2a8", "#cba884", "#f6e5c4");
 const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
 const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c"), FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
 const FLORENCE_STATION = palette("#c49664"), FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
@@ -142,10 +145,14 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     const frontSeed = streetscape?.balconies ? (seed & 127) + (metal ? 256 : ornate ? 128 : 0) : seed;
     const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
     const gable = driven.kind === "gable" && building.rings.length === 1 ? gableOf(outer, top, floor, !!driven.steep) : undefined;
+    if (metal && gable) {
+      gable.rise = zincRise(top - floor);
+      gable.eave = top - gable.rise;
+    }
     return {
       building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
-      wall: metal ? pick(CHAPA, seed) : ornate ? pick(STONE, seed) : wallColor(outline, seed, city, size),
-      style: facadeStyle(outline), seed: frontSeed, area: size,
+      wall: metal ? pick(CHAPA, seed) : ornate ? pick(REVOQUE, seed) : wallColor(outline, seed, city, size),
+      style: facadeStyle(outline), seed: frontSeed, area: size, porteno: !!streetscape?.portenoPavement,
       group: part ? outline.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
     };
   }
@@ -216,7 +223,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const painted = map && porteno && paintedFronts(map);
   if (painted) for (const front of drawn) {
     if (!painted.has(front.building.index)) continue;
-    front.wall = pick(CHAPA, front.seed);
+    front.wall = pick(CHAPA, seedAt(...front.building.centre));
     front.seed = (front.seed & 127) + 384;
   }
   const party = new PartyWalls<Shell>();
@@ -263,7 +270,8 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz);
       if (length < 1e-6) continue;
       const shade = light * wallLight(dz / length, -dx / length);
-      const open = facadeWall(shell.style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
+      const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
+      const open = facadeWall(style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
       const blank = blankWall(shell.seed, shade);
       const at = (wall: FacadeWall): Face => ({ a, wall, shade });
       let exposed = false, covered = 0;
@@ -298,7 +306,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (exposed && ri === 0) {
         screen?.(a, b, i);
         if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
-        else if (!signatureRed && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+        else if (!signatureRed && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }
     }
   });

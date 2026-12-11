@@ -6,7 +6,8 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import { findCityById } from "./city-registry.ts";
-import { cityRoofStyle, mansardProfile } from "./city-roof-style.ts";
+import { cityRoofStyle, mansardProfile, zincRise } from "./city-roof-style.ts";
+import { typologyOf } from "./city-map-homes.ts";
 import { mansard } from "./buenos-aires-landmark-kit.ts";
 import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows } from "./city-map-windows.ts";
@@ -35,6 +36,7 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const style = rules?.definition.roofs && cityRoofStyle(rules, b, b);
   if (style === "flat") return null;
   if (style === "mansard") return mansardProfile(height).rise;
+  if (style === "gabled" && rules && typologyOf(rules,b)?.id === "conventillo") return zincRise(height);
   const placeLook = cityPlaceLook(city);
   const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && height > 2)) return null;

@@ -1,4 +1,4 @@
-import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import { illuminated, selfLit, type CitySolids } from "../../../shared/layout/index.ts";
 import { ironBalcony, metres } from "./buenos-aires-landmark-kit.ts";
 import { band, colonnade, edgesOf, hipRoof, landmarkFrame, lathe, onEdge, opening, pilaster, polygon, prism, pyramid, type Edge } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -8,7 +8,7 @@ import { spareProgram, type RoomName } from "./landmark-program.ts";
 import { ALMAGRO_PALETTE as stone, RAGGIO_FINISH } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const copper = "#517f73", pink = "#d89182", ivory = "#f4e3cc", white = "#e8e4d7";
+const copper = "#517f73", pink = "#d89182", ivory = "#f4e3cc", piedraParis = "#fff2d6";
 const slate = stone.slate, gold = stone.gold, deep = stone.slateDark;
 
 function landmark(height: number, eave: number, what: string, program: RoomName[][], draw: MapLandmark["draw"]): MapLandmark {
@@ -39,15 +39,35 @@ export const obelisco = landmark(67.5, 62, "Obelisco, Alberto Prebisch, 1936", [
   const { cx, cz } = landmarkFrame(building.rings[0]!);
   const base = shaft([cx, cz], metres(3.4)), tip = shaft([cx, cz], metres(1.76));
   const shoulder = metres(62), top = metres(67.5);
+  for (let step = 0; step < 3; step++) {
+    const side = 5.86 - step * .7;
+    mesh.box(cx, .31 + step * .055, cz, side, .055, side, step === 1 ? "#ae9980" : "#dfcdb4");
+  }
+  for (const edge of edgesOf(shaft([cx, cz], 3.04))) {
+    band(mesh, edge, .69, .04, .035, stone.iron);
+    for (let post = 0; post < 32; post++) {
+      const [east, south] = onEdge(edge, edge.length * post / 32);
+      mesh.box(east, .33, south, .024, .42, .024, stone.iron);
+    }
+  }
   for (const [index, edge] of edgesOf(base).entries()) {
     const next = tip[(index + 1) % 4]!, point = tip[index]!;
-    mesh.face([[edge.a[0], 0, edge.a[1]], [edge.b[0], 0, edge.b[1]], [next[0], shoulder, next[1]], [point[0], shoulder, point[1]]],
-      white, .84 + .1 * edge.n[0] + .06 * edge.n[1]);
-    const [east, south] = onEdge(edge, edge.length / 2, -.62);
-    mesh.box(east, shoulder - .98, south, .43, .64, .13, illuminated(deep), Math.atan2(edge.u[1], edge.u[0]));
-    if (edge.n[0] > .8) opening(mesh, edge, { at: edge.length / 2, y: 0, width: .58, height: 1.18, head: "square", glass: deep });
+    const corner = (a: Point2, b: Point2, fraction: number) =>
+      [a[0] + (b[0] - a[0]) * fraction, shoulder * fraction, a[1] + (b[1] - a[1]) * fraction];
+    for (let lift = 0; lift < 21; lift++) {
+      const bottom = lift / 21, upper = (lift + 1) / 21;
+      mesh.face([corner(edge.a, point, bottom), corner(edge.b, next, bottom), corner(edge.b, next, upper), corner(edge.a, point, upper)],
+        piedraParis, .96 + .12 * edge.n[0] + .08 * edge.n[1] + .011 * Math.cos(lift * 4) - .16 * Math.exp(-lift));
+    }
+    const [east, south] = onEdge(edge, edge.length / 2, -.64), yaw = Math.atan2(edge.u[1], edge.u[0]);
+    mesh.box(east, shoulder - 1.02, south, .48, .73, .11, "#8c806f", yaw);
+    mesh.box(east, shoulder - .98, south, .37, .64, .126, "#17202a", yaw);
+    mesh.box(east, shoulder - 1.05, south, .54, .06, .18, piedraParis, yaw);
+    if (edge.n[0] > .8) opening(mesh, edge, { at: edge.length / 2, y: .46, width: .58, height: 1.18, head: "square", glass: deep });
+    else for (let line = 0; line < 6; line++)
+      band(mesh, edge, 2.15 + line * .1, .029, .016, "#947e64", .97 + line % 3 * .06, edge.length - .97 - line % 3 * .06);
   }
-  pyramid(mesh, tip, shoulder, top, white);
+  pyramid(mesh, tip, shoulder, top, piedraParis);
   return top;
 });
 
@@ -153,13 +173,20 @@ export const barolo = landmark(100, 34, "Palacio Barolo, Mario Palanti's stepped
     const ring = polygon(east, south, radius, 12);
     prism(mesh, ring, base, base + metres(7), stone.cream, stone.stoneShade);
     for (const edge of edgesOf(ring)) {
-      band(mesh, edge, base + 2.6, .18, .2, ivory);
+      band(mesh, edge, base + 2.6, .18, .2, selfLit("#f9d798"));
+      band(mesh, edge, base + .12, .09, .11, selfLit("#c69555"));
+      pilaster(mesh, edge, edge.length * .06, base + .21, 2.38, .12, .12, selfLit("#d4a970"));
       opening(mesh, edge, { at: edge.length / 2, y: base + .3, width: .76, height: 1.95, head: "round",
         glass: illuminated(stone.glass, level % 2 === 0), frame: stone.stoneShade, mullions: 1 });
     }
   }
   lathe(mesh, east, south, [[2.5, metres(76)], [2, metres(81)], [1.35, metres(85)], [.85, metres(89)]], 16, slate);
-  prism(mesh, polygon(east, south, .89, 12), metres(89), metres(94), illuminated("#ffdb88"));
+  const lantern = polygon(east, south, .89, 12);
+  prism(mesh, lantern, metres(89), metres(94), selfLit("#fff2bd"));
+  for (const edge of edgesOf(lantern)) {
+    pilaster(mesh, edge, 0, metres(89), metres(5), .055, .045, deep);
+    band(mesh, edge, metres(89), .11, .26, selfLit("#ffc164"));
+  }
   lathe(mesh, east, south, [[1.1, metres(94)], [.65, metres(96)], [.08, metres(100)]], 12, gold);
   return metres(100);
 });

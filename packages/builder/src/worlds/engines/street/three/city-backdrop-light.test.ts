@@ -30,6 +30,16 @@ function sources(light: LightMap, x: number, z: number): [number, number] {
 }
 
 describe("the baked night light", () => {
+  it("Buenos Aires keeps LED pools separate from sodium lamps", () => {
+    const lamps: CityMap["furniture"] = Array.from({ length: 16 }, (_, index) =>
+      ({ kind: "lamp", at: [index % 4 * 9 - 14, Math.floor(index / 4) * 9 - 14] }));
+    const pools = bakeLight({ ...map, city: "buenos-aires", furniture: lamps }, new Map());
+    const seen = lamps.map(item => sample(pools, ...item.at));
+    expect(seen.some(([warm, cold]) => warm > 100 && !cold)).toBe(true);
+    expect(seen.some(([warm, cold]) => !warm && cold > 100)).toBe(true);
+    expect(pools.accent?.[2]).toBe(1);
+  });
+
   const light = bakeLight(map, new Map([[0, new Set([0])]]));
 
   it("pools each lamp's light round its foot, brightest under it, and leaves the rest of the map dark", () => {
