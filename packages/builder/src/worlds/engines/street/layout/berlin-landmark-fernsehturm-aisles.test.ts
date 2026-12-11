@@ -66,3 +66,7 @@ test("Max walks between the counter, the pass, the till and every table along ai
     }
   }
 });
+
+test("the regulars are shown to tables, not left standing at the counter while a seat is free", () => {
+  for (const id of ["gus-ledger", "dev-hayes"]) assert.equal(anchor(id).posture, "seated", id + " sits at a table");
+});
