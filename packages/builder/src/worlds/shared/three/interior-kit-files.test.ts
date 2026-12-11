@@ -31,6 +31,26 @@ test("every indoor and street fixture has both authored meshes with valid parts 
   }
 });
 
+test("the espresso station has twin portafilters, two pressure gauges, wands, cups and a bean hopper", async () => {
+  const { meshes } = readGlb(await loadModelFile("interiors/near"));
+  const station = meshes.get("espresso/near")!, grinder = meshes.get("grinder/near")!;
+  const points = (part: string) => Array.from(station.partOf, (id, index) => station.parts[id] === part
+    ? [station.positions[index * 3]!, station.positions[index * 3 + 1]!, station.positions[index * 3 + 2]!] as const : null)
+    .filter(p => p !== null);
+  const sheet = fixtureSheet("espresso");
+  assert.deepEqual(sheet.size, [.86, .585, .56]);
+  assert.ok(grinder.parts.includes("beans"));
+  assert.ok(points("porcelain").some(([, y]) => y > .58));
+  assert.ok(points("metal-dark").some(([, y, z]) => y < .09 && z > .22));
+  for (const side of [-1, 1]) {
+    const contact = sheet.contacts[side < 0 ? "left" : "right"];
+    assert.deepEqual(contact, [side * .178, .17, .114]);
+    assert.ok(points("dark").some(([x, y, z]) => x * side > .2 && y < .27 && z > .25));
+    assert.ok(points("porcelain").some(([x, y, z]) => x * side > .05 && y > .4 && z > .2));
+    assert.ok(points("chrome").some(([x, y, z]) => x * side > .35 && y < .13 && z > .2));
+  }
+});
+
 test("original seats, mattress and kitchen work points retain their local coordinates", () => {
   assert.deepEqual(fixtureSheet("office-chair").contacts.seat, [0, .5, .02]);
   assert.deepEqual(fixtureSheet("dining-chair").contacts.seat, [0, .5, .02]);
@@ -88,6 +108,10 @@ test("the cafe kit keeps the same staff, seated guests, counter aisle and offset
       const { mesh, layout } = draw();
       assert.deepEqual(layout, before.layout);
       const counters = mesh.fixtures.filter(item => item.name === "counter");
+      const machine = mesh.fixtures.find(item => item.name === "espresso")!, grinder = mesh.fixtures.find(item => item.name === "grinder")!;
+      assert.equal(machine.at[1], grinder.at[1]);
+      assert.equal(machine.heading, grinder.heading);
+      assert.ok(Math.abs(machine.at[0]! - grinder.at[0]! - .55) < .001);
       assert.equal(counters.length, 3);
       assert.equal(counters[0]!.at[0], 2);
       for (const name of ["espresso", "grinder", "pastry-case", "cafe-table", "cafe-chair", "stool", "pendant"])
