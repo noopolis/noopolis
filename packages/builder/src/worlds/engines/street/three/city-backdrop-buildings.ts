@@ -9,7 +9,7 @@ import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-land
 import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
-import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { screenWalls } from "./city-backdrop-screens.ts";
@@ -27,6 +27,14 @@ import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
+import {
+  BRICKS, PLASTER, STONE, CHURCH, WORKS, BOATS, STATION, RUIN, SLATES, FLATS, BOAT_ROOF, CHAPA, REVOQUE,
+  FLORENCE_INTONACO, FLORENCE_STONE, FLORENCE_CHURCH, FLORENCE_STATION, FLORENCE_WORKS, FLORENCE_TERRACOTTA,
+  FLORENCE_ROOF_FLAT, PARIS_STONE, PARIS_PLASTER, PARIS_BRICKS, PARIS_CHURCH, PARIS_STATION, PARIS_WORKS,
+  PARIS_BOATS, PARIS_SLATES, PARIS_ZINC, BERLIN_ALTBAU, BERLIN_PLATTEN, BERLIN_STONE, BERLIN_CHURCH, BERLIN_WORKS,
+  BERLIN_STATION,
+} from "./city-backdrop-colors.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
 import { roofHeight, roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
@@ -45,28 +53,6 @@ export interface Shell {
 // The building a part takes its looks from (its outline), if any.
 export type OutlineOf = (part: MapBuilding) => MapBuilding | undefined;
 
-const palette = (...hexes: string[]): Rgb[] => hexes.map(rgb);
-const BRICKS = palette("#5e2622", "#7a3529", "#4b2d28", "#2a2726", "#6b3a2c", "#843f30", "#3a2c28", "#5a3226", "#4a3530");
-const PLASTER = palette("#ddd3bf", "#cfc3aa", "#e6dfd0", "#c9bca2"), STONE = palette("#b3a891", "#a39780");
-const CHURCH = palette("#4a3f37", "#3b342f", "#57493e"), WORKS = palette("#5c5450", "#6b5c52", "#4f4a47");
-const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
-const STATION = palette("#86463a"), RUIN = palette("#6e6862");
-const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
-const FLATS = palette("#4a4744", "#55514c", "#3f3d3b"), BOAT_ROOF = palette("#2b2f30", "#3a3330");
-const CHAPA = palette("#c53b28", "#ecb62c", "#358db5", "#5db7a1", "#d15039", "#3b9366", "#d97c39", "#deb47c", "#57a5a9");
-const REVOQUE = palette("#eadcc3", "#d0ad7b", "#e7c89a", "#e8d1b1", "#d2c2a8", "#cba884", "#f6e5c4");
-const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
-const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c"), FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
-const FLORENCE_STATION = palette("#c49664"), FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
-const FLORENCE_TERRACOTTA = palette("#a06e3d", "#935e40", "#885a43", "#7d5544", "#9a6640"), FLORENCE_ROOF_FLAT = palette("#8c5e42", "#966545", "#82563e");
-const PARIS_STONE = palette("#cfc3a5", "#dac8b4", "#c8beaa", "#d4c5ab", "#a69684"), PARIS_PLASTER = palette("#c8beaa", "#cfc3a5", "#d4c5ab", "#bdb39f");
-const PARIS_BRICKS = palette("#b56b4e", "#a45d42", "#c18e5f", "#9c563b");
-const PARIS_CHURCH = palette("#cfc3a5", "#dac8b4", "#a69684"), PARIS_STATION = palette("#cfc3a5", "#d4c5ab");
-const PARIS_WORKS = palette("#a69684", "#8f877b", "#7d8794"), PARIS_BOATS = palette("#203a32", "#4a2528", "#262b30", "#24384c", "#1f332c");
-const PARIS_SLATES = palette("#4c5259", "#4b5159", "#5d6878", "#4f7d73"), PARIS_ZINC = palette("#7d8794", "#5d6878", "#6e747c", "#4c5259");
-const BERLIN_ALTBAU = palette("#e3d8c3", "#d4bf96", "#c69e74", "#d9c6b0", "#b87a68", "#c2c7b8", "#e8e3d8");
-const BERLIN_PLATTEN = palette("#d2d0c8", "#c2c2bc", "#b6b8b5", "#cac6bc"), BERLIN_STONE = palette("#cfc7b4", "#beb5a0", "#d8d1c0", "#b3aa96");
-const BERLIN_CHURCH = palette("#8e4c3b", "#9e5c46", "#c7beaa"), BERLIN_WORKS = palette("#8a857e", "#76726c", "#9c968c"), BERLIN_STATION = palette("#8a959c");
 // The ground storey's height in units and how dark a wall's foot is; gables only on houses under GABLE_AREA square units.
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
@@ -229,8 +215,11 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
 
 /** Draws `owned`, cutting party walls against them and the `around` buildings next to them (drawn elsewhere). A great
  *  landmark of the `map` draws as its own model in the tile of its first part. */
-export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
-  outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
+export const drawBuildings = (...args: Parameters<typeof drawBuildingsInSteps>): void => finishSteps(drawBuildingsInSteps(...args));
+
+// The same, a few buildings a step: a house tile of real roofs takes longer than a frame has.
+export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
+  outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): WorkSteps<void> {
   const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry", porteno = hasPortenoDressing(city);
   const altbau = !!cityStreetscape(city)?.altbauFronts;
   const elev = map ? cityRailElevation(map) : undefined;
@@ -256,11 +245,15 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const party = new PartyWalls<Shell>();
   if (!options.keepPartyWalls) {
     const mine = new Set(plain);
-    for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
+    let added = 0;
+    for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)]) {
       party.add(s, s.building.rings, s.group);
+      if (++added % STEP_BUILDINGS === 0) yield;
+    }
   }
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
-  for (const s of drawn) {
+  for (const [i, s] of drawn.entries()) {
+    if (i && i % STEP_BUILDINGS === 0) yield;
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
@@ -275,6 +268,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   }
 }
 
+const STEP_BUILDINGS = 24;
 const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
 
 /** The colours the backdrop gives a building's walls and roof, as hex. */
