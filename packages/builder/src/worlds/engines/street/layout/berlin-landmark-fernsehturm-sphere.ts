@@ -3,9 +3,9 @@
 // two lift fronts in steel frames, cut open at the section height so its shafts show from above. The glazing leans in
 // with the ball over a steel-clad sill and a wooden ledge, two panes to each of the ball's 24 facets on slim mullions,
 // and shows the city far below and the sky over it. The outer ring of the floor is the Drehring, the turning floor
-// along the windows.
+// along the windows, set with tables for two all round: the rooms' own where they lie, more at the open ends of the hall.
 import {
-  citySolids, inFootprint, outlook, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
+  cafeTable, citySolids, inFootprint, outlook, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
@@ -107,6 +107,18 @@ function glazing(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, r: nu
   }
 }
 
+// Window tables for two on the Drehring where the hall between the rooms opens onto the glazing, their chairs along the
+// ring and a pendant over each, a table every TABLE_GAP metres; the rooms on either side seat their own.
+const TABLE_GAP = 2.2, TABLE_IN = 1.15;
+function windowTables(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, r: number, k: number): void {
+  const [h0, h1] = frame.layout.hall, ring = r - TABLE_IN * k, local = citySolids(), count = Math.floor(TAU * ring / (TABLE_GAP * k));
+  for (let i = 0; i < count; i++) {
+    const a = i * TAU / count, x = cx + ring * Math.cos(a), z = cz + ring * Math.sin(a);
+    if (z > h0 + .65 * k && z < h1 - .65 * k && inside(frame, x, z, .9 * k)) cafeTable(local, x / k, z / k, a + Math.PI / 2, true);
+  }
+  for (const face of local.faces) m.surface(face.points.map(([x = 0, y = 0, z = 0]): Point3 => [x * k, y * k, z * k]), face.paint, face.owner);
+}
+
 /** Where the walk round the core runs, from the core's middle: the core and the clear walk round it, in plan units. */
 export const coreHalf = (k: number): number => (SPHERE_CORE_M + CORE_WALK_M) * k;
 
@@ -119,5 +131,6 @@ export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number)
   ring(m, frame, cx, cz, r - DREHRING * k + .05 * k, r, FLOOR, LOOK.drehring);
   liftCore(m, cx, cz, k);
   glazing(m, frame, cx, cz, r, k);
+  windowTables(m, frame, cx, cz, r, k);
   return m.faces;
 }
