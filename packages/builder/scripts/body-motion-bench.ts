@@ -1,17 +1,19 @@
 // Frame time and load time of the living bodies on two fixed camera paths: Amsterdam at rush hour in a mixed crowd of
 // people, dogs, cats and robots, and the Brewed Awakening café close up. Runs against a dev server or a served build:
 //   node --conditions=noopolis-source scripts/body-motion-bench.ts --origin=http://localhost:56640/ --out=<dir>
-//   [--label=after] [--seconds=12] [--runs=2] [--paths=amsterdam,cafe] [--shots=1]
+//   [--label=after] [--seconds=12] [--runs=2] [--paths=amsterdam,cafe,berlin] [--shots=1]
+// `--origin=dist` serves the static build instead.
 // Prints one JSON line per run: load (navigation to first drawn meshes), frame gaps (median, p95), main-thread work per
 // frame (CPU) and, where the GL offers timer queries, the GPU time of the commands each frame issues.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
 import { bodyLooksSchema, type Society } from "@noopolis/model";
-import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety } from "../src/simulation/cities/index.ts";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { openWorldForCapture, type CaptureCamera } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
+import { serveDist } from "./static-site-driver.ts";
 
 const arg = (name: string, fallback: string): string =>
   process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
@@ -31,6 +33,8 @@ const paths: readonly BenchPath[] = [
     camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: .62 }, sweep: [60, 20] },
   { name: "amsterdam-close", project: () => ({ ...amsterdamSociety(), bodyLooks: crowd }), time: "08:10",
     camera: { anchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 60 }, sweep: [40, 16] },
+  { name: "berlin", project: () => ({ ...berlinSociety(), bodyLooks: crowd }), time: "08:10",
+    camera: { anchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 26 }, sweep: [90, 36] },
   { name: "cafe-close", project: () => registryDocument("society/scene-brewed-awakening") as Society, time: "08:50",
     camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: .62 }, sweep: [12, 4], wheel: [.78, .66, 24] },
 ];
@@ -140,7 +144,8 @@ async function run(browser: Browser, origin: string, bench: BenchPath, seconds: 
 }
 
 async function main(): Promise<void> {
-  const origin = arg("origin", "http://localhost:56640/"), out = path.resolve(arg("out", "body-motion-bench")), label = arg("label", "run");
+  const site = arg("origin", "") === "dist" ? await serveDist() : null;
+  const origin = site?.origin ?? arg("origin", "http://localhost:56640/"), out = path.resolve(arg("out", "body-motion-bench")), label = arg("label", "run");
   const seconds = Number(arg("seconds", "12")), runs = Number(arg("runs", "2")), names = arg("paths", "amsterdam,cafe").split(",");
   await mkdir(out, { recursive: true });
   const browser = await launchChrome();
@@ -154,6 +159,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
+    await site?.close();
   }
   await writeFile(path.join(out, `${label}.json`), JSON.stringify(results, null, 1));
 }
