@@ -201,7 +201,11 @@ test("a resident with two apartments appears only on the occupied floor", option
   await page.locator('.city-resident[data-orbit-id="' + neighbor.id + '"]').waitFor({ state: "attached" });
   assert.equal(await seat.isVisible(), false);
   const unoccupied = await mesh(page);
-  await frame(page, { tick: 1, agents: [{ id, place: "home-2" }] });
+  // Finish the walk up the stairs and into the apartment before checking its occupied seat.
+  await page.evaluate(person => {
+    for (let tick = 1; tick <= 90; tick++)
+      window.world.graph.setLiveFrame({ tick, tickSeconds: 1, agents: [{ id: person, place: "home-2" }] });
+  }, id);
   await seat.waitFor({ state: "visible" });
   assert.notEqual(await mesh(page), unoccupied);
 });
@@ -317,13 +321,14 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   assert.ok(await pane.getAttribute("data-cutaway"), "following indoors opens the rider's home floor automatically");
   assert.equal(await pane.locator(".city-resident .avatar, .city-resident canvas").count(), 0);
   const awake = await position();
-  const night = { ...first, daylight: { minute: 1380, phase: "night", light: .16 } };
+  // Seek from morning to 23:00. A second frame at the morning tick would leave the indoor walk paused.
+  const night = { ...first, tick: first.tick + 930, daylight: { minute: 1380, phase: "night", light: .16 } };
   await frame(page, night);
   const sleeping = await position();
   assert.notDeepEqual(ground(sleeping), ground(awake), "the resident has moved to their mattress");
   assert.ok(await pane.getByRole("button", { name: "Inspect " + person.name, exact: true }).isVisible());
   await keep(page, "follow-agent-in-bed");
-  const neighbor = { ...night, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-1" } : a) };
+  const neighbor = { ...night, tick: night.tick + 60, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-1" } : a) };
   await frame(page, neighbor);
   assert.notDeepEqual(ground(await position()), ground(sleeping), "a neighbor in the same building has a separate home");
   await frame(page, first);
