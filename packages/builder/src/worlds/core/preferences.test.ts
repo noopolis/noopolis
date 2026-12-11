@@ -3,6 +3,7 @@ import { test, type TestContext } from "vitest";
 import {
   DEFAULT_PREFERENCES,
   effectiveCameraTransition,
+  onPreferencesChange,
   PREFERENCES_STORAGE_KEY,
   readPreferences,
   resetPreferences,
@@ -71,9 +72,9 @@ test("continues working in memory when storage throws or is unavailable", (t) =>
   t.onTestFinished(() => setPreferenceStorage(null));
 
   assert.deepEqual(readPreferences(), DEFAULT_PREFERENCES);
-  const updated = updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false });
-  assert.deepEqual(updated, { cameraTransition: "cut", showMinimap: false, showTechnical: false });
-  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false });
+  const updated = updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false, showNames: false });
+  assert.deepEqual(updated, { cameraTransition: "cut", showMinimap: false, showTechnical: false, showNames: false });
+  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false, showNames: false });
   assert.deepEqual(resetPreferences(), DEFAULT_PREFERENCES);
 });
 
@@ -86,8 +87,8 @@ test("keeps an update in memory when storage reads but refuses writes", (t) => {
   setPreferenceStorage(readOnly);
   t.onTestFinished(() => { resetPreferences(); setPreferenceStorage(null); });
 
-  updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false });
-  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false });
+  updatePreferences({ cameraTransition: "cut", showMinimap: false, showTechnical: false, showNames: false });
+  assert.deepEqual(readPreferences(), { cameraTransition: "cut", showMinimap: false, showTechnical: false, showNames: false });
 });
 
 test("technical details stay hidden until switched on", (t) => {
@@ -97,4 +98,22 @@ test("technical details stay hidden until switched on", (t) => {
   assert.equal(readPreferences().showTechnical, true);
   updatePreferences({ showMinimap: false });
   assert.equal(readPreferences().showTechnical, true);
+});
+
+test("names show until switched off, are saved, and tell listeners at once", (t) => {
+  const backing = installMemoryStorage(t);
+  assert.equal(readPreferences().showNames, true);
+  const heard: boolean[] = [];
+  const target = new EventTarget();
+  const window = Object.assign(target, { dispatchEvent: target.dispatchEvent.bind(target) });
+  t.onTestFinished(() => { Reflect.deleteProperty(globalThis, "window"); });
+  Object.defineProperty(globalThis, "window", { value: window, configurable: true });
+  onPreferencesChange((prefs) => heard.push(prefs.showNames));
+  updatePreferences({ showNames: false });
+  assert.equal(readPreferences().showNames, false);
+  assert.match(backing.get(PREFERENCES_STORAGE_KEY) ?? "", /"showNames":false/);
+  updatePreferences({ showMinimap: false });
+  assert.equal(readPreferences().showNames, false, "another change keeps names hidden");
+  updatePreferences({ showNames: true });
+  assert.deepEqual(heard, [false, false, true]);
 });
