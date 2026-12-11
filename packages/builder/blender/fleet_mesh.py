@@ -72,10 +72,10 @@ class Model:
                               cross+hand*width/2) for index in range(8)])
             self.side(steel, along, level, cross+hand*(width/2+.002), radius*.84, radius*.84)
 
-    def seat(self, along, level, cross, colour="#407080", width=.43):
+    def seat(self, along, level, cross, colour="#407080", width=.43, ceiling=3, floor=0):
         if not self.near:
             return
-        self.seats.append([round(value, 4) for value in (along, level, cross)])
+        self.seats.append([round(value, 4) for value in (along,level,cross,ceiling,floor)])
         self.box(colour, (along, level-.055, cross), (.42,.11,width))
         self.box(colour, (along-.198, level+.245, cross), (.09,.52,width), .035)
         self.box(steel, (along, level-.245, cross), (.075,.326,.075))

@@ -52,7 +52,7 @@ it("exports matched close and distant variants with seats inside the body", asyn
       const values = close.body.vertices.filter((_,index) => index % 6 === axis);
       return [Math.min(...values),Math.max(...values)] as const;
     });
-    for (const seat of close.seats) seat.forEach((value,axis) => {
+    for (const [x,y,z] of close.seats) [x,y,z].forEach((value,axis) => {
       const [low,high] = bounds[axis]!;
       expect(value,name).toBeGreaterThan(low);
       expect(value,name).toBeLessThan(high);
@@ -78,6 +78,13 @@ it("instances the same textured car with different lamps and rolls its four whee
   expect(first!.palette![0]).not.toBe(second!.palette![0]);
   expect(first!.canopy?.mesh.surfaceData?.length).toBeGreaterThan(0);
   expect(first!.riders?.[0]?.id).toBe("driver0");
+  for (const car of [first!,second!]) {
+    const rider = car.riders![0]!;
+    const heights = rider.fallbackMesh.vertices.filter((_,key) => key%6===1)
+      .map(value => (value*rider.scale+rider.at[1]!)/MODEL_PER_METRE);
+    expect(Math.max(...heights)).toBeLessThan(VEHICLE_SIZES.sedan.height-.1);
+    expect(Math.min(...heights)).toBeGreaterThan(.13);
+  }
   expect(rollingParts(first!,80)).toHaveLength(5);
   const shape = Float32Array.from(first!.mesh.vertices);
   const draws = new BodyDraws();
@@ -96,6 +103,7 @@ it("keeps the authored tram open when separate moving leaves are in use", async 
   const closed = vehicleAsset({ ...part, doors: [0] },true)!;
   const leaf = vehicleAsset({ ...part, section: "door" },true)!;
   expect(closed.body.vertices.length-open.body.vertices.length).toBe(4*leaf.body.vertices.length);
+  expect(closed.glass!.vertices.length-open.glass!.vertices.length).toBe(4*leaf.glass!.vertices.length);
   const pantograph = vehicleAsset({ ...part, section: "middle", pantograph: "up" },true)!;
   expect(Math.max(...pantograph.body.vertices.filter((_,index) => index%6 === 1))).toBeCloseTo(4.69945,2);
 });

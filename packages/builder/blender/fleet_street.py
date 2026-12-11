@@ -66,10 +66,11 @@ def car(kind, size, near):
                 body.side(rim,along+.134,belt-.237,edge+hand*.008,.136,.029)
             body.box("ink",(base-.14,belt+.095,edge+hand*.052),(.21,.117,.19),.04)
             body.end(steel,base-.248,belt+.095,edge+hand*.052,.154,.075)
-            body.seat(split+.278,.69 if van else .522,hand*side*.51,"#5c5b52")
+            body.seat(split+.278,.69 if van else .522,hand*side*.47,"#5c5b52",ceiling=top-.104,floor=.14)
             if not van:
-                body.seat(split-.55,.53,hand*side*.51,"#5c5b52")
+                body.seat(split-.55,.53,hand*side*.47,"#5c5b52",ceiling=top-.104,floor=.14)
     if near:
+        body.box(rubber,(0,.168,0),(2*half-.42,.068,side*1.72))
         body.box(black,(base-.09,belt-.08,0),(.28,.158,1.26),.023)
         if van:
             body.box("ink",(split-.04,(top+belt)/2,0),(.08,top-belt,side*1.61))
@@ -123,23 +124,57 @@ def bike(kind, saddle, near):
 def boat(kind, near):
     body = Model(near)
     tour, ferry, sail = kind.startswith("tour"),kind=="ferry",kind=="sailboat"
-    half, side = (18,5.52) if ferry else (10.2,2.2) if tour else (3.5,1.25)
+    half, side = (18,5.52) if ferry else (10.2,2.07) if tour else (3.25,1.12)
     paint = "#296255" if "green" in kind else "#985b38" if "wood" in kind or sail else white if kind=="sloep" else "#1e4471"
     def ring(level, multiplier):
+        if ferry:
+            return [(hand*along*multiplier,level,hand*across*multiplier)
+                    for hand in (1,-1) for along,across in [(half-2,-side),(half,-side+2),(half,side-2),(half-2,side)]]
         return [(along*half*multiplier,level,across*side*multiplier) for along,across in
                 [(-1,-.61),(-.91,-1),(.72,-1),(.93,-.62),(1,0),(.93,.62),(.72,1),(-.91,1),(-1,.61)]]
-    body.skin(paint,[ring(-.32,.82),ring(.21,1),ring(.36,1)])
+    body.skin(paint,[ring(-.32,.82),ring(.21,1),ring(.36,1)],not tour)
     body.skin(white,[ring(.36,1),ring(.437,1)],False)
-    body.face("#bc8d58",ring(.442,.985))
+    body.face("#747e81" if ferry else "#bc8d58",ring(.014 if tour else .442,.985))
     if sail:
         body.tube("#845035",(0,.4,0),(0,4.5,0),.066)
         body.face("#e9d8b8",[(-1.6,1,0),(1.2,1,.4),(.02,4.45,0),(-1.8,3.8,0)])
-    if tour or ferry:
-        roof = 3.2 if ferry else 1.41
+    if ferry:
+        # Two rain shelters leave the centre clear for bikes and pedestrians.
+        for hand in (-1,1):
+            edge = hand*(side-.27)
+            body.box(white,(0,3.04,edge*.76),(25,.19,2.95),.08)
+            body.side(glass,0,1.96,edge,24,1.96,2)
+            body.box(white,(0,.77,edge),(24,.64,.12))
+            for step in (range(-6,7) if near else (-6,0,6)):
+                body.box(steel,(step*2,1.72,edge),(.083,2.61,.083))
+                body.seat(step*2,.93,edge*.86)
+            for end in (-1,1):
+                body.box(white,(hand*14,.986,end*(side-.11)),(4,.096,.088))
+                body.box(steel,(hand*16,.714,end*(side-.11)),(.12,.596,.12))
+            body.box("#e4ad27",(hand*(half-.24),.83,0),(.11,.78,side*1.22))
+            body.box(steel,(0,2.681,hand*3.99),(3.1,4.52,.62))
+        body.box(white,(0,4.91,0),(5.4,.51,9.23),.21)
+        body.box("#315067",(0,5.91,0),(4.13,1.51,6.17),.16)
+        body.box(white,(0,6.73,0),(4.7,.16,6.85),.077)
+        if near:
+            for along in (-2.09,2.09):
+                body.end("#ffcb68",along,5.65,0,2.89,.52,8)
+                for across in (-2.1,-.7,.7,2.1):
+                    body.box(white,(along,5.88,across),(.085,1.56,.078))
+            body.tube(steel,(0,6.76,0),(0,8.17,0),.059)
+            body.box(rim,(0,8.15,0),(.31,.22,1.45))
+    if tour:
+        roof = 1.31
         centre = -half*.08
-        body.box(white,(centre,roof,0),(half*1.52,.08,side*1.62),.031)
+        body.box(white,(centre,roof+.106,0),(half*1.52,.051,.23))
+        body.box(white,(-half*.89,.41,0),(half*.14,.06,side*1.67))
+        body.face(white,[(half*.66,.44,-side*.98),(half*.66,.44,side*.98),*ring(.44,1)[5:2:-1]])
         for hand in (-1,1):
             edge = hand*side*.78
+            body.face(glass,[(centre+half*.74*x,roof+rise,across) for x,rise,across in
+                             [(-1,0,edge),(1,0,edge),(1,.106,0),(-1,.106,0)]],2)
+            body.box("#695848",(centre,.413,hand*side*.88),(half*1.49,.045,side*.23))
+            body.box(white,(centre,roof,edge),(half*1.52,.087,.11))
             body.side(glass,centre,(roof+.47)/2,edge,half*1.48,roof-.47,2)
             body.end(glass,centre+hand*half*.74,(roof+.47)/2,0,side*1.56,roof-.47,2)
             body.box(paint,(centre,.51,edge),(half*1.48,.154,.082))
@@ -147,16 +182,20 @@ def boat(kind, near):
                 along = centre+half*1.48*(index/(10 if near else 2)-.5)
                 body.box(rim,(along,(roof+.45)/2,edge),(.073,roof-.45,.083))
                 if near:
-                    body.seat(along,.39 if tour else .87,edge*.75)
-                    body.box(steel,(along,roof+.04,0),(.067,.041,side*1.6))
+                    if index<10:
+                        body.seat(along+.62,.405,edge*.75,ceiling=roof+.024,floor=-.22)
+                    body.tube(rim,(along,roof,edge),(along,roof+.106,0),.029,5)
             if near:
-                body.box("#365968",(centre,roof+.042,hand*side*.36),(half*1.47,.012,side*.55))
                 body.side(white,centre,.267,hand*(side+.008),2.1,.14,6)
-        if ferry:
-            body.box(white,(0,roof+.48,0),(5,.96,6))
-            body.box("#325266",(0,roof+1.6,0),(5.2,1.3,6.2))
-            body.box(white,(0,roof+2.32,0),(5.65,.16,6.6))
-    elif not sail:
+                body.box("#fa7550" if hand<0 else "#35c69a",(half*.68,.55,edge),(.18,.16,.13))
+        if near:
+            for index in range(12):
+                def point(step):
+                    angle = step*math.tau/12
+                    return (-9.12,.773+.264*math.cos(angle),.264*math.sin(angle))
+                body.tube(white if index%3==0 else "#f3571c",point(index),point(index+1),.065,6)
+            body.seats.sort(key=lambda seat: (seat[0],seat[2]))
+    elif not sail and not ferry:
         for along in (-2.22,-.9,.52,1.58):
             body.box("#b07a4d",(along,.663,0),(.392,.072,1.82))
         if near:

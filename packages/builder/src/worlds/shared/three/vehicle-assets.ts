@@ -14,9 +14,11 @@ export interface FleetPart {
   tail?: boolean;
 }
 
+type Seat = readonly [along: number, level: number, cross: number, ceiling?: number, floor?: number];
+
 interface Sheet {
   wheels: Record<string, [number, number, number, number, number, boolean, number][]>;
-  seats: Record<string, Vec3[]>;
+  seats: Record<string, Seat[]>;
   width: number;
   floor: number;
   doorWidth: number;
@@ -27,7 +29,7 @@ interface Sheet {
 export interface VehicleAsset {
   body: CityMesh;
   glass?: CityMesh;
-  seats: readonly Vec3[];
+  seats: readonly Seat[];
   wheels: boolean;
 }
 
@@ -110,8 +112,9 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
     for (const along of part.doors ?? sheet.doors ?? []) {
       for (const side of sheet.bus ? [1] : [-1,1]) for (const leaf of [-1,1]) {
         const slide = part.open ? sheet.doorWidth/2-.06 : 0;
-        shell.append(door, unit, false, false, [along+leaf*(sheet.doorWidth/4+slide), sheet.floor,
-          side*(sheet.width/2+(part.open ? .08 : .02))], side);
+        const offset: Vec3 = [along+leaf*(sheet.doorWidth/4+slide), sheet.floor, side*(sheet.width/2+(part.open ? .08 : .02))];
+        shell.append(door, unit, false, false, offset, side);
+        if (near) glazing.append(door, unit, true, false, offset, side);
       }
     }
   }

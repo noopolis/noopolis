@@ -29,11 +29,17 @@ def door(spec, near):
     leaf = Model(near)
     width, height = spec["doorWidth"]/2, spec["doorHeight"]
     if near:
-        leaf.box(spec["livery"]["door"], (0,height/2,0), (width-.012,height,.036))
+        paint = spec["livery"]["door"]
+        leaf.box(paint, (0,height*.16,0), (width-.012,height*.32,.036))
+        leaf.box(paint, (0,height*.97,0), (width-.012,height*.06,.036))
+        for side in (-1,1):
+            leaf.box(paint,(side*width*.465,height*.63,0),(width*.07-.012,height*.62,.036))
+            leaf.box(black,(side*width*.4025,height*.63,0),(width*.055,height*.62,.044))
+            leaf.box(black,(0,height*(.63+side*.295),0),(width*.75,height*.03,.044))
+        leaf.side(glass,0,height*.63,0,width*.75,height*.56,2)
     else:
         leaf.side(spec["livery"]["door"],0,height/2,0,width-.012,height)
-    leaf.side(black,0,height*.63,.023,width*.86,height*.62)
-    leaf.side("#304656",0,height*.63,.026,width*.75,height*.56, 2 if near else 0)
+        leaf.side("#304656",0,height*.63,.026,width*.75,height*.56)
     if near:
         leaf.side(rubber,0,.06,.025,width-.012,.096)
         leaf.side("#f5b634",0,.125,.024,width-.012,.025)
@@ -77,6 +83,15 @@ def cab(body, spec, start, end, lower, upper):
         return [(along, level, half*width*hand) for hand in (1,-1)]
     body.face("#365163",wind(.06,.68,.012)+wind(.79,.62,.012)[::-1],2)
     body.face("#ffca66",wind(.82,.53,.014)+wind(.965,.53,.014)[::-1],spec["display"])
+    if spec.get("bus") and len(spec["rows"])>1:
+        # The upper deck looks out above the destination blind.
+        lower, upper = spec["rows"][1]
+        def upper_screen(level, width, offset):
+            along = crown-.06*(level-cap)/(roof-.13-cap)+offset
+            return [(along, level, half*width*hand) for hand in (1,-1)]
+        for colour, border, offset in [(black,.065,.009),("#365163",0,.014)]:
+            extent = .703+border/2
+            body.face(colour,upper_screen(lower-border,extent,offset)+upper_screen(upper+border,extent,offset)[::-1],2)
     body.end(black,end+.012,base+.14,0,.38,.15,6)
     body.box(black,(end-.03,base+.017,0),(.06,.11,half*1.35))
 
@@ -114,11 +129,12 @@ def windows(body, spec, start, end, hand, levels):
                 body.side(steel,centre,level+sign*((upper-lower)/2-.02),cross+hand*.015,step-post,.022)
             body.side(black,centre,upper-.22,cross+hand*.018,step-post,.037)
             floor = spec["floor"] if not index else lower-.55
-            seat = min(floor+.46,upper-1.05)
+            ceiling = levels[index+1][0]-.605 if index+1<len(levels) else height-.174
+            seat = min(floor+.46,ceiling-.93)
             if step>.63 and seat>.27:
-                body.seat(centre,seat,hand*(width/2-.37),spec.get("seat","#386483"))
+                body.seat(centre,seat,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
                 if step>1.64:
-                    body.seat(centre+.61,seat,hand*(width/2-.37),spec.get("seat","#386483"))
+                    body.seat(centre+.61,seat,hand*(width/2-.431),spec.get("seat","#386483"),ceiling=ceiling,floor=floor-.094)
             if bay%2==0:
                 body.tube("#d1a739",(centre-step*.38,floor,cross*.49),(centre-step*.38,upper+.1,cross*.49),.021,5)
     wall(paint["body"],bottom,height-.13)
@@ -172,7 +188,12 @@ def coach(spec, driving, near):
                 continue
             windows(body,spec,cursor,left,hand,spec["rows"])
             head = floor+spec["doorHeight"]
-            body.side(paint["body"],doorway,(height-.1+head)/2,hand*width/2,spec["doorWidth"],height-.1-head)
+            if bus and len(spec["rows"])>1:
+                # The doors only interrupt the lower deck.
+                windows(body,{**spec,"underside":head,"floor":spec["rows"][1][0]-.55,
+                        "foot":None,"stripe":None},left,right,hand,spec["rows"][1:])
+            else:
+                body.side(paint["body"],doorway,(height-.1+head)/2,hand*width/2,spec["doorWidth"],height-.1-head)
             body.box(rubber,(doorway,floor-.045,hand*(width/2-.08)),(spec["doorWidth"],.09,.17))
             cursor = right
         windows(body,spec,cursor,end,hand,spec["rows"])
