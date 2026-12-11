@@ -139,6 +139,9 @@
     "historicBefore": 1850,
     "historicRoof": "hipped"
   },
+  "streetscape": {
+    "altbauFronts": true
+  },
   "landmarks": {
     "brandenburger-tor": "berlin/brandenburger-tor",
     "reichstag": "berlin/reichstag",

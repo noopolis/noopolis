@@ -139,7 +139,10 @@ void main(){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
-  bool classical=facadeMode>.5;
+  bool classical=facadeMode>.5&&facadeMode<1.5;
+  // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
+  // windows, a string course at each floor, a cornice band over a rusticated ground floor.
+  bool stucco=facadeMode>1.5&&style>.5&&style<2.5;
   bool house=style<3.5;
   bool curtain=style>6.5;
   float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
@@ -196,6 +199,7 @@ void main(){
   }else{
     hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;
   }
+  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=.26;hi=1.1;}
   if(door&&!classical){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
@@ -276,6 +280,17 @@ void main(){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }` : ""}
   vec3 detail=base;
+  if(stucco){
+    vec3 orn=sunShadeWith(mix(wallAlbedo,vec3(.94,.91,.85),.5)*shade,sunFace,shadowVis);
+    float framed=shows&&!door?1.:0.,upper=k>.5?1.:0.;
+    float o=framed*span(x,-hw-.075,hw+.075,wx)*span(y,lo-.03,hi+.05,wy);
+    o=max(o,framed*upper*span(x,-hw-.11,hw+.11,wx)*span(y,hi+.07,hi+.15,wy));
+    o=max(o,upper*.75*span(y,0.,.06,wy));
+    o=max(o,span(up,ground-.1,ground+.02,wy));
+    o=max(o,span(up,roof-.3,roof+1.,wy));
+    detail*=1.-.14*(1.-upper)*span(mod(up,.24),0.,.03,wy)*fine;
+    detail=mix(detail,orn,o*fine);
+  }
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);

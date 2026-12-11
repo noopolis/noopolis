@@ -76,9 +76,10 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const hasBridgeRail = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE));
   const groundCeiling = (hasBridgeRail ? Math.max(BRIDGE_Y + 0.4, VIADUCT_TRACK_Y + 2.5) : BRIDGE_Y + 0.4) + maxTerrain + (map.hasTerrain ? 1.2 : 0);
   const detailCeiling = streetDetailCeiling(map);
-  const facadeMode = cityStreetscape(map.city)?.buildingDressing === "classical-masonry" ? 1 : 0;
-  const effectiveDetailCeiling = facadeMode ? GROUND_Y + top : detailCeiling;
-  const classicalDetail = facadeMode
+  const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
+  const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : 0;
+  const effectiveDetailCeiling = classical ? GROUND_Y + top : detailCeiling;
+  const classicalDetail = classical
     ? (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>): void => {
       const x0 = index.left + column * DETAIL_TILE, z0 = index.near + row * DETAIL_TILE;
       const x1 = x0 + DETAIL_TILE, z1 = z0 + DETAIL_TILE;

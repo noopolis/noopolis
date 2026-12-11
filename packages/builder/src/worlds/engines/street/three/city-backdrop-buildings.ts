@@ -18,6 +18,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
+import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-porteno.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
@@ -101,7 +102,8 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
     if (use === "civic") return pick(BERLIN_STONE, seed >>> 1);
     if (year >= 1960 && year <= 1990) return pick(BERLIN_PLATTEN, seed >>> 2);
     if (year >= 1850 && year <= 1930) return pick(BERLIN_ALTBAU, seed >>> 3);
-    return seed % 3 === 0 ? pick(BERLIN_PLATTEN, seed >>> 2) : pick(BERLIN_ALTBAU, seed >>> 3);
+    const kind = frontKind(city, building);
+    return kind === "platte" || (!kind && seed % 3 === 0) ? pick(BERLIN_PLATTEN, seed >>> 2) : pick(BERLIN_ALTBAU, seed >>> 3);
   }
   if (use === "houseboat") return pick(BOATS, seed);
   if (use === "church") return pick(CHURCH, seed);
@@ -189,6 +191,7 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
   const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry", porteno = hasPortenoDressing(city);
+  const altbau = !!cityStreetscape(city)?.altbauFronts;
   const elev = map ? cityRailElevation(map) : undefined;
   const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
   const recordFlat = (index: number, fn: () => void): void => {
@@ -212,13 +215,14 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    const exposed = dressing === "zakkyo" || porteno ? [] as ExposedEdge[] : undefined;
+    const exposed = dressing === "zakkyo" || porteno || altbau ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     roof(sink, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
+    else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.top);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }

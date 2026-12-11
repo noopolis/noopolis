@@ -121,6 +121,9 @@ const streetscapeSchema = z.strictObject({
   roofTerraces: z.boolean().optional(),
   balconies: z.boolean().optional(),
   shopAwnings: z.boolean().optional(),
+  // Berlin's Gruenderzeit dressing: stucco window surrounds, hoods and string courses on house and shop fronts, stacked
+  // balconies with iron railings and a projecting main cornice on Altbau fronts, and loggia stacks on Plattenbau slabs.
+  altbauFronts: z.boolean().optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 
