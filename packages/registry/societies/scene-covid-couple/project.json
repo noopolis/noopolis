@@ -8,6 +8,10 @@
     "sceneRenderer": "city",
     "worldLayout": "buenos-aires-almagro",
     "behavior": "behavior/modern-city",
+    "worldFocus": {
+      "place": "home-mara-julian",
+      "lock": false
+    },
     "liveSession": {
       "startMinute": 420
     },
