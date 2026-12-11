@@ -14,9 +14,10 @@ const urls = (found: Record<string, Asset>, pattern: RegExp): Map<string, Asset>
     const match = pattern.exec(path);
     return match ? [[match.slice(1).join("."), url] as const] : [];
   }));
-const pageUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/pages/*.json", { query: "?url", import: "default" }),
+let pages: Map<string, Asset> | undefined, overviews: Map<string, Asset> | undefined;
+const pageUrls = () => pages ??= urls(import.meta.glob<string>("../../../../../../registry/cities/*/pages/*.json", { query: "?url", import: "default" }),
   /cities\/([^/]+)\/pages\/([^/]+)\.json$/);
-const overviewUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/overview.json", { query: "?url", import: "default" }),
+const overviewUrls = () => overviews ??= urls(import.meta.glob<string>("../../../../../../registry/cities/*/overview.json", { query: "?url", import: "default" }),
   /cities\/([^/]+)\/overview\.json$/);
 
 const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;
@@ -32,10 +33,11 @@ export function providePagedText(name: string, text: string): void {
 export const pagedText = (name: string): string | null =>
   given.get(name) ?? (globalThis as OfflineCityHost).__noopolisCityMap?.(name) ?? null;
 
-function load<T>(name: string, asset: Asset | undefined): Promise<T> {
+function load<T>(name: string, findAsset: () => Asset | undefined): Promise<T> {
   const known = pending.get(name);
   if (known) return known as Promise<T>;
   const text = pagedText(name);
+  const asset = text === null ? findAsset() : undefined;
   const parse = (body: string): Promise<T> => isMainThread() ? parseJsonSliced<T>(body) : Promise.resolve(JSON.parse(body) as T);
   const loading = (text !== null ? parse(text) : asset
     ? asset().then((url) => fetch(url)).then((response) => {
@@ -49,5 +51,5 @@ function load<T>(name: string, asset: Asset | undefined): Promise<T> {
   return loading;
 }
 
-export const loadCityOverviewFile = (id: string): Promise<CityOverviewFile> => load(id + ".overview", overviewUrls.get(id));
-export const loadCityPageFiles = (id: string, key: string): Promise<CityMapFiles> => load(id + ".page." + key, pageUrls.get(id + "." + key));
+export const loadCityOverviewFile = (id: string): Promise<CityOverviewFile> => load(id + ".overview", () => overviewUrls().get(id));
+export const loadCityPageFiles = (id: string, key: string): Promise<CityMapFiles> => load(id + ".page." + key, () => pageUrls().get(id + "." + key));
