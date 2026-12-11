@@ -12,7 +12,7 @@ import { compileProject, emptyWorkspace, validateSociety, type Society } from "@
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { captureSimulationStep, readyTick } from "../../../../../scripts/landing-capture-page.ts";
+import { captureSimulationStep, readyTick } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
