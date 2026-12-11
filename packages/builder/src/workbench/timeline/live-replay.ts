@@ -92,9 +92,11 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     setReplayTick(project.current, tick);
     setView({ tick, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
   };
+  // Closes the replay at once, so a step already due before the next render finds it closed.
   const backToLive = (): void => {
     token.current++;
     if (viewRef.current) clearVoices();
+    viewRef.current = null;
     setReplayTick(project.current, undefined);
     setView(null);
   };
@@ -117,6 +119,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   React.useEffect(() => {
     if (!view || !playing) { stepped.current = false; return; }
     const timer = setTimeout(() => {
+      if (viewRef.current !== view) return;
       const mine = ++token.current, from = view.output.frame;
       void store().read(view.tick, true).then((next) => {
         if (mine !== token.current) return;
