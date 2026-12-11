@@ -125,7 +125,7 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
   for (const s of [-1, 1]) {
     const x = s * 1.3, z = back + Math.min(1, deep - .4);
     plan.place(x, z, .78, .78, () => {
-      plan.homePlaces.push(homeSeat(x, .56, z, s > 0 ? Math.PI : 0, .39));
+      plan.homePlaces.push(homeSeat(x, .56, z, s > 0 ? Math.PI : 0, .39, x, { kind: "chair" }));
       m.box(x, FLOOR, z, .78, .42, .78, CLOTH);
       m.box(x + s * .32, .56, z, .14, .5, .78, "#6f2f2b");
     });
@@ -192,7 +192,7 @@ const chairs = (length: number): number[] => {
 
 // A dining chair whose back is on the side `s` (+1 toward +z).
 function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, aisleX = x): void {
-  plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX));
+  plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX, { kind: "table" }));
   diningChair(m, x, z, -s * Math.PI / 2, "#7a5236", "#b5875b");
 }
 
@@ -204,6 +204,8 @@ function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tile
   const length = Math.max(.9, Math.min(run, w - 1.9)), cx = side * (w / 2 - .85 - length / 2);
   plan.place(cx, back + .35, length, .64, () => {
     kitchenRun(m, { x: cx, back: back + .02, length, carcass: "#3f5a66", worktop: "#c49a66", sink: true, hob: true, side: -side });
+    // The cook stands before the hob, the worktop's face a step ahead.
+    plan.homePlaces.push(homeStand(cx - side * (length / 2 - .4), back + .9, -Math.PI / 2, true, { kind: "stove", top: .96 - FLOOR, front: .26 }));
     tileWall(m, cx - length / 2, cx + length / 2, back, .96, .62, tiles);
     groutLines(m, cx - length / 2, cx + length / 2, back, .96, .62);
   });
@@ -217,6 +219,7 @@ function range({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles:
     m.box(x, FLOOR, back + .4, 1.3, .8, .7, "#2d2b2a");
     m.box(x, .94, back + .4, 1.35, .05, .74, "#545250");
     m.box(x, 1.6, back + .05, 1.2, .05, .08, "#b87333");
+    plan.homePlaces.push(homeStand(x, back + 1.01, -Math.PI / 2, true, { kind: "stove", top: .99 - FLOOR, front: .26 }));
   });
   const sx = -side * (w / 2 - .9);
   plan.place(sx, back + .28, 1.2, .46, () => m.box(sx, FLOOR, back + .28, 1.2, .85, .46, "#9c8466"));
@@ -248,7 +251,7 @@ function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number):
     roundTable(m, x, z, .42, .78, "#c69d6d", "#8a6a48");
     tableThings(m, x, z, .78, 1);
     for (const dx of [-1, 1]) {
-      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0));
+      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0, .22, x + dx * .72, { kind: "table" }));
       diningChair(m, x + dx * .72, z, dx > 0 ? Math.PI : 0, "#7a5236", "#b5875b");
     }
   })) return;
