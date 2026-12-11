@@ -116,6 +116,7 @@ async function shots(origin: string, out: string): Promise<void> {
     for (const run of shotRuns()) {
       const city = CITIES[run.city]!, poses: Record<string, Pose> = { street: city.street, tour: city.tour, ...city.extra };
       const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      try {
       await open(page, site ? site.origin : origin, society(city, run.state), city.tour);
       await jumpTo(page, TIMES["noon"]!);
       await page.addStyleTag({ content: hideChrome });
@@ -127,6 +128,7 @@ async function shots(origin: string, out: string): Promise<void> {
         await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
         await page.locator(".orbit-pane").screenshot({ path: path.join(out, [run.city, run.state, name, time].join("-") + ".png") });
       }
+      } catch (error) { console.log(run.city, run.state, "failed", String(error).slice(0, 300)); }
       await page.close();
     }
   } finally { await browser.close(); await site?.close(); }
@@ -157,6 +159,7 @@ async function frames(origin: string, out: string): Promise<void> {
     for (const name of list("PROBE_CITIES", Object.keys(CITIES))) for (const state of list("PROBE_STATES", STATES)) {
       const city = CITIES[name]!, page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
       const started = Date.now();
+      try {
       await open(page, site ? site.origin : origin, society(city, state), city.tour);
       await settled(page);
       const loadMs = Date.now() - started;
@@ -169,6 +172,11 @@ async function frames(origin: string, out: string): Promise<void> {
       const street = await rest(page, ms);
       result[name + "/" + state] = { loadMs, tour, street };
       console.log(name, state, JSON.stringify(result[name + "/" + state]));
+      } catch (error) {
+        // One state that never settles is reported, and the others still run.
+        result[name + "/" + state] = { error: String(error).slice(0, 300) };
+        console.log(name, state, "failed", String(error).slice(0, 300));
+      }
       await page.close();
     }
   } finally { await browser.close(); await site?.close(); }
