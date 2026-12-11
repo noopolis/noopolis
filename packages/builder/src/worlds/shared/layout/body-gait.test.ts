@@ -51,3 +51,16 @@ test("a person swings only the arms past its shoulder line and never the head", 
   assert.equal(gaitPoint([.05, .95, .3], 1, person)[0], .05);
   assert.ok(gaitPoint([0, .1, .1], 1, person)[0]! * gaitPoint([0, .1, -.1], 1, person)[0]! < 0);
 });
+
+test("a four-legged walk swings only what stands below the model's own legs, short legs in short steps", () => {
+  const trot = [gaitKinds.trot, 0] as const, short = .13;
+  // A short-legged dog's chest at 0.2 rides over its legs, though a frame without a leg height would swing it.
+  const chest: Point = [.2, .2, .05];
+  assert.equal(gaitPoint(chest, 1, trot, short)[0], gaitPoint(chest, -1, trot, short)[0]);
+  assert.notEqual(gaitPoint(chest, 1, trot)[0], gaitPoint(chest, -1, trot)[0]);
+  // Its paw steps in proportion to its legs, and the default frame walks as before.
+  const paw: Point = [.2, .01, .05];
+  const stride = (legs?: number): number => gaitPoint(paw, 1, trot, legs)[0] - gaitPoint(paw, -1, trot, legs)[0];
+  assert.ok(Math.abs(stride(short) / stride(.3) - short / .3) < .02, "stride follows leg height");
+  assert.deepEqual(gaitPoint(paw, .5, trot, .3), gaitPoint(paw, .5, trot));
+});

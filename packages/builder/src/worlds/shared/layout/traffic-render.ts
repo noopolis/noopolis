@@ -18,7 +18,7 @@ export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
   const moved = !deformation ? point : isIdlePacked(deformation) ? idlePoint(point, deformation, gait, instance.mesh?.idleFrame)
     : robotMotionPoint(point, deformation);
   const { at, scale, turn: [c = 1, s = 0], step } = instance;
-  const [x = 0, y = 0, z = 0] = gaitPoint(moved, step, gait);
+  const [x = 0, y = 0, z = 0] = gaitPoint(moved, step, gait, instance.mesh?.idleFrame?.[3]);
   return [(at[0] ?? 0) + scale * (c * x - s * z), (at[1] ?? 0) + scale * y, (at[2] ?? 0) + scale * (s * x + c * z)];
 }
 

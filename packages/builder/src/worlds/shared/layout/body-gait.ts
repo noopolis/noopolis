@@ -14,7 +14,8 @@ export const gaitKinds = Object.freeze({
   robot: 0,
   // Two legs below 0.44 at |z| < 0.1 and arms at |z| >= 0.15: people, androids, tin robots (tune 1 rocks stiffly).
   biped: 1,
-  // Four legs below 0.3, body over x in [-0.42, 0.42], head ahead, tail behind: a diagonal trot (tune wags the tail).
+  // Four legs below their own height (the model's idle frame, else 0.3), body over x in [-0.42, 0.42], head ahead,
+  // tail behind: a diagonal trot (tune wags the tail). Short legs take short steps.
   trot: 2,
   // A floating body that bobs; rotors above 0.95 shimmer.
   hover: 3,
@@ -36,8 +37,12 @@ export const robotGait: BodyGait = [0, 0];
 
 const clamp = (v: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, v));
 
-/** A model point moved by a look's gait at phase sine `s` (JavaScript twin of bodyGaitShader). */
-export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undefined): Point {
+// How tall a four-legged model's legs stand: its idle frame's leg height (body-idle-pose.ts), else the frame's 0.3.
+const legHeight = (legH: number | undefined): number => legH && legH > 0 ? legH : .3;
+
+/** A model point moved by a look's gait at phase sine `s` (JavaScript twin of bodyGaitShader); `legH` is the leg height
+ * of a four-legged model's idle frame. */
+export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undefined, legH?: number): Point {
   let x = point[0] ?? 0, y = point[1] ?? 0, z = point[2] ?? 0;
   const kind = gait?.[0] ?? 0, tune = gait?.[1] ?? 0;
   if (kind === 0) {
@@ -69,11 +74,11 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
     return [x, y, z];
   }
   if (kind === 2) {
-    const legs = clamp((.3 - y) / .24), pair = Math.sign(z) * (x >= 0 ? 1 : -1), swing = legs * pair * s;
+    const L = legHeight(legH), reach = L / .3, leg = clamp((L - y) / (.8 * L)), pair = Math.sign(z) * (x >= 0 ? 1 : -1), swing = leg * pair * s;
     // The paw ahead folds up under the leg; the back rocks over the stride and the head nods at each footfall.
-    const body = clamp((y - .26) / .1), tail = body * clamp((-x - .42) / .2), head = body * clamp((x - .36) / .1);
-    const fold = Math.max(0, swing) * clamp((.12 - y) / .08);
-    return [x + .16 * swing - .04 * fold, y + .05 * Math.max(0, swing) + .025 * fold + body * (.025 * Math.abs(s) + .04 * x * s) - .02 * head * Math.abs(s),
+    const body = clamp((y - L + .04) / .1), tail = body * clamp((-x - .42) / .2), head = body * clamp((x - .36) / .1);
+    const fold = Math.max(0, swing) * clamp((.4 * L - y) / (.27 * L));
+    return [x + (.16 * swing - .04 * fold) * reach, y + (.05 * Math.max(0, swing) + .025 * fold) * reach + body * (.025 * Math.abs(s) + .04 * x * s) - .02 * head * Math.abs(s),
       z + tune * .16 * tail * s];
   }
   if (kind === 3) {
@@ -97,10 +102,10 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
   return [x + .09 * swing, y + .05 * Math.max(0, swing) + .015 * Math.abs(s) * (1 - legs), z];
 }
 
-// The GLSL twin of gaitPoint, for the scene and shadow shaders: `vec3 bodyGaitPoint(vec3 p, float s, vec2 g)`.
+// The GLSL twin of gaitPoint, for the scene and shadow shaders: `vec3 bodyGaitPoint(vec3 p, float s, vec2 g, float legH)`.
 export const bodyGaitShader = `${baristaGaitShader}
 float gaitClamp(float v){return clamp(v,0.,1.);}
-vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
+vec3 bodyGaitPoint(vec3 p, float s, vec2 g, float legH){
   float k=g.x, tune=g.y;
   if(k>8.5) return baristaPoint(p,s,tune);
   if(k<.5){
@@ -134,10 +139,11 @@ vec3 bodyGaitPoint(vec3 p, float s, vec2 g){
     return p;
   }
   if(k<2.5){
-    float legs=gaitClamp((.3-p.y)/.24), swing=legs*sign(p.z)*(p.x>=0.?1.:-1.)*s;
-    float body=gaitClamp((p.y-.26)/.1), tail=body*gaitClamp((-p.x-.42)/.2), head=body*gaitClamp((p.x-.36)/.1);
-    float fold=max(0.,swing)*gaitClamp((.12-p.y)/.08);
-    return vec3(p.x+.16*swing-.04*fold, p.y+.05*max(0.,swing)+.025*fold+body*(.025*abs(s)+.04*p.x*s)-.02*head*abs(s), p.z+tune*.16*tail*s);
+    float L=legH>0.?legH:.3, reach=L/.3;
+    float leg=gaitClamp((L-p.y)/(.8*L)), swing=leg*sign(p.z)*(p.x>=0.?1.:-1.)*s;
+    float body=gaitClamp((p.y-L+.04)/.1), tail=body*gaitClamp((-p.x-.42)/.2), head=body*gaitClamp((p.x-.36)/.1);
+    float fold=max(0.,swing)*gaitClamp((.4*L-p.y)/(.27*L));
+    return vec3(p.x+(.16*swing-.04*fold)*reach, p.y+(.05*max(0.,swing)+.025*fold)*reach+body*(.025*abs(s)+.04*p.x*s)-.02*head*abs(s), p.z+tune*.16*tail*s);
   }
   if(k<3.5){
     float rotor=step(.95,p.y);
