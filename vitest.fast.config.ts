@@ -6,6 +6,7 @@ import { project } from "./vitest.shared.ts";
 // A file that took over 10 s in a fast run on the 4090, or 5 s in a full run, or that needs a build, is listed here
 // and runs only nightly; so do the builder's serial tests (`serialTests`) and every `-browser` test.
 export const nightlyOnly = [
+  "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
   "packages/builder/src/simulation/cities/amsterdam-day.test.ts",
   "packages/builder/src/simulation/catalog/amsterdam-society.test.ts",

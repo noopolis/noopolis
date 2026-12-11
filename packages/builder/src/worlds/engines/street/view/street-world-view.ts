@@ -14,6 +14,7 @@ import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-v
 import { streetMapVisits } from "./street-map-visits.ts";
 import { streetPlaceChooser } from "./street-place-chooser.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
+import { cityDirector } from "./city-director.ts";
 import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
 import { occludingBuildings } from "./street-occluders.ts";
@@ -73,6 +74,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
+  const director = city.mapCity ? cityDirector({ pane, ui, project, transit: city.transit, follow, flying: () => flight.active, signal, offer: ui.focus === project.id && !ui.shelf }) : undefined;
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     tour?.stop(); follow.stop(); tip.hide();
     const from = camera;
@@ -148,7 +150,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     updateSelection();
     tourEvents?.abort();
     tour = null;
-    delete pane.dataset["tour"];
+    if (classic) delete pane.dataset["tour"]; // a real map's tour (city-director.ts) keeps its own
     if (classic && !target && !mark && !follow.active) {
       tourEvents = new AbortController();
       tour = cityTour({ pane, toolbar, state: ui, bounds: scopeBounds, places: districtBuildings.filter(b => b.kind !== "park"),
@@ -232,8 +234,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id, null, mark); frameStreetLandmark(mark, city, space, ui, camera, flight, draw); return true;
   }
   function go(id: string, personId?: string | null, building?: StreetBuilding | null, notify = true, floor?: number): boolean {
-    if (lock.refuses(id)) return false;
-    follow.stop(); tour?.stop();
+    if (lock.refuses(id)) return false; follow.stop(); tour?.stop();
     const stop = city.transit?.stations.get(id);
     if (stop && camera) return showLandmark(stop);
     const { site: destination, district: area, room: nextRoom } = resolve(id, ui.buildingRoom ?? undefined);
@@ -311,9 +312,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function closeInterior(): boolean {
     const openId = overlay?.id || (target && target.kind !== "park" ? target.id : null) || ui.cityTarget;
     if (!openId || lock.locked) return false;
-    tour?.stop();
-    flight.cancel();
-    tip.hide();
+    tour?.stop(); flight.cancel(); tip.hide();
     const from = camera;
     const before = space.getBoundingClientRect();
     if (target) {
@@ -341,8 +340,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function up(): boolean {
     if (landmark && !lock.locked) return go(project.id);
-    if (lock.locked || (!target && !district)) return false;
-    return go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
+    return lock.locked || (!target && !district) ? false : go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
   }
   function fit(): void {
     follow.stop(); tour?.stop();
@@ -394,7 +392,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       return openPlace(placeId, roomKey);
     },
     memory: painter.memory, choosePlace: (choice) => chooser?.set(choice),
-    setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); },
+    setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); director?.frame(frame); },
     dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
   };
 }
