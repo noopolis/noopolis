@@ -1,5 +1,4 @@
 import type { Society } from "@noopolis/model";
-import { drawIcons } from "@noopolis/ui";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { cityLabels, citySymbols, type CrownOf } from "./city-labels.ts";
 import { cityNameTags } from "./city-name-tags.ts";
@@ -62,7 +61,6 @@ export function streetToolbar(pane: HTMLElement, plan: unknown, ui: { cityTab?: 
   (pane.querySelector<HTMLElement>(".world-hud") || pane).append(bar);
   const planToggle = viewLayerButton(pane, "grid", "Street plan", plan);
   planToggle.dataset["cityPlan"] = "";
-  drawIcons(bar);
   return { toolbar, actions: act, finderButton, planToggle };
 }
 
@@ -77,7 +75,6 @@ export function viewLayerButton(pane: HTMLElement, symbol: string, label: string
   button.append(iconNode(symbol));
   if (!iconOnly) button.append(span(label));
   layers.append(button);
-  drawIcons(button);
   return button;
 }
 
@@ -297,5 +294,4 @@ export function renderMembershipLinks(travel: HTMLElement, destinations: readonl
     return button;
   }));
   pane.append(travel);
-  drawIcons(travel);
 }

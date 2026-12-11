@@ -3,7 +3,6 @@ import type { WorldDressing } from "../../../core/index.ts";
 import { iconNode } from "../../../shared/view/index.ts";
 import { vehiclePlace, type TrackedVehicle } from "../layout/street-place-index.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
-import { drawIcons } from "@noopolis/ui";
 import { streetVehicleNames } from "./street-names.ts";
 import type { ActorPose, FollowEntry, FrameTarget, StreetUi } from "./street-view-types.ts";
 
@@ -80,7 +79,6 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   hintButton.dataset["followInterior"] = "";
   hintButton.hidden = true;
   root.after(hintButton);
-  drawIcons(root);
   let selected: FollowEntry | undefined, followed: FollowEntry | undefined;
   let active = false, waiting = false, framed = false;
   let lastAt: readonly number[] | undefined;
@@ -119,7 +117,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
       insideButton.title = "Watch " + name + "'s inner parts talk";
     }
     dot.hidden = !active;
-    targetIcon.hidden = active;
+    targetIcon.setAttribute("display", active ? "none" : "inline");
     stopButton.hidden = !active;
     if (active) {
       const text = (waiting ? "Waiting for " : "Following ") + name;

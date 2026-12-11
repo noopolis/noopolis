@@ -1,6 +1,5 @@
 import { roadAt, roadFurniture, roadShape, sectionPreview } from "../three/street-road-furniture.ts";
 import type { RoadShape, SectionPreview } from "../three/street-road-furniture.ts";
-import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
@@ -128,8 +127,7 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
       if (focus) before?.button.focus({ preventScroll: true });
     }
     status.hidden = !tool;
-    if (before) drawIcons(before.button);
-    if (tool) { drawIcons(tool.button); report(); }
+    if (tool) report();
     redraw();
   }
   function request(section: RoadShape | null | undefined): void {
@@ -194,7 +192,6 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
       (toolbar.closest(".city-toolbar")?.querySelector('[data-city-panel="act"]') || toolbar).append(palette);
       pane.append(status);
     } else if (!sections.length) { palette.remove(); status.remove(); }
-    drawIcons(palette);
   }
   return {
     get editing() { return !!active; },

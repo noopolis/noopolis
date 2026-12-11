@@ -5,17 +5,6 @@ export type Steps<T> = Generator<Promise<unknown> | void, T, void>;
 // Steps that only pause: no step waits for anything.
 export type WorkSteps<T> = Generator<void, T, void>;
 
-/** Starts the next mount phase in a fresh task. An abandoned mount releases the resources it already owns. */
-export function* nextMountTask(dispose: () => void): Steps<void> {
-  let resumed = false;
-  try {
-    yield Promise.resolve();
-    resumed = true;
-  } finally {
-    if (!resumed) dispose();
-  }
-}
-
 // Runs the steps all at once, where nothing may wait.
 export function finishSteps<T>(steps: Steps<T>): T {
   for (;;) {

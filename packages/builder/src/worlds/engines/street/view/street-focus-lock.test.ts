@@ -22,7 +22,7 @@ class StubEl {
   press(): void { this.click?.(); }
 }
 const pane = new StubEl(), previous = globalThis.document;
-beforeAll(() => { Object.assign(globalThis, { document: { createElement: () => new StubEl() } }); });
+beforeAll(() => { Object.assign(globalThis, { document: { createElementNS: () => new StubEl(), createElement: () => new StubEl() } }); });
 afterAll(() => { Object.assign(globalThis, { document: previous }); });
 
 const society = validateSociety(berlinSociety());

@@ -1,5 +1,4 @@
 import type { Society } from "@noopolis/model";
-import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { FrameTarget, StreetUi } from "./street-view-types.ts";
@@ -75,7 +74,6 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
     const text = document.createElement("span");
     text.textContent = label;
     button.replaceChildren(iconNode(lock.locked ? "map" : "target"), text);
-    drawIcons(button);
   }
   sync();
   return lock;

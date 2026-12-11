@@ -158,9 +158,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
   placeButton.append(iconNode("plus"), placeLabel);
   if (onClose) {
     (pane.querySelector(".world-hud-footer") || pane.querySelector(".world-hud") || pane).append(placeButton, closeButton);
-    drawIcons(placeButton);
     signal.addEventListener("abort", () => placeButton.remove(), { once: true });
-    drawIcons(closeButton);
     closeButton.addEventListener("click", () => onClose(), { signal });
     signal.addEventListener("abort", () => closeButton.remove(), { once: true });
   }

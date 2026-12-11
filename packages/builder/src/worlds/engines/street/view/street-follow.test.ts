@@ -58,7 +58,7 @@ function setupFollow(poses: Map<string, ActorPose>) {
     detail: unknown;
     constructor(type: string, init?: { detail?: unknown }) { this.type = type; this.detail = init?.detail; }
   }
-  const doc = { createElement: (tag: string) => new StubElement(tag) };
+  const doc = { createElementNS: (_ns: string, tag: string) => new StubElement(tag), createElement: (tag: string) => new StubElement(tag) };
   const win = {
     addEventListener: (type: string, fn: (event: unknown) => void) => {
       const list = winListeners.get(type) ?? [];
