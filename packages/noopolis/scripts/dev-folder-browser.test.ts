@@ -19,7 +19,7 @@ type Named = Window & { nameOfThisDocument?: string };
 // rebuild the payload as it starts, and restart in the middle of the first page load.
 async function checkout(): Promise<string> {
   const base = await realpath(await mkdtemp(path.join(os.tmpdir(), "noopolis-app-")));
-  const parts = ["package.json", "packages/registry", "packages/noopolis/exports",
+  const parts = ["package.json", "tsconfig.base.json", "packages/ui/tsconfig.json", "packages/registry", "packages/noopolis/exports",
     ...["package.json", "index.html", "vite.config.ts", "src", "scripts", "styles"].map((name) => "packages/builder/" + name)];
   for (const name of parts)
     await cp(path.join(repo, name), path.join(base, name), { recursive: true, verbatimSymlinks: true, preserveTimestamps: true });
@@ -59,7 +59,8 @@ test("Vite runs the React source before a build, keeps browser history and refre
   const rejected = await fetch(origin + "/api/workspace", { method: "POST", body: "{}" });
   assert.equal(rejected.status, 401);
   await page.goto(origin);
-  await page.getByRole("button", { name: /^New organization/ }).click();
+  await page.getByRole("group", { name: "Start a project" }).getByRole("button", { name: "New simulation" }).click();
+  await page.getByRole("button", { name: "Start an organization" }).click();
   await page.locator('#blank-project [name="name"]').fill("Night shift");
   await page.getByRole("button", { name: "Create organization" }).click();
   await page.getByRole("button", { name: "Save to folder" }).click();
