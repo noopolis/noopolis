@@ -23,7 +23,9 @@ describe("editing an agent's outfit", () => {
     expect(outfitSummary(project, person)).toEqual({ title: "Wrapped up", note: "Warmth +18, keeps off 3 rain bands" });
     setClothesPreset(person, "");
     expect(person.clothes).toBeUndefined();
-    expect(outfitSummary(project, person).title).toBe(populationPreset("amsterdam", "anouk").name + ", from the population");
+    // The name alone, so it fits a narrow panel; where it comes from goes on the line below.
+    expect(outfitSummary(project, person).title).toBe(populationPreset("amsterdam", "anouk").name);
+    expect(outfitSummary(project, person).note).toMatch(/^From the population\. Warmth \+/u);
     expect(() => setClothesPreset(person, "ballgown")).toThrow("outfit preset");
   });
 

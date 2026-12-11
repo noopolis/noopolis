@@ -30,6 +30,7 @@ export function outfitSummary(project: Society, person: Person): { title: string
   const worn = wornGarments(clothesOf(project, person));
   const warmth = worn.reduce((sum, garment) => sum + garment.warmth, 0);
   const rain = worn.reduce((sum, garment) => sum + garment.rain, 0);
-  const title = source.kind === "custom" ? "Own outfit" : source.preset.name + (source.kind === "population" ? ", from the population" : "");
-  return { title, note: "Warmth +" + warmth + ", keeps off " + (rain ? Math.min(rain, 3) + " rain band" + (Math.min(rain, 3) > 1 ? "s" : "") : "no rain") };
+  const title = source.kind === "custom" ? "Own outfit" : source.preset.name;
+  const from = source.kind === "population" ? "From the population. " : "";
+  return { title, note: from + "Warmth +" + warmth + ", keeps off " + (rain ? Math.min(rain, 3) + " rain band" + (Math.min(rain, 3) > 1 ? "s" : "") : "no rain") };
 }

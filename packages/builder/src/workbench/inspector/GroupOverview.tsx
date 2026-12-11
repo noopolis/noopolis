@@ -2,7 +2,7 @@
 // the ways to look at it and, quietly at the end, the buttons that remove it.
 import * as React from "react";
 import {
-  COLORS, children, descendants, isOrganization, isPerson, placeMembers, tone, type Society, type Team,
+  COLORS, children, descendants, isOrganization, isPerson, placeMembers, staffHomeOf, tone, type Society, type Team,
 } from "@noopolis/model";
 import { Action, Card, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { editProject } from "../shared/index.ts";
@@ -31,7 +31,8 @@ function Colours({ team }: { team: Team }): React.JSX.Element {
 export function GroupOverview({ s, team, showInterior }: { s: Society; team: Team; showInterior: boolean }): React.JSX.Element {
   const members = children(s, team.id), people = members.filter(isPerson);
   const inside = descendants(s, team.id);
-  const parents = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id))];
+  const parents = [...s.rootGroupId ? [] : [{ id: "", name: s.name }], ...s.teams.filter((group) => !inside.has(group.id)
+    && (group.id === team.parentId || !staffHomeOf(s, group)))];
   const remove = (withPeople: boolean) => (): void => editProject((society) => removeGroup(society, team.id, withPeople), { redraw: true, undo: true });
   // A household's or team's people can go with it; an organization already takes the people who belong only to it.
   const takesPeople = !isOrganization(team) && placeMembers(s, team).length;

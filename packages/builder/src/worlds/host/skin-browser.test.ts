@@ -130,7 +130,7 @@ test("entering and leaving a summit connects the hall to its place in the neighb
   const world = page.locator('[data-pane="world"]');
   const canvas = must(await world.locator("#orbit").elementHandle());
   const sameCanvas = () => canvas.evaluate(el => el === document.querySelector("#orbit"));
-  const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
+  const zoom = async () => Number(await world.locator("[data-zoom]").getAttribute("data-zoom-level"));
   const streetZoom = await zoom();
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const time = new Date("2026-03-01T12:00:00Z");

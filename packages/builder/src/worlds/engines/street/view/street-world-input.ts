@@ -1,7 +1,7 @@
 import { clampTilt, type Society } from "@noopolis/model";
 import type { WorldPoint } from "../../../core/index.ts";
 import type { SceneCamera, NavigatedDistrict } from "../../../shared/layout/index.ts";
-import { levelHeightAt } from "../../../shared/layout/index.ts";
+import { levelHeightAt, steppedZoom } from "../../../shared/layout/index.ts";
 import { zoomAt } from "../../../shared/three/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
 import { bindOrbitInput, placeAt, bindStreetDrop } from "../../../shared/view/index.ts";
@@ -81,7 +81,8 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     if (!camera) return;
     flight.cancel();
     const at = (!follow.active && pivot) || { x: camera.w / 2, y: camera.h / 2 };
-    const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
+    // The wheel and a pinch zoom by their own amount; a button or key press by one even step.
+    const next = pivot ? ui.zoom + delta : steppedZoom(ui.zoom, delta);
     zoomAt(ui, inRange(next, camera), camera, at);
     if (pivot) live.moveCamera();
     else d.draw();

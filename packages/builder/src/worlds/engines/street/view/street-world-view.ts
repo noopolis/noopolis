@@ -1,8 +1,8 @@
-import { cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
+import { CITY_UNIT, cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
 import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../core/index.ts";
 import { word, onLookChange } from "../../../core/index.ts";
 import {
-  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom,
+  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom, zoomReadout,
 } from "../../../shared/layout/index.ts";
 import type { Bounds4 } from "../../../shared/layout/index.ts";
 import {
@@ -55,7 +55,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const layer = required(space.querySelector<HTMLElement>(".orbit-nodes"), "label layer"), tools = required(stage.querySelector<HTMLElement>(".orbit-tools"), "camera tools");
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
     subtitle = heading.closest("header")?.querySelector("p") ?? null;
-  const badge = required(stage.querySelector("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
+  const badge = required(stage.querySelector<HTMLElement>("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
   // The last step: everything below changes the pane, so nothing shows before the first frame.
   yield;
   pane.classList.add("city-pane", "street-pane");
@@ -224,8 +224,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       const occupied = positionLabels(view, labelInside(inside), district, overlay?.hidden, reserved, vitalsOnly);
       if (!vitalsOnly) floors.landings(view, [overlay?.stairs], occupied);
     }, !!target || !!landmark || follow.active, activeFocus, occluders.spans);
-    const zoomText = Math.round(view.scale / worldFit * 100) + "%";
-    if (badge.textContent !== zoomText) badge.textContent = zoomText;
+    const zoom = zoomReadout(view.w * CITY_UNIT / view.scale, view.scale / worldFit);
+    if (badge.dataset["zoomLevel"] !== zoom.level) Object.assign(badge, { textContent: zoom.text, title: zoom.title }).dataset["zoomLevel"] = zoom.level;
     minimap?.update(view, follow.position());
     tour?.ready();
   }

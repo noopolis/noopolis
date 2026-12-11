@@ -35,7 +35,7 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     let previousZoom = -1;
     let plateau = 0;
     await wheelUntil(page, -240, async () => {
-      const current = parseInt((await page.locator("[data-zoom]").textContent()) ?? "0");
+      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
       plateau = current === previousZoom ? plateau + 1 : 0;
       previousZoom = current;
       return plateau >= 2;
@@ -58,10 +58,19 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(await closeControl.isVisible(), false);
 
-    // Inspector panel "Show interior" opens it again, and the close control closes it.
-    await page.locator("#inspector").getByRole("button", { name: "Show interior", exact: true }).click();
+    // Inspector panel "Show inside" opens it again, and the close control closes it.
+    await page.locator("#inspector").getByRole("button", { name: "Show inside", exact: true }).click();
     await page.locator('.city-pane[data-cutaway="quill-household"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
+    // Escape closes only the top thing: an open dropdown in the panel closes, and the interior stays open.
+    const leader = page.locator("#inspector").getByRole("combobox", { name: "Leader", exact: true });
+    await leader.click();
+    await page.waitForFunction(() => document.querySelector('#inspector select[aria-label="Leader"]')?.matches(":open"));
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector('#inspector select[aria-label="Leader"]')?.matches(":open"));
+    await painted(page);
+    assert.equal(await pane.getAttribute("data-cutaway"), "quill-household");
+    assert.equal(await closeControl.isVisible(), true);
     await closeControl.click();
     // Closing flies out to frame the neighbourhood, the interior fading as it goes.
     await page.locator('.city-pane[data-cutaway=""]').waitFor();
@@ -104,7 +113,7 @@ test("Amsterdam Oude Kerk stays outside at closest zoom, opens on click and clos
     let previousZoom = -1;
     let plateau = 0;
     await wheelUntil(page, -240, async () => {
-      const current = parseInt((await page.locator("[data-zoom]").textContent()) ?? "0");
+      const current = Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level"));
       plateau = current === previousZoom ? plateau + 1 : 0;
       previousZoom = current;
       return plateau >= 2;

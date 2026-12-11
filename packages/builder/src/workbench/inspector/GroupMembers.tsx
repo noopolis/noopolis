@@ -9,6 +9,7 @@ import { AgentStep } from "./AgentStep.tsx";
 import { startAgent } from "./agent-draft.ts";
 import { cancelDraft, confirmDraft } from "./draft-actions.ts";
 import { joinGroup } from "./group-draft.ts";
+import { HouseholdTies } from "./HouseholdTies.tsx";
 
 /** Starts a new person in `group` (none: the project itself), set up inline in the Members tab or on its own. */
 export function addPerson(ui: ViewState, groupId: string | null, inline: boolean): void {
@@ -98,6 +99,7 @@ export function GroupMembers({ s, team, ui }: { s: Society; team: Team; ui: View
       {!draft && <LookingForWork s={s} team={team} onJoin={join} />}
       {!draft && <JoinSomeone s={s} team={team} onJoin={join} />}
     </Section>
+    {!draft && <HouseholdTies s={s} team={team} />}
     {groups.length > 0 && <Section title="Groups inside">
       <ul className="insp-list" aria-label="Groups inside">
         {groups.map((group) => <li key={group.id} className="insp-item">

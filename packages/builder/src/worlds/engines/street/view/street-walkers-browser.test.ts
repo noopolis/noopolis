@@ -54,8 +54,8 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   await page.getByRole("button", { name: "Close session panel" }).click();
   await painted(page);
 
-  const zoom = String(await page.locator("[data-zoom]").textContent()).trim();
-  assert.equal(zoom, "100%", `expected overview zoom 100% (got ${zoom})`);
+  const zoom = await page.locator("[data-zoom]").getAttribute("data-zoom-level");
+  assert.equal(zoom, "100", `expected the overview zoom (got ${zoom}%)`);
 
   const crowdTotal = Number(await pane.getAttribute("data-crowd-total"));
   const crowdMoving = Number(await pane.getAttribute("data-crowd-moving"));

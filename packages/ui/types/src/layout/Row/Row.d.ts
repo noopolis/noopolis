@@ -4,5 +4,6 @@ export interface RowProps {
     children: React.ReactNode;
     hint?: React.ReactNode;
     htmlFor?: string;
+    stack?: boolean;
 }
-export declare function Row({ label, children, hint, htmlFor }: RowProps): React.JSX.Element;
+export declare function Row({ label, children, hint, htmlFor, stack }: RowProps): React.JSX.Element;

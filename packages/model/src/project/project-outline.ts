@@ -4,6 +4,7 @@ import { isPerson } from "./model-schema.ts";
 import { effectivePublicTransport } from "./public-transport.ts";
 import type { Society, Team } from "./schema.ts";
 import { isOrganization } from "./society-edits.ts";
+import { staffHomeOf } from "./whereabouts-defaults.ts";
 
 export type OutlineKind = "organization" | "team" | "household" | "agent" | "place" | "transport";
 
@@ -38,12 +39,19 @@ export function projectOutline(s: Society): OutlineSection[] {
     for (const child of byParent.get(team.id) ?? []) everyone(child, people, visited);
     return people;
   };
+  // The homes made for a workplace's staff fold under that workplace, apart from the homes people made.
+  const staffHomes = new Map<string, Team[]>();
+  for (const t of s.teams) {
+    const work = staffHomeOf(s, t);
+    if (work) staffHomes.set(work.id, [...(staffHomes.get(work.id) ?? []), t]);
+  }
   const group = (team: Team, nested: boolean): OutlineItem => {
     const people = members(team);
     const counted = nested ? everyone(team).size : people.length;
     return {
       id: team.id, kind: groupKind(team), name: team.name, detail: plural(counted, "agent"), focus: team.id,
       children: [...(nested ? (byParent.get(team.id) ?? []).map((child) => group(child, true)) : []),
+        ...(staffHomes.get(team.id) ?? []).map((home) => ({ ...group(home, false), detail: "Where its people live", children: [] })),
         ...people.map((p) => ({ id: p.id, kind: "agent" as const, name: p.name, detail: p.role, focus: p.id, children: [] }))],
     };
   };
@@ -53,7 +61,7 @@ export function projectOutline(s: Society): OutlineSection[] {
       if (isOrganization(at)) return true;
     return false;
   };
-  const top = s.teams.filter((t) => t.id !== s.rootGroupId && !insideOrganization(t));
+  const top = s.teams.filter((t) => t.id !== s.rootGroupId && !insideOrganization(t) && !staffHomeOf(s, t));
   const groups = (kind: OutlineKind): OutlineItem[] => top.filter((t) => groupKind(t) === kind).map((t) => group(t, kind !== "team"));
   const districts = new Map<string, string>([[s.id, s.name], ...s.teams.map((t): [string, string] => [t.id, t.name])]);
   const transport = effectivePublicTransport(s);

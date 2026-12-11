@@ -3,7 +3,8 @@ import { test } from "vitest";
 import { dropNode, teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { dailyPlan, livesAt, setTrip, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
-import { lookingForWork, settledNote, settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
+import { projectOutline } from "./project-outline.ts";
+import { lookingForWork, settledNote, settledState, settleSince, settleWhereabouts, staffHomeOf } from "./whereabouts-defaults.ts";
 
 const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
 const person = (id: string, teamIds: string[], extra: Partial<Person> = {}): Person =>
@@ -55,6 +56,20 @@ test("a team member with no home gets one near the workplace and commutes to the
   const day = dailyPlan(s, femke);
   assert.ok(leg(day, homes[0]!.id, "design") && leg(day, "design", homes[0]!.id));
   assert.ok(leg(day, "design", "bakery"), "lunch at the cafe near work");
+});
+
+test("a workplace's staff home folds under the workplace in the outline, apart from the homes people made", () => {
+  const s = city();
+  s.people.push(person("femke", ["design"]), person("ana", ["moreno"]));
+  const [home] = settleWhereabouts(s, s.people).homes;
+  assert.ok(home);
+  assert.equal(staffHomeOf(s, home)?.id, "kanaal", "made for Kanaal Labs");
+  assert.equal(staffHomeOf(s, s.teams.find((team) => team.id === "moreno")!), undefined, "a family's own home is not");
+  const outline = projectOutline(s);
+  const households = outline.find((section) => section.kind === "household")?.items.map((item) => item.id);
+  assert.deepEqual(households, ["moreno"], "only homes people made list as households");
+  const kanaal = outline.find((section) => section.kind === "organization")?.items.find((item) => item.id === "kanaal");
+  assert.ok(kanaal?.children.some((child) => child.id === home.id), "the staff home sits under its workplace");
 });
 
 test("someone added on their own gets a home of their own and a job nearby", () => {
