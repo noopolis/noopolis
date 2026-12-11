@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { playsOnOpen, rememberRunning, startsRunning, startsSky } from "./live-playback-hooks.ts";
+import { playsOnOpen, rememberRunning, startsRunning, startsSky, tourPace } from "./live-playback-hooks.ts";
 
 test("a paused world stays paused when the viewer comes back from another view", () => {
   assert.equal(startsRunning("town", true), true, "a world opens playing");
@@ -26,4 +26,12 @@ test("an empty city opens paused and stays paused while its first people are add
   rememberRunning("empty-town", true);
   assert.equal(startsRunning("empty-town", playsOnOpen(3)), true);
   assert.equal(startsRunning("lived-in", playsOnOpen(63)), true, "a city with people plays as it opens");
+});
+
+test("a city tour's pace holds the clock while it plays, and its end hands the viewer's speed back", () => {
+  const pace = (detail: unknown): number | undefined => tourPace(new CustomEvent("noopolis:tour-pace", { detail }));
+  assert.equal(pace({ speed: 10 }), 10);
+  assert.equal(pace({ speed: null }), undefined, "a stopped tour asks for no pace");
+  assert.equal(pace({ speed: 0 }), undefined, "the tour never stops the clock");
+  assert.equal(pace(null), undefined);
 });
