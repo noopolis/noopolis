@@ -285,6 +285,17 @@
    ],
    "wall": false
   },
+  "bread-rack": {
+   "contacts": {},
+   "far": 108,
+   "near": 1776,
+   "size": [
+    0.6,
+    1.6,
+    0.6
+   ],
+   "wall": false
+  },
   "cafe-chair": {
    "contacts": {
     "seat": [
@@ -377,6 +388,17 @@
     0.6,
     0.91,
     0.62
+   ],
+   "wall": false
+  },
+  "couch": {
+   "contacts": {},
+   "far": 80,
+   "near": 656,
+   "size": [
+    0.92,
+    0.663,
+    1.85
    ],
    "wall": false
   },
@@ -1084,6 +1106,17 @@
     1.0,
     0.2,
     0.3
+   ],
+   "wall": false
+  },
+  "treadmill": {
+   "contacts": {},
+   "far": 72,
+   "near": 792,
+   "size": [
+    0.72,
+    1.07,
+    1.38
    ],
    "wall": false
   },

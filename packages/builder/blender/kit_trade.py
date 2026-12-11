@@ -192,6 +192,55 @@ def trunk(shape):
     return sheet((.9, .554, .57), {}, False)
 
 
-BUILDERS = {"piano": piano, "rack": rack, "trunk": trunk,
+def treadmill(shape):
+    rbox(shape, "metal-dark", (-.36, 0, -.69), (.36, .12, .69), .046)
+    rbox(shape, "keys", (-.29, .085, -.58), (.29, .14, .65), .024)
+    rbox(shape, "iron", (-.32, .91, -.67), (.32, 1.07, -.39), .026)
+    box(shape, "screen", (-.18, .934, -.391), (.18, 1.037, -.385))
+    for side in (-1, 1):
+        x = side * .328
+        tube(shape, "steel", [(x, .1, -.33), (x, .97, -.5)], .032, seg(shape, 8, 4))
+        if shape.near:
+            tube(shape, "metal-dark", [(x, .9, -.48), (x, .85, -.39), (x, .83, -.33), (x, .83, -.08)], .023)
+            for index in range(10):
+                z = -.47 + .114 * index
+                box(shape, "steel", (x - .018, .12, z), (x + .018, .123, z + .009))
+            cylinder(shape, "stop" if side < 0 else "go", (side * .243, .982, -.391), .019, .01, 10, "z")
+    return sheet((.72, 1.07, 1.38), {}, False)
+
+
+def couch(shape):
+    rbox(shape, "cushion", (-.44, .48, -.9), (.44, .66, .9), .062, 3)
+    rbox(shape, "steel", (-.435, .433, -.875), (.435, .48, .875), .012)
+    for sign in (-1, 1):
+        z = sign * .64
+        tube(shape, "steel", [(-.384, .442, z), (-.384, .044, z), (.384, .044, z), (.384, .442, z)], .033, seg(shape, 8, 4))
+        if shape.near:
+            for x in (-.384, .384):
+                cylinder(shape, "iron", (x, 0, z), .055, .061, 10)
+            tube(shape, "sheet", [(sign * .437, .578, -.844), (sign * .437, .578, .844)], .004)
+    if shape.near:
+        cylinder(shape, "paper", (-.385, .377, -.825), .055, .77, 12, "x")
+        box(shape, "paper", (-.383, .66, -.83), (.383, .663, .8))
+    return sheet((.92, .663, 1.85), {}, False)
+
+
+def trays(shape):
+    for x in (-.28, .28):
+        for z in (-.28, .28):
+            box(shape, "steel", (x - .02, 0, z - .02), (x + .02, 1.6, z + .02))
+    count = 8 if shape.near else 5
+    for row in range(count):
+        height = .12 + row * 1.35 / (count - 1)
+        box(shape, "metal-dark", (-.28, height, -.26), (.28, height + .022, .26))
+        if shape.near:
+            for x in (-.17, 0, .17):
+                lathe(shape, "bread", [(.057, .022), (.064, .052), (.043, .092), (.023, .099)],
+                      9, (x, height, 0), scale_xz=(1, 3))
+    return sheet((.6, 1.6, .6), {}, False)
+
+
+BUILDERS = {"treadmill": treadmill, "couch": couch, "bread-rack": trays,
+            "piano": piano, "rack": rack, "trunk": trunk,
             "counter": counter, "cup": cup, "espresso": espresso, "grinder": grinder, "pastry-case": pastry,
             "deck-oven": oven, "stock-shelves": shelves, "till": till}

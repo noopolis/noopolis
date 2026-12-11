@@ -10,7 +10,7 @@ export const chairTop = .65;
 
 /** A potted plant; `y` lifts it onto a step or a sill, else it stands on the floor. */
 export function plant(m: MeshSink, x: number, z: number, y = 0, size = 1): void {
-  pottedPlant(m, x, z, y, size, "#b8765a");
+  pottedPlant(m, x, z, y, size);
 }
 /** A rug with its border, pattern and fringes. */
 export function rug(m: MeshSink, x: number, z: number, w: number, d: number, col: string): void {
