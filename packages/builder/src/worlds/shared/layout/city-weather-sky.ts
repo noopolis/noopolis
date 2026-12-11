@@ -96,7 +96,7 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
   const frame: SkyFrame = {
     revision: 0, cloudBase: ground + altitude, cloudDepth: Math.min(800 / unit, altitude * .8, radius * 1.4), domain: new Float32Array(domain), map,
     tile, tileCells: Math.max(3, Math.round(tile / (radius * 3.2))), drift: new Float32Array(2), evolve: 0,
-    lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * .6, radius * 3), fadeFar: 0, veil: 1,
+    lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * 1.6, radius * 8), fadeFar: 0, veil: 1,
     shadowSize: 128, shadowFrame: new Float32Array([bounds[0], bounds[2], width, depth]),
     shadowSlope: new Float32Array([sunDirection[0] / sunDirection[1], sunDirection[2] / sunDirection[1]]), shadowStrength: 0, ground,
     haze: new Float32Array(4), hazeDensity: 0, wet: 0,
