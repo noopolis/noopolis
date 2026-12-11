@@ -43,13 +43,18 @@ export function poseAngles({ eye, look }: ShotPose): { yaw: number; tilt: number
   return { yaw: Math.atan2(-dx, -dz), tilt: Math.asin(Math.max(-1, Math.min(1, -dy / length))) };
 }
 
-// The shot itself, before walls and the viewer's offset: the eye, the look and the point the eye turns round.
-function framing(mode: ShotMode, s: ShotSubject): ShotPose & { pivot: Vec3 } {
+// A flat direction turned a quarter round, `n` times.
+const quarterTurn = (v: Vec3, n: number): Vec3 => n % 4 === 0 ? v : quarterTurn([v[2], 0, -v[0]], n - 1);
+
+// The shot itself, before walls and the viewer's offset: the eye, the look and the point the eye turns round. A platform
+// shot looks along the platform, `quarter` quarter turns round from the way its edge faces the track.
+function framing(mode: ShotMode, s: ShotSubject, quarter = 0): ShotPose & { pivot: Vec3 } {
   const h = s.height, fwd = flat(Math.sin(s.heading), Math.cos(s.heading)), side: Vec3 = [fwd[2], 0, -fwd[0]];
   const up = (k: number): Vec3 => [0, k, 0], length = s.length ?? 0, vehicle = length > 0;
   const pivot = add(s.at, up(vehicle ? h * .55 : h * .8));
   if (mode === "platform" && s.platform) {
-    const { walk, ride } = s.platform, across = flat(ride[0] - walk[0], ride[2] - walk[2]), along: Vec3 = [across[2], 0, -across[0]];
+    const { walk, ride } = s.platform, across = quarterTurn(flat(ride[0] - walk[0], ride[2] - walk[2]), quarter);
+    const along = quarterTurn(across, 1);
     const middle = mix(walk, ride, .5);
     return { eye: add(add(add(walk, along, 7 * h), across, -.5 * h), up(1.05 * h)), look: add(add(middle, along, -5 * h), up(.7 * h)), fov: 64, pivot: middle };
   }
@@ -109,6 +114,24 @@ export function clearView(world: ShotWorld, eye: Vec3, pivot: Vec3, margin: numb
   return true;
 }
 
+// How far the eye sees, level, toward its look point before a wall, up to `reach`.
+function sight(world: ShotWorld, { eye, look }: ShotPose, reach: number): number {
+  const way = flat(look[0] - eye[0], look[2] - eye[2]), step = reach / 40;
+  for (let k = step; k < reach; k += step) if (!world.open(eye[0] + way[0] * k, eye[1], eye[2] + way[2] * k)) return k;
+  return reach;
+}
+
+// A platform's edge may face the track along the street or across it: the shot looks the way that sees furthest.
+function openQuarter(subject: ShotSubject, world: ShotWorld): number {
+  let best = 0, far = -1;
+  for (let quarter = 0; quarter < 4; quarter++) {
+    const pose = framing("platform", subject, quarter);
+    const seen = world.open(...pose.eye) ? sight(world, pose, 30 * subject.height) : -1;
+    if (seen > far + 1e-9) { far = seen; best = quarter; }
+  }
+  return best;
+}
+
 // The turns and reaches tried, in order, when the shot's own eye stands in a wall: nearest to the shot first.
 const TURNS = [0, .4, -.4, .8, -.8, 1.25, -1.25, 1.75, -1.75, Math.PI];
 const REACHES = [1, .72, .5, .34];
@@ -118,7 +141,7 @@ const REACHES = [1, .72, .5, .34];
 export function shotPose(mode: ShotMode, subject: ShotSubject, world: ShotWorld, offset: ShotOffset = NO_OFFSET,
   prefer?: { turn: number; reach: number }): ShotPose & { turn: number; reach: number } {
   // The axis camera's zoom spans orders of magnitude; the eye takes its fourth root, within a third and three times.
-  const base = framing(mode, subject), zoom = Math.max(1 / 3, Math.min(3, offset.zoom ** .25));
+  const base = framing(mode, subject, mode === "platform" ? openQuarter(subject, world) : 0), zoom = Math.max(1 / 3, Math.min(3, offset.zoom ** .25));
   const margin = Math.max(.12, subject.height * .22);
   const placed = (turn: number, reach: number): ShotPose => ({
     eye: raised(reached(turned(base.eye, base.pivot, offset.yaw + turn), base.pivot, reach / zoom, offset.tilt), subject),

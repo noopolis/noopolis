@@ -66,6 +66,10 @@ test("a vehicle shot reaches by its length; a platform shot looks along the plat
   const pose = shotPose("platform", stop, open);
   assert.ok(pose.eye[1] < 1.2, "at the height of someone waiting");
   assert.ok(Math.abs(pose.look[2] - pose.eye[2]) > 5 * Math.abs(pose.look[0] - pose.eye[0]), "looking along the platform");
+  // A house front a few units off down one way of the platform: the camera looks the other way, or along the street.
+  const housed: ShotWorld = { open: (_x, y, z) => y > 0 && z < 3 };
+  const away = shotPose("platform", stop, housed);
+  assert.ok(housed.open(...away.eye) && away.look[2] < away.eye[2], "it turns its back on the wall");
 });
 
 test("poses blend and damp smoothly toward their target, and angles match the axis camera's", () => {
