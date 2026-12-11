@@ -18,6 +18,10 @@
     "clothing",
     "banking"
   ],
+  "pick": {
+    "order": 1,
+    "line": "The old city on its canals, with trams, bikes and a busy crowd."
+  },
   "world": {
     "generator": "amsterdam"
   }

@@ -3,8 +3,8 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates, sharedItems,
-  type LibraryWorkspace, type ProjectKind,
+  isProjectKind, libraryKind, pickedPresets, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates,
+  sharedItems, type LibraryWorkspace, type ProjectKind, type Template,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
@@ -61,16 +61,47 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
   );
 }
 
-function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectKind }): React.JSX.Element {
+// The chooser's tabs: Our picks first, then one per project kind.
+type StarterTab = ProjectKind | "picks";
+const starterTabs: [id: StarterTab, label: string][] = [
+  ["picks", "Our picks"],
+  ...(["society", "organization", "team"] as const).map((id): [StarterTab, string] => [id, projectKinds[id].name]),
+];
+const isStarterTab = (id: string | null | undefined): id is StarterTab => id === "picks" || isProjectKind(id);
+
+// One built-in preset as a card: its cover, name, a line about it and its numbers.
+function TemplateCard({ template: p, line }: { template: Template; line?: string | undefined }): React.JSX.Element {
+  const type = libraryKind(p);
+  const kind = isProjectKind(type) ? type : "society";
+  const root = p.teams.find((t) => t.id === p.root);
+  const preview = React.useMemo(() => p.societyPreset ?? projectFromTemplate(p), [p]);
+  const skin = skins.resolve(preview);
+  const coverId = presetCoverId(p);
+  const stats = presetStats(preview, kind);
+  return (
+    <PresetCard
+      as="button"
+      dataAction="start-template"
+      dataId={p.id}
+      className={root?.color}
+      cover={<WorldCover project={preview} kind={skin.id || "building"} coverId={coverId} label="" />}
+      title={p.name}
+      headerEnd={<Icon name="right" />}
+      description={line || root?.description || count(p.people.length, "agent")}
+      meta={stats.text || count(p.people.length, "agent")}
+    />
+  );
+}
+
+function StarterPresets({ data, type }: { data: LibraryWorkspace; type: StarterTab }): React.JSX.Element {
+  const picks = React.useMemo(() => (type === "picks" ? pickedPresets() : []), [type]);
   const items = React.useMemo(
-    () => projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === type),
+    () => (type === "picks" ? [] : projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === type)),
     [data, type],
   );
-  const previews = React.useMemo(
-    () => new Map(items.map((p) => [p.id, p.societyPreset ?? projectFromTemplate(p)])),
-    [items],
-  );
-  const shared = (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
+  const shared = type === "picks"
+    ? []
+    : (data.libraries || []).flatMap(sharedItems).filter((p) => p.kind === type || (p.kind === "family" && type === "team"));
   const designOf = (p: (typeof shared)[number]): Society | null => {
     const definition = p.definition || p.cached;
     return definition && "society" in definition ? definition.society : null;
@@ -78,46 +109,22 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
   return (
     <>
       <div className="starter-tabs" role="group" aria-label="Preset type">
-        {Object.entries(projectKinds).map(([id, kind]) => (
-          <Action key={id} action="starter-type" id={id} label={kind.name} aria-pressed={id === type} />
+        {starterTabs.map(([id, label]) => (
+          <Action key={id} action="starter-type" id={id} label={label} aria-pressed={id === type} />
         ))}
       </div>
-      <div className={"starter-presets preset-grid" + (type === "society" ? " society-presets" : "")}>
-        {items.map((p) => {
-          const root = p.teams.find((t) => t.id === p.root);
-          const preview = previews.get(p.id);
-          const skin = preview ? skins.resolve(preview) : null;
-          const coverId = presetCoverId(p);
-          const stats = preview ? presetStats(preview, type) : null;
-          const cover = coverId || (preview && skin)
-            ? <WorldCover project={preview} kind={skin?.id || "building"} coverId={coverId} label="" />
-            : preview
-              ? <span className="diagram-slot"><SocietyPreview society={preview} /></span>
-              : <i className="starter-symbol"><Icon name={projectKinds[type].icon} /></i>;
-          return (
-            <PresetCard
-              key={p.id}
-              as="button"
-              dataAction="start-template"
-              dataId={p.id}
-              className={root?.color}
-              cover={cover}
-              title={p.name}
-              headerEnd={<Icon name="right" />}
-              description={root?.description || count(p.people.length, "agent")}
-              meta={stats?.text || count(p.people.length, "agent")}
-            />
-          );
-        })}
+      <div className={"starter-presets preset-grid" + (type === "society" || type === "picks" ? " society-presets" : "")}>
+        {picks.map(({ template, line }) => <TemplateCard key={template.id} template={template} line={line} />)}
+        {items.map((p) => <TemplateCard key={p.id} template={p} />)}
         {shared.map((p) => {
           const design = designOf(p);
           const skin = design ? skins.resolve(design) : null;
-          const stats = design ? presetStats(design, type) : null;
+          const stats = design && type !== "picks" ? presetStats(design, type) : null;
           const cover = design && skin
             ? <WorldCover project={design} kind={skin.id} label="" />
             : design
               ? <span className="diagram-slot"><SocietyPreview society={design} /></span>
-              : <i className="starter-symbol"><Icon name={projectKinds[type].icon} /></i>;
+              : <i className="starter-symbol"><Icon name={projectKinds[type === "picks" ? "society" : type].icon} /></i>;
           return (
             <PresetCard
               key={p.id}
@@ -132,7 +139,7 @@ function StarterPresets({ data, type }: { data: LibraryWorkspace; type: ProjectK
             />
           );
         })}
-        {!items.length && !shared.length && <p>No presets for this type yet.</p>}
+        {!picks.length && !items.length && !shared.length && <p>No presets for this type yet.</p>}
       </div>
     </>
   );
@@ -143,7 +150,7 @@ export interface StartProjectProps { data: LibraryWorkspace; ui: ViewState; onCr
 export function StartProject({ data, ui, onCreate }: StartProjectProps): React.JSX.Element {
   const type = isProjectKind(ui.start) ? ui.start : null;
   const openingFolder = ui.start === "folder";
-  const starterType = isProjectKind(ui.starterType) ? ui.starterType : "society";
+  const starterType = isStarterTab(ui.starterType) ? ui.starterType : "picks";
   const starterTitle = type === "society" ? "New simulation" : type ? "New " + type : openingFolder ? "Open a folder" : "Choose a preset";
   return (
     <section className={"starter-card" + (type === "society" ? " simulation-chooser" : type || openingFolder ? "" : " preset-chooser")} aria-labelledby="starter-title">

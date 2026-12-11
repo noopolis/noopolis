@@ -18,6 +18,10 @@
     "clothing",
     "banking"
   ],
+  "pick": {
+    "order": 2,
+    "line": "A robot barista and Max run the café at the top of the Berlin TV tower."
+  },
   "world": {
     "file": "project.json",
     "includes": [

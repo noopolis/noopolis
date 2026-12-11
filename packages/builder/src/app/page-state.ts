@@ -88,7 +88,7 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
       : page === "home" && location.hash === "#saved-projects"
         ? "saved"
         : "welcome";
-    return { page, societyId: s?.id, start, starterType: "society", navOpen: false, dirty: false };
+    return { page, societyId: s?.id, start, starterType: "picks", navOpen: false, dirty: false };
   }
   const stored = readView(s.id);
   const address = new URL(location.href).searchParams.get("place");

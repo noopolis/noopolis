@@ -17,6 +17,10 @@
     "clothing",
     "banking"
   ],
+  "pick": {
+    "order": 3,
+    "line": "A couple stuck at home in Almagro, Buenos Aires, in the 2020 lockdown."
+  },
   "world": {
     "file": "project.json"
   }
