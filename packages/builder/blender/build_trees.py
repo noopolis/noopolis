@@ -124,27 +124,33 @@ def grow(kind, variant):
             light = (.59 + .41 * p.y + .22 * v.y) * hue
             part.add(p, light)
         part.faces.extend(tuple(base + v for v in f) for f in FACES)
-        for i in range(10):
-            v = part.vertices[base + i]
-            side = radial(between(0, math.tau)) * (width * .32)
-            tip = v.lerp(centre, -.37) + UP * between(-.03, .03)
-            foot = v.lerp(centre, .38)
-            shade = between(.78, 1.2) * hue
+        # Fold short fans out of the cluster surface. A willow has pendant
+        # branchlets instead, with leaves trailing below the larger masses.
+        for i in range(5):
+            v = part.vertices[base + i * 2]
+            side = radial(between(0, math.tau)) * (width * .27)
+            tip = v.lerp(centre, -.22) + UP * between(-.014, .014)
+            foot = v.lerp(centre, .28)
+            if profile == "drape":
+                tip = v - UP * between(.08, .2)
+                side *= .57
+            shade = between(.78, 1.18) * hue
             a = part.add(foot - side, shade * .85)
             b = part.add(foot + side, shade * .94)
-            c = part.add(tip, shade * 1.12)
-            part.faces.append((a, b, c))
+            c = part.add(tip - side * .76, shade * 1.08)
+            d = part.add(tip + side * .52 + UP * .018, shade * 1.12)
+            part.faces.extend([(a, b, c), (b, d, c)])
 
     # Root buttresses, bole, collar and tapered leader.
     fork = radial(between(0, math.tau)) * (kink * .15) + UP * .3
     bulge = 1.65 if kind == "silk-floss" else 1
-    branch([Vector(), fork * .22, fork * .55, fork * .83, fork],
+    branch([Vector(), fork * .22, fork * .55 + radial(variant) * (.038 * kink), fork * .83, fork],
            [radius * 1.55, radius * 1.1, radius * bulge, radius * .94, radius], 10, trunk=True)
     crown = fork + UP * (.66 * leader)
     branch([fork, crown], [radius, radius * .12], 6)
     for i in range(count):
-        u = (i + .4) / count
-        a = i * 2.39996 + between(-.23, .23)
+        u = (i + between(.07, .92)) / count
+        a = i * 2.39996 + between(-.37, .37)
         out, side = radial(a), radial(a + math.pi / 2)
         reach = {
             "vase": .35 * (1 - u**5) * (.8 + .35 * u),
@@ -164,7 +170,9 @@ def grow(kind, variant):
         start = fork.lerp(crown, u * .92)
         tip = out * reach + UP * (h + between(-.035, .035))
         bend = side * (kink * between(-.43, .43))
-        elbow = start.lerp(tip, .48) + bend
+        elbow = start.lerp(tip, between(.34, .6)) + bend
+        if profile in ("broad", "round", "dome", "vase", "table"):
+            elbow += UP * between(-.055, .087) + out * between(-.037, .044)
         if profile == "vase":
             elbow -= out * .064
         if profile in ("tiers", "drape"):
@@ -173,7 +181,11 @@ def grow(kind, variant):
             start = crown
             elbow = start.lerp(tip, .5) + UP * .27
         thick = radius * (.26 if profile in ("fan", "tiers", "spire") else .54) * (1 - .5 * u)
-        branch([start, elbow, tip], [thick, thick * .61, .002], 4)
+        if profile in ("broad", "round", "dome", "vase", "table"):
+            joint = start.lerp(elbow, .52) + side * between(-.042, .042) + UP * between(-.02, .04)
+            branch([start, joint, elbow, tip], [thick, thick * .8, thick * .61, .002], 4)
+        else:
+            branch([start, elbow, tip], [thick, thick * .61, .002], 4)
         if profile == "fan":
             for j in range(1, 16):
                 f = j / 16
@@ -193,11 +205,24 @@ def grow(kind, variant):
             width = size * between(.83, 1.09)
             height = width * aspect
             if profile == "drape" and u < .72:
-                height = between(.21, .33)
+                height = between(.14, .23)
+                width *= .77
                 end.y -= height * .64
             if profile == "tiers":
                 end.y -= .04
-            spray(end, width, height, leaf if j == 0 else flower if j == 1 else edge)
+            part = leaf if j == 0 else flower if j == 1 else edge
+            spray(end, width, height, part)
+            # Smaller off-centre tufts keep the large crowns from reading as
+            # regular rings. Use the same leaf stage as their parent branch.
+            if count <= 14 and j != 0 and profile != "tiers":
+                tuft = end + side * (width * j * .72) + UP * between(-.085, .083)
+                base = len(part.vertices)
+                for k, v in enumerate([out, -out, side, -side, UP, -UP]):
+                    p = tuft + v * (height if k >= 4 else width) * between(.44, .78)
+                    part.add(p, (.75 + .35 * p.y + v.y * .21) * between(.86, 1.08))
+                for k in (0, 1):
+                    for l in (2, 3):
+                        part.faces.extend([(base + k, base + l, base + 4), (base + l, base + k, base + 5)])
     parts = [p for p in (wood, twig, leaf, edge, flower) if p.faces]
     top = max(v.y for p in parts for v in p.vertices)
     width = max(math.hypot(v.x, v.z) for p in parts for v in p.vertices)
