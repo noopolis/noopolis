@@ -1,6 +1,6 @@
 import { clampTilt, type Society } from "@noopolis/model";
 import type { WorldPoint } from "../../../core/index.ts";
-import type { SceneCamera, Sightline, NavigatedDistrict } from "../../../shared/layout/index.ts";
+import type { SceneCamera, NavigatedDistrict } from "../../../shared/layout/index.ts";
 import { levelHeightAt, steppedZoom } from "../../../shared/layout/index.ts";
 import { zoomAt } from "../../../shared/three/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
@@ -48,7 +48,6 @@ export interface StreetWorldInputDeps {
   getWorldFit(): number;
   // The least zoom the open place allows, so zooming out from a floor high up keeps the place in view.
   zoomFloor?(): number | undefined;
-  getSightline?(): Sightline | undefined;
   getOverlay(): StreetOverlay | null | undefined;
   getTarget(): StreetBuilding | undefined;
   getSite(): StreetSite | undefined;
@@ -161,7 +160,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     if (neighborhood) return d.open(neighborhood);
     if (follow.pick(live.actorAt(x, y), d.inspectDriver, () => tip.showAt(x, y))) return;
     const overlay = d.getOverlay(), target = d.getTarget();
-    const picked = placeAt(mesh, camera, x, y, overlay, d.getSightline?.());
+    const picked = placeAt(mesh, camera, x, y, overlay);
     if (picked) {
       if (picked !== overlay?.id && (picked !== target?.id || !overlay)) d.open(picked);
     } else if (overlay && insideCutaway(buildings.get(overlay.id) ?? visits.get(overlay.id), overlay.inside.base, camera, x, y)) {
@@ -208,7 +207,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     const { x, y } = localPoint(event);
     const camera = d.getCamera(), overlay = d.getOverlay();
     const hit = (event.target instanceof Element ? event.target.closest<HTMLElement>("[data-orbit-id]")?.dataset["orbitId"] : undefined) ||
-      live.districtAt(x, y) || (camera && (placeAt(mesh, camera, x, y, overlay, d.getSightline?.()) || visits.pick(camera, x, y)));
+      live.districtAt(x, y) || (camera && (placeAt(mesh, camera, x, y, overlay) || visits.pick(camera, x, y)));
     return { hit, target: d.getTarget(), site: d.getSite(), district: d.getDistrict() };
   }, signal, (event) => {
     const { x, y } = localPoint(event);

@@ -10,7 +10,8 @@ import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
-import { GROUND_Y, ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { groundStreetPoses } from "./street-ground-poses.ts";
+import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
 import {
   appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic,
 } from "../layout/street-traffic-placement.ts";
@@ -232,15 +233,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       }
       walkGait.prune(byId);
       const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-      if (terrainMap?.hasTerrain) {
-        for (const p of poses) {
-          if (p.offstage || p.inside || !p.at) continue;
-          const groundY = WALK_Y + 0.08 + terrainMap.groundOffset(p.at[0] ?? 0, p.at[2] ?? 0);
-          if ((p.at[1] ?? 0) < groundY - 0.02 || Math.abs((p.at[1] ?? 0) - WALK_Y) < 0.08) {
-            p.at = [p.at[0] ?? 0, Math.max(p.at[1] ?? 0, groundY), p.at[2] ?? 0];
-          }
-        }
-      }
+      if (terrainMap) groundStreetPoses(poses, terrainMap);
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");
       const visible = outside.filter(p => !p["onboard"] && !(typeof p.vehicleId === "string" && cars.has(p.vehicleId) && (p.mode === "drive" || p.mode === "cart" || p.mode === "cycle")) &&

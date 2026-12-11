@@ -67,6 +67,14 @@ export function sceneCamera(bounds: Bounds, height: number, u: CameraPose, w: nu
   return projected({ ...a, scale, fit, center, ox, oy, w, h });
 }
 
+/** Turn a parallel view about an on-screen subject without moving it in the frame. */
+export function orbitAbout(view: SceneCamera, pivot: Point, turn: number, rise: number): SceneCamera {
+  if (!turn && !rise) return view;
+  const a = axes(Math.atan2(view.front[0], view.front[2]) + turn, Math.min(1.38, Math.asin(view.front[1]) + rise));
+  const { x, y } = view.project(pivot);
+  return projected({ ...view, ...a, ox: x - dot(pivot, a.right) * view.scale, oy: y - dot(pivot, a.down) * view.scale });
+}
+
 // The locked capture views use a camera at an actual point in the world.
 export function eyeCamera(eye: Point, yaw: number, tilt: number, fov: number, w: number, h: number): SceneCamera {
   const basis = axes(yaw, tilt);

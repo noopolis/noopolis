@@ -1,11 +1,11 @@
 // Picking in the street and building scenes: the owner of the nearest visible triangle under a canvas
 // pixel, by its interpolated depth, through the same axis camera the renderer draws with.
-import { cutAt, type Point, type SceneCamera, type Sightline } from "../layout/index.ts";
+import type { Point, SceneCamera } from "../layout/index.ts";
 
 export interface OwnedFace { points: Point[]; owner: string | null; figure?: string | undefined }
 export interface Owner { min: Point; max: Point; faces: OwnedFace[] }
 export interface PickMesh { owners: Map<string, Owner> }
-export interface PickLayer { scenery?: boolean | undefined; mesh: PickMesh; alpha: number; hidden?: ReadonlySet<string> | null | undefined }
+export interface PickLayer { mesh: PickMesh; alpha: number; hidden?: ReadonlySet<string> | null | undefined }
 export interface PickOverlay {
   id?: string | null | undefined;
   ghostIds?: ReadonlySet<string> | undefined;
@@ -13,11 +13,11 @@ export interface PickOverlay {
   hidden?: ReadonlySet<string> | null | undefined;
 }
 
-export function placeAt(mesh: PickMesh, camera: SceneCamera, x: number, y: number, overlay?: PickOverlay | null, sightline?: Sightline): string | null {
+export function placeAt(mesh: PickMesh, camera: SceneCamera, x: number, y: number, overlay?: PickOverlay | null): string | null {
   let best = -Infinity, owner: string | null = null;
-  const sources: { mesh: PickMesh; scenery?: boolean | undefined; hidden?: ReadonlySet<string> | null | undefined }[] =
-    [{ mesh, scenery: true }, ...(overlay?.layers.filter((layer) => layer.alpha >= 0.5) ?? [])];
-  for (const { mesh: source, scenery, hidden = overlay?.hidden } of sources)
+  const sources: { mesh: PickMesh; hidden?: ReadonlySet<string> | null | undefined }[] =
+    [{ mesh }, ...(overlay?.layers.filter((layer) => layer.alpha >= 0.5) ?? [])];
+  for (const { mesh: source, hidden = overlay?.hidden } of sources)
     for (const [id, item] of source.owners) {
       if (source === mesh && (id === overlay?.id || overlay?.ghostIds?.has(id))) continue;
       const corners = [];
@@ -38,7 +38,7 @@ export function placeAt(mesh: PickMesh, camera: SceneCamera, x: number, y: numbe
           const u = ((b.y - c.y) * (x - c.x) + (c.x - b.x) * (y - c.y)) / det, v = ((c.y - a.y) * (x - c.x) + (a.x - c.x) * (y - c.y)) / det;
           if (u < 0 || v < 0 || u + v > 1) continue;
           const z = a.depth * u + b.depth * v + c.depth * (1 - u - v);
-          if (z > best && (!scenery || !sightline || !cutAt(sightline, camera, x, y, z))) {
+          if (z > best) {
             best = z;
             owner = face.owner;
           }

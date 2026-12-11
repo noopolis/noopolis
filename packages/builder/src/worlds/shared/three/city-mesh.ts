@@ -28,7 +28,22 @@ export interface CityMesh extends CitySolids {
 
 // A real map around a scene, as tiles in levels of detail the painter streams in (map-tiles.ts): flat and plain parts
 // in six-float vertices, walls in ten-float facade vertices whose windows the shader draws.
+export interface BuildingPrism {
+  key: string | number;
+  // The detailed tile can split one house into wings. They share one slicing plane.
+  whole?: { key: number; top: number; parts: readonly { key: number; floor: number }[] };
+  ring: readonly (readonly [number, number])[];
+  box: readonly [number, number, number, number];
+  floor: number;
+  ceiling: number;
+  top: number;
+  span?: readonly [number, number];
+}
+
+export interface BuildingSection { building: BuildingPrism; height: number }
+
 export interface Backdrop {
+  nearbyBuildings?(box: BuildingPrism["box"]): readonly BuildingPrism[];
   readonly tiles: TileSource;
   // The L1 radius around the origin that holds all of it.
   readonly reach: number;

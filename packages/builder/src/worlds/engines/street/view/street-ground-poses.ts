@@ -1,0 +1,36 @@
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
+import { GROUND_Y, WALK_Y } from "../layout/city-map-levels.ts";
+import { nearestOnRing } from "../layout/city-map-plane.ts";
+import type { StreetPose } from "../three/street-movement.ts";
+
+// Recorded outdoor routes can graze a facade. Seat the drawn body on the pavement side
+// of that wall, keeping the simulation coordinates and indoor poses intact.
+export function groundStreetPoses(poses: StreetPose[], map: CityMap): void {
+  for (const pose of poses) {
+    if (pose.offstage || pose.inside || !pose.at) continue;
+    const [x = 0, y = 0, z = 0] = pose.at;
+    if (map.hasTerrain) {
+      const ground = WALK_Y + .08 + map.groundOffset(x, z);
+      if (y < ground - .02 || Math.abs(y - WALK_Y) < .08) pose.at = [x, Math.max(y, ground), z];
+    }
+    if (pose.mode !== "walk" || !pose.moving || pose.vehicleId || pose["onboard"]) continue;
+    const radius = .43 * (pose.scale ?? 1);
+    for (const b of map.buildingsNear(x, z, radius)) {
+      if (b.hidden || b.outline || b.shed || b.base + GROUND_Y > y + .1 || b.top + GROUND_Y < y) continue;
+      let point: Point2 = [x, z];
+      // At a concave corner, clearing one face can bring the shoulders against the next.
+      for (let i = 0; i < 4; i++) {
+        const inside = inFootprint(point, b.rings), edge = nearestOnRing(point, b.rings[0] ?? []);
+        if (edge.distance >= (inside ? .65 : radius - .001)) break;
+        const sign = inside ? -1 : 1;
+        const nx = edge.distance ? sign * (point[0] - edge.at[0]) / edge.distance : edge.normal[0];
+        const nz = edge.distance ? sign * (point[1] - edge.at[1]) / edge.distance : edge.normal[1];
+        point = [edge.at[0] + nx * radius, edge.at[1] + nz * radius];
+      }
+      if (point[0] === x && point[1] === z) continue;
+      pose.at = [point[0], pose.at[1]!, point[1]];
+      break;
+    }
+  }
+}

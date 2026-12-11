@@ -1,10 +1,10 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Sightline, Vec3, MoonLight, SunLight } from "../layout/index.ts";
+import type { Point, SceneCamera, Vec3, MoonLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
-  GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
   visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
@@ -21,7 +21,8 @@ export interface PaintInput {
   mesh: SceneMesh;
   overlay?: Overlay;
   focus?: BackdropFocus | null | undefined;
-  sightline?: Sightline | undefined;
+  sections?: readonly BuildingSection[] | undefined;
+  ghostSpans?: readonly Span[] | undefined;
   traffic?: readonly TrafficItem[];
   dots?: DotDraw | null | undefined;
   lighting?: unknown;
@@ -140,7 +141,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sightline, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -154,23 +155,29 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
       const count = mesh.vertices.length / 6, baseHidden = bodies.base?.hidden ?? overlay?.hidden;
-      const fadedSpans = overlay?.ghostSpans;
+      const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
+      const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
+      const figures = sectionSpans.length ? [...mesh.figures.values()].flat() : [];
+      const cuts = sectionSpans.flatMap(({ building, height }) =>
+        subtractSpans([building.span!], figures).map(span => ({ span, height })));
       let base: LayerDraw | null = null;
       if (!overlay?.replaceAll) {
-        const holes: Span[] = [];
+        const holes: Span[] = cuts.map(cut => cut.span);
         if (overlay && (overlay.end ?? count) > (overlay.first ?? 0)) holes.push([overlay.first ?? 0, overlay.end ?? count]);
         if (fadedSpans?.length) holes.push(...fadedSpans);
         const kept = subtractSpans(spans(mesh, baseHidden, 0, count), holes);
-        base = { scenery: true, vertices: vertices(mesh), spans: kept, alpha: 1, bodies: instances(bodies.base?.parts, c) };
+        base = { vertices: vertices(mesh), spans: kept, alpha: 1, bodies: instances(bodies.base?.parts, c) };
       }
       const moving: BodyBatch[] = [];
       byOpacity(bodies.traffic, (items, alpha) => moving.push({ alpha, bodies: instances(items, c) }));
       const layers: LayerDraw[] = [];
+      if (!overlay?.replaceAll) for (const { span, height } of cuts)
+        layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
       for (const part of overlay?.layers ?? []) {
         const { mesh: model, alpha, first = 0, end = model.vertices.length / 6 } = part;
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part);
-        layers.push({ vertices: vertices(model), scenery: part.scenery, alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
+        layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
           bodies: instances(detail?.parts, c) });
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
@@ -190,8 +197,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         }
         : null;
       const frame: SceneFrame = {
-        view: c, sightline, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, sightline ? null : focus ?? overlay?.focus),
+        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus === undefined ? overlay?.focus : focus, sections),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
@@ -252,7 +259,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       const { camera, ratio, overlay, traffic, dots, lighting, atmosphere, selected, motion, districts } = input;
       const width = Math.round(camera.w * ratio), height = Math.round(camera.h * ratio);
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
-      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots, input.sightline);
+      return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots, input.sections);
     },
     prepare: () => {},
     warm: () => {},

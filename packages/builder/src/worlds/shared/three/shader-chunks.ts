@@ -1,7 +1,6 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { sightlineShader } from "./sightline-shader.ts";
 import { bodyGaitShader, lamplight, solidAlpha } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
@@ -86,6 +85,9 @@ in vec3 inkBase;
 flat in float lampFlag;
 flat in vec3 roomLampDir;
 in vec3 lightPoint;
+#ifdef STOREY_CUT
+uniform float cutHeight;
+#endif
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float sunReceive;
@@ -96,10 +98,11 @@ uniform float opacity;
 uniform int atmospherePass;
 in float coverage;
 out vec4 fragColor;
-${sightlineShader}
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 void main(){
-  cutScenery(lightPoint);
+#ifdef STOREY_CUT
+  if (lightPoint.y > cutHeight) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){

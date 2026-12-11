@@ -2,7 +2,6 @@
 // backdrop, the base model with its seated bodies, district outlines and titles, moving bodies, the cutaway sections
 // (each at an opacity, with the robots seated in it) and the weather. The view builds it from the scene
 // meshes; the renderer only uploads and draws it.
-import type { Sightline } from "../layout/index.ts";
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { BodyGait, Palette, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
@@ -32,8 +31,8 @@ export interface BodyInstance {
 
 // A model drawn through its visible spans, with the detailed bodies that replace figures in it.
 export interface LayerDraw {
-  scenery?: boolean | undefined;
   vertices: Vertices;
+  cutHeight?: number;
   spans: readonly Span[];
   alpha: number;
   bodies: readonly BodyInstance[];
@@ -104,6 +103,7 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
 }
@@ -138,7 +138,6 @@ export interface GroundCut {
 
 export interface SceneFrame {
   view: AxisView;
-  sightline?: Sightline | undefined;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
   reach: number;
   // Device pixels per CSS pixel.

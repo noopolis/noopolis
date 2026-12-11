@@ -1,0 +1,51 @@
+import { DoubleSide, GLSL3, RawShaderMaterial } from "three";
+
+// Project the original roof onto the slicing plane. Its triangles preserve roof slopes and courtyard holes.
+const capVertex = `precision highp float;
+in vec3 position;
+uniform mat4 projectionMatrix;
+uniform float cutHeight;
+out vec3 source;
+void main(){
+  source = position;
+  gl_Position = projectionMatrix * vec4(position.x, cutHeight, position.z, 1.);
+}`;
+const capFragment = `precision highp float;
+in vec3 source;
+uniform float cutHeight;
+uniform vec3 daylightGain;
+out vec4 fragColor;
+void main(){
+  if (source.y <= cutHeight) discard;
+  vec2 plank = source.xz * vec2(.8, 3.);
+  plank.x += .5 * mod(floor(plank.y), 2.);
+  vec2 edge = abs(fract(plank + .5) - .5) / max(fwidth(plank), vec2(.001));
+  float joint = smoothstep(.0, 1., min(edge.x, edge.y));
+  vec3 oak = mix(vec3(.58,.47,.35), vec3(.77,.65,.49), joint);
+  fragColor = vec4(oak * clamp(daylightGain, vec3(.66), vec3(1.1)), 1.);
+}`;
+
+// A uniform belongs to one height for the entire draw list. Reuse those slots on the next frame.
+export class StoreySections {
+  private pools = new Map<RawShaderMaterial, { count: number; slots: RawShaderMaterial[][] }>();
+  begin(): void { for (const pool of this.pools.values()) pool.count = 0; }
+  materials(source: RawShaderMaterial, height: number): RawShaderMaterial[] {
+    let pool = this.pools.get(source);
+    if (!pool) this.pools.set(source, pool = { count: 0, slots: [] });
+    const index = pool.count++;
+    let pair = pool.slots[index];
+    if (!pair) {
+      const cutHeight = { value: height };
+      const uniforms = { ...source.uniforms, cutHeight };
+      const wall = new RawShaderMaterial({ vertexShader: source.vertexShader, fragmentShader: source.fragmentShader,
+        defines: { STOREY_CUT: 1 }, uniforms, side: DoubleSide, glslVersion: GLSL3 });
+      wall.defaultAttributeValues = source.defaultAttributeValues;
+      const cap = new RawShaderMaterial({ vertexShader: capVertex, fragmentShader: capFragment,
+        uniforms, side: DoubleSide, glslVersion: GLSL3 });
+      pool.slots[index] = pair = [wall, cap];
+    }
+    pair[0]!.uniforms.cutHeight!.value = height;
+    return pair;
+  }
+  dispose(): void { for (const pool of this.pools.values()) for (const pair of pool.slots) for (const m of pair) m.dispose(); }
+}
