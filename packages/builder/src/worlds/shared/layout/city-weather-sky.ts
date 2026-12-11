@@ -59,18 +59,25 @@ export function skyFade(sky: SkyFrame, across: number): number {
   return smooth(sky.fadeNear, sky.fadeFar, across);
 }
 
+// Where the wind has carried the clouds and how far they have evolved, at render time `last` of epoch `epoch`.
+export interface SkyClock { driftX: number; driftZ: number; evolve: number; last: number; epoch: number | undefined }
+
 export interface Sky {
   frame: SkyFrame;
   map: WeatherMap;
+  clock: SkyClock;
   // Rewrites the frame for render time t (in ticks); `k` is how far the map moves toward the reading (1: all the way).
   // `tickSeconds` is sim seconds per tick (default 5); `cloudSecPerTick` decouples continuous playback from high sim speeds;
-  // `skyEpoch` increments on seeks/restarts so dropped frames at high speed never trigger a deterministic seek snap.
+  // `skyEpoch` increments on seeks/restarts so dropped frames at high speed never trigger a deterministic seek snap;
+  // within an epoch the clouds only ever move on: a frame up to `backstep` ticks behind the last holds them still.
   update(t: number, weather: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame;
 }
 
 // The least a cloud shows at night, straight RGB: a little over the night ground, so the deck still reads.
 const nightCloud = [.2, .22, .29] as const;
 const wrap = (v: number, period: number): number => v - Math.floor(v / period) * period;
+// Ticks a frame may fall behind the last within an epoch (a session reopened after an edit) without a seek.
+const backstep = 3;
 // Default simulation tick duration in seconds (5s street tick) when callers supply ticks alone.
 const DEFAULT_TICK_SECONDS = 5;
 // Climate generator surface wind scale (weather_wind = clamp(weather_speed / 14, 0, 1)) plus a light drift floor aloft.
@@ -83,8 +90,9 @@ const EVOLVE_WIND_FACTOR = 0.6;
 const FULL_CITY_CLOUD_RADIUS_M = 220;
 
 // Cloud bases sit about half a kilometre to a kilometre up, cumulus a few hundred metres across; over a world too
-// small for that, they keep to a height and size the world can frame. `unit` is metres per world unit.
-export function createSky(scene: WeatherScene, unit: number): Sky {
+// small for that, they keep to a height and size the world can frame. `unit` is metres per world unit. A sky drawn
+// again for the same world goes on from the clock of the one before.
+export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): Sky {
   const { bounds, span, width, depth, ceiling } = scene;
   const cx = (bounds[0] + bounds[1]) / 2, cz = (bounds[2] + bounds[3]) / 2, ground = scene.groundAt(cx, cz);
   const altitude = Math.max(ceiling + span * .03, Math.min(700 / unit, span * .15));
@@ -104,7 +112,7 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
   frame.fadeFar = frame.fadeNear * 2.2;
   const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);
   frame.veil = .4 + .6 * dioramaScale;
-  let driftX = 0, driftZ = 0, evolve = 0, last = NaN, lastEpoch: number | undefined;
+  const clock: SkyClock = from ? { ...from } : { driftX: 0, driftZ: 0, evolve: 0, last: NaN, epoch: undefined };
 
   // Visibility runs from tens of kilometres on a clear day to a kilometre or two in heavy rain, a few hundred
   // metres in fog. Rain hazes the air by the map's mean, so a band over one side of the map leaves the other clear.
@@ -128,7 +136,8 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
   }
 
   function update(t: number, w: SkyWeather, reading: WeatherState, k: number, tickSeconds?: number, cloudSecPerTick?: number, skyEpoch?: number): SkyFrame {
-    map.update(reading, k);
+    // A new sky lays its first reading at once, even one that goes on from an earlier sky's clock.
+    map.update(reading, frame.revision ? k : 1);
     const simTickSec = tickSeconds !== undefined && Number.isFinite(tickSeconds) && tickSeconds > 0
       ? tickSeconds : DEFAULT_TICK_SECONDS;
     const cloudTickSec = cloudSecPerTick !== undefined && Number.isFinite(cloudSecPerTick) && cloudSecPerTick > 0
@@ -137,27 +146,28 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     const speedMps = (CALM_DRIFT_MPS + WIND_SCALE_MPS * w.wind) * dioramaScale;
     const speed = speedMps / unit, vx = w.windX * speed, vz = w.windZ * speed;
     const evolveRate = EVOLVE_BASE_RATE * (1 + EVOLVE_WIND_FACTOR * w.wind);
-    const step = t - last;
+    const c = clock, step = t - c.last;
     const continuous = skyEpoch !== undefined
-      ? skyEpoch === lastEpoch && step >= 0
+      ? skyEpoch === c.epoch && step >= -backstep
       : step >= 0 && step <= 3;
     if (continuous) {
-      const dt = step * cloudTickSec;
-      driftX += vx * dt;
-      driftZ += vz * dt;
-      evolve += evolveRate * dt;
+      const dt = Math.max(0, step) * cloudTickSec;
+      c.driftX += vx * dt;
+      c.driftZ += vz * dt;
+      c.evolve += evolveRate * dt;
+      c.last = Math.max(c.last, t);
     } else {
       // First frame, seek, or time jump: place clouds deterministically for this sim time.
       const simSec = t * simTickSec;
-      driftX = vx * simSec;
-      driftZ = vz * simSec;
-      evolve = evolveRate * simSec;
+      c.driftX = vx * simSec;
+      c.driftZ = vz * simSec;
+      c.evolve = evolveRate * simSec;
+      c.last = t;
     }
-    last = t;
-    lastEpoch = skyEpoch;
-    driftX = wrap(driftX, tile); driftZ = wrap(driftZ, tile);
-    frame.drift[0] = driftX; frame.drift[1] = driftZ;
-    frame.evolve = evolve;
+    c.epoch = skyEpoch;
+    c.driftX = wrap(c.driftX, tile); c.driftZ = wrap(c.driftZ, tile);
+    frame.drift[0] = c.driftX; frame.drift[1] = c.driftZ;
+    frame.evolve = c.evolve;
     const storm = clamp(w.rain * .72 + w.cover * .28), night = 1 - w.light, dusk = 4 * w.light * night;
     const solar = w.solar;
     const gold = solar ? solar.golden * (1 - .65 * storm) : 0;
@@ -191,5 +201,5 @@ export function createSky(scene: WeatherScene, unit: number): Sky {
     frame.revision++;
     return frame;
   }
-  return { frame, map, update };
+  return { frame, map, clock, update };
 }

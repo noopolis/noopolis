@@ -110,6 +110,13 @@ export function usePlaybackSpeed(project: Society, input: PreparedInput["input"]
   return [speed, setSpeed];
 }
 
+/**
+ * Whether a frame starts the sky again: a seek the viewer asked for, a restart or a step back in time. The frame a
+ * session handed over after an edit stands at the same moment, so its clouds go on where they were.
+ */
+export const startsSky = (frame: { tick: number; sought?: boolean | undefined }, previousTick: number, handedOver: boolean): boolean =>
+  (!!frame.sought && !handedOver) || frame.tick === 0 || frame.tick < previousTick;
+
 // Projects the viewer paused in this page. Leaving the world for another view and coming back keeps them paused.
 const pausedProjects = new Set<string>();
 export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && !pausedProjects.has(projectId);

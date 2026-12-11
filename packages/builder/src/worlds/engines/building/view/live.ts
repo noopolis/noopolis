@@ -31,7 +31,7 @@ export function buildingLive(canvas: HTMLCanvasElement, b: BuildingLayout, proje
       const layout = scene.layout || "building";
       if (weatherLayout !== layout || !weather) {
         weatherLayout = layout;
-        weather = createCityWeather({ ...buildingWeatherSurface(b, scene), seed: project.id }) as Weather;
+        weather = createCityWeather({ ...buildingWeatherSurface(b, scene), seed: project.id, keep: project.id + "/" + layout }) as Weather;
       }
       return weather(layer.frame, camera);
     },
