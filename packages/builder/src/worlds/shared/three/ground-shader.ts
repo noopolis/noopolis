@@ -265,11 +265,11 @@ void main(){
     c*=1.-close*(.37*joint(rim,.003,px)+.16*joint(rim,.008,px));
   }else if(code>19.5){
     vec2 slab=u/.166667,edge=abs(fract(slab)-.5);
-    float groove=abs(fract(slab.y*8.)-.5),tint=hash(floor(slab)+9.);
+    float groove=abs(fract(slab.y*6.)-.5),tint=hash(floor(slab)+9.);
     c*=.85+.17*tint*sharp(.18,px)+.10*n+.06*fine;
     c*=1.-.38*joint((.5-max(edge.x,edge.y))*.166667,.003,px)*sharp(.15,px);
-    c*=1.-.34*joint((.5-groove)*.02083,.0018,px)*sharp(.031,px);
-    c*=1.+.065*sin(slab.y*50.2655)*sharp(.021,px);
+    c*=1.-.34*joint((.5-groove)*.02778,.0018,px)*sharp(.037,px);
+    c*=1.+.065*sin(slab.y*37.6991)*sharp(.028,px);
   }else if(code>18.5){
     // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
     vec3 b=bond(u,.62,1.65);

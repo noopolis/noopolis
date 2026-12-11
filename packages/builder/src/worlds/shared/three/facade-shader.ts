@@ -151,7 +151,7 @@ void main(){
   bool house=style<3.5;
   bool curtain=style>6.5;
   float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
-  if(zinc){ground=1.38;storey=1.25;}
+  if(zinc){ground=1.09;storey=1.15;}
   float k=0.,y0=0.,h=roof;
   if(style<3.5||style>5.5){
     k=up<ground?0.:1.+floor((up-ground)/storey);
@@ -208,9 +208,9 @@ void main(){
   if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}
   if(zinc){
     door=k<.5&&mod(col+seed,3.)<.5;
-    hw=min(.23,.29*bay);lo=k<.5?.28:.15;hi=k<.5?1.12:1.02;
+    hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;
   }
-  if(door&&!classical){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
+  if(door&&!classical){lo=0.;hi=zinc?.93:1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
@@ -297,13 +297,16 @@ void main(){
     float dirt=(.25+.28*wear)*(1.-smoothstep(.03,.24+.53*leak,up));
     float grit=rand(seed,floor(width*27.),floor(up*32.));
     if(zinc){
-      float fold=width*182.;
+      bool horizontal=seed>=384.&&rand(seed,12.,1.)<.81;
+      float fold=horizontal?up*165.:width*182.;
       vec3 paint=sunShadeWith(albedo,sunFace,shadowVis);
       detail=mix(detail,paint,.91);
-      detail*=1.+(.16*cos(fold)+.052*sin(fold*2.))*(1.-smoothstep(.006,.036,wx));
+      detail*=1.+(.19*cos(fold)+.052*sin(fold*2.))*(1.-smoothstep(.006,.036,horizontal?wy:wx));
       detail*=1.-.19*span(mod(width,.4),0.,.007,wx)*fine;
       detail=mix(detail,wood,span(y,0.,.049,wy)*fine);
-      trim=mix(wood,trim,rand(seed,6.,10.)>.52?.88:.26);
+      float framePaint=rand(seed,6.,10.);
+      vec3 enamel=framePaint<.3?vec3(.69,.12,.08):framePaint<.58?vec3(.08,.33,.51):framePaint<.8?vec3(.12,.48,.31):vec3(.89,.73,.47);
+      trim=mix(wood,sunShadeWith(enamel,sunFace,shadowVis),.91);
       if(up<.21)detail=mix(detail,wood,.63);
     }else if(stucco){
       detail=mix(detail,sunShadeWith(albedo,sunFace,shadowVis),.68);

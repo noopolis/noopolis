@@ -40,8 +40,8 @@ export function paintedFronts(map: CityMap): Set<number> | undefined {
       const east = end[0] - start[0], south = end[1] - start[1], steps = Math.ceil(Math.hypot(east, south));
       for (let step = 0; step < steps; step++) {
         const along = step / steps;
-        for (const building of map.buildingsNear(start[0] + east * along, start[1] + south * along, 3.6))
-          if (building.use === "house" || building.use === "shop") fronts.add(building.index);
+        for (const building of map.buildingsNear(start[0] + east * along, start[1] + south * along, 4.9))
+          if (!building.hidden && (building.use === "house" || building.use === "shop")) fronts.add(building.index);
       }
     }
   }

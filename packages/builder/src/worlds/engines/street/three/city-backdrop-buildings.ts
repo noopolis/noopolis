@@ -22,6 +22,8 @@ import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
+import { zincRise } from "../layout/city-roof-style.ts";
+import { seedAt } from "./city-detail-parts.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
@@ -47,7 +49,7 @@ const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
 const STATION = palette("#86463a"), RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
 const FLATS = palette("#4a4744", "#55514c", "#3f3d3b"), BOAT_ROOF = palette("#2b2f30", "#3a3330");
-const CHAPA = palette("#a13628", "#db9224", "#28689c", "#318686", "#bb4332", "#2a7259", "#c76635", "#c88b69", "#397994");
+const CHAPA = palette("#c53b28", "#ecb62c", "#358db5", "#5db7a1", "#d15039", "#3b9366", "#d97c39", "#deb47c", "#57a5a9");
 const REVOQUE = palette("#eadcc3", "#d0ad7b", "#e7c89a", "#e8d1b1", "#d2c2a8", "#cba884", "#f6e5c4");
 const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
 const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c"), FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
@@ -143,6 +145,10 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     const frontSeed = streetscape?.balconies ? (seed & 127) + (metal ? 256 : ornate ? 128 : 0) : seed;
     const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
     const gable = driven.kind === "gable" && building.rings.length === 1 ? gableOf(outer, top, floor, !!driven.steep) : undefined;
+    if (metal && gable) {
+      gable.rise = zincRise(top - floor);
+      gable.eave = top - gable.rise;
+    }
     return {
       building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
       wall: metal ? pick(CHAPA, seed) : ornate ? pick(REVOQUE, seed) : wallColor(outline, seed, city, size),
@@ -217,7 +223,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const painted = map && porteno && paintedFronts(map);
   if (painted) for (const front of drawn) {
     if (!painted.has(front.building.index)) continue;
-    front.wall = pick(CHAPA, front.seed);
+    front.wall = pick(CHAPA, seedAt(...front.building.centre));
     front.seed = (front.seed & 127) + 384;
   }
   const party = new PartyWalls<Shell>();
