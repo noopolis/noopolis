@@ -90,6 +90,8 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90_000 });
+  const pause = page.getByRole("button", { name: "Pause live simulation", exact: true });
+  if (await pause.isVisible()) await pause.click();
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90_000 });
 
   // Morning, when the city moves: jump the live run to 07:00, let it go 60 ticks (15 minutes), then pause it.
