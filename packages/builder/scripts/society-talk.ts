@@ -21,8 +21,6 @@ export interface LineTrace {
 /** A council step, or the line a council settled on turned down (`dropped`), and why. */
 export type InnerStep = CouncilStep | { dropped: string; why: string };
 
-export const placeRoom = (place: string): string => "place-" + place;
-
 /** The room lines a speaker reads before it answers. */
 export const HEARD = 6;
 /** Beats between two lines in one place, so a room talks at a walking pace. */

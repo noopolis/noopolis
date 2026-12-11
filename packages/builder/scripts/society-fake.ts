@@ -7,8 +7,6 @@ import type { AgentMindSpec, MindPlace } from "./society-bodies.ts";
 import { registerArgs } from "./society-memory.ts";
 import { lastUserText, type SocietyModule, type StreamFn } from "./society-payload.ts";
 
-export const NETWORK = "local";
-export const roomOf = (a: string, b: string): string => [a, b].sort().join("--");
 const firstName = (name: string): string => name.split(" ")[0] ?? name;
 const field = (text: string, name: string): string => new RegExp("^" + name + ": (.*)$", "m").exec(text)?.[1] ?? "";
 

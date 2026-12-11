@@ -2,18 +2,17 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
-import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
 import { promptFor, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
-import { networkRoom, networkRooms } from "./society-networks.ts";
-import { HEARD, placeRoom, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
+import { networkRoom, runRooms } from "./society-networks.ts";
+import { HEARD, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
@@ -33,6 +32,8 @@ export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
   | { kind: "voice"; agent: string; text: string; beat: number }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
+  // A message as it went into one of the run's Moltnet rooms, for the observer's chat.
+  | { kind: "message"; room: string; agent: string; text: string; tick: number; time: string; spot?: string }
   | { kind: "state"; phase: "running" | "idle"; note: string }
   // A person's private inner council before its line: for the observer only, never heard in the world.
   | { kind: "council"; agent: string; council: Council }
@@ -85,22 +86,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return source;
   };
   const keys = [...Object.values(options.models), options.narrator].flatMap((run) => (run && "key" in run && run.key ? [run.key] : []));
-  const everyone = agents.map((agent) => agent.id);
-  // A private room per pair of agents, and one per place that everyone may talk in.
-  const rooms = [
-    ...agents.flatMap((a, i) => agents.slice(i + 1).map((b) => ({ id: roomOf(a.id, b.id), name: roomOf(a.id, b.id), members: [a.id, b.id], visibility: "private", write_policy: "members" }))),
-    ...options.places.map((place) => ({ id: placeRoom(place.id), name: place.name, members: everyone, visibility: "private", write_policy: "members" })),
-  ];
-  const networks = options.networks ?? [];
-  const nets = networkRooms(networks, everyone);
-  const transport = mind.memoryTransport({
-    networkId: NETWORK,
-    tokens: agents.map((agent) => ({ value: agent.id + "-token", scopes: ["observe", "write"], agents: [agent.id] })),
-    rooms: [...rooms, ...nets],
+  // Every message any room takes reaches the observer's chat, with the moment and, said aloud, the spot.
+  const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
+    const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
+    if (!stopped) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   });
-  // Phone rooms only: a place room is the transcript of what was said there, and each agent got only its share of it.
-  // A place room with two people in the run is not a phone room, though it has two members.
-  const roomsOf = (id: string) => rooms.filter((room) => room.members.includes(id) && room.members.length === 2 && !room.id.startsWith(placeRoom("")));
+  const networks = options.networks ?? [];
   /** Keeps a line said aloud in its place's room, the run's transcript. */
   const transcript = (agent: string, place: string, text: string): void => {
     void transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" }).catch(() => undefined);
@@ -212,6 +203,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (stopped || !line) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
     post({ kind: "voice", agent: spec.id, text: line, beat: at });
+    // A line said where the speaker stands joins that place's room, so the chat holds what the bubbles showed.
+    const place = view.where(spec.id).place;
+    if (place) transcript(spec.id, place, line);
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
     if (last.get(spec.id) === action.text) return;
