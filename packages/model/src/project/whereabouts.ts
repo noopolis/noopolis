@@ -103,14 +103,15 @@ export function dailyPlan(s: Society, person: Person): Trip[] {
   return trips;
 }
 
-/** The person's day as the world runs it: its own trips when it has any, else the day derived from home and work. */
-export const tripsOf = (s: Society, person: Person): Trip[] => (person.trips?.length ? person.trips : dailyPlan(s, person));
+/** The person's day as the world runs it: its own trips when it has a list of them (an empty list stays put), else
+ * the day derived from home and work. */
+export const tripsOf = (s: Society, person: Person): Trip[] => person.trips ?? dailyPlan(s, person);
 
 /** The design with every person who has no trips of its own given its derived day. */
 export function withDailyPlans(s: Society): Society {
   let changed = false;
   const people = s.people.map((person) => {
-    if (person.trips?.length) return person;
+    if (person.trips) return person;
     const trips = dailyPlan(s, person);
     if (!trips.length) return person;
     changed = true;
@@ -125,6 +126,8 @@ export function withDailyPlans(s: Society): Society {
  */
 export function setTrip(s: Society, person: Person, trip: Trip | null, removeId?: string): void {
   const day = tripsOf(s, person).filter((each) => each.id !== removeId);
-  if (!trip) person.trips = day;
+  // Removing the last trip of its own brings back the day its home and work give it.
+  if (!trip && !day.length) delete person.trips;
+  else if (!trip) person.trips = day;
   else person.trips = day.some((each) => each.id === trip.id) ? day.map((each) => (each.id === trip.id ? trip : each)) : [...day, trip];
 }

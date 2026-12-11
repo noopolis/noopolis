@@ -246,7 +246,7 @@ export function profileRunAgents(project: Society) {
     const day = tripsOf(project, person).map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
     return {
       id: person.id, name: person.name, role: person.role,
-      brief: [person.goal, person.instructions, own.length ? "" : dayBrief(project, person)].map((text) => text.trim()).filter(Boolean).join(" "),
+      brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person)].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
       home, ...(day.length && { day }),
       ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),

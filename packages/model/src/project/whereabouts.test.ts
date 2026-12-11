@@ -132,3 +132,17 @@ test("a person's own hours set its day; the place's hours stand in until then", 
   assert.ok(leaves() >= 5 * 60 + 30 && leaves() <= 5 * 60 + 45, "an early shift leaves before six");
   assert.ok(minute(tripsOf(s, ana).find((trip) => trip.id === "home")?.departure) >= 14 * 60);
 });
+
+test("an empty trip list stays put; only a person with no list gets the ordinary day", () => {
+  const s = city();
+  const ana = person("ana", ["moreno"], { work: "kanaal", trips: [] });
+  s.people.push(ana);
+  assert.deepEqual(tripsOf(s, ana), [], "no trips means no trips");
+  assert.deepEqual(withDailyPlans(s).people.find((p) => p.id === "ana")?.trips, []);
+  delete ana.trips;
+  assert.ok(tripsOf(s, ana).length >= 2, "no list at all is the ordinary day");
+  const [only] = tripsOf(s, ana);
+  ana.trips = only ? [only] : [];
+  setTrip(s, ana, null, only?.id);
+  assert.equal(ana.trips, undefined, "removing the last trip goes back to the ordinary day");
+});

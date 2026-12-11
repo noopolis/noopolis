@@ -28,6 +28,7 @@ const moveHome = (id: string, home: string): void =>
 /** What the agent's day looks like, in one line. */
 function daySummary(society: Society, person: Person, work: Team | undefined): string {
   if (person.trips?.length) return "Follows its own daily trips, set in Routine.";
+  if (person.trips) return "Stays where it is: it has no daily trips.";
   const day = dailyPlan(society, person);
   if (!work) return "Spends the day at home.";
   if (!day.length) return "Choose where it lives to give it a commute.";
@@ -76,7 +77,7 @@ export function Whereabouts({ society, person }: { society: Society; person: Per
           groups={child ? [{ label: "Schools", places: schools }, { label: "Other places", places: others }] : [{ label: "Workplaces", places: jobs }]}
           onPick={(id) => edit(person.id, (p) => { p.work = id || null; })}/>
       </Row>
-      {work && !person.trips?.length && <Hours person={person} work={work}/>}
+      {work && !person.trips && <Hours person={person} work={work}/>}
     </Card>
     <Note>{daySummary(society, person, work)}</Note>
     </>
