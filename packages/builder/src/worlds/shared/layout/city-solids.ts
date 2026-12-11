@@ -26,7 +26,7 @@ export interface SeatedBody {
   at: Point;
   posture: Posture;
 }
-type Face = (points: Point[], color: Material, light?: number) => void;
+type Face = (points: Point[], color: Material, light?: number, shade?: readonly number[]) => void;
 type Box = (x: number, y: number, z: number, w: number, h: number, d: number, color: Material, yaw?: number) => void;
 
 // What a furnishing layout draws into: whole solids, or anchorsOnly when only seats matter.
@@ -45,7 +45,8 @@ export interface MeshSink {
 
 // A fixture of the interior kit where a furnishing put it: its feet, the way its front faces, its stretch, and the
 // id its moving parts are drawn under (`<id>/on`, `<id>/off`), so a view can show it in use.
-// `watch`: a screen, not one of the kit's fixtures, in use while someone sits within that many metres before it.
+// `watch`: a screen, in use while someone sits within that many metres before it.
+// Scale is x, y, z, then the optional vertical scale of the part above a seat.
 export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; id?: string; watch?: number }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
@@ -137,8 +138,8 @@ export function citySolids(): CitySolids {
   let owner: string | null = null,
     body: string | null = null,
     corners = 0;
-  function face(points: Point[], color: Material, light = 1): void {
-    surface(points, pigment(color, light), owner, body);
+  function face(points: Point[], color: Material, light = 1, shade?: readonly number[]): void {
+    surface(points, pigment(color, light), owner, body, shade);
   }
   // A figure is the standing or seated body of one agent. Its triangles can be left out of a draw.
   function surface(points: Point[], paint: Paint, id: string | null, figure?: string | null, shade?: readonly number[]): void {

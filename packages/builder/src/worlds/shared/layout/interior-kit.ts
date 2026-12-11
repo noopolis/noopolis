@@ -5,10 +5,12 @@
 // floor laid out in Node, in the session worker or before the models load keeps its seats, beds and walks unchanged:
 // the kit only changes what a floor looks like.
 import kit from "./interior-kit.json" with { type: "json" };
-import { illuminated, selfLit, type Material, type MeshSink } from "./city-solids.ts";
+import { anchorsOnly, illuminated, selfLit, type Material, type MeshSink } from "./city-solids.ts";
+import street from "./street-kit.json" with { type: "json" };
 import type { Point3 } from "./interior-types.ts";
 
-export type FixtureName = keyof typeof kit.fixtures;
+export type StreetFixture = keyof typeof street.fixtures;
+export type FixtureName = keyof typeof kit.fixtures | StreetFixture;
 export type KitDetail = "near" | "far";
 
 /** One fixture's model as the GLB reader hands it over: positions (three floats a vertex), four fields a vertex (the
@@ -28,12 +30,17 @@ export interface FixtureSheet {
   hinge?: readonly number[];
   module?: boolean;
   moving?: boolean;
+  decor?: boolean;
+  stretchTo?: number;
+  smooth?: boolean;
+  seatDepth?: number;
+  display?: readonly number[];
   colors?: Readonly<Record<string, string>>;
   near: number;
   far: number;
 }
 
-const sheets: Readonly<Record<string, FixtureSheet>> = kit.fixtures;
+const sheets: Readonly<Record<string, FixtureSheet>> = { ...kit.fixtures, ...street.fixtures };
 const palette: Readonly<Record<string, string>> = kit.colors;
 
 /** A fixture's sheet: its size [width, height, depth] in metres, contacts and hinge, in its own frame. */
@@ -42,6 +49,11 @@ export const fixtureSheet = (name: FixtureName): FixtureSheet => sheets[name]!;
 export const isFixtureName = (name: string): name is FixtureName => Object.hasOwn(sheets, name);
 
 const models: { near?: ReadonlyMap<string, KitMesh>; far?: ReadonlyMap<string, KitMesh> } = {};
+const streetModels: typeof models = {};
+export function adoptStreetKit(detail: KitDetail, meshes: ReadonlyMap<string, KitMesh>): void {
+  streetModels[detail] = meshes;
+}
+export const hasStreetKit = (detail: KitDetail): boolean => !!streetModels[detail];
 let version = 0;
 
 /** Hands layout the kit's models at one level of detail; floors laid out from now on draw them. */
@@ -63,18 +75,21 @@ export function useKitDetail(detail: KitDetail): KitDetail {
   return before;
 }
 
-function meshOf(name: string): KitMesh | undefined {
-  const own = models[wanted]?.get(`${name}/${wanted}`);
+function meshOf(name: string, detail: KitDetail): KitMesh | undefined {
+  const source = name in street.fixtures ? streetModels : models;
+  const own = source[detail]?.get(`${name}/${detail}`);
   if (own) return own;
-  const other: KitDetail = wanted === "near" ? "far" : "near";
-  return models[other]?.get(`${name}/${other}`);
+  const other: KitDetail = detail === "near" ? "far" : "near";
+  return source[other]?.get(`${name}/${other}`);
 }
 
 // Parts that give light: a hob's rings and an oven's window glow in their own colour, a lampshade glows after dusk.
 const material = (part: string, hex: string): Material =>
-  part === "glow" || part === "oven-light" ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
+  ["glow", "oven-light", "stop", "go", "amber"].includes(part) ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
 
 export interface FixtureOptions {
+  image?: { width: number; height: number; data: ArrayLike<number> };
+  detail?: KitDetail;
   // Stretches along the fixture's width, height and depth (a run of cabinets, a bed's width, a sofa's lanes).
   scale?: readonly [number, number, number];
   // Part colours instead of the kit's.
@@ -87,6 +102,32 @@ export interface FixtureOptions {
   swing?: { hinge: readonly number[]; angle: number };
 }
 
+function drawImage(m: MeshSink, sheet: FixtureSheet, image: NonNullable<FixtureOptions["image"]>, at: Point3,
+  heading: number, scale: readonly number[]): void {
+  const { width, height, data } = image;
+  const screen = sheet.contacts.screen;
+  if (!screen || !sheet.display || width < 1 || height < 1 || data.length !== width * height * 4) return;
+  const [w = 0, h = 0, z = 0] = sheet.display;
+  const shrink = Math.max(1, width / 32, height / 32);
+  const cols = Math.max(1, Math.round(width / shrink)), rows = Math.max(1, Math.round(height / shrink));
+  const point = (x: number, y: number) => fixturePoint(at, heading,
+    [screen[0]! + w * (x / cols - .5), screen[1]! + h * (.5 - y / rows), z + .0007], scale);
+  const channel = (i: number) => Math.round(data[i]! / 17) * 17;
+  for (let y = 0; y < rows; y++) {
+    const row = Math.floor((y + .5) * height / rows) * width;
+    let start = 0, prior = -1;
+    for (let x = 0; x <= cols; x++) {
+      const i = (row + Math.floor((x + .5) * width / cols)) * 4;
+      const color = x === cols || data[i + 3]! < 128 ? -1 : (channel(i) << 16) | (channel(i + 1) << 8) | channel(i + 2);
+      if (color === prior) continue;
+      if (prior >= 0) m.face([point(start, y + 1), point(x, y + 1), point(x, y), point(start, y)],
+        selfLit("#" + prior.toString(16).padStart(6, "0")));
+      start = x;
+      prior = color;
+    }
+  }
+}
+
 /** Where a point of a fixture's frame lands in the room: `at` its feet, facing `heading`, stretched by `scale`. */
 export function fixturePoint(at: Point3, heading: number, local: readonly number[], scale: readonly number[] = [1, 1, 1]): Point3 {
   const t = heading - Math.PI / 2, c = Math.cos(t), s = Math.sin(t);
@@ -94,18 +135,27 @@ export function fixturePoint(at: Point3, heading: number, local: readonly number
   return [at[0] + x * c - z * s, at[1] + y, at[2] + x * s + z * c];
 }
 
+function height(sheet: FixtureSheet, y: number, scale: number, above = 1): number {
+  const limit = sheet.stretchTo;
+  return limit !== undefined && y > limit ? limit * scale + (y - limit) * above : y * scale;
+}
+
 /** Draws a fixture's model into the mesh with its feet at `at` (y the floor's top), or answers false while the kit is
  * not loaded so the caller draws its stand-in. */
 export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading: number, options: FixtureOptions = {}): boolean {
   const scale = options.scale ?? [1, 1, 1];
   // A moving part belongs to the fixture recorded before it.
-  if (!sheets[name]?.moving) m.fixture?.({ name, at, heading, scale, ...(options.id !== undefined && { id: options.id }) });
-  const mesh = meshOf(name);
-  if (!mesh) return false;
   const sheet = sheets[name]!;
+  if (!sheet.moving) m.fixture?.({ name, at, heading, scale: sheet.stretchTo ? [...scale, 1] : scale,
+    ...(options.id !== undefined && { id: options.id }) });
+  const mesh = meshOf(name, options.detail ?? wanted);
+  if (!mesh) return false;
+  if (m.face === anchorsOnly.face) return true;
   const colors = options.colors, own = sheet.colors;
   const { positions: p, fields, partOf, indices } = mesh;
   const swing = options.swing, sc = swing ? Math.cos(swing.angle) : 1, ss = swing ? Math.sin(swing.angle) : 0;
+  const cosine = Math.cos(heading - Math.PI / 2), sine = Math.sin(heading - Math.PI / 2);
+  const paints = mesh.parts.map(part => material(part, colors?.[part] ?? own?.[part] ?? palette[part] ?? "#c8c2b6"));
   const corner = (i: number): Point3 => {
     let x = p[i * 3]!, z = p[i * 3 + 2]!;
     if (swing) {
@@ -113,16 +163,22 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
       x = hx + dx * sc + dz * ss;
       z = hz - dx * ss + dz * sc;
     }
-    return fixturePoint(at, heading, [x, p[i * 3 + 1]!, z], scale);
+    x *= scale[0];
+    z *= scale[2];
+    return [at[0] + x * cosine - z * sine, at[1] + height(sheet, p[i * 3 + 1]!, scale[1]), at[2] + x * sine + z * cosine];
   };
   if (options.figure !== undefined) m.figure(options.figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
-    const part = mesh.parts[partOf[a]!] ?? "", hex = colors?.[part] ?? own?.[part] ?? palette[part] ?? "#c8c2b6";
+    if (sheet.smooth) {
+      m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, 1, [fields[a * 4]!, fields[b * 4]!, fields[c * 4]!]);
+      continue;
+    }
     const f = (fields[a * 4]! + fields[b * 4]! + fields[c * 4]!) / 3;
     // The scene lights each face by its own normal; the baked shade darkens it where the fixture hides it from the room.
-    m.face([corner(a), corner(b), corner(c)], material(part, hex), Math.round(f * 16) / 16);
+    m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
   }
+  if (options.image) drawImage(m, sheet, options.image, at, heading, scale);
   if (options.figure !== undefined) m.figure(null);
   return true;
 }
@@ -137,7 +193,9 @@ export function fixture(m: MeshSink, name: FixtureName, at: Point3, heading: num
 export function fixtureContact(name: FixtureName, contact: string, at: Point3, heading: number,
   scale?: readonly number[]): Point3 | undefined {
   const local = sheets[name]?.contacts[contact];
-  return local && fixturePoint(at, heading, local, scale);
+  if (!local) return undefined;
+  const [x, , z] = fixturePoint(at, heading, local, scale);
+  return [x, at[1] + height(sheets[name]!, local[1]!, scale?.[1] ?? 1, scale?.[3]), z];
 }
 
 /** The ground a fixture covers in the room, as [left, right, back, front], for keeping doors and walks clear. */

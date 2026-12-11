@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { citySolids, type CitySolids } from "./city-solids.ts";
 import { kitchen } from "./city-interiors.ts";
 import { APRON, FRONT } from "./footprint-cells.ts";
-import { fixtureFootprint, type FixtureName } from "./interior-kit.ts";
+import { fixtureFootprint, fixtureSheet, type FixtureName } from "./interior-kit.ts";
 import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
 import { kitchenWork, runModules } from "./kit-furnish.ts";
 import type { HomePlace } from "./home-place.ts";
@@ -72,6 +72,7 @@ test("fixtures stand inside the room, clear of its door and of where people stan
       assert.ok(l >= -w / 2 - .01 && r <= w / 2 + .01 && n >= -d / 2 - .01 && far <= d / 2 + .01, `${what} inside the walls`);
       // The door's own clear zone: a door wide and the apron deep, inside the door.
       assert.ok(far <= d / 2 - APRON || r <= doorX - .45 || l >= doorX + .45, `${what} clear of the door`);
+      if (fixtureSheet(f.name as FixtureName).decor) continue;
       for (const [x = 0, z = 0] of stands)
         assert.ok(!(x > l + .02 && x < r - .02 && z > n + .02 && z < far - .02), `${what} clear of the place at ${x.toFixed(2)}, ${z.toFixed(2)}`);
     }

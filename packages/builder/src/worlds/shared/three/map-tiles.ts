@@ -8,7 +8,7 @@
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, viewFootprint, type TileBox, type TileProp } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 
 export type { TileBox } from "./map-tiles-view.ts";
@@ -19,6 +19,7 @@ export type TileSpan = readonly [number, number, number, number];
 // (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
+  props?: readonly TileProp[];
   flats: Float32Array;
   facades?: Float32Array;
   ground?: Float32Array;
@@ -95,11 +96,12 @@ export class MapTile {
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
+  readonly props: readonly TileProp[];
   private data: TileData | null;
-
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
     this.data = data;
+    this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
     this.groundFloats = groundFloats;
@@ -107,10 +109,7 @@ export class MapTile {
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }
-
-  get vertices(): number {
-    return this.flats + this.facades + this.ground;
-  }
+  get vertices(): number { return this.flats + this.facades + this.ground + this.props.length * 3; }
 
   // The vertex arrays, handed over once; null after.
   take(): { flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null } | null {

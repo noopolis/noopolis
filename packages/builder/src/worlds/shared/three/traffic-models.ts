@@ -1,10 +1,13 @@
-import { cityMesh, illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { restTagOf, type Point } from "../layout/index.ts";
+import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
+import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
   robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
+import { robot, seatedRobotMesh } from "./robot-stand-in.ts";
+import { bodyModels } from "./body-models.ts";
+import { distantMachine } from "./robot-model.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
@@ -194,29 +197,6 @@ function railcar(m: MeshSink, { mode }: Pick<Style, "mode">): void {
   }
 }
 
-function robot(m: MeshSink, { hardware: h, enamel }: Pick<Style, "hardware" | "enamel">, x = 0, y = 0, seated = false): void {
-  const width = h.chassis === "armoured" ? .48 : h.chassis === "scout" ? .36 : .42;
-  const hip = seated ? .14 : .44;
-  for (const side of [-1, 1]) {
-    const z = side * .131;
-    m.box(x + (seated ? .1 : .015), y + .015, z, seated ? .24 : .123, seated ? .14 : hip, .13, "#647876");
-    if (!seated) m.box(x + .039, y, z, .21, .09, .17, enamel);
-    m.box(x + (seated ? .085 : .016), y + hip + .078, side * (width / 2 + .081),
-      seated ? .32 : .135, seated ? .13 : .246, .127, enamel);
-  }
-  m.box(x, y + hip, 0, .295, .34, width, enamel);
-  m.box(x + .153, y + hip + .093, 0, .025, .12, .21, "#4b6362");
-  const head = y + hip + .366, wide = h.head === 1 ? .50 : .44;
-  m.box(x, head, 0, .342, .299, wide, enamel);
-  m.box(x + .177, head + .041, 0, .025, .195, wide * .85, "#284447");
-  const lights = h.display === "matrix" ? [-.12, -.06, 0, .06, .12] : [-.093, .093];
-  for (const eye of lights) m.box(x + .195, head + .113, eye, .016, h.display === "signal" ? .04 : .066, .043, "#c9f4db");
-  if (h.aerial % 3 !== 0) {
-    m.box(x - .032, head + .299, .105, .035, .095, .035, "#677574");
-    m.box(x - .03, head + .38, .105, .062, .047, .062, enamel);
-  }
-}
-
 function cycle(m: MeshSink, style: Style): void {
   for (const x of [-.54, .56]) wheel(m, x, .304, 0, .30, .10, true);
   profile(m, [[-.55, .30], [-.13, .61], [.05, .31], [-.47, .30]], .095, style.enamel);
@@ -277,35 +257,34 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
 
 const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
-export function seatedRobotMesh(hardware: RobotHardware): CityMesh {
-  const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");
-  let mesh = templates.get(key);
-  if (!mesh) {
-    const sink = cityMesh();
-    robot(sink, { hardware, enamel: instanceEnamel }, 0, 0, true);
-    const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
-    mesh = finishTintedMesh(sink, radius);
-    templates.set(key, mesh);
-  }
-  return mesh;
-}
-
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
-  const hasRider = model === "robot" || !!saddles[model];
+  const saddle = saddles[model], hasRider = model === "robot" || !!saddle;
+  const machine = hasRider && !bare && !parked && bodyModels("robot-far");
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
   const roadTag = model === "car" || model === "van" || model === "taxi" || model === "bus" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
-  const key = open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
+  const mounted = (model === "horse" || model === "cart" || model === "carriage") && bodyModels("far");
+  const key = (mounted ? "mount/" : "") + (open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
     : bare ? model + "/carrier" : hasRider
-      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
-      : model + length + roadTag;
-  let mesh = templates.get(key);
+      ? [model, !!machine, hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
+        !!parked, model === "robot" && guide ? "guide" : ""].join("/")
+      : model + length + roadTag);
+  const isSignal = model === "signal-red" || model === "signal-amber" || model === "signal-green";
+  const cafe = model === "table" || model === "till" || model === "cup" || model === "cup-empty";
+  const templateKey = isSignal && hasStreetKit("near") ? key + "/kit" : cafe ? key + "/" + interiorKitVersion() : key;
+  let mesh = templates.get(templateKey);
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
     mesh = riggedModel((sink) => {
+      if (isSignal && hasStreetKit("near") && placeFixture(sink, model, [0, 0, 0], Math.PI / 2)) return;
       if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body, roadVehicles);
-      else { build[model](sink, style); if (model === "robot" && guide) drawTourGuideFlag(sink); }
+      else if (machine && saddle) {
+        build[model](sink, { ...style, bare: true });
+        distantMachine(sink, machine, hardware, "riding", saddle[0], saddle[1] - robotSeatHeight);
+      } else if (machine) distantMachine(sink, machine, hardware, "standing", 0, 0);
+      else build[model](sink, style);
+      if (model === "robot" && guide) drawTourGuideFlag(sink);
     }, (sink) => finishTintedMesh(sink, .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0)));
-    templates.set(key, mesh);
+    templates.set(templateKey, mesh);
   }
   return mesh;
 }

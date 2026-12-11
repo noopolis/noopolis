@@ -12,7 +12,7 @@ import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
-import { kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
+import { fitFixture, kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
 import { wallScreen } from "./home-screen.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
@@ -99,6 +99,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   }
   // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
   const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
+  kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
     legs(m, x, z, frame, 2.29, .14, .12, .07, "#7d5a44", .02);
     m.box(x, .26, z, frame, .17, 2.29, "#9a7258");
@@ -206,9 +207,15 @@ function bathroom({ m, w, d, back, front }: Area, doorX: number, bidet: boolean)
 }
 
 function counter(m: MeshSink, x: number, z: number, length: number, fridge: boolean): void {
-  m.box(x, FLOOR, z + length / 2, .82, .82, length, "#85a39a");
-  m.box(x, .96, z + length / 2, .9, .1, length + .08, "#eddfc5");
-  for (let i = 1; i < Math.round(length / .6); i++) m.box(x - .412, FLOOR + .08, z + i * length / Math.round(length / .6), .004, .66, .012, "#6d8a82");
+  const count = Math.max(1, Math.round(length / .6));
+  for (let i = 0; i < count; i++) {
+    if (fitFixture(m, "base-60", x, FLOOR, z + (i + .5) * length / count, length / count, .92, .9, Math.PI,
+      { carcass: "#85a39a", door: "#85a39a", worktop: "#eddfc5" })) continue;
+    m.box(x, FLOOR, z + length / 2, .82, .82, length, "#85a39a");
+    m.box(x, .96, z + length / 2, .9, .1, length + .08, "#eddfc5");
+    for (let j = 1; j < count; j++) m.box(x - .412, FLOOR + .08, z + j * length / count, .004, .66, .012, "#6d8a82");
+    break;
+  }
   if (fridge && !kitAt(m, "fridge", x, z + length + .5, Math.PI, { id: "kit/fridge" })) m.box(x, FLOOR, z + length + .5, .8, 1.5, .8, "#c4cec0");
 }
 

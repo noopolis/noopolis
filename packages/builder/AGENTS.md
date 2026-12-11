@@ -136,9 +136,10 @@ what the other folders use; when a new caller needs a file the facade does not l
   router and pedestrian navigation from `layout/` with their real types.
 - Helpers only tests import are named `*-test-support.ts`; the dependency rules treat them as tests.
 - A WebGL view reports `memory()`; the contract kit fails if GPU geometry or textures survive `dispose()`.
-- Cats, dog breeds and the horse are authored models (`blender/`, its own guide), built headless into
+- Robots, birds, cats, dog breeds and the horse are authored models (`blender/`, its own guide), built headless into
   `shared/three/bodies/*.glb`. They load lazily through `#body-models` (`body-models.ts`): the far file when the first
-  animal is drawn, an animal's own file when one comes close; until then the look draws its procedural stand-in.
+  quadruped is drawn, an animal's own file when one comes close. Robots, specialist machines and birds each have
+  a separate pair of far and close files. Until a model arrives, the look draws its procedural stand-in.
   A four-legged walk reads the model's leg height from its idle frame, so short legs take short steps.
 - Room fixtures (kitchens, bathrooms, beds, sofas, desks, cafe tables, stair parts) are the authored interior kit
   (`blender/build_interiors.py`): `shared/three/interiors/{near,far}.glb`, loaded lazily when a cutaway opens, and

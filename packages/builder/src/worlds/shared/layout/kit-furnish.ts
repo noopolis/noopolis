@@ -17,6 +17,12 @@ type Scale = [number, number, number];
 const size = (name: FixtureName): readonly number[] => fixtureSheet(name).size;
 const floorAt = (x: number, z: number, y = 0): Point3 => [x, FLOOR + y, z];
 
+export function fitFixture(m: MeshSink, name: FixtureName, x: number, y: number, z: number, width: number, height: number,
+  depth: number, heading = UP, colors?: Readonly<Record<string, string>>): boolean {
+  const [wide, high, deep] = size(name);
+  return placeFixture(m, name, [x, y, z], heading, { scale: [width / wide!, height / high!, depth / deep!], ...(colors && { colors }) });
+}
+
 /** A kit fixture on the floor at (x, z), lifted by y. */
 export const kitAt = (m: MeshSink, name: FixtureName, x: number, z: number, heading = UP, options: FixtureOptions = {}, y = 0): boolean =>
   placeFixture(m, name, floorAt(x, z, y), heading, options);
@@ -31,8 +37,8 @@ function used(m: MeshSink, name: FixtureName, at: Point3, heading: number, id: s
 }
 
 /** A fridge `w` by `d` against the back wall: its door shut at rest and swung open in use. */
-export function kitFridge(m: MeshSink, x: number, back: number, w: number, d: number, id = "kit/fridge"): boolean {
-  const [fw = .6, , fd = .66] = size("fridge"), scale: Scale = [w / fw, 1, d / fd], at = floorAt(x, back + d / 2);
+export function kitFridge(m: MeshSink, x: number, back: number, w: number, d: number, id = "kit/fridge", height?: number): boolean {
+  const [fw = .6, fh = 1.86, fd = .66] = size("fridge"), scale: Scale = [w / fw, (height ?? fh) / fh, d / fd], at = floorAt(x, back + d / 2);
   const hinge = fixturePoint(at, UP, fixtureSheet("fridge").hinge ?? [0, 0, 0], scale);
   const door = (angle: number) => (figure: string) =>
     placeFixture(m, "fridge-door", hinge, UP, { scale, figure, swing: { hinge: [0, 0, 0], angle } });
@@ -94,15 +100,17 @@ export function kitKitchenRun(m: MeshSink, run: ModuleRun): boolean {
 }
 
 /** A sofa of the kit's modules: an arm at each end and a seat module per sitter, its seats `top` high. */
-export function kitSofa(m: MeshSink, x: number, z: number, width: number, top: number, heading: number): boolean {
-  const arm = size("sofa-arm")[0] ?? .16, seat = size("sofa-seat")[0] ?? .8, sy = (top - FLOOR) / .44;
+export function kitSofa(m: MeshSink, x: number, z: number, width: number, top: number, heading: number,
+  arm = Math.min(.13, width * .08)): boolean {
+  const seat = fixtureSheet("sofa-seat"), sy = (top - FLOOR) / seat.contacts.seat![1]!;
+  const [armWidth = .16, armHeight = .63] = size("sofa-arm");
   const lane = (width - 2 * arm) / 2, c = Math.cos(heading), s = Math.sin(heading);
   const along = (a: number): [number, number] => [x + a * s, z - a * c];
   let drawn = true;
   for (const side of [-1, 1]) {
     const [ax, az] = along(side * (width - arm) / 2), [sx, sz] = along(side * lane / 2);
-    drawn = kitAt(m, "sofa-arm", ax, az, heading, { scale: [1, sy, 1] }) && drawn;
-    drawn = kitAt(m, "sofa-seat", sx, sz, heading, { scale: [lane / seat, sy, 1] }) && drawn;
+    drawn = kitAt(m, "sofa-arm", ax, az, heading, { scale: [arm / armWidth, (top - FLOOR + .13) / armHeight, 1] }) && drawn;
+    drawn = kitAt(m, "sofa-seat", sx, sz, heading, { scale: [lane / seat.size[0]!, sy, 1] }) && drawn;
   }
   return drawn;
 }
@@ -178,7 +186,8 @@ export function kitchenWork(m: MeshSink, draw: (sink: MeshSink) => HomePlace[]):
   const places = draw({ ...m, fixture: (fixture) => { placed.push(fixture); m.fixture?.(fixture); } });
   const work: HomePlace[] = [], at = (f: PlacedFixture): Point3 => [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0];
   // What stands on the floor in a cook's way: chairs and tables, not the run the cook works at.
-  const standing = placed.filter((f) => !ON_TOP.has(f.name)).map((f) => fixtureFootprint(f.name as FixtureName, at(f), f.heading, f.scale));
+  const standing = placed.filter((f) => !ON_TOP.has(f.name) && !fixtureSheet(f.name as FixtureName).decor)
+    .map((f) => fixtureFootprint(f.name as FixtureName, at(f), f.heading, f.scale));
   const clear = ([x, , z]: Point3): boolean => standing.every(([l, r, n, far]) => x <= l || x >= r || z <= n || z >= far);
   for (const f of placed) {
     const use = WORK[f.name], sheet = use && fixtureSheet(f.name as FixtureName), spot = sheet && sheet.contacts.use;

@@ -4,6 +4,12 @@ import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-sha
 import { groundDetailedFragmentShader, groundFragmentShader } from "./ground-shader.ts";
 import { AO_BLUR_FRAGMENT_SHADER, AO_FRAGMENT_SHADER, BRIGHT_FRAGMENT_SHADER, TONE_FRAGMENT_SHADER } from "./detailed-post-shaders.ts";
 
+test("the 32-bit facade hash keeps its high bits for Caminito paint, persianas and lit windows", () => {
+  for (const shader of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+    assert.match(shader, /precision highp int;[\s\S]*float rand\(/);
+  }
+});
+
 test("current facade and ground shaders remain free of detailed texture samplers", () => {
   assert.equal(facadeFragmentShader.includes("detailAlb"), false);
   assert.equal(facadeFragmentShader.includes("interiorWindow"), false);

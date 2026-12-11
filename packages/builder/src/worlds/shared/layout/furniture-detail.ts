@@ -3,7 +3,7 @@
 // pictures. Same coordinates as furniture.ts: the interior's metres, the floor's top at FLOOR, +z toward the door side,
 // a back wall facing +z. Looks only; where a piece stands is decided by its caller.
 import { anchorsOnly, illuminated, type MeshSink } from "./city-solids.ts";
-import { kitAt, kitChair, kitTable } from "./kit-furnish.ts";
+import { fitFixture, kitAt, kitChair, kitTable } from "./kit-furnish.ts";
 
 const FLOOR = .14, BRASS = "#a8894f", IRON = "#3b3632";
 const BOOKS = ["#8f5f4b", "#6d7d6a", "#b8935f", "#3f5a66", "#a34e3c", "#d8c9a3", "#4c4a5e", "#7a8f5a"];
@@ -57,6 +57,7 @@ export function table(m: MeshSink, x: number, z: number, w: number, d: number, t
 
 /** A round table on a turned pedestal and a cross foot, its top at `top`. */
 export function roundTable(m: MeshSink, x: number, z: number, r: number, top: number, wood: string, leg = tint(wood, .72)): void {
+  if (fitFixture(m, "cafe-table", x, FLOOR, z, r * 2, top - FLOOR, r * 2, deskHeading, { marble: wood, "metal-dark": leg })) return;
   m.box(x, FLOOR, z, r * 1.1, .04, .07, leg);
   m.box(x, FLOOR, z, .07, .04, r * 1.1, leg);
   frustum(m, x, FLOOR + .04, z, .045, .035, top - FLOOR - .08, leg, 8, true);
@@ -94,6 +95,7 @@ export function tableLamp(m: MeshSink, x: number, y: number, z: number, foot = "
 /** A potted plant on y: a tapered pot with its rim and soil, and leaves in two or three greens. */
 export function pottedPlant(m: MeshSink, x: number, z: number, y = 0, size = 1, pot = "#c48c6e"): void {
   const s = size, base = y + (y ? 0 : FLOOR);
+  if (kitAt(m, "plant", x, z, deskHeading, { scale: [size, size, size], colors: { pot } }, base - FLOOR)) return;
   frustum(m, x, base, z, .15 * s, .2 * s, .32 * s, pot, 12, true);
   frustum(m, x, base + .32 * s, z, .22 * s, .22 * s, .04 * s, tint(pot, .85), 12, true);
   m.oval(x, base + .34 * s, z, .19 * s, .19 * s, "#4a3626", 12);
@@ -105,6 +107,8 @@ export function pottedPlant(m: MeshSink, x: number, z: number, y = 0, size = 1, 
 /** A rug: a border, a field in its colour with a lighter band and a medallion, and fringes at its short ends. */
 export function patternedRug(m: MeshSink, x: number, z: number, w: number, d: number, col: string): void {
   const along = w >= d, fringe = "#e8dcc0";
+  if (fitFixture(m, "rug", x, FLOOR, z, Math.max(w, d), .019, Math.min(w, d), along ? deskHeading : 0,
+    { fabric: col, "wood-dark": tint(col, .7) })) return;
   if (along) for (const s of [-1, 1]) m.ground(x + s * (w / 2 + .025), z, .05, d - .06, .144, fringe);
   else for (const s of [-1, 1]) m.ground(x, z + s * (d / 2 + .025), w - .06, .05, .144, fringe);
   m.ground(x, z, w, d, .145, tint(col, .72));
@@ -118,6 +122,8 @@ export function patternedRug(m: MeshSink, x: number, z: number, w: number, d: nu
 
 /** A row of books standing on y along x from x0 to x1, `depth` deep and up to `height` tall, spines toward +z. */
 export function books(m: MeshSink, x0: number, x1: number, y: number, z: number, depth: number, height: number, seed = 0): void {
+  if (x1 > x0 && fitFixture(m, "books", (x0 + x1) / 2, y, z, x1 - x0, height, depth, deskHeading,
+    { "book-a": BOOKS[Math.abs(seed) % BOOKS.length]! })) return;
   for (let x = x0, i = Math.abs(seed); x < x1 - .03; i++) {
     const w = .026 + (i * 7 % 5) * .007, h = height * (.72 + (i * 5 % 4) * .09);
     if (x + w > x1) break;
@@ -129,6 +135,8 @@ export function books(m: MeshSink, x0: number, x1: number, y: number, z: number,
 /** A framed picture hung on the back wall at z, its middle at (x, y): a frame, a mount and a painting of a few
  * blocks of colour. */
 export function picture(m: MeshSink, x: number, y: number, z: number, w: number, h: number, frame = "#6b4a32", seed = 0): void {
+  if (fitFixture(m, "picture", x, y - h / 2, z + .022, w, h, .044, deskHeading,
+    { "wood-dark": frame, sky: ["#e6b287", "#a9c5bc", "#a1bdd0"][Math.abs(seed) % 3]! })) return;
   m.box(x, y - h / 2, z + .015, w, h, .03, frame);
   m.box(x, y - h / 2 + .04, z + .032, w - .08, h - .08, .006, "#efe8d8");
   const colours = [["#c2794f", "#5b7a8c", "#e0c27a"], ["#4f6f5a", "#d8a46b", "#9c4a3a"], ["#7c8fb0", "#e6d3a8", "#5a4a3e"]][seed % 3]!;

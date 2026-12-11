@@ -7,6 +7,8 @@ export * from "./city-sign-type.ts";
 export * from "./city-signs.ts";
 export * from "./city-weather-surface.ts";
 export * from "./facade-shader.ts";
+export { flockModel } from "./flock-model.ts";
+export { preloadBodyModels } from "./body-models.ts";
 export * from "./interior-kit-files.ts";
 export * from "./ground-shader.ts";
 export * from "./map-tiles.ts";
@@ -30,6 +32,7 @@ export { default as houseboatKit } from "./vehicles/houseboat.json" with { type:
 export { vehicleFrame } from "./vehicle-frame.ts";
 export * from "./tree-field.ts";
 export * from "./tree-assets.ts";
+export type { TileProp } from "./map-tiles-view.ts";
 export { trafficInstanceFloats } from "./shader-chunks.ts";
 export { WAKES } from "./water-chunks.ts";
 export { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";

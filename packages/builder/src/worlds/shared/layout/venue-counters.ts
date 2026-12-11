@@ -5,6 +5,7 @@
 import type { Person } from "@noopolis/model";
 import { chair, plant } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
+import { fitFixture } from "./kit-furnish.ts";
 import { counter, FACE_BACK, FACE_DOOR, FACE_LEFT, FACE_RIGHT, beside, shelfUnit, sitAt, standAt, staffAt, stoolsAlong,
   tableFor, wallShelves } from "./venue-kit.ts";
 import type { GuestPlace, VenueArea, VenueFurnished } from "./venue-kit.ts";
@@ -64,9 +65,12 @@ function backWall({ m, x, w, back }: VenueArea, style: CounterStyle, cx: number,
 // The till and what is sold over the counter.
 function onCounter({ m }: VenueArea, style: CounterStyle, cx: number, cz: number, run: number): void {
   const top = 1.05, end = cx + run / 2 - .45;
-  m.box(end, top, cz - .1, .42, .22, .34, "#4c5658");
-  m.box(end, top + .22, cz - .16, .36, .2, .04, "#9ec6bd");
+  if (!fitFixture(m, "till", end, top, cz - .1, .42, .42, .34)) {
+    m.box(end, top, cz - .1, .42, .22, .34, "#4c5658");
+    m.box(end, top + .22, cz - .16, .36, .2, .04, "#9ec6bd");
+  }
   if (style === "bakery") {
+    if (run > 1.4 && fitFixture(m, "pastry-case", cx - .4, top, cz + .1, run - 1.4, .36, .5)) return;
     // A glass case of cakes and loaves along the front of the counter.
     m.box(cx - .4, top, cz + .1, run - 1.4, .36, .5, "#cfe3e2");
     for (const [i, lx] of along(cx - run / 2 + .9, cx + run / 2 - 1.7, .45).entries())

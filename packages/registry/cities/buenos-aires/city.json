@@ -6,6 +6,7 @@
   "skin": "city",
   "behavior": "modern-city",
   "climate": "buenos-aires",
+  "riverHaze": true,
   "timeZone": "America/Argentina/Buenos_Aires",
   "map": {
     "origin": [
@@ -618,7 +619,37 @@
     "skip": "^(garage|cochera|estacionamiento|parking)\\b|\\d{3}"
   },
   "anchors": {},
+  "streetscape": {
+    "rooftopHeadroom": 2,
+    "rooftopTanks": true,
+    "roofTerraces": true,
+    "balconies": true,
+    "shopAwnings": true,
+    "portenoPavement": true,
+    "paintedStreet": "Caminito",
+    "metroEntrances": true
+  },
   "typologies": [
+    {
+      "id": "conventillo", "program": "flats", "roof": "gabled",
+      "when": { "districts": ["la-boca"], "uses": ["house", "shop"], "minHeight": 3, "maxHeight": 12, "maxArea": 450 },
+      "what": "A La Boca conventillo with rented rooms off a common gallery and shared services"
+    },
+    {
+      "id": "petit-hotel", "program": "narrow-house", "roof": "mansard",
+      "when": { "districts": ["recoleta", "retiro", "palermo", "belgrano"], "uses": ["house", "shop"], "minHeight": 9, "maxHeight": 15, "minWidth": 8, "maxWidth": 21, "minDepthRatio": 1.2 },
+      "what": "A petit hôtel with reception rooms below the family's private floor"
+    },
+    {
+      "id": "renta-francesa", "program": "flats", "roof": "mansard",
+      "when": { "districts": ["recoleta", "retiro", "san-nicolas", "montserrat", "san-telmo", "balvanera"], "uses": ["house", "shop"], "minHeight": 12, "maxHeight": 31, "minWidth": 8, "minArea": 120 },
+      "what": "A Beaux-Arts casa de renta with a street salon, dining room and service rooms"
+    },
+    {
+      "id": "torre-portena", "program": "flats", "roof": "flat", "shower": true,
+      "when": { "uses": ["house", "shop"], "minHeight": 21 },
+      "what": "A postwar apartment block with a balcony, combined living and dining room and separate kitchen"
+    },
     {
       "id": "casa-chorizo",
       "program": "narrow-house",
@@ -663,7 +694,7 @@
   "palette": {
     "ground": {
       "land": "#9d978c",
-      "water": "#3d5663",
+      "water": "#736f59",
       "quayShadow": "#2b3d47",
       "coping": "#a39d92",
       "cover": {
@@ -743,9 +774,9 @@
     },
     "roofs": {
       "pitched": [
-        "#8c4a36",
-        "#6b6560",
-        "#7a4636"
+        "#495360",
+        "#646769",
+        "#576470"
       ],
       "flat": [
         "#9a5a45",
@@ -782,7 +813,13 @@
     }
   },
   "air": {"visibilityKm": 14, "angstrom": 1.1, "albedo": 0.88, "mixingM": 1000, "glow": "#e3904c", "glowLevel": 0.7},
-  "landmarks": {},
+  "landmarks": {
+    "obelisco": "buenos-aires/obelisco",
+    "casa-rosada": "buenos-aires/casa-rosada",
+    "congreso": "buenos-aires/congreso",
+    "teatro-colon": "buenos-aires/teatro-colon",
+    "palacio-barolo": "buenos-aires/palacio-barolo"
+  },
   "landmarksFrom": [
     "buenos-aires-almagro"
   ],

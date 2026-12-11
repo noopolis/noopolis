@@ -11,6 +11,7 @@ import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sin
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
 import { onBridgeDeck } from "./city-bridge-decks.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { railSpan } from "./street-kit.ts";
 
 const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARIS_PARAPET = rgb("#8f877b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 // How far past a parapet another deck may run on for the parapet to stop: a deck touching it, or one mapped a narrow
@@ -82,6 +83,8 @@ function wall(sink: BackdropSink, pts: readonly Point2[], offset: number, color:
   for (let i = 0; i + 1 < left.length; i++) {
     if (!keep(i)) continue;
     const ya = base(i), yb = base(i + 1);
+    const centre = (at: number): Point2 => [(left[at]![0] + right[at]![0]) / 2, (left[at]![1] + right[at]![1]) / 2];
+    if (railSpan(sink, "railing", centre(i), centre(i + 1), ya, yb, PARAPET_HEIGHT)) continue;
     for (const [a, b] of [[left[i]!, left[i + 1]!], [right[i]!, right[i + 1]!]] as const) {
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
       sink.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + PARAPET_HEIGHT, b[1]], [a[0], ya + PARAPET_HEIGHT, a[1]], color,

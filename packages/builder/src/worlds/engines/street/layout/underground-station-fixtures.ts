@@ -7,7 +7,7 @@
 //   third rail, concrete tunnel portals with red/green signals)
 // - Mezzanine / ticket hall delegated to underground-station-mezzanine.ts.
 import { CITY_UNIT } from "@noopolis/model";
-import { citySolids, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
+import { citySolids, fitFixture, illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import type { FloorFixtures } from "../../../shared/layout/index.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import type { DecodedStationPlatform, DecodedUndergroundStation } from "./city-transit-format.ts";
@@ -155,8 +155,10 @@ function drawPlatformHall(
     if (i + 1 < colCount && i % 2 === 1) {
       const midAlong = along + (len * 0.42) / Math.max(1, colCount - 1);
       const bx = lx + ux * midAlong, bz = lz + uz * midAlong;
-      m.box(bx, platTop, bz, 1.35, 0.24, 0.38, BENCH_WOOD, yaw);
-      m.box(bx + ux * 1.1, platTop, bz + uz * 1.1, 0.22, 0.38, 0.22, TICKET_DARK, yaw);
+      if (!fitFixture(m, "berlin-bench", bx, platTop, bz, 1.35, .445, .38, yaw + Math.PI / 2, { wood: BENCH_WOOD }))
+        m.box(bx, platTop, bz, 1.35, 0.24, 0.38, BENCH_WOOD, yaw);
+      if (!fitFixture(m, "berlin-bin", bx + ux * 1.1, platTop, bz + uz * 1.1, .22, .38, .22, yaw + Math.PI / 2, { iron: TICKET_DARK }))
+        m.box(bx + ux * 1.1, platTop, bz + uz * 1.1, 0.22, 0.38, 0.22, TICKET_DARK, yaw);
     }
   }
 

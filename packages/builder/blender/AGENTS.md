@@ -1,6 +1,6 @@
 # Authored models (Blender)
 
-The authored animal bodies (cats, eleven dog breeds and the horse) and the interior kit (kitchens, bathrooms, beds,
+The authored bodies (robots, birds, cats, eleven dog breeds and the horse) and the interior kit (kitchens, bathrooms, beds,
 sofas, desks, cafe tables, stair parts and each city's own pieces). Each is built headless from these scripts, so every
 model can be rebuilt; nothing here is edited by hand in Blender.
 
@@ -16,6 +16,7 @@ Run it from `packages/builder`. It writes `src/worlds/shared/three/bodies/<anima
 | File | Holds |
 |---|---|
 | `quadrupeds.py` | Each species in real metres (withers, length, legs, chest, head, ears, tail, coat) fitted to the trot frame of `body-gait.ts`, and its lumps per pose. |
+| `coat_detail.py` | Ray casts against the final decimated skin, toes, whiskers, mane and nostrils. |
 | `body_mesh.py` | Lumps melted into one skin (metaballs), decimation to a triangle budget, ears, eyes and rings, inward winding. |
 | `build_bodies.py` | The entry: poses, budgets, ears, eyes, collar and the per-vertex fields (shade, stripes or spots, patches, underside). |
 | `body_glb.py` | The GLB writer: quantised positions, four 8-bit fields, a part number per vertex, 16-bit indices. |
@@ -39,7 +40,26 @@ fits the parts to the build and seat before instancing them. The head frame carr
 `look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
 check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.
 
-## Interior kit
+## Machines and birds
+
+From `packages/builder`:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_creatures.py
+```
+
+Commit all six GLBs. Each family loads its own `-far.glb` and a separate close file through `#body-models`.
+The shared frame faces +X with +Y up. The part names in `creature_mesh.py` are pigment values, `enamel` for
+instance paint, or a hex colour prefixed by `!` for a lamp. Keep inward winding for baked light.
+
+- `machines.py`: chassis, legs, arms, helmet, ear modules and sensor panels. The seeded display lights and aerial
+  stay on the head. Preserve the contacts from `robot-measures.ts` and the elbow and hand locations.
+- `automata.py`: the ten specialist machines in their own gait frames. Only the bipeds and robot dog need folded
+  models. The barista is fixed to a counter, with arm joints in the frame of `barista-gait.ts`.
+- `plumage.py`: one mesh per flock pose, in metres relative to the flock point. A standing or resting bird can
+  also be worn as a body look. Keep each distant bird under 200 triangles.
+
+## Interior and street kits
 
 ```sh
 blender -b --factory-startup --python blender/build_interiors.py -- [--out=<dir>]
@@ -47,13 +67,20 @@ blender -b --factory-startup --python blender/build_interiors.py -- [--out=<dir>
 
 Run it from `packages/builder`. It writes `src/worlds/shared/three/interiors/near.glb` and `far.glb` and each
 fixture's sheet (size, wall, contacts, hinge, moving parts) with the part colours in
-`src/worlds/shared/layout/interior-kit.json`. Commit all three with the script change.
+`src/worlds/shared/layout/interior-kit.json`. The street kit has its own `street-near.glb`, `street-far.glb` and
+`street-kit.json` in the same folders. Commit the generated files with each script change.
 
 | File | Holds |
 |---|---|
 | `kit_mesh.py` | The shapes (bevelled boxes, panels, tubes, lathes, handles), each face tagged with its part. |
 | `kit_wet.py` | Kitchen and bathroom fixtures in real metres, with their sheets. |
 | `kit_rooms.py` | Living room, bedroom, office, cafe and stair pieces, the Berlin tiled stove and the Buenos Aires water heater. |
+| `kit_detail.py` | Soft furnishings, wood grain, lights, pictures, teaching and newsroom pieces. |
+| `kit_sofa.py` | Subdivided upholstery, welt cords and turned legs. Seat heights vary. The back keeps its height above the seat. |
+| `kit_devices.py` | TV stand, console, controller and phone. The TV and phone take RGBA image data through `placeFixture`'s `image` option. |
+| `kit_trade.py` | Shop and bakery fittings, coffee equipment and counters. |
+| `kit_coffee.py` | Two espresso groups, portafilters, pressure gauges, steam wands, drip tray, cup warmer and grinder. |
+| `kit_street.py` | City variants, street furniture, railings, stops and kiosks. |
 | `build_interiors.py` | The entry: near and far models within their triangle budgets, baked ambient occlusion, the sheets. |
 
 Rules:
@@ -64,6 +91,9 @@ Rules:
   Layout draws it twice, at rest under `<id>/off` and in use under `<id>/on` (`kit-furnish.ts`), and the view shows
   one by who stands at the fixture's `use` contact (`kit-use.ts`).
 - Keep a far model under 180 triangles and a near model under 2600 (`BUDGET`).
+- Sofa contacts use a 47 cm seat from the backrest to the front edge. The sitter's origin sits 24 cm from the backrest.
+- A display sheet gives width, height and glass depth in metres. The screen contact centers the image.
+  Supply a static RGBA image at placement. The display samples up to 32 pixels along its longest edge.
 
 ## City trees
 

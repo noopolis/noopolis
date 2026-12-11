@@ -9,6 +9,7 @@ import type { Bounds } from "./scene-camera.ts";
 export type { SkyFrame } from "./city-weather-sky.ts";
 
 export interface CityWeatherSurface {
+  riverHaze?: boolean;
   // left, right, back, front.
   bounds: Bounds;
   ground?: number;
@@ -91,7 +92,7 @@ const gusting = (w: WeatherState, seconds: number): number =>
 
 // All positions and colors are in world space. A stream reuses its storage: the first count vertices are active;
 // revision changes when it is rewritten. Rain and puddles follow the camera (an axis view) when one is passed.
-export function createCityWeather({ bounds, ground = 0, height = ground, roofAt, groundAt, inside, land, seed = "", keep, unit = 1.75 }: CityWeatherSurface):
+export function createCityWeather({ bounds, ground = 0, height = ground, roofAt, groundAt, inside, land, seed = "", keep, unit = 1.75, riverHaze = false }: CityWeatherSurface):
   (frame: WeatherFrame | null | undefined, camera?: unknown) => WeatherStreams | null {
   const [left = 0, right = 0, back = 0, front = 0] = bounds;
   const width = Math.max(.1, right - left), depth = Math.max(.1, front - back);
@@ -106,12 +107,12 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
   };
   // Parts are built when the weather first needs them.
   let state: KeptSky | undefined, rain: RainField | undefined, groundFilm: WetGround | undefined;
-  const sky = (): KeptSky => state ??= keptSky(keep, [...scene.bounds, scene.ceiling, unit].join(), (from) => createSky(scene, unit, from?.clock));
+  const sky = (): KeptSky => state ??= keptSky(keep, [...scene.bounds, scene.ceiling, unit, riverHaze].join(), (from) => createSky(scene, unit, from?.clock, riverHaze));
   const view: ViewWindow = { x0: 0, z0: 0, x1: 0, z1: 0, across: 0 };
   // The levels the puddles and leaves read: the wettest ground and rain on the map, the wind and sun.
   const levels: WeatherState = { cloud: 0, rain: 0, wet: 0, sun: 0, wind: 0, direction: 0 };
   const result: WeatherStreams = { clouds: undefined, rain: undefined, ground: undefined, sky: undefined };
-  const seen = new Float64Array(30);
+  const seen = new Float64Array(riverHaze ? 32 : 30);
   let known = false;
   // True when nothing the weather reads changed since the last call.
   function same(values: readonly number[]): boolean {
@@ -120,7 +121,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     known = true;
     return same;
   }
-  const values: number[] = new Array<number>(30).fill(0);
+  const values: number[] = new Array<number>(seen.length).fill(0);
   // Eases the levels toward a reading; the share of the way they moved (1 after a jump in time).
   function ease(t: number, w: WeatherState, light: number): number {
     const kept = sky(), eased = kept.eased;
@@ -150,6 +151,7 @@ export function createCityWeather({ bounds, ground = 0, height = ground, roofAt,
     values[27] = frame.sun?.elevation ?? -999;
     values[28] = frame.sun?.azimuth ?? -999;
     values[29] = frame.sun?.golden ?? -1;
+    if (riverHaze) { values[30] = w.humidity ?? .65; values[31] = w.temperature ?? 20; }
     if (same(values)) return result;
     const k = ease(t, w, light), { sky: clouds, eased } = sky();
     eased.solar = frame.sun;

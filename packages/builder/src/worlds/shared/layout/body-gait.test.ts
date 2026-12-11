@@ -42,6 +42,15 @@ test("a trot swings diagonal legs together and a tail wags", () => {
   assert.ok(gaitPoint([-.6, .45, 0], 1, trot)[2]! > .1);
 });
 
+test("a low brush tail wags as one piece instead of splitting into the rear legs", () => {
+  const trot = [gaitKinds.trot, 1] as const;
+  const left = gaitPoint([-.65, .12, .02], 1, trot), right = gaitPoint([-.65, .12, -.02], 1, trot);
+  assert.deepEqual(left.slice(0, 2), right.slice(0, 2));
+  assert.ok(right[2]! > .1);
+  const wrist = gaitPoint([.2, .18, .1], 1, trot), hock = gaitPoint([-.2, .18, -.1], 1, trot);
+  assert.ok(wrist[0]! - .2 > hock[0]! + .2);
+});
+
 test("a person swings only the arms past its shoulder line and never the head", () => {
   const person = [gaitKinds.person, .3] as const;
   assert.notDeepEqual(gaitPoint([0, .6, .31], 1, person), [0, .6, .31]);

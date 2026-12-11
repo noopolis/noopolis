@@ -2,10 +2,20 @@
 // few faces a fixture), then the near one. Each hands layout its meshes (adoptInteriorKit); floors laid out from then
 // on draw the models, and `interiorKitVersion` tells a view its open floors may be laid out again. Looks only.
 import { loadModelFile } from "#body-models";
-import { adoptInteriorKit, hasInteriorKit, type KitDetail } from "../layout/index.ts";
+import { adoptInteriorKit, adoptStreetKit, hasInteriorKit, hasStreetKit, type KitDetail } from "../layout/index.ts";
 import { readGlb } from "./body-glb.ts";
 
 const asked = new Set<KitDetail>();
+let street: Promise<void> | undefined;
+
+export function preloadStreetKit(): Promise<void> {
+  return street ??= Promise.all((["far", "near"] as const).map(async (detail) => {
+    if (!hasStreetKit(detail)) adoptStreetKit(detail, readGlb(await loadModelFile("interiors/street-" + detail)).meshes);
+  })).then(() => {}).catch((error: unknown) => {
+    street = undefined;
+    console.error("The street kit did not load.", error);
+  });
+}
 
 async function load(detail: KitDetail): Promise<void> {
   const models = readGlb(await loadModelFile("interiors/" + detail));

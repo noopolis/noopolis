@@ -3,7 +3,7 @@
 // ones it already holds is drawn again as it is: a still camera uploads nothing.
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
-import type { TreeFrame, TreeGroup } from "./tree-field.ts";
+import type { TreeGroup } from "./tree-field.ts";
 import type { Vertices } from "./scene-frame.ts";
 
 interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; trees: Int32Array; instances: Float32Array | null }
@@ -15,14 +15,20 @@ const same = (a: Int32Array, b: Int32Array): boolean => {
   return true;
 };
 
+export interface InstanceFrame {
+  instances: Float32Array;
+  groups: readonly TreeGroup[];
+  source: { stride: number };
+}
+
 export class TreeDraws {
   private readonly entries = new Map<Vertices, Entry>();
-  private frame: TreeFrame | null = null;
+  private frame: InstanceFrame | null = null;
   private drawn: InstancedBufferGeometry[] = [];
   // Counts the frames whose pick changed what is drawn, for the shadow pass's key.
   generation = 0;
 
-  draw(frame: TreeFrame | null): readonly InstancedBufferGeometry[] {
+  draw(frame: InstanceFrame | null): readonly InstancedBufferGeometry[] {
     if (frame === this.frame) return this.drawn;
     this.frame = frame;
     this.generation++;
