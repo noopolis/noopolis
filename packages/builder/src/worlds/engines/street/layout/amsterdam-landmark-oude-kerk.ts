@@ -1,10 +1,10 @@
 // The Oude Kerk on the Oudekerksplein, the oldest building of Amsterdam, drawn from its mapped parts: a Gothic hall
 // church of three parallel aisles under steep lead roofs, the chapels along both sides and the choir round the east
-// end each under a gable of its own, tall pointed windows between brick buttresses, the little houses built against
+// end each under a gable of its own, tall pointed windows of stone tracery between stepped brick buttresses, the little houses built against
 // it (the kerkhuisjes) and the west tower: a brick shaft, then lead-clad octagonal stages with clock faces and open
 // lanterns, a small cupola and the spire with its cockerel, 67 metres up.
 import { illuminated, type CitySolids, orientedBox, ringArea } from "../../../shared/layout/index.ts";
-import { band, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, vane, walls } from "./amsterdam-landmark-kit.ts";
+import { band, buttress, centreOf, clock, COCKEREL, colonnade, edgesOf, lathe, opening, pilaster, polygon, prism, vane, walls } from "./amsterdam-landmark-kit.ts";
 import { drawMass, mappedRoof, type MassStyle } from "./amsterdam-landmark-mass.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -45,15 +45,17 @@ const style: MassStyle = {
     const sill = from + Math.max(.9, (to - from) * .22);
     if (gable && e.length > 2.2) {
       opening(m, e, { at: e.length / 2, y: sill, width: Math.min(e.length * .55, 2.6), height: to - sill + 1.6, head: "pointed",
-        glass: illuminated(LOOK.glass, piece.index % 2 === 0), frame: LOOK.stone, mullions: 3, transoms: 2 });
+        glass: illuminated(LOOK.glass, piece.index % 2 === 0), frame: LOOK.stone, mullions: 3, transoms: 2, tracery: true, arcSteps: 8 });
+      band(m, e, sill - .12, .12, .1, LOOK.stone);
       return;
     }
     const bays = Math.max(1, Math.round(e.length / 2.6));
-    for (let i = 0; i <= bays; i++) if (i > 0 && i < bays || e.length > 4) pilaster(m, e, i * e.length / bays, from, to - from - .2, .32, .3, LOOK.brick);
+    for (let i = 0; i <= bays; i++) if (i > 0 && i < bays || e.length > 4) buttress(m, e, i * e.length / bays, from, to - .1, LOOK.brick, LOOK.stone, .3);
+    band(m, e, sill - .12, .12, .08, LOOK.stone);
     if (to - sill < 1.6) return;
     for (let i = 0; i < bays; i++)
       opening(m, e, { at: (i + .5) * e.length / bays, y: sill, width: Math.min(1.3, e.length / bays * .55), height: to - sill - .5, head: "pointed",
-        glass: illuminated(LOOK.glass, (i + piece.index) % 3 === 0), frame: LOOK.stone, mullions: 2, transoms: 1 });
+        glass: illuminated(LOOK.glass, (i + piece.index) % 3 === 0), frame: LOOK.stone, mullions: 2, transoms: 1, tracery: true });
   },
 };
 

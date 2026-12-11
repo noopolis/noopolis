@@ -150,6 +150,8 @@ function openingOutline(width: number, height: number, head: Head, arcSteps = 6)
 export interface Opening {
   at: number; y: number; width: number; height: number; head: Head; glass: Material; frame?: Material;
   mullions?: number; transoms?: number; arcSteps?: number;
+  // Stone tracery in the head: each light ends in its own small arch under a round eye (with mullions and a frame).
+  tracery?: boolean;
 }
 
 export function opening(m: CitySolids, e: Edge, o: Opening): void {
@@ -161,15 +163,32 @@ export function opening(m: CitySolids, e: Edge, o: Opening): void {
   }
   m.face(openingOutline(o.width, o.height, o.head, steps).map(([s, y]) => place(s, y, .04)), o.glass, light);
   if (!o.frame) return;
-  const bar = Math.min(.05, o.width * .06);
+  const bar = Math.min(.05, o.width * .06), traced = !!o.tracery && o.head !== "square" && (o.mullions ?? 0) > 0;
+  const rise = o.head === "round" ? o.width / 2 : o.width * Math.sin(Math.PI / 3), spring = Math.max(0, o.height - rise);
   for (let i = 1; i <= (o.mullions ?? 0); i++) {
-    const s = -o.width / 2 + i * o.width / ((o.mullions ?? 0) + 1);
-    m.face([place(s - bar / 2, 0, .05), place(s + bar / 2, 0, .05), place(s + bar / 2, o.height * .82, .05), place(s - bar / 2, o.height * .82, .05)], o.frame, light);
+    const s = -o.width / 2 + i * o.width / ((o.mullions ?? 0) + 1), up = traced ? spring : o.height * .82;
+    m.face([place(s - bar / 2, 0, .05), place(s + bar / 2, 0, .05), place(s + bar / 2, up, .05), place(s - bar / 2, up, .05)], o.frame, light);
   }
+  if (traced) tracery(m, o, spring, rise, place, light);
   for (let i = 1; i <= (o.transoms ?? 0); i++) {
     const y = i * o.height * .7 / ((o.transoms ?? 0) + 1);
     m.face([place(-o.width / 2, y - bar / 2, .05), place(o.width / 2, y - bar / 2, .05), place(o.width / 2, y + bar / 2, .05), place(-o.width / 2, y + bar / 2, .05)], o.frame, light);
   }
+}
+
+// The head of a traceried window in stone, each light's own arch and a round eye over them in glass.
+function tracery(m: CitySolids, o: Opening, spring: number, rise: number, place: (s: number, y: number, out: number) => Point3, light: number): void {
+  const head = openingOutline(o.width, o.height, o.head, o.arcSteps ?? 6).filter(([, y]) => y >= spring - 1e-6);
+  m.face(head.map(([s, y]) => place(s, y, .05)), o.frame!, light);
+  const lights = (o.mullions ?? 0) + 1, lw = o.width / lights * .84, arch = lw * Math.sin(Math.PI / 3);
+  for (let i = 0; i < lights; i++) {
+    const at = -o.width / 2 + (i + .5) * o.width / lights;
+    m.face(openingOutline(lw, arch + .02, "pointed").map(([s, y]) => place(at + s, spring - .02 + y, .055)), o.glass, light);
+  }
+  const r = Math.min(o.width * .22, (rise - arch) * .42);
+  if (r < .05) return;
+  const y = spring + arch + (rise - arch) * .45;
+  m.face(Array.from({ length: 10 }, (_, k) => place(Math.cos(k * TAU / 10) * r, y + Math.sin(k * TAU / 10) * r, .055)), o.glass, light);
 }
 
 export function band(m: CitySolids, e: Edge, y: number, h: number, out: number, color: Material, from = 0, to = e.length): void {

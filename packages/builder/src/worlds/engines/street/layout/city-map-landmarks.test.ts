@@ -8,7 +8,11 @@ import { LANDMARK_TOP, mapLandmark } from "./city-map-landmarks.ts";
 import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
 
 const map = cityMap("amsterdam");
-const named = (name: string): MapBuilding => map.buildings.find((b) => b.name === name && !b.hidden && b.partOf === undefined)!;
+// The Nieuwe Kerk is mapped without its name: it is found by its area's point.
+const named = (name: string): MapBuilding => map.buildings.find((b) => !b.hidden && b.partOf === undefined &&
+  (name === "Nieuwe Kerk" ? !b.name && !!mapLandmark(map, b) : b.name === name))!;
+const LANDMARKS = ["Oude Kerk", "Koninklijk Paleis", "Nieuwe Kerk", "Westerkerk", "Westertoren", "Zuiderkerk", "Nationale Opera en Ballet", "NRC-gebouw"];
+const CHURCHES = ["Westerkerk", "Oude Kerk", "Nieuwe Kerk", "Zuiderkerk"];
 const metres = (units: number): number => units * CITY_UNIT;
 
 // A landmark's model: its box in the world and its highest point, in metres over the ground.
@@ -25,19 +29,19 @@ function model(name: string): { b: MapBuilding; top: number; box: [number, numbe
 }
 
 test("the landmarks are found by their mapped names, and nothing else is one", () => {
-  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren", "Nationale Opera en Ballet", "NRC-gebouw"])
-    assert.ok(mapLandmark(map, named(name)), name);
-  assert.equal(map.buildings.filter((b) => mapLandmark(map, b)).length, 6);
+  for (const name of LANDMARKS) assert.ok(mapLandmark(map, named(name)), name);
+  assert.equal(map.buildings.filter((b) => mapLandmark(map, b)).length, LANDMARKS.length);
+  assert.equal(named("Nieuwe Kerk").index, map.buildings.find((b) => inFootprint([-35.1, -37.4], b.rings) && b.partOf === undefined)!.index);
 });
 
 test("each landmark stands on its mapped footprint at its real height", () => {
-  // Real heights: the Oude Kerk's tower 67 m, the palace's cupola with its ship 51 m, the Westertoren 87 m.
-  for (const [name, height] of [["Oude Kerk", 67], ["Koninklijk Paleis", 51], ["Westertoren", 87]] as const) {
+  // Real heights: the Oude Kerk's tower 67 m, the palace's cupola with its ship 51 m, the Westertoren 87 m, the Zuidertoren 60 m.
+  for (const [name, height] of [["Oude Kerk", 67], ["Koninklijk Paleis", 51], ["Westertoren", 87], ["Zuiderkerk", 60]] as const) {
     const { top } = model(name);
     assert.ok(Math.abs(top - height) < height * .05, name + " rises " + top.toFixed(1) + " m");
     assert.ok(top <= metres(LANDMARK_TOP), name + " stays under the backdrop's ceiling");
   }
-  for (const name of ["Oude Kerk", "Koninklijk Paleis", "Westerkerk", "Westertoren", "Nationale Opera en Ballet", "NRC-gebouw"]) {
+  for (const name of LANDMARKS) {
     const { b, box } = model(name), [l, r, n, f] = b.box;
     // Cornices, buttresses and clock faces stand proud of the walls by a metre or so, never more.
     for (const [drawn, mapped] of [[box[0], l], [box[2], n]] as const) assert.ok(mapped - drawn < 1.2, name + " west and north");
@@ -57,7 +61,7 @@ const onPlan = (frame: PlaceFrame, [x, z]: Point2, slack = .05): boolean =>
 
 test("opened, each church lays its rooms beside its nave, its fixtures inside its walls, every room opening on the nave", () => {
   const visits = mapVisits(map, new Set());
-  for (const name of ["Westerkerk", "Oude Kerk"]) {
+  for (const name of CHURCHES) {
     const { building } = visits.open(mapBuildingId(named(name).index))!, frame = building.frame!, { hall, hallRun } = frame.layout;
     assert.ok(hall[1] - hall[0] > 8, name + " has a wide nave");
     for (const rooms of building.plan.floors) for (const piece of roomPieces(frame, rooms)) {
@@ -79,7 +83,7 @@ test("opened, each church lays its rooms beside its nave, its fixtures inside it
 
 test("the organ stands at the west end of each church, the Oude Kerk's against its tower", () => {
   const visits = mapVisits(map, new Set());
-  for (const name of ["Westerkerk", "Oude Kerk"]) {
+  for (const name of CHURCHES) {
     const frame = visits.open(mapBuildingId(named(name).index))!.building.frame!;
     const organ = frame.fixtures![0]!.labels.find((label) => label.name === "Organ")!, nave = frame.fixtures![0]!.labels.find((label) => label.name === "Nave")!;
     const world = (p: readonly number[]): number => frame.x + p[0]! * Math.cos(frame.yaw) - p[2]! * Math.sin(frame.yaw);

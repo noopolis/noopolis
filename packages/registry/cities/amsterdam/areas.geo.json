@@ -238,6 +238,30 @@
   },
   {
    "type": "Feature",
+   "id": "nieuwe-kerk",
+   "properties": {
+    "role": "landmark",
+    "name": "Nieuwe Kerk"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [4.891662, 52.373907]
+   }
+  },
+  {
+   "type": "Feature",
+   "id": "zuiderkerk",
+   "properties": {
+    "role": "landmark",
+    "name": "Zuiderkerk"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [4.899759, 52.37029]
+   }
+  },
+  {
+   "type": "Feature",
    "id": "stopera",
    "properties": {
     "role": "landmark",
