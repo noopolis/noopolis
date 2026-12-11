@@ -17,6 +17,7 @@ import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
+import { StreetRepaint } from "./street-repaint.ts";
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -117,7 +118,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
-  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, scheduled = 0, cameraDirty = false;
+  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement;
   const hoverAbort = new AbortController();
@@ -257,13 +258,13 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     lastHidden = cut?.hidden; lastPhase = live.housePhase; lastFrame = live.frame;
     notify?.(changedCamera);
   }
+  const repaint = new StreetRepaint(() => {
+    if (cameraDirty) { cameraDirty = false; redrawCamera(); }
+    else paint();
+  });
   function queue(cameraChanged = false): void {
     cameraDirty ||= cameraChanged;
-    if (!scheduled) scheduled = requestAnimationFrame(() => {
-      scheduled = 0;
-      if (cameraDirty) { cameraDirty = false; redrawCamera(); }
-      else paint();
-    });
+    repaint.queue(cameraChanged);
   }
   const view: StreetPlayback = {
     walkers: () => traffic,
@@ -284,12 +285,12 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     moveCamera: () => queue(true),
     draw(view, pixelRatio, overlay, position, detailFocus, focus, ghostSpans, buildingSections) {
       sections = buildingSections; lastFraming = performance.now();
-      if (scheduled) cancelAnimationFrame(scheduled);
-      scheduled = 0;
+      repaint.cancel();
       cameraDirty = false;
       camera = view; ratio = pixelRatio; cut = overlay; labels = position; detail = detailFocus;
       activeFocus = focus; activeGhostSpans = ghostSpans;
       paint(true);
+      repaint.drawn();
     },
     set(frame, animate, track) {
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
@@ -311,14 +312,13 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {
-        cancelAnimationFrame(scheduled);
-        scheduled = 0;
+        repaint.cancel();
         paint();
       }
     },
     dispose() {
       disposed = true;
-      cancelAnimationFrame(scheduled);
+      repaint.cancel();
       cancelAnimationFrame(hoverRaf);
       hoverAbort.abort();
       roads.dispose();
