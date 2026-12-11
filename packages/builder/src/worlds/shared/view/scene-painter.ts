@@ -290,7 +290,8 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
     while (!painter.use()) yield;
     yield;
     painter.load(mesh);
-    yield;
+    // Start the controls and first draw in a fresh task, after the upload, even when it took less than one slice.
+    yield Promise.resolve();
     kept = true;
     return painter;
   } finally {

@@ -1,6 +1,6 @@
-import { streetLive, type StreetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
-import { openingDaylight, type Society } from "@noopolis/model";
-import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
+import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
+import type { Society } from "@noopolis/model";
+import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
 import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import { scenePainterInSteps, type ScenePainter, type Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";

@@ -1,5 +1,5 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, cutawayBuilder, forgetClosed, type CutawayOwners } from "../../../shared/three/index.ts";
+import { cutawayAmount, forgetClosed, type cutawayBuilder } from "../../../shared/three/index.ts";
 import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
 import {
   floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
@@ -99,11 +99,11 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
   ghostIds?: ReadonlySet<string>;
 };
 
-export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, city: StreetScene, draw: () => void, signal: AbortSignal,
+export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnType<typeof cutawayBuilder>, city: StreetScene, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
   fixed: (place: StreetBuilding | null | undefined) => boolean = () => false) {
-  const cut = cutawayBuilder(street), closing = forgetClosed(cut.forget),
-    outlines = cityWallContours(space);
+  const closing = forgetClosed(cut.forget);
+  const outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
   // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
   let last: ReturnType<typeof opened> | null = null, again = 0, waiting = false, drawnAt = 0;
@@ -237,7 +237,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     };
   }
   return {
-    cameraFloor, drawFloor, forget: cut.forget,
+    cameraFloor, drawFloor,
     landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2]),
     open: (id: unknown) => !fixed(place) && nav.open(id),
   };

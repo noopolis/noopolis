@@ -33,8 +33,8 @@ import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
-import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
+import type { StreetWalkers } from "./street-walkers.ts";
 import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-prepare.ts";
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
@@ -86,7 +86,7 @@ export const countRecordedCohortWalkers = (
   agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
 ): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
 
-export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
+export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
   const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
@@ -103,7 +103,6 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     lastSessionTraffic = traffic;
     roadView = buildSessionRoadTraffic(traffic as SessionTrafficInput);
   };
-  const walkers = createStreetWalkers(city, project);
   const z = [0, 0, 0];
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();

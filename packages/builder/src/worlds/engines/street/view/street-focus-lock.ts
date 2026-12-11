@@ -21,14 +21,19 @@ export interface StreetFocusLock {
   opening(pose: (id: string) => { at?: readonly number[] | undefined } | undefined, frame: (mark: FrameTarget) => void): void;
 }
 
-/** Points the view at the society's focus once, or every time while it is locked, and shows the way to unlock it
- *  (`release`: back out to the city) and lock it again (`reframe`) in the world panel's footer. */
-export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetUi, buildings: ReadonlyMap<string, StreetBuilding>,
-  reframe: (place: string, floor: number) => void, release: () => void, signal: AbortSignal): StreetFocusLock {
+export function streetFocus(project: Society, ui: StreetUi, buildings: ReadonlyMap<string, StreetBuilding>) {
   const focus = project.worldFocus, building = focus ? buildings.get(focus.place) : undefined;
   const place = building?.id;
   const floor = building ? Math.min(focus?.floor ?? building.frame?.guestFloor ?? 0, Math.max(0, building.plan.floors.length - 1)) : 0;
   const lockable = !!place && !!focus?.lock, opens = !!place && (lockable && !ui.cityUnlocked || !ui.cityFocused);
+  return { focus, building, place, floor, lockable, opens };
+}
+
+/** Points the view at the society's focus once, or every time while it is locked, and shows the way to unlock it
+ *  (`release`: back out to the city) and lock it again (`reframe`) in the world panel's footer. */
+export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetUi, buildings: ReadonlyMap<string, StreetBuilding>,
+  reframe: (place: string, floor: number) => void, release: () => void, signal: AbortSignal): StreetFocusLock {
+  const { focus, building, place, floor, lockable, opens } = streetFocus(project, ui, buildings);
   const atQueue = !focus?.people?.length && Object.values(project.dynamics?.queues ?? {}).some(q => q.at === place);
   const people = atQueue && place ? project.people.filter(p => p.stationary && p.teamIds.includes(place)).map(p => p.id) : focus?.people;
   let close = opens && people?.length ? people : undefined;
