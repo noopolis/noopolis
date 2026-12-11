@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { atSeat, personTagAnchor, pickTagOffset, tagOrder, TAG_OFFSETS } from "./person-tags.ts";
+import { atSeat, personTagAnchor, pickTagRise, tagOrder, TAG_RISES } from "./person-tags.ts";
 
 const floor = { id: "home", index: 0 };
 const seat: [number, number, number] = [0, 0, 0];
@@ -33,12 +33,18 @@ describe("person name tags", () => {
     expect(order([...tags].reverse())).toEqual(["lieke", "gijs", "sem"]);
   });
 
-  it("keep the side they stepped to while it still fits, so two close tags never trade places", () => {
-    const right = TAG_OFFSETS.findIndex(([dx, dy]) => dx > 0 && dy === 0);
-    // Last frame the tag stood to the right; now its own spot and its right are both free.
-    expect(pickTagOffset(right, () => true)).toBe(right);
-    // Its right is taken: it takes the first free spot.
-    expect(pickTagOffset(right, (dx) => dx <= 0)).toBe(0);
-    expect(pickTagOffset(undefined, () => false)).toBe(-1);
+  it("stand on the head as drawn this frame, wherever the body is", () => {
+    const crown: [number, number, number] = [4.05, 1.31, 2.1];
+    const body = { posture: "seated", inside: { id: "home", floor: 0 }, at: [4, 0, 2] as [number, number, number], scale: 0.8 };
+    expect(personTagAnchor(body, floor, seat, crown)).toEqual({ at: crown, onBody: true });
+    expect(personTagAnchor(undefined, floor, seat, crown), "a figure at its seat").toEqual({ at: crown, onBody: false });
+    expect(personTagAnchor({ ...body, inside: { id: "home", floor: 1 } }, floor, seat, crown), "drawn on another floor").toBeNull();
+  });
+
+  it("only ever rise straight up when their spot is taken, and drop back onto the head once it is free", () => {
+    expect(TAG_RISES.every((rise) => rise >= 0)).toBe(true);
+    expect(pickTagRise(() => true)).toBe(0);
+    expect(pickTagRise((rise) => rise > 2)).toBe(2);
+    expect(pickTagRise(() => false)).toBe(-1);
   });
 });

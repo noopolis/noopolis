@@ -11,15 +11,20 @@ export interface TagPose {
 export interface TagFloor { id: string; index: number }
 
 // Where a person's tag goes: over the live body when it stands on this floor, wherever it is (at the table, in bed,
-// walking); on the seat when there is no live body; nowhere when the body is somewhere else.
-export function personTagAnchor(pose: TagPose | null | undefined, floor: TagFloor | null | undefined, seat: Point):
-  { at: Point; onBody: boolean } | null {
-  if (!pose || pose.offstage) return { at: seat, onBody: false };
+// walking); on the seat when there is no live body; nowhere when the body is somewhere else. `crown` is the top of
+// the head as drawn this frame (three/body-crown.ts), which the tag stands on whenever the body is drawn.
+export function personTagAnchor(pose: TagPose | null | undefined, floor: TagFloor | null | undefined, seat: Point,
+  crown?: Point): { at: Point; onBody: boolean } | null {
+  if (!pose || pose.offstage) return { at: crown ?? seat, onBody: false };
   const here = floor && pose.inside?.id === floor.id && pose.inside.floor === floor.index ? pose.at : undefined;
   if (!here) return null;
+  if (crown) return { at: crown, onBody: true };
   const [x = 0, y = 0, z = 0] = here, lift = pose.posture === "sleeping" ? .55 : 1.25;
   return { at: [x, y + lift * (pose.scale ?? 1), z], onBody: true };
 }
+
+// Screen pixels between the top of a head and the bottom of its name, at every zoom.
+export const HEAD_GAP_PX = 6;
 
 // Whether a tag stands over the person at their own seat (or on the seat, with no live body): only then does it say
 // what they do there.
@@ -35,16 +40,12 @@ export function tagOrder(a: { priority: number; id?: string | undefined }, b: { 
   return b.priority - a.priority || (a.id ?? "").localeCompare(b.id ?? "");
 }
 
-// Where a person's tag may step aside to when its body's spot is taken, in tag widths: close beside or above it.
-export const TAG_OFFSETS: readonly (readonly [number, number])[] = [
-  [0, 0], [-0.65, 0], [0.65, 0], [0, -0.74], [0, 0.74], [-1, -0.6], [1, -0.6], [-1, 0.6], [1, 0.6], [0, -1.5], [0, 1.5],
-];
+// How far a person's tag may rise when its spot over the head is taken, in tag heights: straight up, so it always
+// stays centred over its own head.
+export const TAG_RISES: readonly number[] = [0, 1.1, 2.2];
 
-// The offset a tag takes: the one it had last frame while that still fits, else the first free one; -1 for none.
-export function pickTagOffset(last: number | undefined, fits: (dx: number, dy: number) => boolean): number {
-  for (const index of [last ?? 0, ...TAG_OFFSETS.keys()]) {
-    const [dx, dy] = TAG_OFFSETS[index] ?? [0, 0];
-    if (fits(dx, dy)) return index;
-  }
-  return -1;
+// The rise a tag takes: the lowest that fits, so it drops back onto its head as soon as the spot is free; -1 for none.
+// Tags claim their spots in a fixed order (tagOrder), so two close tags never trade rises.
+export function pickTagRise(fits: (rise: number) => boolean): number {
+  return TAG_RISES.findIndex((rise) => fits(rise));
 }

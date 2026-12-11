@@ -4,6 +4,7 @@ import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
 import { atSeat, personTagAnchor, tagOrder } from "./person-tags.ts";
+import { namesShown } from "./names-shown.ts";
 import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 
 export const citySymbols: Readonly<Record<string, string>> = { house: "home", school: "book", office: "org", park: "park" };
@@ -52,6 +53,8 @@ export interface LabelPose {
   offstage?: boolean | undefined;
 }
 export type AgentPoseOf = (id: string) => LabelPose | null | undefined;
+// The top of a body's head as drawn this frame (three/body-crown.ts), when it is drawn.
+export type CrownOf = (id: string) => Point | undefined;
 export type AgentVitalsOf = () => Readonly<Record<string, LiveAgentVitals>> | undefined;
 export type PositionLabels = (camera: SceneCamera, w: number, h: number, inside: LabelInside | null | undefined,
   away?: ReadonlySet<string> | null, reserved?: readonly Occupied[] | null) => Occupied[];
@@ -83,7 +86,7 @@ function text(tag: "b" | "small" | "span", value: string): HTMLElement {
 }
 
 export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city: LabelCity, whole: boolean,
-  sectionPlaces: readonly LabelPlace[], agentPose?: AgentPoseOf): PositionLabels {
+  sectionPlaces: readonly LabelPlace[], agentPose?: AgentPoseOf, crownOf?: CrownOf): PositionLabels {
   const people = new Map(s.people.map(p => [p.id, p]));
   const places = [...city.places.values()],
     symbols = citySymbols;
@@ -208,8 +211,10 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
         : "places";
     if (mode !== nextMode) setLabels(nextMode, inside, visitors);
     const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
+    const names = namesShown();
     const at = labels.map(n => {
-      const tag = n.type === "person" ? personTagAnchor(agentPose?.(n.id ?? ""), inside, n.at) : undefined;
+      const crown = n.type === "person" && n.id ? crownOf?.(n.id) : undefined;
+      const tag = n.type === "person" ? personTagAnchor(agentPose?.(n.id ?? ""), inside, n.at, crown) : undefined;
       if (n.doing) n.el.dataset["away"] = String(!atSeat(tag, n.at));
       const anchor: Point = tag ? tag.at : useSigns && n.sign ? n.sign.at : n.at;
       let occluded = false;
@@ -220,7 +225,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
           if (city.terrainHeight(ax + fx * d, az + fz * d) > ay + fy * d + 1.4) { occluded = true; break; }
         }
       }
-      return { ...n, relocated: !!tag?.onBody, elsewhere: tag === null, occluded, ...camera.project(anchor) };
+      return { ...n, relocated: !!tag?.onBody, elsewhere: tag === null, occluded, head: !!crown || !!tag?.onBody, ...camera.project(anchor) };
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
     at.sort((a, b) => a.type === "person" && b.type === "person" ? tagOrder(a, b) : b.priority - a.priority || distance(a) - distance(b));
@@ -232,7 +237,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       // Avoid duplicating resident name pills when overhead vitals badges are shown for that floor.
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
-      const absent = suppressedByVitals || (n.type === "person" && !n.relocated && (n.elsewhere || n.bedOnly || (n.id !== undefined && away?.has(n.id))));
+      const absent = suppressedByVitals || (n.type === "person" && (!names || (!n.relocated && (n.elsewhere || n.bedOnly || (n.id !== undefined && away?.has(n.id))))));
       const show = !absent && !n.occluded && reveal && n.x >= 2 && n.y >= 2 && n.x <= w - 2 && n.y <= h - 2;
       if (!show && !n.el.hidden) n.el.hidden = true;
       return show;
@@ -244,7 +249,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       focusOnly.length = 0;
       // A place with no name in the mesh steps around the district titles, and shows even when crowded.
       const unlettered = !!n.place?.unlettered;
-      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered };
+      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered, head: n.head };
       placeLabel(n.el, n, camera, useSigns && n.sign ? focusOnly : accepted, options);
       if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }

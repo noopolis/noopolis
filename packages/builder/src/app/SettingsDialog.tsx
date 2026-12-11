@@ -73,6 +73,10 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
     setPrefs(updatePreferences({ showMinimap: checked }));
   }
 
+  function toggleNames(checked: boolean): void {
+    setPrefs(updatePreferences({ showNames: checked }));
+  }
+
   function toggleTechnical(checked: boolean): void {
     setPrefs(updatePreferences({ showTechnical: checked }));
   }
@@ -130,6 +134,8 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
                 control={<ToggleSwitch bare id="settings-minimap" label="City minimap" checked={prefs.showMinimap} onCheckedChange={toggleMinimap} />} />
             </SettingsSection>
             <SettingsSection title="Display">
+              <SettingsRow label="Names" htmlFor="settings-names" description="Show the name over each agent and named body in every world."
+                control={<ToggleSwitch bare id="settings-names" label="Names" checked={prefs.showNames} onCheckedChange={toggleNames} />} />
               <SettingsRow label="Render look" description={lookChoices.find((o) => o.id === look)?.detail}
                 control={<Segmented label="Render look" value={look} options={lookChoices} onChange={selectLook} />} />
               <SettingsRow label="Quality" description="Visual detail in this browser. The simulation runs the same at every level."

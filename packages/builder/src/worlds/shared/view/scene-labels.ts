@@ -1,17 +1,17 @@
 import type { SceneCamera } from "../layout/index.ts";
-import { pickTagOffset } from "./person-tags.ts";
+import { HEAD_GAP_PX, pickTagRise } from "./person-tags.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }
-export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean }
 
-// The offset each person's tag last took, tried first, so a tag that had to step aside stays put while it fits.
-const lastOffsets = new WeakMap<HTMLElement, number>();
+// The transform each label was last given: a label that follows a body every frame writes its style only when it moves.
+const transforms = new WeakMap<HTMLElement, string>();
 
 // Name measurements survive camera movement and zoom.
 const measurements = new WeakMap<HTMLElement, { key: string; w: number; h: number }>();
 const measureKey = (el: HTMLElement, view: Pick<SceneCamera, "w">): string =>
-  [view.w, el.textContent, el.classList.contains("short-delegation"), document.fonts?.status].join("/");
+  [view.w, el.textContent, el.classList.contains("short-delegation"), globalThis.document?.fonts?.status].join("/");
 const measure = (el: HTMLElement, key: string): { key: string; w: number; h: number } => {
   const item = { key, w: el.offsetWidth, h: el.offsetHeight };
   measurements.set(el, item);
@@ -34,7 +34,7 @@ export function placeLabel(
   point: { x: number; y: number },
   view: Pick<SceneCamera, "w" | "h">,
   occupied: Occupied[],
-  { person = false, anchor = 0.82, room = false, landing = false }: LabelOptions = {},
+  { person = false, anchor = 0.82, room = false, landing = false, head = false }: LabelOptions = {},
 ): void {
   const key = measureKey(el, view);
   let item = measurements.get(el);
@@ -44,19 +44,22 @@ export function placeLabel(
   }
   const tryAt = (dx: number, dy: number): boolean => {
     const { w, h } = item;
-    const x = Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx));
-    const y = Math.max(1, Math.min(view.h - h - 1, point.y - h * anchor + dy));
+    const x = Math.round(Math.max(2, Math.min(view.w - w - 2, point.x - w / 2 + dx)));
+    // Over a head, the tag's bottom edge stands a fixed gap above the top of the head.
+    const y = Math.round(Math.max(1, Math.min(view.h - h - 1, head ? point.y - h - HEAD_GAP_PX + dy : point.y - h * anchor + dy)));
     if (occupied.some((a) => x < a.x + a.w + 3 && x + w > a.x - 3 && y < a.y + a.h + 2 && y + h > a.y - 2))
       return false;
     if (el.hidden) el.hidden = false;
-    el.style.transform = "translate(" + x + "px," + y + "px)";
+    const transform = "translate(" + x + "px," + y + "px)";
+    if (transforms.get(el) !== transform) {
+      transforms.set(el, transform);
+      el.style.transform = transform;
+    }
     occupied.push({ x, y, w, h });
     return true;
   };
   if (person) {
-    const step = item.w + 4, index = pickTagOffset(lastOffsets.get(el), (x, y) => tryAt(step * x, step * y));
-    if (index >= 0) lastOffsets.set(el, index);
-    else if (!el.hidden) el.hidden = true;
+    if (pickTagRise((rise) => tryAt(0, -rise * item.h)) < 0 && !el.hidden) el.hidden = true;
     return;
   }
   if (tryAt(0, 0)) return;

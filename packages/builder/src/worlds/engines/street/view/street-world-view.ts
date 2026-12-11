@@ -5,7 +5,7 @@ import {
   cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom, zoomReadout,
   type Bounds4,
 } from "../../../shared/layout/index.ts";
-import { cameraFlight, framingPose, panKeeper, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels } from "../../../shared/view/index.ts";
+import { cameraFlight, framingPose, panKeeper, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
@@ -60,10 +60,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
   const trackingPose = (entry: FollowEntry): ActorPose | undefined => actorPose(live.trackingPose(entry));
-  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments);
+  const positionLabels = streetWorldLabels(layer, project, ui, city, districtViews, agentPose, () => live.vitals, () => live.hoveredAgent, () => live.sentiments, (id) => live.crown(id));
   const { toolbar, finderButton, planToggle } = streetToolbar(pane, ui.cityPlan, ui);
   const abort = new AbortController(), { signal } = abort;
-  onLookChange(() => draw(), signal);
+  onLookChange(() => draw(), signal); onNamesChange(() => draw(), signal);
   mountMapCredit(space, city.attribution, signal);
   const showRooms = roomLocator(toolbar, ui, go, signal);
   const flight = cameraFlight(signal, pane);
