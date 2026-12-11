@@ -111,7 +111,7 @@ async function main(origin: string, out: string): Promise<void> {
       visible: summary(after.filter((f) => !f.veil)),
       byTour: Object.fromEntries([...byTour].map(([k, v]) => [k, { seconds: Math.round(v.reduce((a, f) => a + f.gap, 0) / 1000), ...summary(v, tasksBy.get(k)) }])),
       cpu, long, tasks: sample.tasks, slow: sample.slow, errors,
-      timeline: sample.frames.map((f) => [Math.round(f.at), Math.round(f.gap * 10) / 10, Math.round(f.work * 10) / 10, f.tour]),
+      timeline: sample.frames.map((f) => [Math.round(f.at), Math.round(f.gap * 10) / 10, Math.round(f.work * 10) / 10, f.tour, f.veil ? 1 : 0]),
     };
     console.log(JSON.stringify({ seconds, all: result.all, afterFirstShot: result.afterFirstShot, visible: result.visible }));
     await writeFile(path.join(out, "tour.json"), JSON.stringify(result, null, 1));

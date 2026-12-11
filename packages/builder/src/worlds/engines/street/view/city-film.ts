@@ -182,15 +182,20 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const shot = shots[index];
     if (!shot) return finish();
     if (shot.at && !near(shot.at.minute)) {
-      // Behind the veil, the title card names the time while the clock jumps there.
+      // Behind the veil, the title card names the time while the clock jumps there. The jump starts once the veil is
+      // dark: the page takes the jumped world in at once, which on some GPUs holds frames back for a second or more.
       jumping = cutting = true;
       title.textContent = shot.at.label + ", " + clockText(shot.at.minute);
       title.hidden = false;
       title.dataset["state"] = "in";
       shade(true);
-      d.seek(shot.at.minute);
-      d.pace(paced = JUMP);
-      waitFrom = performance.now();
+      const minute = shot.at.minute;
+      waitFrom = performance.now() + DIP_MS;
+      window.setTimeout(() => {
+        if (!playing || !jumping) return;
+        d.seek(minute);
+        d.pace(paced = JUMP);
+      }, DIP_MS);
       return;
     }
     run(shot);
