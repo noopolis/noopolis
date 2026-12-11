@@ -140,8 +140,7 @@ export interface TileStats {
 export interface TileOptions {
   // Most vertices kept at once.
   budget?: number;
-  // Milliseconds of building per frame; one tile is always built when any is missing, and no other starts that a
-  // typical build would carry past the slice.
+  // Milliseconds of building per frame: one tile always, no other a typical build would carry past it.
   slice?: number;
   // Frames a tile may go undrawn before it is dropped even under the budget.
   idle?: number;
@@ -176,9 +175,8 @@ export class MapTiles {
   private total = 0;
   private waiting = 0;
   private builds = 0;
-  private worst = 0;
-  // How long a tile build typically takes, in milliseconds: a running average.
-  private typical = 0;
+  // The longest and the typical (running average) tile build, in milliseconds.
+  private worst = 0; private typical = 0;
 
   constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
@@ -281,8 +279,7 @@ export class MapTiles {
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
       const column = place % columns, row = Math.floor(place / columns);
       const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row), 10, this.source.groundFloats ?? 7);
-      const took = this.now() - began;
-      this.worst = Math.max(this.worst, took);
+      const took = this.now() - began; this.worst = Math.max(this.worst, took);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
