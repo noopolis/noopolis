@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { bodyScaleOf, householdMeals, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { citySurfaceIndex, floorInWorld, robotSeatHeight, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { citySurfaceIndex, fixturesInUse, floorInWorld, robotSeatHeight, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "./street-paths-context.ts";
 
 test("the Almagro couple sit on the visible surfaces, with their shins beyond the front edge", async () => {
@@ -19,7 +19,7 @@ test("the Almagro couple sit on the visible surfaces, with their shins beyond th
   for (const [index, person] of home.members.entries()) {
     const wash = breakfast.end + index * 8;
     assert.equal(locate.houseSpot(home.id, person.id, wash + 1)?.room, "bath");
-    for (const [minute, room] of [[420, "living"], [breakfast.start + 1, "kitchen"], [wash + 9, "bedroom"]] as const) {
+    for (const [minute, room] of [[420, "living"], [breakfast.start + 12, "kitchen"], [wash + 9, "bedroom"]] as const) {
       const spot = locate.houseSpot(home.id, person.id, minute);
       assert.ok(spot && spot.room === room && spot.posture === "seated");
       const [x, y, z] = spot.at, size = bodyScaleOf(person) * floor.sy, top = y + robotSeatHeight * size;
@@ -49,7 +49,22 @@ test("the Almagro couple sit on the visible surfaces, with their shins beyond th
       assert.ok(ahead < top - .15 * size, room + " has space for bent legs");
     }
   }
-  const [a, b] = home.members.map(p => locate.houseSpot(home.id, p.id, breakfast.start + 1)!);
+  const [a, b] = home.members.map(p => locate.houseSpot(home.id, p.id, breakfast.start + 12)!);
   assert.ok(a && b);
   assert.ok(Math.cos(a.heading - b.heading) < -.99, "the two diners face each other");
+});
+
+test("as breakfast starts in the Almagro flat, one of the couple cooks at the stove and the other opens the fridge", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city;
+  const home = city.places.get("home-mara-julian")!;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const floor = floorInWorld(home.building, home.floor), start = householdMeals(project).get(home.id)!.breakfast.start;
+  const used = home.members.map((person) => {
+    const spot = locate.houseSpot(home.id, person.id, start + 1);
+    assert.equal(spot?.posture, "working");
+    return [...fixturesInUse(floor.fixtures ?? [], [{ at: spot!.at, walking: false }])].map((id) => id.split(":")[1]);
+  });
+  assert.deepEqual(used, [["kit/stove/0"], ["kit/fridge"]]);
 });

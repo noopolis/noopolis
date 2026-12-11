@@ -95,12 +95,13 @@ export function syncAbsentSeats(
     seats.set(mesh, next);
     return next;
   }
-  // Only the open floor's fixtures are used: whoever stands still at one's spot.
+  // Only the open floor's fixtures are used: whoever stands still at one's spot. Everyone on foot has mode "walk",
+  // so only `moving` tells a walker passing by from someone at rest.
   function inUse(floor: number): ReadonlySet<string> {
     const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
     if (!fixtures?.length || !frame) return new Set();
     const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
-      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving || pose.mode === "walk" }));
+      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving }));
     return fixturesInUse(fixtures, people);
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {
