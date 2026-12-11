@@ -69,8 +69,9 @@ ${vehicleRigShader}
 vec3 worldPoint(vec3 p) {
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
+  else if(itemPose!=0.) p=bodySkinPoint(p);
   else {
-    p=bodySkinPoint(bodyMotionPoint(p,itemDeformation,itemGait,itemIdle));
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
     p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
   }
   vec2 t=itemTurnStep.xy;

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { gzipSync } from "node:zlib";
 import { loadBodyFile } from "#body-models";
 import { beforeAll, test } from "vitest";
+import { BodyDraws } from "./body-draws.ts";
 import { bone } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { preloadBodyModels } from "./body-models.ts";
@@ -74,4 +75,22 @@ test("lips keep their colour and only the lower lip follows the jaw across seate
     }
     assert.ok(fixed > 50 && moving > 50, id + " " + pose);
   }
+});
+
+test("the GPU shares smooth skin vertices and reconstructs every material, normal and joint exactly", () => {
+  const part = lookModel("person", "walk-29")!.close[3]!, draws = new BodyDraws();
+  const shape = new Float32Array(part.vertices), normals = part.normals!, surface = part.surfaceData!, bones = part.skin!.buffer!;
+  const [mesh] = draws.draw([{ shape, normals, surface, bones, at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, ink: [1, 1, 1], deformation: null }]);
+  assert.ok(mesh);
+  const index = mesh.getIndex();
+  assert.ok(index);
+  assert.equal(index.count, part.vertexCount);
+  assert.ok(mesh.getAttribute("position").count < part.vertexCount * .3);
+  for (const [name, data, stride, offset] of [["position", shape, 6, 0], ["color", shape, 6, 3], ["normal", normals, 3, 0],
+    ["surface", surface, 4, 0], ["bones", bones, 2, 0]] as const) {
+    const source = mesh.getAttribute(name);
+    for (let i = 0; i < index.count; i++) for (let k = 0; k < source.itemSize; k++)
+      assert.equal(source.getComponent(index.getX(i), k), data[i * stride + offset + k]);
+  }
+  draws.dispose();
 });

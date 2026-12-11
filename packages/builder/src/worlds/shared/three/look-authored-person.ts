@@ -71,6 +71,9 @@ function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weight
   const weights: Weights = new WeakMap();
   const mesh = lookPart(key, still, (sink) => draw(sink, weights), true);
   if (!mesh.skin) {
+    // A negative red is the shirt tint. Its original magenta marker's blue no longer carries paint.
+    const vertices = mesh.vertices;
+    for (let i = 3; i < vertices.length; i += 6) if (vertices[i]! < 0) vertices[i + 2] = 0;
     const buffer = new Float32Array(mesh.vertexCount * 2);
     let offset = 0;
     for (const face of mesh.faces) for (const point of face.points) {
@@ -148,8 +151,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         if (lying && paint === "eye") continue;
         const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
-        sink.face(triangle, palette[paint]!, a * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
-        if (a !== b || a !== c) sink.faces.at(-1)!.shade = [1, b / a, c / a];
+        // The canvas reads one paint per face. Keep the precise baked light in the corner shades for the GPU.
+        // Rounding light to a different RGB byte on each face otherwise splits almost every smooth vertex.
+        const material = palette[paint]!, light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
+        const unit = material === tinted ? 255 : 200;
+        const flat = Math.min(1, Math.round(a * light * unit) / unit), ratio = light / flat;
+        sink.face(triangle, material, flat, [a * ratio, b * ratio, c * ratio]);
       }
     });
     if (close) finishPerson(mesh, name === "head" ? "head" : "body", coordinates);

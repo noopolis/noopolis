@@ -189,7 +189,7 @@ export function skinPoint(p: readonly number[], a: number, second: number, pose:
   return q;
 }
 
-// The GLSL twin: `vec3 bodySkinPoint(vec3 p)` with the per-vertex `bones` and the instance's `itemPose` (row + 1, or 0).
+// The GLSL twin: `vec3 bodySkinPoint(vec3 p)` with the per-vertex `bones` and the instance's `itemPose` (signed row + 1, or 0).
 export const bodySkinShader = `
 in vec2 bones;
 in float itemPose;
@@ -200,13 +200,13 @@ vec3 skinBone(vec3 p, int b, int row){
     dot(texelFetch(bodyPoses,ivec2(b*3+2,row),0),q));
 }
 vec3 bodySkinPoint(vec3 p){
-  if(itemPose<.5 || bones.x<.5) return p;
-  int row=int(itemPose-.5), a=int(bones.x+.5);
+  if(bones.x<.5) return p;
+  int row=int(abs(itemPose)-.5), a=int(bones.x+.5);
   float b=floor(bones.y), w=bones.y-b;
   vec3 q=skinBone(p,a,row);
   if(w>0.) q=mix(q,skinBone(p,int(b+.5),row),w);
-  vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
-  if(seat.x>0.){
+  if(itemPose<0.){
+    vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
     vec4 arm=texelFetch(bodyPoses,ivec2(1,row),0);
     seat.x+=arm.w*min(max(1.,q.x/seat.y),.19+1.1*(abs(q.x/seat.y)+abs(q.z/arm.x)));
     if(q.y<seat.w) q.x=max(q.x,-seat.z);

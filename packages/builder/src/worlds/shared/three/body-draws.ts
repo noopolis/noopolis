@@ -3,7 +3,7 @@
 // room light, breathing or idle signals, the look's gait, its palette and its model's idle frame), and the shape's smooth normals when it has them.
 // Nothing is shared between geometries, so any of them can be disposed alone.
 // A posed person (body-acting.ts) also brings its model's bones and its bone matrices: the matrices go in a row of one
-// float texture the frame shares (`bodyPoses`), and the instance names its row (`itemPose`, row + 1; 0 unposed).
+// float texture the frame shares (`bodyPoses`), and the instance names its row (`itemPose`, row + 1, negative for cushion contact, 0 unposed).
 import {
   BufferAttribute, ClampToEdgeWrapping, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry,
   InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, NearestFilter, RGBAFormat,
@@ -72,7 +72,8 @@ export class BodyDraws {
     const shared = this.poseRows.get(pose);
     if (shared) return shared;
     const row = this.rows++;
-    this.poseRows.set(pose, row + 1);
+    const code = pose[0]! > 0 ? -(row + 1) : row + 1;
+    this.poseRows.set(pose, code);
     if ((row + 1) * poseFloats > this.poses.length) {
       const grown = new Float32Array(this.poses.length * 2);
       grown.set(this.poses);
@@ -82,7 +83,7 @@ export class BodyDraws {
     }
     this.poses.set(pose.subarray(0, poseFloats), row * poseFloats);
     this.uniforms.bodyPoses.value.needsUpdate = true;
-    return row + 1;
+    return code;
   }
 
   private fill(shape: Vertices, items: readonly BodyInstance[]): InstancedBufferGeometry {
@@ -94,8 +95,10 @@ export class BodyDraws {
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
       const { normals, surface, triangleIndices } = items[0]!, bones = items.find(item => item.bones)?.bones;
-      const shared = items.length >= 6 && !triangleIndices && !normals && !bones && !surface ? indexBody(shape) : null;
-      entry = create(shared?.vertices ?? shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), normals, bones, surface);
+      const shared = triangleIndices ? null : bones && normals ? indexBody(shape, normals, bones, surface)
+        : items.length >= 6 && !normals && !bones && !surface ? indexBody(shape) : null;
+      entry = create(shared?.vertices ?? shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))),
+        shared?.normals ?? normals, shared?.bones ?? bones, shared?.surface ?? surface);
       const indices = triangleIndices ?? shared?.indices;
       if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
       list[slot] = entry;
