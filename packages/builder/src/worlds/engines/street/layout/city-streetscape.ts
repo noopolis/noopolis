@@ -129,7 +129,7 @@ export function hasStreetscapeDetail(cityId: string): boolean {
   const s = cityStreetscape(cityId);
   if (!s) return false;
   return !!(s.utilityPoles || s.vendingMachines || s.lanternAlleys || s.guardrails || s.bicycleClusters || s.viaductShops?.length ||
-    s.litfassColumns || s.metroEntrances || s.monuments?.length);
+    s.litfassColumns || s.metroEntrances || s.portenoPavement || s.monuments?.length);
 }
 
 /** The city's free-standing monuments, placed on its map. */

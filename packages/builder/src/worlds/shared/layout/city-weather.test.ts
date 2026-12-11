@@ -38,6 +38,16 @@ const city: CityWeatherSurface & { seed: string } = { bounds: [-850, 850, -700, 
 const channel = (sky: SkyFrame, c: number): number[] => Array.from({ length: sky.map.size ** 2 }, (_, k) => (sky.map.air[k * 4 + c] ?? 0) / 255);
 const mean = (values: number[]): number => values.reduce((a, b) => a + b, 0) / Math.max(1, values.length);
 
+test("river haze follows heat and humidity on a still day", () => {
+  const river = createCityWeather({ ...scene, riverHaze: true });
+  const moist = frame({ humidity: .9, temperature: 31 });
+  const dry = need(river(frame({ humidity: .4, temperature: 31 }))?.sky).hazeDensity;
+  assert.equal(need(createCityWeather(scene)(moist)?.sky).hazeDensity, dry);
+  const summer = need(river(moist)?.sky).hazeDensity;
+  assert.ok(summer > dry);
+  assert.ok(need(river(frame({ humidity: .9, temperature: 12 }))?.sky).hazeDensity < summer);
+});
+
 test("the cloud layer sits hundreds of metres up over a city, with sunlit tops over shaded bases", () => {
   const sky = need(createCityWeather(city)(frame({ cloud: .72 }, 40))?.sky);
   assert.ok(sky.cloudBase * 2.4 > 450 && sky.cloudBase * 2.4 < 900, "cloud bases sit at a fair-weather cumulus height");

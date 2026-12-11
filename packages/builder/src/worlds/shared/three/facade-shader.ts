@@ -287,6 +287,11 @@ void main(){
     float wear=rand(seed,col,8.);
     detail*=1.-.15*wear*(1.-smoothstep(0.,.68,up));
     if(seed>=256.){
+      if(seed>=384.){
+        float paint=rand(seed,floor(col/2.),k);
+        vec3 pigment=paint<.25?vec3(.92,.44,.12):paint<.5?vec3(.11,.42,.67):paint<.75?vec3(.17,.61,.49):vec3(.84,.15,.1);
+        detail=mix(detail,sunShadeWith(pigment*shade,sunFace,shadowVis),.76);
+      }
       detail*=1.+.11*cos(along*bay*124.)*(1.-smoothstep(.01,.055,wx));
       detail=mix(detail,trim,span(y,0.,.045,wy)*fine);
     }

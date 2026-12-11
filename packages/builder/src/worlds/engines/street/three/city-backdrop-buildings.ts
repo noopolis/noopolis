@@ -19,7 +19,7 @@ import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./ci
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
-import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-porteno.ts";
+import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
@@ -213,6 +213,12 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     return true;
   });
   const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
+  const painted = map && porteno && paintedFronts(map);
+  if (painted) for (const front of drawn) {
+    if (!painted.has(front.building.index)) continue;
+    front.wall = pick(CHAPA, front.seed);
+    front.seed = (front.seed & 127) + 384;
+  }
   const party = new PartyWalls<Shell>();
   if (!options.keepPartyWalls) {
     const mine = new Set(plain);
@@ -222,7 +228,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    const exposed = dressing === "zakkyo" || porteno || altbau ? [] as ExposedEdge[] : undefined;
+    const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);

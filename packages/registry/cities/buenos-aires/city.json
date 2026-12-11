@@ -6,6 +6,7 @@
   "skin": "city",
   "behavior": "modern-city",
   "climate": "buenos-aires",
+  "riverHaze": true,
   "timeZone": "America/Argentina/Buenos_Aires",
   "map": {
     "origin": [
@@ -624,6 +625,8 @@
     "roofTerraces": true,
     "balconies": true,
     "shopAwnings": true,
+    "portenoPavement": true,
+    "paintedStreet": "Caminito",
     "metroEntrances": true
   },
   "typologies": [
@@ -691,7 +694,7 @@
   "palette": {
     "ground": {
       "land": "#9d978c",
-      "water": "#3d5663",
+      "water": "#736f59",
       "quayShadow": "#2b3d47",
       "coping": "#a39d92",
       "cover": {

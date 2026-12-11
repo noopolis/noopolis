@@ -83,8 +83,6 @@ export interface StreetLive {
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
 }
-
-
 /** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
 export const countRecordedCohortWalkers = (
   agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
@@ -96,7 +94,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
   const canHaveRoadTraffic = Boolean(city.mapCity && architecture !== "roman" && project.behavior !== "behavior/historical-rome");
-  const roadVehicles = withCarLook(city.mapCity ? cityById(city.mapCity).definition.traffic?.vehicles : undefined, project);
+  const definition = city.mapCity ? cityById(city.mapCity).definition : undefined;
+  const roadVehicles = withCarLook(definition?.traffic?.vehicles, project);
   // The body each walker wears (looks only); a body edit shows without drawing the world again.
   const looks = liveBodyLooks(project);
   let lastSessionTraffic: unknown;
@@ -309,7 +308,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       }
       // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit. An empty project
       // holds its clouds until its first group, so its first step reads clearly over the city.
-      if (frame.weather && project.teams.some((team) => team.id !== project.rootGroupId)) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / scale });
+      if (frame.weather && (definition?.riverHaze || project.teams.some(team => team.id !== project.rootGroupId)))
+        weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, keep: project.id, unit: 1.75 / scale, riverHaze: !!definition?.riverHaze });
       const weathered = frame.weather && weather ? weather({ ...frame, sun: layer.lighting.sun }, camera) : null;
       const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;

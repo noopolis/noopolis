@@ -4,11 +4,12 @@
 // each storey of a block's fronts; and on the avenues each shop's canvas awning under its sign.
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
-import type { MapBuilding } from "../layout/city-map-data.ts";
+import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
+import type { DetailIndex } from "./city-detail-index.ts";
 
 /** The part of a backdrop building the dressing reads: its outline, floor and roof line, and its seed. */
 export interface DressedShell {
@@ -23,6 +24,29 @@ const AWNINGS: readonly Rgb[] = [rgb("#2f5d3a"), rgb("#8c2a25"), rgb("#1f3b63"),
 
 // The facade shader's storeys (shared/three/facade-shader.ts): a taller ground floor, then even storeys.
 const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY;
+
+const painted = new WeakMap<CityMap, Set<number>>();
+export function paintedFronts(map: CityMap): Set<number> | undefined {
+  const name = cityStreetscape(map.city)?.paintedStreet;
+  if (!name) return undefined;
+  const known = painted.get(map);
+  if (known) return known;
+  const fronts = new Set<number>();
+  for (const way of map.ways) {
+    if (way.name !== name) continue;
+    for (let index = 1; index < way.points.length; index++) {
+      const start = way.points[index - 1]!, end = way.points[index]!;
+      const east = end[0] - start[0], south = end[1] - start[1], steps = Math.ceil(Math.hypot(east, south));
+      for (let step = 0; step < steps; step++) {
+        const along = step / steps;
+        for (const building of map.buildingsNear(start[0] + east * along, start[1] + south * along, 3.6))
+          if (building.use === "house" || building.use === "shop") fronts.add(building.index);
+      }
+    }
+  }
+  painted.set(map, fronts);
+  return fronts;
+}
 
 /** Whether a city's streetscape asks for any of this dressing. */
 export function hasPortenoDressing(cityId: string): boolean {
@@ -145,8 +169,26 @@ function drawAwning(sink: BackdropSink, e: ExposedEdge, floor: number, seed: num
   sink.quad(p(s0, depth, -0.36), p(s1, depth, -0.36), p(s1, depth, -0.18), p(s0, depth, -0.18), color, wallLight(nx, nz));
 }
 
+export function streetFronts(index: DetailIndex, shell: DressedShell, avenues?: ReadonlySet<number>): ExposedEdge[] {
+  const ring = shell.building.rings[0]!, fronts: ExposedEdge[] = [];
+  for (const [edge, start] of ring.entries()) {
+    const end = ring[(edge + 1) % ring.length]!, east = end[0] - start[0], south = end[1] - start[1];
+    const length = Math.hypot(east, south);
+    if (length < 1.4) continue;
+    const midEast = start[0] + east / 2, midSouth = start[1] + south / 2;
+    if (index.inBuilding(midEast + south / length * .35, midSouth - east / length * .35)) continue;
+    if (!avenues?.has(edge)) {
+      const road = index.nearestRoad(midEast, midSouth, 9);
+      if (!road || (road.foot[0] - midEast) * south - (road.foot[1] - midSouth) * east < length * .5) continue;
+      if (Math.abs(road.along[0] * east + road.along[1] * south) < length * .65) continue;
+    }
+    fronts.push({ index: edge, a: start, b: end, length });
+  }
+  return fronts;
+}
+
 /** Dresses one backdrop building: its roof terrace and tank, its fronts' balconies, its shop's awning and sign. */
-export function drawPortenoBuildingDetails(sink: BackdropSink, facades: FacadeSink, cityId: string, shell: DressedShell,
+export function drawPortenoBuildingDetails(sink: BackdropSink, facades: FacadeSink | undefined, cityId: string, shell: DressedShell,
   exposed: readonly ExposedEdge[], avenueEdges: ReadonlySet<number> | undefined): void {
   const s = cityStreetscape(cityId), use = shell.building.use;
   if (!s || shell.area < 6 || !["house", "shop", "civic"].includes(use)) return;
@@ -158,7 +200,7 @@ export function drawPortenoBuildingDetails(sink: BackdropSink, facades: FacadeSi
     if (s.balconies && (tall || shell.platform || shell.seed >= 256) && use !== "civic") drawBalconies(sink, e, shell.floor, eave, seed);
     if (s.shopAwnings && shop && height > GROUND + 0.4) {
       if (hashOf(seed + 7) % 5 !== 0) drawAwning(sink, e, shell.floor, seed);
-      drawNeonSigns(facades, e.a, e.b, shell.floor, shell.top, seed);
+      if (facades) drawNeonSigns(facades, e.a, e.b, shell.floor, shell.top, seed);
     }
   }
 }
