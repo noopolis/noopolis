@@ -1,4 +1,5 @@
 import { robotMotionPoint } from "./robot-body-motion.ts";
+import { idlePoint, isIdlePacked } from "./body-idle-pose.ts";
 import { gaitPoint, type BodyGait } from "./body-gait.ts";
 import { dot, type EyeProjection, type Point, type SceneCamera, type Vec3 } from "./scene-camera.ts";
 
@@ -9,13 +10,15 @@ export interface TrafficPlacement {
   turn: readonly number[];
   step: number;
   deformation?: readonly number[] | null | undefined;
-  mesh?: { gait?: BodyGait | undefined } | undefined;
+  mesh?: { gait?: BodyGait | undefined; idleFrame?: readonly number[] | undefined } | undefined;
 }
 
 export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
-  const moved = instance.deformation ? robotMotionPoint(point, instance.deformation) : point;
+  const { deformation } = instance, gait = instance.mesh?.gait;
+  const moved = !deformation ? point : isIdlePacked(deformation) ? idlePoint(point, deformation, gait, instance.mesh?.idleFrame)
+    : robotMotionPoint(point, deformation);
   const { at, scale, turn: [c = 1, s = 0], step } = instance;
-  const [x = 0, y = 0, z = 0] = gaitPoint(moved, step, instance.mesh?.gait);
+  const [x = 0, y = 0, z = 0] = gaitPoint(moved, step, gait);
   return [(at[0] ?? 0) + scale * (c * x - s * z), (at[1] ?? 0) + scale * y, (at[2] ?? 0) + scale * (s * x + c * z)];
 }
 
