@@ -35,6 +35,7 @@ export * from "./interior-kit.ts";
 export { fitFixture } from "./kit-furnish.ts";
 export * from "./kit-use.ts";
 export * from "./interior-types.ts";
+export { sofa } from "./sofa.ts";
 export * from "./live-anchor-types.ts";
 export * from "./live-anchors.ts";
 export * from "./live-pose.ts";

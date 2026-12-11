@@ -45,6 +45,8 @@ fixture's sheet (size, wall, contacts, hinge, moving parts) with the part colour
 | `kit_wet.py` | Kitchen and bathroom fixtures in real metres, with their sheets. |
 | `kit_rooms.py` | Living room, bedroom, office, cafe and stair pieces, the Berlin tiled stove and the Buenos Aires water heater. |
 | `kit_detail.py` | Soft furnishings, wood grain, lights, pictures, teaching and newsroom pieces. |
+| `kit_sofa.py` | Subdivided upholstery, welt cords and turned legs. Seat heights vary. The back keeps its height above the seat. |
+| `kit_devices.py` | TV stand, console, controller and phone. The TV and phone take RGBA image data through `placeFixture`'s `image` option. |
 | `kit_trade.py` | Shop and bakery fittings, coffee equipment and counters. |
 | `kit_street.py` | City variants, street furniture, railings, stops and kiosks. |
 | `build_interiors.py` | The entry: near and far models within their triangle budgets, baked ambient occlusion, the sheets. |
@@ -57,3 +59,6 @@ Rules:
   Layout draws it twice, at rest under `<id>/off` and in use under `<id>/on` (`kit-furnish.ts`), and the view shows
   one by who stands at the fixture's `use` contact (`kit-use.ts`).
 - Keep a far model under 180 triangles and a near model under 2600 (`BUDGET`).
+- Sofa contacts use a 47 cm seat from the backrest to the front edge. The sitter's origin sits 24 cm from the backrest.
+- A display sheet gives width, height and glass depth in metres. The screen contact centers the image.
+  Supply a static RGBA image at placement. The display samples up to 32 pixels along its longest edge.

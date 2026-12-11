@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids, fixtureSheet, useKitDetail } from "../layout/index.ts";
+import { citySolids, fixtureContact, fixtureSheet, sofa, useKitDetail, type Point3 } from "../layout/index.ts";
 import { preloadInteriorKit } from "./interior-kit-files.ts";
-import { sofa } from "../layout/sofa.ts";
-import { fixtureContact } from "../layout/interior-kit.ts";
-import type { Point3 } from "../layout/interior-types.ts";
 
 test("the loaded sofa fits the same hips, shins, back and arms in a narrow flat and in Almagro", async () => {
   const cases = [[1.52, .52, .21], [2.86, .72, 2.65711472]] as const;
