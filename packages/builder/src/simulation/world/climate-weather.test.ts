@@ -7,9 +7,9 @@ import { loadEngine, must } from "./world-test-support.ts";
 const { createSession } = await loadEngine();
 
 // Run the climate generator alone through the bundled Simfile engine.
-function run(preset: ClimatePreset, tick: number, ticks: number, seed: string, each: (sample: SimSample) => void, day = 0): void {
+function run(preset: ClimatePreset, tick: number, ticks: number, seed: string, each: (sample: SimSample) => void, day = 0, hour = 0): void {
   const world = { simfile_version: "0.2", name: "climate", clock: { seed, tick: "1s", sim_per_tick: tick + "s" },
-    ...climateDeclarations(preset, { tick, day, hour: 0 }) };
+    ...climateDeclarations(preset, { tick, day, hour }) };
   const input: SessionInput = { settings: { version: 1, world: "Simfile", ticks, startMinute: 0, warnings: [], worldOnly: true },
     world: JSON.stringify(world), manifests: {}, seed, organizationRoot: "", publicVariables: [], places: {} };
   const session = createSession(input);
@@ -132,4 +132,16 @@ test("rain falls where the front's band and the shower cells are, and the centre
     }
   }, 105);
   assert.ok(compared > 1000 && banded > 0 && showered > 0, `compared ${compared}, band ${banded}, cells ${showered}`);
+});
+
+test("a world opens under a clear sky, whatever its seed, and its weather turns later", () => {
+  // Amsterdam opens at 07:00 on day 105 with 5 s ticks: its first minutes show the city, not a cloud deck over it.
+  for (const seed of ["amsterdam", "berlin", "almagro", "first-look"]) {
+    const opening: number[] = [];
+    run(amsterdamClimate, 5, 120, seed, sample => opening.push(must(sampleWeather(sample.variables), "a reading").cloud), 105, 7);
+    assert.ok(Math.max(...opening) <= 0.05, seed + " opens under cloud " + Math.max(...opening).toFixed(2));
+  }
+  let turned = false;
+  run(amsterdamClimate, 300, 288 * 10, "first-look", sample => { turned ||= must(sampleWeather(sample.variables), "a reading").cloud > 0.6; }, 105, 7);
+  assert.ok(turned, "clouds still come later");
 });
