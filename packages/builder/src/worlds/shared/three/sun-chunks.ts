@@ -25,14 +25,18 @@ uniform vec3 moonColor;
 uniform float moonShadowStrength;
 in highp vec4 sunShadowCoord;
 
+// A shader that lights a curved surface by smooth normals raises the bias, so the surface does not shadow itself in
+// bands, and softens what falls on it, so the shadow map's texels do not show as steps on a close-up body.
+float sunBiasScale=1.0;
+float sunShadowSoft=0.0;
 float sunShadowAt(float ndl){
   if(sunShadowParams.x<0.5)return 1.0;
   highp vec3 sc=sunShadowCoord.xyz*0.5+0.5;
   if(sc.x<=0.002||sc.x>=0.998||sc.y<=0.002||sc.y>=0.998||sc.z<=0.0||sc.z>=1.0)return 1.0;
-  highp float bias=sunShadowParams.w*(0.45+1.4*(1.0-clamp(ndl,0.0,1.0)));
+  highp float bias=sunShadowParams.w*sunBiasScale*(0.45+1.4*(1.0-clamp(ndl,0.0,1.0)));
   highp float ref=sc.z-bias;
   if(sunShadowParams.z<0.5){
-    return ref>texture(sunShadowMap,sc.xy).r?0.0:1.0;
+    return mix(ref>texture(sunShadowMap,sc.xy).r?0.0:1.0,1.0,sunShadowSoft);
   }
   highp float t=sunShadowParams.y*1.25;
   float vis=0.0;
@@ -40,7 +44,7 @@ float sunShadowAt(float ndl){
   vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t,-0.354*t)).r?0.0:0.25;
   vis+=ref>texture(sunShadowMap,sc.xy+vec2(-0.354*t, 0.707*t)).r?0.0:0.25;
   vis+=ref>texture(sunShadowMap,sc.xy+vec2( 0.707*t, 0.707*t)).r?0.0:0.25;
-  return vis;
+  return mix(vis,1.0,sunShadowSoft);
 }
 
 vec3 sunToneGrade(vec3 c){

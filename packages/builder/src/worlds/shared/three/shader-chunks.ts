@@ -33,7 +33,7 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
 }`;
 
 // Per-instance attributes of a moving body (24 floats) and the transform from its model to the world: place and
-// size, heading and stride, paint, room light, breathing, the look's gait (body-gait.ts) and its own palette
+// size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing, the look's gait (body-gait.ts) and its own palette
 // (eight colours packed as 24-bit integers: a person's skin, hair, clothes and shoes; look-kit.ts).
 // The identity transforms are also used for the street and building assets.
 export const trafficInstanceFloats = 24;
@@ -75,7 +75,7 @@ void sceneInk(vec3 color) {
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g):vec3(color.rg,blue);
   inkBase=base;
   lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
-  roomLampDir=trafficPass && itemRoom>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
+  roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
 // Pass 0 draws models at an opacity, lit by directional sun with cast shadows and after dusk by baked lamps;
@@ -85,6 +85,10 @@ in vec3 inkBase;
 flat in float lampFlag;
 flat in vec3 roomLampDir;
 in vec3 lightPoint;
+in vec3 smoothNormal;
+flat in float smoothLit;
+uniform vec2 viewAway;
+uniform float viewTilt;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float sunReceive;
@@ -106,11 +110,23 @@ void main(){
   vec3 rawN=cross(dFdx(lightPoint),dFdy(lightPoint));
   float lenN=length(rawN);
   vec3 N=lenN>1e-6 ? rawN/lenN : vec3(0.,1.,0.);
+  // A smooth normal turns to the side the face shows, whatever way its model winds.
+  if(smoothLit>0.5 && length(smoothNormal)>1e-6){
+    vec3 s=normalize(smoothNormal);
+    N=dot(s,N)<0. ? -s : s;
+  }
   float shadowVis=1.;
+  if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
   vec3 shaded=sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
   if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
+  if(smoothLit>0.5 && lampFlag<0.5){
+    vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
+    vec3 ambient=sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
+    c+=inkBase*ambient*.75*max(dot(N,V),0.);
+  }
   if(lampFlag<0.5 && roomLampDir.y>0.1){
     float ndl=clamp(dot(N,roomLampDir),0.,1.);
     vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);

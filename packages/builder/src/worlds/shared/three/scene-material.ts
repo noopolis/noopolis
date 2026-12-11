@@ -22,10 +22,14 @@ const vertexShader = `precision highp float;
 in vec3 position;
 in vec3 color;
 in float particleAlpha;
+in vec3 normal;
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out float coverage;
 out vec3 lightPoint;
+// A close-up body model brings smooth vertex normals (look-smooth.ts); everything else is lit flat, face by face.
+out vec3 smoothNormal;
+flat out float smoothLit;
 ${trafficAttributes}
 ${sceneInkShader}
 ${skyVertexChunk(true)}
@@ -37,6 +41,9 @@ void main(){
   skyVertex(world);
   sunVertex(world);
   lightPoint=world;
+  bool smoothed=trafficPass && itemRoom>1.5;
+  smoothLit=smoothed?1.:0.;
+  smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;
   gl_Position=projectionMatrix*world4;
   sceneInk(color);
