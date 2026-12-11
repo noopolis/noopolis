@@ -4,7 +4,7 @@ import { heightAt, shellOf } from "./city-backdrop-buildings.ts";
 import { gableOf, ridgeHeight, ridgesOf, splitAtFolds } from "./city-backdrop-ridges.ts";
 
 const rect = (x0: number, z0: number, x1: number, z1: number): [number, number][] => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
-const building = (rings: [number, number][][], use = "house", roof = "unknown"): MapBuilding => ({
+const building = (rings: [number, number][][], use: MapBuilding["use"] = "house", roof: MapBuilding["roof"] = "unknown"): MapBuilding => ({
   index: 7, rings, use, roof, top: 8, base: 0, year: 0, centre: [10, 7], box: [0, 20, 0, 14],
 });
 
