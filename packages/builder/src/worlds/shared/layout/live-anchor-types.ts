@@ -5,7 +5,7 @@ import type { IndoorRouter, Pose4, WalkFloor, WalkPassage, WalkPoint, WalkPose }
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { OutsideSpot, RoomSpot, VisitorArea, VisitorCity } from "./visitor-spaces.ts";
 import type { CutawayPlace, PlacedBed, Point3 } from "./interior-types.ts";
-import { headingToWorld } from "./place-frame.ts";
+import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 
 // A standing place in a park: a gravel tip and the walk to it.
@@ -20,6 +20,12 @@ export const guestPathOf = (spot: GuestSpot): Point3[] | undefined => "guestPath
 export function guestPose(spot: GuestSpot, frame: PlaceFrame | undefined): { heading: number; posture?: "seated" } | undefined {
   if (!("heading" in spot) || spot.heading === undefined) return undefined;
   return { heading: frame ? headingToWorld(frame, spot.heading) : spot.heading, ...("sits" in spot && spot.sits && { posture: "seated" as const }) };
+}
+// Where one serving a guest at a table stands and the walk there, its end turned into the world where its floor has a
+// plan frame (the walk stays in the plan, as a guest's own does).
+export function serveOf(spot: GuestSpot, frame: PlaceFrame | undefined, inside: { id: string; floor: number }): { serve: WalkPoint } | undefined {
+  const path = "servePath" in spot ? spot.servePath : undefined, end = path?.at(-1);
+  return path && end && { serve: { at: frame ? toWorld(frame, end) : end, inside, guestPath: path } };
 }
 export type GuestArea = VisitorArea<GuestSpot>;
 export type GuestSpots = (area: GuestArea, id: string) => GuestSpot | undefined;
@@ -47,6 +53,8 @@ export interface Placed {
   interiorScale?: number;
   aisleX?: number | undefined;
   guestPath?: Point3[] | undefined;
+  /** At a table, where one serving this guest stands and the walk there. */
+  serve?: WalkPoint | undefined;
   parkPath?: StreetEdge[];
   seated?: boolean;
   // A guest seated at a venue's table, bar or desk sits there as a walker (`seated` is a furnished seat).

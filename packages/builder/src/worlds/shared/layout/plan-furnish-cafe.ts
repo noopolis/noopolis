@@ -14,7 +14,9 @@ import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
 
 type CafeArea = Pick<VenueArea, "m" | "w" | "back" | "front"> & { x?: number | undefined };
 // The top of a cafe chair's seat and of a bar stool.
-const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .74;
+export const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .74;
+/** How far each chair of a table for two stands from the table's middle, and the table top's radius. */
+export const CHAIR_OUT = .6, TABLE_RADIUS = .34;
 
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
@@ -118,7 +120,7 @@ function tables(m: MeshSink, left: number, right: number, near: number, far: num
   const guests: GuestPlace[] = [];
   for (const x of xs.length ? xs : [(left + right) / 2]) for (const z of zs.length ? zs : [(near + far) / 2]) {
     cafeTable(m, x, z, Math.PI / 2, true);
-    guests.push(sitAt(x, z - .6, FACE_DOOR, CHAIR_TOP), sitAt(x, z + .6, FACE_BACK, CHAIR_TOP));
+    guests.push(sitAt(x, z - CHAIR_OUT, FACE_DOOR, CHAIR_TOP), sitAt(x, z + CHAIR_OUT, FACE_BACK, CHAIR_TOP));
   }
   return guests;
 }
@@ -127,14 +129,14 @@ function tables(m: MeshSink, left: number, right: number, near: number, far: num
  * pendant hanging over it, for a place that sets its own tables (along a window ring, round a hall). */
 export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  if (kitTable(m, "cafe-table", x, z, .68, .68, FLOOR + .7)) {
+  if (kitTable(m, "cafe-table", x, z, TABLE_RADIUS * 2, TABLE_RADIUS * 2, FLOOR + .7)) {
     // Each chair faces the table across it.
-    for (const side of [-1, 1]) kitChair(m, "cafe-chair", x + side * .6 * c, z + side * .6 * s, side < 0 ? yaw : yaw + Math.PI, CHAIR_TOP);
+    for (const side of [-1, 1]) kitChair(m, "cafe-chair", x + side * CHAIR_OUT * c, z + side * CHAIR_OUT * s, side < 0 ? yaw : yaw + Math.PI, CHAIR_TOP);
   } else {
     m.box(x, FLOOR, z, .1, .7, .1, DARK);
-    m.oval(x, FLOOR + .7, z, .34, .34, MARBLE, 14);
+    m.oval(x, FLOOR + .7, z, TABLE_RADIUS, TABLE_RADIUS, MARBLE, 14);
     for (const side of [-1, 1]) {
-      m.box(x + side * .6 * c, FLOOR, z + side * .6 * s, .38, .44, .38, LEATHER, yaw);
+      m.box(x + side * CHAIR_OUT * c, FLOOR, z + side * CHAIR_OUT * s, .38, .44, .38, LEATHER, yaw);
       m.box(x + side * .78 * c, FLOOR + .44, z + side * .78 * s, .06, .42, .36, LEATHER, yaw);
     }
   }

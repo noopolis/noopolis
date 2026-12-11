@@ -50,8 +50,8 @@ export interface Person {
   apron?: boolean;
   // A tray carried at the waist in the right hand (worn-look.ts momentLook).
   tray?: "full" | "empty";
-  // Seated indoors: the coat and bag put by on the chair behind them, in the accent colour.
-  putBy?: { coat: boolean; bag: Bag };
+  // Seated indoors: the coat, bag and hat put by on the chair behind them, in the accent colour.
+  putBy?: { coat: boolean; bag: Bag; hat?: Hat };
 }
 
 type Weighted<T> = readonly (readonly [T, number])[];

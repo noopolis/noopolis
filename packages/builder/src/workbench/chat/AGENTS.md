@@ -12,3 +12,6 @@ A place's chat window, drawn inside the world view (an overlay in the map panel,
 While a chat window is open the world pane carries `data-chat-open`, and the speech layer
 (`worlds/shared/view/city-speech.ts`, `city-talk-marks.ts`) shows no bubbles: it lights up the speaker's name and
 puts a pulsing dot over a speaker with no name showing.
+
+Each speaker has a colour of their own (`speakerColor` in `@noopolis/model`, the `--speaker-1..6` tokens): their name
+and face ring in the window, their name tag and speaking dot in the world all use it.

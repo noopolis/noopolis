@@ -28,7 +28,7 @@ const formatClock = (minutes: number): string => {
 
 interface PlannedTrip extends Trip { from: string; to: string }
 
-function orderedTrips(person: Person, sites: ReturnType<typeof tripSites>, clockStart: number): PlannedTrip[] {
+export function orderedTrips(person: Person, sites: ReturnType<typeof tripSites>, clockStart: number): PlannedTrip[] {
   const afterStart = (time: string) => (minutesOf(time) - clockStart + 1440) % 1440;
   const out: PlannedTrip[] = [];
   for (const trip of [...(person.trips ?? [])].sort((a, b) => afterStart(a.departure) - afterStart(b.departure))) {
