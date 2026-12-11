@@ -28,10 +28,10 @@ import {
   buildOpenVehicle, isEnclosedVehicle, isTransitModel, vehicleCanopyMesh, vehicleSeats, vehicleSeatWorld,
 } from "./vehicle-interiors.ts";
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
-import type { LiveLooks } from "../../core/index.ts";
+import type { DressedFigure, LiveLooks } from "../../core/index.ts";
 import type { VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
-import { momentLook, type Tray } from "./worn-look.ts";
+import { momentLook, wornLook, type Tray } from "./worn-look.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
@@ -94,6 +94,7 @@ export interface TrafficPose {
   task?: number | undefined; // what a working body's arms do (barista-gait.ts)
   motion?: (() => VehicleMotion) | undefined; // how a vehicle rolls, brakes and turns, asked only when it is drawn
   tray?: Tray | undefined; // a tray carried in the right hand at the waist (worn-look.ts momentLook)
+  dressed?: DressedFigure | undefined; // a crowd figure's own body and clothes (a red-light window's figure)
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -320,8 +321,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
-        ? pose.posture : "standing", moment = momentLook(pose.tray, !!pose.inside, posture);
-      const look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, moment, looks.profile?.(poseId), pose.task);
+        ? pose.posture : "standing", dressed = pose.dressed;
+      const moment = { ...(dressed && wornLook(dressed.clothes, posture, false, 0)), ...momentLook(pose.tray, !!pose.inside, posture) };
+      const look = looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
+        dressed?.profile ?? looks.profile?.(poseId), pose.task);
       const rest = restTagOf(pose.rest);
       body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(rest && { rest }), ...(pose.tray && { tray: pose.tray }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),

@@ -1,7 +1,7 @@
 // How the world draws a person body from its profile: a woman or a man by how its profile speaks of it (the pronouns
 // in its story, goal and instructions), its age in years, and the hair, skin, glasses and clothes its appearance
 // picks or describes (@noopolis/model appearance.ts). Looks only; what a profile leaves out stays the id's own seed.
-import { appearanceOf, type Appearance, type AppearancePicks } from "@noopolis/model";
+import { appearanceOf, type Appearance, type AppearancePicks, type Clothes } from "@noopolis/model";
 
 /** How a person body presents: its face, hair, beard and build follow it. */
 export type Presentation = "woman" | "man";
@@ -15,6 +15,10 @@ export interface ProfileLook {
   picks: AppearancePicks;
   key: string;
 }
+
+/** A crowd figure that wears a body and clothes of its own where it stands (a red-light window's figure): a person of
+ * the profile's presentation and age, in the garments given. A pose carries it as `dressed`. */
+export interface DressedFigure { profile: ProfileLook; clothes: Clothes }
 
 const her = /\b(she|her|hers|herself)\b/gi, him = /\b(he|him|his|himself)\b/gi;
 

@@ -61,6 +61,9 @@ drizzle), and the package adds one section to an agent's page only while install
   sweater; trousers, skirt or shorts; shoes, boots or sandals; a coat, raincoat, cloak or jacket; a bag, basket or
   scarf; an umbrella, up only for a walker outdoors in rain (light rain and more), carried furled anywhere else, put away
   seated. Robots and the people look both wear them, in the street and building engines alike.
+- **Underwear:** a bra (top), briefs (legs), stockings (feet) and a robe (outerwear), all opaque. The people look
+  draws the bra and briefs as fully covering bands over the body's skin, the stockings over the legs and the robe as a
+  coat. The figures in Amsterdam's red-light windows wear them (`engines/street/layout/red-window-figures.ts`).
 - **Over the era outfit:** a skin's era outfit stays the base. A worn top or legs garment takes the place of the era's
   own, a head garment the era's headwear; outerwear sits a size larger over everything else.
 - **Cost:** only the detailed bodies near the camera wear garments; the crowd and far figures stay as they were. Each

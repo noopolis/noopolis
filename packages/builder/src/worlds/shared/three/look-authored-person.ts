@@ -11,6 +11,7 @@ import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
 import { drawPortrait } from "./look-portrait.ts";
+import { lingeriePaint } from "./look-lingerie.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
@@ -100,8 +101,10 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
   const portrait = (expression: FaceExpression, shut: boolean) => (sink: MeshSink) =>
     drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point) => headMap(skull(person, point)));
-  const part = (name: string, variant = "", onHead = false): CityMesh => weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-    + name + variant, base, (sink, weights) => {
+  const underwear = person.lingerie;
+  const part = (name: string, variant = "", onHead = false): CityMesh => {
+    const repaint = underwear && lingeriePaint(name, underwear.stockings);
+    return weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key) + name + variant + (repaint ? "/lingerie" + underwear.stockings : ""), base, (sink, weights) => {
     const source = file.meshes.get(name);
     if (!source) throw new Error("Missing person mesh: " + name);
     const { indices, positions, partOf, fields } = source;
@@ -123,7 +126,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       return value;
     });
     for (let index = 0; index < indices.length; index += 3) {
-      const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
+      const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
+      const paint = repaint ? repaint(own, (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3) : own;
       if (lying && paint === "eye") continue;
       const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
       const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
@@ -131,6 +135,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (a !== b || a !== c) sink.faces.at(-1)!.shade = [1, b / a, c / a];
     }
   });
+  };
   const fixed = (name: string, joint: number, draw: (sink: MeshSink) => void): CityMesh => {
     const mesh = lookPart(key + name, still, draw, true);
     mesh.skin ??= { ...base, bone: joint };

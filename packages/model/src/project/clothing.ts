@@ -30,10 +30,14 @@ export const garments: readonly Garment[] = [
   garment("hat", "head", 2, 1, "hat"), garment("cap", "head", 1, 0, "hat"), garment("hood", "head", 2, 1, "hat"),
   garment("headscarf", "head", 1, 0, "scarf"),
   garment("shirt", "top", 1, 0, "shirt"), garment("tunic", "top", 2, 0, "shirt"), garment("sweater", "top", 4, 0, "shirt"),
+  // Underwear: an opaque bra and briefs, worn as a top and on the legs (the people in a red-light window).
+  garment("bra", "top", 0, 0, "shirt"),
   garment("trousers", "legs", 2, 0, "trousers"), garment("skirt", "legs", 1, 0, "trousers"), garment("shorts", "legs", 0, 0, "trousers"),
+  garment("briefs", "legs", 0, 0, "trousers"),
   garment("shoes", "feet", 1, 0, "boot"), garment("boots", "feet", 2, 1, "boot"), garment("sandals", "feet", 0, 0, "boot"),
+  garment("stockings", "feet", 1, 0, "boot"),
   garment("coat", "outerwear", 8, 1, "coat"), garment("cloak", "outerwear", 6, 1, "coat"), garment("raincoat", "outerwear", 3, 2, "coat"),
-  garment("jacket", "outerwear", 4, 0, "coat"),
+  garment("jacket", "outerwear", 4, 0, "coat"), garment("robe", "outerwear", 3, 0, "coat"),
   garment("umbrella", "accessory", 0, 2, "umbrella"), garment("bag", "accessory", 0, 0, "bag"), garment("scarf", "accessory", 2, 0, "scarf"),
   garment("basket", "accessory", 0, 0, "bag"), garment("apron", "accessory", 0, 0, "shirt"),
 ];
