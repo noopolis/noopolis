@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
 import { loadModelFile } from "#body-models";
-import { citySolids, fixtureSheet, furnishCafe, placeFixture, useKitDetail } from "../layout/index.ts";
+import { citySolids, fixtureSheet, furnishCafe, furnishRoom, placeFixture, useKitDetail } from "../layout/index.ts";
 import { readGlb } from "./body-glb.ts";
 import { preloadInteriorKit, preloadStreetKit } from "./interior-kit-files.ts";
 import { trafficInstances } from "./traffic-models.ts";
@@ -116,5 +116,32 @@ test("the phone and TV display an RGBA image with a transparent pixel on their f
       assert.ok(Math.abs(red!.points[0]![2]! - red!.points[1]![2]! - w!) < 1e-6);
       assert.ok(Math.abs(blue!.points[0]![1]! + h! / 2 - sheet.contacts.screen![1]!) < 1e-6);
     }
+  }
+});
+
+test("grid homes and halls use the authored pieces at both detail levels", async () => {
+  await Promise.all([preloadInteriorKit(), preloadStreetKit()]);
+  const place = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
+  const slot = { index: 0, i: 0, x: 0, z: 0, rw: 10, far: -4, outerRight: 5, roman: false };
+  const expected = {
+    living: ["sofa-seat", "coffee-table", "plant"],
+    bedroom: ["bed", "nightstand", "table-lamp", "wardrobe"],
+    storage: ["stock-shelves", "trunk"],
+    waiting: ["pew", "plant"],
+    passage: ["kiosk", "berlin-bin"],
+    "shop-floor": ["stock-shelves", "counter", "till"],
+    workshop: ["desk", "stock-shelves", "trunk"],
+  };
+  for (const detail of ["far", "near"] as const) {
+    const prior = useKitDetail(detail);
+    try {
+      for (const [type, names] of Object.entries(expected)) {
+        const mesh = citySolids();
+        furnishRoom(mesh, place, { type, name: type, people: [] }, slot);
+        for (const name of names) assert.ok(mesh.fixtures.some(item => item.name === name), type + " needs " + name);
+        for (const face of mesh.faces) for (const p of face.points)
+          assert.ok(Math.abs(p[0]!) <= 5.01 && Math.abs(p[2]!) <= 4.01, type + " " + p.join(","));
+      }
+    } finally { useKitDetail(prior); }
   }
 });
