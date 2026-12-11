@@ -79,7 +79,16 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   // Whether the shot on screen looks in through a window, so its cut waits for the floor to open.
   let inside = false;
   let left = false, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
-  const asked = new Map<string, Narration>();
+  // Each shot's message, and the shots whose message the model was asked for (else only the authored line).
+  const asked = new Map<string, Narration>(), live = new Map<string, number>();
+  // Asks for a shot's message, or asks again once the model is ready if it was not when first asked.
+  const ask = (s: FilmShot): void => {
+    if (!s.message || live.has(s.id) || (asked.has(s.id) && !d.writer?.ready())) return;
+    asked.get(s.id)?.cancel();
+    const model = d.writer?.ready() ? d.writer.tell : undefined;
+    if (model) live.set(s.id, performance.now());
+    asked.set(s.id, writeMessage(s.message, model));
+  };
   const agent = (id: string): LiveAgent | undefined => {
     if (raw !== seen) { seen = raw; agents = normalizeLiveFrame(raw)?.agents ?? []; }
     return agents.find(a => a.id === id);
@@ -193,7 +202,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     pane.dataset["tourShot"] = shot.id;
     card.chapter(index + 1, shots.length, shot.title, shot.caption, "authored");
     // Each message is asked for a shot ahead, so its words are ready when its shot comes.
-    for (const s of shots.slice(index, index + 2)) if (s.message && !asked.has(s.id)) asked.set(s.id, writeMessage(s.message, d.writer?.ready() ? d.writer.tell : undefined));
+    for (const s of shots.slice(index, index + 2)) ask(s);
     if (shot.enter === "cut") dip(() => frame(shot, true));
     else frame(shot, false);
   }
@@ -232,8 +241,11 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   function message(shot: FilmShot, elapsed: number): void {
     if (!shot.message || filled) return;
     if (!bubble && elapsed >= TYPING_S) bubble = chat.typing(shot.message.from.first);
+    ask(shot);
     const said = asked.get(shot.id);
-    if (!bubble || !said || (said.source !== "model" && d.writer?.ready() && elapsed < MODEL_WAIT_S) || elapsed < TYPING_S + 1.2) return;
+    // The model's words are waited for a while after they were asked, but the message still lands within its shot.
+    const waiting = said?.source !== "model" && live.has(shot.id) && performance.now() - live.get(shot.id)! < MODEL_WAIT_S * 1000 && elapsed < shot.min - 1;
+    if (!bubble || !said || waiting || elapsed < TYPING_S + 1.2) return;
     bubble.fill(said.text(), said.source === "model" ? "model" : "authored");
     filled = true;
   }
@@ -260,6 +272,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     camera.stop();
     for (const said of asked.values()) said.cancel();
     asked.clear();
+    live.clear();
     index = -1;
     cutting = jumping = false;
     veil.hidden = title.hidden = true;

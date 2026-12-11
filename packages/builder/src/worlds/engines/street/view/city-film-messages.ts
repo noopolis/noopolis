@@ -18,18 +18,18 @@ export interface FilmWriter {
 export const MESSAGE_TOKENS = 48;
 const LONGEST = 140, WORDS = 24;
 
-const SYSTEM = (from: string): string => "You write one text message in a family group chat, as " + from + ".\nRules:\n" +
+const SYSTEM = (from: string): string => "You are " + from + ". You write one text message in your family's group chat.\nRules:\n" +
   "- One or two short sentences, under 20 words, plain everyday words, first person.\n" +
   "- Use only names and places from the facts. Add no new people, places, times, food or plans.\n" +
-  "- No emojis, no hashtags, no quotes, no name in front.";
+  "- Write only the message: no emojis, no hashtags, no quotes, not your own name.";
 // One worked message, so even a small model hears the voice.
 const EXAMPLE = ["Facts:\n- The Visser family lives in Centrum, Amsterdam.\n- Ingrid is leaving home now and walking to Plantage Library.\n" +
-  "- Joost is at Plantage Library already.\n\nWrite Ingrid's message: Ingrid tells the family Ingrid is leaving home now for Plantage Library.",
+  "- Joost is at Plantage Library already.\n\nYou are Ingrid. You are leaving home now for Plantage Library. Tell your family.",
 "Leaving home now, walking over to Plantage Library. See you there, Joost!"];
 
 /** The ask for one message. */
 export function messageAsk(message: FilmMessage): StoryAsk {
-  const prompt = "Facts:\n" + message.facts.map(f => "- " + f).join("\n") + "\n\nWrite " + message.from.first + "'s message: " + message.ask;
+  const prompt = "Facts:\n" + message.facts.map(f => "- " + f).join("\n") + "\n\nYou are " + message.from.first + ". " + message.ask;
   return { system: SYSTEM(message.from.first), turns: [...EXAMPLE, prompt], maxTokens: MESSAGE_TOKENS };
 }
 
@@ -41,8 +41,9 @@ const OPENERS: ReadonlySet<string> = new Set([...PLAIN, ...("leaving heading com
 /** A model reply as the chat shows it: no thinking, markup, quotes or sender prefix, at most two sentences; null when it is
  *  empty, too long (in letters or words), names a person, place or number the facts do not, or a name the message avoids. */
 export function groundedMessage(reply: string, message: FilmMessage): string | null {
+  const sender = new RegExp("^" + message.from.first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s+(says|writes|texts))?\\s*[:,]\\s*", "iu");
   const text = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>]+/g, "").replace(/\p{Extended_Pictographic}/gu, "")
-    .replace(/\s+/g, " ").trim().replace(/^[\p{L} ]{1,24}:\s*/u, "").replace(/^["“']+|["”']+$/g, "").trim();
+    .replace(/\s+/g, " ").trim().replace(/^[\p{L} ]{1,24}:\s*/u, "").replace(sender, "").replace(/^["“']+|["”']+$/g, "").trim();
   const sentences = (text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
   const line = sentences.join(" ");
   if (line.length < 8 || line.length > LONGEST || line.split(" ").length > WORDS) return null;
@@ -52,17 +53,23 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   return backed(sentences, now, new Set(), OPENERS) ? line : null;
 }
 
-/** Starts the message's call (when there is a writer) and hands back its line: the authored one at once, the model's
+/** Starts the message's call (when there is a writer, with one retry when a reply fails the check) and hands back its line: the authored one at once, the model's
  *  when it comes and passes the check. */
 export function writeMessage(message: FilmMessage, writer: StoryTeller | undefined): Narration {
   const abort = new AbortController();
   let reply: string | null = null, read = false, listener: ((text: string) => void) | undefined;
-  writer?.(messageAsk(message), abort.signal).then(raw => {
+  const take = (raw: string | null): boolean => {
     const line = raw && !abort.signal.aborted ? groundedMessage(raw, message) : null;
-    if (!line) return;
+    if (!line) return false;
     reply = line;
     if (read) listener?.(line);
-  }, () => {});
+    return true;
+  };
+  // A small model's reply often fails the check by a word; one more try at the same ask usually passes.
+  if (writer) {
+    const ask = (): Promise<string | null> => writer(messageAsk(message), abort.signal);
+    ask().then(raw => take(raw) || abort.signal.aborted ? undefined : ask().then(take)).catch(() => {});
+  }
   return {
     text() { read = true; return reply ?? message.authored; },
     get source() { return reply ? "model" : "authored"; },

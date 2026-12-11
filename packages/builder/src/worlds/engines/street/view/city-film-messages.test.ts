@@ -9,7 +9,7 @@ const LEAVE: FilmMessage = {
   from: cast("Fatima"), to: [cast("Marco"), cast("Jesse"), cast("Yara")],
   facts: ["The Bakker family lives in De Wallen, Amsterdam.", "Fatima is leaving home now and walking to Café 't Mandje.",
     "Marco and Jesse are at Café 't Mandje already.", "Yara stays at home."],
-  ask: "Fatima tells the family Fatima is leaving home now for Café 't Mandje.",
+  ask: "You are leaving home now for Café 't Mandje. Tell your family.",
   authored: "Leaving home now, on my way to Café 't Mandje.", avoid: ["Fatima", "Yara"],
 };
 const settle = (): Promise<void> => new Promise(done => setTimeout(done, 0));
@@ -17,7 +17,8 @@ const settle = (): Promise<void> => new Promise(done => setTimeout(done, 0));
 test("the ask is one short message as the sender, from the facts, with a worked example", () => {
   const ask = messageAsk(LEAVE);
   assert.equal(ask.maxTokens, MESSAGE_TOKENS);
-  assert.match(ask.system, /as Fatima/);
+  assert.match(ask.system, /^You are Fatima\./);
+  assert.match(ask.turns.at(-1)!, /You are Fatima\. You are leaving home now/);
   assert.ok(ask.turns.length === 3 && ask.turns.at(-1)!.includes("- Marco and Jesse are at Café 't Mandje already."));
 });
 
@@ -25,6 +26,8 @@ test("a model line is kept when it names only what the facts hold, cleaned of qu
   assert.equal(groundedMessage("Fatima: \"Leaving now, walking to Café 't Mandje. See you soon, Marco!\" 🙂", LEAVE),
     "Leaving now, walking to Café 't Mandje. See you soon, Marco!");
   assert.equal(groundedMessage("<think>hmm</think>On my way to 't Mandje.", LEAVE), "On my way to 't Mandje.");
+  assert.equal(groundedMessage("Fatima says, \"Leaving now for 't Mandje.\"", LEAVE), "Leaving now for 't Mandje.");
+  assert.equal(groundedMessage("Fatima, I am leaving now for 't Mandje.", LEAVE), "I am leaving now for 't Mandje.");
 });
 
 test("a model line is dropped when it invents, names the sender or someone it avoids, or runs long", () => {
@@ -45,6 +48,18 @@ test("the authored line shows at once and stays when there is no model, it fails
     await settle();
     assert.deepEqual([said.text(), said.source], [LEAVE.authored, "authored"]);
   }
+});
+
+test("a reply that fails the check is asked once more, and no more", async () => {
+  const replies = ["See you there, Yara!", "On my way to 't Mandje now."];
+  let asked = 0;
+  const said = writeMessage(LEAVE, async () => replies[asked++] ?? null);
+  await settle();
+  assert.deepEqual([said.text(), said.source, asked], ["On my way to 't Mandje now.", "model", 2]);
+  let tries = 0;
+  const failed = writeMessage(LEAVE, async () => { tries++; return "Off to the Rijksmuseum!"; });
+  await settle();
+  assert.deepEqual([failed.source, tries], ["authored", 2]);
 });
 
 test("the model's grounded line replaces the authored one when it comes, and a cancelled ask is dropped", async () => {

@@ -69,15 +69,16 @@ function messages(story: FilmStory, city: string): Record<"leave" | "reply" | "h
   const short = meet.name.replace(/^(Café|Cafe|Bar|Restaurant)\s+/i, "");
   const [host] = waiting, [kid] = staying, firsts = (people: readonly FilmCast[]) => people.map(p => p.first);
   return {
-    leave: { from: leaver, to: family, facts, ask: leaver.first + " tells the family " + leaver.first + " is leaving home now for " + meet.name + ".",
+    leave: { from: leaver, to: family, facts, ask: "You are leaving home now for " + meet.name + ". Tell your family.",
       authored: "Leaving home now, on my way to " + meet.name + ".", avoid: firsts([leaver, ...staying]) },
     reply: host && { from: host, to: [leaver, ...family.filter(f => f !== host)], facts,
-      ask: host.first + " answers " + leaver.first + " that " + list(waiting.map(w => w === host ? "they" : w.first)) + " are at " + meet.name + " and will see " + leaver.first + " soon.",
+      ask: "You" + (waiting.length > 1 ? " and " + list(waiting.filter(w => w !== host).map(w => w.first)) : "") + " are at " + meet.name + ". Answer " +
+        leaver.first + " that you will see " + leaver.first + " soon.",
       authored: (waiting.length > 1 ? list(waiting.filter(w => w !== host).map(w => w.first)) + " and I are" : "I am") + " here at " + short + ". See you soon!",
       avoid: firsts([host, ...staying]) },
-    home: kid && { from: kid, to: [leaver, ...waiting], facts, ask: kid.first + " is at home and asks " + leaver.first + " to say hello to " + list(waiting.map(w => w.first)) + ".",
+    home: kid && { from: kid, to: [leaver, ...waiting], facts, ask: "You are at home. Ask " + leaver.first + " to say hello to " + list(waiting.map(w => w.first)) + " for you.",
       authored: "Say hello to " + list(waiting.map(w => w.first)) + " from home!", avoid: [kid.first] },
-    here: { from: leaver, to: family, facts, ask: leaver.first + " tells the family " + leaver.first + " has arrived at " + meet.name + " and is with " + list(waiting.map(w => w.first)) + ".",
+    here: { from: leaver, to: family, facts, ask: "You have arrived at " + meet.name + " and are with " + list(waiting.map(w => w.first)) + " now. Tell your family.",
       authored: "Made it to " + short + ". With " + list(waiting.map(w => w.first)) + " now.", avoid: firsts([leaver, ...staying]) },
   };
 }
