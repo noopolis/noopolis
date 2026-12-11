@@ -33,6 +33,13 @@ test("a journey follows a train into town, holds where riders get off, and follo
   assert.equal(view.subject?.id, tram.id, "a train bound off the map hands the camera to the tram standing by the platform");
   assert.equal(view.caption, "Tram 2 waits at Centraal Station", "the caption tells what the frame shows");
   const changer = riders[7]!;
+  const gone = storyChapter(moment, world, 0);
+  gone.step(frame({ stop: undefined, nextStop: "centraal-station" }, {}), 100);
+  gone.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
+  gone.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }, { stop: "centraal-station", at: tramStop }), 3000);
+  view = gone.step(frame({ stop: undefined, passengers: [] }, { stop: undefined, nextStop: "nieuwezijds-kolk", at: tramStop }), 4000);
+  assert.equal(view.caption, "Tram 2 pulls away from Centraal Station");
+  assert.equal(gone.step(frame({ passengers: [] }, { stop: undefined, nextStop: "nieuwezijds-kolk" }), 5600).done, true, "a tram that leaves without them is not chased");
   view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "centraal-station", at: tramStop, passengers: [changer] }), 5000);
   assert.equal(view.subject?.id, tram.id);
   assert.equal(view.caption, "One of them changes to tram 2 at Centraal Station");

@@ -29,12 +29,16 @@ export interface MomentWorld {
   stopsAhead(service: string, nextStop: string, count: number): string[];
   /** The first of the next `within` stops of a vehicle heading to `nextStop` that another line also calls at, by name. */
   transferAhead(service: string, nextStop: string, within?: number): string | undefined;
+  /** Whether the view draws this vehicle now; one it does not (a live train behind the timetable trains) is never seen. */
+  drawn?(vehicleId: string): boolean;
 }
 
 /** A vehicle as the live frame reports it. */
 export interface MomentVehicle {
   id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
   boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
+  /** Out of sight: underground, or not drawn by the view. */
+  hidden: boolean;
   /** Where it is on the ground plan (world x and z), and how far along the way to its next stop (0 to 1). */
   x: number; z: number; progress: number;
 }
@@ -59,7 +63,7 @@ export function crowd(count: number, plural: string, single: string): string {
 }
 const others = (count: number): string => count >= 50 ? " with a crowd" : count >= 15 ? " with dozens of others" : count >= 3 ? " with a few others" : "";
 
-export function frameVehicles(frame: unknown): MomentVehicle[] {
+export function frameVehicles(frame: unknown, world?: Pick<MomentWorld, "drawn">): MomentVehicle[] {
   const list = frame && typeof frame === "object" ? (frame as { vehicles?: unknown }).vehicles : undefined;
   const out: MomentVehicle[] = [];
   for (const raw of Array.isArray(list) ? list : []) {
@@ -68,8 +72,9 @@ export function frameVehicles(frame: unknown): MomentVehicle[] {
     if (!id || !service || !mode) continue;
     const at = Array.isArray(v["at"]) ? v["at"] : [];
     const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
+    const underground = typeof at[1] === "number" && at[1] < -0.5;
     out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
-      alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5,
+      alighting: count(v["alighting"]), riders, underground, hidden: underground || world?.drawn?.(id) === false,
       x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN,
       progress: typeof v["progress"] === "number" ? v["progress"] : NaN });
   }
@@ -124,7 +129,7 @@ function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgen
   for (const v of vehicles) {
     // Far enough ahead that the camera lands while the vehicle is still on its way: the stop after the next one, or for
     // a train (a long run between few stations) the next one, early on that run. Never through the edge of the map.
-    if (v.stop || v.underground || !v.nextStop || world.edge(v.service, v.nextStop)) continue;
+    if (v.stop || v.hidden || !v.nextStop || world.edge(v.service, v.nextStop)) continue;
     const target = RAIL.has(v.mode) ? (v.progress < 0.25 ? v.nextStop : undefined) : world.stopsAhead(v.service, v.nextStop, 2)[1];
     if (!target || world.edge(v.service, target)) continue;
     const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
@@ -186,7 +191,7 @@ function travellers(agents: readonly LiveAgent[], world: MomentWorld): Moment[] 
 function journeys(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   const out: Moment[] = [];
   for (const v of vehicles) {
-    if (v.underground || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
+    if (v.hidden || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
     const station = world.transferAhead(v.service, v.nextStop);
     if (!station) continue;
     const rider = agents.find(a => a.vehicleId === v.id && world.person(a.id)), aboard = rider && firstName(world.person(rider.id)?.name ?? "");
@@ -202,7 +207,7 @@ function journeys(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent
 
 /** Every moment the frame shows now, best first within each kind. `spoke` holds people heard speaking lately. */
 export function findMoments(frame: unknown, world: MomentWorld, spoke: ReadonlySet<string> = new Set()): Moment[] {
-  const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame);
+  const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame, world);
   return [...boardings(vehicles, agents, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, agents, world)]
     .sort((a, b) => b.score - a.score);
 }

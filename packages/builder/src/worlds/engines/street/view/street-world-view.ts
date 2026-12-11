@@ -74,7 +74,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
-  const director = city.mapCity ? cityDirector({ pane, ui, project, transit: city.transit, follow, flying: () => flight.active, signal, offer: ui.focus === project.id && !ui.shelf }) : undefined;
+  const director = city.mapCity ? cityDirector({ pane, ui, project, transit: city.transit, follow, flying: () => flight.active, drawn: id => live.vehicles().has(id), signal, offer: ui.focus === project.id && !ui.shelf }) : undefined;
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     tour?.stop(); follow.stop(); tip.hide();
     const from = camera;

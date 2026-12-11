@@ -85,3 +85,13 @@ test("a frame where nothing moves and nobody shares a cafe shows no moment", () 
     vehicles: frame.vehicles.map(v => ({ ...(v as object), boarding: 0, alighting: 0, passengers: [] })) };
   assert.deepEqual(findMoments(still, world), []);
 });
+
+test("a vehicle the view does not draw (a live train behind the timetable trains) is never a moment's subject", () => {
+  // The IC Direct on its way in to Amsterdam Centraal, as the journey tests move it.
+  const inbound = { ...frame, vehicles: frame.vehicles.map(v => v && typeof v === "object" && (v as { id?: unknown }).id === "line-ic-direct/1" ? { ...v, stop: undefined, nextStop: "centraal-station" } : v) };
+  const trains = new Set(frameVehicles(inbound).filter(v => v.mode === "train").map(v => v.id));
+  assert.ok(findMoments(inbound, world).some(m => m.subject.type === "vehicle" && trains.has(m.subject.id)), "the frame has train moments to drop");
+  const unseen = findMoments(inbound, { ...world, drawn: id => !trains.has(id) });
+  assert.ok(unseen.length > 0);
+  assert.ok(unseen.every(m => !(m.subject.type === "vehicle" && trains.has(m.subject.id))));
+});

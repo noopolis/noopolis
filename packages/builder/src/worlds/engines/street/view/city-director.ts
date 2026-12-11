@@ -19,6 +19,8 @@ export interface CityDirectorOptions {
   follow: { follow(entry: FollowEntry): void; stop(): void };
   /** Whether the camera is still flying to what it follows: a hold waits for it to land. */
   flying(): boolean;
+  /** Whether the view draws a vehicle now: the tour shows only what can be seen. */
+  drawn(vehicleId: string): boolean;
   signal: AbortSignal;
 }
 export interface CityDirector { frame(raw: unknown): void; stop(): void; readonly active: boolean }
@@ -36,8 +38,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 const entryOf = (subject: MomentSubject): FollowEntry =>
   ({ id: subject.id, name: subject.name, type: subject.type, ...(subject.vehicleId ? { vehicleId: subject.vehicleId } : {}) });
 
-export function cityDirector({ pane, ui, project, transit, offer, follow, flying, signal }: CityDirectorOptions): CityDirector {
-  const world = momentWorld(project, transit), title = project.name;
+export function cityDirector({ pane, ui, project, transit, offer, follow, flying, drawn, signal }: CityDirectorOptions): CityDirector {
+  const world = { ...momentWorld(project, transit), drawn }, title = project.name;
   const card = el("div", "city-story-card"), strip = el("div", "city-story");
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Explore " + title);
