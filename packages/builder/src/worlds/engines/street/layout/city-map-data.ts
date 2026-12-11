@@ -8,6 +8,7 @@ import {
   type BridgeSpan, type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
+import { boxOf } from "./city-map-plane.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
 import { applySettled, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
@@ -18,6 +19,7 @@ import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { meetWalls, readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 
+export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
 // A mapped way; width (units, 0 when unmapped) and lanes (0 when unmapped) where the map gives them.
@@ -109,17 +111,6 @@ export function cityMap(id: string): CityMap {
   return known.map;
 }
 
-export function boxOf(points: readonly Point2[]): MapBox {
-  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
-  for (const [x, z] of points) {
-    l = Math.min(l, x);
-    r = Math.max(r, x);
-    n = Math.min(n, z);
-    f = Math.max(f, z);
-  }
-  return [l, r, n, f];
-}
-
 const CELL = 24;
 // A grid cell's key (the map spans a few hundred cells each way).
 const cellKey = (i: number, j: number): number => (i + 4096) * 8192 + j + 4096;
@@ -165,11 +156,11 @@ function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover
 const PACE = 800;
 
 // Maps each item, pausing every PACE items.
-function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U): Generator<void, U[], void> {
+function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U, pace = PACE): Generator<void, U[], void> {
   const out: U[] = [];
   for (const item of items) {
     out.push(map(item, out.length));
-    if (out.length % PACE === 0) yield;
+    if (out.length % pace === 0) yield;
   }
   return out;
 }
@@ -272,7 +263,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   const cover = (yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover[] => {
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));
-  })).flat();
+  }, 8)).flat();
   liftPlatformCanopies(buildings, cover);
   const ways = yield* paced(eachRun(file.ways.points), (points, i): MapWay => ({ kind: WAY_KINDS[file.ways.kind[i] ?? 0] ?? "footway",
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
