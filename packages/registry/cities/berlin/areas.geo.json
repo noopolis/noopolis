@@ -228,6 +228,18 @@
     },
     {
       "type": "Feature",
+      "id": "marienkirche",
+      "properties": {
+        "role": "landmark",
+        "name": "St. Marienkirche"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.40655, 52.52092]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "altes-museum",
       "properties": {
         "role": "landmark",

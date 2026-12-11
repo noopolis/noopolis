@@ -1,4 +1,4 @@
-// Berlin's eight bespoke landmarks mapped by the names in packages/registry/cities/berlin/city.json:
+// Berlin's bespoke landmarks mapped by the names in packages/registry/cities/berlin/city.json:
 // Brandenburger Tor, Reichstagsgebaeude, Berliner Fernsehturm, Berliner Dom, Rotes Rathaus, Altes Museum,
 // Konzerthaus Berlin and Berlin Hauptbahnhof.
 import { orientedBox } from "../../../shared/layout/index.ts";
@@ -28,6 +28,7 @@ import {
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 import { BERLIN_MUSEUM_ISLAND_LANDMARKS } from "./berlin-landmark-museum-island.ts";
+import { MARIENKIRCHE } from "./berlin-landmark-marienkirche-plan.ts";
 
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
@@ -145,6 +146,7 @@ export const berlinLandmarks: Readonly<Record<string, MapLandmark>> = {
   "berlin/fernsehturm": FERNSEHTURM,
   "berlin/berliner-dom": BERLINER_DOM,
   "berlin/rotes-rathaus": ROTES_RATHAUS,
+  "berlin/marienkirche": MARIENKIRCHE,
   "berlin/altes-museum": ALTES_MUSEUM,
   "berlin/konzerthaus": KONZERTHAUS,
   "berlin/hauptbahnhof": HAUPTBAHNHOF,

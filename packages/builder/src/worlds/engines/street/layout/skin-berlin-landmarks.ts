@@ -1,6 +1,7 @@
 // What the Berlin skin dresses its great landmarks in: colours and materials measured from reference photographs
 // (docs/cities/berlin/colours.md). Shapes and interior programs live in berlin-landmark-*.ts.
 import type { InteriorFinish } from "../../../shared/layout/index.ts";
+import { OUDE_KERK_LOOK, type LandmarkLook } from "./skin-amsterdam-landmarks.ts";
 
 export interface BerlinLandmarkPalette {
   sandstone: string;
@@ -238,4 +239,13 @@ export const PRESSEHAUS_FINISH: InteriorFinish = {
 export const LEIPZIGER_TOWER_FINISH: InteriorFinish = {
   floors: { office: "#e6e0d2", meeting: "#d9d2c0", reception: "#d4cdbd", breakroom: "#dcd3c0", storage: "#c9c1ae", archive: "#cdc4b0" },
   hall: ["#ece6da", "#8a5f0f"],
+};
+
+// St. Marienkirche: weathered red-brown brick over grey granite fieldstone, sandstone tracery, a dark tiled roof and
+// the tower's verdigris copper; whitewashed inside, its pulpit and organ case dark oak, the Totentanz fresco in the
+// tower hall.
+export const MARIENKIRCHE_LOOK: LandmarkLook & { fieldstone: string; niche: string } = {
+  ...OUDE_KERK_LOOK, brick: "#8a4634", stone: "#c9bfab", trim: "#a39985", slate: "#4a3f3b", copper: "#6c9a86", gold: "#d4ae52",
+  fieldstone: "#8d8a83", niche: "#5d2c22", plaster: "#efebe2", vault: "#e6dfd0",
+  finish: { floors: { chapel: "#b9b2a4", storage: "#a9a193" }, hall: ["#ece6da", "#8a4634"] },
 };
