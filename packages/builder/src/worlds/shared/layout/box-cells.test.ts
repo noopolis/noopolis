@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { boxCells } from "./box-cells.ts";
-import { ringHolds } from "./footprint-geometry.ts";
-import type { Point2 } from "./index.ts";
+import { ringHolds, type Point2 } from "./footprint-geometry.ts";
 
 // A small fixed random sequence, so the test is the same on every run.
 function random(seed: number): () => number {
