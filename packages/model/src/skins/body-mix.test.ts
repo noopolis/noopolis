@@ -21,9 +21,12 @@ test("a mix gives a crowd the declared shares, the same for the same seed", () =
   for (const [family, share] of [["people", .7], ["dogs", .2], ["robots", .1]] as const)
     assert.ok(Math.abs((counts[family] ?? 0) / crowd.length - share) < .01, family + " " + counts[family]);
   assert.deepEqual(crowd.map(bodyLookResolver(world)!), crowd.map(of));
-  // A family spreads over all its looks.
+  // A family spreads over its weighted looks. The fixed counter robot is an explicit choice.
   const robots = new Set(crowd.map(of).filter((look) => familyOf(look) === "robots"));
-  assert.deepEqual([...robots].sort(), familyLooks("robots").sort());
+  assert.deepEqual([...robots].sort(), familyLooks("robots").filter(look => (bodyLook(look).weight ?? 1) > 0).sort());
+  assert.equal(robots.has("counter-bot"), false);
+  const counter = bodyLookResolver({ ...world, bodyLooks: { mix: [{ look: "counter-bot", share: 1 }] } });
+  assert.equal(counter?.("barista"), "counter-bot");
   // Another seed dresses the same ids differently, with the same shares.
   const other = bodyLookResolver({ ...world, id: "paris" })!;
   assert.notDeepEqual(crowd.slice(0, 200).map(other), crowd.slice(0, 200).map(of));
