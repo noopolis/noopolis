@@ -7,7 +7,7 @@ import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { evaluateSentiment } from "../../../core/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { painted } from "../../../../../scripts/time-driver.ts";
+import { jumpToRushTime, painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 interface Box { x: number; y: number; width: number; height: number }
@@ -80,17 +80,7 @@ test("Amsterdam shows vitals-backed sentiment bubbles at a known tick, keeps lab
   await layersTrigger.click();
 
   // Jump to known morning rush time 08:25 (tick 2463 in Amsterdam).
-  const pauseBtn = page.getByRole("button", { name: "Pause live simulation" });
-  if (await pauseBtn.count()) await pauseBtn.click();
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.getByRole("button", { name: /^Jump to time/ }).click();
-  await page.getByLabel("Target time").fill("08:25");
-  await page.getByRole("button", { name: "Jump", exact: true }).click();
-  await page.waitForFunction(() => {
-    const dock = document.querySelector<HTMLElement>(".live-dock");
-    const time = dock?.querySelector(".live-time")?.textContent ?? "";
-    return dock?.getAttribute("aria-busy") === "false" && /08:2\d/.test(time);
-  }, undefined, { timeout: 120_000 });
+  await jumpToRushTime(page, "08:25");
 
   // Focus Pieter de Vries (opens his floor with colleagues and resident labels) so we check both vitals match and label clearance.
   await page.getByRole("tab", { name: /People/ }).click();
