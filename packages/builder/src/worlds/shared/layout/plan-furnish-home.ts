@@ -40,11 +40,16 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   let homePlaces: HomePlace[];
   switch (room.type) {
     case "living": case "apartment":
-      homePlaces = w >= 4.7 && deep >= 3.3 ? living(m, -.22, back + 1.5) : sitting(area);
+      homePlaces = w >= 4.7 && deep >= 3.3 ? living(m, -.22, back + 1.5) : sitting(area, !!place.finish?.stove);
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
       break;
     case "kitchen":
       homePlaces = w >= 4.5 && deep >= 3.3 ? kitchen(m, .12, back + 2.02) : cooking(area);
+      // A gas water heater on the side wall away from the door, where the city has them.
+      if (place.finish?.calefon && w >= 3) {
+        const s = (slot.walk?.door[0] ?? 0) > 0 ? -1 : 1;
+        kitAt(m, "calefon", s * (w / 2 - .15), back + 1.05, s > 0 ? Math.PI : 0);
+      }
       break;
     default: homePlaces = [bathroom(area, slot.walk?.door[0] ?? 0, !!place.finish?.bidet)];
   }
@@ -129,7 +134,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
 }
 
 // A sofa against the back wall, a low table and rug before it, an armchair and a plant where they fit.
-function sitting({ m, w, back, front }: Area): HomePlace[] {
+function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
   const length = Math.max(1.2, Math.min(2.6, w - 1.4)), z = back + .55;
   const places = sofa(m, -.2, z, length, .52, Math.PI / 2);
   if (front - z > 2.2) {
@@ -144,7 +149,9 @@ function sitting({ m, w, back, front }: Area): HomePlace[] {
       m.box(w / 2 - .3, .56, z + 1.1, .2, .45, .8, "#a26c59");
     }
   }
-  if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
+  // A tiled stove stands in the corner where the city heats with them, else a plant.
+  if (stove && w - length >= 1.6) kitAt(m, "kachelofen", w / 2 - .5, back + .33, Math.PI / 2);
+  else if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
   if (w - length >= 1.2) floorLamp(m, Math.max(-w / 2 + .25, -.2 - length / 2 - .35), back + .35);
   return places;
 }

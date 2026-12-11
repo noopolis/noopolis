@@ -10,7 +10,7 @@ import type { InteriorFinish } from "../../../shared/layout/index.ts";
 export const berlinInteriorFinishes: Readonly<Record<string, InteriorFinish>> = {
   "gruenderzeit-altbau": {
     floors: { living: "#c29868", bedroom: "#c9a374", attic: "#ae885c", kitchen: "#d2c8b6", wc: "#e3e2da", bath: "#d8dfd8", hall: "#b88f60" },
-    planks: "#8b643e", hall: ["#ebe4d4", "#a94932"], tiles: "#f0ece2", beams: "#694d34",
+    planks: "#8b643e", hall: ["#ebe4d4", "#a94932"], tiles: "#f0ece2", beams: "#694d34", stove: true,
   },
   "plattenbau-wbs70": {
     floors: { living: "#c5b99e", bedroom: "#cbbda2", kitchen: "#b8b6ad", wc: "#cdd2d4", bath: "#c4cfd4", hall: "#b6b1a4" },

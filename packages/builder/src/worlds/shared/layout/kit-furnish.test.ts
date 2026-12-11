@@ -9,7 +9,8 @@ import { runModules } from "./kit-furnish.ts";
 import { furnishPlanRoom } from "./plan-furnish.ts";
 
 const place: InteriorPlace = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
-const finished: InteriorPlace = { ...place, finish: { bidet: true } };
+// A city that keeps a bidet, a gas water heater and a tiled stove.
+const finished: InteriorPlace = { ...place, finish: { bidet: true, calefon: true, stove: true } };
 const WIDTHS = [2.2, 2.6, 3, 3.6, 4.5, 5.5, 7], DEPTHS = [3.4, 4.2, 5.5];
 const KITCHENS: PlanRoom[] = [
   { type: "kitchen", name: "Kitchen", people: [] },
@@ -19,11 +20,11 @@ const ROOMS: PlanRoom[] = [...KITCHENS, ...["bath", "bedroom", "living"].map((ty
 
 // Every room of each kind at every size, with its door at either end of the door side or in its middle.
 function* furnished(rooms: readonly PlanRoom[]): Generator<{ m: CitySolids; w: number; d: number; doorX: number; label: string; stands: number[][] }> {
-  for (const room of rooms) for (const w of WIDTHS) for (const d of DEPTHS) for (const doorX of [-w / 2 + .6, 0, w / 2 - .6]) {
+  for (const home of [place, finished]) for (const room of rooms) for (const w of WIDTHS) for (const d of DEPTHS) for (const doorX of [-w / 2 + .6, 0, w / 2 - .6]) {
     const m = citySolids(), walk = { door: [doorX, d / 2] as [number, number], apron: APRON };
-    const result = furnishPlanRoom(m, room.type === "bath" ? finished : place, room, { index: 0, i: 0, width: w, depth: d, front: FRONT, walk });
+    const result = furnishPlanRoom(m, home, room, { index: 0, i: 0, width: w, depth: d, front: FRONT, walk });
     const stands = (result.homePlaces ?? []).filter((p) => p.posture !== "seated").map((p) => [p.at[0], p.at[2]]);
-    yield { m, w, d, doorX, label: `${room.set ?? room.type} ${w}x${d} door ${doorX.toFixed(1)}`, stands };
+    yield { m, w, d, doorX, label: `${home.finish ? "city " : ""}${room.set ?? room.type} ${w}x${d} door ${doorX.toFixed(1)}`, stands };
   }
 }
 
