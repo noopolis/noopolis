@@ -75,7 +75,10 @@ what the other folders use; when a new caller needs a file the facade does not l
   reaches it only through `globalThis` at call time (native sign glyphs), so plain Node still loads it.
 - A real city's layout is its map (docs/cities.md): a folder of data, `packages/registry/cities/<id>/` (`city.json`,
   `areas.geo.json`, the baked `map.json` and `settled.json`), laid out by the general rules in
-  `engines/street/layout/city-map-*.ts`; Amsterdam's old centre is the first. `city-registry.ts` reads each city's
+  `engines/street/layout/city-map-*.ts`; Amsterdam's old centre is the first. A city too large for one map is paged (docs/cities.md,
+  "Paged cities"): baked as pages and an overview, laid out on a working map of the pages its society needs
+  (`city-paged.ts`, `city-map-merge.ts`) and drawn whole by `three/city-paged-backdrop.ts`, which streams pages in
+  as the camera nears them (a `TileLevel`'s `pending` tiles draw their stand-in meanwhile). `city-registry.ts` reads each city's
   configuration and areas and finds the city a layout runs on (`cityOfLayout`). The map is baked once from
   OpenStreetMap: `node scripts/city-map-fetch.ts <id>` downloads into `.local/osm/<id>/`, `node scripts/city-map-bake.ts
   <id>` writes the files; never edit them by hand, and keep the OpenStreetMap credit (ODbL) shown over the view.

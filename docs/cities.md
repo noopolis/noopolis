@@ -150,6 +150,38 @@ What the street engine does for every city, from `layout/city-map-*.ts`:
   footprint's storeys; a landmark with a builder lays its floors out by its own program.
 - The backdrop draws every other building, water, land cover and trees in tiles with levels of detail.
 
+## Paged cities
+
+A city too large for one map (Buenos Aires, 203 km²) sets `map.pages` in `city.json`
+(`{ "size": 384, "maxBytes": ..., "overviewBytes": ... }`). It is baked as square pages and one overview instead of
+`map.json`:
+
+- `pages/<column>-<row>.json`: each page a whole map file with its settlement (`{ map, settled }`), baked by the same
+  rules as any map over its square of `size` units (922 m), counted from the extent's near left corner snapped down
+  to the size, so every backdrop tile falls in one page. Pages thin sidewalks, trees and furniture as a dense city
+  must (`dense` in `city-map-bake-core.ts`).
+- `overview.json`: the whole city from afar. Each block of the city's blocks survey (`map.imports` kind `blocks`) is
+  one mass at the median height of its built ground; every building of 36 m and more stands on its own; water,
+  parks, avenues and rails are thinned to what reads from a kilometre up.
+
+A world is laid out on its working map: the pages under the society's `mapArea`, else under the areas its districts
+are named for, else under the area where visitors arrive, at most 36, joined into one map (`city-paged.ts`,
+`city-map-merge.ts`). `crop` is ignored. The view draws the whole city around it (`three/city-paged-backdrop.ts`):
+the overview up to 0.9 pixels per unit, and nearer each page by its own backdrop, loaded when a tile of it comes into
+view, indexed a step a frame and dropped past 24 pages; the overview stands in while a page loads. The view zooms
+out to the whole city (`Backdrop.extent`).
+
+A city can borrow another's landmark builders and landmark areas with `landmarksFrom` (Buenos Aires takes
+Almagro's), and a layout can be `partOf` a larger one: New simulation then offers the whole city, with what runs on
+the part among its starts, and lets an empty simulation start in one of its districts.
+
+```sh
+node packages/builder/scripts/city-map-fetch.ts <id>
+node --conditions=noopolis-source packages/builder/scripts/city-map-import.ts <id>    # open data, split by fetch box
+node --max-old-space-size=16000 --conditions=noopolis-source packages/builder/scripts/city-map-bake-pages.ts <id> [column-row ...]
+node --conditions=noopolis-source packages/builder/scripts/city-map-overview.ts <id>
+```
+
 ## Moving a society to another area
 
 A society is world-agnostic: districts, places, households and routines, no coordinates. `mapArea` on the society
