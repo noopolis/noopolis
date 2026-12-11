@@ -1,10 +1,12 @@
+import { sofa } from "./sofa.ts";
+import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import { robotEnamel, robotHardware } from "./robot-hardware.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
 import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
-import { bedPillows, modernBedding } from "./city-beds.ts";
+import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenue, venueFloorColor } from "./venue-programs.ts";
 import type { GuestPlace } from "./venue-kit.ts";
@@ -28,7 +30,7 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
   const w = room.people.length > 1 ? 2.08 : 1.35;
   m.box(x, 0.14, z, w + 0.13, 0.29, 2.29, "#9a7258");
   m.box(x, 0.4, z, w, modernBedding.mattress - 0.4, modernBedding.depth, "#f1dfbc");
-  m.box(x, 0.625, z + 0.32, w + 0.03, modernBedding.quilt - 0.625, 1.35, col);
+  bedQuilt(m, x, z, w, modernBedding, -.355, col);
   m.box(x, 0.708, z - 0.21, w + 0.04, 0.03, 0.17, "#e6d5b5");
   const beds = bedPillows(m, room, x, z, w, modernBedding);
   m.box(x, 0.29, z - 1.13, w + 0.17, 0.68, 0.14, "#ac835e");
@@ -38,20 +40,16 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
   m.box(side, 0.85, z - 0.79, 0.37, 0.27, 0.32, "#f1cf85");
   return beds;
 }
-export function living(m: MeshSink, x: number, z: number): void {
+export function living(m: MeshSink, x: number, z: number): HomePlace[] {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
-  m.box(x, 0.19, z - 0.94, 2.86, 0.38, 1.07, "#a26c59");
-  m.box(x, 0.52, z - 1.27, 2.93, 0.61, 0.32, "#ce8c70");
-  for (const side of [-1, 1]) {
-    m.box(x + side * 0.63, 0.54, z - 0.83, 1.17, 0.18, 0.7, "#e4a586");
-    m.box(x + side * 1.35, 0.48, z - 0.85, 0.26, 0.43, 1.03, "#c7876b");
-  }
+  const spots = sofa(m, x, z - .94, 2.86, .72, deskHeading);
   m.box(x, 0.18, z + 0.56, 1.17, 0.46, 0.63, "#aa855f");
   m.box(x, 0.62, z + 0.56, 1.51, 0.12, 0.84, "#d9af78");
   m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
   plant(m, x + 2.07, z - 1.32, 0, 1.13);
+  return [...spots, homeStand(x - 1.4, z + .6, 0), homeStand(x + 1.4, z + .6, Math.PI)];
 }
-export function kitchen(m: MeshSink, x: number, z: number): void {
+export function kitchen(m: MeshSink, x: number, z: number): HomePlace[] {
   m.box(x - 0.65, 0.14, z - 1.47, 3.07, 0.85, 0.96, "#85a39a");
   m.box(x - 0.65, 0.95, z - 1.47, 3.2, 0.11, 1.05, "#eddfc5");
   m.box(x - 0.09, 1.066, z - 1.48, 0.83, 0.025, 0.65, "#8d9f9d");
@@ -59,12 +57,16 @@ export function kitchen(m: MeshSink, x: number, z: number): void {
     for (const dz of [-0.15, 0.15]) m.oval(x - 1.64 + dx, 1.077, z - 1.47 + dz, 0.12, 0.11, "#465459", 8);
   m.box(x + 1.56, 0.14, z - 1.45, 0.86, 1.68, 0.93, "#c4cec0");
   m.box(x + 1.26, 0.78, z - 0.965, 0.075, 0.39, 0.06, "#798c81");
-  for (const side of [-1, 1]) chair(m, x + side * 0.83, z + 0.9, "#cf9c6e");
-  // Two more chairs on the counter side of the table, so a family of four sits down together.
-  for (const side of [-1, 1]) chair(m, x + side * 0.7, z - 0.05, "#cf9c6e");
+  const spots: HomePlace[] = [];
+  for (const row of [1, -1]) for (const side of [-1, 1]) {
+    const sx = x + side * .83, sz = z + .48 + row * .87, facing = -row * deskHeading;
+    chair(m, sx, sz, "#cf9c6e", facing);
+    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37));
+  }
   m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
+  return spots;
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
@@ -109,13 +111,14 @@ export const roomFloorColor = (kind: string, type: string | undefined): string =
 
 // Where a room's furnishing stands: its floor and room index, centre, width, back wall and right wall.
 export interface RoomSlot { index: number; i: number; x: number; z: number; rw: number; far: number; outerRight: number; roman: boolean }
-export interface FurnishedRoom { label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined }
+export interface FurnishedRoom { label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined; homePlaces?: HomePlace[] | undefined }
 
 /** One room's furniture and the seats and beds of its people, around its centre. Robots are drawn by the caller. */
 export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, slot: RoomSlot): FurnishedRoom {
   const { index, i, x, z, rw, far, outerRight, roman } = slot;
   const house = place.kind === "house", school = place.kind === "school";
   const seats: InteriorSeat[] = [], beds: Bed[] = [];
+  let homePlaces: HomePlace[] | undefined;
   let label = room.name, venue: ReturnType<typeof furnishVenue>;
   if (roman && house) {
     const furnishing = romanHouseRoom(m, room, x, z);
@@ -136,9 +139,9 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       const sx = x + .94 + k * 1.04;
       seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
     });
-  } else if (room.type === "living" || room.type === "apartment") living(m, x, z);
-  else if (room.type === "kitchen") kitchen(m, x, z);
-  else if (room.type === "bath") bathroom(m, x, z);
+  } else if (room.type === "living" || room.type === "apartment") homePlaces = living(m, x, z);
+  else if (room.type === "kitchen") homePlaces = kitchen(m, x, z);
+  else if (room.type === "bath") { bathroom(m, x, z); homePlaces = [homeStand(x + .14, z - .7, -deskHeading)]; }
   else if (room.type === "storage") storage(m, x, z);
   else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);
   else if (furnishHallRoom(m, room.type, x, z, rw, far)) {
@@ -163,7 +166,7 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
     if (school && !roman) m.box(x + 1.14, 1.05, far + 0.15, 2.95, 0.81, 0.085, "#527a70");
     plant(m, outerRight - 0.57, far + 0.68, 0, 0.98);
   }
-  return { label, seats, beds, guests: venue?.guests };
+  return { label, seats, beds, homePlaces: beds.length ? bedEdges(beds) : homePlaces, guests: venue?.guests };
 }
 
 export interface InteriorFloor<M> {
@@ -255,6 +258,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
     }
     if (row && !embedded) m.box(x, 0.14, near, rw, 0.32, 0.14, "#e4d8be");
     const furnished = furnishRoom(m, place, room, { index, i, x, z, rw, far, outerRight, roman });
+    if (furnished.homePlaces?.length) passage.homePlaces = furnished.homePlaces;
     if (furnished.guests?.length) passage.guests = furnished.guests;
     seats.push(...furnished.seats);
     beds.push(...furnished.beds);

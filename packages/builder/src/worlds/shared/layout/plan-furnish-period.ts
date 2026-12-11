@@ -4,6 +4,8 @@
 // basin, a shower room). Same coordinates as plan-furnish.ts: interior metres about the room's centre, the back wall
 // at `back`, the door side toward +z. Every piece of furniture that stands on the floor claims its rectangle and is
 // only set down where the room holds it clear of the walls, the door's walk and every other piece.
+import { sofa } from "./sofa.ts";
+import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { plant, rug } from "./city-interiors.ts";
 import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
@@ -17,6 +19,7 @@ export interface PeriodArea { m: MeshSink; w: number; d: number; back: number; f
 /** The floor rectangles of a room's furniture: each piece set down only where it stays inside the room and clear of
  * the others. */
 export class Floorplan {
+  readonly homePlaces: HomePlace[] = [];
   readonly blocks: Block[] = [];
   private readonly area: PeriodArea;
   constructor(area: PeriodArea) { this.area = area; }
@@ -37,7 +40,7 @@ export class Floorplan {
   }
 }
 
-export interface PeriodFurnished { label: string; blocks: Block[] }
+export interface PeriodFurnished { label: string; blocks: Block[]; homePlaces: HomePlace[] }
 
 const SETS = new Set(["front", "front-piano", "dining", "diner", "souterrain", "galley", "study", "attic", "attic-studio"]);
 /** Whether a room is furnished here: a closet, an attic or a room asking for one of these sets. */
@@ -60,7 +63,7 @@ export function furnishPeriod(area: PeriodArea, room: PlanRoom, finish: Interior
     case "attic-studio": attic(area, plan, beams, true); break;
     default: attic(area, plan, beams, false);
   }
-  return { label: room.name, blocks: plan.blocks };
+  return { label: room.name, blocks: plan.blocks, homePlaces: plan.homePlaces };
 }
 
 // Wall tiles along the back wall from x0 to x1, from the counter up.
@@ -101,6 +104,7 @@ function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, s
   });
   const bx = side * (w / 2 - .27);
   plan.place(bx, back + 1.25, .42, .5, () => {
+    plan.homePlaces.push(homeStand(bx - side * .3, back + 1.6, -Math.PI / 2));
     m.box(bx, .62, back + 1.25, .42, .2, .5, PORCELAIN);
     m.box(side * (w / 2 - .03), 1.05, back + 1.25, .03, .6, .45, GLASS);
   });
@@ -119,6 +123,7 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
   for (const s of [-1, 1]) {
     const x = s * 1.3, z = back + Math.min(1, deep - .4);
     plan.place(x, z, .78, .78, () => {
+      plan.homePlaces.push(homeSeat(x, .56, z, s > 0 ? Math.PI : 0, .39));
       m.box(x, FLOOR, z, .78, .42, .78, CLOTH);
       m.box(x + s * .32, .56, z, .14, .5, .78, "#6f2f2b");
     });
@@ -146,8 +151,7 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
   }
   const sx = far * (w / 2 - .5), sz = back + 2.1;
   plan.place(sx, sz, .9, 2, () => {
-    m.box(sx, FLOOR, sz, .9, .4, 2, "#a26c59");
-    m.box(sx + far * .32, .54, sz, .26, .55, 2.05, "#ce8c70");
+    plan.homePlaces.unshift(...sofa(m, sx, sz, 2, .54, far > 0 ? Math.PI : 0));
   }, true);
 }
 
@@ -158,7 +162,7 @@ function dining(area: PeriodArea, plan: Floorplan, side: number): void {
   const free = plan.place(0, z, length + 1, 2, () => {
     m.box(0, .74, z, length, .08, .95, WOOD);
     for (const dx of [-1, 1]) for (const dz of [-1, 1]) m.box(dx * (length / 2 - .1), FLOOR, z + dz * .38, .08, .6, .08, DARK);
-    for (const x of chairs(length)) for (const s of [-1, 1]) seat(m, x, z + s * .72, s);
+    for (const x of chairs(length)) for (const s of [-1, 1]) seat(plan, m, x, z + s * .72, s, s < 0 ? (Math.sign(x) || 1) * (length / 2 + .35) : x);
   });
   if (!free) table(area, plan, -side, 1.8);
   const sx = side * (w / 2 - 1.3);
@@ -176,7 +180,8 @@ const chairs = (length: number): number[] => {
 };
 
 // A dining chair whose back is on the side `s` (+1 toward +z).
-function seat(m: MeshSink, x: number, z: number, s: number): void {
+function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, aisleX = x): void {
+  plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX));
   m.box(x, FLOOR, z, .44, .32, .44, "#7a5236");
   m.box(x, .46, z, .44, .06, .44, "#b5875b");
   m.box(x, .52, z + s * .19, .44, .48, .06, "#7a5236");
@@ -221,8 +226,8 @@ function table(area: PeriodArea, plan: Floorplan, s: number, length: number): vo
     m.box(x, .74, z, size, .07, .85, "#c69d6d");
     for (const dx of [-1, 1]) m.box(x + dx * (size / 2 - .1), FLOOR, z, .08, .6, .6, "#8a6a48");
     for (const cx of chairs(size)) {
-      seat(m, x + cx, z + .7, 1);
-      if (!against) seat(m, x + cx, z - .7, -1);
+      seat(plan, m, x + cx, z + .7, 1);
+      if (!against) seat(plan, m, x + cx, z - .7, -1, x - s * (size / 2 + .6));
     }
     for (const dx of [-1, 1]) m.box(x + dx * (size / 2 + .3), FLOOR, z, .44, .78, .44, "#b5875b");
   });
@@ -236,6 +241,7 @@ function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number):
     m.box(x, FLOOR, z, .12, .62, .12, "#8a6a48");
     m.oval(x, .74, z, .42, .42, "#c69d6d", 14);
     for (const dx of [-1, 1]) {
+      plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0));
       m.box(x + dx * .72, FLOOR, z, .44, .32, .44, "#7a5236");
       m.box(x + dx * .72, .46, z, .44, .06, .44, "#b5875b");
       m.box(x + dx * .91, .52, z, .06, .48, .44, "#7a5236");
@@ -251,7 +257,7 @@ function study({ m, w, back }: PeriodArea, plan: Floorplan, side: number): void 
     for (const s of [-1, 1]) m.box(dx + s * .5, FLOOR, back + .45, .22, .6, .62, DARK);
     m.box(dx, .8, back + .3, .4, .04, .3, "#e8e0c8");
   });
-  plan.place(dx, back + 1.25, .5, .5, () => seat(m, dx, back + 1.2, 1));
+  plan.place(dx, back + 1.25, .5, .5, () => seat(plan, m, dx, back + 1.2, 1));
   for (const x of [0, side * 1.1]) plan.place(x, back + .22, 1, .36, () => {
     m.box(x, FLOOR, back + .2, 1, 1.9, .34, DARK);
     for (const y of [.55, 1.05, 1.55]) m.box(x, FLOOR + y, back + .22, .9, .28, .26, y > 1 ? "#6d7d6a" : "#8f5f4b");

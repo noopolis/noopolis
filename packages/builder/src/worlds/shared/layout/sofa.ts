@@ -1,0 +1,23 @@
+// Lay out the frame and both cushions in the sofa's own axes. Each cushion supplies its sitter's origin.
+import type { MeshSink } from "./city-solids.ts";
+import type { HomePlace } from "./home-place.ts";
+import { FLOOR } from "./furniture.ts";
+
+export function sofa(m: MeshSink, x: number, z: number, width: number, top: number, heading: number): HomePlace[] {
+  const c = Math.cos(heading), s = Math.sin(heading), yaw = heading - Math.PI / 2;
+  const centre = (along: number, forward: number) => [x + along * s + forward * c, z - along * c + forward * s] as const;
+  const box = (along: number, forward: number, y: number, w: number, h: number, d: number, colour: string) => {
+    const [cx, cz] = centre(along, forward);
+    m.box(cx, y, cz, w, h, d, colour, yaw);
+  };
+  const arm = Math.min(.13, width * .08), lane = (width - 2 * arm) / 2, pad = .1;
+  box(0, -.05, FLOOR, width, top - FLOOR - pad, .74, "#a26c59");
+  box(0, -.28, top - pad, width, .59, .28, "#ce8c70");
+  return [-1, 1].map(side => {
+    box(side * (width - arm) / 2, -.02, top - pad, arm, .23, .79, "#c7876b");
+    const along = side * lane / 2, forward = .10;
+    box(along, forward, top - pad, lane - .025, pad, .46, "#e4a586");
+    const [cx, cz] = centre(along, forward);
+    return { at: [cx, top, cz], heading, aisleX: centre(side * (width / 2 - .13), .61)[0], posture: "seated" };
+  });
+}

@@ -1,4 +1,5 @@
 import type { Point3, Pose4 } from "../../core/index.ts";
+import { projectHomePlace, type HomePlace } from "./home-place.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { liftStep, type WalkLift } from "./vertical-links.ts";
@@ -20,7 +21,7 @@ export interface GuestPlace { at: Point3; heading: number; seated?: true | undef
 // room last), so a plan room is found by it (`passageOf`), never by its place in the list.
 export interface LocalPassage {
   door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined;
-  guests?: readonly GuestPlace[] | undefined; room?: number | undefined; staffOnly?: boolean | undefined;
+  homePlaces?: readonly HomePlace[] | undefined; guests?: readonly GuestPlace[] | undefined; room?: number | undefined; staffOnly?: boolean | undefined;
 }
 export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
 export interface LocalFloor {
@@ -30,7 +31,7 @@ export interface LocalFloor {
   stairs?: LocalStairs | undefined;
   lifts?: WalkLift[] | undefined;
 }
-export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number; guests?: readonly GuestPlace[]; room?: number; staffOnly?: boolean }
+export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number; homePlaces?: readonly HomePlace[] | undefined; guests?: readonly GuestPlace[]; room?: number; staffOnly?: boolean }
 
 /** The passage of the plan's room `room` on a floor: by the room index it carries, else (a floor in plan order) by
  * its place in the list. */
@@ -58,7 +59,7 @@ export interface SeatedFloor extends WalkFloor { seats: SeatSpot[] }
 // A place a walker starts from or heads to.
 export interface WalkPoint {
   at: Point3;
-  inside?: { floor?: number | undefined } | null | undefined;
+  inside?: { id?: string | undefined; floor?: number | undefined } | null | undefined;
   aisleX?: number | undefined;
   guestPath?: Point3[] | undefined;
 }
@@ -114,9 +115,10 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests, room, staffOnly }): WalkPassage => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests, homePlaces, room, staffOnly }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
       return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }),
+        ...(homePlaces?.length && { homePlaces: homePlaces.map(p => projectHomePlace(p, project)) }),
         ...(apron !== undefined && { apron }), ...(guests && { guests: guests.map((guest) => ({ ...guest, at: project(guest.at) })) }),
         ...(room !== undefined && { room }), ...(staffOnly && { staffOnly }) };
     }),

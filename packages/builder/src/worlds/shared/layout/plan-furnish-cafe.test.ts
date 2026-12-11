@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
+import { robotSeatHeight } from "./robot-measures.ts";
 import { citySolids } from "./city-solids.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import { cafeTable, furnishCafe } from "./plan-furnish-cafe.ts";
@@ -48,4 +49,16 @@ test("a set table turns its chairs along its heading and hangs a lamp only when 
   assert.ok(span(along.faces, 0) > .75 && span(along.faces, 2) < .4, "chairs either side along x");
   assert.ok(span(across.faces, 2) > .75 && span(across.faces, 0) < .4, "turned a quarter, chairs either side along z");
   assert.ok(!along.faces.some((f) => f.paint.emissive) && lit.faces.some((f) => f.paint.emissive));
+});
+
+test("every bar stool puts the guest's pelvis on its leather top", () => {
+  const m = citySolids();
+  const cafe = furnishCafe({ m, w: 8, back: -4, front: 3 }, { type: "cafe", name: "Bar", people: [barista("max")] });
+  const stools = cafe.guests.filter(p => p.seated && p.heading === Math.PI);
+  assert.ok(stools.length > 0);
+  for (const { at: [x, y, z] } of stools) {
+    const top = m.faces.find(f => f.points.length === 10 && f.points.every(p => Math.abs(p[0]! - x) <= .201 && Math.abs(p[2]! - z) <= .201));
+    assert.ok(top);
+    assert.ok(Math.abs(top.points[0]![1]! - (y + robotSeatHeight)) < 1e-8);
+  }
 });

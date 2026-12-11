@@ -1,4 +1,4 @@
-import { bedPillows, romanBedding } from "./city-beds.ts";
+import { bedPillows, bedQuilt, romanBedding } from "./city-beds.ts";
 import type { MeshSink } from "./city-solids.ts";
 import type { Person } from "@noopolis/model";
 import type { Bed, PlanRoom, Pose } from "./interior-types.ts";
@@ -287,7 +287,7 @@ export function romanHouseRoom(m: MeshSink, room: PlanRoom, x: number, z: number
       for (const side of [-1,1]) m.box(cx, .15, z + side * .81, width + .02, .32, .14, timber);
       m.box(cx, .47, z, width + .07, .16, 2.03, wood);
       m.box(cx, .63, z, width, romanBedding.mattress - .63, romanBedding.depth, linen);
-      m.box(cx, romanBedding.mattress, z + .31, width + .03, romanBedding.quilt - romanBedding.mattress, .98, "#ad604d");
+      bedQuilt(m, cx, z, width, romanBedding, -.18, "#ad604d");
       const beds = bedPillows(m, room, cx, z, width, romanBedding);
       const table = cx + width / 2 + .375;
       m.box(table, .15, z - .56, .5, .43, .5, wood);

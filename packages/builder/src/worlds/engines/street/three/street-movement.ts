@@ -1,5 +1,5 @@
 import { liveNoise, mix } from "../../../core/index.ts";
-import { agentPose, tripIndoorFractions, busFootPose, observedFoot } from "../../../shared/layout/index.ts";
+import { agentPose, robotSeatHeight, tripIndoorFractions, busFootPose, observedFoot } from "../../../shared/layout/index.ts";
 import type { LiveAgent } from "../../../core/index.ts";
 import type { PlacePose, FootQueue, Location, Located } from "../../../shared/layout/index.ts";
 import { cityMesh } from "../../../shared/three/index.ts";
@@ -244,8 +244,12 @@ function placedPose(agent: StreetAgent, locate: StreetLocate, router: StreetRout
   }
   if (!agent.moving) {
     const place = spot(locate, agent.place, agent.id);
-    return { ...place, id: agent.id, mode: "walk", child: (!!person && ageGroup(person) === "child"),
-      scale: Math.min(scale, place.interiorScale ?? scale) };
+    const size = Math.min(scale, place.interiorScale ?? scale);
+    // Venue seats use an adult anchor in furniture metres. Keep the pelvis on the same
+    // surface when the street or the person's age changes the drawn body size.
+    const lift = place.posture === "seated" ? robotSeatHeight * ((place.interiorScale ?? size) - size * (person ? bodyScaleOf(person) : 1)) : 0;
+    return { ...place, ...(lift && { at: [place.at[0], place.at[1] + lift, place.at[2]] }),
+      id: agent.id, mode: "walk", child: (!!person && ageGroup(person) === "child"), scale: size };
   }
   const roadPose = roadVehiclePose(agent, scale, driveSide, laneOffsetAt);
   if (roadPose) return roadPose;
