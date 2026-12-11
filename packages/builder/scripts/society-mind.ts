@@ -102,7 +102,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     rooms: [...rooms, ...nets],
   });
   // Phone rooms only: a place room is the transcript of what was said there, and each agent got only its share of it.
-  const roomsOf = (id: string) => rooms.filter((room) => room.members.includes(id) && room.members.length === 2);
+  // A place room with two people in the run is not a phone room, though it has two members.
+  const roomsOf = (id: string) => rooms.filter((room) => room.members.includes(id) && room.members.length === 2 && !room.id.startsWith(placeRoom("")));
   /** Keeps a line said aloud in its place's room, the run's transcript. */
   const transcript = (agent: string, place: string, text: string): void => {
     void transport.send({ from: { type: "agent", id: agent }, target: { kind: "room", room_id: placeRoom(place) }, parts: [{ kind: "text", text }] }, { token: agent + "-token" }).catch(() => undefined);

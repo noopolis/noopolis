@@ -45,6 +45,10 @@ export function readDecision(reply: string, name: string, parts: readonly string
   return { winner, said: spokenLine(rest, name) };
 }
 
+/** A part's push as one plain sentence: no "You say:" lead, no closing "Why?". */
+export const advice = (reply: string, part: string): string =>
+  spokenLine(reply, part).replace(/^(?:you (?:should )?say|say)\s*[,:]?\s*/i, "").replace(/^["\u201c']+/, "").replace(/\s*\bwhy\?$/i, "").trim();
+
 const scene = (input: DeliberateInput): string =>
   "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + ".\n"
   + (input.heard.length ? "What was said so far:\n" + input.heard.join("\n") : "Nobody has spoken yet.");
@@ -57,10 +61,11 @@ export async function deliberate(input: DeliberateInput): Promise<{ pushes: Coun
   const pushes: CouncilPush[] = [];
   for (const part of parts) {
     const system = "You are " + part.name + ", one inner part of " + who + ". " + part.voice
-      + " Only " + speaker.name + "'s other inner parts hear you; nobody else ever does. In one sentence under 25 words, tell "
-      + speaker.name + " what to say next and why, from your own standpoint. Talk to " + speaker.name + " as \"you\". " + IN_WORLD;
+      + (speaker.brief ? " " + speaker.name + "'s aim: " + speaker.brief : "")
+      + " Only " + speaker.name + "'s other inner parts hear you; nobody else ever does. Advise " + speaker.name
+      + " in one short sentence, under 20 words: what to say next and why, from your own standpoint. Give advice, not the line itself. " + IN_WORLD;
     const prompt = scene(input) + (pushes.length ? "\n\nThe other parts said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
-    const text = inWorld(spokenLine(await input.ask(system, prompt), part.name));
+    const text = inWorld(advice(await input.ask(system, prompt), part.name));
     if (text) pushes.push({ part: part.name, text });
   }
   const system = "You are " + who + "." + (speaker.brief ? " " + speaker.brief : "") + " You are a person, not an assistant: never offer help."

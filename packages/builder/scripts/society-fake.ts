@@ -22,6 +22,15 @@ export function narratorLine(prompt: string): string {
   return "At " + field(prompt, "Time") + " " + firstName(who) + " " + going + ".";
 }
 
+const LINES = ["Morning, the kettle is on", "Mate please, the yerba is fresh", "Class at nine, keep the music down", "Fine, I will fix the mixer quietly",
+  "Lunch at one then, milanesas", "Deal, and we clap at nine tonight", "Nico called again, by the way", "Then tell me what he wanted"];
+/** An inner part's advice, or the person's FOLLOW and SAY after its council: the line is the next of LINES. */
+export function councilLine(prompt: string): string | undefined {
+  const parts = /\n\nYour inner parts:\n(\w+)/.exec(prompt);
+  if (parts) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[(/What was said so far:\n([\s\S]*?)\n\n/.exec(prompt)?.[1]?.split("\n").length ?? 0) % LINES.length];
+  return /\n\n\w+:$/.test(prompt) && !/^Time: /m.test(prompt) ? "Keep it kind." : undefined;
+}
+
 /** The first network a wake's Reach line names, if any. */
 export function reached(wake: string): string | undefined {
   const line = /^Reach: (.*)$/m.exec(wake)?.[1] ?? "none";
@@ -87,7 +96,7 @@ export function fakeStream(mind: SocietyModule, spec: AgentMindSpec | null, agen
     turn += 1;
     const call = (name: string, args: object) => [{ type: "toolCall", id: name + "-" + turn, name, arguments: args }];
     let content: unknown[];
-    if (!spec) content = [{ type: "text", text: narratorLine(lastUserText(context)) }];
+    if (!spec) content = [{ type: "text", text: councilLine(lastUserText(context)) ?? narratorLine(lastUserText(context)) }];
     else if (turn === 1 && peer) content = call("say", { to: "@" + firstName(peer.name).toLowerCase(), text: "Hi " + firstName(peer.name) + ", meet me at " + (market?.name ?? "the market") + "?" });
     else if (turn === 2 && peer) content = call("memory_register", registerArgs("Asked " + peer.name + " to meet at " + (market?.name ?? "the market") + "."));
     else if (turn === 3 && market && !network) content = call("go", { to: market.name });
