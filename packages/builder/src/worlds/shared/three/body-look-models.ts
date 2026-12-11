@@ -10,6 +10,7 @@ import { wornKey, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
+import { counterBot } from "./look-counter-bot.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
 import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
@@ -91,6 +92,8 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
       return { mid: p.mid, get near() { return p.near; }, get close() { return p.close; }, face: p.face, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
+    // Built into its counter: it never sits or lies down, so it stands in every pose.
+    case "counter-bot": return single(look, [g.barista, 0], counterBot, pickOf(robotPaints, id, 1));
     case "robot-dog": return robot((m, near) => robotDog(m, near, !!rest), [g.trot, 0], .8, creature);
     case "vacuum-bot": return robot(vacuumBot, [g.glide, 0]);
     case "delivery-bot": return robot(deliveryBot, [g.glide, 0]);

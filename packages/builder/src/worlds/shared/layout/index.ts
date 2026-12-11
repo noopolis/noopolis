@@ -62,6 +62,7 @@ export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";
 export * from "./body-gait.ts";
+export * from "./barista-gait.ts";
 export * from "./look-palette.ts";
 export * from "./walk-reach.ts";
 export * from "./walker-markers.ts";
