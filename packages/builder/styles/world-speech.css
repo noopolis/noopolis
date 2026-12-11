@@ -123,6 +123,64 @@
   height: 6px;
   margin-left: -3px;
 }
+/* Older lines step back so the newest reads first. */
+.city-pane .orbit-nodes .city-speech-bubble.is-older:not(:hover, :focus-visible, .is-focused) {
+  opacity: 0.62;
+}
+/* Who is talking now (city-talk-marks.ts): the speaker's name lights up in their colour with a pulsing dot, and the
+   names of people not speaking step back while someone talks. */
+.city-pane .orbit-nodes .city-resident {
+  transition: opacity 200ms ease, border-color 150ms ease;
+}
+.city-pane .orbit-nodes .city-resident.is-quiet:not(.chosen, :hover, :focus-visible) {
+  opacity: 0.45;
+}
+.city-pane .orbit-nodes .city-resident.is-quiet small {
+  display: none;
+}
+.city-pane .orbit-nodes .city-resident.is-speaking {
+  border-color: var(--speaker);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--speaker) 45%, transparent);
+  z-index: 4;
+}
+.city-pane .orbit-nodes .city-resident.is-speaking::after {
+  content: "";
+  order: -1;
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: var(--radius-pill);
+  background: var(--speaker);
+  animation: city-talk-pulse 1.1s ease-in-out infinite;
+}
+/* With the chat window open and no name showing, a dot over the speaker's head says who talks. */
+.city-talk-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+}
+.city-pane .orbit-nodes .city-talk-dot {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border: 2px solid var(--speech-bubble-fill);
+  border-radius: var(--radius-pill);
+  background: var(--speaker);
+  animation: city-talk-ring 1.1s ease-out infinite;
+}
+@keyframes city-talk-pulse {
+  0%, 100% { opacity: 0.45; scale: 0.8; }
+  50% { opacity: 1; scale: 1; }
+}
+@keyframes city-talk-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--speaker) 60%, transparent); }
+  100% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--speaker) 0%, transparent); }
+}
 @keyframes city-speech-in {
   from { opacity: 0; scale: 0.92; }
 }
@@ -133,4 +191,5 @@
 @media (prefers-reduced-motion: reduce) {
   .city-pane .orbit-nodes .city-speech-bubble { transition: none; animation: none; }
   .city-speech-dots i { animation: none; }
+  .city-pane .orbit-nodes .city-resident.is-speaking::after, .city-pane .orbit-nodes .city-talk-dot { animation: none; }
 }

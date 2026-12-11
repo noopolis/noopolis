@@ -5,7 +5,7 @@ import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
-  bindNavigation, closeWorldBuilder, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
+  bindNavigation, closeWorldBuilder, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
   yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
 import { mountBuilder } from "./App.tsx";
@@ -175,6 +175,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.shelf = false;
       ui.sessionActivityOpen = false;
       closeWorldBuilder(ui);
+      ui.chatOpen = null;
       ui.liveRunOpen = true;
     } else {
       ui.liveRunOpen = false;
@@ -224,9 +225,10 @@ function render(keepWorld = false): void {
     const focused = entity(s, ui.focus);
     if (!focused || isPerson(focused)) ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
+    if (ui.chatOpen && !hasChat(s, s.teams.find((team) => team.id === ui.chatOpen))) ui.chatOpen = null;
     const selected = entity(s, ui.selected);
     const agentTab = ["memory", "memories", "talk", "routine", "live", "look"].includes(ui.tab ?? ""),
-      groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics" || ui.tab === "chat";
+      groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
     if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
     // A group's tools sit in its How they work tab.
     if (ui.tab === "tools" && selected && !isPerson(selected) && selected.id !== s.id && selected.id !== s.rootGroupId) ui.tab = "dynamics";

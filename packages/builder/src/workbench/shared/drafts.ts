@@ -6,7 +6,7 @@ import { mapBuildingChoice, placedBuilding, streetOnMap, type PlaceChoice } from
 import { editProject } from "./project-edits.ts";
 
 // Where the sidebar goes back to when a draft is cancelled.
-export type InspectorTab = "about" | "live" | "look" | "relations" | "tools" | "simulation" | "routine" | "memory" | "memories" | "talk" | "chat"
+export type InspectorTab = "about" | "live" | "look" | "relations" | "tools" | "simulation" | "routine" | "memory" | "memories" | "talk"
   | "place" | "members" | "dynamics";
 export interface DraftReturn { selected: string | null | undefined; tab: InspectorTab | undefined }
 

@@ -5,7 +5,7 @@ import * as React from "react";
 import { entity, innerParts, isSimulation, kind, personTitle, type GraphNode, type Person, type Relation, type Society, type Team } from "@noopolis/model";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
-import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
+import { Portrait, groupIcon, hasChat, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
 import { enrichLiveFrame, recordLiveFrame, resumeProfiles, showProfileReplay } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { Overview } from "./Overview.tsx";
@@ -31,7 +31,6 @@ installLiveObserve({ enrich: enrichLiveFrame, record: recordLiveFrame, resume: r
 const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) => ({ default: module.MindProfile })));
 const MemoryTab = React.lazy(() => import("./MemoryTab.tsx").then((module) => ({ default: module.MemoryTab })));
 const InsideHead = React.lazy(() => import("./InsideHead.tsx").then((module) => ({ default: module.InsideHead })));
-const OrgChat = React.lazy(() => import("./OrgChat.tsx").then((module) => ({ default: module.OrgChat })));
 const TalkTab = React.lazy(() => import("./MindActivity.tsx").then((module) => ({ default: module.TalkTab })));
 const loading = (what: string): React.JSX.Element => <PanelBody><p aria-busy="true">{"Loading " + what}</p></PanelBody>;
 
@@ -53,7 +52,6 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   if ((ui.tab === "look" || ui.tab === "tools") && person) return <LookTab society={s} person={person} data={data} />;
   if (person) return <ProfileTab society={s} person={person} />;
   const group = type === "team" && n.id !== s.rootGroupId ? n as Team : null;
-  if (group && ui.tab === "chat") return <React.Suspense fallback={loading("chat")}><OrgChat society={s} team={group} /></React.Suspense>;
   if (group && ui.tab === "place") return <GroupPlaceTab s={s} team={group} ui={ui} />;
   if (type === "team" && ui.tab === "members") return <GroupMembers s={s} team={n as Team} ui={ui} />;
   if (type === "team" && ui.tab === "dynamics") return <GroupWork s={s} team={n as Team} folder={ui.folder} data={data} />;
@@ -118,15 +116,15 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   const isFollowing = Boolean(person && followingId === person.id);
 
   const own = group && group.id !== project.rootGroupId;
-  const talks = group?.groupType === "Organization" || group?.groupType === "Team";
+  // A place people talk in opens its chat window over the world.
+  const chat = hasChat(project, group);
+  const chatOpen = chat && ui.chatOpen === group.id;
   // An agent's tabs: who they are, what they see now, their body and things, ties, day, mind, memories and talk.
   const tabs: [InspectorTab, string][] = agent
     ? [["about", "Profile"], ["live", "Live"], ["talk", "Talk"], ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
       ["memories", "Memory"], ["routine", "Routine"]]
     : [
       ["about", "Overview"],
-      // An organization or team talks in its chat: its rooms and what is said in them during a run.
-      ...(own && talks ? [["chat", "Chat"]] as [InspectorTab, string][] : []),
       ...(own ? [["place", "Place"], ["members", "Members"], ["dynamics", "How they work"]] as [InspectorTab, string][] : []),
       ["relations", "Ties"],
       // A group's tools sit in its How they work tab.
@@ -160,6 +158,12 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
             <button type="button" className="inspect-follow-btn inside-enter" data-action="inside" data-id={"enter:" + person.id}
               aria-label={"Go inside " + person.name + "'s head"} title={"Watch " + person.name + "'s inner parts talk"}>
               <Icon name="people" /><span>Inside</span>
+            </button>
+          )}
+          {chat && (
+            <button type="button" className={"inspect-follow-btn" + (chatOpen ? " is-active" : "")} data-action="chat" data-id={group.id}
+              aria-pressed={chatOpen} title={(chatOpen ? "Close the chat of " : "Read everything said in ") + group.name}>
+              <Icon name="chat" /><span>Chat</span>
             </button>
           )}
           {!agent && !own && <Action action="edit-society" label={"Edit " + noun} icon="edit" id={node.id} only />}

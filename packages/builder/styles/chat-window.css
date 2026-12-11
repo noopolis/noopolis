@@ -1,0 +1,77 @@
+/* A place's chat window (workbench/chat/ChatWindow.tsx): a glass side panel docked over the world's right side, its
+   rooms as chips, then the messages in order, newest at the bottom, with a jump back to them. Tokens only. */
+.chat-window {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: 360px;
+  max-width: calc(100% - 24px);
+  z-index: 18;
+}
+/* Right-aligned world controls keep clear of the window. */
+.shell.chat-open[data-page="map"] .map-stage .add-wrap,
+.shell.chat-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
+  right: calc(360px + 24px);
+}
+/* The clock moves left of the window, onto the gesture hint's spot: the hint steps aside while the window is open. */
+.shell.chat-open[data-page="map"] .gesture-hint { display: none; }
+.chat-window-head { display: grid; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); flex: none; }
+.chat-window-head:empty { display: none; }
+.chat-window-rooms { display: flex; flex-wrap: wrap; gap: var(--space-1); max-height: 64px; overflow-y: auto; scrollbar-width: thin; }
+.chat-window-rooms .ds-chip { flex: none; gap: var(--space-1); }
+.chat-window-count { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.chat-window-note { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }
+.chat-window-scroll {
+  flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  border-top: var(--border-width) solid var(--line-subtle); padding: var(--space-2) var(--space-3) var(--space-3);
+}
+.chat-window-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.chat-room-heading {
+  display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); padding-bottom: 2px;
+  border-bottom: var(--border-width) solid var(--line-subtle); color: var(--text-muted); font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+.chat-room-heading:first-child { margin-top: 0; }
+.chat-room-heading .icon { flex: none; width: 14px; height: 14px; }
+.chat-room-heading small { margin-left: auto; flex: none; color: var(--text-faint); font-weight: var(--weight-regular); }
+.chat-message { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+.chat-message > .avatar { width: 28px; height: 28px; border-radius: var(--radius-pill); }
+.chat-message-head { display: flex; align-items: baseline; gap: var(--space-2); min-width: 0; }
+.chat-message-head small { min-width: 0; color: var(--text-faint); font-size: var(--text-sm); }
+.chat-message-head time { margin-left: auto; flex: none; color: var(--text-faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.chat-message-name {
+  min-width: 0; flex: none; max-width: 60%; padding: 0; border: 0; background: none; color: var(--text-strong); font: inherit;
+  font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.chat-message-name:hover { color: var(--accent); text-decoration: underline; }
+.chat-message-name:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.chat-message p { margin: 2px 0 0; color: var(--text-strong); font-size: var(--text-md); line-height: var(--leading-tight); overflow-wrap: anywhere; }
+.chat-window-latest {
+  position: absolute; left: 50%; bottom: var(--space-3); translate: -50% 0; display: inline-flex; align-items: center;
+  gap: var(--space-1); padding: 5px var(--space-3); border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-pill); background: var(--surface-raised); box-shadow: var(--glass-shadow);
+  color: var(--text-strong); font: inherit; font-size: var(--text-sm); font-weight: var(--weight-strong); cursor: pointer;
+}
+.chat-window-latest:hover { border-color: var(--accent); }
+.chat-window-latest:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.chat-window-latest .icon { width: 14px; height: 14px; }
+.chat-no-model {
+  display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-3);
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+}
+.chat-no-model p { display: flex; gap: var(--space-2); margin: 0; font-size: var(--text-sm); color: var(--text-strong); }
+.chat-no-model p .icon { flex: none; width: 16px; height: 16px; color: var(--warning); }
+.chat-no-model .button { flex: none; }
+/* The world's Chat control, beside the open place's name. */
+.world-card .world-hud-chat-btn {
+  display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 2px 8px; flex: none;
+  font-size: var(--text-sm); font-weight: var(--weight-strong);
+}
+.world-card .world-hud-chat-btn[hidden] { display: none; }
+.world-card .world-hud-chat-btn[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+@media (max-width: 720px) {
+  .chat-window { left: 12px; width: auto; top: auto; height: 55%; }
+  .shell.chat-open[data-page="map"] .map-stage .add-wrap,
+  .shell.chat-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: 12px; }
+}
