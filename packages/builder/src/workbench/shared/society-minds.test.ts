@@ -17,6 +17,9 @@ test("minds come from the project: mechanical by default, and only steering bodi
   assert.deepEqual(withSteeredAgents(s).liveSession?.agents, ["a", "c"]);
   const plain = society();
   assert.equal(withSteeredAgents(plain), plain);
+  // A stationary body thinks and talks but never walks: no mind steers it, and the world keeps it at its post.
+  s.people[0]!.stationary = true;
+  assert.deepEqual(withSteeredAgents(s).liveSession?.agents, ["c"]);
 });
 
 test("a run dresses its minds only while Clothing is installed, in their own clothes or the population's", () => {

@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -125,7 +125,8 @@ export const steers = (mind: AgentMind): boolean => mind.body !== "mechanical" |
 
 /** The society with the agents its minds steer named in the live session, so the world lets their acts move them. */
 export function withSteeredAgents(project: Society): Society {
-  const agents = project.people.filter((person) => person.mind && steers(agentMind(project, person))).map((person) => person.id).sort();
+  // A stationary body never walks, so no mind steers it: the world keeps it at its post.
+  const agents = project.people.filter((person) => person.mind && !isStationary(person) && steers(agentMind(project, person))).map((person) => person.id).sort();
   return agents.length ? { ...project, liveSession: { ...project.liveSession, agents } } : project;
 }
 
@@ -317,8 +318,8 @@ export function profileRunAgents(project: Society) {
   const banking = readBanking(project);
   const meals = householdMeals(project);
   return project.people.filter(runsInWorld(project)).map((person) => {
-    const own = person.trips ?? [];
-    const home = own[0]?.from ?? livesAt(project, person)?.id ?? "";
+    const own = person.trips ?? [], fixed = isStationary(person);
+    const home = (fixed ? postOf(project, person)?.id : own[0]?.from ?? livesAt(project, person)?.id) ?? "";
     const trips = tripsOf(project, person);
     const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
@@ -333,6 +334,7 @@ export function profileRunAgents(project: Society) {
       items: supportedItems(person.items ?? [], installedPackages(project)),
       ...(banking && { bank: openingBank(person, banking) }),
       ...(person.senses && { senses: person.senses }),
+      ...(fixed && { stationary: true }),
       ...(clothing && { clothes: clothesOf(project, person) }),
       knows: knownBy(project, person),
       ...(innerParts(person).length && { parts: innerParts(person).map((part) => ({ name: part.name, voice: part.voice })), ...(person.story.trim() && { story: person.story.trim() }) }),
