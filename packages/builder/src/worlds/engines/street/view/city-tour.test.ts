@@ -3,7 +3,8 @@ import { choosePlace } from "../../../../../scripts/place-finder-driver.ts";
 import assert from "node:assert/strict";
 import { test, type TestContext } from "vitest";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, type Society } from "@noopolis/model";
+import { blankProject, organizationStart } from "../../../../simulation/catalog/index.ts";
 import { driver, launchChrome as launch } from "../../../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { idleFor, painted } from "../../../../../scripts/time-driver.ts";
@@ -15,9 +16,9 @@ interface TourPhase { phase: string | undefined; time: number; zoom: number; sam
 declare global {
   var tourPhases: TourPhase[];
 }
-interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number }; clock?: boolean }
+interface TownOptions { phone?: boolean; place?: string; rotation?: { yaw: number; tilt: number }; clock?: boolean; project?: Society }
 
-async function openTown(t: TestContext, { phone = false, place, rotation, clock = false }: TownOptions = {}) {
+async function openTown(t: TestContext, { phone = false, place, rotation, clock = false, project }: TownOptions = {}) {
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({
@@ -36,7 +37,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
     assert.deepEqual(requests, []);
   });
 
-  const s = summitNeighborhood();
+  const s = project ?? summitNeighborhood();
   await page.addInitScript(
     ({ phone }) => {
       if (phone) {
@@ -253,4 +254,18 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
   const space = await world.locator(".orbit-space").boundingBox(), target = await world.getByRole("button", { name: "Close road" }).boundingBox();
   assert.ok(space && target);
   assert.ok(space.height >= 2 * target.height, "Room labels need at least two rows of canvas in a narrow split view");
+});
+
+test("an organization that opens on its own floor stays in the street once its interior is closed", options, async (t) => {
+  const { page } = await openTown(t, { project: blankProject("Studio", "organization", organizationStart), clock: true });
+  const pane = page.locator(".city-pane");
+  await pane.locator(".city-resident:visible").first().waitFor();
+  assert.ok(await pane.getAttribute("data-cutaway"), "it opens on its own floor");
+  await page.getByRole("button", { name: "Close interior" }).click();
+  await page.locator('[data-tour="idle"]').waitFor();
+  // Run past the time the intro would take to fly back in and confirm the visitor still owns this view.
+  await idleFor(page, 6000);
+  assert.equal(await pane.getAttribute("data-tour"), "idle");
+  assert.equal(await pane.getAttribute("data-cutaway"), "");
+  assert.deepEqual(await page.evaluate(() => window.tourPhases.map((p) => p.phase)), ["idle"]);
 });
