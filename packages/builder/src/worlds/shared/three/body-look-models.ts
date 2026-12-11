@@ -17,7 +17,7 @@ import { duck, gull, horse, pigeon } from "./look-animals.ts";
 import { catCoat, catCoats, catLegs, catMarking, catScale, dogBreeds, dogCoat, dogLegs, dogMarking, dogScale, drawCat, drawDog, horseLegs, horseScale,
   type PetPose } from "./look-pets.ts";
 import { authoredAnimal } from "./look-authored.ts";
-import { bodyModelsVersion } from "./body-models.ts";
+import { bodyModelsVersion, loadedBodyModels } from "./body-models.ts";
 import { creatureLook } from "./creature-parts.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
@@ -75,7 +75,7 @@ const onBack = (draw: LookDraw): LookDraw => (m, near) => remapped((s) => draw(s
 // How each look rests. Seated, `pose` draws it for the seat (or `seat` names where its thighs meet it), and a creature
 // may put its head past the seat's edge (`reach`); asleep, a humanoid lays its head on the pillow (`drape`), and a
 // machine or an animal lies on the mattress below it, at the foot of the bed.
-interface Resting extends RestFit { pose?: (draw: LookDraw, rest: Rest) => LookDraw; seat?: number }
+interface Resting extends RestFit { pose?: (draw: LookDraw, rest: Rest) => LookDraw; seat?: number; file?: string }
 
 const places = new Map<string, RestPlace>();
 // A resting body fitted onto the robot's seat or bed (look-rest.ts), at no more than its walking size.
@@ -84,7 +84,8 @@ function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Re
   let place = places.get(id);
   if (!place) {
     place = how.seat !== undefined && rest === "seated" ? { scale: size, dx: 0, dy: robotSeatHeight - how.seat * size }
-      : fitRest((m) => { posed(m, true); posed(m, false); }, size, rest, how);
+      // Fitting a distant animal must not request the close file. Its arrival changes the cache key.
+      : fitRest((m) => { if (!how.file || loadedBodyModels(how.file)) posed(m, true); posed(m, false); }, size, rest, how);
     places.set(id, place);
   }
   const fitted = place;
@@ -105,13 +106,14 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     return rest ? rested(key, gait, art.draw, rest, how, paint, scale) : single(key, gait, art.draw, paint, scale, none, [1, 0, 0, .3]);
   };
   const animal = (key: string, gait: BodyGait, draw: (m: MeshSink, rest: boolean, near: boolean) => void, paint: string, scale: number,
-    palette = none, legs = .3): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
+    palette = none, legs = .3, file?: string): Built => rest
+    ? rested(key, gait, (m, near) => draw(m, true, near), rest, file ? { reach: true, file } : creature, paint, scale, palette)
     : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette, [1, 0, 0, legs]);
   // An animal drawn from its authored model once that has loaded (look-authored.ts), else from its stand-in.
   const shaped = (key: string, file: string, gait: BodyGait, own: (m: MeshSink, pose: PetPose, near: boolean) => void, coat: Coat, paint: string,
     scale: number, palette: Palette, legs: number): Built => {
     const art = authoredAnimal(file, coat), pose = (r: boolean): PetPose => r ? petPose(rest) : "standing";
-    const built = animal(key + (art?.tag ?? ""), gait, (m, r, near) => art ? art.draw(m, pose(r), near) : own(m, pose(r), near), paint, scale, palette, legs);
+    const built = animal(key + (art?.tag ?? ""), gait, (m, r, near) => art ? art.draw(m, pose(r), near) : own(m, pose(r), near), paint, scale, palette, legs, file);
     return { mid: built.mid, scale: built.scale, paint, palette, get near() {
       const parts = built.near;
       if (parts[0]) art?.finish(parts[0], pose(!!rest));
@@ -157,7 +159,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
       const art = creatureLook("birds", look + (rest ? "/rest" : "/stand"),
         (mesh, close) => (small ? pigeon : gull)(mesh, !!rest, close), small ? 1.45 : 1.1);
       return animal(look + art.tag, [g.hop, 0], (mesh, _rest, close) => art.draw(mesh, close),
-        small ? pickOf(pigeonGreys, id, 1) : "#b9b4ab", small ? .55 : .8);
+        small ? pickOf(pigeonGreys, id, 1) : "#b9b4ab", small ? .55 : .8, none, .3, "birds");
     }
     case "duck": {
       const drake = idHash(id, 5) % 2 === 0;
