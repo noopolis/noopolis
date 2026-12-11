@@ -33,6 +33,7 @@ export const PATIENCE = 5;
 export interface TalkOptions {
   agents: readonly AgentMindSpec[];
   view: WorldView;
+  cast: (id: string) => string;
   /** The conversation the agent took part in, as "Name: text", oldest first: what it heard and what it said itself. */
   heard: (agent: string) => string[];
   /** Says the line aloud where the agent stands. */
@@ -73,6 +74,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
     const model = options.speak(speaker);
     if (!model) return false;
+    const cast = options.cast(speaker.id);
     const asks: ModelAsk[] = [];
     const ask = async (system: string, prompt: string): Promise<string> => {
       const reply = await model(system, prompt);
@@ -89,14 +91,14 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (speaker.parts?.length) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
-      const result = await deliberate({ speaker, others, where, time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      const result = await deliberate({ speaker, others, where, cast, time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
     } else {
       // Small chat models default to sounding like an assistant; the prompt casts them as a person among people they know.
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + time + " and you are at " + placeName(view, place)
-        + " with " + others + ", people you know. You are a person, not an assistant: never offer help. Speak one casual line, under 20 words."
+        + " with " + others + ". " + cast + " Speak as yourself in one casual line, under 20 words."
         + (heard.length ? " Answer the last thing said, with something of your own: a plan, a feeling, a question, news from your day. Do not greet again." : " Start a conversation about your day.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";

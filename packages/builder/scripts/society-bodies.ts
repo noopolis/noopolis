@@ -169,4 +169,4 @@ export const bodyPrompt = (spec: Pick<AgentMindSpec, "name" | "role" | "brief" |
   + " Each wake tells you where you are: the rules, the people, the things, what you hold, what you reach and what is new."
   + " Act with your verbs: read what is new, say things (aloud, to an @name, or on a network or phone), go to a place or a spot,"
   + " leave, wait, use a thing's actions, hand things to someone next to you, take what is held out to you."
-  + (contacts ? " People in the city: " + contacts + "." : "") + " Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)
+  + (contacts ? " Contacts around the city: " + contacts + "." : "") + " Address people aloud only when they are here. Use the phone to reach someone elsewhere. Keep what matters in memory. End with one line saying what you do." + voiceRule(spec)

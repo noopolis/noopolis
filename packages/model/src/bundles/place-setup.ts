@@ -33,6 +33,7 @@ export interface PlaceSetup {
   things: ThingSetup[];
   networks: NetworkRecipe[];
   staff: string[];
+  roles?: NonNullable<Bundle["roles"]>;
   /** The city's lines board and let riders off for this place. */
   stop: boolean;
   capacity?: number;
@@ -216,6 +217,7 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
     }
     const till = numberOf(bundle.till, params);
     if (till !== undefined) setup.till = Math.max(0, Math.round(till));
+    if (bundle.roles) setup.roles = bundle.roles;
     if (bundle.staff) { staffed = true; const value = params[bundle.staff.slice(1, -1)]; if (isList(value)) setup.staff.push(...value); }
     if (bundle.stop) setup.stop = true;
     const capacity = numberOf(bundle.capacity, params);

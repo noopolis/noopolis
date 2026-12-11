@@ -26,7 +26,7 @@ describe("bundles", () => {
     const setup = placeSetup(cafe);
     expect(setup.space).toBe("room");
     expect(setup.quiet).toBe(1);
-    expect(setup.rules).toBe("No dogs. Say your order at the counter. Wait until staff call your @name. Do not order out of turn.");
+    expect(setup.rules).toBe("No dogs. Customers order in turn at the counter and wait for staff to call their name. Staff go to the counter and use the espresso machine to prepare customer orders.");
     expect(setup.spots).toEqual([
       { name: "door", outside: false }, { name: "counter", outside: false },
       { name: "table 1", outside: false }, { name: "table 2", outside: false }, { name: "terrace 1", outside: true },

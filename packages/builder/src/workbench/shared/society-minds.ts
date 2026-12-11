@@ -2,8 +2,8 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
-  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
+  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
@@ -267,12 +267,12 @@ export function agentModels(project: Society): { models: Record<string, RunModel
 }
 
 /** The day its home and workplace give an agent, in plain words for an LLM body's brief. */
-function dayBrief(project: Society, person: Person): string {
-  const home = livesAt(project, person), work = worksAt(project, person), day = dailyPlan(project, person);
+function dayBrief(project: Society, person: Person, day: readonly Trip[]): string {
+  const home = livesAt(project, person), work = worksAt(project, person);
   if (!home) return "";
   const name = (id: string): string => project.teams.find((team) => team.id === id)?.name ?? id;
   const legs = day.map((trip) => trip.departure + " to " + name(trip.to)).join(", ");
-  return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + ", then the night at home." : "");
+  return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + "." : "");
 }
 
 /** A household's meals in plain words for an LLM body's brief. */
@@ -301,11 +301,12 @@ export function profileRunAgents(project: Society) {
   return project.people.filter(runsInWorld(project)).map((person) => {
     const own = person.trips ?? [];
     const home = own[0]?.from ?? livesAt(project, person)?.id ?? "";
-    const day = tripsOf(project, person).map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
+    const trips = tripsOf(project, person);
+    const day = trips.map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
       id: person.id, name: person.name, role: jobOf(project, person),
-      brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
+      brief: [person.goal, person.instructions, dayBrief(project, person, trips), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
       home, ...(day.length && { day }), ...(table.length && { meals: table }),
       ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
@@ -342,7 +343,8 @@ export function startProfileRun(project: Society, paused = false): { started: nu
   const local = [...Object.values(models), narrator].some((run) => run?.source === "browser");
   listen();
   running.add(project.id);
-  const message = { type: "society", paused, agents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
+  const residents = project.people.map((person) => ({ id: person.id, name: person.name, role: jobOf(project, person) }));
+  const message = { type: "society", paused, agents, residents, seeds: startingMemoryOf(project), places: mindPlaces(project), packages: installedPackages(project), networks: societyNetworks(project), models, narrator, seed: project.id, beatMs: 1500,
     ...(clothingRules(project) && { clothing: clothingRules(project) }) };
   if (local) {
     const port = localModelsPort();

@@ -13,7 +13,7 @@ async function office(speak: (system: string, prompt: string) => Promise<string>
   const room: MoltnetMessage[] = [];
   const said: string[] = [];
   const talk = roomTalk({
-    agents,
+    agents, cast: () => "Di (Editor, sitting at the desk)",
     view: { time: "09:00", minute: 540, places: [{ id: "office", name: "The Office", kind: "work" }], where: (id) => where[id] ?? { moving: false } },
     // Everyone in the office hears every line: the hearing rule itself is covered in @noopolis/model.
     heard: () => room.map((message) => (agents.find((a) => a.id === message.from?.id)?.name ?? "") + ": \u201c" + message.parts.map((part) => part.text).join("") + "\u201d"),
@@ -47,6 +47,7 @@ describe("room talk", () => {
     await office(async (system) => { systems.push(system); return "Rain again. " + systems.length; }, noir);
     const [ada, bo] = systems;
     expect(ada).toMatch(/^You are Ada\./);
+    expect(ada).toContain("Di (Editor, sitting at the desk)");
     expect(ada).toContain("Speak in your own voice:\n" + noir);
     expect(bo).toMatch(/^You are Bo\./);
     expect(bo).not.toContain("voice");

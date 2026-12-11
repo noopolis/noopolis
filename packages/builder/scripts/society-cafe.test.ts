@@ -45,11 +45,12 @@ describe("a cafe scene on the scripted model", () => {
       if ("go" in event && event.go) going.add(event.agent);
       if (event.text.includes("drinks the flat white")) finish();
     };
-    const started = await startSociety(mind, { agents, places, models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 5, post });
+    const regular = { id: "jo", name: "Jo", role: "Regular" };
+    const started = await startSociety(mind, { agents, places, residents: [...agents, regular], models: { max: test, dev: test, gus: test }, narrator: null, local: null, seed: "cafe", beatMs: 5, post });
     let minute = 960;
     const observe = (): void => {
       const at = (id: string) => going.has(id) ? (minute > 965 ? { place: "cafe", moving: false } : { to: "cafe", moving: true }) : { place: "home-1", moving: false };
-      const next: WorldObservation = { time: String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0"), minute, agents: agents.map((a) => ({ id: a.id, ...at(a.id) })) };
+      const next: WorldObservation = { time: String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0"), minute, agents: [...agents.map((a) => ({ id: a.id, ...at(a.id) })), { id: regular.id, place: "cafe", moving: false }] };
       started.observe(next);
       minute += 1;
     };
@@ -71,6 +72,10 @@ describe("a cafe scene on the scripted model", () => {
     }
     const files = await started.files();
     const world = (files.find((file) => file.path.endsWith("world.jsonl"))?.text ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { kind: string; agent?: string; band?: string; text?: string });
+    const wakes = world.filter((entry) => entry.kind === "wake" && entry.agent === "max").map((entry) => entry.text ?? "");
+    expect(wakes.some((wake) => wake.includes("Max (staff, serves customers") && wake.includes("Jo (Regular, customer")
+      && wake.includes("at terrace 1"))).toBe(true);
+    expect(wakes.find((wake) => wake.includes("You are in Household 1"))).not.toContain("Jo (Regular, customer");
     const gusHeard = world.filter((entry) => entry.kind === "heard" && entry.agent === "gus");
     expect(gusHeard.some((entry) => entry.band === "gist")).toBe(true);
     expect(gusHeard.every((entry) => !(entry.text ?? "").includes("one flat white please"))).toBe(true);
