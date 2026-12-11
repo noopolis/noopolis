@@ -24,6 +24,9 @@ test("the loaded sofa fits the same hips, shins, back and arms in a narrow flat 
           const across = (p: readonly number[]) => (p[0]! - x) * Math.sin(heading) - (p[2]! - z) * Math.cos(heading);
           spot.at.forEach((value, i) => close(contact("seat")[i]!, value));
           close(contact("backTop")[1] - y, spot.rest!.backTop!);
+          const room = .7, at = seat.at.map(value => value * room) as [number, number, number];
+          const projected = fixtureContact("sofa-seat", "backTop", at, heading, seat.scale.map(value => value * room))!;
+          close(projected[1], room * (y + .49));
           close(forward(contact("front")), spot.rest!.front!);
           close(forward(contact("back")), -spot.rest!.back!);
           close(fixtureContact("sofa-arm", "armrest", arm.at as Point3, heading, arm.scale)![1] - y, spot.rest!.armTop!);

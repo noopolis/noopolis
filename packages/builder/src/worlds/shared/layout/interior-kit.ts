@@ -133,9 +133,9 @@ export function fixturePoint(at: Point3, heading: number, local: readonly number
   return [at[0] + x * c - z * s, at[1] + y, at[2] + x * s + z * c];
 }
 
-function height(sheet: FixtureSheet, y: number, scale: number): number {
+function height(sheet: FixtureSheet, y: number, scale: number, above = 1): number {
   const limit = sheet.stretchTo;
-  return limit !== undefined && y > limit ? limit * scale + (y - limit) : y * scale;
+  return limit !== undefined && y > limit ? limit * scale + (y - limit) * above : y * scale;
 }
 
 /** Draws a fixture's model into the mesh with its feet at `at` (y the floor's top), or answers false while the kit is
@@ -143,11 +143,12 @@ function height(sheet: FixtureSheet, y: number, scale: number): number {
 export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading: number, options: FixtureOptions = {}): boolean {
   const scale = options.scale ?? [1, 1, 1];
   // A moving part belongs to the fixture recorded before it.
-  if (!sheets[name]?.moving) m.fixture?.({ name, at, heading, scale, ...(options.id !== undefined && { id: options.id }) });
+  const sheet = sheets[name]!;
+  if (!sheet.moving) m.fixture?.({ name, at, heading, scale: sheet.stretchTo ? [...scale, 1] : scale,
+    ...(options.id !== undefined && { id: options.id }) });
   const mesh = meshOf(name, options.detail ?? wanted);
   if (!mesh) return false;
   if (m.face === anchorsOnly.face) return true;
-  const sheet = sheets[name]!;
   const colors = options.colors, own = sheet.colors;
   const { positions: p, fields, partOf, indices } = mesh;
   const swing = options.swing, sc = swing ? Math.cos(swing.angle) : 1, ss = swing ? Math.sin(swing.angle) : 0;
@@ -192,7 +193,7 @@ export function fixtureContact(name: FixtureName, contact: string, at: Point3, h
   const local = sheets[name]?.contacts[contact];
   if (!local) return undefined;
   const [x, , z] = fixturePoint(at, heading, local, scale);
-  return [x, at[1] + height(sheets[name]!, local[1]!, scale?.[1] ?? 1), z];
+  return [x, at[1] + height(sheets[name]!, local[1]!, scale?.[1] ?? 1, scale?.[3]), z];
 }
 
 /** The ground a fixture covers in the room, as [left, right, back, front], for keeping doors and walks clear. */

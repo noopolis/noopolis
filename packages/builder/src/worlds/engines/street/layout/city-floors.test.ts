@@ -8,16 +8,17 @@ import type { CityPlace, CutawayPlace } from "../../../shared/layout/index.ts";
 
 const built = (place: CityPlace): place is CityPlace & CutawayPlace => !!place.shell;
 
-test("a grid world's floors are their own plan, drawn exactly as before footprints had frames", () => {
+test("grid floors retain their original layout and record the authored fixtures in the drawing", () => {
   const city = cityLayout(gridSociety(3));
   streetMesh(city);
-  let drawn = "";
+  let drawn = "", layout = "";
   for (const place of [...city.places.values()].filter(built)) {
     assert.equal(place.frame, undefined, place.id);
     for (let floor = 0; floor < place.plan.floors.length; floor++) {
       const world = floorInWorld(place, floor);
       assert.deepEqual(world, floorInPlan(place, floor), place.id + " floor " + floor);
       drawn += JSON.stringify(world);
+      layout += JSON.stringify({ ...world, faces: undefined, fixtures: undefined });
     }
   }
   // The digest of every neutral grid floor as the grid layout drew it before footprint frames: update it only with a
@@ -27,5 +28,6 @@ test("a grid world's floors are their own plan, drawn exactly as before footprin
   // home seats got furniture measures for posed bodies and the kitchen a place to cook at the hob, and when rooms were
   // furnished from the interior kit (each floor lists its fixtures; the living room's plant steps off the wall; a
   // kitchen has places at its stove and fridge, the stove's keeping its measures for the cook's pose).
-  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "1ffa9e143095");
+  assert.equal(createHash("sha1").update(layout).digest("hex").slice(0, 12), "6fb7c7093c38");
+  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "72aa6020a566");
 });

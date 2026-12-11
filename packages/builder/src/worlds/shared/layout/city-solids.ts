@@ -45,6 +45,7 @@ export interface MeshSink {
 
 // A fixture of the interior kit where a furnishing put it: its feet, the way its front faces, its stretch, and the
 // id its moving parts are drawn under (`<id>/on`, `<id>/off`), so a view can show it in use.
+// Scale is x, y, z, then the optional vertical scale of the part above a seat.
 export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; id?: string }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
