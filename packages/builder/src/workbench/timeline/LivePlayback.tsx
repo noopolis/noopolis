@@ -23,6 +23,7 @@ import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunnin
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
+import { useDebugSeek } from "./debug-seek.ts";
 import { readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 
@@ -306,6 +307,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [prepared?.key, !prepared, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
+  useDebugSeek(worker, busy, setRunning, commandRef, playback, output);
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
