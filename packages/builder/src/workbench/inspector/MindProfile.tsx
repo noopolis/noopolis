@@ -102,8 +102,8 @@ export function MindProfile({ society, person, ui, data }: { society: Society; p
               <Row label="Rules" htmlFor="mind-rules">
                 <select id="mind-rules" className="ds-inline" aria-label="Rules" value={mind.rules}
                   onChange={(event) => change({ rules: event.target.value === "stochastic" ? "stochastic" : "deterministic" })}>
-                  <option value="deterministic">{technical ? "Deterministic" : "Same every run"}</option>
-                  <option value="stochastic">{technical ? "Seeded stochastic" : "Varies a little each run"}</option>
+                  <option value="deterministic">{technical ? "Deterministic" : "Fixed"}</option>
+                  <option value="stochastic">{technical ? "Seeded stochastic" : "Varied"}</option>
                 </select>
               </Row>
             )}
