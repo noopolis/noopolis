@@ -138,7 +138,10 @@ function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
 
 // The same floor in steps, a room a step: a view opens a big floor (a hall of eighty studios) over a few frames.
 export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSteps<FullWorldFloor> {
-  const floor = yield* floorInPlanInSteps(place, index, undefined), world = floor.frame ? turned(floor, floor.frame) : floor;
+  const floor = yield* floorInPlanInSteps(place, index, undefined);
+  // Turning every face of a furnished landmark into the world is a step of its own.
+  if (floor.frame) yield;
+  const world = floor.frame ? turned(floor, floor.frame) : floor;
   return { ...world, robotBodies: world.robotBodies ?? [] };
 }
 
