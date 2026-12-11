@@ -31,6 +31,12 @@ describe("what is no reply", () => {
     expect(notAReply("Lunch at one, I will make milanesas.", "julian", today)).toBe("");
   });
 
+  it("counts short words that carry the talk, such as the app and the time it shows", () => {
+    const today = ["Show me the app now.", "The app says 11:30, same time.", "What time does the app show?", "Check the app, tell me the time.", "Fine, the app time is right."]
+      .map((text, index) => (index % 2 ? julian(text) : mara(text)));
+    expect(notAReply("Julián, look at the app again and read me the time.", "mara", today)).toBe("it goes over app and time again");
+  });
+
   it("turns down what was said earlier today, however far back", () => {
     const today = [mara("The kettle is on and the yerba is fresh."), ...["Class at nine.", "Mixer works.", "Lunch at one.", "Nico called.", "Clap at nine.", "Rain later.", "Bread is gone."].map(julian)];
     expect(notAReply("The kettle is on and the yerba is fresh!", "julian", today)).toBe("it says again what was already said today");

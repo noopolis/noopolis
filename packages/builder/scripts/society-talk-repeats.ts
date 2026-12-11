@@ -13,6 +13,17 @@ export const SHAPE = 6;
 const plain = (line: string): string => line.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
 const wordsOf = (line: string): Set<string> => new Set(plain(line).split(" ").filter((word) => word.length > 3));
 
+// Words too common to name what a couple talked about.
+const COMMON = new Set(("the and you are was for not but can did get got has had how now out see saw say she him her his its our too two why who "
+  + "way yes any all one off let may own put set try use day yet ill ive youll youve about after again also back been before being both came "
+  + "come could didnt does doing done down even ever every from "
+  + "gets going gone good have here just know left like look made make maybe more much must need never next only over really right said same "
+  + "should since some still sure take tell than that thats them then there these they thing think this those today told very want well "
+  + "went were what when where which while will with would yeah your youre dont cant wont lets morning night tonight yesterday okay fine").split(" "));
+
+/** The words of a line that name what it is about: three letters or more ("app", "pay"), none of the common ones. */
+const topicsOf = (line: string): Set<string> => new Set(plain(line).split(" ").filter((word) => word.length >= 3 && !COMMON.has(word)));
+
 /** Whether `line` only says again what `before` said: the same words, or nearly all of them. */
 export function repeats(line: string, before: string): boolean {
   if (plain(line) === plain(before)) return true;
@@ -33,7 +44,7 @@ const RECENT = 10, WORN = 4;
 /** The words the last RECENT lines kept coming back to. */
 const worn = (lines: readonly PlaceLine[]): Set<string> => {
   const counts = new Map<string, number>();
-  for (const line of lines.slice(-RECENT)) for (const word of wordsOf(line.text)) if (!COMMON.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  for (const line of lines.slice(-RECENT)) for (const word of topicsOf(line.text)) counts.set(word, (counts.get(word) ?? 0) + 1);
   return new Set([...counts].filter(([, count]) => count >= WORN).map(([word]) => word));
 };
 
@@ -48,7 +59,7 @@ export function notAReply(line: string, speaker: string, today: readonly PlaceLi
   if (open && today.slice(-SHAPE).some((said) => opening(said.text) === open)) return "it opens like a recent line (\"" + open + "...\")";
   const start = opening(line, 2), mine = today.filter((said) => said.who === speaker).at(-1);
   if (start && mine && opening(mine.text, 2) === start) return "it opens like your last line (\"" + start + "...\")";
-  const old = [...wordsOf(line)].filter((word) => worn(today).has(word));
+  const old = [...topicsOf(line)].filter((word) => worn(today).has(word));
   if (old.length >= 2) return "it goes over " + old.slice(0, 2).join(" and ") + " again";
   const last = today.at(-1);
   if (last && last.who !== speaker && asksOnly(last.text) && asksOnly(line)) return "it answers a question with another question";
@@ -59,16 +70,10 @@ export function notAReply(line: string, speaker: string, today: readonly PlaceLi
 export const avoidRule = (lines: readonly TurnedDown[]): string =>
   lines.length ? " You already came up with these, and none was a reply: " + lines.map((line) => "\"" + line.text + "\" (" + line.why + ")").join(", ") + ". Say something new instead." : "";
 
-// Words too common to name what a couple talked about.
-const COMMON = new Set(("about after again also back been before being both came come could didnt does doing done down even ever every from "
-  + "gets going gone good have here just know left like look made make maybe more much must need never next only over really right said same "
-  + "should since some still sure take tell than that thats them then there these they thing think this those time today told very want well "
-  + "went were what when where which while will with would yeah your youre dont cant wont lets morning night tonight yesterday okay fine").split(" "));
-
 /** What the talk in a place already went over today: the words most lines shared, most used first, at most `most`. */
 export function talkedAbout(lines: readonly PlaceLine[], names: readonly string[], most = 6): string[] {
   const skip = new Set(names.map(plain));
   const counts = new Map<string, number>();
-  for (const line of lines) for (const word of wordsOf(line.text)) if (!COMMON.has(word) && !skip.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
+  for (const line of lines) for (const word of topicsOf(line.text)) if (!skip.has(word)) counts.set(word, (counts.get(word) ?? 0) + 1);
   return [...counts].filter(([, count]) => count >= 2).sort((a, b) => b[1] - a[1]).slice(0, most).map(([word]) => word);
 }
