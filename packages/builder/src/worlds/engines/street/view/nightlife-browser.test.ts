@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
+import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
+import { tmpdir } from "node:os";
 import { test } from "vitest";
 import { emptyWorkspace } from "@noopolis/model";
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
@@ -9,7 +10,6 @@ import { painted } from "../../../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
-const shots = "/tmp/nightlife";
 const quiet = ".topbar,.rail,.workspace-sidebar,.outline-panel,.inspector,.world-hud,.map-dock,.gesture-hint,.add-wrap,.orbit-nodes,.city-minimap,.map-credit,.live-mount{display:none!important}.shell,.map-panel,.map-stage,.orbit-pane{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important}";
 
 async function waitFrames(page: import("playwright-core").Page, frames: number): Promise<void> {
@@ -53,7 +53,8 @@ test("De Wallen shows window staff and a terrace at 22:00", { skip: !driver, tim
   }
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
-  await mkdir(shots, { recursive: true });
+  const shots = await mkdtemp(path.join(tmpdir(), "nightlife-"));
+  t.onTestFinished(() => rm(shots, { recursive: true, force: true }));
   const looks = ["current", "pixel"] as const;
   for (const look of looks) {
     const page = await browser.newPage({ reducedMotion: "reduce", viewport: { width: 1280, height: 850 } });
