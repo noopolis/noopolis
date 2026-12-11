@@ -1,7 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
-import type { WornNow } from "../../core/index.ts";
+import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
@@ -136,8 +136,12 @@ interface Candidate<K> {
   distance: number;
 }
 
-// CSS pixels. The camera already accounts for zoom and keeps device pixel ratio separate.
+// CSS pixels. The camera already accounts for zoom and keeps device pixel ratio separate. Past `detailHeight` a body
+// draws its near model; past `closeHeight` a look's closest one (a person's rounded body, hands and expressive face),
+// for at most `closeBodies` of them, the largest first. The near and close models share their outline and joints, so
+// the swap at that size changes only what is a few pixels across.
 const detailHeight = 24;
+export const closeHeight = 64, closeBodies = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
 
@@ -168,6 +172,16 @@ function dressOf<K>({ body, traffic, rider, id }: Candidate<K>, worn: WornNow | 
   return wornKey(look) ? look : undefined;
 }
 
+// The face each body shows close up, when the live layer says (live-face.ts).
+function faceOf(motion: unknown): ((id: string) => FaceExpression) | undefined {
+  if (!motion || typeof motion !== "object" || !("face" in motion) || typeof motion.face !== "function") return undefined;
+  const face = motion.face;
+  return (id) => {
+    const shown: unknown = face(id);
+    return shown === "smiling" || shown === "worried" || shown === "talking" ? shown : "neutral";
+  };
+}
+
 // The render tick of the frame's motion, when the viewer allows movement.
 function motionTick(motion: unknown): number | undefined {
   if (!motion || typeof motion !== "object") return undefined;
@@ -175,8 +189,8 @@ function motionTick(motion: unknown): number | undefined {
   return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
 }
 
-function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined,
-  outfits: CityMesh["outfits"], looks: CityMesh["looks"], dress: WornLook | undefined): BodyPart[] {
+function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
+  dress: WornLook | undefined, face: FaceExpression | undefined): BodyPart[] {
   const { body, item, idle, id, at, scale } = candidate;
   const heading = body.heading ?? item.heading ?? 0;
   const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
@@ -187,7 +201,8 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined,
   const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress) ?? own : own;
   if (look) {
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
-    return look.near.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
+    const shown = face && look.face(face), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
+    return meshes.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}) }));
   }
   const ink = body.ink ?? item.ink ?? [];
@@ -195,6 +210,13 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined,
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
   return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
+}
+
+// The bodies large enough on screen to draw their closest model, the largest first, at most `closeBodies`.
+function closest<K>(candidates: readonly Candidate<K>[]): Set<Candidate<K>> {
+  const large = candidates.filter((candidate) => candidate.pixels >= closeHeight);
+  if (large.length > closeBodies) large.sort(priority).length = closeBodies;
+  return new Set(large);
 }
 
 // Choose across moving agents and all visible floor sections before asking for any body geometry.
@@ -244,9 +266,11 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.sort(priority);
     candidates.length = limit;
   }
+  const close = closest(candidates), face = faceOf(motion);
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
-    const parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks, dressOf(candidate, worn));
+    const parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks, dressOf(candidate, worn),
+      close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined);
     idleVisible ||= candidate.idle;
     if (rider) {
       detailedRiders ??= new Map();

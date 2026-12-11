@@ -18,6 +18,8 @@ export interface CityMesh extends CitySolids {
   radius?: number;
   // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
   gait?: BodyGait;
+  // Smooth normals, three floats per vertex, for a close-up body model lit as a rounded surface (look-smooth.ts).
+  normals?: Float32Array;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
   outfits?: ReadonlyMap<string, OutfitId>;
   // The body look each agent wears, by id, when the world picks any but the robot (looks only).

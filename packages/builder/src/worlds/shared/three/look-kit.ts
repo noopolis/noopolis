@@ -4,6 +4,7 @@
 // (look-palette.ts), so one shared model draws a crowd of different people, coats and breeds.
 import { cityMesh, illuminated, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
 import { finishTintedMesh, instanceEnamel, shell, type Section } from "./robot-body-geometry.ts";
+import { smoothLookMesh } from "./look-smooth.ts";
 import { markedSlot, packRgb, slotMarker, type BodyGait, type Palette } from "../layout/index.ts";
 
 export const tinted = instanceEnamel;
@@ -35,21 +36,23 @@ export function finishLookMesh(sink: CityMesh, gait: BodyGait, reach?: number): 
   return mesh;
 }
 
-/** The cached model of a look part, drawn once and shared by every body that wears it. */
-export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh {
+/** The cached model of a look part, drawn once and shared by every body that wears it; `smooth` (close up) gives it
+ * smooth normals and light (look-smooth.ts). */
+export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth = false): CityMesh {
   let mesh = models.get(key);
   if (!mesh) {
     const sink = cityMesh();
     draw(sink);
     mesh = finishLookMesh(sink, gait);
+    if (smooth) smoothLookMesh(mesh);
     models.set(key, mesh);
   }
   return mesh;
 }
 
-/** The cached model of a look variant at one level of detail, with its gait for the shader. */
+/** The cached model of a look variant at one level of detail, with its gait for the shader; smooth close up. */
 export const lookMesh = (key: string, near: boolean, gait: BodyGait, draw: LookDraw): CityMesh =>
-  lookPart(key + (near ? "/near" : "/mid"), gait, (m) => draw(m, near));
+  lookPart(key + (near ? "/near" : "/mid"), gait, (m) => draw(m, near), near);
 
 /** A rounded lump centred at x, y, z with radii along x, y and z. */
 export function ball(m: MeshSink, x: number, y: number, z: number, rx: number, ry: number, rz: number, paint: Material, sides = 8): void {

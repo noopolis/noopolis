@@ -7,6 +7,7 @@ export * from "./live-frame.ts";
 export * from "./live-looks.ts";
 export * from "./live-worn.ts";
 export * from "./live-sentiment.ts";
+export * from "./live-face.ts";
 export * from "./look.ts";
 export * from "./points.ts";
 export * from "./populations.ts";

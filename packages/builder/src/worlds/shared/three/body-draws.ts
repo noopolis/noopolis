@@ -1,11 +1,12 @@
 // Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
 // shape's vertices plus a stream of 24 floats per instance (place and size, heading and stride, paint,
-// room light, breathing, the look's gait and its palette). Nothing is shared between geometries, so any of them can be disposed alone.
-import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
+// room light, breathing, the look's gait and its palette), and the shape's smooth normals when it has them.
+// Nothing is shared between geometries, so any of them can be disposed alone.
+import { BufferAttribute, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number }
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; smooth: boolean }
 const still = [0, 0, 0] as const, robotWalk = [0, 0] as const, noPalette = [0, 0, 0, 0, 0, 0, 0, 0] as const;
 
 export class BodyDraws {
@@ -49,10 +50,10 @@ export class BodyDraws {
     let entry = list[slot];
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
-      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))));
+      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals);
       list[slot] = entry;
     }
-    const data = entry.stream.array;
+    const data = entry.stream.array, smooth = entry.smooth ? 2 : 0;
     let i = 0;
     for (const item of items) {
       data.set(item.at, i);
@@ -60,7 +61,7 @@ export class BodyDraws {
       data.set(item.turn, i + 4);
       data[i + 6] = item.step;
       data.set(item.ink, i + 7);
-      data[i + 10] = item.roomLight ?? 0;
+      data[i + 10] = (item.roomLight ?? 0) + smooth;
       data.set(item.deformation ?? still, i + 11);
       data.set(item.gait ?? robotWalk, i + 14);
       data.set(item.palette ?? noPalette, i + 16);
@@ -74,14 +75,17 @@ export class BodyDraws {
   }
 }
 
-function create(shape: Vertices, capacity: number): Entry {
+// A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them.
+function create(shape: Vertices, capacity: number, normals: Float32Array | undefined): Entry {
   const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(shape, 6);
   geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
+  const smooth = !!normals && normals.length * 2 === shape.length;
+  if (smooth) geometry.setAttribute("normal", new BufferAttribute(normals, 3));
   const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
   stream.setUsage(DynamicDrawUsage);
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11], ["itemGait", 2, 14],
     ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
-  return { geometry, stream, capacity };
+  return { geometry, stream, capacity, smooth };
 }
