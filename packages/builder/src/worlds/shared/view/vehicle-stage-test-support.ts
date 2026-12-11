@@ -4,10 +4,13 @@
 import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, trafficInstances, type TrafficPose } from "../three/index.ts";
 import { cityLighting, eyeCamera, type Point, type VehicleMotion } from "../layout/index.ts";
 import { scenePainter } from "./scene-painter.ts";
+import type { RoadVehicleStyle } from "@noopolis/model";
 
 /** One vehicle on the stage: where it stands and how it moves at each frame. */
 export interface StageVehicle {
   mode: string; vehicleModel?: string; at: Point; heading?: number; scale?: number; parked?: boolean;
+  /** The car form its city dresses cars in, and whether its taxi is the tall kind. */
+  carForm?: RoadVehicleStyle["carForm"]; tallTaxi?: boolean;
   /** The motion at frame i of the shot's frames. */
   motion?: readonly VehicleMotion[];
 }
@@ -17,6 +20,19 @@ export interface VehicleShot { vehicles: readonly StageVehicle[]; frames: number
 const amsterdam = { lat: 52.37, lon: 4.9, dayOfYear: 110, utcOffsetMinutes: 120 };
 // Riders and passengers are people, as on a real street.
 const looks = Object.assign((): "person" => "person", {});
+
+const styles = new Map<string, RoadVehicleStyle>();
+// One style object per form, so the models' cache keys stay few.
+function styleOf(v: StageVehicle): RoadVehicleStyle {
+  const key = `${v.carForm ?? ""}/${v.tallTaxi ? 1 : 0}`;
+  let style = styles.get(key);
+  if (!style) {
+    const base = DEFAULT_ROAD_VEHICLE_STYLE;
+    style = { ...base, ...(v.carForm && { carForm: v.carForm }), ...(v.tallTaxi && { taxi: { ...base.taxi, tall: true } }) };
+    styles.set(key, style);
+  }
+  return style;
+}
 
 function road(): ReturnType<typeof cityMesh> {
   const m = cityMesh();
@@ -38,13 +54,13 @@ export function renderVehicleStage(shot: VehicleShot): string[] {
   const lighting = cityLighting({ minute: shot.minute, light: shot.minute > 360 && shot.minute < 1200 ? 1 : 0 }, null, amsterdam);
   try {
     for (let i = 0; i < shot.frames; i++) {
-      const poses: TrafficPose[] = shot.vehicles.map((v, k): TrafficPose => {
+      const traffic = shot.vehicles.flatMap((v, k) => {
         const motion = v.motion?.[Math.min(i, v.motion.length - 1)];
-        return { id: `stage/${k}`, mode: v.mode, at: v.at, heading: v.heading ?? 0, scale: v.scale ?? 1, driver: `rider-${k}`,
-          moving: !v.parked, ...(v.parked && { parked: true }), ...(v.vehicleModel && { vehicleModel: v.vehicleModel }),
+        const pose: TrafficPose = { id: `stage/${k}`, mode: v.mode, at: v.at, heading: v.heading ?? 0, scale: v.scale ?? 1,
+          driver: `rider-${k}`, moving: !v.parked, ...(v.parked && { parked: true }), ...(v.vehicleModel && { vehicleModel: v.vehicleModel }),
           ...(motion && { motion: () => motion }) };
+        return trafficInstances([pose], "modern", {}, styleOf(v), looks);
       });
-      const traffic = trafficInstances(poses, "modern", {}, DEFAULT_ROAD_VEHICLE_STYLE, looks);
       painter.paint({ camera, ratio: 1, mesh, traffic, lighting, motion: { tick: i } });
       frames.push(canvas.toDataURL("image/png"));
     }

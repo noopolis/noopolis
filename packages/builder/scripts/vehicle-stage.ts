@@ -17,7 +17,8 @@ const arg = (name: string, fallback: string): string =>
 const stage = "/src/worlds/shared/view/vehicle-stage-test-support.ts";
 
 type Point = readonly [number, number, number];
-interface StageVehicle { mode: string; vehicleModel?: string; at: Point; heading?: number; parked?: boolean; motion?: readonly VehicleMotion[] }
+interface StageVehicle { mode: string; vehicleModel?: string; at: Point; heading?: number; parked?: boolean; motion?: readonly VehicleMotion[];
+  carForm?: string; tallTaxi?: boolean }
 interface Shot { name: string; vehicles: readonly StageVehicle[]; frames?: number; minute?: number; eye: Point; yaw: number; tilt: number;
   fov?: number; width?: number; height?: number }
 
@@ -41,6 +42,10 @@ const shots: readonly Shot[] = [
     { mode: "van", at: [-3.4, 0, -1.6], motion: motions(1, steady(8)) }, { mode: "taxi", at: [3.2, 0, -1.8], motion: motions(1, steady(8)) }] },
   { name: "cars-mid", eye: [12, 5, 14], yaw: .71, tilt: .27, vehicles: [{ mode: "drive", at: [0, 0, 0], motion: motions(1, steady(8)) },
     { mode: "van", at: [-3.4, 0, -1.6] }, { mode: "taxi", at: [3.2, 0, -1.8] }, { mode: "bus", at: [-1, 0, 1.6] }] },
+  { name: "car-forms", eye: [3.2, 2.2, 7.2], yaw: .38, tilt: .2, fov: 46, width: 800, vehicles: [
+    { mode: "drive", carForm: "sedan", at: [-3.6, 0, -.9] }, { mode: "drive", carForm: "hatchback", at: [-.6, 0, -.9] },
+    { mode: "drive", carForm: "compact-hatchback", at: [2.2, 0, -.9] }, { mode: "drive", carForm: "kei", at: [4.9, 0, -.9] },
+    { mode: "taxi", at: [-1.8, 0, 1.2] }, { mode: "taxi", tallTaxi: true, at: [1.4, 0, 1.2] }] },
   { name: "car-braking", ...side, frames: 22, vehicles: [{ mode: "drive", at: [0, 0, 0], motion: motions(22, braking) }] },
   { name: "car-launch", ...side, frames: 16, vehicles: [{ mode: "drive", at: [0, 0, 0], motion: motions(16, launching) }] },
   { name: "night-turn", ...rear, minute: 22 * 60, frames: 6, vehicles: [{ mode: "drive", at: [0, 0, 0],
