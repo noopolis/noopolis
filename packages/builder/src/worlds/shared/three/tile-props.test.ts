@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { MapTile } from "./map-tiles.ts";
+import { TileProps } from "./tile-props.ts";
+import type { TileProp } from "./map-tiles-view.ts";
+import type { AxisView } from "../layout/index.ts";
+
+test("a repeated prop uses one instanced draw, changes detail and releases the previous geometry", () => {
+  const prop: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: .5, yaw: .2 };
+  const tiles = [1, 2].map(column => ({
+    tile: new MapTile(1, column, 0, { flats: new Float32Array(), props: [prop, prop] }), flats: [], facades: [],
+  }));
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 8, ox: 100, oy: 100, w: 200, h: 200 };
+  const draws = new TileProps();
+  const far = draws.visible(tiles, view);
+  assert.equal(far.length, 1);
+  assert.equal(far[0]!.instanceCount, 4);
+  assert.equal(far[0]!.getAttribute("position").count, 3);
+  assert.equal(draws.visible(tiles, view), far);
+  let disposed = 0;
+  far[0]!.addEventListener("dispose", () => disposed++);
+  const near = draws.visible(tiles, { ...view, scale: 50 });
+  assert.equal(disposed, 1);
+  assert.equal(near[0]!.getAttribute("position").count, 9);
+  const transform = near[0]!.getAttribute("itemDeformation");
+  assert.equal(transform.getX(0), 1);
+  assert.equal(transform.getY(0), 1);
+  assert.equal(transform.getZ(0), 0, "treePoint must leave the entire pole above its fork at ground level");
+  const generation = draws.generation;
+  for (const x of [1, 1.5, 2]) {
+    const perspective = { eye: [x, 2, 4], focal: 140, near: .1, far: 100 };
+    assert.equal(draws.visible(tiles, { ...view, perspective }), near);
+    assert.equal(draws.generation, generation);
+  }
+  near[0]!.addEventListener("dispose", () => disposed++);
+  const perspective = { eye: [8, 2, 4], focal: 140, near: .1, far: 100 };
+  assert.equal(draws.visible(tiles, { ...view, perspective })[0]!.getAttribute("position").count, 3);
+  draws.dispose();
+  assert.equal(disposed, 2);
+});

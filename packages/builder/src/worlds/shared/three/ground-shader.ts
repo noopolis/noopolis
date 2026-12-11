@@ -20,7 +20,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
-  vereda: 20,
+  vereda: 20, adoquines: 21,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -254,13 +254,22 @@ void main(){
     float edgeShade=joint(b.z,.052,px)*s2;
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
+  }else if(code>20.5){
+    vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
+    sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));
+    vec2 local=fract(sett)-.5,edge=abs(local)*vec2(.115,.073)-vec2(.048,.027);
+    float rim=.008-length(max(edge,0.))-min(0.,max(edge.x,edge.y));
+    float tone=hash(floor(sett)),close=sharp(.115,px);
+    c*=mix(vec3(.52,.52,.56),vec3(.93,.88,.79),mix(.5,tone,close));
+    c*=.69+.22*n+.17*fine+.15*noise(p*.49)+close*(.13*local.y-.12*local.x);
+    c*=1.-mix(.12,.26*joint(rim,.003,px)+.14*joint(rim,.008,px),close);
   }else if(code>19.5){
     vec2 slab=u/.166667,edge=abs(fract(slab)-.5);
-    vec2 groove=abs(fract(slab*4.)-.5);
-    float grain=hash(floor(slab)+9.);
-    c*=.93+.09*grain+.05*n;
-    c*=1.-.35*joint((.5-max(edge.x,edge.y))*.166667,.004,px)*sharp(.15,px);
-    c*=1.-.24*joint((.5-max(groove.x,groove.y))*.041667,.002,px)*sharp(.05,px);
+    float groove=abs(fract(slab.y*6.)-.5),tint=hash(floor(slab)+9.);
+    c*=.67+.17*mix(.5,tint,sharp(.18,px))+.16*n+.12*fine+.12*noise(p*.35);
+    c*=1.-.38*joint((.5-max(edge.x,edge.y))*.166667,.003,px)*sharp(.15,px);
+    c*=1.-.34*joint((.5-groove)*.02778,.0018,px)*sharp(.037,px);
+    c*=1.+.065*sin(slab.y*37.6991)*sharp(.028,px);
   }else if(code>18.5){
     // Large rectangular stone ashlar flagstones (travertine fora and civic plazas).
     vec3 b=bond(u,.62,1.65);

@@ -1,5 +1,7 @@
 {
  "colors": {
+  "accent": "#376480",
+  "amber": "#ffb018",
   "back": "#c07f63",
   "bed-frame": "#8a6a50",
   "book-a": "#8c3b32",
@@ -8,6 +10,7 @@
   "book-d": "#4f6e4a",
   "bottle": "#6f9a6a",
   "brass": "#c59a46",
+  "bread": "#c97f39",
   "burner": "#55575b",
   "carcass": "#e9e5db",
   "carton": "#e9e2cf",
@@ -22,14 +25,19 @@
   "duvet": "#d9c9b0",
   "enamel": "#f3f2ee",
   "fabric": "#3c4a55",
+  "forest": "#365957",
   "glass": "#d9e9eb",
   "glow": "#ff5a1f",
+  "go": "#43db82",
+  "grain": "#96683f",
   "grout": "#e8e2d6",
   "handle": "#aeb5b8",
   "headboard": "#b49b80",
+  "hills": "#72899a",
   "hob": "#1d1f22",
   "inner": "#f6f4ee",
   "inside": "#f4f7f7",
+  "iron": "#303e39",
   "jar": "#c89a5a",
   "keys": "#2f3134",
   "keys-light": "#d9d9d6",
@@ -43,6 +51,7 @@
   "metal-dark": "#3a3b3d",
   "mirror": "#b8ccd2",
   "mirror-frame": "#d8d2c4",
+  "muted": "#393731",
   "oven-door": "#2c2e31",
   "oven-glass": "#141619",
   "oven-light": "#f6b54a",
@@ -59,9 +68,12 @@
   "screen": "#1c2a33",
   "seat": "#f7f6f1",
   "sheet": "#f7f4ec",
+  "sky": "#a7bfd2",
   "soil": "#4a3a2c",
   "steel": "#b4bcbf",
   "stone": "#8c8378",
+  "stop": "#ff4526",
+  "sun": "#ffc278",
   "tile": "#2f6a63",
   "top": "#d8c3a0",
   "towel": "#e3a98c",
@@ -91,13 +103,14 @@
      0.75
     ]
    },
-   "far": 72,
-   "near": 952,
+   "far": 120,
+   "near": 1420,
    "size": [
     1.12,
     0.84,
     0.86
    ],
+   "smooth": true,
    "wall": true
   },
   "baluster": {
@@ -221,7 +234,7 @@
     ]
    },
    "far": 132,
-   "near": 1044,
+   "near": 1296,
    "size": [
     1.68,
     1.05,
@@ -262,6 +275,29 @@
    ],
    "wall": true
   },
+  "books": {
+   "contacts": {},
+   "decor": true,
+   "far": 48,
+   "near": 480,
+   "size": [
+    0.48,
+    0.272,
+    0.2
+   ],
+   "wall": false
+  },
+  "bread-rack": {
+   "contacts": {},
+   "far": 108,
+   "near": 1776,
+   "size": [
+    0.6,
+    1.6,
+    0.6
+   ],
+   "wall": false
+  },
   "cafe-chair": {
    "contacts": {
     "seat": [
@@ -282,7 +318,7 @@
   "cafe-table": {
    "contacts": {},
    "far": 88,
-   "near": 224,
+   "near": 368,
    "size": [
     0.64,
     0.75,
@@ -301,10 +337,21 @@
    ],
    "wall": true
   },
+  "coffee": {
+   "contacts": {},
+   "far": 140,
+   "near": 460,
+   "size": [
+    0.184,
+    0.108,
+    0.18
+   ],
+   "wall": false
+  },
   "coffee-table": {
    "contacts": {},
    "far": 72,
-   "near": 192,
+   "near": 374,
    "size": [
     0.9,
     0.45,
@@ -357,6 +404,62 @@
    ],
    "wall": false
   },
+  "couch": {
+   "contacts": {},
+   "far": 80,
+   "near": 656,
+   "size": [
+    0.92,
+    0.663,
+    1.85
+   ],
+   "wall": false
+  },
+  "counter": {
+   "contacts": {},
+   "far": 36,
+   "near": 1404,
+   "size": [
+    2,
+    1,
+    0.82
+   ],
+   "wall": false
+  },
+  "cup": {
+   "contacts": {},
+   "far": 43,
+   "near": 198,
+   "size": [
+    0.15,
+    0.09,
+    0.09
+   ],
+   "wall": false
+  },
+  "curtains": {
+   "contacts": {},
+   "decor": true,
+   "far": 52,
+   "near": 468,
+   "size": [
+    1.6,
+    1.62,
+    0.09
+   ],
+   "wall": true
+  },
+  "deck-oven": {
+   "contacts": {},
+   "far": 72,
+   "near": 672,
+   "size": [
+    1.1,
+    1.5,
+    0.93
+   ],
+   "wall": true
+  },
   "desk": {
    "contacts": {
     "stand": [
@@ -366,7 +469,7 @@
     ]
    },
    "far": 120,
-   "near": 216,
+   "near": 398,
    "size": [
     1.6,
     0.75,
@@ -399,7 +502,7 @@
   "dining-table": {
    "contacts": {},
    "far": 72,
-   "near": 200,
+   "near": 382,
    "size": [
     1.4,
     0.76,
@@ -422,6 +525,34 @@
     2.12,
     0.96
    ],
+   "wall": false
+  },
+  "espresso": {
+   "colors": {
+    "chrome": "#e0e6ea",
+    "enamel": "#ba372c",
+    "metal-dark": "#30353a"
+   },
+   "contacts": {
+    "left": [
+     -0.178,
+     0.17,
+     0.114
+    ],
+    "right": [
+     0.178,
+     0.17,
+     0.114
+    ]
+   },
+   "far": 180,
+   "near": 2458,
+   "size": [
+    0.86,
+    0.585,
+    0.56
+   ],
+   "smooth": true,
    "wall": false
   },
   "floor-lamp": {
@@ -485,6 +616,62 @@
    ],
    "wall": false
   },
+  "game-console": {
+   "contacts": {
+    "power": [
+     0.123,
+     0.05,
+     0.102
+    ]
+   },
+   "far": 48,
+   "near": 940,
+   "size": [
+    0.29,
+    0.066,
+    0.204
+   ],
+   "wall": false
+  },
+  "game-controller": {
+   "contacts": {
+    "left": [
+     -0.056,
+     0.031,
+     0
+    ],
+    "right": [
+     0.056,
+     0.031,
+     0
+    ]
+   },
+   "far": 64,
+   "near": 1192,
+   "size": [
+    0.16,
+    0.093,
+    0.048
+   ],
+   "wall": false
+  },
+  "grinder": {
+   "colors": {
+    "beans": "#422417",
+    "enamel": "#bc3b2b",
+    "grain": "#653920",
+    "wood-dark": "#512e1a"
+   },
+   "contacts": {},
+   "far": 106,
+   "near": 2484,
+   "size": [
+    0.22,
+    0.52,
+    0.23
+   ],
+   "wall": false
+  },
   "hood-60": {
    "contacts": {},
    "far": 72,
@@ -524,6 +711,36 @@
    ],
    "wall": false
   },
+  "lift-core": {
+   "colors": {
+    "glow": "#ffcd76",
+    "wood": "#76513e",
+    "wood-dark": "#593629"
+   },
+   "contacts": {},
+   "far": 170,
+   "near": 994,
+   "size": [
+    3.1,
+    2.304,
+    3.1
+   ],
+   "wall": false
+  },
+  "menu": {
+   "colors": {
+    "screen": "#243b39"
+   },
+   "contacts": {},
+   "far": 24,
+   "near": 420,
+   "size": [
+    1,
+    0.7,
+    0.06
+   ],
+   "wall": true
+  },
   "monitor": {
    "colors": {
     "screen": "#9ec6bd"
@@ -541,7 +758,7 @@
     ]
    },
    "far": 60,
-   "near": 292,
+   "near": 1264,
    "size": [
     0.66,
     0.46,
@@ -590,7 +807,7 @@
     ]
    },
    "far": 156,
-   "near": 736,
+   "near": 864,
    "size": [
     0.6,
     1.08,
@@ -598,10 +815,110 @@
    ],
    "wall": false
   },
+  "organ": {
+   "contacts": {},
+   "far": 128,
+   "near": 872,
+   "size": [
+    1,
+    2,
+    0.8
+   ],
+   "wall": true
+  },
+  "pastry-case": {
+   "contacts": {},
+   "far": 120,
+   "near": 1336,
+   "size": [
+    0.95,
+    0.36,
+    0.52
+   ],
+   "wall": false
+  },
+  "pendant": {
+   "contacts": {},
+   "far": 84,
+   "near": 222,
+   "size": [
+    0.4,
+    0.74,
+    0.4
+   ],
+   "wall": false
+  },
+  "pew": {
+   "contacts": {
+    "seat": [
+     0,
+     0.44,
+     0
+    ]
+   },
+   "far": 48,
+   "near": 618,
+   "size": [
+    2,
+    0.92,
+    0.48
+   ],
+   "wall": false
+  },
+  "phone": {
+   "contacts": {
+    "grip": [
+     0,
+     0.053,
+     0
+    ],
+    "screen": [
+     0,
+     0.075,
+     0.0055
+    ]
+   },
+   "display": [
+    0.066,
+    0.132,
+    0.0055
+   ],
+   "far": 36,
+   "near": 808,
+   "size": [
+    0.076,
+    0.151,
+    0.015
+   ],
+   "wall": false
+  },
+  "piano": {
+   "contacts": {},
+   "far": 84,
+   "near": 1512,
+   "size": [
+    1.45,
+    0.88,
+    1.25
+   ],
+   "wall": false
+  },
+  "picture": {
+   "contacts": {},
+   "decor": true,
+   "far": 108,
+   "near": 280,
+   "size": [
+    1,
+    0.7,
+    0.044
+   ],
+   "wall": true
+  },
   "plant": {
    "contacts": {},
-   "far": 63,
-   "near": 162,
+   "far": 71,
+   "near": 222,
    "size": [
     0.8,
     1.1,
@@ -617,6 +934,71 @@
     0.5,
     0.1,
     0.26
+   ],
+   "wall": false
+  },
+  "proof": {
+   "colors": {
+    "screen": "#39798a"
+   },
+   "contacts": {},
+   "far": 24,
+   "near": 348,
+   "size": [
+    1,
+    0.7,
+    0.06
+   ],
+   "wall": true
+  },
+  "rack": {
+   "contacts": {},
+   "far": 132,
+   "near": 1956,
+   "size": [
+    1.06,
+    1.62,
+    0.82
+   ],
+   "wall": true
+  },
+  "rug": {
+   "contacts": {},
+   "decor": true,
+   "far": 146,
+   "near": 294,
+   "size": [
+    2,
+    0.019,
+    1.5
+   ],
+   "wall": false
+  },
+  "saucer": {
+   "contacts": {},
+   "far": 140,
+   "near": 344,
+   "size": [
+    0.184,
+    0.108,
+    0.18
+   ],
+   "wall": false
+  },
+  "school-desk": {
+   "contacts": {
+    "top": [
+     0,
+     0.75,
+     0
+    ]
+   },
+   "far": 96,
+   "near": 622,
+   "size": [
+    1.08,
+    0.785,
+    0.83
    ],
    "wall": false
   },
@@ -688,6 +1070,9 @@
    "wall": false
   },
   "sofa-arm": {
+   "colors": {
+    "welt": "#a06551"
+   },
    "contacts": {
     "armrest": [
      0,
@@ -695,17 +1080,36 @@
      0
     ]
    },
-   "far": 12,
-   "near": 296,
+   "far": 56,
+   "near": 1564,
    "size": [
     0.16,
-    0.64,
+    0.63,
     0.86
    ],
+   "smooth": true,
    "wall": true
   },
   "sofa-seat": {
+   "colors": {
+    "welt": "#a06551"
+   },
    "contacts": {
+    "back": [
+     0,
+     0.62,
+     -0.14
+    ],
+    "backTop": [
+     0,
+     0.93,
+     -0.255
+    ],
+    "front": [
+     0,
+     0.44,
+     0.33
+    ],
     "seat": [
      0,
      0.44,
@@ -718,13 +1122,44 @@
     ]
    },
    "far": 48,
-   "near": 576,
+   "near": 2392,
+   "seatDepth": 0.47,
    "size": [
     0.8,
-    0.84,
+    0.93,
     0.86
    ],
+   "smooth": true,
+   "stretchTo": 0.44,
    "wall": true
+  },
+  "stock-shelves": {
+   "contacts": {},
+   "far": 132,
+   "near": 852,
+   "size": [
+    1.5,
+    1.75,
+    0.42
+   ],
+   "wall": false
+  },
+  "stool": {
+   "contacts": {
+    "seat": [
+     0,
+     0.74,
+     0
+    ]
+   },
+   "far": 88,
+   "near": 520,
+   "size": [
+    0.4,
+    0.74,
+    0.4
+   ],
+   "wall": false
   },
   "table-lamp": {
    "contacts": {},
@@ -734,6 +1169,17 @@
     0.26,
     0.4,
     0.26
+   ],
+   "wall": false
+  },
+  "till": {
+   "contacts": {},
+   "far": 48,
+   "near": 540,
+   "size": [
+    0.42,
+    0.42,
+    0.34
    ],
    "wall": false
   },
@@ -798,16 +1244,51 @@
    ],
    "wall": false
   },
+  "treadmill": {
+   "contacts": {},
+   "far": 72,
+   "near": 792,
+   "size": [
+    0.72,
+    1.07,
+    1.38
+   ],
+   "wall": false
+  },
+  "trunk": {
+   "contacts": {},
+   "far": 84,
+   "near": 452,
+   "size": [
+    0.9,
+    0.554,
+    0.57
+   ],
+   "wall": false
+  },
   "tv-unit": {
+   "colors": {
+    "door": "#bc8e65"
+   },
    "contacts": {
     "screen": [
      0,
      0.9,
      -0.01
+    ],
+    "shelf": [
+     0,
+     0.45,
+     0.025
     ]
    },
-   "far": 108,
-   "near": 528,
+   "display": [
+    1.088,
+    0.612,
+    -0.018
+   ],
+   "far": 172,
+   "near": 1344,
    "size": [
     1.4,
     1.22,
@@ -846,6 +1327,20 @@
     1.04,
     2.0,
     0.61
+   ],
+   "wall": true
+  },
+  "wire-screen": {
+   "colors": {
+    "screen": "#39798a"
+   },
+   "contacts": {},
+   "far": 24,
+   "near": 348,
+   "size": [
+    1,
+    0.7,
+    0.06
    ],
    "wall": true
   }

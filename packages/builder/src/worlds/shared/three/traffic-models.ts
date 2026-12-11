@@ -1,8 +1,8 @@
 import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { restTagOf, type Point } from "../layout/index.ts";
+import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
-  robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
+  animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { robot, seatedRobotMesh } from "./robot-stand-in.ts";
@@ -62,6 +62,7 @@ export interface TrafficPose {
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
   stride?: number | undefined;
+  groundDistance?: number | undefined;
   step?: number | undefined;
   passing?: number | undefined;
   stage?: string | undefined;
@@ -268,10 +269,14 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
       ? [model, !!machine, hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
         !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length + roadTag);
-  let mesh = templates.get(key);
+  const isSignal = model === "signal-red" || model === "signal-amber" || model === "signal-green";
+  const cafe = model === "table" || model === "till" || model === "cup" || model === "cup-empty";
+  const templateKey = isSignal && hasStreetKit("near") ? key + "/kit" : cafe ? key + "/" + interiorKitVersion() : key;
+  let mesh = templates.get(templateKey);
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
     mesh = riggedModel((sink) => {
+      if (isSignal && hasStreetKit("near") && placeFixture(sink, model, [0, 0, 0], Math.PI / 2)) return;
       if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body, roadVehicles);
       else if (machine && saddle) {
         build[model](sink, { ...style, bare: true });
@@ -280,7 +285,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
       else build[model](sink, style);
       if (model === "robot" && guide) drawTourGuideFlag(sink);
     }, (sink) => finishTintedMesh(sink, .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0)));
-    templates.set(key, mesh);
+    templates.set(templateKey, mesh);
   }
   return mesh;
 }
@@ -340,7 +345,10 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const stride = pose.stride;
     if (body?.look?.look === "person" && !body.idle && mode === "walk")
       body.passing = pose.passing ?? (typeof stride === "number" ? Math.cos(walkPhaseFromDistance(stride, scale)) : 0);
-    const gaitStep = typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
+    const distance = pose.groundDistance ?? stride, look = body?.look;
+    const gaitStep = distance !== undefined && (look?.look === "horse" || look?.look === "dog" || look?.look === "cat")
+      ? animalStep(distance, scale, look.mid.idleFrame?.[3] ?? .3)
+      : typeof pose.step === "number" && Number.isFinite(pose.step) ? pose.step
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,

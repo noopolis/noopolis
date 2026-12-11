@@ -1,0 +1,397 @@
+{
+ "colors": {
+  "accent": "#376480",
+  "amber": "#ffb018",
+  "back": "#c07f63",
+  "bed-frame": "#8a6a50",
+  "book-a": "#8c3b32",
+  "book-b": "#34506b",
+  "book-c": "#c9a24a",
+  "book-d": "#4f6e4a",
+  "bottle": "#6f9a6a",
+  "brass": "#c59a46",
+  "bread": "#c97f39",
+  "burner": "#55575b",
+  "carcass": "#e9e5db",
+  "carton": "#e9e2cf",
+  "ceramic": "#c7b79c",
+  "chrome": "#c9cfd2",
+  "cup": "#e8d8b0",
+  "cushion": "#c98a6e",
+  "dark": "#2e2f31",
+  "door": "#efece4",
+  "door-frame": "#ece6da",
+  "door-shelf": "#e3eaec",
+  "duvet": "#d9c9b0",
+  "enamel": "#f3f2ee",
+  "fabric": "#3c4a55",
+  "forest": "#365957",
+  "glass": "#d9e9eb",
+  "glow": "#ff5a1f",
+  "go": "#43db82",
+  "grain": "#96683f",
+  "grout": "#e8e2d6",
+  "handle": "#aeb5b8",
+  "headboard": "#b49b80",
+  "hills": "#72899a",
+  "hob": "#1d1f22",
+  "inner": "#f6f4ee",
+  "inside": "#f4f7f7",
+  "iron": "#303e39",
+  "jar": "#c89a5a",
+  "keys": "#2f3134",
+  "keys-light": "#d9d9d6",
+  "lampshade": "#efe0bd",
+  "leaf": "#4f7a44",
+  "leaf-door": "#f1ede4",
+  "leaf-light": "#6f9b55",
+  "leaf-panel": "#f1ede4",
+  "marble": "#ece7df",
+  "mattress": "#f2ecdf",
+  "metal-dark": "#3a3b3d",
+  "mirror": "#b8ccd2",
+  "mirror-frame": "#d8d2c4",
+  "muted": "#393731",
+  "oven-door": "#2c2e31",
+  "oven-glass": "#141619",
+  "oven-light": "#f6b54a",
+  "panel": "#eeeae2",
+  "paper": "#efe9dc",
+  "pillow": "#fbf7ef",
+  "plate": "#f4f1ea",
+  "plinth": "#6b6862",
+  "porcelain": "#f2f1ec",
+  "pot": "#b8765a",
+  "rail": "#ecebe8",
+  "riser": "#efe9dd",
+  "running-water": "#bfe0e8",
+  "screen": "#1c2a33",
+  "seat": "#f7f6f1",
+  "sheet": "#f7f4ec",
+  "sky": "#a7bfd2",
+  "soil": "#4a3a2c",
+  "steel": "#b4bcbf",
+  "stone": "#8c8378",
+  "stop": "#ff4526",
+  "sun": "#ffc278",
+  "tile": "#2f6a63",
+  "top": "#d8c3a0",
+  "towel": "#e3a98c",
+  "tread": "#a97b52",
+  "upholstery": "#a8705c",
+  "water": "#a8cad0",
+  "wood": "#b08860",
+  "wood-dark": "#6e4f37",
+  "worktop": "#c7b08c"
+ },
+ "fixtures": {
+  "almagro-bench": {
+   "colors": {
+    "wood": "#b18d61"
+   },
+   "contacts": {
+    "seat": [
+     0,
+     0.47,
+     0
+    ]
+   },
+   "far": 120,
+   "near": 536,
+   "size": [
+    1.8,
+    0.87,
+    0.48
+   ],
+   "wall": false
+  },
+  "almagro-bin": {
+   "colors": {
+    "iron": "#476551"
+   },
+   "contacts": {},
+   "far": 64,
+   "near": 372,
+   "size": [
+    0.47,
+    0.84,
+    0.47
+   ],
+   "wall": false
+  },
+  "almagro-bollard": {
+   "colors": {
+    "iron": "#666860"
+   },
+   "contacts": {},
+   "far": 12,
+   "near": 116,
+   "size": [
+    0.17,
+    0.84,
+    0.17
+   ],
+   "wall": false
+  },
+  "almagro-lamp": {
+   "contacts": {},
+   "far": 72,
+   "near": 318,
+   "size": [
+    1.82,
+    2.66,
+    0.22
+   ],
+   "wall": false
+  },
+  "amsterdam-bench": {
+   "colors": {
+    "wood": "#976b47"
+   },
+   "contacts": {
+    "seat": [
+     0,
+     0.47,
+     0
+    ]
+   },
+   "far": 120,
+   "near": 536,
+   "size": [
+    1.8,
+    0.87,
+    0.48
+   ],
+   "wall": false
+  },
+  "amsterdam-bin": {
+   "colors": {
+    "iron": "#34493c"
+   },
+   "contacts": {},
+   "far": 64,
+   "near": 372,
+   "size": [
+    0.47,
+    0.84,
+    0.47
+   ],
+   "wall": false
+  },
+  "amsterdam-bollard": {
+   "colors": {
+    "iron": "#682923"
+   },
+   "contacts": {},
+   "far": 12,
+   "near": 160,
+   "size": [
+    0.17,
+    0.84,
+    0.17
+   ],
+   "wall": false
+  },
+  "amsterdam-lamp": {
+   "colors": {
+    "iron": "#243530",
+    "lampshade": "#ffdf9a"
+   },
+   "contacts": {},
+   "far": 122,
+   "near": 616,
+   "size": [
+    0.45,
+    2.963,
+    0.45
+   ],
+   "wall": false
+  },
+  "berlin-bench": {
+   "colors": {
+    "wood": "#637360"
+   },
+   "contacts": {
+    "seat": [
+     0,
+     0.47,
+     0
+    ]
+   },
+   "far": 120,
+   "near": 536,
+   "size": [
+    1.8,
+    0.87,
+    0.48
+   ],
+   "wall": false
+  },
+  "berlin-bin": {
+   "colors": {
+    "iron": "#e85d1a"
+   },
+   "contacts": {},
+   "far": 64,
+   "near": 372,
+   "size": [
+    0.47,
+    0.84,
+    0.47
+   ],
+   "wall": false
+  },
+  "berlin-bollard": {
+   "colors": {
+    "iron": "#354942"
+   },
+   "contacts": {},
+   "far": 12,
+   "near": 116,
+   "size": [
+    0.17,
+    0.84,
+    0.17
+   ],
+   "wall": false
+  },
+  "berlin-lamp": {
+   "colors": {
+    "iron": "#566854",
+    "lampshade": "#ffd98a"
+   },
+   "contacts": {},
+   "far": 122,
+   "near": 616,
+   "size": [
+    0.45,
+    2.623,
+    0.45
+   ],
+   "wall": false
+  },
+  "bike-rack": {
+   "contacts": {},
+   "far": 28,
+   "near": 196,
+   "size": [
+    0.12,
+    0.805,
+    0.88
+   ],
+   "wall": false
+  },
+  "fence": {
+   "contacts": {},
+   "far": 36,
+   "near": 324,
+   "size": [
+    1,
+    1.2,
+    0.064
+   ],
+   "wall": false
+  },
+  "green-signal": {
+   "contacts": {},
+   "far": 72,
+   "near": 304,
+   "size": [
+    0.274,
+    3.576,
+    0.67
+   ],
+   "wall": false
+  },
+  "kiosk": {
+   "contacts": {},
+   "far": 108,
+   "near": 396,
+   "size": [
+    3.15,
+    1.76,
+    1.78
+   ],
+   "wall": false
+  },
+  "planter": {
+   "contacts": {},
+   "far": 95,
+   "near": 342,
+   "size": [
+    0.8,
+    1.1,
+    0.8
+   ],
+   "wall": false
+  },
+  "railing": {
+   "contacts": {},
+   "far": 36,
+   "near": 128,
+   "size": [
+    1,
+    0.96,
+    0.064
+   ],
+   "wall": false
+  },
+  "red-signal": {
+   "contacts": {},
+   "far": 72,
+   "near": 304,
+   "size": [
+    0.274,
+    3.576,
+    0.67
+   ],
+   "wall": false
+  },
+  "shelter": {
+   "contacts": {},
+   "far": 136,
+   "near": 436,
+   "size": [
+    2,
+    2.132,
+    1
+   ],
+   "wall": false
+  },
+  "signal-amber": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
+   ],
+   "wall": false
+  },
+  "signal-green": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
+   ],
+   "wall": false
+  },
+  "signal-red": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
+   ],
+   "wall": false
+  }
+ },
+ "format": "noopolis.street-kit.v1",
+ "reach": 4
+}

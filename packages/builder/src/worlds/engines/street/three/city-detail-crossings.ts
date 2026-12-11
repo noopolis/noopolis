@@ -10,6 +10,7 @@ import { rgb, type BackdropSink, type GroundSink, type Rgb } from "./city-backdr
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
 import { beam, block } from "./city-detail-parts.ts";
+import { streetProp } from "./street-kit.ts";
 import { SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { insideRing, type CoreArm, type JunctionCore } from "./city-junction-cores.ts";
@@ -221,6 +222,7 @@ function signalHead(sink: BackdropSink, frame: CrossingFrame, u: number, side: 1
   const { centre: [cx, cz], along: [dx, dz], half } = frame, yaw = Math.atan2(dz, dx), red = seed % 2 === 0;
   const pole = d.style === "tokyo" ? d.signalPole : SIGNAL_POLE, head = d.style === "tokyo" ? d.signalHead : SIGNAL_HEAD;
   const w = side * (half + 0.22), x = cx + dx * u - dz * w, z = cz + dz * u + dx * w, top = WALK_Y + 1.15;
+  if (streetProp(sink, red ? "red-signal" : "green-signal", x, WALK_Y, z, yaw + side * Math.PI / 2)) return;
   beam(sink, [x, WALK_Y, z], [x, top + 0.32, z], 0.04, pole);
   if (d.style === "tokyo") {
     // Horizontal Japanese 3-lens shingo head on a cantilever arm over the carriageway.

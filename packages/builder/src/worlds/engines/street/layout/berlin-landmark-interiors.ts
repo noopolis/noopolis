@@ -1,6 +1,6 @@
 // Interior fixture builders for bespoke Berlin landmarks, all placed in the PlaceFrame's plan coordinates
 // and guarded against courtyards and outer walls so every floor remains walkable.
-import { citySolids, type CitySolids, inFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, fitFixture, inFootprint } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { BERLIN_PALETTE as P } from "./skin-berlin-landmarks.ts";
@@ -86,11 +86,15 @@ export function berlinerDomFixtures(frame: PlaceFrame): FloorFixtures[] {
     const px = midX + p * .95;
     for (const side of [-1, 1]) {
       const pz = midZ + side * 1.6;
-      if (inside(frame, px, pz, .4)) ground.box(px, FLOOR, pz, .38, .44, Math.min(2.2, (z1 - z0) * .22), P.oak);
+      if (!inside(frame, px, pz, .4)) continue;
+      const length = Math.min(2.2, (z1 - z0) * .22);
+      if (!fitFixture(ground, "pew", px, FLOOR, pz, length, .92, .38, east > 0 ? 0 : Math.PI, { wood: P.oak }))
+        ground.box(px, FLOOR, pz, .38, .44, length, P.oak);
     }
   }
   const organX = westEnd + east * .9;
-  if (inside(frame, organX, midZ, .6)) {
+  if (inside(frame, organX, midZ, .6) && !fitFixture(ground, "organ", organX, FLOOR, midZ,
+    Math.min(4.2, spanZ * .45), 3, .9, east > 0 ? 0 : Math.PI, { wood: P.oak, brass: P.gold })) {
     ground.box(organX, FLOOR, midZ, .9, 2.8, Math.min(4.2, spanZ * .45), P.oak);
     for (let k = -2; k <= 2; k++) ground.box(organX + east * .48, FLOOR + 1.2, midZ + k * .55, .08, 1.8, .18, P.gold);
   }

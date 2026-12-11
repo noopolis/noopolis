@@ -14,6 +14,7 @@ import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts"
 import { clearSeats } from "./plan-standing.ts";
 import { furnishVenue, isVenueRoom } from "./venue-programs.ts";
 import { classroomDesks } from "./venue-rooms.ts";
+import { fitFixture, kitFridge, kitTable } from "./kit-furnish.ts";
 
 export type { PlanFurnished, PlanSlot };
 
@@ -115,14 +116,19 @@ function desks({ m, w, back, front }: Area, place: InteriorPlace, people: PlanRo
 
 // Conference tables with chairs on a grid, a screen on the back wall.
 function meeting({ m, w, back, front }: Area): void {
-  m.box(0, .96, back + .2, Math.min(2.95, w - .8), .94, .09, "#546266");
-  m.box(0, 1.01, back + .26, Math.min(2.72, w - 1), .78, .04, "#edf0e4");
+  if (!fitFixture(m, "wire-screen", 0, .96, back + .2, Math.min(2.95, w - .8), .94, .11)) {
+    m.box(0, .96, back + .2, Math.min(2.95, w - .8), .94, .09, "#546266");
+    m.box(0, 1.01, back + .26, Math.min(2.72, w - 1), .78, .04, "#edf0e4");
+  }
   const xs = along(-w / 2 + 2.3, w / 2 - 2.3, 4.6), zs = along(back + 2.1, front - 1.5, 3.7);
   for (const x of xs.length ? xs : [0]) for (const z of zs.length ? zs : [back + 2.1]) {
-    m.ground(x, z, 4.3, 3.2, .146, "#8fa89d");
-    m.ground(x, z, 4, 2.9, .151, "#d9cfba");
-    for (const side of [-1, 1]) m.box(x + side * 1.15, .15, z, .34, .68, .72, "#765d48");
-    m.box(x, .83, z, 3.35, .12, 1.42, "#c69d6d");
+    if (kitTable(m, "dining-table", x, z, 3.35, 1.42, .95, "#c69d6d")) rug(m, x, z, 4.3, 3.2, "#8fa89d");
+    else {
+      m.ground(x, z, 4.3, 3.2, .146, "#8fa89d");
+      m.ground(x, z, 4, 2.9, .151, "#d9cfba");
+      for (const side of [-1, 1]) m.box(x + side * 1.15, .15, z, .34, .68, .72, "#765d48");
+      m.box(x, .83, z, 3.35, .12, 1.42, "#c69d6d");
+    }
     for (const dx of [-1.1, 0, 1.1]) {
       conferenceChair(m, x + dx, z - 1.07, 1, "#6d8c88");
       conferenceChair(m, x + dx, z + 1.07, -1, "#6d8c88");
@@ -134,14 +140,24 @@ function meeting({ m, w, back, front }: Area): void {
 // A kitchenette along the back wall, round tables with stools before it.
 function breakroom({ m, w, back, front }: Area): void {
   const run = Math.min(w - 1.4, 4.2), left = -w / 2 + .5;
-  m.box(left + run / 2, FLOOR, back + .45, run, .84, .82, "#7f9b93");
-  m.box(left + run / 2, .98, back + .45, run + .1, .09, .88, "#ede0c5");
-  m.box(left + run - .6, 1.07, back + .4, .56, .42, .42, "#515d60");
-  if (w - run > 2) m.box(left + run + .65, FLOOR, back + .45, .86, 1.5, .86, "#c7d1c6");
+  if (fitFixture(m, "counter", left + run / 2, FLOOR, back + .45, run + .1, .93, .88)) {
+    fitFixture(m, "espresso", left + run - .6, 1.07, back + .4, .56, .42, .42);
+    fitFixture(m, "grinder", left + run - .18, 1.07, back + .4, .16, .38, .17);
+  } else {
+    m.box(left + run / 2, FLOOR, back + .45, run, .84, .82, "#7f9b93");
+    m.box(left + run / 2, .98, back + .45, run + .1, .09, .88, "#ede0c5");
+    m.box(left + run - .6, 1.07, back + .4, .56, .42, .42, "#515d60");
+  }
+  if (w - run > 2 && !kitFridge(m, left + run + .65, back + .02, .86, .86, "kit/fridge", 1.5))
+    m.box(left + run + .65, FLOOR, back + .45, .86, 1.5, .86, "#c7d1c6");
   for (const x of along(-w / 2 + 1.6, w / 2 - 1.6, 2.9)) for (const z of along(back + 2.4, front - 1.2, 2.8)) {
-    m.box(x, FLOOR, z, .3, .62, .3, "#8b7258");
-    m.oval(x, .78, z, 1.3, 1.3, "#d9b784", 16);
-    for (const [dx, dz] of [[-1, 0], [1, 0], [0, -.95], [0, .95]] as const) m.box(x + dx, FLOOR, z + dz, .38, .44, .38, "#c28c63");
+    if (!kitTable(m, "cafe-table", x, z, 1.3, 1.3, .78)) {
+      m.box(x, FLOOR, z, .3, .62, .3, "#8b7258");
+      m.oval(x, .78, z, 1.3, 1.3, "#d9b784", 16);
+    }
+    for (const [dx, dz] of [[-1, 0], [1, 0], [0, -.95], [0, .95]] as const) {
+      if (!fitFixture(m, "stool", x + dx, FLOOR, z + dz, .38, .44, .38)) m.box(x + dx, FLOOR, z + dz, .38, .44, .38, "#c28c63");
+    }
   }
   pottedPlant(m, w / 2 - .45, back + .45, .9);
 }
@@ -149,12 +165,20 @@ function breakroom({ m, w, back, front }: Area): void {
 // A counter facing the door, a sign behind it, and waiting chairs in rows before it.
 function reception({ m, w, back, front }: Area): void {
   const z = back + 1.5;
-  m.box(0, FLOOR, z, Math.min(3.2, w - 1.2), .96, .84, "#8a684e");
-  m.box(0, 1.1, z, Math.min(3.3, w - 1.1), .1, .92, "#ece1c8");
-  m.box(-.5, 1.2, z - .06, .64, .38, .08, "#526366");
+  if (fitFixture(m, "counter", 0, FLOOR, z, Math.min(3.3, w - 1.1), 1.06, .92)) {
+    fitFixture(m, "monitor", -.5, 1.2, z - .06, .64, .38, .32, -Math.PI / 2);
+  } else {
+    m.box(0, FLOOR, z, Math.min(3.2, w - 1.2), .96, .84, "#8a684e");
+    m.box(0, 1.1, z, Math.min(3.3, w - 1.1), .1, .92, "#ece1c8");
+    m.box(-.5, 1.2, z - .06, .64, .38, .08, "#526366");
+  }
   m.box(0, 1.08, back + .15, Math.min(2.2, w - 1.4), .62, .08, "#5f7472");
   for (const x of along(-w / 2 + 1, w / 2 - 1, 2.4)) for (const rz of along(z + 2.2, front - .6, 1.9)) {
     if (Math.abs(x) < .8) continue;
+    if (fitFixture(m, "armchair", x - .475, FLOOR, rz, .95, .86, .7)) {
+      fitFixture(m, "armchair", x + .475, FLOOR, rz, .95, .86, .7);
+      continue;
+    }
     m.box(x, FLOOR, rz, 1.9, .42, .7, "#9b6d5a");
     m.box(x, .56, rz - .28, 1.9, .44, .14, "#bf8a72");
   }
@@ -166,6 +190,7 @@ function shelving({ m, w, back, front }: Area): void {
   const goods = ["#b5735a", "#cdb27a", "#7d9a84", "#8494ad", "#c99a72"];
   along(back + .35, front - 1.2, 2).forEach((z, row) => {
     for (const [i, x] of along(-w / 2 + 1.2, w / 2 - 1.2, 1.8).entries()) {
+      if (fitFixture(m, "stock-shelves", x, FLOOR, z, 1.6, 1.45, .5)) continue;
       m.box(x, FLOOR, z, 1.6, 1.45, .5, "#9c8466");
       for (const y of [.5, .98]) if ((i + row + (y > .6 ? 1 : 0)) % 3) m.box(x, FLOOR + y, z, 1.4, .3, .38, goods[(i + row) % goods.length]!);
     }
@@ -225,6 +250,7 @@ function chapel({ m, w, back, front }: Area): void {
   for (const side of [-1, 1]) m.box(side * .45, .99, back + .5, .07, .35, .07, "#e7c86a");
   for (const z of along(back + 2, front - .5, 1.2)) for (const side of [-1, 1]) {
     const length = Math.max(.6, Math.min(2.2, w / 2 - 1.2));
+    if (fitFixture(m, "pew", side * (.7 + length / 2), FLOOR, z, length, .89, .45, -Math.PI / 2)) continue;
     m.box(side * (.7 + length / 2), FLOOR, z, length, .44, .45, "#7a5236");
     m.box(side * (.7 + length / 2), .58, z + .2, length, .45, .07, "#6a4630");
   }

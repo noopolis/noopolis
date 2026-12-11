@@ -40,12 +40,14 @@ interface GaitEntry {
   x: number;
   z: number;
   phase: number;
+  distance: number;
   blend: number;
   lastTick: number | undefined;
 }
 
 export interface WalkGaitTracker {
   sample(id: string, pose: WalkGaitPose, tick?: number): number;
+  distanceOf(id: string): number;
   phaseOf(id: string): number;
   passingOf(id: string): number;
   prune(activeIds: { has(id: string): boolean }): void;
@@ -94,7 +96,7 @@ export function createWalkGaitTracker(): WalkGaitTracker {
       const seeded = !waiting && typeof pose.stride === "number" && Number.isFinite(pose.stride) && pose.stride > 0;
       const phase = seeded ? walkPhaseFromDistance(pose.stride!, scale) : 0;
       const blend = seeded ? 1 : 0;
-      entries.set(id, { x, z, phase, blend, lastTick: tick });
+      entries.set(id, { x, z, phase, distance: seeded ? pose.stride! : 0, blend, lastTick: tick });
       return Math.sin(phase) * blend;
     }
 
@@ -105,11 +107,13 @@ export function createWalkGaitTracker(): WalkGaitTracker {
 
     if (teleported) {
       const seeded = !waiting && typeof pose.stride === "number" && Number.isFinite(pose.stride) && pose.stride > 0;
+      prev.distance = seeded ? pose.stride! : 0;
       prev.phase = seeded ? walkPhaseFromDistance(pose.stride!, scale) : 0;
       prev.blend = seeded ? 1 : 0;
     } else if (paused && dist < minDisplacement) {
       // Hold pose on a paused frame so inspection keeps the exact stride.
     } else if (!waiting && dist >= minDisplacement) {
+      prev.distance += dist;
       const rawDelta = (dist / strideLen) * tau;
       const deltaPhase = Math.min(rawDelta, maxWalkPhasePerFrame);
       prev.phase = (prev.phase + deltaPhase) % tau;
@@ -141,5 +145,5 @@ export function createWalkGaitTracker(): WalkGaitTracker {
     const entry = entries.get(id);
     return entry ? Math.cos(entry.phase) * entry.blend : 0;
   }
-  return { sample, phaseOf, passingOf, prune, reset };
+  return { sample, distanceOf: (id) => entries.get(id)?.distance ?? 0, phaseOf, passingOf, prune, reset };
 }

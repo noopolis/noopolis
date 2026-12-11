@@ -5,6 +5,7 @@ import type { Person } from "@noopolis/model";
 import type { MeshSink } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, FLOOR, stool } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
+import { fitFixture, kitTable } from "./kit-furnish.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat } from "./interior-types.ts";
 import type { RoomWalk } from "./plan-standing.ts";
@@ -38,6 +39,7 @@ export function offset(m: MeshSink, dx: number): MeshSink {
     crown: (x, ...rest) => { m.crown(x + dx, ...rest); },
     tag: (id) => { m.tag(id); },
     figure: (id) => { m.figure(id); },
+    fixture: (placed) => m.fixture?.({ ...placed, at: [(placed.at[0] ?? 0) + dx, placed.at[1]!, placed.at[2]!] }),
   };
 }
 
@@ -87,9 +89,12 @@ export function seatedStaff(p: Person, x: number, z: number, heading: number, ai
 
 // A round table with a chair either side (or four round it), and the guests seated at them facing it.
 export function tableFor(m: MeshSink, x: number, z: number, four: boolean, top: string, seat: string): GuestPlace[] {
-  m.box(x, FLOOR, z, .2, .62, .2, "#6a584a");
-  m.oval(x, .78, z, four ? .62 : .48, four ? .62 : .48, top, 14);
-  m.oval(x, .782, z, .12, .12, "#f2e5cb", 8);
+  const diameter = four ? 1.24 : .96;
+  if (!fitFixture(m, "cafe-table", x, FLOOR, z, diameter, .78 - FLOOR, diameter, FACE_DOOR, { marble: top })) {
+    m.box(x, FLOOR, z, .2, .62, .2, "#6a584a");
+    m.oval(x, .78, z, diameter / 2, diameter / 2, top, 14);
+    m.oval(x, .782, z, .12, .12, "#f2e5cb", 8);
+  }
   const around: [number, number, number][] = four
     ? [[-.85, 0, FACE_RIGHT], [.85, 0, FACE_LEFT], [0, -.85, FACE_DOOR], [0, .85, FACE_BACK]]
     : [[-.8, 0, FACE_RIGHT], [.8, 0, FACE_LEFT]];
@@ -101,8 +106,10 @@ export function tableFor(m: MeshSink, x: number, z: number, four: boolean, top: 
 
 // A long table with chairs down both sides, the guests facing across it.
 export function longTable(m: MeshSink, x: number, z: number, length: number, top: string, seat: string): GuestPlace[] {
-  for (const side of [-1, 1]) m.box(x + side * (length / 2 - .2), FLOOR, z, .14, .62, .7, "#6a584a");
-  m.box(x, .76, z, length, .08, .9, top);
+  if (!kitTable(m, "dining-table", x, z, length, .9, .84, top)) {
+    for (const side of [-1, 1]) m.box(x + side * (length / 2 - .2), FLOOR, z, .14, .62, .7, "#6a584a");
+    m.box(x, .76, z, length, .08, .9, top);
+  }
   const guests: GuestPlace[] = [];
   for (const dx of along(-length / 2 + .45, length / 2 - .45, .85)) for (const side of [-1, 1]) {
     const heading = side < 0 ? FACE_DOOR : FACE_BACK;
@@ -122,6 +129,7 @@ export function stoolsAlong(m: MeshSink, xs: readonly number[], z: number, top: 
 
 // A counter `w` long at (x, z), its body, its top and a darker plinth on the guests' side.
 export function counter(m: MeshSink, x: number, z: number, w: number, body: string, top: string, height = .98): void {
+  if (fitFixture(m, "counter", x, FLOOR, z, w + .08, height + .07 - FLOOR, .82, FACE_DOOR, { wood: body, marble: top })) return;
   m.box(x, FLOOR, z, w, height - FLOOR, .74, body);
   m.box(x, height, z, w + .08, .07, .82, top);
   m.box(x, FLOOR, z + .38, w - .06, .14, .04, "#5b4a3d");
@@ -129,6 +137,7 @@ export function counter(m: MeshSink, x: number, z: number, w: number, body: stri
 
 // Shelves `w` wide against the back wall at `z`, with goods in `colors` on three boards.
 export function wallShelves(m: MeshSink, x: number, z: number, w: number, colors: readonly string[], frame = "#9c8466"): void {
+  if (stockShelf(m, x, z, w, 1.75, .42, colors, frame, FACE_DOOR)) return;
   m.box(x, FLOOR, z, w, 1.75, .42, frame);
   [.62, 1.08, 1.52].forEach((y, row) => {
     for (const [i, gx] of along(x - w / 2 + .3, x + w / 2 - .3, .42).entries())
@@ -138,10 +147,17 @@ export function wallShelves(m: MeshSink, x: number, z: number, w: number, colors
 
 // A free-standing shelf unit `length` long running along x (or z), goods on both faces.
 export function shelfUnit(m: MeshSink, x: number, z: number, length: number, colors: readonly string[], alongZ = false): void {
+  if (stockShelf(m, x, z, length, 1.3, .64, colors, "#c8b38c", alongZ ? FACE_RIGHT : FACE_DOOR)) return;
   const [w, d] = alongZ ? [.6, length] : [length, .6];
   m.box(x, FLOOR, z, w, 1.3, d, "#c8b38c");
   for (const [i, t] of along(-length / 2 + .3, length / 2 - .3, .45).entries()) for (const [row, y] of [.45, .9].entries()) {
     const gx = alongZ ? x : x + t, gz = alongZ ? z + t : z;
     m.box(gx, FLOOR + y, gz, alongZ ? .64 : .32, .28, alongZ ? .32 : .64, colors[(i + row * 2) % colors.length]!);
   }
+}
+
+function stockShelf(m: MeshSink, x: number, z: number, width: number, height: number, depth: number, colors: readonly string[],
+  wood: string, heading: number): boolean {
+  const paints = Object.fromEntries(["a", "b", "c", "d"].map((key, index) => ["book-" + key, colors[index % colors.length]!]));
+  return fitFixture(m, "stock-shelves", x, FLOOR, z, width, height, depth, heading, { wood, ...paints });
 }

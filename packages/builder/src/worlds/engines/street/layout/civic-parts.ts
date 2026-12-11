@@ -1,6 +1,6 @@
 // The parts civic buildings are made of: plinths and steps, columns, gables facing the street, drums, domes, arena
 // rings and window rows. Solids only, in metres with Y up; a lot's `front` is the street side along Z (+1 or -1).
-import { illuminated } from "../../../shared/layout/index.ts";
+import { illuminated, placeFixture } from "../../../shared/layout/index.ts";
 import type { CitySolids, Material } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -154,6 +154,9 @@ export function door(m: CitySolids, x: number, y: number, faceZ: number, front: 
 export function planters(m: CitySolids, x: number, z: number, span: number, count: number, y: number, leaf: Material): void {
   for (let i = 0; i < count; i++) {
     const xx = x - span / 2 + span * (i + .5) / count;
+    if (placeFixture(m, "planter", [xx, y, z], Math.PI / 2, {
+      scale: [.73, .68, .73], colors: { leaf: typeof leaf === "string" ? leaf : leaf.hex },
+    })) continue;
     m.box(xx, y, z, .5, .22, .5, "#cfc3a6");
     m.crown(xx, y + .2, z, .32, .55, leaf);
   }

@@ -6,6 +6,7 @@ import { cafeService, floorInWorld, materialRgb, streetLocator, streetNavigation
 import { CORE_WALK_M, SPHERE_CORE_M } from "./berlin-landmark-fernsehturm-sphere.ts";
 import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
+import { preloadInteriorKit } from "../../../shared/three/index.ts";
 
 // Brewed Awakening in the Sphere: Crema-12 makes at the counter, Max Blackwood carries every cup to the tables.
 const project: Society = validateSociety(registryDocument("society/scene-brewed-awakening"));
@@ -32,22 +33,32 @@ const service = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => 
 // What stands in the way of a walker: every face of the café floor that rises between knee and chest height, seen from
 // above as a convex outline in the floor's plane.
 const floorY = service.maker[1];
-const obstacles = floorInWorld(cafe, 2).faces.map((face) => face.points).filter((points) => {
+const obstaclesAtFloor = () => floorInWorld(cafe, 2).faces.map((face) => face.points).filter((points) => {
   const ys = points.map((p) => p[1] ?? 0), low = Math.min(...ys) - floorY, high = Math.max(...ys) - floorY;
   return high > .25 * m && low < 1.2 * m;
-}).map((points) => points.map((p): [number, number] => [p[0] ?? 0, p[2] ?? 0]));
+}).map((points) => {
+  const outline = points.map((p): [number, number] => [p[0] ?? 0, p[2] ?? 0]);
+  const xs = outline.map(([x]) => x), zs = outline.map(([, z]) => z);
+  return { outline, left: Math.min(...xs), right: Math.max(...xs), near: Math.min(...zs), far: Math.max(...zs) };
+});
 const segment = (p: [number, number], a: [number, number], b: [number, number]): number => {
   const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / (dx * dx + dz * dz || 1)));
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dz);
 };
-const clearance = (p: [number, number]): number => Math.min(...obstacles.map((outline) => {
+const clearance = (p: [number, number], obstacles: ReturnType<typeof obstaclesAtFloor>): number => {
+  const margin = AISLE_M / 2 * m;
+  const close = obstacles.filter(({ left, right, near, far }) =>
+    left < p[0] + margin && right > p[0] - margin && near < p[1] + margin && far > p[1] - margin);
+  return Math.min(...close.map(({ outline }) => distance(p, outline)));
+};
+function distance(p: [number, number], outline: [number, number][]): number {
   let inside = false;
   for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
     const [xi, zi] = outline[i]!, [xj, zj] = outline[j]!;
     if ((zi > p[1]) !== (zj > p[1]) && p[0] < (xj - xi) * (p[1] - zi) / (zj - zi) + xi) inside = !inside;
   }
   return inside ? 0 : Math.min(...outline.map((a, i) => segment(p, a, outline[(i + 1) % outline.length]!)));
-}));
+}
 
 // A clear aisle a runner with a tray walks without brushing a chair: 80 cm wide, so 40 cm each side of the walk.
 const AISLE_M = .8, ENDS_M = .9;
@@ -57,23 +68,33 @@ test("the Sphere café seats its guests at tables and Max reaches every one from
   for (const id of guests.keys()) assert.ok(service.route("post", { guest: id }).length > 0, "a way to " + id);
 });
 
-test("Max walks between the counter, the pass, the till and every table along aisles at least 80 cm wide", () => {
+function checkAisles(obstacles: ReturnType<typeof obstaclesAtFloor>): void {
   const walks = [["post", "pass"], ["post", "till"], ...[...guests.keys()].map((id) => ["post", { guest: id }] as const)] as const;
   for (const [from, to] of walks) {
     const walk = service.route(from, to), name = JSON.stringify(to);
     // Leave out the last steps at either end, where the runner stands at the counter or beside a chair on purpose.
     for (let d = ENDS_M * m; d <= walk.length - ENDS_M * m; d += .1 * m) {
-      const { at } = walk.at(d), clear = clearance([at[0], at[2]]) / m;
+      const { at } = walk.at(d), clear = clearance([at[0], at[2]], obstacles) / m;
       assert.ok(clear >= AISLE_M / 2, `${name}: ${clear.toFixed(2)} m clear at ${(d / m).toFixed(1)} m of ${(walk.length / m).toFixed(1)} m`);
     }
   }
+}
+
+test("Max has 80 cm aisles to the pass, till and every table before and after the models load", async () => {
+  const before = obstaclesAtFloor();
+  checkAisles(before);
+  await preloadInteriorKit();
+  const after = obstaclesAtFloor();
+  assert.ok(after.length > before.length);
+  checkAisles(after);
 });
 
 test("Max stops beside every guest at an open side of the table, clear of each chair, table and the glass", () => {
   const regulars = new Map(["gus-ledger", "dev-hayes"].map((id) => [id, anchor(id)] as const));
   const all = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => regulars.get(id) ?? guests.get(id), 1.34)!;
+  const obstacles = obstaclesAtFloor();
   for (const id of [...regulars.keys(), ...guests.keys()]) {
-    const walk = all.route("post", { guest: id }), { at } = walk.at(walk.length), clear = clearance([at[0], at[2]]) / m;
+    const walk = all.route("post", { guest: id }), { at } = walk.at(walk.length), clear = clearance([at[0], at[2]], obstacles) / m;
     assert.ok(clear >= AISLE_M / 2, `${id}: Max stands ${clear.toFixed(2)} m from the nearest chair, table or wall`);
   }
 });

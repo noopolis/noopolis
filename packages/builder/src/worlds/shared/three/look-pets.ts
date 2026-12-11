@@ -87,10 +87,19 @@ const catEyes = ["#8fb14a", "#d9b23a", "#5a9ac8", "#c98a3a"] as const;
 export const catMarking = (coat: CatCoat): Coat => ({ marking: { ...cat, ...catLooks[coat] }.marking, earIn: "#d9a49c",
   nose: coat === "siamese" || coat === "tuxedo" || coat === "solid" ? "#3a2c2a" : "#c98078" });
 
-// A pet's palette and coat from its id: the coat as paint, then markings, second markings, eyes and collar.
+// The last four slots feather both marking colours into the coat at the edges of a patch.
+function transitions(base: string, pigment: string): string[] {
+  const a = Number.parseInt(base.slice(1), 16), b = Number.parseInt(pigment.slice(1), 16);
+  return [1, 2].map((weight) => "#" + [16, 8, 0].map((shift) => {
+    const channel = (((a >> shift) & 255) * (3 - weight) + ((b >> shift) & 255) * weight) / 3;
+    return Math.round(channel).toString(16).padStart(2, "0");
+  }).join(""));
+}
+
 function coatOf(coats: readonly (readonly [string, string, string?])[], eyeList: readonly string[], id: string): { coat: string; palette: Palette } {
   const [coat, first, extra] = pickOf(coats, id, 61);
-  return { coat, palette: paletteOf([first, extra ?? first, pickOf(eyeList, id, 62), pickOf(collars, id, 63)]) };
+  return { coat, palette: paletteOf([first, extra ?? first, pickOf(eyeList, id, 62), pickOf(collars, id, 63),
+    ...transitions(coat, first), ...transitions(coat, extra ?? first)]) };
 }
 export const dogCoat = (breed: DogBreed, id: string): { coat: string; palette: Palette } => coatOf(dogCoats[breed], ["#3a2618", "#5a3a22", "#2a1c14"], id);
 export const catCoat = (kind: CatCoat, id: string): { coat: string; palette: Palette } => coatOf(catColors[kind], catEyes, id);

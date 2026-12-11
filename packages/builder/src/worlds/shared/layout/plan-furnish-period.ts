@@ -13,7 +13,7 @@ import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import type { InteriorFinish, PlanRoom, Point3 } from "./interior-types.ts";
 import { hearthPiece } from "./finish-pieces.ts";
 import type { Block, RoomWalk } from "./plan-standing.ts";
-import { kitAt } from "./kit-furnish.ts";
+import { fitFixture, kitAt, kitTable } from "./kit-furnish.ts";
 import { placeFixture } from "./interior-kit.ts";
 
 const FLOOR = .14, GAP = .05, WOOD = "#7a5236", DARK = "#4d3426", MARBLE = "#e6e0d4", CLOTH = "#8c3f3a";
@@ -139,17 +139,19 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
     const x = s * 1.3, z = back + Math.min(1, deep - .4);
     plan.place(x, z, .78, .78, () => {
       plan.homePlaces.push(homeSeat(x, .56, z, s > 0 ? Math.PI : 0, .39, x, { kind: "chair" }));
+      if (fitFixture(m, "armchair", x, FLOOR, z, .78, .84 * .42 / .44, .78, s > 0 ? Math.PI : 0, { cushion: CLOTH })) return;
       m.box(x, FLOOR, z, .78, .42, .78, CLOTH);
       m.box(x + s * .32, .56, z, .14, .5, .78, "#6f2f2b");
     });
   }
   if (deep >= 1.6) plan.place(0, back + 1.05, .9, .5, () => {
     rug(m, 0, back + 1.05, Math.min(2.4, w - 1), Math.min(1.5, deep - .5), "#7d4f5a");
-    m.box(0, FLOOR, back + 1.05, .9, .3, .5, WOOD);
+    if (!kitTable(m, "coffee-table", 0, back + 1.05, .9, .5, FLOOR + .3, WOOD)) m.box(0, FLOOR, back + 1.05, .9, .3, .5, WOOD);
   });
   const far = -side;
   const bx = far * (w / 2 - .25);
   plan.place(bx, back + .95, .36, 1.5, () => {
+    if (fitFixture(m, "bookcase", bx, FLOOR, back + .95, 1.5, 1.9, .36, far > 0 ? Math.PI : 0)) return;
     m.box(bx - far * .16, FLOOR, back + .95, .04, 1.9, 1.5, DARK);
     for (const y of [0, .48, .96, 1.44, 1.86]) m.box(bx, FLOOR + y, back + .95, .36, .04, 1.5, DARK);
     for (const z of [-1, 1]) m.box(bx, FLOOR, back + .95 + z * .73, .36, 1.9, .04, DARK);
@@ -162,6 +164,10 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
     // The body with its lid down, the keyboard toward the room and the bench before it.
     const px = far * (w / 2 - 1.35), pz = back + 1, body = pz - .25;
     if (plan.place(px, pz, 1.5, 1.9, () => {
+      if (kitAt(m, "piano", px, body)) {
+        fitFixture(m, "stool", px, FLOOR, pz + .75, .7, .46, .32);
+        return;
+      }
       m.box(px, .72, body, 1.45, .3, 1.25, "#1f1b1a");
       for (const dx of [-.55, .55]) m.box(px + dx, FLOOR, body + .45, .08, .6, .08, "#1f1b1a");
       m.box(px, FLOOR, body - .5, .08, .6, .08, "#1f1b1a");
@@ -186,13 +192,16 @@ function dining(area: PeriodArea, plan: Floorplan, side: number): void {
   if (!free) table(area, plan, -side, 1.8);
   const sx = side * (w / 2 - 1.3);
   plan.place(sx, back + .28, 1.6, .5, () => {
-    m.box(sx, FLOOR, back + .28, 1.6, .9, .5, DARK);
-    for (const dx of [-.4, .4]) m.box(sx + dx, FLOOR + .45, back + .535, .02, .1, .02, "#a8894f");
+    if (!fitFixture(m, "wardrobe", sx, FLOOR, back + .28, 1.6, .9, .5, Math.PI / 2, { door: WOOD, carcass: DARK })) {
+      m.box(sx, FLOOR, back + .28, 1.6, .9, .5, DARK);
+      for (const dx of [-.4, .4]) m.box(sx + dx, FLOOR + .45, back + .535, .02, .1, .02, "#a8894f");
+    }
     tableLamp(m, sx + .5, FLOOR + .9, back + .28);
     picture(m, sx - .1, 1.75, back, 1, .7, "#6b4a32", 1);
   });
   const cx = -side * (w / 2 - .45);
   plan.place(cx, back + .35, .8, .6, () => {
+    if (fitFixture(m, "wardrobe", cx, FLOOR, back + .35, .8, 2.12, .6, Math.PI / 2, { door: DARK, carcass: WOOD, handle: "#a8894f" })) return;
     m.box(cx, FLOOR, back + .35, .8, 2, .6, "#5b3b2a");
     m.box(cx, FLOOR + 2, back + .35, .9, .12, .66, "#4a2f22");
   });
@@ -261,13 +270,17 @@ function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number):
 function study({ m, w, back }: PeriodArea, plan: Floorplan, side: number): void {
   const dx = -side * (w / 2 - .75);
   plan.place(dx, back + .45, 1.3, .75, () => {
-    m.box(dx, .74, back + .45, 1.3, .06, .7, WOOD);
-    for (const s of [-1, 1]) m.box(dx + s * .5, FLOOR, back + .45, .22, .6, .62, DARK);
+    fitFixture(m, "curtains", dx, .81, back + .053, 1.3, 1.58, .086);
+    if (!fitFixture(m, "desk", dx, FLOOR, back + .45, 1.3, .66, .7)) {
+      m.box(dx, .74, back + .45, 1.3, .06, .7, WOOD);
+      for (const s of [-1, 1]) m.box(dx + s * .5, FLOOR, back + .45, .22, .6, .62, DARK);
+    }
     m.box(dx, .8, back + .3, .4, .04, .3, "#e8e0c8");
     tableLamp(m, dx - .45, .8, back + .2);
   });
   plan.place(dx, back + 1.25, .5, .5, () => seat(plan, m, dx, back + 1.2, 1));
   for (const x of [0, side * 1.1]) plan.place(x, back + .22, 1, .36, () => {
+    if (fitFixture(m, "bookcase", x, FLOOR, back + .22, 1, 1.9, .36)) return;
     m.box(x, FLOOR, back + .04, 1, 1.9, .04, DARK);
     for (const y of [0, .5, 1, 1.5, 1.86]) m.box(x, FLOOR + y, back + .2, 1, .04, .34, DARK);
     for (const s of [-1, 1]) m.box(x + s * .48, FLOOR, back + .2, .04, 1.9, .34, DARK);
@@ -287,12 +300,17 @@ function attic({ m, w, back }: PeriodArea, plan: Floorplan, beams: string, studi
   if (studio) {
     const bx = -w / 2 + 1.35;
     plan.place(bx, back + .52, 2.1, 1, () => {
+      if (fitFixture(m, "bed", bx, FLOOR, back + .5, .95, .82, 2, Math.PI, { duvet: "#80a4ad" })) return;
       m.box(bx, FLOOR, back + .5, 2, .3, .95, "#9a7258");
       m.box(bx, .44, back + .5, 1.9, .14, .88, "#e9dcc0");
       m.box(bx + .4, .58, back + .5, 1.1, .05, .9, "#80a4ad");
     });
     const dx = w / 2 - .9;
     plan.place(dx, back + .4, 1.2, .62, () => {
+      if (fitFixture(m, "desk", dx, FLOOR, back + .4, 1.2, .63, .6, Math.PI / 2, { top: WOOD })) {
+        fitFixture(m, "picture", dx - .3, .77, back + .35, .45, .32, .04);
+        return;
+      }
       m.box(dx, .72, back + .4, 1.2, .05, .6, WOOD);
       for (const s of [-1, 1]) m.box(dx + s * .5, FLOOR, back + .4, .06, .58, .55, DARK);
       m.box(dx - .3, .77, back + .35, .45, .32, .04, "#d9c9a3");
@@ -302,6 +320,7 @@ function attic({ m, w, back }: PeriodArea, plan: Floorplan, beams: string, studi
   const goods: [number, number, number, number, string][] = [[-w / 2 + .6, .9, .5, .55, "#6b4a32"], [-w / 2 + 1.5, .6, .6, .45, "#b8935f"],
     [w / 2 - .6, .9, .55, .6, "#5a3d2b"], [w / 2 - 1.45, .55, .55, .4, "#c19a66"], [0, .7, .5, .5, "#a9865c"]];
   for (const [x, width, depth, height, color] of goods) plan.place(x, back + .35, width, depth, () => {
+    if (fitFixture(m, "trunk", x, FLOOR, back + .35, width, height + .04, depth, Math.PI / 2, { wood: color })) return;
     m.box(x, FLOOR, back + .35, width, height, depth, color);
     m.box(x, FLOOR + height, back + .35, width + .03, .04, depth + .03, "#3e2c20");
   });

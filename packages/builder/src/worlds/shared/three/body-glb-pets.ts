@@ -2,7 +2,7 @@
 // and a furred part's markings come from the fields its vertices carry (shade, pattern, patches, underside), worked out
 // on the standing animal so a tabby keeps its stripes lying down. The coat is the instance paint, markings palette
 // slots 1 and 2, eyes slot 3 and a collar slot 4 (look-pets.ts), so one model wears every coat of its breed.
-import { selfLit, type Material, type MeshSink } from "./city-mesh.ts";
+import { selfLit, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
 import { slot, tinted } from "./look-kit.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { GlbMesh } from "./body-glb.ts";
@@ -50,7 +50,12 @@ function paintOf(coat: Coat, part: string, fields: readonly number[]): Material 
   if (part === "tail" && coat.mane) return coat.mane;
   if (furred.has(part)) return furOf(coat, part, fields[1] ?? 0, fields[2] ?? 0, fields[3] ?? 0);
   switch (part) {
-    case "eye": return eyes;
+    case "eye": return coat.mane ? "#694126" : eyes;
+    case "lock": return "#503829";
+    case "lip": return "#38241c";
+    case "lid": return "#251d19";
+    case "claw": return "#655041";
+    case "pad": return "#352925";
     case "pupil": return "#0c0a09";
     case "glint": return glint;
     case "nose": return coat.nose ?? "#1d1a18";
@@ -77,6 +82,70 @@ export function drawGlbAnimal(m: Pick<MeshSink, "face">, mesh: GlbMesh, coat: Co
     const pa = point(a), pb = point(b), pc = point(c), shade = part === "glint" || part === "pupil" ? 1 : (fields[0] ?? .77) * 1.3;
     m.face([pa, pb, pc], paintOf(coat, part, fields), step(shade * surfaceLight(pa, pb, pc)));
   }
+}
+
+// Zero takes the body colour, one and two the markings, five to eight their intermediate colours.
+function edge(value: number, pigment = 1): number {
+  return value <= -.67 ? 0 : value >= .67 ? pigment : (pigment === 1 ? 5 : 7) + Number(value > 0);
+}
+
+/** UVs follow the rest skin. Corner colours interpolate between the instance and palette slots. */
+export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
+  if (mesh.surfaceData || !mesh.normals || mesh.vertexCount !== source.indices.length) return;
+  const { indices, positions, fields, partOf, parts } = source;
+  const surface = new Float32Array(indices.length * 4);
+  const { vertices, normals } = mesh;
+  let wrapX = 0, wrapY = 0;
+  for (let corner = 0; corner < indices.length; corner++) {
+    const index = indices[corner]!, offset = index * 4, name = parts[partOf[index]!]!;
+    const animal = furred.has(name), fibre = animal || name === "mane" || name === "lock";
+    const under = fields[offset + 3]!, x = positions[index * 3]!, y = positions[index * 3 + 1]!, z = positions[index * 3 + 2]!;
+    const uv = corner * 4;
+    surface[uv] = fibre ? (66 + 11 * Math.min(1, Math.max(0, (x + .85) * .61))) / 256 : .125;
+    surface[uv + 1] = fibre ? (2 + 27 * under) / 128 : .125;
+    surface[uv + 2] = fibre ? .83 : name === "eye" || name === "pupil" ? .19 : .48;
+    if (!animal || name === "tail" && coat.mane) continue;
+    let paint = furOf(coat, name, fields[offset + 1]!, fields[offset + 2]!, under);
+    if (coat.marking === "spots") {
+      paint = name === "ear" ? mark : tinted;
+      if (name !== "ear" && name !== "foot" && name !== "tail") {
+        // Wrap each triangle as a unit so the atlas sampler never crosses an unrelated tile.
+        const u = x * 73 + Math.sin(y * 18) * 1.35, v = (y + Math.abs(z) * .32) * 73 + Math.sin(x * 13) * 1.7;
+        if (corner % 3 === 0) {
+          wrapX = 32 * Math.floor(u / 32);
+          wrapY = 16 * Math.floor(v / 16);
+        }
+        surface[uv] = Math.min(127, Math.max(81, 88 + u - wrapX)) / 256;
+        surface[uv + 1] = Math.min(31, Math.max(1, 8 + v - wrapY)) / 128;
+      }
+    }
+    if (coat.marking === "patches" && (name === "ear" || name === "tail")) paint = mark;
+    if (coat.marking === "patches" && name === "foot") paint = tinted;
+    if (coat.marking === "tricolor" && name === "tail" && y > .761) paint = tinted;
+    if (coat.mane && name === "foot" && y > (z > 0 ? .135 : .089)) paint = tinted;
+    if (coat.mane && name === "head" && Math.abs(z) < .024 && x > .508) paint = mark;
+    if ((coat.marking === "saddle" || coat.marking === "mask") && name === "head" && x > .484) paint = mark;
+    if ((coat.marking === "chest" || coat.marking === "tricolor") && name === "head" && x > .478 && Math.abs(z) < .028)
+      paint = coat.marking === "chest" ? mark : tinted;
+    let pigment = paint === tinted ? 0 : paint === mark ? 1 : 2;
+    if (name === "body" || name === "neck" || name === "leg") {
+      if (coat.marking === "patches") {
+        const patches = fields[offset + 2]!;
+        const fade = name === "leg" ? Math.max(0, .39 - y) * 18 : 0;
+        pigment = patches > .5 ? edge((patches - .72) * 9 - fade) : edge((.26 - patches) * 9 - fade, 2);
+      }
+      if (coat.marking === "chest") pigment = edge((under - .64) * 5);
+      if (coat.marking === "saddle") pigment = edge((.41 - under) * 5);
+      if (coat.marking === "tricolor") pigment = under < .38 ? 2 : edge((.62 - under) * 6);
+      if (coat.marking === "stripes") pigment = edge((fields[offset + 1]! - .58) * 3) * Number(under < .82);
+    }
+    const normal = corner * 3, at = corner * 6 + 3;
+    const light = fields[offset]! * 1.3 * (.94 - .11 * normals[normal + 1]!);
+    vertices[at] = pigment || -light;
+    vertices[at + 1] = pigment ? -light : 0;
+    vertices[at + 2] = 0;
+  }
+  mesh.surfaceData = surface;
 }
 
 /** Mounts and draught horses share the crowded street mesh. The rider owns the instance colour. */

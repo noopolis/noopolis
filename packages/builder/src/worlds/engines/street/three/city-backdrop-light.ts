@@ -11,6 +11,9 @@ import { shedFrames, shedLamps } from "../layout/city-map-sheds.ts";
 import type { LightMap } from "../../../shared/three/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
+import { sodiumLamp } from "./city-detail-parts.ts";
+import { byCaminito } from "./city-caminito.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
 
 // Units per texel, maximum texture side (keeps GPU lightmap uploads under ~20 MB on wide maps), and each light's reach/strength.
@@ -46,9 +49,11 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       }
   };
   let ops = 0;
+  const mixedLamps = cityStreetscape(map.city)?.portenoPavement;
   for (const item of map.furniture) {
     if (item.kind !== "lamp") continue;
-    splat(item.at[0], item.at[1], LAMP_REACH, LAMP_PEAK, 0);
+    const led = mixedLamps && !sodiumLamp(...item.at) && !byCaminito(map, item.at);
+    splat(item.at[0], item.at[1], led ? 4.1 : LAMP_REACH, LAMP_PEAK, led ? 1 : 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
     if (++ops % 80 === 0) yield;
   }
@@ -144,7 +149,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
       : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined);
   return {
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
-    sources: [LAMP_HEAD, RED_WINDOW],
+    sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
     ...(accent && { accent }),
   };
 }

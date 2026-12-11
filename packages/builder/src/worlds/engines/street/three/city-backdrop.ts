@@ -25,10 +25,12 @@ import { terrainGroundFloats } from "../../../shared/three/index.ts";
 import { drawBuildings, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
-import { drawPortenoBuildingDetails, streetFronts } from "./city-backdrop-porteno.ts";
+import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
+import { drawCaminito } from "./city-caminito.ts";
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
+import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
@@ -95,7 +97,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (landmarkOwner(map, building, outline)) continue;
         const shell = shellOf(building, outline, map.city), avenues = index.red.get(building.index);
         const start = sink.floats / 6;
-        drawPortenoBuildingDetails(sink, undefined, map.city, shell, streetFronts(index.detail, shell, avenues), avenues);
+        if (paintedFronts(map)?.has(building.index)) drawCaminito(sink, index.detail, building, shell.gable?.eave ?? shell.platform?.eave ?? shell.top);
+        else drawPortenoBuildingDetails(sink, undefined, map.city, shell, streetFronts(index.detail, shell, avenues), avenues, index.detail);
         if (start < sink.floats / 6) spans.set(building.index, [start, sink.floats / 6, 0, 0]);
       }
     }
@@ -183,18 +186,18 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     },
     ghosts: (focus, view, opened) => backdropGhosts(index, focus, view, new Set(opened)),
     ghostLines: (buildings) => ghostLines(index, buildings),
-    light: () => index.light,
+    light: view => view && options.streamed ? bakeLight(map, index.red) : index.light,
   };
 }
 
 function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
-  const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12);
+  const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
-  return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
+  return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
 }
 
 function houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): TileData {
