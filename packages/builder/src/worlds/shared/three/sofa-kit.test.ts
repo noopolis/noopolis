@@ -25,7 +25,7 @@ test("the loaded sofa fits the same hips, shins, back and arms in a narrow flat 
           spot.at.forEach((value, i) => close(contact("seat")[i]!, value));
           close(contact("backTop")[1] - y, spot.rest!.backTop!);
           close(forward(contact("front")), spot.rest!.front!);
-          close(forward(contact("backrest")), -spot.rest!.back!);
+          close(forward(contact("back")), -spot.rest!.back!);
           close(fixtureContact("sofa-arm", "armrest", arm.at as Point3, heading, arm.scale)![1] - y, spot.rest!.armTop!);
           const first = index * (sheet[detail] + fixtureSheet("sofa-arm")[detail]) + fixtureSheet("sofa-arm")[detail];
           const faces = mesh.faces.slice(first, first + sheet[detail]);

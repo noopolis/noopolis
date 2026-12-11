@@ -69,7 +69,7 @@ def sofa_seat(s, height=.93):
         rbox(s, "cushion", (-.395, .28, -.14), (.395, .44, .33))
         rbox(s, "back", (-.396, .375, -.38), (.396, height, -.14))
     return sheet((.8, height, .86), {"seat": [0, .44, .1], "stand": [0, 0, .7], "front": [0, .44, .33],
-                                    "backrest": [0, .62, -.14], "backTop": [0, height, -.255]},
+                                    "back": [0, .62, -.14], "backTop": [0, height, -.255]},
                  stretchTo=.44, smooth=True, seatDepth=.47, colors={"welt": "#a06551"})
 
 
