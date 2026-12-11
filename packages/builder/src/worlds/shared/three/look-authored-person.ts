@@ -10,7 +10,7 @@ import { seatContact, type Frame, type Person, type PersonPose } from "./look-pe
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
-import { drawPortrait } from "./look-portrait.ts";
+import { drawPortrait, portraitGlasses } from "./look-portrait.ts";
 import { finishPerson } from "./person-surface.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
@@ -167,6 +167,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const carry: Carry = {};
   const result = { parts, carry, skin: base, headMap, portrait };
   if (lying) return result;
+  const { glasses } = person;
+  if (close && glasses !== "none") {
+    const name = "frames/" + glasses + person.shape + person.age + person.presents + person.nose;
+    parts.push(fixed(name, bone.head, remapped((sink) => portraitGlasses(sink, glasses),
+      ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
+  }
   if (!skirt && !coat) parts.push(part("waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));

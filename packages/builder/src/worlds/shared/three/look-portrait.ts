@@ -4,6 +4,7 @@ import type { GlbMesh } from "./body-glb.ts";
 import { hair, skin, trim, type MeshSink } from "./look-kit.ts";
 import type { Person } from "./look-person-traits.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
+import { tube, type TubePoint } from "./look-tube.ts";
 
 type Profile = { y: number; line: Triple[] };
 const faces = new WeakMap<GlbMesh, Profile[]>();
@@ -36,6 +37,28 @@ function profile(source: GlbMesh): Profile[] {
 type Band = (u: number) => [number, number, number];
 const dark = "#382524", sclera = "#d5c8bb";
 const arch = (u: number): number => Math.max(0, 1 - u * u);
+
+/** Frames in the same skull space as the eyes, with one continuous path from each rim to its ear. */
+export function portraitGlasses(m: MeshSink, kind: Exclude<Person["glasses"], "none">): void {
+  const paint = "#3a2a27", round = kind === "round", sun = kind === "sun";
+  const w = round ? .017 : .0205, h = round ? .0158 : .014, radius = sun ? .0023 : .00145;
+  const curve = (x: number): number => Math.sign(x) * Math.abs(x) ** (round ? 1 : .53);
+  const path = (points: TubePoint[]): void => tube(m, points, paint, 6);
+  for (const side of [-1, 1]) {
+    const rim = Array.from({ length: 25 }, (_, k): TubePoint => {
+      const a = k * Math.PI / 12, u = curve(Math.cos(a)), v = curve(Math.sin(a));
+      return [.099 - .006 * u, .92 + h * v + .0013 * u, side * (.029 + w * u), radius * (1 + .21 * v)];
+    });
+    path(rim);
+    if (sun) m.face(rim.slice(0, -1).map(([x, y, z]) => [x, y, z]), "#201f25");
+    const [x, y, z] = rim[1]!;
+    path([[x, y, z, .0019], [.092, y, side * .056, .0022], [.087, y, side * .061, .0019],
+      [.071, y, side * .069, .0017], [.034, .929, side * .075, .0016],
+      [.002, .931, side * .076, .0018], [-.009, .928, side * .075, .002], [-.016, .916, side * .074, .0018]]);
+    const [bx, by, bz] = rim[11]!;
+    path([[bx, by, bz, .0015], [.106, .926, side * .006, .00135], [.107, .927, 0, .00135]]);
+  }
+}
 
 export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expression: FaceExpression, shut: boolean,
   fit: (point: Triple, jaw: number) => Triple): void {

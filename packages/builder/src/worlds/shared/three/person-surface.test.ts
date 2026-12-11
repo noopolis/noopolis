@@ -6,6 +6,24 @@ import { preloadBodyModels } from "./body-models.ts";
 
 beforeAll(async () => preloadBodyModels(["people-mid", "people-near"]));
 
+test("the glasses bridge each lens rim to its temple without a gap", () => {
+  for (const glasses of ["round", "square", "sun"] as const) {
+    const profile = { presents: "woman", years: 34, picks: { glasses }, key: glasses } as const;
+    const plain = lookModel("person", "mara", "seated", false, undefined,
+      { ...profile, picks: { glasses: "none" }, key: "no-frames" })!;
+    const worn = lookModel("person", "mara", "seated", false, undefined, profile)!;
+    for (const level of ["near", "close"] as const) {
+      const frames = worn[level].find(part => !plain[level].includes(part));
+      assert.equal(frames?.skin?.bone, bone.head);
+      for (const sign of [-1, 1]) for (let z = .035; z < .049; z += .001) {
+        assert.ok(frames!.faces.some(({ points }) =>
+          points.some(p => p[2]! * sign <= z && p[0]! > .046) && points.some(p => p[2]! * sign >= z && p[0]! > .046)),
+        glasses + " missing a hinge at " + z);
+      }
+    }
+  }
+});
+
 test("only close people carry grain, skin tone and roughness in the surface atlas", () => {
   const look = lookModel("person", "walk-29")!;
   assert.ok([look.mid, ...look.near].every((part) => !part.surfaceData));

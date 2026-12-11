@@ -139,7 +139,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   let artNear: AuthoredPerson | undefined, artClose: AuthoredPerson | undefined;
   const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void, coordinates?: WeakMap<Point, Point>): CityMesh => {
     const fit = pose === "seated" ? art.skin.rest.seat + "/" + art.skin.measures.legR : pose;
-    const mesh = sharedPart(`art/head/${fit}/${head}/${p.shape}/${soft}/${name}`, still,
+    const mesh = sharedPart(`art/head/${fit}/${coordinates ? p.age : head}/${p.shape}/${soft}/${name}`, still,
       coordinates ? draw : remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
     mesh.skin ??= { ...art.skin, bone: bone.head };
     if (coordinates || name.startsWith("hair/true")) finishPerson(mesh, coordinates ? "face" : "hair", coordinates);
@@ -162,7 +162,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (simple) detail("mid/" + simple, (sink) => drawFarHair(sink, p.age, simple, true));
     else if (hair !== "bald") detail("hair/" + fine + hair + hat, (sink) => drawHair(sink, skull, hair, hat, fine));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
-    if (glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
+    if (!fine && glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
     return art;
   };
   const faces = new Map<string, CityMesh>();
