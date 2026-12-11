@@ -9,12 +9,12 @@ import { FLOOR } from "./furniture.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
-const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = .44, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33;
+const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = .44, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .6;
 
 export interface CafeService extends ServiceSetup {
   /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */
   front: number; maker: Point3;
-  /** Where a cup stands on the pass, on the till and on a guest's table; the till's own spot. */
+  /** Where a cup stands on the pass and before a guest; where the till stands. */
   passCup: Point3; till: Point3; tableCup(guest: string): Point3 | undefined;
 }
 
@@ -91,8 +91,9 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
     tableCup(id) {
       const seat = guest(id);
       if (!seat) return undefined;
-      const h = seat.heading ?? 0;
-      return [seat.at[0] + Math.cos(h) * CUP_REACH * m, y + TABLE_TOP * m, seat.at[2] + Math.sin(h) * CUP_REACH * m];
+      // A seated guest's cup stands on its table; one standing at the counter has it on the counter top before it.
+      const h = seat.heading ?? 0, seated = seat.posture === "seated", reach = (seated ? CUP_REACH : COUNTER_REACH) * m;
+      return [seat.at[0] + Math.cos(h) * reach, y + (seated ? TABLE_TOP : COUNTER_TOP) * m, seat.at[2] + Math.sin(h) * reach];
     },
   };
 }

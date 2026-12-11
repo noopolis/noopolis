@@ -15,8 +15,9 @@ const indoor = (from?: { at: Point3 }, to?: { at: Point3 }): IndoorFoot => {
 };
 const at = (x: number, z: number, more: Partial<Placed> = {}): Placed => ({ at: [x, base, z], inside, interiorScale: m, indoor, ...more });
 // The staff line runs along x behind the counter; the guests sit on the +z side.
-const maker = at(0, 0), runner = at(2.4, 0), guest = at(1, 3, { heading: Math.PI / 2 });
-const service = (room: Point3 = [1, base, 3]) => cafeService(maker, runner, room, (id) => id === "gus" ? guest : undefined, 1.34)!;
+const maker = at(0, 0), runner = at(2.4, 0), guest = at(1, 3, { heading: Math.PI / 2, posture: "seated" }), stander = at(1, 1, { heading: -Math.PI / 2 });
+const service = (room: Point3 = [1, base, 3]) =>
+  cafeService(maker, runner, room, (id) => id === "gus" ? guest : id === "dev" ? stander : undefined, 1.34)!;
 
 test("the service stands on the floor's top and lays its cups on the counter's room side", () => {
   const floor = base + FLOOR * m, cafe = service();
@@ -42,4 +43,6 @@ test("the runner walks from its post to half a metre short of a guest and back, 
   assert.ok(back.length > out.length, "the way to the pass goes by its post");
   const cup = cafe.tableCup("gus")!;
   assert.ok(cup[2] > seat[2] && Math.abs(cup[1] - base - (FLOOR + .72) * m) < 1e-9, "the cup stands on the table before the guest");
+  const atCounter = cafe.tableCup("dev")!;
+  assert.ok(atCounter[2] < 1 && Math.abs(atCounter[1] - base - (FLOOR + 1.08) * m) < 1e-9, "a guest standing at the counter has it on the counter top");
 });
