@@ -8,7 +8,6 @@ import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, RestTag, SceneCamera, RobotHardware, VehicleRig } from "../layout/index.ts";
 import { rollingParts } from "./traffic-rig.ts";
 
-// A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
   id?: string | undefined;
   hardware: RobotHardware;
@@ -256,7 +255,7 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
   const gaze = motion?.headYaw ? [Math.cos(heading + motion.headYaw), Math.sin(heading + motion.headYaw)] : turn;
-  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress).map((mesh, i): BodyPart =>
+  return detailedRobotParts(body.hardware, body.posture, outfits?.get(id), Boolean(body.guide), dress, !!face).map((mesh, i): BodyPart =>
     ({ mesh, id, at, scale, turn: i && i < 5 ? gaze : turn, step, ink, ...(item.roomLight ? { roomLight: item.roomLight } : {}), deformation: motion?.deformation }));
 }
 

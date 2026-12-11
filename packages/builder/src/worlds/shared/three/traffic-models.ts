@@ -5,6 +5,8 @@ import {
   robotSeatHeight, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
+import { bodyModels } from "./body-models.ts";
+import { distantMachine } from "./robot-model.ts";
 import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-body-geometry.ts";
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
@@ -183,6 +185,8 @@ function railcar(m: MeshSink, { mode }: Pick<Style, "mode">): void {
 }
 
 function robot(m: MeshSink, { hardware: h, enamel }: Pick<Style, "hardware" | "enamel">, x = 0, y = 0, seated = false): void {
+  const file = bodyModels("robot-far");
+  if (file) return distantMachine(m, file, h, seated ? "riding" : "standing", x, y);
   const width = h.chassis === "armoured" ? .48 : h.chassis === "scout" ? .36 : .42;
   const hip = seated ? .14 : .44;
   for (const side of [-1, 1]) {
@@ -266,11 +270,13 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
 const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
 function seatedRobotMesh(hardware: RobotHardware): CityMesh {
-  const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");
+  const file = bodyModels("robot-far");
+  const key = ["robot/seated", !!file, hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0].join("/");
   let mesh = templates.get(key);
   if (!mesh) {
     const sink = cityMesh();
-    robot(sink, { hardware, enamel: instanceEnamel }, 0, 0, true);
+    if (file) distantMachine(sink, file, hardware, "seated", 0, 0);
+    else robot(sink, { hardware, enamel: instanceEnamel }, 0, 0, true);
     const radius = .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0);
     mesh = finishTintedMesh(sink, radius);
     templates.set(key, mesh);
@@ -284,7 +290,8 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   const roadTag = model === "car" || model === "van" || model === "taxi" || model === "bus" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
   const key = open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
     : bare ? model + "/carrier" : hasRider
-      ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
+      ? [model, !parked && !!bodyModels("robot-far"), hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
+        (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length + roadTag;
   let mesh = templates.get(key);
   if (!mesh) {

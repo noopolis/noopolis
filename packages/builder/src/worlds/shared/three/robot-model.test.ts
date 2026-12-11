@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { robotEnamel, robotHardware, robotPillowHeight, robotSeatHeight } from "../layout/index.ts";
+import { preloadBodyModels } from "./body-models.ts";
+import { materialRgb, type CityMesh } from "./city-mesh.ts";
+import { detailedRobotParts } from "./robot-body.ts";
+import { trafficInstances } from "./traffic-models.ts";
+
+const points = (mesh: CityMesh) => mesh.faces.flatMap((face) => face.points);
+const files = ["robot", "robot-far"];
+
+test("authored shells share geometry across enamel colours and keep the seeded displays and aerials", async () => {
+  await preloadBodyModels(files);
+  for (const [id, lights, stems] of [["spindle-003", 2, 1], ["dimple-008", 30, 2], ["patch-004", 15, 3]] as const) {
+    const hardware = robotHardware(id);
+    const [walker] = trafficInstances([{ id, mode: "walk", at: [0, 0, 0] }]);
+    assert.deepEqual(walker?.body?.hardware, hardware);
+    assert.deepEqual(walker?.ink, materialRgb(robotEnamel(hardware)));
+    const parts = detailedRobotParts(hardware);
+    assert.equal(detailedRobotParts({ ...hardware, finish: (hardware.finish + 1) % 9 }), parts);
+    assert.equal(parts[2]?.faces.filter((face) => face.paint.emissive).length, lights);
+    assert.equal(parts[4]?.vertexCount, stems * 240);
+    for (const index of [0, 1, 3]) {
+      const mesh = parts[index]!;
+      assert.ok(mesh.normals && mesh.faces.some((face) => "tint" in face));
+      assert.ok(mesh.vertices.some((value, offset) => offset % 6 === 3 && value < 0));
+    }
+    assert.ok(walker && walker.mesh.vertexCount / 3 < 320);
+    assert.ok(parts[0]!.vertexCount > walker.mesh.vertexCount * 8);
+  }
+});
+
+test("both machine levels keep the seat, pillow, grips and carrying hand in the same frame", async () => {
+  await preloadBodyModels(files);
+  for (const close of [true, false]) {
+    const hardware = robotHardware("maya");
+    const posed = (posture: "seated" | "riding" | "sleeping" | "working") =>
+      detailedRobotParts(hardware, posture, undefined, false, undefined, close);
+    const seat = posed("seated")[0]!;
+    const bottom = points(seat).filter(([ahead]) => ahead! < 0);
+    assert.ok(Math.abs(Math.min(...bottom.map((point) => point[1]!)) - robotSeatHeight) < .00005);
+    assert.ok(seat.faces.some((face) => face.points.every((point) => Math.abs(point[1]! - robotSeatHeight) < .00005)));
+    const head = points(posed("sleeping")[1]!);
+    assert.ok(Math.abs(Math.min(...head.map((point) => point[1]!)) - robotPillowHeight) < .00005);
+    for (const pose of ["working", "riding"] as const) {
+      const end = points(posed(pose)[0]!).filter(([ahead]) => ahead! > .41);
+      assert.ok(end.some(([, height]) => Math.abs(height! - (pose === "working" ? .776 : .509)) < .04));
+    }
+    const carrying = detailedRobotParts(hardware, "standing", undefined, false, { carry: "basket" }, close);
+    assert.ok(carrying[5]?.faces.length);
+  }
+});
