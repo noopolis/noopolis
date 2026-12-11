@@ -88,11 +88,11 @@ export const SPENT = 6;
 const keysOf = (subject: string): string[] =>
   [...new Set(subject.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => /\p{N}/u.test(word) || (word.length >= 3 && !COMMON.has(word))))];
 
-/** Whether `line` brings up `subject`: a word of it with a number in it ("v7"), or half its words and at least two of them. */
+/** Whether `line` brings up `subject`: a word of it with a number in it ("v7"), or two of its words ("olive oil"), or its one word. */
 export function mentions(line: string, subject: string): boolean {
   const keys = keysOf(subject), words = new Set(line.toLowerCase().split(/[^\p{L}\p{N}]+/u));
   const shared = keys.filter((key) => words.has(key));
-  return shared.some((key) => /\p{N}/u.test(key)) || (shared.length > 0 && shared.length >= Math.min(keys.length, Math.max(2, Math.ceil(keys.length / 2))));
+  return shared.some((key) => /\p{N}/u.test(key)) || (shared.length > 0 && shared.length >= Math.min(keys.length, 2));
 }
 
 /** The subjects the last SPENT lines in a place came back to twice or more, unless what just happened there (`fresh`)

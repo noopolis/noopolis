@@ -59,7 +59,8 @@ describe("named subjects in room talk", () => {
   it("knows a subject by its numbered name or most of its words, and lets news bring it back", () => {
     expect(mentions("Try the v7, Gus.", V7)).toBe(true);
     expect(mentions("Olive oil flat white, anyone?", V7)).toBe(true);
-    expect(mentions("A flat white for Dev.", V7)).toBe(false);
+    expect(mentions("Next: coffee or olive oil?", V7)).toBe(true);
+    expect(mentions("A filter coffee, or the oil can?", V7)).toBe(false);
     expect(mentions("Filter coffee is up.", "filter coffee")).toBe(true);
     expect(mentions("Coffee is up.", "filter coffee")).toBe(false);
     const said = [{ who: "crema", text: "v7 is ready to pour." }, { who: "max", text: "Nobody wants v7." }];
