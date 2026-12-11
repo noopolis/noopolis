@@ -30,11 +30,17 @@ void main() {
 
 const LAY_FRAGMENT_SHADER = `precision highp float;
 uniform sampler2D tSrc;
+uniform sampler2D tBase;
 uniform float uK;
 in vec2 vUv;
 out vec4 fragColor;
 void main() {
-  fragColor = vec4(texture(tSrc, vUv).rgb * uK, 1.0);
+  vec3 base = texture(tBase, vUv).rgb;
+  vec3 halo = texture(tSrc, vUv).rgb * uK;
+  // Spread light onto darker surfaces. A fully lit emitter already shows its authored colour.
+  float room = 1.0 - max(base.r, max(base.g, base.b));
+  float peak = max(halo.r, max(halo.g, halo.b));
+  fragColor = vec4(halo * min(1.0, room / max(peak, 0.0001)), 1.0);
 }`;
 
 // Adding adds light only: the colour adds up and the alpha stays the canvas's own, so the sky the page draws behind a
@@ -55,7 +61,7 @@ export class NightGlowPass {
   private readonly keep = pass(KEEP_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null }, uTx: { value: [0, 0] } });
   private readonly down = pass(DOWN_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null }, uTx: { value: [0, 0] } });
   private readonly up = pass(UP_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null }, uTx: { value: [0, 0] }, uK: { value: 1 } }, true);
-  private readonly lay = pass(LAY_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null }, uK: { value: 0 } }, true);
+  private readonly lay = pass(LAY_FRAGMENT_SHADER, { tSrc: { value: null as Texture | null }, tBase: { value: null as Texture | null }, uK: { value: 0 } }, true);
   private copy: FramebufferTexture | null = null;
   private quarter: WebGLRenderTarget | null = null;
   private eighth: WebGLRenderTarget | null = null;
@@ -82,7 +88,7 @@ export class NightGlowPass {
     this.draw(this.keep, { tSrc: copy, uTx: [1 / copy.image.width, 1 / copy.image.height] }, quarter);
     this.draw(this.down, { tSrc: quarter.texture, uTx: [1 / quarter.width, 1 / quarter.height] }, eighth);
     this.draw(this.up, { tSrc: eighth.texture, uTx: [1 / eighth.width, 1 / eighth.height], uK: 1 }, quarter);
-    this.draw(this.lay, { tSrc: quarter.texture, uK: strength }, null);
+    this.draw(this.lay, { tSrc: quarter.texture, tBase: copy, uK: strength }, null);
     return true;
   }
 

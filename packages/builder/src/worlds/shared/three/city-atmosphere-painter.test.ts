@@ -97,7 +97,7 @@ function inspect(backend: Backend, cityPainter: (canvas: SoftwareCanvas, mesh: C
   const face = scene({ clouds: shell });
   const lamps = { lamps: quad(0,0,1,1,.1,[1,.7,.24,1]) }, night = cityLighting({ light: 0 });
   const cloudDay = scene({ clouds: core }), cloudNight = scene({ clouds: core },night);
-  const lightDay = scene(lamps), lightNight = scene(lamps,night), nightCloud = scene({ clouds: cloud },night);
+  const unlit = scene(undefined,night), lightDay = scene(lamps), lightNight = scene(lamps,night), nightCloud = scene({ clouds: cloud },night);
   const first = scene(ground), loaded = uploaded(), oldPuts = puts;
   const repeat = scene(ground), extraUploads = uploaded()-loaded, extraPuts = puts-oldPuts;
   const shifted: SceneCamera = { ...camera, ox: camera.ox+29, project: ([x = 0, y = 0, z = 0]) => ({ x: camera.ox+29+4*x, y: camera.oy+4*z, depth: y }) };
@@ -117,7 +117,7 @@ function inspect(backend: Backend, cityPainter: (canvas: SoftwareCanvas, mesh: C
     high: pixel(far,-5,0), back: pixel(back,.125,.25), front: pixel(front,.125,.25),
     hidden: same(pixel(hidden,.125,.25),pixel(solid,.125,.25)), day: pixel(soft,.125,.25), night: pixel(nightCloud,.125,.25),
     cloudDay: pixel(cloudDay,0,0), cloudNight: pixel(cloudNight,0,0),
-    lightDay: pixel(lightDay,0,0), lightNight: pixel(lightNight,0,0), repeat: same(first,repeat),
+    halo: pixel(lightNight,1.5,0)[0] - pixel(unlit,1.5,0)[0], lightDay: pixel(lightDay,0,0), lightNight: pixel(lightNight,0,0), repeat: same(first,repeat),
     revised: !same(revised,first), clear: same(clear,base), extraUploads, extraPuts, error, balanced,
   };
 }
@@ -160,5 +160,9 @@ describe.skipIf(!process.env.NOOPOLIS_PLAYWRIGHT)("the same atmospheric pixels r
     return () => browser.close();
   });
   for (const backend of ["webgl","software"] as const)
-    test(backend, async () => check(await page.evaluate(backend => window.probe(backend), backend)));
+    test(backend, async () => {
+      const probe = await page.evaluate(backend => window.probe(backend), backend);
+      check(probe);
+      if (backend === "webgl") assert.ok(probe.halo > 0, "the lamp casts a halo outside its outline");
+    });
 });
