@@ -15,7 +15,8 @@ export interface AirLevels {
   aerosol: number; water: number; angstrom: number; albedo: number; mixing: number;
   // A low deck or fog: its base and top over the ground in metres and how far one sees inside it; null without one.
   ceiling: number | null; top: number; inside: number;
-  // How much of the sky is cloud seen from under it, its stratiform share, and how dark its base is (0 thin, 1 storm).
+  // How much of the sky is cloud seen from under it, its stratiform share (rain falls from a closed layer), and how dark
+  // its base is (0 thin, 1 storm).
   cover: number; deck: number; dark: number;
   // The city's light on the night sky: straight RGB 0 to 1 and its strength.
   glow: readonly [number, number, number]; glowLevel: number;
@@ -72,7 +73,7 @@ export function airLevels(weather: AirWeather | null | undefined, city?: CityAir
   const inside = ceiling === 0 ? clamp(KOSCHMIEDER / (aerosol + water + Math.max(fog, 0.3) * KOSCHMIEDER / 180), 40, 600) : 60;
   return {
     visibility, aerosol, water, angstrom: air.angstrom, albedo: air.albedo, mixing: air.mixingM,
-    ceiling, top, inside, cover: ceiling !== null ? Math.max(overcast, 0.98) : overcast, deck: ceiling !== null ? 1 : decked,
+    ceiling, top, inside, cover: ceiling !== null ? Math.max(overcast, 0.98) : overcast, deck: ceiling !== null ? 1 : Math.max(decked, rain),
     dark: clamp(0.25 * decked + 0.8 * rain + 0.25 * Math.min(1, drizzle / 0.5) + (ceiling !== null && ceiling > 0 ? 0.1 : 0)),
     glow: hexRgb(air.glow), glowLevel: air.glowLevel,
   };
