@@ -11,8 +11,10 @@ import { gullMesh, pigeonMesh, type GullPose, type PigeonPose } from "../three/b
 
 // A pigeon's grey, which tints its body and wings.
 const PIGEON = materialRgb("#8a8f99");
-// Pixels a unit below which pigeons, then gulls, are not drawn, and how far past the view's edge a flock still is.
-export const PIGEON_SCALE = 14, GULL_SCALE = 4;
+// Pixels a unit below which pigeons, then gulls, are not drawn from a parallel view, and how far past the view's edge a
+// flock still is. From a real eye, how near a flock or a gull circle must be: a pigeon farther than some 45 m, or a gull
+// past 300 m, is a few pixels.
+export const PIGEON_SCALE = 14, GULL_SCALE = 4, PIGEON_REACH = 45 * PER_METRE, GULL_REACH = 300 * PER_METRE;
 const PAD = 4;
 
 const instance = (bird: Bird): TrafficInstance => ({
@@ -23,11 +25,13 @@ const instance = (bird: Bird): TrafficInstance => ({
 
 /** The birds in view `seconds` into the session, the pigeons shying from `walkers`. */
 export function birdTraffic(map: CityMap | undefined, seconds: number, camera: AxisView, walkers: readonly { at?: Point | undefined }[]): TrafficInstance[] {
-  if (!map || map.hasTerrain || camera.scale < GULL_SCALE) return [];
+  const eye = camera.perspective?.eye;
+  if (!map || map.hasTerrain || (!eye && camera.scale < GULL_SCALE)) return [];
   const spots = birdSpots(map), birds: Bird[] = [], [l, r, n, f] = visibleGroundBounds(camera, WALK_Y, PAD);
-  const inView = (x: number, z: number): boolean => x >= l && x <= r && z >= n && z <= f;
-  if (camera.scale >= PIGEON_SCALE) for (const flock of spots.flocks) if (inView(flock.x, flock.z)) pigeons(flock, seconds, walkers, WALK_Y, birds);
-  for (const circle of spots.gulls) if (inView(circle.x, circle.z)) gulls(circle, seconds, WALK_Y, birds);
+  const inView = (x: number, z: number, reach: number): boolean => x >= l && x <= r && z >= n && z <= f &&
+    (!eye || Math.hypot(x - (eye[0] ?? 0), WALK_Y - (eye[1] ?? 0), z - (eye[2] ?? 0)) < reach);
+  if (eye || camera.scale >= PIGEON_SCALE) for (const flock of spots.flocks) if (inView(flock.x, flock.z, PIGEON_REACH)) pigeons(flock, seconds, walkers, WALK_Y, birds);
+  for (const circle of spots.gulls) if (inView(circle.x, circle.z, GULL_REACH)) gulls(circle, seconds, WALK_Y, birds);
   return birds.map(instance);
 }
 
