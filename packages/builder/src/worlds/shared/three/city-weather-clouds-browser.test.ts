@@ -26,7 +26,8 @@ const renderer = new WebGLRenderer({ canvas, alpha: true, preserveDrawingBuffer:
 renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.autoClear = false; renderer.setClearColor(0, 0);
 const sky = new SkyDraws(renderer), scene = new Scene(), camera = new AxisCamera(), mesh = new Mesh();
 mesh.frustumCulled = false;
-const view = sceneCamera(city.bounds, 30, { yaw: 0, tilt: Math.PI / 2 - 1e-3, zoom: 1, orbitPan: { x: 0, y: 0 } }, w, h);
+const cameraAt = zoom => sceneCamera(city.bounds, 30, { yaw: 0, tilt: Math.PI / 2 - 1e-3, zoom, orbitPan: { x: 0, y: 0 } }, w, h);
+let view = cameraAt(1);
 let forecast = createCityWeather(city);
 function draw(weather, t, light = 1, clouds = true) {
   const streams = forecast({ renderTick: t, weather, daylight: { light } }, view);
@@ -63,7 +64,8 @@ window.over = (weather, light, colour) => {
   }
   return { darker: darker / (w * h), lighter: lighter / (w * h), colour: [before[0], before[1], before[2]] };
 };
-window.look = (weather, t = 200, fresh = true) => {
+window.look = (weather, t = 200, fresh = true, zoom = 1) => {
+  view = cameraAt(zoom);
   if (fresh) forecast = createCityWeather(city);
   const s = draw(weather, t), gl = renderer.getContext();
   // A lost context reads back zeros, the same as a clear sky.
@@ -104,8 +106,8 @@ async function open(t: TestContext) {
   t.onTestFinished(() => assert.deepEqual(errors, []));
   await page.setContent(`<!doctype html><html><body style="margin:0"><canvas style="width:${size.width}px;height:${size.height}px"></canvas></body></html>`);
   await page.addScriptTag({ content: bundle.outputFiles[0]?.text ?? "" });
-  const look = (weather: object, t = 200, fresh = true): Promise<Look> =>
-    page.evaluate(([w, at, f]) => (window as unknown as { look(w: object, t: number, f: boolean): Look }).look(w, at, f), [weather, t, fresh] as const);
+  const look = (weather: object, t = 200, fresh = true, zoom = 1): Promise<Look> =>
+    page.evaluate(([w, at, f, z]) => (window as unknown as { look(w: object, t: number, f: boolean, z: number): Look }).look(w, at, f, z), [weather, t, fresh, zoom] as const);
   const over = (weather: object, light: number, colour: readonly number[]): Promise<Over> =>
     page.evaluate(([w, l, c]) => (window as unknown as { over(w: object, l: number, c: readonly number[]): Over }).over(w, l, c), [weather, light, colour] as const);
   return { look, over };
@@ -143,7 +145,7 @@ test("cumulus grow and merge as cover rises, then close into a deck with thinner
   const few = patches((await look({ ...fair, cloud: .2, deck: 0 })).grid, .5);
   const half = patches((await look({ ...fair, cloud: .5, deck: 0 })).grid, .5);
   const most = patches((await look({ ...fair, cloud: .8, deck: 0 })).grid, .5);
-  assert.ok(few.cover > .05 && few.cover < .35 && few.sizes.length >= 6, "fair weather: scattered cumulus");
+  assert.ok(few.cover > .05 && few.cover < .35 && few.sizes.length >= 6, `fair weather: scattered cumulus (${few.cover}, ${few.sizes.length} patches)`);
   assert.ok(spread(few.sizes) > .5, "of many sizes, not identical puffs");
   assert.ok(half.cover > few.cover + .15 && mean(half.sizes) > 2 * mean(few.sizes), "they grow and merge");
   assert.ok(most.cover > half.cover + .15 && Math.max(...most.sizes) > .5 * most.sizes.reduce((a, b) => a + b, 0), "mostly one broken mass");
@@ -165,7 +167,9 @@ test("shadows are cast from the clouds above them, and frames reuse every GPU re
   for (let i = 1; i <= 30; i++) last = await look({ ...fair, cloud: .45 }, 30 + i * .05, false);
   assert.deepEqual(last.memory, first.memory, "no texture or geometry made per frame");
   assert.equal(last.counts.clouds - first.counts.clouds, 30);
-  assert.equal(last.level, 2, "a pinned high tier, one level less with the whole city in view");
+  assert.equal(last.level, 3, "the city retains the pinned high tier");
+  const far = await look({ ...fair, cloud: .45 }, 32, false, .25);
+  assert.equal(far.level, 2, "one level less at distant overview zoom");
 });
 
 test("a rainy night's deck never darkens the ground under it and leaves a lit window's colour as it is", options, async (t) => {
