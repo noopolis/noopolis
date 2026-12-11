@@ -226,7 +226,7 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   parts, such as the Jungian Persona, Ego, Shadow, Self and Anima or Animus, that each advise once in private before the
   person says one line (`scripts/society-council.ts`), all on one model (an LLM body's own, else the one picked for the
   parts, else the first chat model in Providers; with none the parts stay quiet and the feed says so). Councils reach
-  only the observer (the profile's Inner council, the feed), never the world. In a place, whoever said the last line
+  only the observer (the Talk tab's Inner council, the feed), never the world. In a place, whoever said the last line
   waits for a reply, and a line that repeats one said there is turned down and named in the next try's prompt. Browser models run in one worker (`scripts/local-models-worker.ts`) that loads
   Transformers.js or WebLLM only when one of their models is installed or used; the engines are worker chunks of
   their own (`engine-*`), which the offline file imports from jsDelivr at the pinned versions instead of inlining,
