@@ -48,18 +48,23 @@ const worn = (lines: readonly PlaceLine[]): Set<string> => {
   return new Set([...counts].filter(([, count]) => count >= WORN).map(([word]) => word));
 };
 
+/** The words that name a place's and a person's work (its signs, menu, roles and duties): talk at work comes back to them
+ * all day, so they never count as going over old ground. */
+export const vocabulary = (text: string): Set<string> => topicsOf(text);
+
 /** Whether every sentence of the line is a question. */
 export const asksOnly = (line: string): boolean =>
   line.trim().split(/(?<=[.!?])\s+/).filter((part) => /\p{L}/u.test(part)).every((part) => /\?["”')]*$/.test(part.trim())) && /\?/.test(line);
 
-/** Why `line`, by `speaker`, is no reply to what was said in the place today (oldest first), or "" when it is one. */
-export function notAReply(line: string, speaker: string, today: readonly PlaceLine[]): string {
+/** Why `line`, by `speaker`, is no reply to what was said in the place today (oldest first), or "" when it is one. Words
+ * of `work` are never worn. */
+export function notAReply(line: string, speaker: string, today: readonly PlaceLine[], work: ReadonlySet<string> = new Set()): string {
   if (today.some((said) => repeats(line, said.text))) return "it says again what was already said today";
   const open = opening(line);
   if (open && today.slice(-SHAPE).some((said) => opening(said.text) === open)) return "it opens like a recent line (\"" + open + "...\")";
   const start = opening(line, 2), mine = today.filter((said) => said.who === speaker).at(-1);
   if (start && mine && opening(mine.text, 2) === start) return "it opens like your last line (\"" + start + "...\")";
-  const old = [...topicsOf(line)].filter((word) => worn(today).has(word));
+  const old = [...topicsOf(line)].filter((word) => worn(today).has(word) && !work.has(word));
   if (old.length >= 2) return "it goes over " + old.slice(0, 2).join(" and ") + " again";
   const last = today.at(-1);
   if (last && last.who !== speaker && asksOnly(last.text) && asksOnly(line)) return "it answers a question with another question";
