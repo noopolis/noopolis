@@ -1,7 +1,7 @@
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
-import { withinBuildBudget } from "./look-kit.ts";
+import { buildBudget, withinBuildBudget } from "./look-kit.ts";
 import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
@@ -244,12 +244,12 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const close = closest(candidates), face = faceOf(motion);
   const acting: FrameActing = { talking: (id) => face?.(id) === "talking",
     mates: matesOf(candidates.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
-  const until = performance.now() + budget;
+  const frameBudget = buildBudget(budget);
   let pending = false;
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const tick = motionTick(motion);
-    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(until, () =>
+    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(frameBudget, () =>
       bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting));
     // A close body whose parts are not built yet shows its near model meanwhile, or its plain figure.
     const shown = close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined;

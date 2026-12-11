@@ -106,3 +106,19 @@ test("an idle look comes alive only at detail size, every part on one pose of it
   // Held still, nothing breathes.
   assert.ok(parts(40, { ...alive, reducedMotion: true }).every((part) => !isIdlePacked(part.deformation)));
 });
+
+test("a crowd coming close builds its new parts a few a frame, drawing the rest plainer until they are in", () => {
+  const poses = Array.from({ length: closeBodies }, (_, i) => ({ id: "budget" + i, mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
+  const walkers = trafficInstances(poses, "modern", {}, undefined, bodyLookResolver({ id: "w", people: poses.map((p) => ({ id: p.id, bodyLook: "person" as const })) }));
+  const scale = (closeHeight + 10) / (1.2 * (walkers[0]?.scale ?? 1));
+  const camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> = { w: 4000, h: 4000, scale, down: [0, -1, 0],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }) };
+  const faced = (parts: readonly { mesh: CityMesh }[]): number =>
+    parts.filter((part) => walkers.some((w) => w.body?.look?.face("neutral") === part.mesh)).length;
+  const first = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0);
+  assert.ok(first.pending, "a frame with no budget left leaves bodies waiting");
+  let frames = 1, frame = first;
+  while (frame.pending && frames < 2000) { frame = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0); frames++; }
+  assert.ok(!frame.pending && frames > 2, "each frame builds at least one part until all are in (" + frames + " frames)");
+  assert.equal(faced(frame.traffic ?? []), closeBodies);
+});
