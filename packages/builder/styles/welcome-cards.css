@@ -1,4 +1,9 @@
-.welcome-center:not(.choosing) { gap: clamp(20px, 3.7vh, 38px); padding-top: clamp(42px, 11vh, 120px); }
+/* The welcome fits one screen from 1440 by 900 up, its footer included, over the scene loop. */
+.welcome-center:not(.choosing) { gap: clamp(16px, 3vh, 34px); padding-top: clamp(24px, 6.5vh, 104px); padding-bottom: clamp(14px, 2vh, 24px); }
+@media (max-height: 800px) { .welcome-center:not(.choosing) { padding-top: clamp(14px, 3vh, 28px); gap: clamp(12px, 2vh, 20px); } }
+.home-video { position: absolute; inset: 0; z-index: -1; overflow: hidden; background: var(--surface-base); pointer-events: none; }
+.home-video video { width: 100%; height: 100%; object-fit: cover; }
+.home-video::after { content: ""; position: absolute; inset: 0; background: var(--welcome-cards-video-scrim); }
 .canvas-greeting h1 { font-size: var(--text-hero-sm); }
 .canvas-greeting p { max-width: 56ch; font-size: var(--text-lead); margin-top: 17px; }
 .canvas-greeting a {
@@ -8,39 +13,22 @@
   text-underline-offset: .18em;
 }
 .canvas-greeting a:hover, .canvas-greeting a:focus-visible { color: var(--lime); text-decoration-color: currentColor; }
-.welcome-tools {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(9px, 1.5cqi, 17px);
-  width: min(100%, 640px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none;
+/* The one start, a slim row under the picks: a mark, its name, what it does and an arrow. */
+.welcome-tools { display: block; width: min(100%, 1180px); padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.start-row {
+  display: flex; align-items: center; gap: var(--space-3); width: 100%;
+  padding: var(--space-2) var(--space-4) var(--space-2) var(--space-2); text-align: left;
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+  color: var(--text-muted); font-size: var(--text-md);
 }
-/* The one start card lies on its side: the town on the left, what it does on the right. */
-.welcome-tools .start-card { flex-direction: row; align-items: stretch; }
-.welcome-tools .start-card .start-art { flex: 0 0 46%; aspect-ratio: 1.74; border-bottom: 0; border-right: 1px solid var(--welcome-cards-start-art-line); }
-.welcome-tools .start-card .preset-info { flex: 1 1 auto; min-width: 0; align-self: center; padding: var(--space-4) var(--space-5); }
-.welcome-tools .start-card .preset-card-title { font-size: var(--text-xl); }
-.welcome-tools .start-card .preset-desc { font-size: var(--text-md); white-space: normal; }
-/* Each start card is a PresetCard; only the tinted art and the accent of its arrow are its own. */
-.welcome-tools .start-card {
-  --paper: var(--welcome-cards-start-card-paper); --light: var(--welcome-cards-start-card-light); --accent: var(--welcome-cards-start-card-accent);
+.start-row > strong { flex: none; color: var(--text-strong); font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.start-row-detail { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.start-row-mark {
+  display: grid; place-items: center; flex: none; width: var(--control-md); height: var(--control-md);
+  border-radius: var(--radius-sm); background: var(--brand-fill); color: var(--lime);
 }
-.start-card.organization { --paper: var(--welcome-cards-organization-paper); --light: var(--welcome-cards-organization-light); --accent: var(--welcome-cards-organization-accent); }
-.start-card.presets { --paper: var(--welcome-cards-presets-paper); --light: var(--welcome-cards-presets-light); --accent: var(--welcome-cards-presets-accent); }
-.start-art {
-  position: relative; display: block; aspect-ratio: 1.74; width: 100%;
-  border-bottom: 1px solid var(--welcome-cards-start-art-line); background-color: var(--paper);
-  background-image: radial-gradient(ellipse at 50% 87%, var(--light), transparent 79%);
-}
-.start-art::before, .start-card.presets .start-art::after {
-  content: ""; position: absolute; inset: 0; background: center / 96% auto no-repeat;
-}
-.start-card.society .start-art::before { background-image: url("../src/assets/welcome-city.webp"); }
-.start-card.organization .start-art::before { background-image: url("../src/assets/welcome-office.webp"); }
-.start-card.presets .start-art::before { background-image: url("../src/assets/welcome-summit.webp"); background-size: 90% auto; background-position: 118% 30%; }
-.start-card.presets .start-art::after {
-  clip-path: polygon(0 0, 62% 0, 33% 100%, 0 100%); background-color: var(--welcome-cards-start-art-fill-2);
-  background-image: url("../src/assets/welcome-city.webp"); background-size: 94% auto; background-position: -235% 80%;
-}
-.start-card .preset-name > .icon { color: var(--accent); }
-.start-card:hover, .start-card:focus-visible { border-color: var(--accent); }
+.start-row > .icon:last-child { flex: none; color: var(--lime); }
+.start-row:hover, .start-row:focus-visible { border-color: var(--lime); background: var(--surface-raised); }
 /* Our picks: the four stories as big cover cards under one plain heading, two by two on narrow screens. */
 .our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); }
 .our-picks h2 { font-size: var(--text-2xl); font-weight: var(--weight-strong); color: var(--text-strong); }
@@ -139,9 +127,7 @@
 }
 @container (max-width: 570px) {
   .welcome-center:not(.choosing) { padding: clamp(25px, 5vh, 55px) 15px 22px; gap: 21px; }
-  .welcome-tools { grid-template-columns: minmax(0, 1fr); width: min(410px, 100%); gap: 8px; }
-  .welcome-tools .start-card { flex-direction: row; }
-  .start-art { flex: 0 0 29%; min-height: 76px; height: auto; aspect-ratio: auto; border-bottom: 0; border-right: 1px solid var(--welcome-cards-start-art-line); }
+  .start-row-detail { display: none; }
   .canvas-greeting p { margin-top: 12px; }
 }
 .open-folder-panel { display: grid; gap: 18px; margin-top: 18px; }

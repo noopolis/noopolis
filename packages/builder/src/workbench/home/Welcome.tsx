@@ -3,6 +3,7 @@ import * as React from "react";
 import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { coverUrl, type ViewState } from "../shared/index.ts";
+import { HomeVideo } from "./HomeVideo.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 // One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
@@ -84,19 +85,13 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
       <OurPicks />
       <div className="welcome-tools" role="group" aria-label="Start a project">
         {starts.map(([id, label, detail]) => (
-          <PresetCard
-            key={id}
-            as="button"
-            className={"start-card " + id}
-            ariaLabel={label}
-            dataAction="starter"
-            dataId={id}
-            ariaControls="starter-content"
-            cover={<span className="start-art" aria-hidden="true" />}
-            title={label}
-            headerEnd={<Icon name="right" />}
-            description={detail}
-          />
+          <button key={id} type="button" className={"start-row " + id} aria-label={label} data-action="starter" data-id={id}
+            aria-controls="starter-content">
+            <span className="start-row-mark"><Icon name="plus" /></span>
+            <strong>{label}</strong>
+            <span className="start-row-detail">{detail}</span>
+            <Icon name="right" />
+          </button>
         ))}
       </div>
       {saved && (
@@ -125,6 +120,7 @@ export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JS
   const choosing = choosingStart(ui);
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
+      {choosing ? null : <HomeVideo />}
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
         {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices saved={data.societies.length > 0} />}
       </div>

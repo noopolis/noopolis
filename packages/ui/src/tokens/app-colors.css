@@ -200,22 +200,12 @@
   --welcome-cards-a-ink: var(--brand);
   --welcome-cards-a-ink-2: var(--brand-line);
   --welcome-cards-start-card-paper: var(--brand-fill);
-  --welcome-cards-start-card-light: var(--brand-line);
-  --welcome-cards-start-card-accent: var(--brand);
-  --welcome-cards-start-card-line: var(--line-subtle);
-  --welcome-cards-start-card-fill: var(--surface-panel);
-  --welcome-cards-start-card-ink: var(--text-strong);
-  --welcome-cards-organization-paper: var(--group-coral-fill);
-  --welcome-cards-organization-light: var(--group-coral-border);
-  --welcome-cards-organization-accent: var(--group-coral);
-  --welcome-cards-presets-paper: var(--group-blue-fill);
-  --welcome-cards-presets-light: var(--group-blue-border);
-  --welcome-cards-presets-accent: var(--group-blue);
-  --welcome-cards-start-art-line: var(--glass-line);
-  --welcome-cards-start-art-fill: var(--brand-soft);
-  --welcome-cards-start-art-fill-2: var(--surface-raised);
-  --welcome-cards-small-ink: var(--text-muted);
-  --welcome-cards-start-card-fill-2: var(--surface-raised);
+  /* The home page's scene loop sits under this scrim, darkest behind the title and the footer. */
+  --welcome-cards-video-scrim: linear-gradient(180deg,
+    color-mix(in srgb, var(--surface-base) 88%, transparent) 0%,
+    color-mix(in srgb, var(--surface-base) 84%, transparent) 34%,
+    color-mix(in srgb, var(--surface-base) 62%, transparent) 66%,
+    color-mix(in srgb, var(--surface-base) 90%, transparent) 100%);
   --welcome-cards-welcome-action-ink: var(--text-strong);
   --welcome-cards-welcome-action-fill: var(--surface-raised);
   --welcome-cards-welcome-action-line: var(--line-subtle);
