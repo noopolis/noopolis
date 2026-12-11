@@ -1,7 +1,8 @@
 // What the clock shows of a society's minds: whether they run, the run's own last note, a warning set when they
 // woke (agents without a model, inner minds that stay quiet) and the last lines. The worker's notes never hide the
 // warning: it holds until the minds wake again.
-import type { MindEvent } from "../shared/index.ts";
+import { readAgentModel, societyNetworks, type Person, type Society } from "@noopolis/model";
+import { innerRunModel, ownRunModel, type MindEvent } from "../shared/index.ts";
 
 export interface MindLine { tick?: number | undefined; agent: string; text: string; kind: string }
 
@@ -35,4 +36,15 @@ export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string
       : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
         : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
   return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind, ...(tick !== undefined && { tick }) }].slice(-30) };
+}
+
+/** What the running minds were woken on; empty when nobody runs. A model picked or set up in Settings > Providers, a
+ * profile's voice, starting memory, networks, items or bank, Banking itself or a place's bundles (how its counter takes
+ * payment, its payroll) changed while the session plays wakes the minds again on it, so a till opened after Play still
+ * takes the sales and pays the wages. */
+export function mindRunKey(project: Society, minded: readonly Person[], narrator: string): string {
+  return minded.length ? JSON.stringify([narrator, societyNetworks(project), project.liveSession?.banking ?? null,
+    project.teams.map((team) => [team.id, team.bundles ?? null]), minded.map((person) =>
+      [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", innerRunModel(project, person)?.ref ?? "", person.soul ?? "", person.seed ?? "",
+        person.items ?? null, person.bank ?? null])]) : "";
 }

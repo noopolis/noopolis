@@ -56,7 +56,8 @@ export function bundleParams(bundle: Bundle, attached?: AttachedBundle): Params 
   const out: Params = {};
   for (const [name, field] of Object.entries(bundle.params ?? {})) {
     const given = attached?.params?.[name];
-    const fits = given !== undefined && (field.type === "text" ? typeof given === "string"
+    const fits = given !== undefined && (field.type === "choice" ? field.options.some((option) => option.value === given)
+      : field.type === "text" ? typeof given === "string"
       : field.type === "number" ? typeof given === "number"
         : field.type === "menu" ? Array.isArray(given) && (given.length === 0 || isRows(given))
           : isList(given));
@@ -133,7 +134,9 @@ const runs = (pkg: string | undefined, packages: readonly string[] | undefined):
 function actionsOf(bundle: Bundle, key: string, params: Params, packages?: readonly string[]): ActionSetup[] {
   const thing = bundle.things?.[key];
   if (!thing) return [];
-  return Object.entries(thing.actions).filter(([, action]) => runs(action.package, packages)).flatMap(([name, action]) => {
+  const chosen = (when: Record<string, string[]> | undefined): boolean =>
+    !when || Object.entries(when).every(([param, values]) => values.includes(String(params[param] ?? "")));
+  return Object.entries(thing.actions).filter(([, action]) => runs(action.package, packages) && chosen(action.when)).flatMap(([name, action]) => {
     const gives = typeof action.gives === "string" ? { label: action.gives } : action.gives;
     const over = rowsParam([name, action.needs, gives?.label, gives?.use, typeof action.moves?.sum === "string" ? action.moves.sum : undefined, action.wears, action.takesOff]);
     const rowsValue = over ? params[over] : undefined;
@@ -203,7 +206,8 @@ export function placeSetup(attached: readonly AttachedBundle[], options: SetupOp
     }
     for (const [key, thing] of Object.entries(bundle.things ?? {})) {
       const actions = actionsOf(bundle, key, params, options.packages);
-      // A thing whose every action belongs to a package not installed (a counter's card reader) is not there.
+      // A thing whose every action belongs to a package not installed (a counter's card reader) or to a choice not made
+      // (its cash till while it takes cards only) is not there.
       if (!actions.length && Object.keys(thing.actions).length) continue;
       let label = fill(thing.label, params) || key;
       for (let n = 2; setup.things.some((other) => other.label === label); n += 1) label = fill(thing.label, params) + " " + n;

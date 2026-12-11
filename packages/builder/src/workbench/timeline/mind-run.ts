@@ -1,10 +1,10 @@
 // Each agent's mind, as its profile sets it, wakes when the session plays and holds still while it is paused.
 // There is no run to start by hand: bodies, rules, models and narrator voices all come from the agents' profiles.
 import * as React from "react";
-import { readAgentModel, societyNetworks, type Society } from "@noopolis/model";
+import type { Society } from "@noopolis/model";
 import { savedRunValue, putRunValue } from "../../simulation/live/index.ts";
-import { liveWhereabouts, innerRunModel, onMindEvent, ownRunModel, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
-import { applyMindEvent, NO_MINDS, wakeWarning, type MindRun } from "./mind-run-state.ts";
+import { liveWhereabouts, onMindEvent, pauseProfileRun, runsInWorld, startProfileRun, stopProfileRun, useConfiguredModels } from "../shared/index.ts";
+import { applyMindEvent, mindRunKey, NO_MINDS, wakeWarning, type MindRun } from "./mind-run-state.ts";
 
 export type { MindLine, MindRun } from "./mind-run-state.ts";
 
@@ -15,11 +15,7 @@ const awake = new Map<string, { key: string; stop?: ReturnType<typeof setTimeout
 /** Wakes the society's minds while `playing`. The city clock never waits for them. */
 export function useProfileMinds(project: Society, playing: boolean, restored: boolean): MindRun {
   const minded = project.people.filter(runsInWorld(project));
-  // A model picked or set up in Settings > Providers, or a profile's voice, starting memory or networks changed
-  // while the session plays, wakes the minds again on it.
-  const narrator = useConfiguredModels()[0]?.ref ?? "";
-  const key = minded.length ? JSON.stringify([narrator, societyNetworks(project), minded.map((person) =>
-    [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", innerRunModel(project, person)?.ref ?? "", person.soul ?? "", person.seed ?? ""])]) : "";
+  const key = mindRunKey(project, minded, useConfiguredModels()[0]?.ref ?? "");
   const projectRef = React.useRef(project);
   projectRef.current = project;
   const [run, setRun] = React.useState<MindRun>(NO_MINDS);

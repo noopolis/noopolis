@@ -9,9 +9,14 @@ const banking = bankingPackage.id;
 type Action = NonNullable<Bundle["things"]>[string]["actions"][string];
 
 /** `name` paid by debit or by credit card into this place's till, the `sum` it costs, with what it `gives` in the same
- * action; neither runs unless Banking is installed. */
-export const byCard = (name: string, sum: string, gives?: Action["gives"]): Record<string, Action> => Object.fromEntries((["debit", "credit"] as const).map((from) =>
-  [name + " by " + from + " card", { package: banking, moves: { from, to: "place", sum }, ...(gives && { gives }) }]));
+ * action; neither runs unless Banking is installed, nor unless the place's choices are those `when` lists. */
+export const byCard = (name: string, sum: string, gives?: Action["gives"], when?: Action["when"]): Record<string, Action> => Object.fromEntries((["debit", "credit"] as const).map((from) =>
+  [name + " by " + from + " card", { package: banking, moves: { from, to: "place", sum }, ...(gives && { gives }), ...(when && { when }) }]));
+
+/** `name` paid in cash into this place's till, the `sum` it costs; runs only while Banking is installed (a till is the
+ * owner's account), and only while the place's choices are those `when` lists. */
+export const inCash = (name: string, sum: string, when?: Action["when"]): Record<string, Action> =>
+  ({ [name + " in cash"]: { package: banking, moves: { from: "cash", to: "place", sum }, ...(when && { when }) } });
 
 export const bankingBundles: Bundle[] = [
   {

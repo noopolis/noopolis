@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { installBanking, removeBanking } from "./banking.ts";
-import { heldItemBundles, installedPackages, offeredItemPresets } from "./package-items.ts";
+import type { Item } from "./bundle-schema.ts";
+import { fillWallets, heldItemBundles, installedPackages, offeredItemPresets } from "./package-items.ts";
 import { itemPresets } from "./items.ts";
 import { offeredBundles } from "./starter-bundles.ts";
 import { placeSetup } from "./place-setup.ts";
@@ -29,5 +30,15 @@ describe("items by package", () => {
     expect(heldItemBundles({ label: "phone", bundles: [{ bundle: "network-access" }] }, ["banking"]).map((entry) => entry.bundle)).toEqual(["network-access", "phone-banking"]);
     expect(heldItemBundles({ label: "phone" }, [])).toEqual([]);
     expect(heldItemBundles({ label: "laptop" }, ["banking"])).toEqual([]);
+  });
+});
+
+describe("installing Banking fills the wallets", () => {
+  it("gives each adult a debit card and some cash once, and children nothing", () => {
+    const people: { id: string; items?: Item[]; householdRole?: string }[] = [{ id: "lea" }, { id: "kid", householdRole: "child" },
+      { id: "max", items: [{ id: "c", kind: "money", label: "cash", count: 3 }] }];
+    expect(fillWallets(people)).toBe(2);
+    expect(people.map((person) => (person.items ?? []).map((item) => item.label + " " + item.count))).toEqual([["debit card 1", "cash 20"], [], ["cash 3", "debit card 1"]]);
+    expect(fillWallets(people)).toBe(0);
   });
 });

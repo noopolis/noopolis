@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { applyMindEvent, NO_MINDS, wakeWarning, type MindRun } from "./mind-run-state.ts";
+import { emptySociety, setPayroll, type Society } from "@noopolis/model";
+import { applyMindEvent, mindRunKey, NO_MINDS, wakeWarning, type MindRun } from "./mind-run-state.ts";
 
 const names = (id: string): string => ({ mara: "Mara", julian: "Julián" })[id] ?? id;
 
@@ -22,5 +23,15 @@ describe("the minds the clock shows", () => {
       { agent: "Julián", text: "says at the flat: “Nico lent me the rent.”", kind: "say" },
       { agent: "Julián", text: "inner council: followed Shadow (Persona, Shadow spoke)", kind: "council" },
     ]);
+  });
+
+  it("wakes the minds again when a place's payment or payroll changes while the city plays, so its till opens", () => {
+    const s: Society = { ...emptySociety("Corner"), teams: [{ id: "cafe", name: "Corner Café", parentId: null, color: "gold", description: "", mode: "swarm", dynamics: "" }],
+      people: [{ id: "lea", name: "Lea", role: "", story: "", goal: "", instructions: "", teamIds: ["cafe"], tools: [] }], liveSession: { banking: { balance: 100, creditLimit: 200 } } };
+    const before = mindRunKey(s, s.people, "");
+    const team = s.teams[0];
+    if (team) setPayroll(team, {});
+    expect(mindRunKey(s, s.people, "")).not.toBe(before);
+    expect(mindRunKey(s, [], "")).toBe("");
   });
 });

@@ -79,6 +79,14 @@ function Field({ name, field, value, people, recipes, onCommit }: {
           </div>
         </Row>
       );
+    case "choice":
+      return (
+        <Row label={field.label}>
+          <select className="ds-inline" aria-label={field.label} value={String(value)} onChange={(event) => onCommit(name, event.target.value)}>
+            {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          </select>
+        </Row>
+      );
     case "menu":
       return <Row label={field.label}><MenuRows label={field.label} rows={Array.isArray(value) ? value.filter((row): row is MenuRow => typeof row === "object") : []} onCommit={(rows) => onCommit(name, rows)} /></Row>;
     case "networks":

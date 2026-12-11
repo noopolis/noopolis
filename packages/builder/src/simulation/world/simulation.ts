@@ -1,7 +1,7 @@
 import { isMap, parseDocument, type Document } from "yaml";
 import { DEFAULT_STREET_TICK, simulationSource, yamlText, defaultForecast, normalizeForecast, weatherDeclarations, daylightDeclarations, daylightState,
   forecastState, weatherClock, authoredTransportModes, effectivePublicTransport, modernTransitCity, transportPackageKind, transportPackages,
-  personalTransportPackage, bankingPackage, bankingInstalled, installBanking, removeBanking, clothingInstalled, clothingPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
+  personalTransportPackage, bankingPackage, bankingInstalled, fillWallets, installBanking, removeBanking, clothingInstalled, clothingPackage, type Forecast, type SimWorld, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { transitCapacity, type TransitCapacity } from "../../worlds/contract/index.ts";
 import { applyWorldTransport } from "./world-transport.ts";
@@ -70,7 +70,7 @@ export function installWorldPackage(s: Society, id: string): void {
   const item = worldPackages.find((entry) => entry.id === id);
   if (!item) throw Error("Choose a simulation package.");
   if (id === personalTransportPackage.id) return installPersonalTransport(s);
-  if (id === bankingPackage.id) return installBanking(s);
+  if (id === bankingPackage.id) { installBanking(s); fillWallets(s.people); return; }
   if (id === clothingPackage.id) return installClothing(s);
   const kind = transportPackageKind(id);
   if (kind) {

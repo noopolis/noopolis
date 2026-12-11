@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -10,6 +10,7 @@ import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-ta
 import { noteMessage } from "./org-chat.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
+import { noteInWorld, saleNote } from "./world-notes.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
 export interface AgentMind {
@@ -167,6 +168,8 @@ export function mindWorker(projectId: string): Worker {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
         noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where, frames.get(projectId)?.tick, event.beat);
       }
+      const sale = event.kind === "act" && event.agent && event.text ? saleNote(event.text) : undefined;
+      if (sale && event.agent) noteInWorld(event.agent, sale);
       const deed = event.kind === "act" && event.agent && event.text ? deedOf(event.text, !!event.go) : null;
       if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time, undefined, frames.get(projectId)?.tick);
       for (const listener of listeners) listener(projectId, event);
@@ -299,7 +302,7 @@ const mealBrief = (meals: readonly Meal[]): string => meals.length ? "Your house
   .join(" and ") + " together at home in the kitchen; be home for them." : "";
 
 /** Who takes part in the world run: every agent whose mind was set in its profile and, while Banking is installed,
- * every agent the world moves money for even on its default rules: one holding a card or its own bank values, and the
+ * every agent the world moves money for even on its default rules: one holding a card, cash or its own bank values, and the
  * staff a place with payroll pays. Without this a café regular with a debit card never buys and no wage is paid. */
 export function runsInWorld(project: Society): (person: Person) => boolean {
   if (!readBanking(project)) return (person) => !!person.mind;
@@ -308,7 +311,7 @@ export function runsInWorld(project: Society): (person: Person) => boolean {
     const setup = teamSetup(project, team);
     return setup.wages ? setup.staff : [];
   }));
-  const carded = (person: Person): boolean => supportedItems(person.items ?? [], packages).some((item) => item.label === DEBIT_CARD || item.label === CREDIT_CARD);
+  const carded = (person: Person): boolean => supportedItems(person.items ?? [], packages).some((item) => item.label === DEBIT_CARD || item.label === CREDIT_CARD || item.label === CASH);
   return (person) => !!person.mind || !!person.bank || paid.has(person.id) || carded(person);
 }
 
