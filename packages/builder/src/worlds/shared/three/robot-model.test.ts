@@ -9,6 +9,15 @@ import { trafficInstances } from "./traffic-models.ts";
 const points = (mesh: CityMesh) => mesh.faces.flatMap((face) => face.points);
 const files = ["robot", "robot-far"];
 
+test("the ridden horse uses its authored skin and leaves the enamel for the rider", async () => {
+  await preloadBodyModels(["far", "robot-far"]);
+  const [horse] = trafficInstances([{ id: "spindle-003", mode: "horse", at: [0, 0, 0] }]);
+  const mount = horse?.body?.carrierMesh;
+  assert.ok(mount && mount.faces.length > 200 && mount.faces.length < 420);
+  assert.ok(mount.faces.every((face) => !("tint" in face)));
+  assert.ok(horse?.mesh.faces.some((face) => "tint" in face));
+});
+
 test("distant riders meet the same saddle as close riders", async () => {
   await preloadBodyModels(files);
   for (const mode of ["cycle", "cart", "horse"]) {

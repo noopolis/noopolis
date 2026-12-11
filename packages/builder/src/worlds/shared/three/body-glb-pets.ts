@@ -68,7 +68,7 @@ function paintOf(coat: Coat, part: string, fields: readonly number[]): Material 
 const step = (light: number): number => Math.round(light * 40) / 40;
 
 /** Writes an authored model into a mesh in a coat. */
-export function drawGlbAnimal(m: MeshSink, mesh: GlbMesh, coat: Coat): void {
+export function drawGlbAnimal(m: Pick<MeshSink, "face">, mesh: GlbMesh, coat: Coat): void {
   const { parts, positions: p, fields: f, partOf, indices } = mesh, fields = [0, 0, 0, 0];
   const point = (i: number): Point => [p[i * 3]!, p[i * 3 + 1]!, p[i * 3 + 2]!];
   for (let t = 0; t + 2 < indices.length; t += 3) {
@@ -77,4 +77,15 @@ export function drawGlbAnimal(m: MeshSink, mesh: GlbMesh, coat: Coat): void {
     const pa = point(a), pb = point(b), pc = point(c), shade = part === "glint" || part === "pupil" ? 1 : (fields[0] ?? .77) * 1.3;
     m.face([pa, pb, pc], paintOf(coat, part, fields), step(shade * surfaceLight(pa, pb, pc)));
   }
+}
+
+/** Mounts and draught horses share the crowded street mesh. The rider owns the instance colour. */
+export function drawMount(sink: MeshSink, mesh: GlbMesh, x: number, z: number, coat: string): void {
+  const scale = 1.4;
+  drawGlbAnimal({
+    face(points, material, light) {
+      const paint = material === tinted ? coat : material === eyes ? "#241910" : material;
+      sink.face(points.map(([ahead = 0, up = 0, side = 0]) => [x + ahead * scale, up * scale, z + side * scale]), paint, light);
+    },
+  }, mesh, { marking: "none", mane: "#392721" });
 }

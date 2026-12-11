@@ -287,11 +287,12 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   const machine = hasRider && !bare && !parked && bodyModels("robot-far");
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
   const roadTag = model === "car" || model === "van" || model === "taxi" || model === "bus" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
-  const key = open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
+  const mounted = (model === "horse" || model === "cart" || model === "carriage") && bodyModels("far");
+  const key = (mounted ? "mount/" : "") + (open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
     : bare ? model + "/carrier" : hasRider
       ? [model, !!machine, hardware.chassis, hardware.head, hardware.display, hardware.aerial % 3 === 0,
         !!parked, model === "robot" && guide ? "guide" : ""].join("/")
-      : model + length + roadTag;
+      : model + length + roadTag);
   let mesh = templates.get(key);
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
