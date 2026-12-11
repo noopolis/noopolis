@@ -6,9 +6,9 @@ import type { WayKind } from "../layout/city-map-format.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { amsterdamElmColor } from "../layout/skin-amsterdam.ts";
 import { parisPlaneTreeColor } from "../layout/skin-paris.ts";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import type { Point2, Point3 } from "../../../shared/layout/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
-import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
 export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
@@ -75,6 +75,11 @@ export function drawTrees(
     const [x, z] = trees[index]!;
     const groundY = GROUND_Y + (map?.hasTerrain ? map.groundOffset(x, z) : 0);
     const seed = hashOf(index + 7919), size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180;
+    if (city === "amsterdam") {
+      drawElm(sink, x, z, groundY, seed, ELM_LEAVES[(seed >>> 4) % ELM_LEAVES.length]!, trunkColor);
+      if (spans) spans.set(-(index + 1), [from, sink.floats / 6, 0, 0]);
+      continue;
+    }
     const med = pal.treeStyle === "mediterranean";
     const cypress = (florence || med) && (seed >>> 2) % 3 === 0;
     const crown = florence
@@ -111,5 +116,50 @@ export function drawTrees(
       sink.triangle(narrow[i]!, narrow[j]!, [x, top, z], crown, 1.12);
     }
     if (spans) spans.set(-(index + 1), [from, sink.floats / 6, 0, 0]);
+  }
+}
+
+// The elm's crown in rings from its underside to its crown: height over the trunk's top and width, as shares of its size.
+const ELM_RINGS: readonly (readonly [number, number])[] = [[0.15, 0.66], [1.25, 1.06], [2.55, 0.74]];
+const ELM_SIDES = 5;
+// Summer elm leaves: olive greens with a warm cast, not the cool mint of a flat colour in shade.
+const ELM_LEAVES = ["#56702f", "#4b6a2d", "#62793a", "#45602c", "#5b7536", "#506b33"].map(rgb);
+
+// An Amsterdam elm: a tall bare trunk under a broad, rounded crown, its outline uneven from tree to tree, lit from above and
+// darker underneath, as the rows along the canals stand. About as many triangles as the plain crown (34 to 30).
+function drawElm(sink: BackdropSink, x: number, z: number, groundY: number, seed: number, crown: Rgb, trunk: Rgb): void {
+  const size = 0.8 + (seed % 41) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180, lean = ((seed >>> 3) % 9 - 4) * 0.04 * size;
+  const trunkTop = groundY + 2.4 * size, r = 1.75 * size, t = 0.14 * size;
+  const across = turn + Math.PI / 2, dx = Math.cos(across), dz = Math.sin(across);
+  for (const side of [1, -1]) {
+    const nx = -dz * side, nz = dx * side;
+    sink.quad([x - dx * t, groundY, z - dz * t], [x + dx * t, groundY, z + dz * t], [x + dx * t * 0.6 + lean, trunkTop, z + dz * t * 0.6],
+      [x - dx * t * 0.6 + lean, trunkTop, z - dz * t * 0.6], trunk, wallLight(nx, nz));
+  }
+  const cx = x + lean, wobble = (ring: number, i: number): number => 0.82 + ((seed >>> ((ring * ELM_SIDES + i) % 27)) % 7) * 0.06;
+  const rings = ELM_RINGS.map(([up, wide], ring) => Array.from({ length: ELM_SIDES }, (_, i): Point3 => {
+    const angle = turn + (i + ring * 0.5) * 2 * Math.PI / ELM_SIDES, w = r * wide * wobble(ring, i);
+    return [cx + Math.cos(angle) * w, trunkTop + up * size * (0.92 + 0.08 * wobble(ring + 1, i)), z + Math.sin(angle) * w];
+  }));
+  const bottom: Point3 = [cx, trunkTop - 0.1 * size, z], top: Point3 = [cx, trunkTop + 3.35 * size, z];
+  // Sunlit on top and toward the south, in shadow underneath: each vertex shaded by its height in the crown and its side.
+  const shade = (p: Point3): number => {
+    const up = (p[1] - bottom[1]) / (top[1] - bottom[1]);
+    return 0.58 + 0.5 * up + 0.08 * ((p[2] - z) / r) + 0.05 * ((p[0] - cx) / r);
+  };
+  const tri = (a: Point3, b: Point3, c: Point3): void => {
+    sink.vertex(a[0], a[1], a[2], crown, shade(a));
+    sink.vertex(b[0], b[1], b[2], crown, shade(b));
+    sink.vertex(c[0], c[1], c[2], crown, shade(c));
+  };
+  for (let i = 0; i < ELM_SIDES; i++) {
+    const j = (i + 1) % ELM_SIDES;
+    tri(bottom, rings[0]![j]!, rings[0]![i]!);
+    for (let ring = 0; ring + 1 < rings.length; ring++) {
+      const low = rings[ring]!, high = rings[ring + 1]!;
+      tri(low[i]!, low[j]!, high[i]!);
+      tri(low[j]!, high[j]!, high[i]!);
+    }
+    tri(rings[2]![i]!, rings[2]![j]!, top);
   }
 }
