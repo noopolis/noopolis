@@ -7,7 +7,7 @@ import { FOLLOW_SHOTS, SHOT_NAMES, type ShotMode } from "../layout/street-shot.t
 const ICONS: Readonly<Record<ShotMode, string>> = { sky: "map", shoulder: "person", street: "footsteps", closeup: "eye", platform: "train" };
 const HINTS: Readonly<Record<ShotMode, string>> = {
   sky: "From above, the whole street around them",
-  shoulder: "Behind and above them, walking with them",
+  shoulder: "Over the shoulder, behind and above them as they walk",
   street: "At eye height, looking along the street",
   closeup: "Face and hands, while they talk or work",
   platform: "A camera standing on the platform",

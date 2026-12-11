@@ -9,7 +9,7 @@ export type ShotMode = "sky" | "shoulder" | "street" | "closeup" | "platform";
 /** The shots the viewer cycles through while following someone, in order. */
 export const FOLLOW_SHOTS: readonly ShotMode[] = ["sky", "shoulder", "street", "closeup"];
 export const SHOT_NAMES: Readonly<Record<ShotMode, string>> = {
-  sky: "Sky", shoulder: "Over the shoulder", street: "Street level", closeup: "Close-up", platform: "Platform",
+  sky: "Sky", shoulder: "Shoulder", street: "Street level", closeup: "Close-up", platform: "Platform",
 };
 
 export interface ShotPose { eye: Vec3; look: Vec3; fov: number }
