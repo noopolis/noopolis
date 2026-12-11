@@ -1,10 +1,20 @@
-// Whether the world draws an agent as a woman or a man: read from how its profile speaks of it (the pronouns in its
-// story, goal and instructions). Looks only; a profile that names neither leaves the body to its id's own seed.
+// How the world draws a person body from its profile: a woman or a man by how its profile speaks of it (the pronouns
+// in its story, goal and instructions), its age in years, and the hair, skin, glasses and clothes its appearance
+// picks or describes (@noopolis/model appearance.ts). Looks only; what a profile leaves out stays the id's own seed.
+import { appearanceOf, type Appearance, type AppearancePicks } from "@noopolis/model";
 
 /** How a person body presents: its face, hair, beard and build follow it. */
 export type Presentation = "woman" | "man";
 
 interface Profile { story?: string | undefined; goal?: string | undefined; instructions?: string | undefined }
+
+/** What a profile gives a person body, with one key for every look that shares it. */
+export interface ProfileLook {
+  presents?: Presentation;
+  years?: number;
+  picks: AppearancePicks;
+  key: string;
+}
 
 const her = /\b(she|her|hers|herself)\b/gi, him = /\b(he|him|his|himself)\b/gi;
 
@@ -15,12 +25,20 @@ export function presentationOf(person: Profile): Presentation | undefined {
   return shes > hes ? "woman" : hes > shes ? "man" : undefined;
 }
 
-/** Each agent's presentation by id, read once per profile edit. */
-export function presentations(people: readonly ({ id: string } & Profile)[]): ReadonlyMap<string, Presentation> {
-  const known = new Map<string, Presentation>();
+/** A profile's look, or undefined when it gives the body nothing. */
+export function profileLookOf(person: Profile & { age?: number | undefined; appearance?: Appearance | undefined }): ProfileLook | undefined {
+  const presents = presentationOf(person), picks = appearanceOf(person), years = person.age;
+  const parts = Object.entries(picks).map(([k, v]) => k + "=" + String(v));
+  if (!presents && years === undefined && !parts.length) return undefined;
+  return { ...(presents && { presents }), ...(years !== undefined && { years }), picks, key: [presents ?? "", years ?? "", ...parts].join(";") };
+}
+
+/** Each agent's profile look by id, read once per profile edit. */
+export function profileLooks(people: readonly ({ id: string } & Parameters<typeof profileLookOf>[0])[]): ReadonlyMap<string, ProfileLook> {
+  const known = new Map<string, ProfileLook>();
   for (const person of people) {
-    const shown = presentationOf(person);
-    if (shown) known.set(person.id, shown);
+    const look = profileLookOf(person);
+    if (look) known.set(person.id, look);
   }
   return known;
 }

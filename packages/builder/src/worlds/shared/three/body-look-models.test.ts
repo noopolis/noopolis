@@ -1,13 +1,15 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookIds, bodyLookResolver } from "@noopolis/model";
-import { eyeCamera, type SceneCamera } from "../layout/index.ts";
+import type { Presentation, ProfileLook } from "../../core/index.ts";
+import { eyeCamera, packRgb, type SceneCamera } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { personOf } from "./look-person-traits.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { cityMesh, type CityMesh } from "./city-mesh.ts";
 
+const as = (presents: Presentation): ProfileLook => ({ presents, picks: {}, key: presents });
 const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
 const top = (meshes: readonly CityMesh[]): number => Math.max(...meshes.flatMap((mesh) => mesh.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0))));
 const robotHeight = (): number => {
@@ -39,24 +41,36 @@ test("people vary in every trait from their seed, and the same id is always the 
   assert.equal(seen("age"), 3);
   assert.equal(seen("build"), 6);
   assert.equal(seen("garment"), 7);
-  assert.equal(seen("hair"), 15);
+  assert.equal(seen("hair"), 13);
   assert.equal(seen("hat"), 5);
-  assert.equal(seen("beard"), 4);
+  assert.equal(seen("beard"), 6);
   for (const key of ["eyes", "nose", "mouth"] as const) assert.equal(seen(key), 5, key);
   assert.ok(seen("palette") > 2950, "colourways barely repeat: " + seen("palette"));
   assert.ok(people.some((p) => p.cane) && people.some((p) => p.glasses !== "none") && people.some((p) => p.bag === "backpack"));
 });
 
 test("women and men read apart: no beards or men's cuts on women, no dresses on men, the profile overrides the seed", () => {
-  const women = Array.from({ length: 2000 }, (_, i) => personOf("w" + i, false, "woman"));
-  const men = Array.from({ length: 2000 }, (_, i) => personOf("m" + i, false, "man"));
-  assert.ok(women.every((p) => p.presents === "woman" && p.beard === "none" && !["buzz", "bald", "spiky", "sidepart"].includes(p.hair)));
+  const women = Array.from({ length: 2000 }, (_, i) => personOf("w" + i, false, as("woman")));
+  const men = Array.from({ length: 2000 }, (_, i) => personOf("m" + i, false, as("man")));
+  assert.ok(women.every((p) => p.presents === "woman" && p.beard === "none" && !["buzz", "bald", "balding", "sidepart"].includes(p.hair)));
   assert.ok(men.every((p) => p.presents === "man" && p.garment !== "dress" && p.garment !== "skirt"));
   assert.ok(men.some((p) => p.beard !== "none"));
   const crowd = Array.from({ length: 2000 }, (_, i) => personOf("c" + i, false).presents);
   const share = crowd.filter((p) => p === "woman").length / crowd.length;
   assert.ok(share > .45 && share < .55, "the crowd is about half women: " + share);
-  assert.notEqual(lookModel("person", "x", "standing", false, undefined, "woman"), lookModel("person", "x", "standing", false, undefined, "man"));
+  assert.notEqual(lookModel("person", "x", "standing", false, undefined, as("woman")), lookModel("person", "x", "standing", false, undefined, as("man")));
+});
+
+test("a profile's age and appearance set the look over the seed, and hair stays a natural colour", () => {
+  const picks = { hair: "bun", hairColor: "dark brown", skin: "light olive", glasses: "round", top: "mustard", topCut: "fitted", bottom: "grey" } as const;
+  for (let i = 0; i < 50; i++) {
+    const p = personOf("p" + i, false, { presents: "woman", years: 34, picks, key: "mara" });
+    assert.deepEqual([p.age, p.hair, p.glasses, p.garment, p.shirt], ["adult", "bun", "round", "fitted", "#c99a2e"]);
+    assert.deepEqual([p.palette[0], p.palette[1], p.palette[2]], [packRgb("#d9ab84"), packRgb("#2f2119"), packRgb("#7c7d80")]);
+  }
+  assert.ok(Array.from({ length: 50 }, (_, i) => personOf("e" + i, false, { years: 78, picks: {}, key: "78" })).every((p) => p.age === "elder"));
+  const hues = new Set(Array.from({ length: 3000 }, (_, i) => personOf("h" + i, false).palette[1]));
+  for (const dyed of ["#c25a9a", "#4a7ac2", "#3e9f8a", "#8a5ac2", "#d0466a"]) assert.ok(!hues.has(packRgb(dyed)), dyed);
 });
 
 test("a crowd of different people draws from a bounded set of shared parts", () => {
