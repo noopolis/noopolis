@@ -159,7 +159,7 @@ test("a city opened new offers the tour, a story that opens on its subject does 
 
 test("the world builder pauses the world: no tour plays or is offered over it", () => {
   const mode = (name: string): void => {
-    const event = new CustomEvent("noopolis:world-mode", { detail: { mode: name } }) as StubEvent;
+    const event = new CustomEvent("noopolis:world-mode", { detail: { mode: name } }) as unknown as StubEvent;
     for (const fn of windowListeners.get("noopolis:world-mode") ?? []) fn(event);
   };
   const offered = setup({ offer: true, ui: { cityTourOffer: true } as StreetUi });
