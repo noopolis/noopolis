@@ -53,7 +53,7 @@
     "skip": "^(garage|cochera|estacionamiento|parking)\\b|\\d{3}"
   },
   "anchors": {
-    "home-mara-julian": { "building": "Palacio Raggio" },
+    "home-mara-julian": { "at": [-34.6143, -58.428048], "storey": 3 },
     "dia-market": { "building": "Dia Market" },
     "farmaplus": { "building": "FarmaPlus" },
     "colegio-mariano-moreno": { "building": "Colegio 03 Mariano Moreno" },

@@ -176,7 +176,7 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     ref: "society/scene-covid-couple",
     seed: 42,
     targetTime: "09:10",
-    camera: { floor: { place: "home-mara-julian", index: 0 }, zoom: 1.6, tilt: 0.5 },
+    camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: 1.6, tilt: 0.5 },
   },
 
   {

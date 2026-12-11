@@ -187,14 +187,15 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
     const shape = site.building && shapeOf(site.building, place.kind, door.face.at, map);
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
-    const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat()) : undefined;
+    const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
+      city.definition.anchors[place.id]?.storey) : undefined;
     const courtyardFixtures = home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
       ? ancientCourtyardFixtures(site.building.rings.slice(1)) : undefined;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       ...shape, floors: home?.floors ?? floors,
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
-      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(nave && { storeys: 1, rows: 1 as const }),
+      ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
       ...(courtyardFixtures && { fixtures: courtyardFixtures }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);

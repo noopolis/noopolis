@@ -64,7 +64,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;
-    const streetSite: StreetSite = { ...building, building, floor: 0 };
+    // A household up the stair lives on its flat's floor (the home's guest floor); every other site starts on the ground.
+    const streetSite: StreetSite = { ...building, building, floor: !inLandmark && footprint?.frame.guestFloor || 0 };
     building.unitSites = [streetSite];
     buildings.set(place.id, building);
     siteOf.set(place.id, streetSite);

@@ -69,11 +69,15 @@ export function homeActivity(site: LocatedSite | undefined, id: string, minute: 
   return phase;
 }
 
+/** The floors a household looks for a room on: its own first (the guests' floor of a flat up the stair), then the rest. */
+export function homeFloors(building: LocatedBuilding): number[] {
+  const own = building.frame?.guestFloor ?? 0;
+  return [own, ...building.plan.floors.map((_, index) => index).filter(index => index !== own)];
+}
+
 function findRoom(site: LocatedSite, type: HouseRoomType, personId: string): { floor: number; roomIndex: number } | undefined {
   const building = site.building;
-  const floorIndices = building.unitSites.length > 1
-    ? [site.floor]
-    : building.plan.floors.map((_, index) => index);
+  const floorIndices = building.unitSites.length > 1 ? [site.floor] : homeFloors(building);
   for (const floor of floorIndices) {
     const rooms = building.plan.floors[floor] ?? [];
     const roomIndex = rooms.findIndex(room => room.type === type &&

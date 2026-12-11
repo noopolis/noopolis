@@ -23,10 +23,14 @@ const latLon = z.tuple([z.number().min(-90).max(90), z.number().min(-180).max(18
 const box = z.tuple([z.number(), z.number(), z.number(), z.number()]);
 export type LatLon = z.infer<typeof latLon>;
 
+// A place's real site: a named building, an open space, a house number or the building standing on a point; a home
+// may also name the storey its household lives on (0 is the ground floor), with neighbours' flats below.
+const storey = { storey: z.number().int().min(0).optional() };
 const anchorSchema = z.union([
-  z.strictObject({ building: z.string().min(1) }),
-  z.strictObject({ cover: z.string().min(1) }),
-  z.strictObject({ street: z.string().min(1), number: z.number().int().positive() }),
+  z.strictObject({ building: z.string().min(1), ...storey }),
+  z.strictObject({ cover: z.string().min(1), ...storey }),
+  z.strictObject({ street: z.string().min(1), number: z.number().int().positive(), ...storey }),
+  z.strictObject({ at: latLon, ...storey }),
 ]);
 export type CityAnchor = z.infer<typeof anchorSchema>;
 
