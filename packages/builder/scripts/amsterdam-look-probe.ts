@@ -7,28 +7,57 @@
 // main-thread work in each animation frame and, where the GPU offers timer queries, GPU time per frame, at rest,
 // along a tour flight and on a fast zoom from the whole city to the street; plus the first map, the first full
 // meshes and the bytes loaded. `marks` loads the city several times and reports the median marks. `dist` serves the static build.
+// PROBE_CITY=berlin probes Berlin-Mitte on its own poses and paths instead.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { emptyWorkspace } from "@noopolis/model";
-import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety } from "../src/simulation/cities/index.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 interface Pose { anchor: [number, number, number]; yaw: number; tilt: number; zoom: number; captureFov?: number }
-const poses: Record<string, Pose> = {
-  street: { anchor: [-20, 1.7, 0], yaw: 0, tilt: 0.05, zoom: 1, captureFov: 60 },
-  mid: { anchor: [-150, 4, -38], yaw: -0.12, tilt: 0.2, zoom: 30 },
-  tour: { anchor: [-150, 7, -38], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
+interface Probe { society: typeof amsterdamSociety; poses: Record<string, Pose>; tour: Pose[]; zoom: [Pose, Pose] }
+const PROBES: Readonly<Record<string, Probe>> = {
+  amsterdam: {
+    society: amsterdamSociety,
+    poses: {
+      street: { anchor: [-20, 1.7, 0], yaw: 0, tilt: 0.05, zoom: 1, captureFov: 60 },
+      mid: { anchor: [-150, 4, -38], yaw: -0.12, tilt: 0.2, zoom: 30 },
+      tour: { anchor: [-150, 7, -38], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
+    },
+    tour: [
+      { anchor: [-262, 9, -66], yaw: -0.62, tilt: 0.3, zoom: 17 },
+      { anchor: [-150, 7, -38], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
+      { anchor: [-48, 5, -4], yaw: 0.32, tilt: 0.27, zoom: 17.5 },
+      { anchor: [60, 5, 40], yaw: 0.8, tilt: 0.3, zoom: 16 },
+      { anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.24, zoom: 22 },
+    ],
+    zoom: [{ anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.3, zoom: 2 }, { anchor: [-40, 2, -4], yaw: 0.35, tilt: 0.16, zoom: 90 }],
+  },
+  // Map units east (x) and south (z) of the origin at the Schlossplatz: the Dom at (81, -22), the Rotes Rathaus at
+  // (288, 3), the Marienkirche at (227, -109), the Fernsehturm at (317, -103), Alexanderplatz at (424, -154),
+  // Monbijoupark at (-16, -207) and Auguststrasse at (-90, -390).
+  berlin: {
+    society: berlinSociety,
+    poses: {
+      street: { anchor: [-90, 1.7, -389], yaw: 0, tilt: 0.05, zoom: 1, captureFov: 60 },
+      mid: { anchor: [200, 4, -80], yaw: -0.12, tilt: 0.2, zoom: 30 },
+      tour: { anchor: [200, 7, -80], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
+    },
+    tour: [
+      { anchor: [20, 9, -10], yaw: -0.62, tilt: 0.3, zoom: 17 },
+      { anchor: [120, 7, -40], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
+      { anchor: [240, 5, -60], yaw: 0.32, tilt: 0.27, zoom: 17.5 },
+      { anchor: [400, 5, -150], yaw: 0.8, tilt: 0.3, zoom: 16 },
+      { anchor: [-20, 5, -200], yaw: 0.35, tilt: 0.24, zoom: 22 },
+    ],
+    zoom: [{ anchor: [240, 5, -60], yaw: 0.35, tilt: 0.3, zoom: 2 }, { anchor: [260, 2, -50], yaw: 0.35, tilt: 0.16, zoom: 90 }],
+  },
 };
-const tourPath: Pose[] = [
-  { anchor: [-262, 9, -66], yaw: -0.62, tilt: 0.3, zoom: 17 },
-  { anchor: [-150, 7, -38], yaw: -0.12, tilt: 0.28, zoom: 14.5 },
-  { anchor: [-48, 5, -4], yaw: 0.32, tilt: 0.27, zoom: 17.5 },
-  { anchor: [60, 5, 40], yaw: 0.8, tilt: 0.3, zoom: 16 },
-  { anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.24, zoom: 22 },
-];
+const probe = PROBES[process.env["PROBE_CITY"] ?? "amsterdam"]!;
+const { poses, tour: tourPath } = probe;
 const DAY = 13 * 60, EVENING = 21 * 60 + 15, NIGHT = 22 * 60 + 30;
 const TIMES: Readonly<Record<string, number>> = { day: DAY, evening: EVENING, night: NIGHT };
 // PROBE_QUICK=1 shortens every timed stretch tenfold, to check the probe itself.
@@ -98,7 +127,7 @@ export const arm = (): void => {
 };
 
 async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: boolean): Promise<void> {
-  const project = amsterdamSociety();
+  const project = probe.society();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
     cityAnchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 }, outline: false,
     inspectorOpen: false, cityTourSeen: true };
@@ -208,9 +237,12 @@ async function frames(origin: string, out: string): Promise<void> {
       await settled(page);
       result[name + "Rest"] = await measure(page, () => page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), span(8000)));
       result[name + "Tour"] = await measure(page, () => fly(page, tourPath, span(16000)));
-      await setPose(page, { anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.3, zoom: 2 });
+      await setPose(page, poses["street"]!);
       await settled(page);
-      result[name + "Zoom"] = await measure(page, () => fly(page, [{ anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.3, zoom: 2 }, { anchor: [-40, 2, -4], yaw: 0.35, tilt: 0.16, zoom: 90 }], span(3000)));
+      result[name + "Street"] = await measure(page, () => page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), span(8000)));
+      await setPose(page, probe.zoom[0]);
+      await settled(page);
+      result[name + "Zoom"] = await measure(page, () => fly(page, probe.zoom, span(3000)));
     }
     result["bytes"] = bytes.total;
     await writeFile(out, JSON.stringify(result, null, 2));
