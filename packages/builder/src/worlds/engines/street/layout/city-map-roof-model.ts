@@ -1,0 +1,200 @@
+// A building's real roof, baked from a 3D building model (the 3D BAG's LoD2.2 roofs, scripts/city-map-bake-roofs.ts)
+// as a few pieces: each piece is a set of roof planes whose lowest over a point is the roof there (a gable is two
+// planes, a hip four, a mansard four steep ones and its flat top), standing over the whole footprint or over a convex
+// region of it (a dormer, a raised wing, a penthouse set back). The roof over a point is the highest piece there, or
+// the flat `base` where the pieces leave the footprint uncovered. Heights are in units above the building's ground.
+import { CITY_UNIT } from "./city-map-format.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+/** A city's baked roofs, packages/registry/cities/<id>/roofs.json beside its map (scripts/city-map-bake-roofs.ts): the
+ *  credit the model's licence asks for, the buildings with a real roof (delta-coded indices into the map's buildings)
+ *  and each one's roof in their order, as `readRoofModel` reads it. */
+export interface CityRoofsFile { attribution: string; buildings: number[]; data: number[] }
+
+/** A roof plane: its height `h` over (x, z), rising `gx` and `gz` a unit along x and z. */
+export interface RoofPlane { h: number; x: number; z: number; gx: number; gz: number }
+/** Planes whose lowest is the roof, over the whole footprint or within a convex region (counter-clockwise). */
+export interface RoofPiece { planes: RoofPlane[]; region?: Point2[] }
+export interface RoofModel {
+  pieces: RoofPiece[];
+  // A flat roof under the pieces where they leave the footprint uncovered, or 0 when they cover it all.
+  base: number;
+}
+
+// The file's heights are in decimetres.
+const DM = 10 * CITY_UNIT;
+// A point this near a region's edge (units) counts as inside it.
+const EDGE = 1e-3;
+
+export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
+
+const lowest = (planes: readonly RoofPlane[], x: number, z: number): number => {
+  let h = Infinity;
+  for (const p of planes) h = Math.min(h, planeAt(p, x, z));
+  return h;
+};
+
+/** Whether (x, z) lies in a convex region counter-clockwise in x/z (a positive shoelace, the inside left of each edge). */
+export function inRegion(region: readonly Point2[], x: number, z: number, slack = EDGE): boolean {
+  for (let i = 0; i < region.length; i++) {
+    const a = region[i]!, b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1];
+    const length = Math.hypot(ex, ez) || 1;
+    if ((ex * (z - a[1]) - ez * (x - a[0])) / length < -slack) return false;
+  }
+  return true;
+}
+
+/** A piece's roof over (x, z), or -Infinity outside its region. */
+export const pieceAt = (piece: RoofPiece, x: number, z: number): number =>
+  piece.region && !inRegion(piece.region, x, z) ? -Infinity : lowest(piece.planes, x, z);
+
+/** The roof over (x, z), in units above the building's ground. */
+export function roofHeight(model: RoofModel, x: number, z: number): number {
+  let h = model.base > 0 ? model.base : -Infinity;
+  for (const piece of model.pieces) h = Math.max(h, pieceAt(piece, x, z));
+  return Number.isFinite(h) ? h : model.base;
+}
+
+/** The highest and lowest the roof stands over a footprint's corners and folds. */
+export function roofRange(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
+  let low = Infinity, high = -Infinity;
+  for (const ring of rings) ring.forEach((a, i) => {
+    for (const p of roofBreaks(model, a, ring[(i + 1) % ring.length]!)) {
+      const h = roofHeight(model, p[0], p[1]);
+      [low, high] = [Math.min(low, h), Math.max(high, h)];
+    }
+  });
+  // Ridges and peaks inside the footprint: where three planes of a piece meet, or a plane's highest corner of a region.
+  for (const piece of model.pieces) for (const p of piece.region ?? []) {
+    const h = roofHeight(model, p[0], p[1]);
+    if (Number.isFinite(h)) high = Math.max(high, h);
+  }
+  for (const piece of model.pieces) {
+    const n = piece.planes.length;
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+      const p = meet(piece.planes[i]!, piece.planes[j]!, piece.planes[k]!);
+      if (p && rings.length && inside(rings, p)) high = Math.max(high, roofHeight(model, p[0], p[1]));
+    }
+  }
+  return [Number.isFinite(low) ? low : model.base, Number.isFinite(high) ? high : model.base];
+}
+
+// Where three planes meet, if they do.
+function meet(a: RoofPlane, b: RoofPlane, c: RoofPlane): Point2 | undefined {
+  // h_a(x, z) = h_b(x, z) = h_c(x, z): two linear equations in x and z.
+  const row = (p: RoofPlane, q: RoofPlane): [number, number, number] =>
+    [p.gx - q.gx, p.gz - q.gz, (q.h - q.gx * q.x - q.gz * q.z) - (p.h - p.gx * p.x - p.gz * p.z)];
+  const [a1, b1, c1] = row(a, b), [a2, b2, c2] = row(a, c), det = a1 * b2 - a2 * b1;
+  return Math.abs(det) < 1e-9 ? undefined : [(c1 * b2 - c2 * b1) / det, (a1 * c2 - a2 * c1) / det];
+}
+
+function inside(rings: readonly (readonly Point2[])[], [x, z]: Point2): boolean {
+  let hit = false;
+  for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
+    if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/** The segment from a to b split wherever the roof over it may fold or step: where two planes cross over it and where
+ *  it crosses a region's edge. Each piece between two neighbours is one straight run of the roof (or a step's side). */
+export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
+  const dx = b[0] - a[0], dz = b[1] - a[1], cuts: number[] = [];
+  const planes = model.pieces.flatMap((piece) => piece.planes);
+  for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
+    const p = planes[i]!, q = planes[j]!;
+    const d0 = planeAt(p, a[0], a[1]) - planeAt(q, a[0], a[1]), d1 = planeAt(p, b[0], b[1]) - planeAt(q, b[0], b[1]);
+    if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
+  }
+  for (const { region } of model.pieces) region?.forEach((r, i) => {
+    const s = region[(i + 1) % region.length]!, ex = s[0] - r[0], ez = s[1] - r[1], det = dx * ez - dz * ex;
+    if (Math.abs(det) < 1e-12) return;
+    const t = ((r[0] - a[0]) * ez - (r[1] - a[1]) * ex) / det, u = ((r[0] - a[0]) * dz - (r[1] - a[1]) * dx) / det;
+    if (u >= 0 && u <= 1) cuts.push(t);
+  });
+  const points: Point2[] = [a];
+  let last = 0;
+  for (const t of cuts.filter((t) => t > 1e-4 && t < 1 - 1e-4).sort((p, q) => p - q)) {
+    if (t - last < 1e-4) continue;
+    points.push([a[0] + dx * t, a[1] + dz * t]);
+    last = t;
+  }
+  points.push(b);
+  // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there.
+  const out: Point2[] = [a];
+  for (let k = 1; k + 1 < points.length; k++) {
+    const p = out[out.length - 1]!, q = points[k]!, r = points[k + 1]!;
+    const [hp, left] = runHeights(model, p, q), [right, hr] = runHeights(model, q, r);
+    const before = Math.hypot(q[0] - p[0], q[1] - p[1]), after = Math.hypot(r[0] - q[0], r[1] - q[1]);
+    if (Math.abs(left - right) > STRAIGHT || Math.abs((left - hp) / before - (hr - right) / after) > STRAIGHT) out.push(q);
+  }
+  out.push(b);
+  return out;
+}
+
+// How far (units, or rise over run) a roof line may bend at a break and still run straight on.
+const STRAIGHT = 1e-3;
+
+/** The roof over a run from p to r (one piece of `roofBreaks`): its height at either end, read a hair inside the run
+ *  so a step at an end belongs to the run it bounds. */
+export function runHeights(model: RoofModel, p: Point2, r: Point2): [number, number] {
+  // Past a region edge's slack, and never past the run's middle.
+  const t = Math.min(0.5, 3 * EDGE / (Math.hypot(r[0] - p[0], r[1] - p[1]) || 1));
+  const at = (q: Point2, toward: Point2): number => roofHeight(model, q[0] + (toward[0] - q[0]) * t, q[1] + (toward[1] - q[1]) * t);
+  return [at(p, r), at(r, p)];
+}
+
+/** A footprint's own frame: its long axis `u`, `v` across it, and where its box starts and ends along them. Roofs are
+ *  written in it, their regions as rectangles of the box, so they take few and small numbers. */
+export interface RoofFrame { u: Point2; v: Point2; lo: Point2; hi: Point2 }
+
+// Rectangles snap to this many units, slopes to this rise over run.
+export const RECT_STEP = 0.2, SLOPE_STEP = 0.05;
+
+/** A frame point (along u, across v) in the world. */
+export const fromFrame = (f: RoofFrame, a: number, b: number): Point2 => [a * f.u[0] + b * f.v[0], a * f.u[1] + b * f.v[1]];
+
+/** Reads one building's roof from the file's numbers at `at` in its footprint's frame; returns the roof (in the world)
+ *  and where the next starts. Per building: the base in decimetres (0: none) and the piece count; per piece: its
+ *  plane count, its rectangle's length along u in RECT_STEPs (0: the whole footprint, else its start along u, start
+ *  across v and width across follow, from the box's corner), then per plane its height in decimetres over the
+ *  rectangle's middle and its slopes along u and v in SLOPE_STEPs. */
+export function readRoofModel(data: readonly number[], at: number, frame: RoofFrame): [RoofModel, number] {
+  let i = at;
+  const next = (): number => data[i++] ?? 0;
+  const base = next() / DM, pieces: RoofPiece[] = [];
+  for (let k = next(); k > 0; k--) {
+    const count = next(), length = next() * RECT_STEP;
+    let rect = [frame.lo[0], frame.hi[0], frame.lo[1], frame.hi[1]] as const;
+    if (length > 0) {
+      const u0 = frame.lo[0] + next() * RECT_STEP, v0 = frame.lo[1] + next() * RECT_STEP;
+      rect = [u0, u0 + length, v0, v0 + next() * RECT_STEP];
+    }
+    const [mx, mz] = fromFrame(frame, (rect[0] + rect[1]) / 2, (rect[2] + rect[3]) / 2), planes: RoofPlane[] = [];
+    for (let n = count; n > 0; n--) {
+      const h = next() / DM, gu = next() * SLOPE_STEP, gv = next() * SLOPE_STEP;
+      planes.push({ h, x: mx, z: mz, gx: gu * frame.u[0] + gv * frame.v[0], gz: gu * frame.u[1] + gv * frame.v[1] });
+    }
+    const region = length > 0 ? [fromFrame(frame, rect[0], rect[2]), fromFrame(frame, rect[1], rect[2]), fromFrame(frame, rect[1], rect[3]),
+      fromFrame(frame, rect[0], rect[3])] : undefined;
+    pieces.push(region ? { planes, region } : { planes });
+  }
+  return [{ pieces, base }, i];
+}
+
+/** Writes a roof given in its frame (x along u, z across v; regions as rectangles of whole RECT_STEPs from the box's
+ *  corner, slopes in whole SLOPE_STEPs) the way `readRoofModel` reads it. */
+export function writeRoofModel(model: RoofModel, frame: RoofFrame, out: number[]): void {
+  const step = (value: number, size: number): number => Math.round(value / size);
+  out.push(Math.round(model.base * DM), model.pieces.length);
+  for (const piece of model.pieces) {
+    out.push(piece.planes.length);
+    const r = piece.region, us = r?.map((p) => p[0]) ?? [frame.lo[0], frame.hi[0]], vs = r?.map((p) => p[1]) ?? [frame.lo[1], frame.hi[1]];
+    const u0 = Math.min(...us), u1 = Math.max(...us), v0 = Math.min(...vs), v1 = Math.max(...vs);
+    if (r) out.push(step(u1 - u0, RECT_STEP), step(u0 - frame.lo[0], RECT_STEP), step(v0 - frame.lo[1], RECT_STEP), step(v1 - v0, RECT_STEP));
+    else out.push(0);
+    for (const p of piece.planes)
+      out.push(Math.round(planeAt(p, (u0 + u1) / 2, (v0 + v1) / 2) * DM), step(p.gx, SLOPE_STEP), step(p.gz, SLOPE_STEP));
+  }
+}
