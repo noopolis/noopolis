@@ -174,7 +174,7 @@ function spanSlot(frame: PlaceFrame, grid: Grid, run: Column[]): Slot {
   const strip: Rect = [x[0], x[1], band.z[0], band.z[1]], piece = partsIn(frame, strip);
   const found = clearRect(rings, x, band.edge, band.far, grid.doors, (at, from) => walksTo(rings, at, from, hallZ(frame)));
   return { strip, piece, rect: found.rect, door: band.door, doorX: found.doorX, doorZ: band.edge, side: false, tier: 0,
-    served: found.served, usable: true };
+    served: found.served, usable: usable(found.rect, piece, frame.layout.scale, rings) };
 }
 
 export interface FloorFit extends FloorCut { placed: number; free: number }
@@ -222,7 +222,7 @@ export function fitFloor(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorFi
     for (let count = 1; !found && count <= grid.columns.length; count++)
       for (const run of runs(count)) {
         const slot = spanSlot(frame, grid, run);
-        if (slot.served && seats(room, slot) >= room.people.length) { found = { run, slot }; break; }
+        if (slot.served && slot.usable && seats(room, slot) >= room.people.length) { found = { run, slot }; break; }
       }
     if (!found) return { ...strips(frame, rooms), placed: i, free: 0 };
     for (const column of found.run) taken.add(column);
