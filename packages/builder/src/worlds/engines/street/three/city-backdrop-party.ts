@@ -72,9 +72,21 @@ export class PartyWalls<T> {
     return result;
   }
 
+  // The cells within ON_LINE of the segment a→b: per column of cells, the rows the segment crosses there. A long
+  // askew edge's box holds many cells it never comes near, and every edge is indexed and looked up this way.
   private visit(a: Point2, b: Point2, each: (key: number) => void): void {
-    const i0 = Math.floor((Math.min(a[0], b[0]) - ON_LINE) / CELL), i1 = Math.floor((Math.max(a[0], b[0]) + ON_LINE) / CELL);
-    const j0 = Math.floor((Math.min(a[1], b[1]) - ON_LINE) / CELL), j1 = Math.floor((Math.max(a[1], b[1]) + ON_LINE) / CELL);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) each((i + 1024) * 4096 + j + 1024);
+    const minX = Math.min(a[0], b[0]), maxX = Math.max(a[0], b[0]), dx = b[0] - a[0], dz = b[1] - a[1];
+    const i0 = Math.floor((minX - ON_LINE) / CELL), i1 = Math.floor((maxX + ON_LINE) / CELL);
+    for (let i = i0; i <= i1; i++) {
+      // The stretch of the segment whose x lies within ON_LINE of this column, and its z extent there.
+      const x0 = Math.max(minX, i * CELL - ON_LINE), x1 = Math.min(maxX, (i + 1) * CELL + ON_LINE);
+      let z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
+      if (Math.abs(dx) > 1e-9) {
+        const za = a[1] + dz * (x0 - a[0]) / dx, zb = a[1] + dz * (x1 - a[0]) / dx;
+        z0 = Math.min(za, zb); z1 = Math.max(za, zb);
+      }
+      const j0 = Math.floor((z0 - ON_LINE) / CELL), j1 = Math.floor((z1 + ON_LINE) / CELL);
+      for (let j = j0; j <= j1; j++) each((i + 1024) * 4096 + j + 1024);
+    }
   }
 }
