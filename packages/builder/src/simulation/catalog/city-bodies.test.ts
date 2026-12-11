@@ -3,13 +3,13 @@
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "vitest";
-import { bodyLookResolver, parseEntryRef, type BodyLookId } from "@noopolis/model";
+import { bodyLookResolver, parseEntryRef, type BodyLookId, type OrganizationEntry, type RegistryEntry, type SocietyEntry } from "@noopolis/model";
 import { registryEntries } from "#registry";
 import { projectFromTemplate, registryDocument } from "./projects.ts";
 import { registryTemplate } from "./presets.ts";
 
 const cities = new Set(readdirSync(new URL("../../../../registry/cities/", import.meta.url)));
-const cityWorlds = registryEntries.filter((entry) =>
+const cityWorlds = registryEntries.filter((entry: RegistryEntry): entry is SocietyEntry | OrganizationEntry =>
   (entry.kind === "society" || entry.kind === "organization") && !!entry.world && !!entry.layout && cities.has(parseEntryRef(entry.layout).slug));
 
 function robotShare(look: (id: string) => BodyLookId, ids: readonly string[]): number {
