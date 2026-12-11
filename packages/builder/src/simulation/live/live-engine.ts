@@ -109,7 +109,7 @@ const SEEK_WORKER_SHIM = `\n;(() => {
 
 // Sends each settled frame on to a session recording too, once the page hands the worker a port ({ type:
 // "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing.
-const RECORD_WORKER_SHIM = `\n;(() => {
+export const RECORD_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);
@@ -130,14 +130,18 @@ const RECORD_WORKER_SHIM = `\n;(() => {
     }
     return orig.call(self, event);
   };
+  // Boarding and alighting are folded into the frame's stop flows here; a long jump makes tens of thousands of them,
+  // and decoding them would hold the page for a tenth of a second. The page reads none, the recording keeps them all.
+  const pageless = (event) => event.kind === "service.boarded" || event.kind === "service.alighted";
+  const forPage = (events) => events?.some(pageless) ? events.filter((event) => !pageless(event)) : events;
   self.postMessage = (message, transfer) => {
     if (message?.type !== "frame") {
       if (message?.type === "seek-progress") at = message.tick;
-      return post(message, transfer);
+      return post(message?.events ? { ...message, events: forPage(message.events) } : message, transfer);
     }
     at = message.frame.tick;
     if (coarse !== null) { edits.push({ at: coarse, until: at }); coarse = null; }
-    post(edits.length ? { ...message, continuation: edits } : message, transfer);
+    post({ ...message, events: forPage(message.events), ...(edits.length ? { continuation: edits } : {}) }, transfer);
     edits = [];
     const { frame, simTime, localMinute, events, messages, actResults } = message;
     lastFrame = { frame, simTime, localMinute, events, messages, actResults };
