@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  placeWindows, householdMeals, clockTime, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -290,7 +290,7 @@ export function profileRunAgents(project: Society) {
     const day = tripsOf(project, person).map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
     const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
-      id: person.id, name: person.name, role: person.role,
+      id: person.id, name: person.name, role: jobOf(project, person),
       brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
       home, ...(day.length && { day }), ...(table.length && { meals: table }),

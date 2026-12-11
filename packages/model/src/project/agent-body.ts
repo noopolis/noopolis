@@ -17,6 +17,11 @@ export interface AgentMindSettings { body?: AgentBody; rules?: AgentRules; voice
 export const isSimulation = (society: Pick<Society, "projectType">): boolean =>
   society.projectType === undefined || society.projectType === "society";
 
+/** Whether a project's people show robot faces: an organization's agents do when the page asks for robots; a
+ *  simulation's people are people and never do. */
+export const robotFacesIn = (society: Pick<Society, "projectType"> | null | undefined, robots: boolean): boolean =>
+  robots && !(society && isSimulation(society));
+
 export function agentBody(society: Pick<Society, "projectType">, person: Pick<Person, "mind">): AgentBody {
   return isSimulation(society) ? person.mind?.body ?? "mechanical" : "llm";
 }

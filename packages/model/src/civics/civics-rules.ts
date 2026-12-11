@@ -1,6 +1,7 @@
 // Reading and checking a project's civic order: the role catalog in effect, who holds which role and may do
 // what, the readable sentence of a rule, and the law history the agenda plays from the opening rulebook.
 import { characterRoleIds, type CharacterRole } from "../skins/character-dressing.ts";
+import { jobOf } from "../project/person-role.ts";
 import type { Person, Society } from "../project/schema.ts";
 import {
   civicsSchema, governmentPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule, type Civics,
@@ -28,6 +29,9 @@ export function titleOf(project: Pick<Society, "civics" | "projectType">, person
   const role = roleOf(project, person)?.name ?? "";
   return [job, role.toLowerCase() === job.toLowerCase() ? "" : role].filter(Boolean).join(" · ");
 }
+
+/** `titleOf` with the job a person reads as: a stand-in role gives way to what their age and work name them. */
+export const personTitle = (project: Society, person: Person): string => titleOf(project, { ...person, role: jobOf(project, person) });
 
 /** How a skin dresses a person: its role's dress, or a costume id saved before roles had a catalog. */
 export function dressOf(project: Pick<Society, "civics">, person: Pick<Person, "civicRole">): CharacterRole | undefined {
