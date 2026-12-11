@@ -37,6 +37,18 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.hands = [at([.25, .14, -.05], [0, -1, -1], [0, 0, 1.2]), at([.25, .14, .05], [0, -1, 1], [0, 0, -1.2])];
         p.head = [.12, 0, 0];
         return p;
+      case "cheer":
+        // Both arms up over the head, ready to wave; the head back to the street and the windows across.
+        p.hands = [at([.06, .62, -.2], [0, 0, -1], [0, 0, 1.4]), at([.06, .62, .2], [0, 0, 1], [0, 0, -1.4])];
+        p.head = [.25, 0, 0];
+        return p;
+      case "pots":
+        // A saucepan held out before the chest in the left hand, a spoon in the right to bang it.
+        p.hands = [at([.26, .02, -.06], [0, -1, -1], [0, 0, .4]), at([.3, .1, .06], [0, -1, 1], [0, 0, -.8])];
+        p.place = [.36, (r.joints[bone.pelvis]?.[1] ?? .45) + .38, -.05];
+        p.head = [.1, 0, 0];
+        p.props = ["saucepan", "spoon"];
+        return p;
       case "window":
         // Hands on the sill, leaning out a little to look up and down the street.
         p.chest = [-.12, 0, 0];
@@ -114,10 +126,23 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
   const [left, right] = out.hands;
   switch (act) {
     case "applaud": {
-      // About two and a half claps a second: the hands meet and part.
-      const open = .5 + .5 * Math.cos(t * 2 * Math.PI * 2.4 + seed * 6);
+      // Two to three claps a second, each person at their own pace and now and then a short rest.
+      const rest = pulse(t, [6, 14], 1.2, seed + 6), open = rest > .5 ? 1 : .5 + .5 * Math.cos(t * 2 * Math.PI * (2 + .9 * seed) + seed * 6);
       for (const [g, s] of [[left, -1], [right, 1]] as const) g.at = chest([.25, .14 + .01 * open, s * (.012 + .05 * open)]);
       out.head[1] += .04 * swing(t, .2, seed, .3, .3);
+      return;
+    }
+    case "cheer": {
+      // Waving both arms over the head, out of step with each other and with everyone else.
+      const rate = .9 + .7 * seed;
+      for (const [g, s] of [[left, -1], [right, 1]] as const) g.at = [g.at[0], g.at[1] + .03 * Math.sin(t * 7 * rate + s), g.at[2] + s * .1 * swing(t, rate, seed + s, .2, .5)];
+      out.head[1] += .1 * swing(t, .3, seed, .3, .5);
+      return;
+    }
+    case "pots": {
+      // The spoon comes down on the pan about three times a second.
+      const hit = Math.max(0, Math.sin(t * 2 * Math.PI * (2.6 + .8 * seed)));
+      right.at = [right.at[0], right.at[1] + .07 * hit, right.at[2]];
       return;
     }
     case "wash": {

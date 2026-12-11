@@ -17,7 +17,8 @@
       ]
     },
     "liveSession": {
-      "startMinute": 420
+      "startMinute": 420,
+      "date": "2020-03-25"
     },
     "liveWeather": {
       "mode": "climate",
@@ -65,7 +66,7 @@
           "moments": [
             {
               "at": "21:00",
-              "minutes": 8,
+              "minutes": 5,
               "act": "applaud",
               "label": "The 21:00 applause for health workers from the windows and balconies"
             }

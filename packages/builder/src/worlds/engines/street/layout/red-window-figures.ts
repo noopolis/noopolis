@@ -61,8 +61,8 @@ function facadeStyle(building: MapBuilding): number | undefined {
   }
 }
 
-// The facade shader's rand, so a column it draws as a door stays empty.
-function shaderRand(a: number, b: number, c: number): number {
+// The facade shader's rand, so what it draws (a door, a lit window) can be found here.
+export function shaderRand(a: number, b: number, c: number): number {
   const x = Math.max(0, a) >>> 0, y = Math.max(0, b + 64) >>> 0, z = Math.max(0, c + 16) >>> 0;
   let h = (Math.imul(x, 747796405) + Math.imul(y, 2891336453) + Math.imul(z, 277803737)) >>> 0;
   h ^= h >>> 16; h = Math.imul(h, 2246822519) >>> 0;
