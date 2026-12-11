@@ -76,7 +76,10 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(picks, /robot barista and Max run the café/);
   assert.doesNotMatch(picks, /data-id="society-tokyo"/);
   ui.starterType = "organization";
-  assert.match(render(), /data-id="preset-clank-and-slop"/);
+  const organizations = render();
+  assert.match(organizations, /data-id="preset-clank-and-slop"/);
+  // One newsroom to play: the Amsterdam press shift is retired.
+  assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
 });
 
 test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {

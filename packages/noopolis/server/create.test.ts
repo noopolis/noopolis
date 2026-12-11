@@ -79,7 +79,7 @@ test("old kind names, package names and former societies still resolve", async (
   assert.equal(ref("org", "local-newsroom"), "organization/local-newsroom");
   assert.equal(ref("organization", "@noopolis/org-local-newsroom"), "organization/local-newsroom");
   assert.equal(ref("skins", "@noopolis/skin-city"), "skin/city");
-  assert.equal(ref("society", "press-shift"), "organization/press-shift");
+  assert.equal(ref("society", "press-shift"), "society/scene-clank-and-slop");
   assert.equal(ref("society", "@noopolis/society-evian-newsroom"), "organization/evian-newsroom");
   assert.equal(ref("society", "evening-edition"), "society/new-york-times-square");
   assert.equal(ref("society", "@noopolis/society-common-ground"), "society/amsterdam-ndsm");

@@ -55,7 +55,7 @@ and travel modes. Export writes the agents and teams as nested Spawnfiles.
 It writes routes, vehicles, stops and pedestrian paths to the Simfile used
 by both the World view and the downloaded runner.
 
-Choose **Play the newsroom** to follow two agents through a morning shift.
+Choose **Play the newsroom** to follow the Clank & Slop newsroom in Berlin through a day: the morning conference, research trips, the page conference and the paper going out at 18:00.
 The World clock opens the activity log. **Session** edits travel times, scripts,
 probabilities, the seed and the forecast. The weather package adds sun, clouds,
 rain, wind and ground wetness to the Simfile. A browser worker runs the actual

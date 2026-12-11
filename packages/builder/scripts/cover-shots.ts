@@ -232,12 +232,6 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { floor: { place: "amsterdam-assembly", index: 1 }, anchor: [228, 5, 262], zoom: 1.8, tilt: 0.45 },
   },
   {
-    id: "society-press-shift",
-    ref: "organization/press-shift",
-    seed: 42,
-    camera: { floor: { place: "desk", index: 1 }, zoom: 1.8, tilt: 0.42 },
-  },
-  {
     id: "society-evian-newsroom",
     ref: "organization/evian-newsroom",
     seed: 42,
