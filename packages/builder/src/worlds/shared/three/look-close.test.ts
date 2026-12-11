@@ -122,3 +122,11 @@ test("a crowd coming close builds its new parts a few a frame, drawing the rest 
   assert.ok(!frame.pending && frames > 2, "each frame builds at least one part until all are in (" + frames + " frames)");
   assert.equal(faced(frame.traffic ?? []), closeBodies);
 });
+
+test("close-up parts are let go once many people have been seen close, and built again when seen again", () => {
+  const close = (id: string) => lookModel("person", id)!.close;
+  const first = close("memo-first");
+  assert.equal(close("memo-first"), first, "held while the cache keeps it");
+  for (let i = 0; i < 120; i++) close("memo-" + i);
+  assert.notEqual(close("memo-first"), first, "rebuilt after the cache let it go");
+});

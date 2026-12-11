@@ -20,6 +20,31 @@ export type LookDraw = (m: MeshSink, near: boolean) => void;
 
 const models = new Map<string, CityMesh>();
 
+// Close-up (smooth) parts are heavy: a person seen up close holds megabytes, and a long walk through a city meets
+// thousands. Past `detailCap` triangle corners of them, the cache lets them all go at once; each look builds its
+// close-up parts again the next time it is seen close, within the frames' build budget. A look keeps what it built
+// only through a memo the cache holds (`heldMemo`), so letting go frees them.
+const detailCap = 1_200_000;
+let detailCorners = 0;
+const detailKeys = new Set<string>(), memos = new Set<object>();
+
+/** A look's memo of its close-up parts: the same object until the cache lets close-up parts go, then a fresh one. */
+export function heldMemo<T extends object>(ref: { memo?: WeakRef<T> }, make: () => T): T {
+  let memo = ref.memo?.deref();
+  if (!memo || !memos.has(memo)) {
+    memos.add(memo = make());
+    ref.memo = new WeakRef(memo);
+  }
+  return memo;
+}
+
+function letDetailGo(): void {
+  for (const key of detailKeys) models.delete(key);
+  detailKeys.clear();
+  memos.clear();
+  detailCorners = 0;
+}
+
 // Building a part costs milliseconds, and a crowd turning the corner asks for dozens at once. A frame that draws
 // bodies gives them a budget (`withinBuildBudget`); once one part is built and the budget's time is up, a part not
 // yet built is refused instead, and the frame draws that body plainer until a later frame builds it.
@@ -62,10 +87,15 @@ export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => voi
   let mesh = models.get(key);
   if (!mesh) {
     if (budget?.built && performance.now() > budget.until) throw pending;
+    if (smooth && detailCorners > detailCap) letDetailGo();
     const sink = cityMesh();
     draw(sink);
     mesh = finishLookMesh(sink, gait);
-    if (smooth) smoothLookMesh(mesh);
+    if (smooth) {
+      smoothLookMesh(mesh);
+      detailKeys.add(key);
+      detailCorners += mesh.vertexCount;
+    }
     models.set(key, mesh);
     if (budget) budget.built = true;
   }
