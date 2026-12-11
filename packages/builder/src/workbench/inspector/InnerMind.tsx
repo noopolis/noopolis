@@ -4,7 +4,7 @@
 import * as React from "react";
 import { MAX_MIND_PARTS, innerParts, jungianParts, partId, setInnerModel, setInnerParts, type JungianPole, type MindPart, type Person, type Society } from "@noopolis/model";
 import { AddRow, Card, DocRow, Empty, Icon, InlineText, Row, Section } from "@noopolis/ui/react";
-import { askMind, editProject, innerRunModel, ModelChoice, onMindEvent, onProvidersChange, openTextEditor, type MindCouncil } from "../shared/index.ts";
+import { askMind, editProject, innerRunModel, ModelChoice, onMindEvent, openTextEditor, useConfiguredModels, type MindCouncil } from "../shared/index.ts";
 
 const PRESETS: readonly { pole: JungianPole; label: string }[] = [
   { pole: "animus", label: "Jungian, with Animus" },
@@ -42,8 +42,8 @@ export function InnerMind({ society, person, llm }: { society: Society; person: 
   const parts = innerParts(person);
   const [preset, setPreset] = React.useState<JungianPole>("animus");
   const [added, setAdded] = React.useState("");
-  const [, redraw] = React.useReducer((n: number) => n + 1, 0);
-  React.useEffect(() => onProvidersChange(redraw), []);
+  // Re-renders when Settings > Providers changes, so the model and the quiet note follow it.
+  const models = useConfiguredModels();
   const write = (next: readonly MindPart[]): void => editParts(person.id, (p) => setInnerParts(p, next));
   if (!parts.length) {
     return (
@@ -66,7 +66,7 @@ export function InnerMind({ society, person, llm }: { society: Society; person: 
     <Section title={"Inner mind · " + parts.length + " parts"} label="Inner mind">
       <Card>
         <p className="ds-card-note">{"The parts argue privately, then " + person.name + " says one line aloud. They have no bodies, never walk the map, and nobody else hears them."}</p>
-        {llm
+        {!models.length ? null : llm
           ? <p className="ds-note" data-inner-model={run?.ref ?? ""}>All parts think on {person.name}'s model, picked under Exported agent{run ? "" : " or, until then, the first chat model in Providers"}.</p>
           : (
             <Row label="Model" htmlFor="inner-model" hint={"One model for the whole person: every part and " + person.name + "'s line."}>
