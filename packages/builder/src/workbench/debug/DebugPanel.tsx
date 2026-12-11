@@ -96,6 +96,8 @@ export function DebugPanel({ host, initial }: { host: DebugHost; initial?: Debug
     window.addEventListener("pointermove", move, { passive: true });
     return () => { clearInterval(timer); window.removeEventListener("pointermove", move); };
   }, [host]);
+  // A pick shows at once, not at the next reading.
+  React.useEffect(() => { setReading(takeReading(host, picked, cursor.current)); }, [host, picked]);
   React.useEffect(() => {
     if (!initial) return;
     const abort = new AbortController();
