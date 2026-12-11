@@ -154,6 +154,9 @@ function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: n
   return outside.some(Boolean) ? undefined : nearest;
 }
 
+/** The canvas pixels per unit a real eye's view has at a distance: what a level's zoom range is measured in there. */
+export const eyeScale = (view: AxisView, distance: number): number => (view.perspective?.focal ?? view.scale) / Math.max(1e-6, distance);
+
 interface Resident { tile: MapTile; used: number }
 
 // Keys pack the level over the tile's place in it.
@@ -214,8 +217,11 @@ export class MapTiles {
       if (held) held.used = frame;
       return held?.tile;
     };
+    // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
+    // spans there (eyeScale), instead of everywhere at once.
+    const eye = view.perspective, nearest = eye ? eye.focal / eye.far : view.scale, farthest = eye ? Infinity : view.scale;
     this.source.levels.forEach((level, index) => {
-      if (view.scale < level.from || view.scale >= (level.until ?? Infinity)) return;
+      if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       if (level.standIn === undefined) {
         for (const key of visible) {
@@ -331,7 +337,7 @@ export class MapTiles {
 
   // Keys of a level's tiles whose box lands on the canvas, nearest the middle first.
   private visible(level: number, view: AxisView): number[] {
-    const { floor, ceiling } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
+    const { floor, ceiling, from } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
     const { right, down, scale, ox, oy, w, h } = view, found: [number, number][] = [];
     for (let row = 0; row < rows; row++)
       for (let column = 0; column < columns; column++) {
@@ -339,7 +345,7 @@ export class MapTiles {
         if (!box) continue;
         if (view.perspective) {
           const distance = eyeTileDistance(view, box, floor, ceiling);
-          if (distance !== undefined) found.push([key, distance]);
+          if (distance !== undefined && eyeScale(view, distance) >= from) found.push([key, distance]);
           continue;
         }
         let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

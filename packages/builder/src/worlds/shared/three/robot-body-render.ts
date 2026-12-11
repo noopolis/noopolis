@@ -223,7 +223,7 @@ function closest<K>(candidates: readonly Candidate<K>[]): Set<Candidate<K>> {
 // Choose across moving agents and all visible floor sections before asking for any body geometry.
 // The baked figure remains the distant shape and the pick target. Only its draw spans are replaced.
 // A section is keyed by its overlay layer, or by the base mesh itself (also reached through `base`).
-export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h">,
+export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective">,
   mesh: CityMesh, overlay: FrameOverlay<L> | null | undefined, traffic: readonly BodyTraffic[] | undefined, limit: number,
   selectedId?: string | null, motion?: unknown): BodyFrame<L> {
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
@@ -232,10 +232,12 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const worn = wornOf(motion);
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
-    const scale = body.scale ?? item.scale, unit = camera.scale * scale;
+    const at = body.at ?? item.at, p = camera.project(at);
+    // A real eye sees each body at its own size: the focal length over its depth, not the view's one scale.
+    const eye = camera.perspective, scale = body.scale ?? item.scale;
+    const unit = (eye ? eye.focal / Math.max(eye.near, -p.depth) : camera.scale) * scale;
     const pixels = unit * 1.2;
     if (pixels < detailHeight && !(rider && selectedId && id === selectedId)) return;
-    const at = body.at ?? item.at, p = camera.project(at);
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;
     const rx = (sleeping ? .92 : .62) * unit, ry = Math.abs(height) / 2 + rx * Math.hypot(camera.down[0], camera.down[2]);

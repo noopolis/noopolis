@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, SeatedBody } from "./city-mesh.ts";
-import { robotHardware } from "../layout/index.ts";
+import { eyeCamera, robotHardware } from "../layout/index.ts";
 import type { SceneCamera } from "../layout/index.ts";
 import { robotBodyFrame, robotDetailBudget } from "./robot-body-render.ts";
 import type { BodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import type { TrafficInstance } from "./traffic-models.ts";
 
-function camera(scale: number): Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> {
+function camera(scale: number): Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h" | "perspective"> {
   return { w: 200, h: 200, scale, down: [0, -1, 0],
     project: ([x = 0, y = 0, z = 0]) => ({ x: 100 + x * scale, y: 100 - y * scale, depth: z }) };
 }
@@ -123,4 +123,14 @@ test("occupied vehicles expand into open chassis, seated riders and a translucen
   assert.equal(near.filter(p => p.id === "bob").length, 5);
   const focusedCanopy = near.find(p => p.id === "bus-1/canopy");
   assert.ok(focusedCanopy && (focusedCanopy.alpha ?? 1) < bus.canopy.alpha, "following a rider makes the canopy clearer");
+});
+
+test("a real eye details each body by its own distance, not the view's one scale", () => {
+  // At the origin looking along -z with 100 pixels of focal length: a body of scale 1 fills 24 pixels at 5 units.
+  const eye = eyeCamera([0, .5, 0], 0, 0, 90, 200, 200);
+  const traffic = trafficInstances([{ id: "near", at: [0, 0, -4], mode: "walk", scale: 1 }, { id: "far", at: [0, 0, -12], mode: "walk", scale: 1 }]);
+  const items = drawn(robotBodyFrame(eye, cityMesh(), null, traffic, Infinity));
+  // The near walker is replaced by its detailed parts; the far one stays its one plain figure.
+  assert.ok(items.filter(item => item.id === "near").length > 1);
+  assert.equal(items.filter(item => item.id === "far").length, 1);
 });

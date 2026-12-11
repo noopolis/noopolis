@@ -21,3 +21,11 @@ test("an eye camera drops bodies wholly behind it, beyond its far plane or off t
   assert.equal(trafficVisible(body(at(10, 40)), camera), false);
   assert.equal(trafficVisible(body(at(10, 0, -40)), camera), false);
 });
+
+test("an eye camera drops a body too far off to span a few pixels, while a larger one there stays", () => {
+  // About 790 pixels of focal length: a walker half a unit round spans six pixels some 130 units off.
+  const deep = eyeCamera([0, 1, 0], 0.4, 0.02, 49, 1280, 720, 600);
+  assert.equal(trafficVisible(body(at(100), .5), deep), true);
+  assert.equal(trafficVisible(body(at(200), .5), deep), false);
+  assert.equal(trafficVisible(body(at(200), 6), deep), true);
+});
