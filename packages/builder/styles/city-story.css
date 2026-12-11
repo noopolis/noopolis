@@ -1,7 +1,6 @@
-/* The city tour of a real map: the opening card at the top of the world, clear of what the world opens on, and the
-   caption strip in its place once the tour plays. */
+/* The city tour of a real map: the opening card in the middle of the world, and the caption strip over it. */
 .orbit-pane .city-story-card {
-  position: absolute; z-index: 8; top: var(--space-4); left: 50%; transform: translateX(-50%);
+  position: absolute; z-index: 8; top: 50%; left: 50%; transform: translate(-50%, -50%);
   display: grid; gap: var(--space-2); width: min(340px, calc(100% - 32px)); padding: var(--space-4);
   border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg);
   background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 12px 32px var(--shadow-lg);
