@@ -16,7 +16,8 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
-import type { SceneLighting } from "./scene-frame.ts";
+import type { LayerDraw, SceneLighting } from "./scene-frame.ts";
+import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 
 const vertexShader = `precision highp float;
 in vec3 position;
@@ -79,10 +80,12 @@ export class SceneMaterials {
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
+  private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
+    roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -120,6 +123,19 @@ export class SceneMaterials {
     lightFloor.value = light.floor;
     lightSources.value = [...light.sources];
     lightAccent.value = [...(light.accent ?? [1, 0.07, 0.16])];
+  }
+
+  // The lights of the room a cutaway opens (its indoor layer, room-light.ts), worked out once per model, or none: its
+  // inside then takes the even indoor light.
+  roomWith(layers: readonly LayerDraw[]): void {
+    const inside = layers.find((layer) => layer.indoor)?.vertices;
+    let room: RoomLight | null = null;
+    if (inside) {
+      room = this.rooms.get(inside) ?? null;
+      if (!this.rooms.has(inside)) this.rooms.set(inside, room = roomLightOf(inside));
+    }
+    this.light.roomCount.value = room?.count ?? 0;
+    if (room) this.light.roomLights.value.set(room.lights);
   }
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it

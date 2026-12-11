@@ -1,0 +1,41 @@
+// The light inside a room that looks out (room-light.ts): the daylight comes in through its glazing and falls off
+// into the room, its own lamps pool warm light under them, and what neither reaches stays dim. A lamp burns softly by
+// day and fully after dusk; the glazing brings the sky's own light, warm at sunset and dark at night. One short loop
+// per indoor pixel over at most ROOM_LIGHTS points, no textures. Needs the sun and daylight uniforms.
+import { ROOM_LIGHTS } from "./room-light.ts";
+
+// How far a light reaches, in world units: a lamp's pool, then the daylight off the glazing.
+const LAMP_REACH = .9, WINDOW_REACH = 1.6;
+
+export const roomLightChunk = `uniform vec4 roomLights[${ROOM_LIGHTS}];
+uniform int roomCount;
+// The sky's light outside: the sun's colour when it is up, the night's ambient when it is not.
+vec3 outdoorLight(){
+  return sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
+}
+vec3 roomLight(vec3 P,vec3 N){
+  vec3 outdoor=outdoorLight();
+  float lampsOn=mix(.45,1.,clamp(nightGlow,0.,1.));
+  vec3 lamp=vec3(1.,.7,.42)*lampsOn*.8, day=outdoor*vec3(1.02,.98,.92)*1.1;
+  vec3 sum=vec3(.07,.06,.055)+outdoor*.05;
+  for(int i=0;i<${ROOM_LIGHTS};i++){
+    if(i>=roomCount) break;
+    vec4 L=roomLights[i];
+    vec3 d=L.xyz-P;
+    float r2=dot(d,d), r=sqrt(r2);
+    vec3 l=d/max(r,1e-3);
+    if(L.w>0.){
+      float wrap=clamp(dot(N,l)*.65+.35,0.,1.);
+      sum+=lamp*wrap/(1.+r2/${(LAMP_REACH * LAMP_REACH).toFixed(3)});
+    }else{
+      float wrap=clamp(dot(N,l)*.5+.5,0.,1.);
+      sum+=day*(-L.w)*wrap*exp(-r/${WINDOW_REACH.toFixed(3)});
+    }
+  }
+  // Bright pools roll off softly instead of burning a table top white.
+  return sum*1.15/(1.+.3*max(sum.r,max(sum.g,sum.b)));
+}
+// The view out through the glazing: the city in the light of the hour.
+vec3 outlookLight(){
+  return outdoorLight()*mix(1.05,.45,clamp(nightGlow,0.,1.))+vec3(.02,.025,.04);
+}`;
