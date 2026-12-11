@@ -59,7 +59,7 @@ export interface CitySolids extends MeshSink {
   roof(x: number, y: number, z: number, w: number, h: number, d: number, color: Material, wall: Material, hip?: number): void;
 }
 
-const colors = new Map<string, Paint>();
+const colors = new Map<number, Paint>(), hexes = new Map<string, number>();
 const lamps = new Map<string, Lamp>();
 const selfLamps = new Map<string, Lamp>();
 // A luminaire keeps its normal glass colour by day, and emits warm lamplight after dusk.
@@ -89,20 +89,21 @@ const skip = (): void => {};
 export const anchorsOnly: MeshSink = Object.freeze({
   faces: Object.freeze([]), box: skip, ground: skip, crown: skip, oval: skip, face: skip, tag: skip, figure: skip,
 });
+// Paints by kind and final colour: a face's light only scales its colour, so two lights that round to the same colour
+// share one paint, and the cache stays as small as the colours drawn rather than growing with every face.
 function pigment(material: Material, light: number): Paint {
   const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string" && material.emissive;
   const own = typeof material !== "string" && material.emissive && !!material.selfLit;
   const view = typeof material !== "string" && !material.emissive;
-  const key = hex + "/" + light + (own ? "/self" : emissive ? "/lamp" : view ? "/view" : "");
+  let n = hexes.get(hex);
+  if (n === undefined) hexes.set(hex, n = parseInt(hex.slice(1), 16));
+  const scaled = (v: number): number => Math.min(255, Math.round(v * light));
+  const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
+  const key = (own ? 3 : emissive ? 2 : view ? 1 : 0) * 16777216 + r * 65536 + g * 256 + b;
   let paint = colors.get(key);
   if (!paint) {
-    const n = parseInt(hex.slice(1), 16);
-    const scaled = (v: number): number => Math.min(255, Math.round(v * light));
-    const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
-    colors.set(key, (paint = own
-      ? { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive, selfLit: true }
-      : view ? { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive, outlook: true }
-      : { css: "rgb(" + [r, g, b].join(",") + ")", rgb: [r / 255, g / 255, b / 255], emissive }));
+    const css = "rgb(" + r + "," + g + "," + b + ")", rgb: [number, number, number] = [r / 255, g / 255, b / 255];
+    colors.set(key, (paint = own ? { css, rgb, emissive, selfLit: true } : view ? { css, rgb, emissive, outlook: true } : { css, rgb, emissive }));
   }
   return paint;
 }
