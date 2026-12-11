@@ -25,7 +25,8 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
       if (stopped) return;
       if (next.done) {
         prepared = true;
-        for (const done of onPrepared.splice(0)) done();
+        // Applying and painting the first live frame gets its own task after the last preparation slice.
+        if (onPrepared.length) timer = setTimeout(() => { for (const done of onPrepared.splice(0)) done(); }, 0);
         return;
       }
       if (next.value) {

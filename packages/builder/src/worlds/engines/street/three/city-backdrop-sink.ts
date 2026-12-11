@@ -73,6 +73,18 @@ export class FacadeSink extends Floats {
   }
 }
 
+// Triangles sharing a ground vertex share its terrain normal. Keep these samples for this tile only.
+function tileNormals(sample: (x: number, z: number) => Point3): (x: number, z: number) => Point3 {
+  const columns = new Map<number, Map<number, Point3>>();
+  return (x, z) => {
+    let column = columns.get(x);
+    if (!column) columns.set(x, column = new Map());
+    let normal = column.get(z);
+    if (!normal) column.set(z, normal = sample(x, z));
+    return normal;
+  };
+}
+
 // Flat ground in layers drawn one after another (city-ground.ts): each piece names its layer, surface and the
 // angle its bricks run along; when `normalAt` is provided (DEM terrain maps), each vertex carries a smooth 3D
 // surface normal (10 floats) instead of 7 floats so terrain shades smoothly across triangles.
@@ -83,7 +95,7 @@ export class GroundSink {
 
   constructor(layers: number, capacity = 1 << 14, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
     this.layers = Array.from({ length: layers }, () => new Floats(capacity));
-    this.normalAt = normalAt;
+    this.normalAt = normalAt && tileNormals(normalAt);
     this.stride = normalAt ? 10 : 7;
   }
 
