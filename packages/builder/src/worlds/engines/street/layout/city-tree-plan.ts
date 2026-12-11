@@ -5,7 +5,7 @@
 import { CITY_UNIT, MAP_QUANTUM } from "./city-map-format.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
-import { GARDEN_KINDS, TREE_FORMS, type TreeKind } from "./city-tree-species.ts";
+import { gardenKinds, TREE_FORMS, type TreeKind } from "./city-tree-species.ts";
 
 /** Branch clump arrangements each kind's near model comes in. */
 export const TREE_VARIANTS = 3;
@@ -28,6 +28,8 @@ export interface PlantedTree {
   tint: readonly [number, number, number];
   phase: number;
   tone: number;
+  density: number;
+  south: boolean;
 }
 
 /** A tree's id: its quantised place, hashed to 32 bits. */
@@ -56,7 +58,8 @@ const between = (r: () => number, lo: number, hi: number): number => lo + (hi - 
 export function plantTree(map: CityMap, index: number): PlantedTree {
   const [x, z] = map.trees[index]!, id = treeId(x, z), r = seeded(id);
   const mapped = map.treeKinds?.[index] ?? "unknown";
-  const kind: PlantedTree["kind"] = mapped === "unknown" ? GARDEN_KINDS[Math.floor(r() * GARDEN_KINDS.length)]! : mapped;
+  const mix = gardenKinds(map.city);
+  const kind: PlantedTree["kind"] = mapped === "unknown" ? mix[Math.floor(r() * mix.length)]! : mapped;
   const form = TREE_FORMS[kind], known = map.treeHeights?.[index] ?? 0;
   // A register class spans a few metres: the tree stands anywhere in it; a tree of no class is its kind's usual height,
   // give or take a quarter, a garden tree a little smaller.
@@ -68,6 +71,7 @@ export function plantTree(map: CityMap, index: number): PlantedTree {
     height: Math.max(2.5, metres) / CITY_UNIT, width: form.width * between(r, .85, 1.15), trunk: form.trunk * between(r, .85, 1.2),
     turn: [Math.cos(turn), Math.sin(turn)], lean: [Math.cos(towards) * tilt, Math.sin(towards) * tilt], tint,
     phase: Math.round(between(r, -7, 7)), tone: Math.floor(r() * form.leaves.summer.length),
+    density: between(r, .84, 1.12), south: map.city === "buenos-aires" || map.city === "buenos-aires-almagro",
   };
 }
 
@@ -85,17 +89,18 @@ const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
 
 /** A tree's leaves on a day of the year (1 to 366): how full its crown is and their colour (its tint applied). */
 export function leafState(tree: PlantedTree, day: number): LeafState {
-  const { leaves } = TREE_FORMS[tree.kind], d = day - tree.phase, summer = rgbOf(leaves.summer[tree.tone % leaves.summer.length]!);
+  const { leaves } = TREE_FORMS[tree.kind], d = (day + (tree.south ? 182 : 0) - tree.phase + 364) % 365 + 1, summer = rgbOf(leaves.summer[tree.tone % leaves.summer.length]!);
   const tinted = (c: readonly number[]): [number, number, number] => [c[0]! * tree.tint[0], c[1]! * tree.tint[1], c[2]! * tree.tint[2]];
   if (leaves.evergreen) return { stage: "full", leaf: tinted(d < 80 || d > 330 ? mixRgb(summer, [.16, .22, .17], .25) : summer), blossom: false };
   if (d < leaves.out || d >= leaves.fall) return { stage: "bare", leaf: tinted(summer), blossom: false };
   const autumn = rgbOf(leaves.autumn[tree.tone % leaves.autumn.length]!);
+  const blossom = leaves.bloom ? d >= leaves.bloom[0] && d < leaves.bloom[1] : !!leaves.blossom && d < leaves.out + .7 * (leaves.full - leaves.out);
   if (d < leaves.full) {
     const t = clamp01((d - leaves.out) / (leaves.full - leaves.out));
     return { stage: t < .35 ? "sparse" : "full", leaf: tinted(mixRgb(rgbOf(leaves.spring), summer, t * t)),
-      blossom: !!leaves.blossom && t < .7 };
+      blossom };
   }
-  if (d < leaves.turn) return { stage: "full", leaf: tinted(summer), blossom: false };
+  if (d < leaves.turn) return { stage: "full", leaf: tinted(summer), blossom };
   const t = clamp01((d - leaves.turn) / (leaves.fall - leaves.turn));
-  return { stage: t > .7 ? "sparse" : "full", leaf: tinted(mixRgb(summer, autumn, clamp01(t * 1.6))), blossom: false };
+  return { stage: t > .7 ? "sparse" : "full", leaf: tinted(mixRgb(summer, autumn, clamp01(t * 1.6))), blossom };
 }
