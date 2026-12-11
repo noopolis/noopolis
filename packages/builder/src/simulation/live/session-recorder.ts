@@ -1,7 +1,7 @@
 // The page's side of a live session recording. The live world worker sends each settled frame straight to the record
 // worker over a channel the page sets up, so recording costs the page nothing per tick; the page only notes which
 // ticks it saw and reads ticks back for replay. Without workers (plain Node) the same store answers in place.
-import { attachRecordingPort, readRecordingLine, type RecordedTick, type RecordingPort, type RecordingReply, type RecordingRequest } from "./session-recording.ts";
+import { attachRecordingPort, readRecordingLine, type RecordedTick, type RecordingPort, type RecordingReply, type RecordingRequest, type ScannedTick } from "./session-recording.ts";
 
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   /** Has a live world worker send its settled frames to the recording from now on. */
@@ -10,6 +10,8 @@ export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   saw(tick: number): void;
   /** The tick recorded at `tick` or the nearest before it; with `after`, the first one after it. */
   read(tick: number, after?: boolean): Promise<T | null>;
+  /** What happened on up to `max` recorded ticks after `tick`, without their frames. */
+  scan(tick: number, max: number): Promise<ScannedTick[]>;
   /** The first and last ticks the live run showed since the session opened, -1 before any. */
   range(): { first: number; last: number };
   /** A new session: the range is empty until its first tick (which also starts the recording again). */
@@ -41,9 +43,14 @@ function channel(): Channel {
 }
 
 export function openSessionRecorder<T extends RecordedTick = RecordedTick>(project?: string): SessionRecorder<T> {
-  const port = channel(), waiting = new Map<number, (line: string | null) => void>();
+  const port = channel(), waiting = new Map<number, (line: string | null) => void>(), scans = new Map<number, (ticks: ScannedTick[]) => void>();
   let asked = 0, first = -1, last = -1;
-  port.onReply(({ id, found }) => { waiting.get(id)?.(found?.line ?? null); waiting.delete(id); });
+  port.onReply(({ id, found, ticks }) => {
+    if (ticks) scans.get(id)?.(ticks);
+    else waiting.get(id)?.(found?.line ?? null);
+    waiting.delete(id);
+    scans.delete(id);
+  });
   return {
     connect(world, resume = false) {
       const { port1, port2 } = new MessageChannel();
@@ -61,12 +68,21 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
         port.send({ type: "read", id, tick, after });
       });
     },
+    scan(tick, max) {
+      const id = ++asked;
+      return new Promise((resolve) => {
+        scans.set(id, resolve);
+        port.send({ type: "scan", id, after: tick, max });
+      });
+    },
     range: () => ({ first, last }),
     reset() { first = last = -1; },
     dispose() {
       port.close();
       for (const resolve of waiting.values()) resolve(null);
+      for (const resolve of scans.values()) resolve([]);
       waiting.clear();
+      scans.clear();
     },
   };
 }

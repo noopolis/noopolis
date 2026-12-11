@@ -20,7 +20,7 @@ export * from "./session-compiler.ts";
 export * from "./street-clearance.ts";
 export * from "./world-population-presence.ts";
 export * from "./session-recorder.ts";
-export { readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
+export { readRecordingLine, recordingLine, type RecordedTick, type ScannedTick } from "./session-recording.ts";
 export { boardingLines, type BoardingLines } from "./live-steered.ts";
 export { afterCivicEdit, civicDay, onCivicDay } from "./live-civic.ts";
 export { sessionDisk, savedRunValue, putRunValue, forgetRun } from "./session-disk.ts";
