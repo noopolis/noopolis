@@ -38,8 +38,8 @@ def torso(model, kind):
     if not model.fine:
         rings = [rings[index] for index in (0, 2, 5, 8, 11, 14)]
     if model.fine:
-        rings[-4:] = [(.75, -.005, .056, .122, 2), (.759, -.006, .052, .111, 2), (.767, -.006, .048, .092, 2),
-                      (.775, -.004, .043, .065, 2), (.78, -.004, .039, .05, 2)]
+        rings[-4:] = [(.746, -.005, .059, .113, 2), (.755, -.006, .055, .112, 2), (.763, -.006, .051, .104, 2),
+                      (.768, -.005, .049, .095, 2), (.774, -.004, .045, .078, 2), (.78, -.004, .039, .055, 2)]
         rings = shape_rings(rings)
     model.loft("top", [(height, ahead - lean * max(0, 1 - abs(height - .687) / .12), 0, deep, wide, joint)
                        for height, ahead, deep, wide, joint in rings], 32 if model.fine else 8, .89,
@@ -62,8 +62,8 @@ def arms(model):
             (.64, -.018, across, .030, .028, arm),
             (.68, -.014, across, .033, .031, arm),
             (.712, -.01, across, .036, .034, arm),
-            (.737, -.006, across, .038, .036, (arm, 2, .24)),
-            (.755, -.005, across - side * .005, .032, .031, (arm, 2, .65)),
+            (.737, -.006, across - side * .002, .038, .036, (arm, 2, .24)),
+            (.755, -.005, across - side * .008, .032, .032, (arm, 2, .65)),
             (.767, -.005, across - side * .012, .019, .018, 2),
             (.77, -.005, across - side * .019, .009, .01, 2),
         ]

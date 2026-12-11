@@ -126,7 +126,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
       if (lying && paint === "eye") continue;
       const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
-      sink.face(triangle, palette[paint]!, fields[vertex * 4]! * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
+      const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
+      sink.face(triangle, palette[paint]!, a * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
+      if (a !== b || a !== c) sink.faces.at(-1)!.shade = [1, b / a, c / a];
     }
   });
   const fixed = (name: string, joint: number, draw: (sink: MeshSink) => void): CityMesh => {

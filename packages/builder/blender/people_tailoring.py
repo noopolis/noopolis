@@ -5,6 +5,27 @@ def mound(x, center, width):
     return math.exp(-((x - center) / width) ** 2)
 
 
+def light(part, paint, point):
+    x, y, z = point
+    side = abs(z)
+    if part == "head":
+        eye = mound(y, .927, .01) * mound(side, .031, .022)
+        nose = mound(y, .885, .005) * mound(side, .006, .012)
+        lip = mound(y, .861, .004) * mound(side, 0, .013)
+        return 1 - (.16 * eye + .22 * nose + .09 * lip) * mound(x, .088, .027) - .11 * mound(y, .836, .013)
+    if part in ("woman", "man", "child", "elder"):
+        if paint == "skin":
+            return 1 - .22 * mound(y, .826, .021) - .09 * mound(y, .785, .008)
+        shoulder = mound(side, .091, .022) * mound(y, .684, .057)
+        folds = mound(y - .18 * z, .526, .012) + .75 * mound(y + .15 * z, .491, .01)
+        return 1 - .18 * shoulder - .087 * folds - .1 * mound(y, .763, .017) * mound(side, 0, .075)
+    if part == "arms":
+        return 1 - .17 * mound(side, .089, .018) * mound(y, .67, .08) - .12 * mound(y, .631, .012)
+    if part == "legs":
+        return 1 - .16 * mound(side, 0, .026) - .17 * mound(y, .426, .039) - .13 * mound(y, .066, .015)
+    return 1
+
+
 def shape_rings(rings):
     def pairs(influence):
         if isinstance(influence, int):
@@ -55,9 +76,9 @@ def neck(model, kind):
                             (.791, -.005, .036, .039, (2, 3, .26)), (.804, -.005, .032, .032, (2, 3, .5)),
                             (.82, -.004, .031, .031, (3, 2, .24)), (.837, -.003, .036, .034, 3),
                             (.856, -.004, .04, .043, 3)]], 24, .93)
-    model.loft("collar", [(.766, -.003, 0, .051, .067, 2), (.774, -.004, 0, .049, .063, 2),
-                          (.783, -.004, 0, .044, .052, 2), (.785, -.004, 0, .042, .051, 2),
-                          (.7855, -.004, 0, .039, .048, 2)], 36, .95, .85,
+    model.loft("collar", [(.774, -.003, 0, .046, .075, 2), (.777, -.004, 0, .046, .069, 2),
+                          (.783, -.004, 0, .043, .052, 2), (.785, -.004, 0, .042, .051, 2),
+                          (.7855, -.004, 0, .039, .048, 2)], 36, .95, .91,
                sculpt=lambda x, y, z, a: (x + .004 * max(math.cos(a), 0), z))
 
 

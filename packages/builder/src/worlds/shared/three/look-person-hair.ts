@@ -45,25 +45,35 @@ function sheetPoint(h: Head, skull: Skull, s: Sheet, angle: number, t: number): 
   // Out from the head's middle, upward over the crown, level where the sheet hangs.
   const nx = (x - h.x) / (h.rx * h.rx), ny = hang > 0 || t < .5 ? 0 : (y - h.y) / (h.ry * h.ry), nz = z / (h.rz * h.rz), n = Math.hypot(nx, ny, nz) || 1;
   const swept = angle + .42 * (1 - t) + .18 * Math.sin(t * 4 + angle);
-  const d = s.thick(angle, t) + hang * (s.flare ?? 0) + (s.styled ? .003 + .009 * crown(t)
-    + (.0023 * Math.cos(swept * 10) + .0013 * Math.sin(swept * 19)) * Math.min(1, (1 - t) * 7) : 0);
-  return [x + nx / n * d - hang * Math.max(0, -Math.cos(angle)) * .04, y + ny / n * d, z + nz / n * d];
+  const ripple = .0019 * Math.cos(swept * 10) + .0015 * Math.sin(swept * 19);
+  const flow = .003 + .009 * crown(t) + (ripple + .004 * Math.sin(swept)) * Math.min(1, (1 - t) * 7);
+  const d = s.thick(angle, t) + hang * (s.flare ?? 0) + (s.styled ? flow : 0);
+  const lift = s.styled ? .005 * crown(t) * (.5 + v) : 0;
+  return [x + nx / n * d - hang * Math.max(0, -Math.cos(angle)) * .04, y + ny / n * d + lift, z + nz / n * d];
 }
 
 /** A sheet over the head in a paint: columns round the head, rows from its lower edge to its top, closed over the
  * crown when it reaches it. */
 function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, cols = 28, rows = 9, shade = 1): void {
   const open = s.arc !== undefined, span = s.arc ?? Math.PI, count = open ? cols : cols - 1, top = s.upper ?? 1;
-  const grid: Point[][] = [], [cx, cy] = skullRing(h, skull.shape, skull.soft, 1), apex: Point = [cx, cy + s.thick(0, 1) + .0015, 0];
+  const grid: Point[][] = [], [cx, cy] = skullRing(h, skull.shape, skull.soft, 1), apex: Point = [cx, cy + s.thick(0, 1) + (s.styled ? .015 : .0015), 0];
   // One set of heights for every column, with the head's own rings among them so the sheet bends where the head does;
   // a column starts at its own hairline, so the rows below it fold away to nothing.
   const angles = Array.from({ length: count + 1 }, (_, j) => open ? -span + 2 * span * j / cols : 2 * Math.PI * j / cols);
-  const lows = angles.map((angle) => Math.min(around(s.lower, angle), top)), floor = Math.min(...lows);
+  const lows = angles.map((angle) => Math.min(around(s.lower, angle)
+    + (s.styled ? .023 * Math.sin(angle * 2.4) + .009 * Math.cos(angle * 9) : 0), top)), floor = Math.min(...lows);
   const heights = [...new Set([...Array.from({ length: rows + 1 }, (_, k) => floor + (top - floor) * k / rows),
     ...profile.map(([t]) => t).filter((t) => t > floor && t < top)])].sort((a, b) => a - b);
   angles.forEach((angle, j) => {
-    const column = heights.map((t) => sheetPoint(h, skull, s, angle, s.styled
-      ? lows[j]! + (top - lows[j]!) * (t - floor) / (top - floor) : Math.max(t, lows[j]!)));
+    const column = heights.map((t) => {
+      if (!s.styled) return sheetPoint(h, skull, s, angle, Math.max(t, lows[j]!));
+      const progress = (t - floor) / (top - floor);
+      return sheetPoint(h, skull, s, angle + progress * .23, lows[j]! + (top - lows[j]!) * progress);
+    });
+    if (s.styled) for (let k = 1; k + 1 < column.length; k++) {
+      const p = column[k]!, a = column[k - 1]!, b = column[k + 1]!;
+      column[k] = p.map((v, i) => .6 * v + .2 * (a[i]! + b[i]!)) as Point;
+    }
     if (top >= 1) column.push(apex);
     grid.push(column);
   });

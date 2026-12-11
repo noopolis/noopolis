@@ -111,6 +111,24 @@ test("one GPU pose moves every part, arms oppose legs and the lifted foot altern
   }
 });
 
+test("the heel lands before the toes, the trailing heel lifts and the wrist follows the elbow", () => {
+  const person = lookModel("person", "walk-186")!, legs = person.close[2]!, skin = legs.skin!;
+  const stride = peopleMotion(skin, 1, 0, [], {});
+  for (const side of [-1, 1]) {
+    const shoe = points(legs).filter((p) => p[2]! * side > 0 && p[1]! < .003);
+    const height = (front: boolean): number => Math.min(...shoe.filter((p) => front ? p[0]! > .08 : p[0]! < -.02)
+      .map((p) => move(legs, stride, p)[1]!));
+    assert.ok((height(true) - height(false)) * side > .012);
+    assert.ok(Math.abs(Math.min(height(true), height(false))) < .009);
+  }
+  const passing = peopleMotion(skin, 0, 1, [], {}), other = peopleMotion(skin, 0, -1, [], {});
+  const hand = bone.hand[1]!;
+  assert.ok(joint(skin, passing, hand)[0]! - joint(skin, other, hand)[0]! > .025);
+  assert.ok(joint(skin, passing, bone.head)[1]! > joint(skin, stride, bone.head)[1]! + .02);
+  const inhale = peopleMotion(skin, 0, 0, [1], {}), exhale = peopleMotion(skin, 0, 0, [-1], {});
+  assert.ok(gap(joint(skin, inhale, bone.head), joint(skin, exhale, bone.head)) > .005);
+});
+
 test("the strap touches the shoulder through a full swinging stride and the tote and case stay in the palm", () => {
   for (const id of ["walk-29", "walk-2", "walk-4"]) {
     const model = lookModel("person", id)!, [body, arms, , , ...worn] = model.close;

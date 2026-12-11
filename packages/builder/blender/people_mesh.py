@@ -1,6 +1,7 @@
 import math
 import bpy
 from mathutils import Vector
+from people_tailoring import light
 
 JOINTS = [
     ("pelvis", (0, .45, 0), 0), ("chest", (0, .53, 0), 1), ("head", (.005, .785, 0), 2),
@@ -72,7 +73,8 @@ class Model:
             influences = sorted(((next(key for key, group in groups.items() if group.index == entry.group),
                                    entry.weight) for entry in vertex.groups), key=lambda pair: -pair[1])
             first, second = influences[0], influences[-1]
-            part.append((shade, first[0] / 255, second[0] / 255, second[1] if len(influences) > 1 else 0))
+            tone = shade * light(self.name, paint, vertex.co) if self.fine else shade
+            part.append((tone, first[0] / 255, second[0] / 255, second[1] if len(influences) > 1 else 0))
         mesh.calc_loop_triangles()
         self.meshes[self.name].append((paint, [tuple(vertex.co) for vertex in mesh.vertices],
                                        part, [tuple(face.vertices) for face in mesh.loop_triangles]))
