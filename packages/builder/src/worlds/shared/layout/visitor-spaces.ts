@@ -338,13 +338,27 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
     }
     return spots;
   }
+  const laid = new Map<WalkPassage, RoomSpot[]>();
+  const spotsOf = (passage: WalkPassage): RoomSpot[] => {
+    let spots = laid.get(passage);
+    if (!spots) laid.set(passage, spots = prepare(passage));
+    return spots;
+  };
+  // A guest takes a free seat on the floor (a cafe's tables beyond its counter) before standing at a counter or a bar.
+  const seatsFirst = (passage: WalkPassage): RoomSpot[] => {
+    const own = spotsOf(passage);
+    if (!passage.guests?.length) return own;
+    const elsewhere = passages.filter((other) => other !== passage && !other.staffOnly && other.guests?.some((guest) => guest.seated));
+    return [...own.filter((spot) => spot.sits), ...elsewhere.flatMap((other) => spotsOf(other).filter((spot) => spot.sits)),
+      ...own.filter((spot) => !spot.sits)];
+  };
   function room(passage: WalkPassage): VisitorArea<RoomSpot> {
     let area = rooms.get(passage);
     if (!area) {
       let points: RoomSpot[] | undefined;
-      area = { scope: floor, points: () => points ??= prepare(passage),
+      area = { scope: floor, points: () => points ??= seatsFirst(passage),
         // A full room offers the floor's other rooms, never a back room only staff use.
-        *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* room(other).points(); },
+        *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* spotsOf(other); },
         *ready() { yield* surfaceSteps(); } };
       rooms.set(passage, area);
     }

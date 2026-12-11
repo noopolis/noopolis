@@ -6,6 +6,7 @@ import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
+import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
   SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
@@ -172,23 +173,33 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     stopped = stoppedRiders(next.frame);
     return next;
   }
-  const supportsCoarseSeek = typeof world.seek === "function";
+  const supportsCoarseSeek = typeof world.seek === "function", decisionAt = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
     ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
-      let streamed = 0;
-      const res = world.seek!(clamped, {
-        fidelity: "coarse",
-        handoff,
-        ...(sampleEvery ? { sampleEvery } : {}),
-        ...(onSample ? { onSample: (mid) => { streamed++; onSample(buildStep(mid, [], [], [], [], loop)); } } : {}),
-      });
-      if (onSample && streamed === 0 && res.samples?.length) {
-        for (const mid of res.samples) onSample(buildStep(mid, [], [], [], [], loop));
+      const jump = (to: number, last: boolean) => {
+        let streamed = 0;
+        const res = world.seek!(to, {
+          fidelity: "coarse",
+          handoff: last ? handoff : true,
+          ...(sampleEvery ? { sampleEvery } : {}),
+          ...(onSample ? { onSample: (mid) => { streamed++; onSample(buildStep(mid, [], [], [], [], loop)); } } : {}),
+        });
+        if (onSample && streamed === 0 && res.samples?.length) {
+          for (const mid of res.samples) onSample(buildStep(mid, [], [], [], [], loop));
+        }
+        observed = Object.fromEntries(input.publicVariables.map(key => [key, res.sample.variables[key]]));
+        return res;
+      };
+      // Each scheduled decision inside the jump gets its full step, so a resident due to set off does (live-seek-decisions.ts).
+      const passed: SimEvent[] = [];
+      for (const stop of decisionStops(decisionAt, world.tick, clamped)) {
+        if (stop > world.tick) passed.push(...jump(stop, false).events);
+        passed.push(...step(loop).events);
       }
-      observed = Object.fromEntries(input.publicVariables.map(key => [key, res.sample.variables[key]]));
+      const res = jump(clamped, true);
       if (world.done) res.events.push(...world.finish());
-      return buildStep(res.sample, res.events, [], [], [], loop);
+      return buildStep(res.sample, [...passed, ...res.events], [], [], [], loop);
     }
     : undefined;
   return { step, ...(seekCoarse ? { seekCoarse } : {}), supportsCoarseSeek,
