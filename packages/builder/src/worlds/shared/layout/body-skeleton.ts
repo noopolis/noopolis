@@ -173,6 +173,8 @@ export function skinPoint(p: readonly number[], a: number, second: number, pose:
   if (pose[0]! > 0) {
     const seat = pose[0]!, front = pose[1]!, back = pose[2]!, arm = pose[4]!, side = pose[5]!;
     if (q[1] < pose[3]!) q[0] = Math.max(q[0], -back);
+    // Keep both ends of a long skirt panel above the seat, including hems beyond the edge.
+    if (a === bone.thigh[0] || a === bone.thigh[1]) q[1] = Math.max(q[1], seat);
     if (q[1] < seat && q[0] < front) {
       if (front - q[0] < seat - q[1]) q[0] = front;
       else q[1] = seat;
@@ -204,6 +206,7 @@ vec3 bodySkinPoint(vec3 p){
   vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
   if(seat.x>0.){
     if(q.y<seat.w) q.x=max(q.x,-seat.z);
+    if(a==${bone.thigh[0]} || a==${bone.thigh[1]}) q.y=max(q.y,seat.x);
     if(q.y<seat.x && q.x<seat.y){
       if(seat.y-q.x<seat.x-q.y) q.x=seat.y;
       else q.y=seat.x;

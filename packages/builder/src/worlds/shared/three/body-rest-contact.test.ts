@@ -4,6 +4,7 @@ import { speechAt, type SpeechPose } from "../../core/index.ts";
 import { bone, citySolids, scaleRest, skinPoint, sofa, trafficPoint, type Point } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { lookModel } from "./body-look-models.ts";
+import type { CityMesh } from "./city-mesh.ts";
 import { restingPose } from "./body-rest-acting.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
@@ -14,11 +15,35 @@ const line = { agent: "mara", text: "¿Tomamos un café en el balcón?", since: 
 const seats = sofa(citySolids(), 0, 0, 2, .58, 0);
 const place = seats.find((s) => s.rest?.armrest === -1)!.rest!;
 
+test("the couple settles with open palms on separate thighs", () => {
+  for (const id of ["mara", "julian"]) {
+    const model = lookModel("person", id, "seated")!;
+    const side: -1 | 1 = id === "mara" ? 1 : -1;
+    const mate = { id: id === "mara" ? "julian" : "mara", gap: .85, side } as const;
+    const rest = scaleRest(seats.find((s) => s.rest?.armrest === -side)!.rest!, 1 / model.scale);
+    const [body, arms, legs] = model.close, skin = body!.skin!;
+    const { pose } = restingPose(skin, id, rest, 6, mate, () => false, false)!;
+    for (const sign of [-1, 1]) {
+      const wrist = bone.hand[sign < 0 ? 0 : 1]!;
+      const surface = (mesh: CityMesh, joint: number): Point[] => {
+        const points = [...new Set(mesh.faces.flatMap(face => face.points))];
+        return points.filter(point => mesh.skin!.weights!.get(point)![0] === joint).map(point =>
+          trafficPoint(point, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, mesh, pose }));
+      };
+      const palm = surface(arms!, wrist), thigh = surface(legs!, bone.thigh[sign < 0 ? 0 : 1]!);
+      assert.ok(palm.every(p => p[2]! * sign >= .002), id + " fingers cross");
+      const facing = palm.filter(p => p[0]! > .12 && p[0]! < .19);
+      const top = thigh.filter(p => p[0]! > .12 && p[0]! < .19);
+      const gap = Math.min(...facing.map(p => p[1]!)) - Math.max(...top.map(p => p[1]!));
+      assert.ok(gap > -.01 && gap < .016, id + " palm clearance " + gap);
+    }
+  }
+});
+
 test("the skinned hips, shirt, thighs and arms stay outside the sofa sheet through conversation", () => {
-  const scale = 1.65;
-  const rest = scaleRest(place, 1 / scale), front = rest.front!, back = rest.back!, arm = rest.arm!;
   const model = lookModel("person", "mara", "seated")!;
-  for (const parts of [model.near, model.close]) {
+  for (const scale of [model.scale, 1.65]) for (const parts of [model.near, model.close]) {
+    const rest = scaleRest(place, 1 / scale), front = rest.front!, back = rest.back!, arm = rest.arm!;
     const skin = parts[0]!.skin!, seat = skin.rest.seat;
     const surfaces = parts.filter((part) => part.skin?.weights).map((mesh) =>
       ({ mesh, points: [...new Set(mesh.faces.flatMap((f) => f.points))] }));
@@ -27,14 +52,29 @@ test("the skinned hips, shirt, thighs and arms stay outside the sofa sheet throu
       if (t >= 6.5 && t < 10.1) voices.set("mara", speechAt(line, (t - 6) * 1000));
       const { pose } = restingPose(skin, "mara", rest, t, { id: "julian", gap: .85, side: 1 }, id => voices.has(id), false, voices)!;
       let contact = Infinity;
-      for (const { mesh, points } of surfaces) for (const point of points) {
-        const [x, y, z] = trafficPoint(point, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, mesh, pose });
+      const check = (x: number, y: number, z: number): void => {
         if (x < front - 1e-6) {
           contact = Math.min(contact, y - seat);
           assert.ok(y >= seat - 1e-6, "seat penetration at " + t);
           if (z < -arm - 1e-6) assert.ok(y >= seat + rest.armTop! - 1e-6, "arm penetration at " + t);
         }
         if (y < seat + rest.backTop! - 1e-6) assert.ok(x >= -back - 1e-6, "back penetration at " + t);
+      };
+      for (const { mesh, points } of surfaces) {
+        const vertices = new Map<Point, Point>();
+        for (const point of points) {
+          const result = trafficPoint(point, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, mesh, pose });
+          check(result[0]!, result[1]!, result[2]!);
+          vertices.set(point, result);
+        }
+        // Two corners can clear opposite faces of a cushion while the edge cuts through the corner.
+        for (const { points } of mesh.faces) for (let i = 0; i < points.length; i++) {
+          const a = vertices.get(points[i]!)!, b = vertices.get(points[(i + 1) % points.length]!)!;
+          if ((a[0]! < front) === (b[0]! < front)) continue;
+          const t = (front - a[0]!) / (b[0]! - a[0]!);
+          const height = a[1]! + t * (b[1]! - a[1]!);
+          assert.ok(height >= seat - 1e-6, "edge cuts seat by " + (seat - height));
+        }
       }
       assert.ok(contact < .025, "hips floating by " + contact + " at " + t);
     }

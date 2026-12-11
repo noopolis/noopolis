@@ -80,17 +80,19 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
     const x = p.root[0] + .1;
     p.feet = [foot(r, 0, x + forward + .03 * k, 0, -spread, [0, 0, .12]), foot(r, 1, x + forward - .05 * k + .04, 0, spread, [0, 0, -.12])];
   };
+  // The hand mesh is thumb-up at rest. Turn the palms down, with the wrists just behind the knees.
+  const lap = (i: 0 | 1, u: number): HandGoal => ({ thigh: i, u, lift: .034, turn: [-.075, -side(i) * 1.36, -side(i) * .39] });
   switch (key) {
-    case "settled": settle(.2, 0); feet(.03, .03); p.hands = [{ thigh: 0, u: .42 + .12 * k }, { thigh: 1, u: .58 - .15 * k }]; break;
+    case "settled": settle(.2, 0); feet(.03, .03); p.hands = [lap(0, .6 + .055 * k), lap(1, .65 - .06 * k)]; break;
     case "listen":
       settle(.2, .02); feet(.012, .012);
       p.chest = [-.02, 0, arm * .1];
       p.head = [-.05, 0, arm * .15];
-      p.hands = [{ thigh: 0, u: .63, across: .026 }, { thigh: 1, u: .58, across: -.025 }];
+      p.hands = [lap(0, .76 + .05 * k), lap(1, .79 - .06 * k)];
       break;
     case "back":
       settle(.32, .02); feet(.07, .06);
-      p.hands = [{ thigh: 0, u: .45 }, { thigh: 1, u: .45 }];
+      p.hands = [lap(0, .6), lap(1, .6)];
       // One hand on the belly.
       p.hands[lead] = { on: "chest", offset: [.12, -.06, side(lead) * .01], pole: [-.2, -1, side(lead) * .6], turn: [-.3, 0, -side(lead) * .6] };
       break;
@@ -109,7 +111,7 @@ export function sofaPose(key: SofaKey, r: RestSkeleton, place: RestPlace, v: num
       p.chest = [.02, arm * (propped ? .3 : .2), -arm * .1];
       p.head = [-.12, propped ? arm * .25 : -arm * .05, arm * .12];
       p.hands[ai] = { at: abs(r, .13, on, arm * (size.arm + .02)), pole: [-.6, -1, arm * .5], turn: [0, 0, 0] };
-      p.hands[1 - ai] = { thigh: (1 - ai) as 0 | 1, u: .5 + .08 * k };
+      p.hands[1 - ai] = lap(ai ? 0 : 1, .48 + .05 * k);
       p.feet = [foot(r, 0, .1, 0, -.04 + arm * shift * .6), foot(r, 1, .04, 0, .04 + arm * shift * .6)];
       break;
     }

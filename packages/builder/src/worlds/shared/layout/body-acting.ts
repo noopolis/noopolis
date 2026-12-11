@@ -169,7 +169,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     hand.at[0] += .045 * amount;
     hand.at[1] += .067 * amount;
     hand.at[2] += side * .017 * amount;
-    hand.turn = lerp(hand.turn ?? [0, 0, 0], [.12, side * .34, -side * .14], amount);
+    hand.turn = lerp(hand.turn ?? [0, 0, 0], [.12, -side * .32, -side * .16], amount);
     out.head[0] -= .038 * nod;
     out.chest[0] -= .021 * amount;
   }
