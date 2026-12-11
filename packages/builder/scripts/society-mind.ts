@@ -196,25 +196,26 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const text = error instanceof Error ? error.message : String(error);
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
   };
-  const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
+  // `place`: where the speaker stood when it chose the act; its line joins that place's room, said as it set off.
+  const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string, place: string | undefined): Promise<void> => {
     const system = narratorSystem(spec), prompt = [narratorPrompt(view.time, spec, from, action), cast(spec.id)].filter(Boolean).join("\n"), time = view.time;
     const said = await narratorLine(system, prompt);
     const line = inWorld(spokenLine(said, spec.name));
     if (stopped || !line) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
     post({ kind: "voice", agent: spec.id, text: line, beat: at });
-    // A line said where the speaker stands joins that place's room, so the chat holds what the bubbles showed.
-    const place = view.where(spec.id).place;
+    // The line joins the room of the place it was said at, so the chat holds what the bubbles showed.
     if (place) transcript(spec.id, place, line);
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
     if (last.get(spec.id) === action.text) return;
     last.set(spec.id, action.text);
-    const from = placeName(view, view.where(spec.id).place ?? view.where(spec.id).to);
+    const place = view.where(spec.id).place ?? view.where(spec.id).to;
+    const from = placeName(view, place);
     const act_id = "mind-" + spec.id + "-" + at;
     const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
-    if (spec.voice) void narrate(spec, action, at, from).catch((error: unknown) => state(scrub(error)));
+    if (spec.voice) void narrate(spec, action, at, from, place).catch((error: unknown) => state(scrub(error)));
   };
   /** What is new on the networks and phone an agent reaches, as counts for its wake. */
   const unread = async (id: string, reach: readonly { id: string; name: string }[]) => {

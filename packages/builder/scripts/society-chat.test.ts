@@ -1,6 +1,7 @@
 // What the observer's chat gets from a whole mind run on the scripted test model: every line said aloud, the talk and
 // the narrator voices alike, lands in the Moltnet room of the place it was said in, with the tick and clock time it
-// was said at, so the chat holds everything the speech bubbles showed.
+// was said at, so the chat holds everything the speech bubbles showed. A line said on setting off joins the room of the
+// place it was chosen at.
 import { placeRoom } from "@noopolis/model";
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec } from "./society-bodies.ts";
@@ -17,7 +18,7 @@ const test = { source: "test", ref: "test", provider: "faux", model: "faux-1" } 
 describe("the chat of a run", () => {
   it("files every line said aloud, talk and narrator voice, in its place's room at the moment it was said", async () => {
     const mind = inMemory(societyModule(await loadMindModule() as unknown as Record<string, unknown>));
-    const agents = [person("mara", "Mara", { parts }), person("julian", "Julián", { parts }), person("noor", "Noor", { voice: true })];
+    const agents = [person("mara", "Mara", { parts }), person("julian", "Julián", { parts }), person("noor", "Noor", { voice: true }), person("omar", "Omar", { voice: true })];
     const spoken: string[] = [];
     const messages: Extract<SocietyEvent, { kind: "message" }>[] = [];
     let finish = (): void => undefined;
@@ -25,16 +26,19 @@ describe("the chat of a run", () => {
     const post = (event: SocietyEvent): void => {
       if ((event.kind === "say" || event.kind === "voice") && event.agent !== undefined) spoken.push(event.agent + ": " + event.text);
       if (event.kind === "message") messages.push(event);
-      if (spoken.length >= 3 && spoken.some((line) => line.startsWith("noor: ")) && messages.length >= spoken.length) finish();
+      const voiced = ["noor: ", "omar: "].every((who) => spoken.some((line) => line.startsWith(who)));
+      if (spoken.length >= 4 && voiced && messages.length >= spoken.length) finish();
     };
     const started = await startSociety(mind, {
       agents, places: [{ id: "flat", name: "The flat", kind: "home" }], models: { mara: test, julian: test }, narrator: test, local: null, seed: "flat", beatMs: 5, post,
     });
     const at = { place: "flat", moving: false };
-    started.observe({ time: "10:00", minute: 600, tick: 42, agents: agents.map((a) => ({ id: a.id, ...at })) });
+    // Omar is on his way in: his line is filed under where he is headed.
+    started.observe({ time: "10:00", minute: 600, tick: 42, agents: agents.map((a) => (a.id === "omar" ? { id: a.id, to: "flat", moving: true } : { id: a.id, ...at })) });
     await Promise.race([done, new Promise((resolve) => setTimeout(resolve, 20000))]);
     started.stop();
     expect(spoken.some((line) => line.startsWith("noor: "))).toBe(true);
+    expect(spoken.some((line) => line.startsWith("omar: "))).toBe(true);
     expect(messages.map((message) => message.agent + ": " + message.text)).toEqual(expect.arrayContaining(spoken));
     for (const message of messages) {
       expect(message.room).toBe(placeRoom("flat"));
