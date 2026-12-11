@@ -38,6 +38,18 @@ describe("MapTiles streaming", () => {
     expect(tiles.frame(view).tiles.every((tile) => tile.level < 2)).toBe(true);
   });
 
+  it("builds every stand-in in view past the vertex budget and draws them in place of the children it leaves unbuilt", () => {
+    const log: string[] = [];
+    const tiles = new MapTiles({ left: 0, near: 0, width: 100, depth: 100, levels: [level(10, 4, log, { standIn: 1 }), level(20, 0, log, { until: 4 })] },
+      { slice: 1e9, budget: 1 });
+    const view = plan(10, 55, 55);
+    for (let frame = 0; frame < 3; frame++) tiles.frame(view);
+    const drawn = tiles.frame(view).tiles, parents = log.filter((name) => name.startsWith("20:"));
+    expect(parents.length).toBeGreaterThan(1);
+    expect(log.some((name) => name.startsWith("10:"))).toBe(false);
+    expect(drawn.map((tile) => tile.level)).toEqual(parents.map(() => 1));
+  });
+
   it("asks a pending level without a stand-in for nothing and builds none of its tiles", () => {
     const log: string[] = [], tiles = new MapTiles({ left: 0, near: 0, width: 100, depth: 100, levels: [level(10, 0, log, { pending: () => true })] });
     expect(tiles.frame(plan(10, 55, 55)).tiles).toEqual([]);

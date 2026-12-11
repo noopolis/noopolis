@@ -276,10 +276,12 @@ export class MapTiles {
         });
       }
     });
+    // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
     let full = this.evict(frame, released), made = 0;
+    const standIns = new Set(first);
     for (const key of new Set([...first, ...later])) {
       if (this.resident.has(key)) continue;
-      if (full || (made && this.now() - start >= this.slice)) {
+      if ((full && !standIns.has(key)) || (made && this.now() - start >= this.slice)) {
         this.waiting += full ? 0 : 1;
         continue;
       }
