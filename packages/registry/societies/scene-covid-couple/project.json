@@ -10,7 +10,11 @@
     "behavior": "behavior/modern-city",
     "worldFocus": {
       "place": "home-mara-julian",
-      "lock": false
+      "lock": false,
+      "people": [
+        "mara",
+        "julian"
+      ]
     },
     "liveSession": {
       "startMinute": 420

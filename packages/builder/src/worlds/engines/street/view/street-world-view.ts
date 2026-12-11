@@ -109,7 +109,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => live.editingStreet || live.districtAt(x, y) || target || !camera
     ? "" : placeTip(city, visits, camera, x, y, overlay), dressing);
   live.onPaint(() => {
-    tip.refresh();
+    tip.refresh(); lock.opening(agentPose, mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw)); // a story opens close on its people
     if (target?.frame?.underground && subtitle) {
       const next = describeScope({ target, projectName: project.name, districtBuildings: [], classic, stationPeople: live.stationOccupancy(target.frame.underground) }).subtitle;
       if (subtitle.textContent !== next) subtitle.textContent = next;

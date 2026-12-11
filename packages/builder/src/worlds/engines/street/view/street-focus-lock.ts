@@ -2,7 +2,7 @@ import type { Society } from "@noopolis/model";
 import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
-import type { StreetUi } from "./street-view-types.ts";
+import type { FrameTarget, StreetUi } from "./street-view-types.ts";
 
 // The place a society's world opens on (`worldFocus`), and the lock that keeps the view on that place and floor.
 export interface StreetFocusLock {
@@ -18,6 +18,8 @@ export interface StreetFocusLock {
   // Lets the view go without moving it (following someone out of the place), so the button offers to lock again.
   release(): void;
   sync(): void;
+  /** On each paint until done: frames the focus's people close once the world first shows them (`worldFocus.people`). */
+  opening(pose: (id: string) => { at?: readonly number[] | undefined } | undefined, frame: (mark: FrameTarget) => void): void;
 }
 
 /** Points the view at the society's focus once, or every time while it is locked, and shows the way to unlock it
@@ -27,7 +29,8 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
   const focus = project.worldFocus, building = focus ? buildings.get(focus.place) : undefined;
   const place = building?.id;
   const floor = building ? Math.min(focus?.floor ?? building.frame?.guestFloor ?? 0, Math.max(0, building.plan.floors.length - 1)) : 0;
-  const lockable = !!place && !!focus?.lock;
+  const lockable = !!place && !!focus?.lock, opens = !!place && (lockable && !ui.cityUnlocked || !ui.cityFocused);
+  let close = opens && focus?.people?.length ? focus.people : undefined;
   const lock: StreetFocusLock = {
     place,
     floor,
@@ -36,8 +39,17 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
     refuses: (id) => lock.locked && id !== place,
     release: () => { if (lock.locked) { ui.cityUnlocked = true; sync(); } },
     sync,
+    opening(pose, frame) {
+      if (!close) return;
+      const spots = close.map((id) => pose(id)?.at).filter((at): at is readonly number[] => !!at && at.length >= 3);
+      if (spots.length < close.length) return;
+      close = undefined;
+      const mid = [0, 1, 2].map((k) => spots.reduce((sum, at) => sum + (at[k] ?? 0), 0) / spots.length) as [number, number, number];
+      const reach = Math.max(...spots.map((at) => Math.hypot((at[0] ?? 0) - mid[0], (at[2] ?? 0) - mid[2])));
+      frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(2.4, reach * 1.6 + 1.6) });
+    },
   };
-  if (place && (lock.locked || !ui.cityFocused)) {
+  if (opens) {
     Object.assign(ui, { focus: place, selected: place, cityFloorPlace: place, cityFloor: floor, cityFocused: true, cityAnchor: null });
   }
   if (!lockable || !building) return lock;
