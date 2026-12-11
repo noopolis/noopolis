@@ -23,7 +23,8 @@ city folder; `pnpm city:verify <id>` checks it against the fidelity checklist.
 
 Each entry folder holds `entry.json` (kind, slug, name, description, version,
 Library `order`, `tags`, the `skin` it is drawn in, optionally the `layout` it is
-laid out on (else the skin engine's default) and the `behavior` it runs by, and how
+laid out on (else the skin engine's default), the `behavior` it runs by, the `bodyLooks`
+mix its people wear when its world sets none (every real city: 97% people, 3% robots), and how
 its world is made)
 and, for an authored world, `project.json` (a `noopolis.design.v1` document).
 Folders inside a kind are flat; categories are `tags`. Kind folders hold only entry

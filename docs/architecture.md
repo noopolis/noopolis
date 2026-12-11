@@ -91,7 +91,8 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   follow every pose and stride. The session never reads them.
 - Bodies wear looks (`skins/body-looks.ts`): today's robot, more robots, people, pets and city animals. A
   world picks a mix of shares (`bodyLooks`, looks or whole families) and a person may wear a look of their own
-  (`bodyLook`); without either everyone stays the robot. The mix is deterministic for the project id: named
+  (`bodyLook`); without either everyone stays the robot. A registry entry may declare the mix its world starts
+  with (`bodyLooks`): every real-city preset opens with people and a few robots. The mix is deterministic for the project id: named
   people split exactly by the shares, the crowd by a seeded hash of each member's id (`body-mix.ts`). Looks
   only: the session never reads them. Each look draws its own model at two levels of detail and moves by its
   own gait in the scene shader (`shared/layout/body-gait.ts`), so it works in every render look format.

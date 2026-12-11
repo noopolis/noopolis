@@ -22,6 +22,7 @@
     "order": 1,
     "line": "The old city on its canals, with trams, bikes and a busy crowd."
   },
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
   "world": {
     "generator": "amsterdam"
   }
