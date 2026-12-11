@@ -1,23 +1,23 @@
 import type { CityStreetscape } from "@noopolis/model";
-import { citySolids, illuminated, type CitySolids, type Point2, type Point3 } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, selfLit, type CitySolids, type Point2, type Point3 } from "../../../shared/layout/index.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { edgesOf, onEdge } from "../layout/city-landmark-kit.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
 import { metroEntranceSpots } from "./city-berlin-detail.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
-import { appendFaces, seedAt } from "./city-detail-parts.ts";
+import { appendFaces, sodiumLamp } from "./city-detail-parts.ts";
 
 const charcoal = "#2c3336", yellow = "#f4be21", silver = "#969d9b";
 const inTile = ([east, south]: Point2, [left, right, near, far]: TileItems["square"]) =>
   east >= left && east < right && south >= near && south < far;
 
 export function boulevardLamp(mesh: CitySolids, [east, base, south]: Point3): void {
-  const warm = seedAt(east, south) % 7 === 0;
+  const warm = sodiumLamp(east, south);
   mesh.box(east, base, south, .065, 3.14, .065, charcoal);
   mesh.box(east + .25, base + 3.08, south, .56, .06, .055, silver);
   mesh.box(east + .55, base + 3.08, south, .32, .07, .16, charcoal);
-  mesh.box(east + .55, base + 3.035, south, .28, .045, .15, illuminated(warm ? "#ffac4f" : "#f4f6ed"));
+  mesh.box(east + .55, base + 3.035, south, .28, .045, .15, selfLit(warm ? "#ff9c36" : "#d5eaff"));
 }
 
 function subte(mesh: CitySolids, [east, south]: Point2, yaw: number) {
