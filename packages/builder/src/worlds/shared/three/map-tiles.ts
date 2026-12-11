@@ -5,8 +5,10 @@
 // tiles in view: it culls tiles whose box leaves the canvas, builds the missing ones nearest the middle of the screen
 // first within a time slice, and keeps the built ones in a least-recently-drawn set under a vertex budget. Each
 // tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
-// buffers at once. No DOM and no three.js.
-import { dot, type AxisView } from "../layout/index.ts";
+// buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
+// stands in for it draws until it can. No DOM and no three.js.
+import type { AxisView } from "../layout/index.ts";
+import { eyeTileDistance, viewFootprint } from "./map-tiles-view.ts";
 
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
@@ -55,6 +57,8 @@ export interface TileLevel {
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time.
   build(column: number, row: number): TileData;
+  // True while a tile's part of the map is still on its way (asking for it); its stand-in draws meanwhile.
+  pending?(column: number, row: number): boolean;
 }
 
 export interface TileSource {
@@ -72,6 +76,10 @@ export interface TileSource {
   // One step of work a later tile would otherwise do inside its own build, true once there is none left. Steps run in the
   // frames that have no tile to build.
   idle?(): boolean;
+  // One step of streaming the map in, run first in each frame's time slice until `deadline` (a `now()` reading).
+  step?(deadline: number): void;
+  // A count that changes whenever tile boxes may have changed (a part of the map came in or went).
+  generation?(): number;
 }
 
 // One built tile. Its arrays go to the renderer once (`take`); it keeps their sizes and the building spans.
@@ -161,6 +169,8 @@ interface Resident { tile: MapTile; used: number }
 
 // Keys pack the level over the tile's place in it.
 const LEVEL = 1 << 22;
+// Tiles in a level from which only those under the view are tested.
+const FOOTPRINT_TILES = 4096;
 
 export class MapTiles {
   readonly source: TileSource;
@@ -175,6 +185,7 @@ export class MapTiles {
   private readonly pinned: Set<number>;
   private ready: boolean;
   private warmed = false;
+  private boxGeneration = 0;
   private frameNumber = 0;
   private total = 0;
   private waiting = 0;
@@ -211,7 +222,13 @@ export class MapTiles {
       this.waiting = 1;
       return { tiles: [], released };
     }
-    const tiles: MapTile[] = [], first: number[] = [], later: number[] = [];
+    if (this.source.step) this.source.step.call(this.source, start + this.slice);
+    const generation = this.source.generation?.call(this.source) ?? 0;
+    if (generation !== this.boxGeneration) {
+      this.boxGeneration = generation;
+      this.boxes.clear();
+    }
+    const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
     const use = (key: number): MapTile | undefined => {
       const held = this.resident.get(key);
       if (held) held.used = frame;
@@ -226,7 +243,8 @@ export class MapTiles {
       if (level.standIn === undefined) {
         for (const key of visible) {
           const tile = use(key);
-          if (tile) tiles.push(tile);
+          if (tile) tiles.add(tile);
+          else if (this.isPending(key)) this.waiting++;
           else later.push(key);
         }
         return;
@@ -242,16 +260,20 @@ export class MapTiles {
       for (const [parent, children] of families) {
         const built = children.map(use);
         if (built.every(Boolean)) {
-          for (const tile of built) if (tile) tiles.push(tile);
+          for (const tile of built) if (tile) tiles.add(tile);
           continue;
         }
         const stand = this.boxOf(parent) ? use(parent) : undefined;
-        if (stand) tiles.push(stand);
+        if (stand) tiles.add(stand);
         else {
-          for (const tile of built) if (tile) tiles.push(tile);
+          for (const tile of built) if (tile) tiles.add(tile);
           if (this.boxOf(parent)) first.push(parent);
         }
-        children.forEach((key, i) => { if (!built[i]) later.push(key); });
+        children.forEach((key, i) => {
+          if (built[i]) return;
+          if (this.isPending(key)) this.waiting++;
+          else later.push(key);
+        });
       }
     });
     let full = this.evict(frame, released), made = 0;
@@ -280,7 +302,7 @@ export class MapTiles {
     }
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
-    return { tiles, released };
+    return { tiles: [...tiles], released };
   }
 
   // Every tile still held, now dropped.
@@ -318,6 +340,13 @@ export class MapTiles {
     return this.total > this.budget;
   }
 
+  private isPending(key: number): boolean {
+    const level = Math.floor(key / LEVEL), pending = this.source.levels[level]!.pending;
+    if (!pending) return false;
+    const place = key % LEVEL, { columns } = this.grids[level]!;
+    return pending.call(this.source.levels[level], place % columns, Math.floor(place / columns));
+  }
+
   // The key of the tile of level `to` holding a tile's middle.
   private parent(key: number, to: number): number {
     const from = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[from]!;
@@ -339,8 +368,16 @@ export class MapTiles {
   private visible(level: number, view: AxisView): number[] {
     const { floor, ceiling, from } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
     const { right, down, scale, ox, oy, w, h } = view, found: [number, number][] = [];
-    for (let row = 0; row < rows; row++)
-      for (let column = 0; column < columns; column++) {
+    // On a large grid only the tiles under an axis view's footprint, with a tile of slack for what overhangs, are
+    // tested one by one; a small map's few tiles are all tested, so a long line overhanging its tile is never missed.
+    const { size } = this.source.levels[level]!;
+    const seen = columns * rows > FOOTPRINT_TILES && !view.perspective ? viewFootprint(view, floor, ceiling) : null;
+    const span = (low: number, high: number, origin: number, count: number): [number, number] => [
+      Math.max(0, Math.floor((low - origin) / size) - 1), Math.min(count - 1, Math.floor((high - origin) / size) + 1)];
+    const [c0, c1] = seen ? span(seen[0], seen[1], this.source.left, columns) : [0, columns - 1];
+    const [r0, r1] = seen ? span(seen[2], seen[3], this.source.near, rows) : [0, rows - 1];
+    for (let row = r0; row <= r1; row++)
+      for (let column = c0; column <= c1; column++) {
         const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
         if (!box) continue;
         if (view.perspective) {
