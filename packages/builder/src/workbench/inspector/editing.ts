@@ -136,7 +136,9 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
       case "new-team": {
         // The new group is in the project at once, on the map and the canvas; the sidebar sets it up.
         if (ui.draft) confirmDraft(ui);
-        const parent = n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null;
+        // Into the group asked for (the Add panel's "Into", the project itself included), else the open group.
+        const parent = n && kind(s, n) === "team" ? n.id : n?.id === s.id ? s.rootGroupId || null
+          : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null;
         const { team, draft } = startGroup(s, { parent, building: mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
           type: /^type\/(\w+)$/.exec(ui.connectTarget ?? "")?.[1], back: { selected: ui.selected, tab: ui.tab } });
         const dropped = ui.dropPosition?.(team);

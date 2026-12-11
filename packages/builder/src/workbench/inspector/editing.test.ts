@@ -30,3 +30,12 @@ test("placing the first group opens its panel, whatever had the sidebar's place"
     }
   }
 });
+
+test("a group added into the whole project from the Add panel goes there, not into the open group", () => {
+  page();
+  const s = gridSociety(4), home = s.teams.find((team) => team.groupType === "Household" && team.id !== s.rootGroupId);
+  assert.ok(home, "the grid town has a household");
+  const ui: ViewState = { ...initialView(s), page: "map", memories: new Map(), focus: home.id, presetParent: s.id };
+  createEditing({ society: () => s, ui, persist: () => {}, toast: () => {}, open: () => {} })("new-team", s.id);
+  assert.equal(s.teams.at(-1)?.parentId, s.rootGroupId ?? null, "Into: the project, while the household is open");
+});
