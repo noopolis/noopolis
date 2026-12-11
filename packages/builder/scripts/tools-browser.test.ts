@@ -121,7 +121,7 @@ async function seen(page: Page, want: string[]): Promise<string[]> {
 }
 
 // A group's tools sit in its "How they work" tab, an agent's in its Tools tab.
-async function select(page: Page, id: string, tab = "Tools"): Promise<void> {
+async function select(page: Page, id: string, tab = "Look"): Promise<void> {
   await page.evaluate((target) => {
     const button = document.createElement("button");
     button.dataset["action"] = "select";
@@ -130,7 +130,13 @@ async function select(page: Page, id: string, tab = "Tools"): Promise<void> {
     button.click();
     button.remove();
   }, id);
-  await page.locator("#inspector").getByRole("tab", { name: tab, exact: true }).click();
+  const inspector = page.locator("#inspector");
+  const section = inspector.getByRole("tab", { name: tab, exact: true });
+  if (await section.isVisible()) await section.click();
+  else {
+    await inspector.getByRole("button", { name: "More inspector sections" }).click();
+    await page.getByRole("menuitem", { name: tab, exact: true }).click();
+  }
 }
 
 test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {

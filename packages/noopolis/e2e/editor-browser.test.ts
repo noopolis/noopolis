@@ -43,7 +43,8 @@ test("two views share selection and exports while keeping separate cameras on de
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(url);
   await page.locator(".start-art").first().waitFor();
-  assert.equal(await page.locator(".start-art:visible").count(), 3);
+  assert.equal(await page.locator(".start-art:visible").count(), 1);
+  assert.equal(await page.locator(".our-picks-grid .pick-card:visible img").count(), 4);
   assert.equal(await page.getByRole("link", { name: "Canvas", exact: true }).count(), 0);
   await page.goto(new URL("canvas", url).href);
   await page.getByRole("heading", { name: "Welcome to Noopolis" }).waitFor();
@@ -53,6 +54,15 @@ test("two views share selection and exports while keeping separate cameras on de
   await page.waitForURL((href) => href.searchParams.get("project") === project.id);
   const mode = (name: string) => page.getByRole("group", { name: "Workspace view" }).getByRole("button", { name, exact: true });
   const button = (name: string) => page.getByRole("button", { name, exact: true });
+  const inspector = page.getByRole("complementary", { name: "Inspector", exact: true });
+  const openTab = async (name: string): Promise<void> => {
+    const tab = inspector.getByRole("tab", { name, exact: true });
+    if (await tab.isVisible()) await tab.click();
+    else {
+      await inspector.getByRole("button", { name: "More inspector sections" }).click();
+      await page.getByRole("menuitem", { name, exact: true }).click();
+    }
+  };
   const world = page.getByRole("region", { name: "World view" });
   const canvas = page.getByRole("region", { name: "Canvas view" });
   await world.locator("#orbit").waitFor();
@@ -74,9 +84,9 @@ test("two views share selection and exports while keeping separate cameras on de
   assert.ok(await original?.evaluate((node) => node === document.querySelector("#orbit")));
   await world.getByRole("button", { name: "Project settings", exact: true }).click();
   assert.equal(await page.locator("#inspector").getAttribute("data-entity"), project.id);
-  await button("Tools").click();
-  await page.locator(".access-row").filter({ hasText: "Reader tools" }).waitFor();
-  await button("Simulation").click();
+  await openTab("Tools");
+  await page.getByText("Reader tools", { exact: true }).waitFor();
+  await openTab("Simulation");
   await page.locator('#inspector [data-action="world-package"][data-id="weather"]').click();
   await page.locator('#inspector [data-action="simulation-settings"]').click();
   await page.getByLabel("Tick interval").fill("2s");
@@ -103,10 +113,10 @@ test("two views share selection and exports while keeping separate cameras on de
   await page.getByLabel("Find an agent or role").fill(agent.name);
   assert.equal(await page.locator(".directory-card").count(), 1);
   await page.locator(".directory-card").click();
-  await button("Tools").click();
-  assert.match(await page.locator(".inspect-content").innerText(), /Inherited from G7 world/);
+  await openTab("Look");
+  assert.match(await inspector.innerText(), /Inherited from G7 world/);
   await page.getByLabel("Group tools for export").selectOption(second.id);
-  assert.equal(await page.locator(".access-row").filter({ hasText: "Office calendar" }).count(), 0);
+  assert.equal(await page.getByText("Office calendar", { exact: true }).count(), 0);
   const roleDownload = page.waitForEvent("download");
   await button("Export").click();
   const roleArchive = unzipSync(await readFile(await (await roleDownload).path()));

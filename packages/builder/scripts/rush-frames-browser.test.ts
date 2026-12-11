@@ -1,4 +1,4 @@
-// Morning rush on the three real transit cities, 07:25 to 07:45 at the society's 60x clock, with the camera
+// Morning rush on the three real transit cities, 07:25 to 07:45 at 60x, with the camera
 // dragged the whole way. A displayed frame also waits for the screen, so the limits are the main-thread work
 // inside each animation callback: p95 under 16.7 ms, none over 33 ms, and no long task over 100 ms.
 // NOOPOLIS_CPU_THROTTLE slows those callbacks by the same rate, so the work budget scales with it. The long
@@ -146,6 +146,8 @@ async function rush(page: Page, project: Society): Promise<RushSample> {
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 90000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 90000 });
   await jumpTo(page, "07:25");
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radio", { name: /^60×/ }).click();
+  await page.getByRole("button", { name: "Close session panel" }).click();
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
   await dragUntil(page, 7 * 60 + 45);
