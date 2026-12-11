@@ -17,7 +17,7 @@ import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, reco
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
-import { useCrowdHandover, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { resumeSeek, useCrowdHandover, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 
@@ -83,7 +83,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
   useMindBridge(worker, project.id, output, prepared?.input);
-  const [running, setRunning] = React.useState(() => !captureMode() && !reducedMotion());
+  const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion());
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
   const commandRef = React.useRef<(type: "step" | "loop" | "restart") => void>(() => {});
@@ -257,7 +257,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       if (handed) { replay.connect(opened); return receive(handed); }
       opened.postMessage({ type: "open", input });
       replay.connect(opened);
-      if (resume) opened.postMessage({ type: "seek", tick: resume, fidelity: "coarse" });
+      if (resume) opened.postMessage(resumeSeek(resume));
     };
     if (upgrade) {
       // The whole session takes over at the next tick, the same state as if it had played from the start.
@@ -396,7 +396,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     setRunning(!running);
   };
   return <>
-    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
+    {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={showsRunning && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
       {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={showsRunning} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={laws} minds={minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
     </LiveStripDock>, target)}
     {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={showsRunning} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}

@@ -96,6 +96,20 @@ test("weekday vs weekend: Kemal Yilmaz in Berlin gets a full weekday timeline an
   assert.equal(sat6?.pattern, "weekend");
 });
 
+test("someone in a team inside their workplace is on plan there", () => {
+  const society = makeSociety();
+  society.teams.push({ id: "desk-a", name: "Dispatch desk", parentId: "office-a", color: "coral", description: "", mode: "peer", dynamics: "", groupType: "Team" });
+  const ada = makePerson({ teamIds: ["home-a", "desk-a"], work: "office-a" });
+  society.people.push(ada);
+  const session: RoutineSessionSnapshot = {
+    projectId: society.id, live: true, tick: 300, startMinute: 420, minutesPerTick: 1, currentMinute: 660, currentDayIndex: 0,
+    agent: { id: ada.id, place: "desk-a" }, events: [], laws: [], placeLabels: {},
+  };
+  const cal = buildRoutineCalendar(society, ada, session);
+  assert.equal(cal.comparison.plannedBlock?.placeId, "office-a");
+  assert.equal(cal.comparison.status, "on-plan");
+});
+
 test("a goal with days appears only on its matching weekdays in both day and month views", () => {
   const person = makePerson({
     id: "promoted-bartender",

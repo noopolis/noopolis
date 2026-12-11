@@ -35,6 +35,15 @@ describe("society bodies", () => {
     expect(new Set(routine.map((action) => action.text))).toEqual(new Set(["stays at Household 1"]));
   });
 
+  it("keeps a seeded body's day: off to work in the morning, home in the evening, a few minutes off the plan", () => {
+    const worker: AgentMindSpec = { ...spec("stochastic"), day: [{ at: 510, to: "east-market" }, { at: 1050, to: "home-1" }] };
+    const at = (minute: number, place: string) => mechanicalAction(worker, view({ place, moving: false }, minute), 0, "seed");
+    expect(at(420, "home-1")).toMatchObject({ kind: "wait" });
+    expect(at(540, "home-1")).toMatchObject({ kind: "go", to: "east-market" });
+    expect(at(720, "east-market")).toMatchObject({ kind: "wait" });
+    expect(at(1080, "east-market")).toMatchObject({ kind: "go", to: "home-1" });
+  });
+
   it("narrates only what the prompt says about the world", () => {
     const prompt = narratorPrompt("07:31", { name: "Tomas Vega", role: "Student" }, "Household 1", { text: "walks to East Market" });
     expect(narratorLine(prompt)).toBe("At 07:31 Tomas walks from Household 1 to East Market.");

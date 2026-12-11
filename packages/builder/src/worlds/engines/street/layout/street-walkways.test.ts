@@ -181,7 +181,7 @@ test("an old road-only export acquires pedestrian bindings while a custom naviga
 
 test("a Roman world can expose its physical footways before any walking trips are scheduled", () => {
   const project = registryWorld("society/rome");
-  for (const person of project.people) delete person.trips;
+  for (const person of project.people) person.trips = []; // nobody walks yet (no trips, not the derived day)
   const { world, session } = exportWorld(project);
   assert.equal(Object.keys(world.routes || {}).length, 0);
   const first = Math.min(...world.navigation.links.filter(link => link[2]?.startsWith("walk/")).flatMap(([a, b]) => [a, b]));

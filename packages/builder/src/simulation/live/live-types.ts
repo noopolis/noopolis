@@ -163,6 +163,7 @@ export interface SimSample {
   closedSections?: string[];
 }
 export interface EventPayload extends FootObservation {
+  tick?: number;
   place?: string;
   rule?: string;
   route?: string;

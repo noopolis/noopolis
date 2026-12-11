@@ -32,6 +32,8 @@ export * from "./project/transit-lines.ts";
 export * from "./project/rooms.ts";
 export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
+export * from "./project/whereabouts.ts";
+export * from "./project/whereabouts-defaults.ts";
 export * from "./project/scene-kind.ts";
 export * from "./project/street-road-changes.ts";
 export * from "./project/society-edits.ts";

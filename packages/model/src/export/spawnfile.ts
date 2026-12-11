@@ -5,6 +5,7 @@ import { agentSource, teamDirectory, worldFiles, yamlText } from "../project/pro
 import type { MemoryBinding, Network, Person, ProjectFiles, Society, Trip } from "../project/schema.ts";
 import { filterArchive, filterTar } from "../project/tool-wiring.ts";
 import { composedMembers, withComposedWorld } from "./composed-world.ts";
+import { occupiedView } from "./occupied-view.ts";
 import { addScriptedHarness } from "./scripted-export.ts";
 import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
 import { civicSimfile } from "../civics/civics-simfile.ts";
@@ -300,11 +301,13 @@ const teamManifest = (team: ExportTeam, personRef: (id: string) => string, teamR
 // Compiles a design's people as one Spawnfile organization: team and agent sources, documents, the Simfile and the
 // Moltnet receiver, plus the preview session that liveSession adds. simfile, when given, is the root world to keep.
 // project-export.ts decides who is seated: every person for the browser, LLM agents for the deployable project.
-export const compileOrganization = (society: Society, liveSession?: LiveSessionFiles, simfile?: string): ProjectFiles => {
+export const compileOrganization = (design: Society, liveSession?: LiveSessionFiles, simfile?: string): ProjectFiles => {
+  // The world keeps every group as a place; the organization holds only the groups someone is in.
+  const society = Array.isArray(design.people) && Array.isArray(design.teams) && Array.isArray(design.relations) ? occupiedView(design) : design;
   if (society.people?.length === 0 && (society.worldFiles?.Simfile || cityEnvironment(society))) {
-    const files = worldFiles(society);
+    const files = worldFiles(design);
     if (!society.follows?.length) delete files.Moltnet;
-    return { ...files, ...liveSession?.(society, files) };
+    return { ...files, ...liveSession?.(design, files) };
   }
   const model = normalize(society);
   buildTree(model);
@@ -313,8 +316,8 @@ export const compileOrganization = (society: Society, liveSession?: LiveSessionF
   const rootTeam: ExportTeam = { ...root, parentId: null, mode: "swarm", leadId: null, summary: root.description, dynamics: "" };
   // An organization brings no world of its own, unless it carries one: a Simfile or a news replay's briefing.
   const ownWorld = !society.rootGroupId || !!society.worldFiles?.Simfile || !!society.newsReplay;
-  const files: ProjectFiles = ownWorld ? worldFiles(society) : {};
-  if (typeof files.Simfile === "string") files.Simfile = simfile ?? civicSimfile(files.Simfile, society);
+  const files: ProjectFiles = ownWorld ? worldFiles(design) : {};
+  if (typeof files.Simfile === "string") files.Simfile = simfile ?? civicSimfile(files.Simfile, design);
   const groups = society.rootGroupId ? teams.values() : [rootTeam, ...teams.values()];
   for (const team of groups) {
     const isSociety = team === rootTeam;
@@ -344,7 +347,7 @@ export const compileOrganization = (society: Society, liveSession?: LiveSessionF
     if (person.toolNotes) files[path + "TOOLS.md"] = person.toolNotes;
   }
   addScriptedHarness(files, society, teams, teams.get(society.rootGroupId ?? "") || rootTeam);
-  if (liveSession) Object.assign(files, liveSession(society, files));
+  if (liveSession) Object.assign(files, liveSession(design, files));
   return withComposedWorld(files, society, composedMembers([...people.keys()], teams, society.rootGroupId));
 };
 export function promptPreview(s: Society, id: string): string {

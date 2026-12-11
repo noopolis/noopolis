@@ -158,6 +158,15 @@ test("eventLines turns presence, message, dm, rule, road and rejection events in
   assert.deepEqual(lines[11]!.parts, ["Action refused · closed"]);
 });
 
+test("a session's first tick sets everyone down at home without saying they arrived", () => {
+  const placed = frameReply({ frame: { tick: 0, loop: 0, agents: [{ id: "kit", place: "desk" }] }, events: [
+    { kind: "presence.arrived", actor: "kit", target: "desk", payload: { place: "desk", tick: 0 } },
+  ] });
+  assert.deepEqual(eventLines(placed, project, baseInput), []);
+  const walked = frameReply({ events: [{ kind: "presence.arrived", actor: "kit", target: "desk", payload: { place: "desk", tick: 4 } }] });
+  assert.equal(eventLines(walked, project, baseInput)[0]?.text, "Spool-8 arrived at Copy desk");
+});
+
 test("lawParts and lawLogLine resolve structured actor and reported subject mentions for live and replay", () => {
   const enacted: LawEntry = {
     tick: 2,

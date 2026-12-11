@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  CREDIT_CARD, DEBIT_CARD, agentBody, clothesOf, defaultBundles, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  CREDIT_CARD, DEBIT_CARD, agentBody, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -219,6 +219,15 @@ export function agentModels(project: Society): { models: Record<string, RunModel
   return { models, missing };
 }
 
+/** The day its home and workplace give an agent, in plain words for an LLM body's brief. */
+function dayBrief(project: Society, person: Person): string {
+  const home = livesAt(project, person), work = worksAt(project, person), day = dailyPlan(project, person);
+  if (!home) return "";
+  const name = (id: string): string => project.teams.find((team) => team.id === id)?.name ?? id;
+  const legs = day.map((trip) => trip.departure + " to " + name(trip.to)).join(", ");
+  return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + ", then the night at home." : "");
+}
+
 /** Who takes part in the world run: every agent whose mind was set in its profile and, while Banking is installed,
  * every agent the world moves money for even on its default rules: one holding a card or its own bank values, and the
  * staff a place with payroll pays. Without this a café regular with a debit card never buys and no wage is paid. */
@@ -236,20 +245,25 @@ export function runsInWorld(project: Society): (person: Person) => boolean {
 /** Each agent in the world run (`runsInWorld`), as the mind worker runs it: its voice (SOUL.md) shapes all it says. */
 export function profileRunAgents(project: Society) {
   const clothing = !!readClothing(project);
-  const homes = new Set(project.teams.filter((team) => team.groupType === "Household").map((team) => team.id));
   const banking = readBanking(project);
-  return project.people.filter(runsInWorld(project)).map((person) => ({
-    id: person.id, name: person.name, role: person.role, brief: [person.goal, person.instructions].map((text) => text.trim()).filter(Boolean).join(" "),
-    ...agentMind(project, person),
-    home: person.trips?.[0]?.from ?? person.teamIds?.find((id) => homes.has(id)) ?? "",
-    ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
-    // A package's items run only while it is installed; they stay on the agent either way.
-    items: supportedItems(person.items ?? [], installedPackages(project)),
-    ...(banking && { bank: openingBank(person, banking) }),
-    ...(person.senses && { senses: person.senses }),
-    ...(clothing && { clothes: clothesOf(project, person) }),
-    knows: knownBy(project, person),
-  }));
+  return project.people.filter(runsInWorld(project)).map((person) => {
+    const own = person.trips ?? [];
+    const home = own[0]?.from ?? livesAt(project, person)?.id ?? "";
+    const day = tripsOf(project, person).map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
+    return {
+      id: person.id, name: person.name, role: person.role,
+      brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person)].map((text) => text.trim()).filter(Boolean).join(" "),
+      ...agentMind(project, person),
+      home, ...(day.length && { day }),
+      ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
+      // A package's items run only while it is installed; they stay on the agent either way.
+      items: supportedItems(person.items ?? [], installedPackages(project)),
+      ...(banking && { bank: openingBank(person, banking) }),
+      ...(person.senses && { senses: person.senses }),
+      ...(clothing && { clothes: clothesOf(project, person) }),
+      knows: knownBy(project, person),
+    };
+  });
 }
 
 /** The dress rule a run follows, present only while the Clothing package is installed. */

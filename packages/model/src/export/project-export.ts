@@ -7,6 +7,7 @@
 import { isLlmAgent, isSimulation } from "../project/agent-body.ts";
 import type { Person, ProjectFiles, Society } from "../project/schema.ts";
 import { stripComposedWorld } from "./composed-world.ts";
+import { occupiedView } from "./occupied-view.ts";
 import { compileOrganization, type LiveSessionFiles } from "./spawnfile.ts";
 
 /** The runtime binding that seats a mechanical body in the browser's organization. Never deployed. */
@@ -25,20 +26,6 @@ export const seatAll = (society: Society): Society => !isSimulation(society) ? s
 /** The files the browser compiles its live session from: every person seated in one organization. */
 export const compileBrowserSession = (society: Society, liveSession: LiveSessionFiles): ProjectFiles =>
   compileOrganization(seatAll(society), liveSession);
-
-/** The design narrowed to its LLM agents, the teams that hold them and the ties between what is left. */
-function deployableView(society: Society, agents: readonly Person[]): Society {
-  const ids = new Set(agents.map((person) => person.id));
-  const parent = new Map(society.teams.map((team) => [team.id, team.parentId]));
-  const kept = new Set<string>();
-  for (const person of agents)
-    for (const id of person.teamIds)
-      for (let team: string | null | undefined = id; team && !kept.has(team); team = parent.get(team)) kept.add(team);
-  const known = (id: string): boolean => ids.has(id) || kept.has(id);
-  const teams = society.teams.filter((team) => kept.has(team.id)).map((team) =>
-    team.mode === "hierarchical" && team.leadId && !known(team.leadId) ? { ...team, mode: "swarm" as const, leadId: null } : team);
-  return { ...society, people: [...agents], teams, relations: society.relations.filter((tie) => known(tie.from) && known(tie.to)) };
-}
 
 const unlink = (simfile: string): string => simfile.replace(/^spawnfile:.*\n/mu, "");
 const isWorld = (path: string): boolean => path === "Simfile" || path.endsWith("/Simfile");
@@ -74,7 +61,7 @@ export function compileProject(society: Society, liveSession: LiveSessionFiles):
   if (agents.length === society.people.length) return browser;
   const world = typeof browser.Simfile === "string" ? stripComposedWorld(browser.Simfile) : undefined;
   let deployable: ProjectFiles;
-  if (agents.length) deployable = compileOrganization(deployableView(society, agents), undefined, world);
+  if (agents.length) deployable = compileOrganization(occupiedView(society, agents), undefined, world);
   else {
     // No organization is deployed, so no world links one: nested worlds lose their link like the root one.
     deployable = Object.fromEntries(Object.entries(browser).filter(([path]) =>

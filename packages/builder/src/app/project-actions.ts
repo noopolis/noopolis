@@ -1,5 +1,5 @@
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
-import { chosenSkin, sceneHash, withoutProject, type Society } from "@noopolis/model";
+import { chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settledState, settleSince, withoutProject, type SettledState, type Society } from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import type { Shell } from "./shell.ts";
@@ -14,6 +14,33 @@ export interface ProjectActions {
   removeProject(id: string): void;
 }
 
+// The people and workplaces each open project had when it was last saved. Anyone new since then is someone the user
+// just added; a workplace new since then may employ the household members who had none.
+const knownPeople = new Map<string, SettledState>();
+
+/** A new city's first session opens at 07:00, before the morning commute, and plays at a minute per second, so the
+ * day is watchable from the first Play. Settings a design already has, and organizations, are left as they are. */
+export function morningStart(project: Society): void {
+  if (!isSimulation(project) || project.newsReplay || project.worldFiles?.Simfile !== undefined) return;
+  if (nativeWorld(project)?.variables?.local_minute?.initial !== undefined) return;
+  const settings = project.liveSession ?? {};
+  project.liveSession = { ...settings, startMinute: settings.startMinute ?? 7 * 60, speed: settings.speed ?? 60 };
+}
+
+/** Notes who an open project has before the user edits it; the page calls it on every render. */
+export function noteKnownPeople(project: Society): void {
+  if (!knownPeople.has(project.id)) knownPeople.set(project.id, settledState(project));
+}
+
+/** Gives the people added since the last save a home and a workplace, and a new workplace its neighbours
+ * (whereabouts-defaults.ts in the model), so what a user adds lives a day as soon as it plays. Opening a project only
+ * notes what is there. */
+function settleAdded(project: Society): void {
+  const known = knownPeople.get(project.id);
+  if (known && sceneKind(project) !== "hierarchy") settleSince(project, known);
+  knownPeople.set(project.id, settledState(project));
+}
+
 export function createProjectActions({ session, ui, app, dialog, society, render, navigate, toast }: Shell): ProjectActions {
   function writeLibrary(next: LibraryWorkspace): void {
     if (session.readError) throw Error(session.readError);
@@ -22,6 +49,8 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     render();
   }
   function writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged = true, keepPlaying = false, draft?: Society): void {
+    const saving = draft ?? project;
+    if (saving) settleAdded(saving);
     if (draft) {
       if (session.readError) throw Error(session.readError);
       if (draft.id !== project?.id) throw Error("Open this project again before saving.");
@@ -55,6 +84,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     navigate("map", view, project.id);
   }
   function openNew(project: Society): void {
+    morningStart(project);
     const folder = session.folderState;
     const fillFolder = folder?.source === "empty" && !session.folderId && !readFolderDraft(folder);
     if (fillFolder) session.folderId = project.id;

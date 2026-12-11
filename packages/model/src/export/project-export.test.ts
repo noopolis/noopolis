@@ -65,3 +65,15 @@ test("saved simulations open with every person mechanical; organizations keep th
   org.rootGroupId = org.teams.find((t) => t.parentId === null)?.id;
   assert.equal(agentBody(org, org.people[0]!), "llm");
 });
+
+test("a group nobody is in stays a place in the world and never stops the export", () => {
+  const society = ward();
+  society.teams.push({ ...society.teams[0]!, id: "jordaan-cafe", name: "Jordaan Cafe", parentId: null, leadId: null, mode: "swarm" });
+  society.teams.push({ ...society.teams[0]!, id: "cafe-staff", name: "Cafe staff", parentId: "jordaan-cafe", leadId: null, mode: "hierarchical" });
+  let seen: Society | undefined;
+  const files = compileBrowserSession(society, (design) => { seen = design; return preview(); });
+  assert.ok(files.Spawnfile, "the organization compiles");
+  assert.ok(!Object.keys(files).some((path) => path.includes("jordaan-cafe") || path.includes("cafe-staff")), "the empty groups are not agent teams");
+  assert.ok(seen?.teams.some((team) => team.id === "jordaan-cafe"), "the live world still sees the cafe as a place");
+  assert.doesNotThrow(() => compileProject(society, preview));
+});

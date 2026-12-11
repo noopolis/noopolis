@@ -1,0 +1,120 @@
+// Sensible homes and workplaces for people just added to a simulation, so what a user builds lives a day at once:
+// a household's adults take a job near home and its children a school; a team's members get a home near work.
+import { isSimulation } from "./agent-body.ts";
+import { teamFields } from "./model.ts";
+import type { Person, Society, Team } from "./schema.ts";
+import { isPlace, isSchool, livesAt, workPlaces, worksAt } from "./whereabouts.ts";
+import { isHousehold } from "../skins/renderers.ts";
+
+const hash = (text: string): number => {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h >>> 0;
+};
+
+/** The district a place stands in: its own city district, else the district group it sits inside. */
+function districtOf(s: Society, team: Team): { parentId: string | null; cityDistrict?: string } {
+  const byId = new Map(s.teams.map((group) => [group.id, group]));
+  for (let at = byId.get(team.parentId ?? ""), hops = 0; at && hops < 64; at = byId.get(at.parentId ?? ""), hops++)
+    if (at.mapSymbol === "district") return { parentId: at.id, ...(team.cityDistrict && { cityDistrict: team.cityDistrict }) };
+  return { parentId: null, ...(team.cityDistrict && { cityDistrict: team.cityDistrict }) };
+}
+
+/** The outermost place a workplace belongs to (the company a team is part of), below any district. */
+function premises(s: Society, team: Team): Team {
+  const byId = new Map(s.teams.map((group) => [group.id, group]));
+  let top = team;
+  for (let at = byId.get(team.parentId ?? ""), hops = 0; at && isPlace(at) && !isHousehold(at) && hops < 64; at = byId.get(at.parentId ?? ""), hops++) top = at;
+  return top;
+}
+
+/** A place in the same district as `from` when there is one, picked the same way every time for `key`. */
+function nearby(s: Society, from: Team, choices: Team[], key: string): Team | undefined {
+  const here = districtOf(s, from);
+  const close = choices.filter((team) => {
+    const there = districtOf(s, team);
+    return there.parentId === here.parentId && there.cityDistrict === here.cityDistrict;
+  });
+  const pool = close.length ? close : choices;
+  return pool[hash(key) % Math.max(1, pool.length)];
+}
+
+/** The shared home of a workplace's staff who have none: one household beside the company, made on first use. */
+function staffHome(s: Society, work: Team): Team {
+  const top = premises(s, work);
+  const id = (top.id.slice(0, 58) + "-homes").replace(/^-+/u, "");
+  const existing = s.teams.find((team) => team.id === id);
+  if (existing) return existing;
+  const { parentId, cityDistrict } = districtOf(s, top);
+  const home: Team = { ...teamFields(id, top.name + " homes", parentId, "gold"), groupType: "Household", mapSymbol: "house",
+    description: "Where the people of " + top.name + " live.", ...(cityDistrict && { cityDistrict }) };
+  s.teams.push(home);
+  return home;
+}
+
+/** A home of its own for someone in no group: a household named for them. */
+function ownHome(s: Society, person: Person): Team {
+  const id = (person.id.slice(0, 59) + "-home").replace(/^-+/u, "");
+  const existing = s.teams.find((team) => team.id === id);
+  if (existing) return existing;
+  const first = person.name.trim().split(/\s+/u)[0] || person.name;
+  const home: Team = { ...teamFields(id, first + "'s home", null, "gold"), groupType: "Household", mapSymbol: "house",
+    description: "Where " + person.name + " lives." };
+  s.teams.push(home);
+  return home;
+}
+
+/**
+ * Gives each of `people` (just added) a home and a workplace when it has neither of its own and no daily trips:
+ * adults in a household work at a place near home, children study at a school near home, and members of a team or
+ * organization live in a home near their workplace; someone in no group gets a home of their own and a job. Only
+ * simulations do this; organizations have no city. Returns what changed.
+ */
+export function settleWhereabouts(s: Society, people: readonly Person[]): { people: number; homes: Team[] } {
+  const result = { people: 0, homes: [] as Team[] };
+  if (!isSimulation(s)) return result;
+  for (const person of people) {
+    if (person.trips?.length) continue;
+    let home = livesAt(s, person);
+    const work = worksAt(s, person);
+    if (!home && !work && person.home === undefined && !person.teamIds.some((id) => s.teams.some((team) => team.id === id && isPlace(team)))) {
+      // Someone added on their own: a home of their own, then a job near it below.
+      home = ownHome(s, person);
+      result.homes.push(home);
+      person.teamIds = [home.id, ...person.teamIds];
+      delete person.position;
+    }
+    if (home && !work && person.work === undefined) {
+      const child = person.householdRole === "child";
+      const pool = workPlaces(s).filter((team) => team.id !== s.rootGroupId && (child ? isSchool(team) : !isSchool(team)));
+      const picked = nearby(s, home, pool, person.id);
+      if (picked) {
+        person.work = picked.id;
+        result.people++;
+      }
+    } else if (!home && work && person.home === undefined) {
+      const before = s.teams.length;
+      const shared = staffHome(s, work);
+      if (s.teams.length > before) result.homes.push(shared);
+      if (!person.teamIds.includes(shared.id)) person.teamIds = [...person.teamIds, shared.id];
+      result.people++;
+    }
+  }
+  return result;
+}
+
+/** Who a design had and where they could work, as of its last save. */
+export interface SettledState { people: ReadonlySet<string>; places: ReadonlySet<string> }
+
+export const settledState = (s: Society): SettledState =>
+  ({ people: new Set(s.people.map((person) => person.id)), places: new Set(workPlaces(s).map((team) => team.id)) });
+
+/**
+ * Settles what changed since `before`: everyone added gets a home and a workplace, and when a new workplace or
+ * school opened, the household members who still had none (and never chose "none") take one near home.
+ */
+export function settleSince(s: Society, before: SettledState): ReturnType<typeof settleWhereabouts> {
+  const opened = workPlaces(s).some((team) => !before.places.has(team.id));
+  return settleWhereabouts(s, s.people.filter((person) => !before.people.has(person.id)
+    || (opened && person.work === undefined && !worksAt(s, person) && !!livesAt(s, person))));
+}
