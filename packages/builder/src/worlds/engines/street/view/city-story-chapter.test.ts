@@ -31,7 +31,7 @@ test("a journey follows a train into town, holds where riders get off, and follo
   assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
   view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }, { stop: "centraal-station", at: tramStop }), 3000);
   assert.equal(view.subject?.id, tram.id, "a train bound off the map hands the camera to the tram standing by the platform");
-  assert.equal(view.caption, "The IC Direct train pulls away from Amsterdam Centraal");
+  assert.equal(view.caption, "Tram 2 waits at Centraal Station", "the caption tells what the frame shows");
   const changer = riders[7]!;
   view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "centraal-station", at: tramStop, passengers: [changer] }), 5000);
   assert.equal(view.subject?.id, tram.id);
@@ -56,6 +56,16 @@ test("a train that leaves town with its riders still aboard is seen off while in
   assert.equal(view.done, false, "seen off for a moment");
   view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east" }, {}), 4600);
   assert.equal(view.done, true, "over at once, well before the shortest moment would be");
+});
+
+test("riders set down where no tram stands near end the moment as their train leaves, not on an empty platform", () => {
+  const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
+  assert.ok(moment);
+  const far = (state: Partial<Vehicle>) => ({ ...fixture, vehicles: frame(state, {}).vehicles.map(v => v.id === train.id ? v : { ...v, at: [5000, 0.3, 5000] }) });
+  const chapter = storyChapter(moment, world, 0);
+  chapter.step(far({ stop: undefined, nextStop: "centraal-station" }), 100);
+  assert.equal(chapter.step(far({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }), 2000).done, false);
+  assert.equal(chapter.step(far({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }), 3000).done, true);
 });
 
 test("a rider id that turns up on a vehicle across town is someone else, not a change", () => {

@@ -79,7 +79,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   // A journey: the first vehicle, the riders it set down, then the one of them seen aboard another.
   let leg = moment.subject.id, aboard = new Set<string>(), rider: string | undefined, firstOff = 0;
   // Past the edge of the map a vehicle's riders are no longer the ones it carried out: the journey is over.
-  let held = false, stopName: string | undefined, boardedAt: string | undefined, left = false, offX = NaN, offZ = NaN, shownAt = 0, offService = "";
+  let held = false, waiting = "", waitedAt = "", stopName: string | undefined, boardedAt: string | undefined, left = false, offX = NaN, offZ = NaN, shownAt = 0, offService = "";
   const off = new Set<string>();
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame), v = vehicles.find(item => item.id === leg);
@@ -106,16 +106,25 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         if (firstOff) caption = crowd(off.size, "get off", "gets off") + (stopName ? " at " + stopName : "");
       }
       // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another. One bound off
-      // the map is let go: the camera moves to the street vehicle standing nearest the platform, where a change is likely.
+      // the map is gone in a moment: the camera moves to the street vehicle standing nearest the platform, where a
+      // change is likely, and with none there the moment is over.
       if (firstOff && !v?.stop && leg) {
-        if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
         if (v?.nextStop && world.edge(v.service, v.nextStop)) {
           held = true;
           const near = vehicles.filter(w => w.stop && !w.underground && w.mode !== "train" && w.mode !== "subway" && w.service !== offService && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR)
             .sort((a, b) => Math.hypot(a.x - offX, a.z - offZ) - Math.hypot(b.x - offX, b.z - offZ))[0];
           subject = near ? vehicleSubject(world, near) : null;
-        }
+          waiting = near?.id ?? "";
+          if (!near) { early = true; finish(now, 0); }
+        } else if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
         leg = "";
+      }
+      // The caption tells what the vehicle the camera waits by does.
+      const by = waiting ? vehicles.find(w => w.id === waiting) : undefined;
+      if (by && !rider) {
+        const name = capital(vehicleSubject(world, by).name), at = by.stop ? world.stop(by.service, by.stop) : undefined;
+        if (at) { caption = name + " waits at " + at; waitedAt = at; }
+        else if (waitedAt) caption = name + " pulls away from " + waitedAt;
       }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.
       const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.service !== offService && !!w.stop && !world.edge(w.service, w.stop) && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR &&
