@@ -55,7 +55,27 @@
   "anchors": {
     "home-mara-julian": { "building": "Palacio Raggio" },
     "dia-market": { "building": "Dia Market" },
-    "farmaplus": { "building": "FarmaPlus" }
+    "farmaplus": { "building": "FarmaPlus" },
+    "colegio-mariano-moreno": { "building": "Colegio 03 Mariano Moreno" },
+    "carrefour-diaz-velez": { "building": "Carrefour Market" },
+    "hospital-italiano": { "building": "Hospital Italiano de Buenos Aires" },
+    "felipe-fort": { "building": "La Delicia Felipe Fort S.A." },
+    "plaza-almagro": { "cover": "Plaza Almagro" },
+    "instituto-cardoso": { "building": "Instituto Cardoso" },
+    "la-sud-america": { "building": "La Sud America" },
+    "pizzeria-los-hermanos": { "building": "Pizzería Los Hermanos" },
+    "basilica-san-carlos": { "building": "Basílica María Auxiliadora y San Carlos" },
+    "impa": { "building": "IMPA" },
+    "jardin-de-lellis": { "cover": "Jardín Mario Jorge de Lellis" },
+    "normal-7": { "building": "Escuela Normal Superior 07 José María Torres" },
+    "clinica-san-jeronimo": { "building": "Clínica San Jerónimo" },
+    "bbva-corrientes": { "building": "BBVA" },
+    "centro-cultural-macedonia": { "building": "Centro Cultural Macedonia" },
+    "patio-del-abasto": { "cover": "Patio del Abasto" },
+    "instituto-rawson": { "building": "Instituto Guillermo Rawson" },
+    "kyrios": { "building": "Kyrios" },
+    "distal-libros": { "building": "Distal Libros" },
+    "parque-rivadavia": { "cover": "Parque Rivadavia" }
   },
   "typologies": [
     {
@@ -346,7 +366,7 @@
   },
   "night": {
     "windows": [
-      { "streets": ["Avenida Corrientes", "Avenida Rivadavia", "Avenida Medrano", "Avenida Díaz Vélez"], "uses": ["house", "shop"] }
+      { "streets": ["Avenida Corrientes", "Avenida Rivadavia", "Avenida Medrano", "Avenida Díaz Vélez"], "uses": ["house", "shop"], "frontReach": 7.5 }
     ]
   },
   "traffic": {

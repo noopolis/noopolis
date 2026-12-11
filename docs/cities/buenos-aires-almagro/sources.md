@@ -49,3 +49,10 @@ The map behind the Covid 2020 couple scene (`packages/registry/cities/buenos-air
 - Decree 297/2020: mandatory isolation from 20 March 2020; 23 March bridge holiday, 24 March national holiday; outings
   for food and medicine; balcony applause for health workers at 21:00; extension to 12 April announced on Sunday
   29 March (decree 325/2020, 31 March).
+
+## City society
+
+- `society/buenos-aires-almagro`: 20 invented households; every workplace, school and plaza is a real mapped place,
+  anchored by its OpenStreetMap name in `city.json` (`anchors`).
+- Its crowd (`population/buenos-aires-almagro`) stands for Almagro's 131,699 residents in the 2010 census (INDEC) at one
+  in ten. Outing hours follow porteño habit (lunch at 13:00, dinner at 21:00) as estimates, not published figures.

@@ -1,0 +1,21 @@
+{
+  "kind": "society",
+  "slug": "buenos-aires-almagro",
+  "name": "Almagro, Buenos Aires",
+  "description": "56 residents in 20 households across Plaza Almagro, Hipólito Yrigoyen, the Abasto and Avenida Rivadavia. Follow colectivo and Subte commutes, school runs and late dinners in a porteño barrio.",
+  "version": "0.1.0",
+  "order": 9,
+  "tags": [
+    "city",
+    "south-american",
+    "buenos-aires"
+  ],
+  "skin": "skin/city",
+  "layout": "layout/buenos-aires-almagro",
+  "behavior": "behavior/modern-city",
+  "population": "population/buenos-aires-almagro",
+  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
+  "world": {
+    "generator": "buenos-aires-almagro"
+  }
+}
