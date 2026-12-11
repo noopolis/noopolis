@@ -202,7 +202,7 @@ export const personSchema = z.looseObject({
   appearance: appearanceSchema.optional(),
   // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
   mind: personMindSchema.optional(),
-  // Stays at its post: a body fixed where it works (a counter machine, a kiosk, a desk) that never walks (stationary.ts).
+  // Stays at its post: a body fixed where it works (a counter machine, a kiosk, a desk) that never walks (whereabouts.ts).
   stationary: z.boolean().optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
