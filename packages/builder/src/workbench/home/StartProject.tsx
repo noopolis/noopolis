@@ -3,7 +3,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import {
-  isProjectKind, libraryKind, pickedPresets, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates,
+  isProjectKind, libraryKind, organizationStart, pickedPresets, presetCoverId, presetStats, projectFromTemplate, projectKinds, projectTemplates,
   sharedItems, type LibraryWorkspace, type ProjectKind, type Template,
 } from "../../simulation/catalog/index.ts";
 import { count } from "@noopolis/ui";
@@ -35,7 +35,7 @@ function BlankForm({ kind, onCreate }: { kind: ProjectKind; onCreate: CreateProj
     const form = event.currentTarget;
     const name = form.elements.namedItem("name");
     const placeholder = name instanceof HTMLInputElement ? name.placeholder : "";
-    onCreate(fieldValue(form, "name").trim() || placeholder, kind, "");
+    onCreate(fieldValue(form, "name").trim() || placeholder, kind, kind === "organization" ? organizationStart : "");
   }
   return (
     <form id="blank-project" data-kind={kind} onSubmit={submit}>

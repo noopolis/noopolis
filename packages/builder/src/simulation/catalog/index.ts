@@ -8,7 +8,7 @@ export * from "./presets.ts";
 export * from "./preset-summary.ts";
 export * from "./project-kinds.ts";
 export * from "./projects.ts";
-export { isPlaceStart, placeStarts, type PlaceStart } from "./world-starts.ts";
+export { isPlaceStart, organizationStart, placeStarts, type PlaceStart } from "./world-starts.ts";
 export * from "./saved-street-settings.ts";
 export * from "./skin-example.ts";
 export * from "./templates.ts";
