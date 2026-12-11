@@ -45,6 +45,8 @@ import amsterdamNdsmTransit from "@noopolis/registry/cities/amsterdam-ndsm/trans
 import amsterdamNdsmTraffic from "@noopolis/registry/cities/amsterdam-ndsm/traffic.json?url";
 import buenosAiresAlmagroMap from "@noopolis/registry/cities/buenos-aires-almagro/map.json?url";
 import buenosAiresAlmagroSettled from "@noopolis/registry/cities/buenos-aires-almagro/settled.json?url";
+import buenosAiresAlmagroTransit from "@noopolis/registry/cities/buenos-aires-almagro/transit.json?url";
+import buenosAiresAlmagroTraffic from "@noopolis/registry/cities/buenos-aires-almagro/traffic.json?url";
 import type { CityMapFile } from "./city-map-format.ts";
 import { parseJsonSliced } from "./city-map-json.ts";
 import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
@@ -66,7 +68,9 @@ const assetUrls: Readonly<Record<string, { map: string; settled: string; transit
   "new-york": { map: newYorkMap, settled: newYorkSettled, transit: newYorkTransit, traffic: newYorkTraffic },
   "berlin-zehlendorf": { map: berlinZehlendorfMap, settled: berlinZehlendorfSettled, transit: berlinZehlendorfTransit, traffic: berlinZehlendorfTraffic },
   "amsterdam-ndsm": { map: amsterdamNdsmMap, settled: amsterdamNdsmSettled, transit: amsterdamNdsmTransit, traffic: amsterdamNdsmTraffic },
-  "buenos-aires-almagro": { map: buenosAiresAlmagroMap, settled: buenosAiresAlmagroSettled },
+  "buenos-aires-almagro": {
+    map: buenosAiresAlmagroMap, settled: buenosAiresAlmagroSettled, transit: buenosAiresAlmagroTransit, traffic: buenosAiresAlmagroTraffic,
+  },
 };
 
 const loaded = new Map<string, CityMapFiles>(), pending = new Map<string, Promise<CityMapFiles>>();

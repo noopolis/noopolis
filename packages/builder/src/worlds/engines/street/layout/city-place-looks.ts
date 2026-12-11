@@ -19,6 +19,7 @@ export function paletteWallHex(walls: CityPaletteConfig["walls"], building: MapB
   if (use === "works") return pick(walls.brick, seed);
   if (use === "ruin") return pick(walls.ruin, seed);
   if (building.rings.length > 1) return seed % 3 === 0 ? pick(walls.stone, seed >>> 2) : pick(walls.plaster, seed >>> 2);
+  if (walls.brickShare !== undefined) return seed % 100 < walls.brickShare * 100 ? pick(walls.brick, seed >>> 7) : pick(walls.plaster, seed >>> 7);
   if (use === "shop") return seed % 2 === 0 ? pick(walls.brick, seed >>> 2) : pick(walls.plaster, seed >>> 2);
   return seed % 5 < 3 ? pick(walls.brick, seed >>> 3) : pick(walls.plaster, seed >>> 3);
 }

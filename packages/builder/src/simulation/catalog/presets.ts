@@ -5,7 +5,7 @@ import type {
   AuthoredWorld, Include, OrganizationEntry, RegistryEntry, Relation, Society, SocietyEntry, Team, TeamEntry, World,
 } from "@noopolis/model";
 import { captureTemplate } from "./templates.ts";
-import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
+import { amsterdamAssembly, amsterdamNdsmSociety, amsterdamPilotSociety, amsterdamSociety, athensSociety, berlinSociety, berlinZehlendorfSociety, buenosAiresAlmagroSociety, cityGridPreview, florenceSociety, metropolisGridPreview, newYorkSociety, parisSociety, pompeiiSociety, romeSociety, tokyoSociety } from "../cities/index.ts";
 import type { PlacementFocus, RegistrySource, Template } from "./catalog-types.ts";
 import { applyDailyRoutines, installWorldPackage } from "../world/index.ts";
 import { evianReplay, evianG7Summit, evianTownSummit, doralG20Summit } from "../summit/index.ts";
@@ -29,6 +29,7 @@ const generators: Record<string, (params: GeneratorParams) => Society> = {
   athens: () => athensSociety(),
   berlin: () => berlinSociety(),
   "berlin-zehlendorf": () => berlinZehlendorfSociety(),
+  "buenos-aires-almagro": () => buenosAiresAlmagroSociety(),
   florence: () => florenceSociety(),
   "new-york": () => newYorkSociety(),
   paris: () => parisSociety(),

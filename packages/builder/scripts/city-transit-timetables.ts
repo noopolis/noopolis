@@ -1,6 +1,7 @@
 // Researched operator timetable metadata and per-city bake options for scripts/city-transit-bake.ts.
 // Sources and service details are documented in docs/cities/<id>/transit.md.
 import { AMSTERDAM_TIMETABLES, BERLIN_TIMETABLES, BERLIN_UNDERGROUND_STATIONS, FLORENCE_TIMETABLES } from "./city-transit-timetables-europe.ts";
+import { BUENOS_AIRES_ALMAGRO_TIMETABLES } from "./city-transit-timetables-buenos-aires.ts";
 import { PARIS_TIMETABLES } from "./city-transit-timetables-paris.ts";
 import { TOKYO_TIMETABLES } from "./city-transit-timetables-tokyo.ts";
 import { AMSTERDAM_NDSM_TIMETABLES, BERLIN_ZEHLENDORF_TIMETABLES, NEW_YORK_TIMETABLES } from "./city-transit-timetables-remakes.ts";
@@ -22,6 +23,7 @@ export const CITY_TIMETABLES: Readonly<Record<string, readonly CityLineTimetable
   "new-york": NEW_YORK_TIMETABLES,
   "berlin-zehlendorf": BERLIN_ZEHLENDORF_TIMETABLES,
   "amsterdam-ndsm": AMSTERDAM_NDSM_TIMETABLES,
+  "buenos-aires-almagro": BUENOS_AIRES_ALMAGRO_TIMETABLES,
 };
 
 export const CITY_TRANSIT_OPTIONS: Readonly<Record<string, CityTransitBakeOptions>> = {

@@ -12,6 +12,7 @@ import {
   encodeRun, type CityMapFile, type RailKind, type StopKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { buildingUse, coverKind, furnitureKind, heights, isWater, layered, metres, roofShape, skipBuilding, stopKind, wayKind, type Tags } from "./city-map-tags.ts";
+import { holdsTrade, tradeTags } from "./city-map-shops.ts";
 import { centroid, clipLine, clipPolygonPieces, convexHull, grow, pointInPolygon, signedArea, stitchRings, type P } from "./city-map-geometry.ts";
 
 interface LatLon { lat: number; lon: number }
@@ -85,7 +86,8 @@ const nameOf = (name: string | undefined): number => {
 const ccw = (points: P[], outer: boolean): P[] => (signedArea(points) > 0) === outer ? points : [...points].reverse();
 
 const file: CityMapFile = {
-  version: CITY_MAP_VERSION, attribution: MAP_ATTRIBUTION, unit: CITY_UNIT, origin: city.map.origin,
+  version: CITY_MAP_VERSION, unit: CITY_UNIT, origin: city.map.origin,
+  attribution: [MAP_ATTRIBUTION, ...new Set((city.map.imports ?? []).map((source) => source.attribution))].join("; "),
   outline: [], bounds: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)].map((v) => Math.round(v)),
   names,
   buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
@@ -126,6 +128,7 @@ for (const part of parts) {
 for (const [child, bridge] of bridgeOwned) partShell.set(child, bridge);
 const outlined = new Set([...partShell.values(), ...bridgeShells]), shellIndex = new Map<Element, number>();
 let buildingCount = 0;
+const trades = holdsTrade(all.filter((e) => e.type === "node" && e.tags && tradeTags(e.tags)).map((e) => project(e as LatLon)));
 for (const e of [...bridgeShells, ...shells, ...parts]) {
   const { outer, inner } = areaRings(e);
   const main = outer[0];
@@ -134,7 +137,8 @@ for (const e of [...bridgeShells, ...shells, ...parts]) {
   if (!within(centroid(main)) || (shell && !shellIndex.has(shell))) continue;
   const isBridge = bridgeShells.includes(e);
   const own = isBridge ? "shop" : buildingUse(e.tags!);
-  const use = shell && (e.tags!["building:part"] === "yes" || own === "house") && !bridgeShells.includes(shell) ? buildingUse(shell.tags!) : own;
+  const kept = shell && (e.tags!["building:part"] === "yes" || own === "house") && !bridgeShells.includes(shell) ? buildingUse(shell.tags!) : own;
+  const use = kept === "house" && trades(main) ? "shop" : kept;
   for (const piece of outer) {
     if (piece.length < 3) continue;
     const holes = inner.filter((hole) => hole.length > 2 && pointInPolygon(hole[0]!, piece));

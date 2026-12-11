@@ -32,7 +32,8 @@ const tiles = city.map.fetch;
 const query = (box: string): string => `[out:json][timeout:180];
 ( way(${box}); relation["type"="multipolygon"](${box}); node["natural"="tree"](${box}); node["railway"](${box});
   node["public_transport"](${box}); node["highway"~"^(bus_stop|street_lamp|crossing|traffic_signals)$"](${box});
-  node["amenity"~"^(ferry_terminal|bench|bicycle_parking|waste_basket)$"](${box}); node["barrier"="bollard"](${box}); );
+  node["amenity"~"^(ferry_terminal|bench|bicycle_parking|waste_basket)$"](${box}); node["barrier"="bollard"](${box});
+  node["shop"](${box}); node["amenity"~"^(cafe|restaurant|bar|pub|fast_food|ice_cream|pharmacy)$"](${box}); );
 out geom qt;`;
 
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -96,7 +97,8 @@ async function fetchOsmBox(s: number, w: number, n: number, e: number, depth = 0
 const keepNode = (t?: Record<string, string>): boolean => !!t && (
   t["natural"] === "tree" || "railway" in t || "public_transport" in t || t["barrier"] === "bollard"
   || /^(bus_stop|street_lamp|crossing|traffic_signals)$/.test(t["highway"] ?? "")
-  || /^(ferry_terminal|bench|bicycle_parking|waste_basket)$/.test(t["amenity"] ?? "")
+  || /^(ferry_terminal|bench|bicycle_parking|waste_basket|cafe|restaurant|bar|pub|fast_food|ice_cream|pharmacy)$/.test(t["amenity"] ?? "")
+  || "shop" in t
 );
 
 function hydrateElements(raw: readonly RawElement[]): RawElement[] {

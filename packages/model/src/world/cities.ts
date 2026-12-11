@@ -149,6 +149,8 @@ const cityPaletteSchema = z.strictObject({
   treeStyle: z.enum(["broad", "mediterranean"]).optional(),
   walls: z.strictObject({
     brick: hexList, plaster: hexList, stone: hexList, marble: hexList, ruin: hexList, trim: hexColor,
+    // The share of houses and shops in bare brick (the rest plaster); unset keeps three in five houses and half the shops.
+    brickShare: z.number().min(0).max(1).optional(),
   }),
   roofs: z.strictObject({
     pitched: hexList, flat: hexList, temple: hexList.optional(), lowPitch: z.boolean().optional(), pitchAreaLimit: z.number().positive().optional(),
@@ -255,6 +257,18 @@ const cityTrafficSchema = z.strictObject({
 });
 export type CityTrafficConfig = z.infer<typeof cityTrafficSchema>;
 
+const mapImportSchema = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("buildings"), url: z.url(), file: z.string().regex(/\.shp$/), height: z.string().min(1),
+    lot: z.string().min(1).optional(), attribution: z.string().min(1),
+  }),
+  z.strictObject({
+    kind: z.literal("trees"), url: z.url(), file: z.string().regex(/\.csv$/), lon: z.string().min(1), lat: z.string().min(1),
+    species: z.string().min(1).optional(), attribution: z.string().min(1),
+  }),
+]);
+export type CityMapImport = z.infer<typeof mapImportSchema>;
+
 export const cityDefinitionSchema = z.strictObject({
   format: z.literal(CITY_FORMAT),
   id: slug,
@@ -274,6 +288,9 @@ export const cityDefinitionSchema = z.strictObject({
       z.strictObject({ hull: z.strictObject({ waterways: z.array(z.string().min(1)), points: z.array(latLon), grow: z.number().min(0) }) }),
     ]),
     maxBytes: z.number().int().positive(),
+    // Open data the bake takes beside OpenStreetMap where it maps little: building volumes from a cadastral
+    // shapefile (height in metres per volume, volumes of one lot joined by storey) and street trees from a CSV.
+    imports: z.array(mapImportSchema).optional(),
   }),
   arrival: latLon,
   numbering: latLon,

@@ -1,0 +1,949 @@
+{
+  "version": 1,
+  "attribution": "Map data © OpenStreetMap contributors (ODbL)",
+  "city": "buenos-aires-almagro",
+  "unit": 2.4,
+  "origin": [
+    -34.608,
+    -58.421
+  ],
+  "lines": [
+    {
+      "id": "subte-a",
+      "ref": "A",
+      "name": "Línea A",
+      "mode": "subway",
+      "colour": "#1CA4CB",
+      "operator": "Metrovías",
+      "underground": true,
+      "stops": [
+        {
+          "id": "loria",
+          "name": "Loria",
+          "at": [
+            208.3,
+            131.3
+          ]
+        },
+        {
+          "id": "castro-barros",
+          "name": "Castro Barros",
+          "at": [
+            -19.5,
+            171.9
+          ]
+        },
+        {
+          "id": "rio-de-janeiro",
+          "name": "Río de Janeiro",
+          "at": [
+            -324.1,
+            335.2
+          ]
+        }
+      ],
+      "path": [
+        7,
+        2083,
+        1313,
+        -1088,
+        102,
+        -504,
+        58,
+        -469,
+        132,
+        -217,
+        114,
+        -1759,
+        952,
+        -1287,
+        681
+      ],
+      "headway": {
+        "peak": 3,
+        "offPeak": 5
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "05:30",
+        "to": "23:30"
+      },
+      "speedKmh": 30,
+      "capacity": 900,
+      "vehicleModel": "metro-large"
+    },
+    {
+      "id": "bus-2",
+      "ref": "2",
+      "name": "Línea 2",
+      "mode": "bus",
+      "colour": "#C8202F",
+      "operator": "Transportes Veintidós de Septiembre",
+      "stops": [
+        {
+          "id": "moreno-y-loria",
+          "name": "Moreno y Loria",
+          "at": [
+            319.7,
+            281.7
+          ]
+        },
+        {
+          "id": "moreno-y-maza",
+          "name": "Moreno y Maza",
+          "at": [
+            202.5,
+            296.2
+          ]
+        },
+        {
+          "id": "avenida-belgrano",
+          "name": "Avenida Belgrano",
+          "at": [
+            155.2,
+            392
+          ]
+        }
+      ],
+      "path": [
+        6,
+        3197,
+        2817,
+        -97,
+        8,
+        -622,
+        82,
+        -453,
+        55,
+        -554,
+        63,
+        81,
+        895
+      ],
+      "headway": {
+        "peak": 6,
+        "offPeak": 10,
+        "night": 20
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-26",
+      "ref": "26",
+      "name": "Línea 26",
+      "mode": "bus",
+      "colour": "#1F4E9A",
+      "operator": "Nuevos Rumbos",
+      "stops": [
+        {
+          "id": "muniz-y-belgrano",
+          "name": "Muñiz y Belgrano",
+          "at": [
+            -243.6,
+            383.9
+          ]
+        },
+        {
+          "id": "belgrano-y-bocayuva",
+          "name": "Belgrano y Bocayuva",
+          "at": [
+            -88.3,
+            361
+          ]
+        },
+        {
+          "id": "bocayuva-e-yrigoyen",
+          "name": "Bocayuva e Yrigoyen",
+          "at": [
+            -77.8,
+            318.6
+          ]
+        },
+        {
+          "id": "bocayuva-y-rivadavia",
+          "name": "Bocayuva y Rivadavia",
+          "at": [
+            -97.3,
+            219.6
+          ]
+        },
+        {
+          "id": "gascon-y-mitre",
+          "name": "Gascón y Mitre",
+          "at": [
+            -135.7,
+            106.4
+          ]
+        },
+        {
+          "id": "gascon-y-diaz-velez",
+          "name": "Gascón y Díaz Vélez",
+          "at": [
+            -139.8,
+            47.6
+          ]
+        },
+        {
+          "id": "hospital-italiano",
+          "name": "Hospital Italiano",
+          "at": [
+            -138.1,
+            -57.4
+          ]
+        },
+        {
+          "id": "corrientes-y-acuna-de-figueroa",
+          "name": "Corrientes y Acuña de Figueroa",
+          "at": [
+            -70.4,
+            -231.6
+          ]
+        },
+        {
+          "id": "avenida-medrano",
+          "name": "Avenida Medrano",
+          "at": [
+            47.4,
+            -217.6
+          ]
+        },
+        {
+          "id": "corrientes-y-billinghurst",
+          "name": "Corrientes y Billinghurst",
+          "at": [
+            194.4,
+            -196.1
+          ]
+        },
+        {
+          "id": "corrientes-y-gallo",
+          "name": "Corrientes y Gallo",
+          "at": [
+            284.7,
+            -178.9
+          ]
+        }
+      ],
+      "path": [
+        27,
+        -2436,
+        3839,
+        -4,
+        -111,
+        1557,
+        -118,
+        158,
+        -10,
+        -53,
+        -414,
+        -9,
+        -71,
+        -51,
+        -275,
+        -135,
+        -644,
+        -18,
+        -72,
+        -25,
+        -57,
+        -226,
+        -425,
+        -87,
+        -176,
+        -28,
+        -402,
+        -41,
+        -588,
+        -12,
+        -184,
+        29,
+        -866,
+        17,
+        -370,
+        176,
+        -1429,
+        484,
+        57,
+        719,
+        83,
+        459,
+        57,
+        658,
+        76,
+        488,
+        63,
+        324,
+        76,
+        534,
+        127,
+        72,
+        12,
+        297,
+        33
+      ],
+      "headway": {
+        "peak": 5,
+        "offPeak": 8,
+        "night": 20
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-86r3",
+      "ref": "86R3",
+      "name": "Línea 86",
+      "mode": "bus",
+      "colour": "#1F4E9A",
+      "operator": "Vecinal Ideal",
+      "stops": [
+        {
+          "id": "rivadavia-y-bulnes",
+          "name": "Rivadavia y Bulnes",
+          "at": [
+            104.7,
+            138.9
+          ]
+        },
+        {
+          "id": "medrano-castro-barros",
+          "name": "Medrano - Castro Barros",
+          "at": [
+            16.3,
+            154.2
+          ]
+        },
+        {
+          "id": "rivadavia-y-pringles",
+          "name": "Rivadavia y Pringles",
+          "at": [
+            -165.2,
+            247.6
+          ]
+        },
+        {
+          "id": "avenida-la-plata",
+          "name": "Avenida La Plata",
+          "at": [
+            -301.6,
+            320.6
+          ]
+        },
+        {
+          "id": "parque-rivadavia",
+          "name": "Parque Rivadavia",
+          "at": [
+            -477.1,
+            414.4
+          ]
+        }
+      ],
+      "path": [
+        11,
+        1047,
+        1389,
+        -527,
+        44,
+        -357,
+        109,
+        -173,
+        55,
+        -525,
+        289,
+        -456,
+        238,
+        -661,
+        352,
+        -1364,
+        730,
+        -740,
+        401,
+        -310,
+        159,
+        -705,
+        378
+      ],
+      "headway": {
+        "peak": 5,
+        "offPeak": 8,
+        "night": 15
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-132f",
+      "ref": "132F",
+      "name": "Línea 132",
+      "mode": "bus",
+      "colour": "#1F4E9A",
+      "operator": "Nuevos Rumbos",
+      "stops": [
+        {
+          "id": "yrigoyen-y-jose-marmol",
+          "name": "Yrigoyen y José Mármol",
+          "at": [
+            -195.8,
+            318.5
+          ]
+        },
+        {
+          "id": "yrigoyen-y-bocayuva",
+          "name": "Yrigoyen y Bocayuva",
+          "at": [
+            -102.4,
+            313.1
+          ]
+        },
+        {
+          "id": "yrigoyen-y-castro-barros",
+          "name": "Yrigoyen y Castro Barros",
+          "at": [
+            0.9,
+            307
+          ]
+        },
+        {
+          "id": "yrigoyen-y-boedo",
+          "name": "Yrigoyen y Boedo",
+          "at": [
+            130.9,
+            276.5
+          ]
+        },
+        {
+          "id": "yrigoyen-y-loria",
+          "name": "Yrigoyen y Loria",
+          "at": [
+            270,
+            220.6
+          ]
+        }
+      ],
+      "path": [
+        14,
+        -1958,
+        3185,
+        597,
+        -31,
+        337,
+        -23,
+        237,
+        -16,
+        551,
+        -29,
+        245,
+        -16,
+        246,
+        -17,
+        636,
+        -142,
+        55,
+        -13,
+        363,
+        -133,
+        526,
+        -204,
+        216,
+        -94,
+        323,
+        -133,
+        326,
+        -128
+      ],
+      "headway": {
+        "peak": 4,
+        "offPeak": 7,
+        "night": 15
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-146",
+      "ref": "146",
+      "name": "Línea 146",
+      "mode": "bus",
+      "colour": "#007DC5",
+      "operator": "Rocaraza",
+      "stops": [
+        {
+          "id": "peron-y-billinghurst",
+          "name": "Perón y Billinghurst",
+          "at": [
+            188.1,
+            -47.8
+          ]
+        },
+        {
+          "id": "bulnes-y-potosi",
+          "name": "Bulnes y Potosí",
+          "at": [
+            89.3,
+            -36.8
+          ]
+        },
+        {
+          "id": "potosi-y-medrano",
+          "name": "Potosí y Medrano",
+          "at": [
+            -4.7,
+            -34.5
+          ]
+        },
+        {
+          "id": "hospital-italiano",
+          "name": "Hospital Italiano",
+          "at": [
+            -151.5,
+            -33.7
+          ]
+        },
+        {
+          "id": "potosi-y-pringles",
+          "name": "Potosí y Pringles",
+          "at": [
+            -246.3,
+            -33.6
+          ]
+        }
+      ],
+      "path": [
+        14,
+        1881,
+        -478,
+        -461,
+        -40,
+        -462,
+        -34,
+        -45,
+        -15,
+        -20,
+        199,
+        -3,
+        32,
+        -493,
+        -2,
+        -444,
+        -7,
+        -685,
+        3,
+        -659,
+        -6,
+        -124,
+        11,
+        -470,
+        1,
+        -314,
+        7,
+        -164,
+        -7
+      ],
+      "headway": {
+        "peak": 5,
+        "offPeak": 8,
+        "night": 20
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-168",
+      "ref": "168",
+      "name": "Línea 168",
+      "mode": "bus",
+      "colour": "#C8202F",
+      "operator": "Expreso San Isidro",
+      "stops": [
+        {
+          "id": "sarmiento-y-gallo",
+          "name": "Sarmiento y Gallo",
+          "at": [
+            286.9,
+            -85.6
+          ]
+        },
+        {
+          "id": "sarmiento-y-billinghurst",
+          "name": "Sarmiento y Billinghurst",
+          "at": [
+            205.9,
+            -104.7
+          ]
+        },
+        {
+          "id": "plaza-almagro",
+          "name": "Plaza Almagro",
+          "at": [
+            120.4,
+            -122.2
+          ]
+        },
+        {
+          "id": "sarmiento-y-medrano",
+          "name": "Sarmiento y Medrano",
+          "at": [
+            4.3,
+            -141.4
+          ]
+        },
+        {
+          "id": "sarmiento-y-gascon",
+          "name": "Sarmiento y Gascón",
+          "at": [
+            -121.8,
+            -161.2
+          ]
+        },
+        {
+          "id": "gascon-y-corrientes",
+          "name": "Gascón y Corrientes",
+          "at": [
+            -121.6,
+            -215.7
+          ]
+        },
+        {
+          "id": "gascon-y-guardia-vieja",
+          "name": "Gascón y Guardia Vieja",
+          "at": [
+            -106.5,
+            -342.3
+          ]
+        }
+      ],
+      "path": [
+        12,
+        2869,
+        -856,
+        -557,
+        -137,
+        -253,
+        -54,
+        -99,
+        -18,
+        -455,
+        -99,
+        -301,
+        -58,
+        -199,
+        -37,
+        -962,
+        -155,
+        -1261,
+        -198,
+        -62,
+        -10,
+        64,
+        -535,
+        151,
+        -1266
+      ],
+      "headway": {
+        "peak": 5,
+        "offPeak": 8,
+        "night": 20
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-24-1",
+      "ref": "24-1",
+      "name": "Línea 24",
+      "mode": "bus",
+      "colour": "#2E8540",
+      "operator": "Transporte Automotor de Pasajeros",
+      "stops": [
+        {
+          "id": "sarmiento-y-gallo",
+          "name": "Sarmiento y Gallo",
+          "at": [
+            293.2,
+            -84.1
+          ]
+        },
+        {
+          "id": "sarmiento-y-billinghurst",
+          "name": "Sarmiento y Billinghurst",
+          "at": [
+            196,
+            -106.5
+          ]
+        },
+        {
+          "id": "plaza-almagro",
+          "name": "Plaza Almagro",
+          "at": [
+            127.5,
+            -120.8
+          ]
+        },
+        {
+          "id": "sarmiento-y-medrano",
+          "name": "Sarmiento y Medrano",
+          "at": [
+            24.7,
+            -138
+          ]
+        },
+        {
+          "id": "sarmiento-y-gascon",
+          "name": "Sarmiento y Gascón",
+          "at": [
+            -116.2,
+            -160.3
+          ]
+        },
+        {
+          "id": "sarmiento-y-pringles",
+          "name": "Sarmiento y Pringles",
+          "at": [
+            -235,
+            -175
+          ]
+        }
+      ],
+      "path": [
+        10,
+        2932,
+        -841,
+        -620,
+        -152,
+        -352,
+        -72,
+        -455,
+        -99,
+        -230,
+        -44,
+        -270,
+        -51,
+        -758,
+        -121,
+        -1409,
+        -223,
+        -703,
+        -101,
+        -485,
+        -46
+      ],
+      "headway": {
+        "peak": 6,
+        "offPeak": 10,
+        "night": 25
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    },
+    {
+      "id": "bus-19",
+      "ref": "19",
+      "name": "Línea 19",
+      "mode": "bus",
+      "colour": "#C8202F",
+      "operator": "ERSA",
+      "stops": [
+        {
+          "id": "rivadavia-y-bustamante",
+          "name": "Rivadavia y Bustamante",
+          "at": [
+            261.2,
+            124.9
+          ]
+        },
+        {
+          "id": "rivadavia-y-mario-bravo",
+          "name": "Rivadavia y Mario Bravo",
+          "at": [
+            149.3,
+            134.7
+          ]
+        },
+        {
+          "id": "salguero-y-diaz-velez",
+          "name": "Salguero y Díaz Vélez",
+          "at": [
+            37.9,
+            41.8
+          ]
+        },
+        {
+          "id": "plaza-almagro",
+          "name": "Plaza Almagro",
+          "at": [
+            41.9,
+            -71.6
+          ]
+        },
+        {
+          "id": "avenida-corrientes",
+          "name": "Avenida Corrientes",
+          "at": [
+            54.5,
+            -194.8
+          ]
+        },
+        {
+          "id": "guardia-vieja-y-medrano",
+          "name": "Guardia Vieja y Medrano",
+          "at": [
+            35.8,
+            -334.9
+          ]
+        },
+        {
+          "id": "guardia-vieja-y-gascon",
+          "name": "Guardia Vieja y Gascón",
+          "at": [
+            -89.8,
+            -349.8
+          ]
+        },
+        {
+          "id": "guarda-vieja-y-pringles",
+          "name": "Guarda Vieja y Pringles",
+          "at": [
+            -211.9,
+            -364.2
+          ]
+        },
+        {
+          "id": "guarda-vieja-y-lambare",
+          "name": "Guarda Vieja y Lambare",
+          "at": [
+            -317.1,
+            -376.8
+          ]
+        }
+      ],
+      "path": [
+        20,
+        2612,
+        1249,
+        -530,
+        50,
+        -589,
+        48,
+        -973,
+        86,
+        -30,
+        7,
+        -15,
+        -60,
+        -73,
+        -691,
+        -23,
+        -271,
+        -18,
+        -170,
+        58,
+        -964,
+        17,
+        -193,
+        55,
+        -433,
+        25,
+        -344,
+        29,
+        -262,
+        153,
+        -1363,
+        -340,
+        -38,
+        -1256,
+        -149,
+        -1221,
+        -144,
+        -639,
+        -81,
+        -413,
+        -45
+      ],
+      "headway": {
+        "peak": 6,
+        "offPeak": 10,
+        "night": 25
+      },
+      "dwellSeconds": 20,
+      "hours": {
+        "from": "00:00",
+        "to": "23:59"
+      },
+      "speedKmh": 14,
+      "capacity": 70,
+      "vehicleModel": "bus"
+    }
+  ],
+  "entrances": [
+    {
+      "id": "entrance-castro-barros",
+      "name": "Castro Barros",
+      "mode": "subway",
+      "at": [
+        -12.9,
+        170.4
+      ]
+    },
+    {
+      "id": "entrance-loria",
+      "name": "Loria",
+      "mode": "subway",
+      "at": [
+        214.2,
+        126
+      ]
+    },
+    {
+      "id": "entrance-rio-de-janeiro",
+      "name": "Río de Janeiro",
+      "mode": "subway",
+      "at": [
+        -322.9,
+        337.5
+      ]
+    }
+  ]
+}

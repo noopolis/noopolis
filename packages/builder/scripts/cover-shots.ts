@@ -131,6 +131,15 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { anchor: [-4, 0, -23], yaw: 0.6, tilt: 0.45, zoom: 4 },
   },
   {
+    id: "society-buenos-aires-almagro",
+    ref: "society/buenos-aires-almagro",
+    seed: 42,
+    targetTime: "09:30",
+    speed: 12,
+    settleTicks: 6,
+    camera: { anchor: [73, 0, -102], yaw: 0.9, tilt: 0.4, zoom: 10 },
+  },
+  {
     id: "society-amsterdam-ndsm",
     ref: "society/amsterdam-ndsm",
     seed: 42,

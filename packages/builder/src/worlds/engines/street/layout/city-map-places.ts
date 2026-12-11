@@ -5,6 +5,8 @@ import { parcelSeed, earClip, orientedBox, ringArea } from "../../../shared/layo
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
+import { findCityById } from "./city-registry.ts";
+import { cityRoofStyle } from "./city-roof-style.ts";
 import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
@@ -27,6 +29,9 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
     const { lo, hi } = orientedBox(outer);
     return Math.min(1.15, (hi[1] - lo[1]) * .32);
   }
+  // A city whose roof rules make this building flat (Buenos Aires' azoteas) draws it flat close up as from afar.
+  const rules = findCityById(city);
+  if (rules?.definition.roofs && cityRoofStyle(rules, b, b) === "flat") return null;
   const placeLook = cityPlaceLook(city);
   const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && height > 2)) return null;

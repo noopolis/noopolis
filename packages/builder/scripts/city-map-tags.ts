@@ -58,6 +58,9 @@ export const isWater = (t: Tags): boolean =>
   (t["natural"] === "water" || t["waterway"] === "riverbank" || t["landuse"] === "basin" ||
     t["golf"] === "water_hazard" || t["golf"] === "lateral_water_hazard") &&
   !underground(t) && !(t["tunnel"] && t["tunnel"] !== "no") && t["covered"] !== "yes";
+// A park laid in concrete or stone (a plazoleta) is a square to walk on, not a lawn.
+const paved = (t: Tags): boolean =>
+  /^(paved|asphalt|concrete(:\w+)?|paving_stones|sett|cobblestone|unhewn_cobblestone|bricks?|stone|tiles|granite)$/.test(t["surface"] ?? "");
 export function coverKind(t: Tags): CoverKind | null {
   if (t["building"] || isWater(t)) return null;
   if (t["man_made"] === "bridge") return "bridge";
@@ -73,7 +76,7 @@ export function coverKind(t: Tags): CoverKind | null {
   if (["park", "dog_park", "golf_course"].includes(t["leisure"] ?? "") ||
     ["fairway", "rough", "driving_range"].includes(t["golf"] ?? "") ||
     ["grass", "meadow", "village_green", "recreation_ground"].includes(t["landuse"] ?? "") ||
-    t["natural"] === "grassland") return "grass";
+    t["natural"] === "grassland") return paved(t) ? "square" : "grass";
   if (t["landuse"] === "construction") return "construction";
   return null;
 }
