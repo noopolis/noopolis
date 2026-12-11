@@ -72,7 +72,7 @@ export function SkinWorldPreview({ skin, layout, world, onClose }: SkinWorldPrev
   const person = selection && isPerson(selection) ? selection : null;
   return createPortal(<dialog ref={dialog} className="skin-world-viewer" aria-label={skin.name}
     onKeyDownCapture={escape} onClose={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-    <header className="topbar skin-world-bar">
+    <header className="skin-world-bar">
       <Action action="close-preview" label="Back to Library" icon="left" className="button quiet" />
       <h2>{skin.name}</h2>
       <span className="skin-world-kind">World preview</span>
