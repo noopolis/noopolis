@@ -4,6 +4,8 @@ import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { cityLabels, citySymbols, cityVitalsOverlay } from "./city-labels.ts";
 import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
 import { citySentimentOverlay, type AgentSentimentsOf } from "./city-sentiments.ts";
+import { citySpeechOverlay } from "./city-speech.ts";
+import { hasSpeech } from "./city-speech-lines.ts";
 import { iconNode } from "./icon-node.ts";
 import { placeLabel, type Occupied } from "./scene-labels.ts";
 
@@ -152,15 +154,32 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
   vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
   sentimentsOf?: AgentSentimentsOf): WorldLabels {
   const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
-  const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div");
+  const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div"), speechLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
   vitalsLayer.className = "orbit-nodes city-vitals-layer";
   vitalsLayer.hidden = !ui.showVitals;
   sentimentsLayer.className = "orbit-nodes city-sentiments-layer";
   sentimentsLayer.hidden = ui.showSentiments === false;
-  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer, sentimentsLayer);
+  speechLayer.className = "orbit-nodes city-speech-layer";
+  speechLayer.hidden = true;
+  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer, sentimentsLayer, speechLayer);
   const updateVitals = cityVitalsOverlay(vitalsLayer, project, ui, agentPose, vitalsOf, hoveredId);
   const updateSentiments = citySentimentOverlay(sentimentsLayer, project, ui, agentPose, sentimentsOf);
+  const updateSpeech = citySpeechOverlay(speechLayer, project, ui, agentPose);
+  // What agents say goes up first, so the sentiment bubbles keep clear of the lines. While a line is up or waiting, the
+  // bubbles follow on their own frames from the last drawn camera, so a still world needs no repaint to pace them.
+  let pending = 0, last: [SceneCamera, LabelInside | null | undefined, readonly Occupied[]] | null = null;
+  const updateBubbles = (camera: SceneCamera, inside: LabelInside | null | undefined, reserved: readonly Occupied[]): void => {
+    last = [camera, inside, reserved];
+    const speech = updateSpeech(camera, inside, reserved);
+    updateSentiments(camera, inside, speech.occupied, speech.speaking);
+    if (!pending && (hasSpeech() || !speechLayer.hidden) && typeof requestAnimationFrame !== "undefined") {
+      pending = requestAnimationFrame(() => {
+        pending = 0;
+        if (last && layer.isConnected) updateBubbles(...last);
+      });
+    }
+  };
   const labels = Array.from(city.regions?.values() || []).map(region => {
     const el = document.createElement("button");
     el.type = "button";
@@ -175,8 +194,7 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
     const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
     if (vitalsOnly) {
-      const afterVitals = updateVitals(camera, inside, lastOccupied);
-      updateSentiments(camera, inside, afterVitals);
+      updateBubbles(camera, inside, updateVitals(camera, inside, lastOccupied));
       return lastOccupied;
     }
     if (previous !== key || !position) {
@@ -196,8 +214,7 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
       }
     }
     lastOccupied = occupied;
-    const afterVitals = updateVitals(camera, inside, occupied);
-    updateSentiments(camera, inside, afterVitals);
+    updateBubbles(camera, inside, updateVitals(camera, inside, occupied));
     return occupied;
   };
 }

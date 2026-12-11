@@ -83,3 +83,17 @@
   display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
 }
 .mind-memory .icon-btn { width: 26px; height: 26px; padding: 6px; }
+
+.said-lines {
+  list-style: none; margin: 0; padding: 0; display: grid; max-height: 248px; overflow-y: auto; scrollbar-width: thin;
+  border: var(--border-width) solid var(--line-subtle); border-radius: var(--radius-md); background: var(--surface-panel);
+}
+.said-line { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 2px; padding: var(--space-2) var(--space-3); }
+.said-lines.is-deeds .said-line { grid-template-columns: auto minmax(0, 1fr); column-gap: var(--space-2); align-items: baseline; }
+.said-lines.is-deeds .said-line small { grid-column: 2; }
+.said-line + .said-line { border-top: var(--border-width) solid var(--line-subtle); }
+.said-line p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.said-line small { font-size: var(--text-sm); color: var(--text-faint); }
+.said-by { font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); }
+.said-by.is-self { color: var(--brand); }
+.said-line.is-opened { background: var(--surface-raised); box-shadow: inset 3px 0 0 var(--focus-ring); }

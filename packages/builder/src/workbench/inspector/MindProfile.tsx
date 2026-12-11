@@ -9,6 +9,7 @@ import { Conversations, Memories } from "./MindActivity.tsx";
 import { MindPresets } from "./MindPresets.tsx";
 import { MindRuntime } from "./MindRuntime.tsx";
 import { RecallPacket } from "./Overview.tsx";
+import { RecentLines } from "./RecentLines.tsx";
 
 // Plain names by default; the technical ones with Settings > General > Technical details.
 const bodies = (technical: boolean): { value: AgentBody; label: string }[] => [
@@ -94,6 +95,7 @@ export function MindProfile({ society, person, ui, data }: { society: Society; p
     <PanelBody label="Mind">
       <section className="mind-profile ds-stack" aria-label={"Mind of " + person.name} data-mind-body={mind.body} data-mind-voice={mind.voice ? "narrator" : "none"}>
         <Now society={society} person={person} />
+        <RecentLines society={society} person={person} />
         {isSimulation(society) && <Section title="Body" label="Body">
           <SegmentedTabs label="Body" value={mind.body} options={bodies(technical)} onChange={(value) => { if (isBody(value)) change({ body: value }); }} />
           <Card>

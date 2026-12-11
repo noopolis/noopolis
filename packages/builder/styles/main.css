@@ -53,6 +53,7 @@
 @import "./world-hud-docks.css";
 @import "./clock-panel.css";
 @import "./world-vitals.css";
+@import "./world-speech.css";
 @import "./world-builder-dock.css";
 @import "./city-minimap.css";
 @import "./map-dock.css";

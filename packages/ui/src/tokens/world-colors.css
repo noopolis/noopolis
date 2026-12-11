@@ -292,6 +292,13 @@
   --sentiment-annoyed: var(--series-6);
   --sentiment-doubtful: var(--brand);
   --sentiment-sad: var(--series-2);
+  /* Speech bubbles: what agents say, over any world, with a line back to the speaker. */
+  --speech-bubble-fill: var(--glass-strong);
+  --speech-bubble-line: var(--glass-line-hover);
+  --speech-bubble-shadow: var(--shadow-md);
+  --speech-bubble-ink: var(--ink-strong);
+  --speech-bubble-name: var(--brand);
+  --speech-bubble-focus: var(--focus-ring);
   /* Timeline Variant 1C drawer and Traffic Heatmap 2A overlay tokens. */
   --tl-panel-bg: var(--glass-strong);
   --tl-panel-line: var(--glass-line-hover);
