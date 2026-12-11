@@ -26,7 +26,7 @@ renderer.setPixelRatio(1); renderer.setSize(w, h, false); renderer.setClearColor
 const sky = new SkyDraws(renderer), camera = new AxisCamera(), scene = new Scene();
 const material = new ShaderMaterial({ glslVersion: GLSL3, uniforms: { ...sky.uniforms, own: { value: [0.9, 0.1, 0.1] } },
   vertexShader: skyVertexChunk(true) + "\\nvoid main(){vec4 p=modelMatrix*vec4(position,1.);skyVertex(p.xyz);gl_Position=projectionMatrix*viewMatrix*p;}",
-  fragmentShader: "uniform vec3 own;\\n" + skyFragmentChunk(true) + "\\nvoid main(){gl_FragColor=vec4(skyTint(own),1.);}" });
+  fragmentShader: "uniform vec3 own;\\n" + skyFragmentChunk(true) + "\\nout vec4 color;\\nvoid main(){color=vec4(skyTint(own),1.);}" });
 const box = new Mesh(new BoxGeometry(6, 6, 6), material);
 box.frustumCulled = false;
 scene.add(box);
@@ -41,14 +41,17 @@ window.seen = (weather, x, y, z) => {
   box.position.set(x, y, z);
   camera.set(view, 5000);
   renderer.clear(); renderer.render(scene, camera);
-  const p = view.project([x, y, z]), out = new Uint8Array(4), gl = renderer.getContext();
-  gl.readPixels(Math.round(p.x), h - 1 - Math.round(p.y), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  // The box is the only thing on a black canvas: its colour is the mean of the pixels it covers.
+  const out = new Uint8Array(w * h * 4), gl = renderer.getContext(), sum = [0, 0, 0];
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, out);
+  let covered = 0;
+  for (let i = 0; i < out.length; i += 4) if (out[i] + out[i + 1] + out[i + 2] > 0) { covered++; for (let c = 0; c < 3; c++) sum[c] += out[i + c] / 255; }
   const horizon = skyRadiance([x / d, 0, z / d], light.setup);
-  return { rgb: [out[0] / 255, out[1] / 255, out[2] / 255], horizon, deck: light.tones.deck, visibility: light.setup.air.visibility };
+  return { rgb: sum.map((v) => v / Math.max(1, covered)), covered, horizon, deck: light.tones.deck, visibility: light.setup.air.visibility };
 };
 `;
 
-interface Seen { rgb: number[]; horizon: number[]; deck: number[] | null; visibility: number }
+interface Seen { rgb: number[]; covered: number; horizon: number[]; deck: number[] | null; visibility: number }
 
 async function open(t: TestContext): Promise<(weather: object, x: number, y: number, z: number) => Promise<Seen>> {
   const { build } = await import("esbuild");
@@ -77,6 +80,7 @@ test("a low deck hides what stands above its base and leaves what stands under i
   // A ceiling of 160 m is 67 units: one box at 240 m (the Fernsehturm's shaft), one at 72 m (a roof).
   const low = { cloud: 1, deck: 1, ceiling: 160, humidity: 0.92, sun: 0, rain: 0 };
   const high = await seen(low, 0, 100, -60), under = await seen(low, 0, 30, -60);
+  assert.ok(high.covered > 20 && under.covered > 20, "both boxes are in view: " + JSON.stringify([high, under]));
   assert.ok(high.deck, "a low deck has a colour");
   assert.ok(near(high.rgb, high.deck, 0.06), "inside the cloud the box is the deck's grey: " + JSON.stringify(high));
   assert.ok(under.rgb[0]! > 0.6 && under.rgb[0]! - under.rgb[2]! > 0.4, "under the base it keeps its own colour: " + JSON.stringify(under));
@@ -89,6 +93,7 @@ test("the visibility sets how fast distance fades a wall into the horizon's haze
   // 400 units is 960 m: in 2 km of visibility that is most of the way into the haze, in 20 km a little.
   for (const visibility of [2000, 20000]) {
     const at = await seen({ cloud: 0, sun: 1, rain: 0, visibility }, 0, 1.7, -400);
+    assert.ok(at.covered > 4, "the wall is in view: " + JSON.stringify(at));
     const fade = 1 - Math.exp(-3.912 * 960 / at.visibility);
     const expected = own.map((v, i) => v + ((at.horizon[i] ?? 0) - v) * fade);
     assert.ok(near(at.rgb, expected, 0.06), visibility + " m: " + JSON.stringify({ at, fade, expected }));
