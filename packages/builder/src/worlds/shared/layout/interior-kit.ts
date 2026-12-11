@@ -90,6 +90,8 @@ const material = (part: string, hex: string): Material =>
 export interface FixtureOptions {
   image?: { width: number; height: number; data: ArrayLike<number> };
   detail?: KitDetail;
+  // A screen in use while someone sits within this many metres before it (kit-use.ts).
+  watch?: number;
   // Stretches along the fixture's width, height and depth (a run of cabinets, a bed's width, a sofa's lanes).
   scale?: readonly [number, number, number];
   // Part colours instead of the kit's.
@@ -147,7 +149,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   // A moving part belongs to the fixture recorded before it.
   const sheet = sheets[name]!;
   if (!sheet.moving) m.fixture?.({ name, at, heading, scale: sheet.stretchTo ? [...scale, 1] : scale,
-    ...(options.id !== undefined && { id: options.id }) });
+    ...(options.id !== undefined && { id: options.id }), ...(options.watch !== undefined && { watch: options.watch }) });
   const mesh = meshOf(name, options.detail ?? wanted);
   if (!mesh) return false;
   if (m.face === anchorsOnly.face) return true;
@@ -181,6 +183,12 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
   if (options.image) drawImage(m, sheet, options.image, at, heading, scale);
   if (options.figure !== undefined) m.figure(null);
   return true;
+}
+
+/** Draws only a display fixture's picture, as placeFixture's `image` does, for a picture shown apart from its model. */
+export function fixtureImage(m: MeshSink, name: FixtureName, at: Point3, heading: number,
+  image: NonNullable<FixtureOptions["image"]>, scale: readonly number[] = [1, 1, 1]): void {
+  drawImage(m, sheets[name]!, image, at, heading, scale);
 }
 
 /** Draws a fixture, or its stand-in while the kit is not loaded. */

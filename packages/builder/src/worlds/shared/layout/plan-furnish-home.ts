@@ -13,7 +13,7 @@ import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furnitu
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
 import { fitFixture, kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
-import { wallScreen } from "./home-screen.ts";
+import { screenInset, wallScreen } from "./home-screen.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
@@ -158,13 +158,18 @@ function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
       m.box(w / 2 - .3, .56, z + 1.1, .2, .45, .8, "#a26c59");
     }
   }
+  // A TV on its stand against a side wall past the sofa's end, turned to it: the right wall unless the armchair stands
+  // there, else the left, clear of the sofa's corner. On the right it takes the corner's plant's place.
+  const side = w >= 3.6 && front - z > 2 ? -1 : 1, tvZ = Math.min(z + 1.3, front - .8);
+  const tv = w - length >= 1.2 && (side > 0 ? tvZ - .75 >= back + (stove ? .7 : .05) : tvZ - z >= 1.3);
   // A tiled stove stands in the corner where the city heats with them, else a plant.
   if (stove && w - length >= 1.6) kitAt(m, "kachelofen", w / 2 - .5, back + .33, Math.PI / 2);
-  else if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
+  else if (w - length >= 1.6 && !(tv && side > 0)) plant(m, w / 2 - .4, back + .4, 0, .9);
   if (w - length >= 1.2) floorLamp(m, Math.max(-w / 2 + .25, -.2 - length / 2 - .35), back + .35);
-  // A TV on the side wall past the sofa's end, turned to it, where the wall runs far enough out.
-  const tvZ = Math.min(z + 1.15, front - .3), tvX = w / 2 - .1;
-  if (w - length >= 1.2 && tvZ - z >= .8) wallScreen(m, tvX, tvZ, Math.atan2(z + .3 - tvZ, -.2 - tvX));
+  if (tv) {
+    const heading = Math.atan2(z + .3 - tvZ, -.2 - side * (w / 2 - .25));
+    wallScreen(m, side * (w / 2 - screenInset(heading)), tvZ, heading);
+  }
   return places;
 }
 

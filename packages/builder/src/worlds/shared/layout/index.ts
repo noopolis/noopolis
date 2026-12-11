@@ -34,6 +34,7 @@ export * from "./footprint-plan.ts";
 export * from "./frontage-spots.ts";
 export * from "./house-routines.ts";
 export * from "./indoor-walk.ts";
+export * from "./home-pictures.ts";
 export * from "./interior-kit.ts";
 export { fitFixture } from "./kit-furnish.ts";
 export * from "./kit-use.ts";
