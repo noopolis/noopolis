@@ -15,7 +15,8 @@ export interface CityDirectorOptions {
   ui: StreetUi;
   project: Society;
   transit: MomentTransit | undefined;
-  /** Offer the card if the project was just opened new (`ui.cityTourOffer`): the whole city is in view. */
+  /** Offer the card if the project was just opened new (`ui.cityTourOffer`) on the whole city, not on its subject
+   *  (`worldFocus`, a story that opens on a place). */
   offer: boolean;
   follow: { follow(entry: FollowEntry): void; stop(): void };
   /** Frames a still spot on the ground (a stop) and holds there. */
@@ -71,7 +72,9 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   pane.append(card, strip);
 
   let raw: unknown, active = false, chapter: Chapter | null = null, following: string | null = null, timer = 0, turn = 0;
-  let prefix = "", offered = !offer || !ui.cityTourOffer, steering = false, unseen = 0, shown = false;
+  let prefix = "", offered = !offer || !ui.cityTourOffer || !!project.worldFocus, steering = false, unseen = 0, shown = false;
+  // The world builder pauses the world (`noopolis:world-mode`): no tour plays or is offered over it.
+  let editing = !!ui.worldBuilderOpen;
   // Chapter time runs only while the camera is on its subject: a flight to it does not eat the moment, and the caption
   // changes when the camera lands, so every caption is seen over what it tells.
   let clock = 0, lastNow = 0, aimedAt = 0, airborne = false;
@@ -177,15 +180,28 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     if (tour) start();
     else state("exploring");
   }
-  // The card waits for the city to play with nothing left loading: no loading line, no map tile on its way.
-  const waiting = offered ? 0 : window.setInterval(() => {
-    if (raw === undefined || document.querySelector(".load-progress") || (pane.dataset["mapTilesPending"] ?? "0") !== "0") return;
+  // The card waits for the city to play with nothing left loading (no loading line, no map tile on its way) and no
+  // world builder open.
+  let waiting = 0;
+  function wait(): void {
     clearInterval(waiting);
-    offered = true;
-    ui.cityTourOffer = false;
-    card.hidden = false;
-    state("offer");
-  }, 400);
+    waiting = window.setInterval(() => {
+      if (editing || raw === undefined || document.querySelector(".load-progress") || (pane.dataset["mapTilesPending"] ?? "0") !== "0") return;
+      clearInterval(waiting);
+      offered = true;
+      ui.cityTourOffer = false;
+      card.hidden = false;
+      state("offer");
+    }, 400);
+  }
+  if (!offered) wait();
+  window.addEventListener("noopolis:world-mode", (event) => {
+    editing = event instanceof CustomEvent && (event.detail as { mode?: unknown } | null)?.mode === "edit";
+    if (!editing) return;
+    stop();
+    // A card still waiting for its answer comes back once the builder closes.
+    if (!card.hidden) { card.hidden = true; delete pane.dataset["tour"]; wait(); }
+  }, { signal });
   signal.addEventListener("abort", () => clearInterval(waiting), { once: true });
   play.addEventListener("click", () => choose(true), { signal });
   explore.addEventListener("click", () => choose(false), { signal });
@@ -201,7 +217,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   return {
     frame(next) {
       raw = next;
-      if (ui.cityTourPlaying && !active) start();
+      if (ui.cityTourPlaying && !active && !editing) start();
     },
     stop,
     get active() { return active; },

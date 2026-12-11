@@ -21,6 +21,8 @@ export interface StreetUi extends WorldUi, CameraPose {
   // A real city's tour is playing: a view mounted again (a place opened or closed) picks it up.
   cityTourPlaying?: boolean;
   shelf?: unknown;
+  // The world builder is open: the world is paused for editing.
+  worldBuilderOpen?: boolean;
   inspectorOpen?: boolean;
   showTraffic?: boolean;
   trafficFilter?: "all" | "people" | "vehicles";
