@@ -23,6 +23,7 @@ test("a grid world's floors are their own plan, drawn exactly as before footprin
   // The digest of every neutral grid floor as the grid layout drew it before footprint frames: update it only with a
   // change meant to redraw grid interiors. It last moved when each place kind got an interior of its own (a bakery's
   // counter and ovens, a classroom's rows of desks) instead of office desks, and then when a home's kitchen table got
-  // four chairs, so a family of four eats together, and when a venue's back room was marked for its staff only.
-  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "6440f88ac303");
+  // four chairs, so a family of four eats together, when a venue's back room was marked for its staff only, and when
+  // home seats got furniture measures for posed bodies and the kitchen a place to cook at the hob.
+  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "eb9c39ce08e2");
 });

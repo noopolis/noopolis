@@ -56,12 +56,12 @@ function shadowSize(tier: ShadowQuality): number {
   return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
 }
 
-function makeDepthMaterial(vertexShader: string, lightMatrix: { value: Matrix4 }): RawShaderMaterial {
+function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture } }): RawShaderMaterial {
   return new RawShaderMaterial({
     vertexShader,
     fragmentShader: shadowFragment,
     glslVersion: GLSL3,
-    uniforms: { sunLightMatrix: lightMatrix },
+    uniforms,
     side: DoubleSide,
     colorWrite: false,
     depthWrite: true,
@@ -115,12 +115,13 @@ export class SunShadowPass {
   private hasRendered = false;
   private deferred = false;
 
-  constructor(renderer: WebGLRenderer) {
+  // `bodies`: the posed bodies' bone matrices (body-draws.ts), so a posed person casts its pose.
+  constructor(renderer: WebGLRenderer, bodies?: { bodyPoses: { value: Texture } }) {
     this.renderer = renderer;
     this.empty.minFilter = NearestFilter;
     this.empty.magFilter = NearestFilter;
-    this.staticMaterial = makeDepthMaterial(staticShadowVertex, this.uniforms.sunLightMatrix);
-    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, this.uniforms.sunLightMatrix);
+    this.staticMaterial = makeDepthMaterial(staticShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix });
+    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, ...bodies });
   }
 
   /** Depth caster materials so `warm()` can compile them asynchronously during mount. */

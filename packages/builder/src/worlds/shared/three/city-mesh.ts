@@ -1,7 +1,7 @@
 // The drawn form of city solids: the six-float vertex buffer (position and colour, a negative blue for lamps)
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
 import { citySolids, faceCorners } from "../layout/index.ts";
-import type { BodyGait, CitySolids, AxisView } from "../layout/index.ts";
+import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
@@ -26,6 +26,8 @@ export interface CityMesh extends CitySolids {
   idleFrame?: readonly number[];
   // Smooth normals, three floats per vertex, for a close-up body model lit as a rounded surface (look-smooth.ts).
   normals?: Float32Array;
+  // How a person look's model is skinned to its skeleton (body-skeleton.ts), for a body posed at rest.
+  skin?: MeshSkin;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
   outfits?: ReadonlyMap<string, OutfitId>;
   // The body look each agent wears, by id, when the world picks any but the robot (looks only).

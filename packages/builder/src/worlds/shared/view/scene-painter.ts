@@ -9,7 +9,7 @@ import type {
 import {
   visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
 } from "../three/index.ts";
-import { atmosphereOrder, packRig, trafficVisible } from "../layout/index.ts";
+import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
 
@@ -112,12 +112,20 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const order: { prepare(source: unknown, camera: SceneCamera): { slots: WeatherSlot[]; batches: Atmosphere["batches"]; sky: Atmosphere["sky"] };
     clear(): void } =
     atmosphereOrder();
-  const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>();
+  const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
     return array;
+  };
+  // A skinned model's bones, baked once from its rest vertices.
+  const bones = (mesh: SceneMesh): Float32Array | undefined => {
+    const skin = mesh.skin;
+    if (!skin) return undefined;
+    let baked = skins.get(mesh);
+    if (!baked) skins.set(mesh, (baked = bakeBones(vertices(mesh), skin.rest, skin.measures, skin.bone)));
+    return baked;
   };
   const extent = (mesh: SceneMesh): number => {
     let size = extents.get(mesh);
@@ -141,6 +149,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       deformation: rig?.deformation ?? (item.deformation ? vec3(item.deformation) : null),
       ...(gait && { gait }), ...(item.palette && { palette: item.palette }),
       ...(item.mesh.normals && { normals: item.mesh.normals }), ...(item.mesh.idleFrame && { frame: item.mesh.idleFrame }),
+      ...(item.mesh.skin && { bones: bones(item.mesh) }), ...(item.pose && { pose: item.pose }),
       };
     });
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>

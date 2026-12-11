@@ -34,6 +34,8 @@ export interface TrafficItem {
   alpha?: number | undefined;
   // A vehicle part's rig (vehicle-rig.ts), in place of a body's idle signals and gait.
   rig?: VehicleRig | undefined;
+  // A posed person's bone matrices (body-pose.ts skinMatrices), for a model that has a skin.
+  pose?: Float32Array | undefined;
 }
 
 // The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's

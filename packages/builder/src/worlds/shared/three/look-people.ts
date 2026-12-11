@@ -3,7 +3,8 @@
 // A crowd of thousands draws from a few dozen models, each instanced, in each person's own colours.
 import type { CityMesh } from "./city-mesh.ts";
 import { lookPart as sharedPart, type MeshSink } from "./look-kit.ts";
-import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layout/index.ts";
+import { bone, gaitKinds, restSkeleton, robotSeatHeight, type BodyGait, type MeshSkin, type Palette, type Prop } from "../layout/index.ts";
+import { drawProp, propBone } from "./look-person-props.ts";
 import { frameKey, frameOf, personOf, seatContact } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
 import { remapped, restPlaced } from "./look-rest.ts";
@@ -28,6 +29,8 @@ export interface PersonModel {
   readonly close: readonly CityMesh[];
   // `shut`: the eyes closed mid-blink.
   face(expression: FaceExpression, shut?: boolean): CityMesh | undefined;
+  // What the person uses at rest, skinned to the bone that carries it (look-person-props.ts).
+  prop(prop: Prop): CityMesh;
   shirt: string;
   palette: Palette;
   scale: number;
@@ -55,15 +58,31 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
-  const shared = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth: boolean): CityMesh => {
+  // The near and close models are skinned to the body's skeleton, so a body at rest can take any pose (body-acting.ts).
+  let skins: readonly [MeshSkin, MeshSkin] | undefined;
+  const skin = (head: boolean): MeshSkin => {
+    if (!skins) {
+      const rest = restSkeleton(pose === "sleeping" ? "lying" : seated ? "seated" : "standing", f, seated ? lift / scale : 0);
+      skins = [{ rest, measures: f }, { rest, measures: f, bone: bone.head }];
+    }
+    return skins[head ? 1 : 0];
+  };
+  const prop = (kind: Prop): CityMesh => {
+    const { rest, measures } = skin(false), mesh = sharedPart(`person/prop/${kind}/${body}/${pose}/${scale}`, still, (m) => drawProp(m, kind, rest));
+    mesh.skin = { rest, measures, bone: propBone(kind) };
+    return mesh;
+  };
+  const shared = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth: boolean, head = false): CityMesh => {
     const mesh = sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw, smooth);
     // Seated, the model sits lifted onto the seat; its idle signals bend it in the standing frame (body-idle-pose.ts).
     if (seated) mesh.idleFrame = [1, 0, lift / scale, 0];
+    if (smooth) mesh.skin = skin(head);
     return mesh;
   };
   const parts = (near: boolean): CityMesh[] => {
-    const level = near ? "near" : "mid", lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh => shared(key, gait, draw, near);
-    const headPart = (key: string, draw: (m: MeshSink) => void): CityMesh => lookPart(key, still, headSized(draw, headScale(kid, near)));
+    const level = near ? "near" : "mid", lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, head = false): CityMesh =>
+      shared(key, gait, draw, near, head);
+    const headPart = (key: string, draw: (m: MeshSink) => void): CityMesh => lookPart(key, still, headSized(draw, headScale(kid, near)), true);
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
     const list = [
       lookPart(`person/body/${body}/${p.garment}/${pose}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near)),
@@ -96,17 +115,17 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   // the first time a body comes that close, so a crowd seen from afar builds neither.
   const closeParts = (near: readonly CityMesh[]): CityMesh[] => pose === "sleeping" ? [...near] : [
     shared(`person/close-body/${body}/${p.garment}/${pose}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age), true),
-    shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, headSized((m) => drawHead(m, p.age, p.shape, true, 24, soft), headScale(kid, true)), true),
+    shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, headSized((m) => drawHead(m, p.age, p.shape, true, 24, soft), headScale(kid, true)), true, true),
     // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
     ...near.slice(3),
   ];
   const face = (expression: FaceExpression, shut: boolean): CityMesh =>
     shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
-      still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true);
+      still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
   let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
   const faces = new Map<string, CityMesh>();
   return {
-    mid: parts(false), shirt: p.shirt, palette: p.palette, scale,
+    mid: parts(false), shirt: p.shirt, palette: p.palette, scale, prop,
     get near() { return near ??= parts(true); },
     get close() { return close ??= closeParts(this.near); },
     face: (expression, shut = false) => {

@@ -1,5 +1,5 @@
 import { cityMesh, illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import type { Point } from "../layout/index.ts";
+import { restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
   robotSeatHeight, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
@@ -51,6 +51,8 @@ export interface TrafficPose {
   child?: boolean | undefined;
   guide?: boolean | undefined;
   posture?: string | undefined;
+  // What a body at home rests on (home-place.ts RestTag).
+  rest?: unknown;
   activity?: string | undefined; // what a walker staying put visibly does: talking, listening, browsing
   offstage?: boolean | undefined;
   moving?: boolean | undefined;
@@ -347,7 +349,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing", look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, undefined, looks.profile?.(poseId), pose.task);
-      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }),
+      const rest = restTagOf(pose.rest);
+      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(rest && { rest }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
       if (look) scale *= look.scale; // a body look draws its own model, size and paint

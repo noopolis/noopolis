@@ -1,6 +1,7 @@
 import { robotMotionPoint } from "./robot-body-motion.ts";
 import { idlePoint, isIdlePacked } from "./body-idle-pose.ts";
 import { gaitPoint, type BodyGait } from "./body-gait.ts";
+import { boneOf, skinPoint, type MeshSkin } from "./body-skeleton.ts";
 import { dot, type EyeProjection, type Point, type SceneCamera, type Vec3 } from "./scene-camera.ts";
 
 // Where a traffic body stands and how it is posed, as the painters place its model points.
@@ -10,16 +11,25 @@ export interface TrafficPlacement {
   turn: readonly number[];
   step: number;
   deformation?: readonly number[] | null | undefined;
-  mesh?: { gait?: BodyGait | undefined; idleFrame?: readonly number[] | undefined } | undefined;
+  // A posed person's bone matrices, for a model with a skin (body-skeleton.ts).
+  pose?: ArrayLike<number> | undefined;
+  mesh?: { gait?: BodyGait | undefined; idleFrame?: readonly number[] | undefined; skin?: MeshSkin | undefined } | undefined;
 }
 
 export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
   const { deformation } = instance, gait = instance.mesh?.gait;
   const moved = !deformation ? point : isIdlePacked(deformation) ? idlePoint(point, deformation, gait, instance.mesh?.idleFrame)
     : robotMotionPoint(point, deformation);
+  const skin = instance.mesh?.skin, posed = skin && instance.pose ? skinned(point, moved, skin, instance.pose) : moved;
   const { at, scale, turn: [c = 1, s = 0], step } = instance;
-  const [x = 0, y = 0, z = 0] = gaitPoint(moved, step, gait, instance.mesh?.idleFrame?.[3]);
+  const [x = 0, y = 0, z = 0] = gaitPoint(posed, step, gait, instance.mesh?.idleFrame?.[3]);
   return [(at[0] ?? 0) + scale * (c * x - s * z), (at[1] ?? 0) + scale * y, (at[2] ?? 0) + scale * (s * x + c * z)];
+}
+
+// The GPU's bodySkinPoint: the bones come from where the point lies at rest, the matrices move it as deformed.
+function skinned(rest: Point, moved: Point, skin: MeshSkin, pose: ArrayLike<number>): Vec3 {
+  const [a, b, w] = boneOf(rest, skin.rest, skin.measures, skin.bone);
+  return skinPoint(moved, a, b + Math.min(.995, Math.max(0, w)), pose);
 }
 
 type ViewCamera = Pick<SceneCamera, "project" | "scale" | "w" | "h"> & Partial<Pick<SceneCamera, "perspective" | "right" | "down" | "front">>;

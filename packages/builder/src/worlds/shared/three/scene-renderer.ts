@@ -58,10 +58,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   if (!surface) return null;
   const { renderer } = surface;
   renderer.sortObjects = false;
-  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
+  const bodies = new BodyDraws();
+  const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer);
-  const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
-  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
+  const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
   const sections = new StoreySections();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
