@@ -47,7 +47,8 @@ export function createCafeServices(project: Society): CafeServices {
         if (fresh) cafe.visits.clear();
         const here = new Set(agents.filter((a) => a.place === cafe.place && !a.moving && !a.offstage).map((a) => a.id));
         for (const id of here) {
-          if (id === cafe.maker || id === cafe.runner || cafe.visits.get(id)?.until === undefined && cafe.visits.has(id)) continue;
+          const visit = cafe.visits.get(id);
+          if (id === cafe.maker || id === cafe.runner || (visit && visit.until === undefined)) continue;
           const seat = placed(locate(cafe.place, id));
           // A guest already seated when the view starts orders at once.
           if (seat) cafe.visits.set(id, { since: fresh ? seconds - 40 : seconds, seat });
@@ -68,7 +69,7 @@ export function createCafeServices(project: Society): CafeServices {
         const now = serviceAt(service, guests, seconds), m = runnerAt.interiorScale ?? 1, inside = makerAt.inside;
         const at = (id: string): number => poses.findIndex((p) => p.id === id);
         const maker = at(cafe.maker);
-        if (maker >= 0) poses[maker] = { ...poses[maker]!, at: [...makerAt.at], heading: service.front, seated: false, posture: "standing",
+        if (maker >= 0) poses[maker] = { ...poses[maker]!, at: [...service.maker], heading: service.front, seated: false, posture: "standing",
           moving: false, stride: 1, step: now.phase, task: taskTune(now.task), inside };
         const runner = at(cafe.runner), walk = now.runner;
         if (runner >= 0 && walk) poses[runner] = { ...poses[runner]!, at: [...walk.at], heading: walk.heading, seated: false,

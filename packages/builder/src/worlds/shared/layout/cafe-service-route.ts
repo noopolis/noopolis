@@ -5,13 +5,15 @@
 import type { Placed } from "./live-anchor-types.ts";
 import type { Point3 } from "./interior-types.ts";
 import type { ServiceSetup, ServiceSpot, ServiceWalk } from "./cafe-service.ts";
+import { FLOOR } from "./furniture.ts";
 
-// Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor.
+// Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
+// anchor stands on the slab's base, `FLOOR` below it).
 const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = .44, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33;
 
 export interface CafeService extends ServiceSetup {
-  /** The way the staff face across the counter, toward the room. */
-  front: number;
+  /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */
+  front: number; maker: Point3;
   /** Where a cup stands on the pass, on the till and on a guest's table; the till's own spot. */
   passCup: Point3; till: Point3; tableCup(guest: string): Point3 | undefined;
 }
@@ -50,7 +52,7 @@ function chain(...walks: ServiceWalk[]): ServiceWalk {
  * (no indoor router) or the two stand on the same spot.
  */
 export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: (id: string) => Placed | undefined, pace: number): CafeService | undefined {
-  const indoor = runner.indoor, m = runner.interiorScale ?? 1, post = runner.at, y = post[1];
+  const indoor = runner.indoor, m = runner.interiorScale ?? 1, y = runner.at[1] + FLOOR * m, post: Point3 = [runner.at[0], y, runner.at[2]];
   const ux = post[0] - maker.at[0], uz = post[2] - maker.at[2], span = Math.hypot(ux, uz);
   if (!indoor || span < .01) return undefined;
   const u = [ux / span, uz / span] as const, side = Math.sign(-u[1] * (room[0] - maker.at[0]) + u[0] * (room[2] - maker.at[2])) || 1;
@@ -76,7 +78,7 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
   const spotWalk = (spot: Exclude<ServiceSpot, "post">): ServiceWalk =>
     spot === "pass" ? straight(post, pick) : spot === "till" ? straight(post, tillStand) : toTable(spot.guest);
   return {
-    speed: pace * m, front,
+    speed: pace * m, front, maker: on(maker.at, 0, 0, 0),
     route(from, to) {
       const out = to === "post" ? undefined : spotWalk(to), back = from === "post" ? undefined : reversed(spotWalk(from));
       const walk = back && out ? chain(back, out) : back ?? out ?? straight(post, post);
