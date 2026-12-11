@@ -5,7 +5,8 @@
 // Writes <out-dir>/tour.json: the whole tour, the tour after its first shot and each shot on its own (frame gaps p95,
 // p99 and max, frames over 20 and 33 ms, long tasks, shader compile time, GPU uploads, garbage collections, worker
 // messages), what ran in each frame over 33 ms (by the sampled profile), and the long tasks. PROBE_SHEET=1 instead
-// takes a screenshot two seconds into each shot (sheet-<n>.png) and records the story card and message bubbles shown.
+// takes a screenshot PROBE_SHEET_MS (3.5 s) into each shot once its veil lifts (sheet-<n>.png) and records the story
+// card and message bubbles shown.
 // PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile; PROBE_LIGHT=1 leaves WebGL
 // unwrapped (no draw, upload or GPU counts) for frame times undisturbed by the probe. `visible` leaves out the frames
 // behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them.
@@ -19,7 +20,7 @@ import { armFrames, measure, summary, type Frame, type LongTask } from "./frame-
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-const CAP = Number(process.env["PROBE_TOUR_MS"] ?? 300000);
+const CAP = Number(process.env["PROBE_TOUR_MS"] ?? 300000), SHEET_MS = Number(process.env["PROBE_SHEET_MS"] ?? 3500);
 
 async function open(page: Page, origin: string): Promise<void> {
   const project = amsterdamSociety();
@@ -58,7 +59,9 @@ async function sheet(page: Page, out: string): Promise<{ shot: string; at: numbe
     const now = await label(page);
     if (now !== seen) {
       seen = now;
-      await page.evaluate(() => new Promise((done) => setTimeout(done, 2000)));
+      // Once the cut's veil lifts, and long enough in for the shot's message to be written.
+      await page.waitForFunction(() => !/^(in|dark)$/.test(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["tourVeil"] ?? ""), undefined, { timeout: 15000 });
+      await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), SHEET_MS);
       const n = shots.length + 1, file = "sheet-" + String(n).padStart(2, "0") + ".png";
       await page.locator(".orbit-pane").screenshot({ path: path.join(out, file) });
       const text = await page.evaluate(() => ({
