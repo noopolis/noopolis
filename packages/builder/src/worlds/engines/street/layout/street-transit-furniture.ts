@@ -28,7 +28,8 @@ const models = new Map<string, CitySolids>(), boards = new WeakMap<StreetDressin
 // stays clear for the queue; the posts stand beside that path.
 function stopModel(mode: string, station: boolean, dressing: StreetDressing | undefined, poleOnly = false, entrance = false): CitySolids {
   const style = station ? furnitureStyle(dressing, "station", false) : furnitureStyle(dressing, "stop", false);
-  const authored = !!dressing && hasStreetKit("near") && (mode === "bus" || mode === "tram");
+  const city = dressing?.furnitureCity;
+  const authored = !!city && hasStreetKit("near") && (mode === "bus" || mode === "tram");
   const key = mode + (entrance ? "/entrance/" : station ? "/station/" : poleOnly ? "/pole/" : "/stop/") + style + (authored ? "/kit" : "");
   let cache = models;
   if (dressing) {
@@ -120,7 +121,7 @@ function stopModel(mode: string, station: boolean, dressing: StreetDressing | un
       m.box(0,-.19,0,pw,.19,pd,"#a69e87");
       m.box(0,-.006,0,pw+.04,.034,pd+.04,"#d5ccb4");
       m.ground(0,pd*.41,pw-.14,.08,.032,"#efbe6c");
-      if (!authored || !placeFixture(m, berlin ? "berlin-bench" : amsterdam ? "amsterdam-bench" : "almagro-bench",
+      if (!authored || !placeFixture(m, `${city}-bench`,
         [0, .028, -.22], Math.PI / 2, { scale: [1.38 / 1.8, .287 / .47, .25 / .48] })) {
         for (const leg of [-.52,.52]) {
           m.box(leg,.028,-.22,.045,.25,.20,steel);

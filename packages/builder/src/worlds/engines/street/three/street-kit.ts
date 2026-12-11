@@ -2,16 +2,10 @@ import { CITY_UNIT } from "@noopolis/model";
 import { hasStreetKit, placeFixture, type KitDetail, type Point2, type StreetFixture } from "../../../shared/layout/index.ts";
 import { cityMesh } from "../../../shared/three/index.ts";
 import type { BackdropSink } from "./city-backdrop-sink.ts";
+import { streetFamily as family } from "../layout/street-dressing.ts";
 
-type Family = "amsterdam" | "berlin" | "almagro";
 type ObjectKind = "lamp" | "bench" | "bollard" | "bin";
 const models = new Map<string, Float32Array>();
-
-function family(city: string): Family | undefined {
-  if (city === "amsterdam" || city === "berlin") return city;
-  if (city === "buenos-aires" || city === "buenos-aires-almagro") return "almagro";
-  return undefined;
-}
 
 function model(name: StreetFixture, detail: KitDetail): Float32Array {
   const key = name + "/" + detail;

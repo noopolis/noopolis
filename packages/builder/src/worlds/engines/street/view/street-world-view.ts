@@ -27,6 +27,7 @@ import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trac
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { preloadStreetKit, renderRatio } from "../../../shared/three/index.ts";
+import { streetFamily } from "../layout/street-dressing.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
@@ -39,7 +40,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  if ([skin, art].some(name => name && ["amsterdam", "berlin", "buenos-aires-almagro", "buenos-aires"].includes(name))) yield preloadStreetKit();
+  if (streetFamily(skin) ?? streetFamily(art)) yield preloadStreetKit();
   const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;
@@ -159,7 +160,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
         camera: () => camera, draw, signal: tourEvents.signal, autoplay: !district && !ui.shelf && ui.focus === project.id });
     } else ui.cityTourSeen = true; // The intro is a town's first view only: a world that opened on a place has had its own.
   }
-
   function visitUnit(building: StreetBuilding, index: number): void {
     if (building !== target) return;
     const unit = building.use === "apartments" ? building.unitSites[index] : site;
