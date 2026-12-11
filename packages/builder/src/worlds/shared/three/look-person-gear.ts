@@ -73,3 +73,13 @@ export function drawUmbrella(m: MeshSink, f: Frame, open: boolean, near: boolean
   shell(m, "y", [[.02, top - .1, 0, .5, .5], [.02, top - .02, 0, .36, .36], [.02, top + .03, 0, .14, .14], [.02, top + .045, 0, .02, .02]], canopy, sides, .9);
   m.oval(.02, top - .1, 0, .5, .5, canopy, sides);
 }
+
+const apron = "#efe9de", apronTie = "#d8d0c2";
+
+/** A short waist apron: its band round the front of the waist and the cloth down over the thighs, a pocket close up. */
+export function drawApron(m: MeshSink, f: Frame, near: boolean): void {
+  const front = f.depth + f.belly * .6 + .012, wide = f.waist * 2.05;
+  m.box(front - .004, .45, 0, .022, .035, wide, apronTie);
+  m.box(front, .3, 0, .012, .155, wide * .92, apron);
+  if (near) m.box(front + .008, .36, f.waist * .3, .006, .055, wide * .34, apronTie);
+}
