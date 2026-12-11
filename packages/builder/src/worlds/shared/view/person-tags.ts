@@ -21,6 +21,14 @@ export function personTagAnchor(pose: TagPose | null | undefined, floor: TagFloo
   return { at: [x, y + lift * (pose.scale ?? 1), z], onBody: true };
 }
 
+// Whether a tag stands over the person at their own seat (or on the seat, with no live body): only then does it say
+// what they do there.
+export function atSeat(tag: { at: Point; onBody: boolean } | null | undefined, seat: Point): boolean {
+  if (!tag) return false;
+  return !tag.onBody || Math.hypot((tag.at[0] ?? 0) - (seat[0] ?? 0), (tag.at[2] ?? 0) - (seat[2] ?? 0)) < SEAT_REACH;
+}
+const SEAT_REACH = 0.6;
+
 // People's tags claim their spots in a fixed order (the chosen one first, then by id), so two tags near each other
 // never trade places as the camera or the bodies move.
 export function tagOrder(a: { priority: number; id?: string | undefined }, b: { priority: number; id?: string | undefined }): number {
