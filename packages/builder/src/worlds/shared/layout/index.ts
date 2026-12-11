@@ -42,6 +42,7 @@ export * from "./mind-furniture.ts";
 export * from "./occluder-ray.ts";
 export * from "./place-frame.ts";
 export * from "./plan-furnish-cafe.ts";
+export { patternedRug, pottedPlant, roundTable } from "./furniture-detail.ts";
 export * from "./robot-body-motion.ts";
 export * from "./robot-hardware.ts";
 export * from "./robot-measures.ts";
