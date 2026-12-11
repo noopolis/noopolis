@@ -53,6 +53,7 @@ function mixOf(text: string | undefined): Society["bodyLooks"] | undefined {
 
 async function jumpTo(page: Page, time: string): Promise<void> {
   await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-chip").click();
   await page.locator(".activity-time-input").fill(time);
   await page.locator(".activity-jump-btn").click();
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120000 });

@@ -60,7 +60,7 @@ test("World identifies the same car in its parking space, on the road and at wor
   await button("Show session activity").click();
   await page.getByRole("tab", { name: "Transit", exact: true }).click();
   // Playback runs in real time by default, which waits 20 s for the drive; 10x still shows each tick.
-  await page.getByRole("radio", { name: /^10×/ }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radio", { name: /^10×/ }).click();
   await button("Play live simulation").click();
   await page.waitForSelector(".live-fleet li[data-vehicle-state='driving']");
   assert.equal(await pane.getAttribute("data-live-cars-driving"), "1");

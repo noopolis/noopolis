@@ -22,7 +22,7 @@ interface Pilot {
   roof(): Point;
   unavailable(): Point;
   baseline(): Promise<void>;
-  frameBesideDock(): void;
+  frameBesideDock(section?: string): void;
   reject(id: string): void;
   colors(id: string, fractions?: number[]): Promise<number[][]>;
   difference(): Promise<[number, number]>;
@@ -112,13 +112,22 @@ window.pilot = {
   camera: () => [ui.orbitPan.x,ui.orbitPan.y,ui.yaw],
   // The Edit world dock floats over the render (beside it on a wide page, above it on a phone), so the camera
   // fits the street into the space the dock leaves free, where the pointer can reach every section.
-  frameBesideDock() {
+  frameBesideDock(section) {
     const box = space.getBoundingClientRect(), wide = box.width > 600;
     const covered = [...panel.querySelectorAll(".world-hud, [data-city-panel='act']")].map(e => e.getBoundingClientRect());
     const free = wide ? { left: Math.max(...covered.map(r => r.right)) + 12, top: box.top, right: box.right, bottom: box.bottom }
       : { left: box.left, top: Math.max(box.top, ...covered.map(r => r.bottom)) + 8, right: box.right, bottom: box.bottom };
     const zoom = Math.min((free.right - free.left) / box.width, (free.bottom - free.top) / box.height);
     Object.assign(ui, { zoom, orbitPan: { x: (free.left + free.right - box.left - box.right) / 2, y: (free.top + free.bottom - box.top - box.bottom) / 2 } });
+    if (section) {
+      // A closer plan keeps the ground beneath the camera inside the map while dragging across to the toolbar.
+      ui.zoom = 10;
+      const dock = panel.querySelector(".map-dock").getBoundingClientRect();
+      const plan = panel.querySelector("[data-city-plan]").getBoundingClientRect();
+      const at = canvasPoint(within(sections.find(s => s.id === section)));
+      ui.orbitPan.x += dock.right + 45 - at.x;
+      ui.orbitPan.y += plan.top + plan.height / 2 - at.y;
+    }
     graph.draw();
   },
   roof: () => canvasPoint([firstBuilding.x, firstBuilding.shell.base + firstBuilding.shell.height, firstBuilding.z]),
@@ -160,7 +169,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
   }, 45000);
   for (const mobile of [false, true]) test(mobile ? "touch and software painter" : "keyboard, mouse and WebGL", { timeout: 45000 }, async t => {
     const page = await browser.newPage({ hasTouch: mobile, viewport: mobile ? { width: 390, height: 844 } : { width: 1000, height: 720 },
-      reducedMotion: "reduce", deviceScaleFactor: 1 });
+      reducedMotion: "reduce", deviceScaleFactor: mobile ? 2 : 1 });
     t.onTestFinished(() => page.close());
     const errors: string[] = [];
     page.on("pageerror", e => errors.push(e.message));
@@ -176,6 +185,7 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     const status = page.getByRole("status", { name: "Street edit status" });
     const ack = (ids: string[] | null, nextPass = false) => page.evaluate(([a, b]: [string[] | null, boolean]) => window.pilot.observe(a, b), [ids, nextPass] as [string[] | null, boolean]);
     const intents = (): Promise<RoadEvent[]> => page.evaluate(() => window.pilot.events);
+    assert.deepEqual(errors, [], "the street editing harness mounted");
     const named = await page.evaluate(() => window.pilot.sections);
     const section = (i: number): Section => must(named[i]);
     const north = section(0), south = section(1), pathA = section(2), pathB = section(3), entrance = section(4);
@@ -283,16 +293,19 @@ describe.skipIf(!driver)("direct street tools preview and toggle the physical ro
     assert.deepEqual((await intents()).at(-1), { id: entrance.id, closed: false, fromCanvas: true });
     await activate(walk); await plan();
     if (!mobile) {
-      await plan(); await activate(road); await hover(south);
+      await plan(); await activate(road);
+      await page.evaluate(id => window.pilot.frameBesideDock(id), south.id);
+      await hover(south);
       const position = await at(south.id), count = (await intents()).length;
       const first = await page.evaluate(() => window.pilot.camera());
-      await page.mouse.down(); await page.mouse.move(position.x + 22,position.y + 16,{steps:4});
+      await page.mouse.down(); await page.mouse.move(position.x - 22,position.y - 16,{steps:4});
       await page.waitForFunction((first: number[]) => window.pilot.camera().some((n,i) => n !== first[i]), first);
       await highlight(south.id);
       // The render fills the page, so leaving it means moving onto a floating tool.
       const off = must(await button("Street plan").boundingBox());
       await page.mouse.move(off.x + off.width / 2, off.y + off.height / 2, { steps: 3 }); await highlight(null);
-      await page.mouse.move(position.x + 22, position.y + 16, { steps: 3 }); await highlight(south.id);
+      await page.mouse.move(position.x - 22, position.y - 16, { steps: 3 });
+      await highlight(south.id);
       await page.mouse.up();
       assert.equal((await intents()).length, count, "Dragging on a highlighted section only moves the camera");
       const origin = await at(south.id), yaw = await page.evaluate(() => window.pilot.camera()[2]);
