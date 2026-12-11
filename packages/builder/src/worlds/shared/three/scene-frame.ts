@@ -15,6 +15,7 @@ export type Span = readonly [number, number];
 
 // One robot or walker: its model drawn at a place, size, heading, stride, paint and breathing.
 export interface BodyInstance {
+  cabin?: boolean;
   shape: Vertices;
   at: Vec3;
   scale: number;

@@ -93,6 +93,8 @@ export class BodyDraws {
       list[slot] = entry;
     }
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
+    // A group shared with an outdoor pedestrian must still cast its shadow.
+    entry.geometry.userData["cabin"] = !!items[0]?.cabin && items.every(item => item.cabin);
     let i = 0, posed = false;
     for (const [n, item] of items.entries()) {
       const row = item.pose && item.bones ? this.posed(item.pose) : 0;

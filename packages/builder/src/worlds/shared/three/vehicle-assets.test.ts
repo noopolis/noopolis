@@ -3,6 +3,8 @@ import { afterEach, expect, it } from "vitest";
 import { pinQuality } from "../../core/index.ts";
 import { eyeCamera, MODEL_PER_METRE, VEHICLE_SIZES } from "../layout/index.ts";
 import { BodyDraws } from "./body-draws.ts";
+import { cityMesh } from "./city-mesh.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { ModelSurfaces } from "./model-surfaces.ts";
 import { trafficInstances } from "./traffic-models.ts";
@@ -51,7 +53,9 @@ it("exports matched close and distant variants with seats inside the body", asyn
       const indices = mesh.triangleIndices!;
       expect(indices.length%3,name).toBe(0);
       expect(indices.length,name).toBeGreaterThan(mesh.vertices.length/6);
-      expect(indices.reduce((a,b) => Math.max(a,b),0),name).toBe(mesh.vertices.length/6-1);
+      let highest = 0;
+      for (const index of indices) highest = Math.max(highest,index);
+      expect(highest,name).toBe(mesh.vertices.length/6-1);
     }
     expect(far.body.surfaceData).toBeUndefined();
     const bounds = [0,1,2].map(axis => {
@@ -153,4 +157,40 @@ it("draws the cargo bike as a carrier and two spoked wheel instances under its r
   expect(bike.mesh.surfaceData).toBeDefined();
   expect(bike.riders?.[0]?.id).toBe("ada");
   expect(bike.riderRig).toBeDefined();
+});
+
+it("shares shaded cabin riders at street scale and restores individual detail when followed", async () => {
+  pinQuality("high");
+  await loadVehicleFile("double-decker-bus-near");
+  const camera = eyeCamera([0,2,53],0,0,40,1280,800);
+  const passengers = ["maria","luis","peter","leonie"];
+  const traffic = trafficInstances([{
+    id: "bus", mode: "bus", at: [0,0,0], vehicleModel: "double-decker-bus", passengers, scale: 1/MODEL_PER_METRE,
+  }]);
+  const fleet = vehicleFrame(traffic,camera)!;
+  const passengersOf = (selected?: string) => robotBodyFrame(camera,cityMesh(),null,fleet,24,selected).traffic!
+    .filter(part => passengers.includes(part.id!));
+  const riders = passengersOf();
+  expect(riders.map(rider => rider.id)).toEqual(passengers);
+  expect(new Set(riders.map(rider => rider.mesh)).size).toBe(1);
+  expect(new Set(riders.map(rider => rider.palette)).size).toBeGreaterThan(1);
+  expect(riders.every(rider => "cabin" in rider && rider.cabin)).toBe(true);
+  expect(passengersOf("luis").filter(part => part.id==="luis").length).toBeGreaterThan(1);
+});
+
+it("keeps outdoor shadow casters when a batch is reused or shared with a cabin", () => {
+  const draws = new BodyDraws();
+  const shape = new Float32Array(18);
+  const cast = (inside: boolean[]) => {
+    draws.begin();
+    const [geometry] = draws.draw(inside.map(cabin => ({
+      shape, cabin, at: [0,0,0], scale: 1, turn: [1,0], step: 0, ink: [1,1,1], deformation: null,
+    })));
+    draws.end();
+    return !geometry!.userData["cabin"];
+  };
+  expect(cast([true,true])).toBe(false);
+  expect(cast([true,false])).toBe(true);
+  expect(cast([false])).toBe(true);
+  draws.dispose();
 });
