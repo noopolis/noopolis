@@ -17,4 +17,5 @@ export * from "./quality.ts";
 export * from "./skins.ts";
 export * from "./steps.ts";
 export * from "./world-contract.ts";
+export * from "./world-debug.ts";
 export * from "./world-engine.ts";
