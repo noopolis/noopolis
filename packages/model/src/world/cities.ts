@@ -234,6 +234,14 @@ const roadVehicleStyleSchema = z.strictObject({
     stripe: hexColor.optional(),
     tall: z.boolean().optional(),
   }),
+  // City buses: a low-floor bus or a Buenos Aires colectivo on its high truck chassis, the body painted in one of the
+  // palette's colours, with the window band and skirt the city paints them all.
+  bus: z.strictObject({
+    form: z.enum(["low-floor", "colectivo"]),
+    palette: z.array(hexColor).min(1),
+    band: hexColor,
+    skirt: hexColor,
+  }).optional(),
 });
 export type RoadVehicleStyle = z.infer<typeof roadVehicleStyleSchema>;
 

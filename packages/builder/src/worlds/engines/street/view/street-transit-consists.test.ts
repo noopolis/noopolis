@@ -47,7 +47,7 @@ describe("transit consists", () => {
   it("open the doors only while the tram stands at its stop", () => {
     expect(doorsOpen(tram([0, 0, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>), 10)).toBe(1);
     expect(doorsOpen(tram([0, 0, 0], { stop: "dam", progress: .4 } as Partial<TrafficPose>), 10)).toBe(0);
-    expect(doorsOpen(tram([0, 0, 0], { stop: "dam", progress: .4, waiting: true }), 10)).toBe(1);
+    expect(doorsOpen(tram([0, 0, 0], { stop: "dam", progress: .4, waiting: true } as Partial<TrafficPose>), 10)).toBe(1);
     // Timed from the tick it stopped on: shut on arrival, open a third of a tick later.
     expect(doorsOpen(tram([0, 0, 0], { waiting: true, dwellSince: 10 } as Partial<TrafficPose>), 10)).toBe(0);
     expect(doorsOpen(tram([0, 0, 0], { waiting: true, dwellSince: 10 } as Partial<TrafficPose>), 10.3)).toBe(1);

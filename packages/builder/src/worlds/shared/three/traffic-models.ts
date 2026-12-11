@@ -12,6 +12,7 @@ import { carriage, oxWagon } from "./period-vehicles.ts";
 import { cafeSale, cafeTable, cafeTill, coffeeCup } from "./cafe-props.ts";
 import { personalModels, personalSaddles } from "./personal-vehicle-models.ts";
 import { boat, ferry } from "./boat-models.ts";
+import { cityBus, cityBusColor } from "./city-buses.ts";
 import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
 import { doubleDeckerBus, sbahnCar, yellowTram } from "./berlin-vehicles.ts";
 import { largeProfileMetro, smallProfileMetro } from "./metro-vehicles.ts";
@@ -144,24 +145,6 @@ function car(m: MeshSink, style: Pick<Style, "body" | "roadVehicles" | "braking"
   cityCar(m, style.body, style.roadVehicles, style.braking, style.signal);
 }
 
-function bus(m: MeshSink): void {
-  const length = 4.18, width = 1.12, half = length / 2, body = "#518f91";
-  m.box(0, .13, 0, length - .16, .3, width - .12, tyres);
-  m.box(0, .28, 0, length, .44, width, body);
-  m.box(0, .69, 0, length - .07, .53, width - .035, glass);
-  m.box(0, 1.19, 0, length + .04, .13, width + .04, cream);
-  for (const side of [-1, 1]) {
-    const z = side * width / 2;
-    m.box(0, .58, z, length, .09, .025, cream);
-    for (let x = -half + .14; x < half - .1; x += .68)
-      m.box(x, .67, z, .065, .52, .033, cream);
-    for (const axle of [-1, 1]) wheel(m, axle * half * .65, .216, side * (width / 2 - .055), .214, .13);
-    m.box(half + .023, .43, side * .38, .045, .085, .18, illuminated("#fff0b0"));
-  }
-  m.box(half + .002, 1.02, 0, .042, .12, width * .58, illuminated("#eabe73"));
-  m.box(-.59, 1.31, 0, .9, .1, .75, "#adc2b8");
-}
-
 function railcar(m: MeshSink, { mode }: Pick<Style, "mode">): void {
   const train = mode === "train", half = train ? 2.96 : 2.02, width = train ? 1 : .92;
   const roof = train ? 1.43 : 1.13, cab = train ? .62 : .23;
@@ -242,12 +225,31 @@ function cart(m: MeshSink, style: Style): void {
   if (!style.parked && !style.bare) robot(m, style, -.36, .60, true);
 }
 
+// The grid worlds' small bus, whose bus bays are sized for it; a city that styles its buses draws them full size.
+function smallBus(m: MeshSink): void {
+  const length = 4.18, width = 1.12, half = length / 2, body = "#518f91";
+  m.box(0, .13, 0, length - .16, .3, width - .12, tyres);
+  m.box(0, .28, 0, length, .44, width, body);
+  m.box(0, .69, 0, length - .07, .53, width - .035, glass);
+  m.box(0, 1.19, 0, length + .04, .13, width + .04, cream);
+  for (const side of [-1, 1]) {
+    const z = side * width / 2;
+    m.box(0, .58, z, length, .09, .025, cream);
+    for (let x = -half + .14; x < half - .1; x += .68)
+      m.box(x, .67, z, .065, .52, .033, cream);
+    for (const axle of [-1, 1]) wheel(m, axle * half * .65, .216, side * (width / 2 - .055), .214, .13);
+    m.box(half + .023, .43, side * .38, .045, .085, .18, illuminated("#fff0b0"));
+  }
+  m.box(half + .002, 1.02, 0, .042, .12, width * .58, illuminated("#eabe73"));
+  m.box(-.59, 1.31, 0, .9, .1, .75, "#adc2b8");
+}
+
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking, s.signal); },
   table: (m) => { cafeTable(m); }, cup: (m) => { coffeeCup(m, true); }, "cup-empty": (m) => { coffeeCup(m, false); },
   till: (m) => { cafeTill(m); }, sale: (m) => { cafeSale(m); }, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking, s.signal); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
   "signal-amber": (m) => { trafficSignalPost(m, "amber"); }, "signal-red": (m) => { trafficSignalPost(m, "red"); },
-  bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,
+  bus: (m, s) => { if (s.roadVehicles?.bus) cityBus(m, s.roadVehicles, s.braking, s.signal); else smallBus(m); }, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,
   "at-bus": (m) => { atBus(m); }, "at-minibus": (m) => { atMinibus(m); }, "sirio-tram": (m) => { sirioTram(m); },
   "ox-wagon": (m, { mode }) => { oxWagon(m, mode === "train" || mode === "rail"); },
   "double-decker-bus": (m) => { doubleDeckerBus(m); }, "yellow-tram": (m) => { yellowTram(m); },
@@ -293,8 +295,8 @@ const riderIds = new Map<string, string[]>();
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
   const hasRider = model === "robot" || !!saddles[model];
   const length = model === "tram" || model === "train" || model === "ox-wagon" ? (mode === "tram" ? "/short" : "/long") : "";
-  const roadTag = model === "car" || model === "van" || model === "taxi" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
-  const key = open && isEnclosedVehicle(model) ? model + length + "/open"
+  const roadTag = model === "car" || model === "van" || model === "taxi" || model === "bus" ? `/${roadVehicleStyleKey(roadVehicles)}${braking ? "/b" : ""}${signal ? "/s" + signal : ""}` : "";
+  const key = open && isEnclosedVehicle(model) ? model + length + (model === "bus" ? roadTag : "") + "/open"
     : bare ? model + "/carrier" : hasRider
       ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length + roadTag;
@@ -302,7 +304,7 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
     mesh = riggedModel((sink) => {
-      if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body);
+      if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body, roadVehicles);
       else { build[model](sink, style); if (model === "robot" && guide) drawTourGuideFlag(sink); }
     }, (sink) => finishTintedMesh(sink, .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0)));
     templates.set(key, mesh);
@@ -335,7 +337,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     let riders: SeatedRider[] | undefined;
     const saddle = saddles[model];
     const enclosed = !pose.underground && isEnclosedVehicle(model);
-    const seats = enclosed ? vehicleSeats(model) : undefined;
+    const seats = enclosed ? vehicleSeats(model, roadVehicles) : undefined;
     const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
@@ -364,7 +366,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       : typeof stride === "number" && Number.isFinite(stride) ? walkStepFromDistance(stride, scale) : 0;
     const instance: TrafficInstance = { id, mode, model, at, heading, scale, turn, ...(pose.inside ? { indoors: true } : {}),
       step: mode === "walk" && body?.posture === "standing" && !body.idle ? gaitStep : 0,
-      ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
+      ink: (mode === "walk" ? body?.look?.ink : undefined) ?? materialRgb(mode === "drive" ? cityCarColor(roadVehicles, hardware.finish)
+        : model === "bus" && roadVehicles?.bus ? cityBusColor(roadVehicles, hardware.finish) : robotEnamel(hardware)),
       mesh: body?.look ? (saddle && body.carrierMesh ? riddenMesh(body.carrierMesh, body.look, saddle) : body.look.mid) : body?.posture === "sleeping" ? simpleSleepingRobot(hardware)
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open, Boolean(pose.guide), roadVehicles, braking, signal) };
@@ -372,7 +375,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode !== "walk" && !pose.parked) Object.assign(instance, trafficRig(mode, motion, pose, scale, saddle?.[1]));
     if (open && isEnclosedVehicle(model)) {
       if (riders?.length) instance.riders = riders;
-      instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
+      instance.canopy = { mesh: vehicleCanopyMesh(model, mode, roadVehicles), alpha: .20 };
     }
     if (pose.roomLight || pose.inside) instance.roomLight = (pose.roomLight ? 1 : 0) + (pose.inside ? 4 : 0); // lamp-lit 1, indoors 4
     if (pose.underground) instance.underground = true;
