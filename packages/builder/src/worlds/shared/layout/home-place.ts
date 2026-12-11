@@ -1,13 +1,14 @@
 // Home furniture reports the point that supports a resident and the aisle used to reach it.
 import type { Point3 } from "../../core/index.ts";
 import type { RestKind } from "./rest-poses.ts";
+import { homeActOf, type HomeAct } from "./home-acts.ts";
 
 /** What a home place's sitter rests on (body-acting.ts): a sofa (with the side its arm is on, in the sitter's frame), a
  * chair, a table, a desk, a bed or the stove; and its measures from the place, in the place's units (rest-poses.ts
  * RestPlace): the backrest's face behind and its top over the seat, the arm's inner face across and its top, a table's
- * or counter's top. */
+ * or counter's top; and what the hands do there (home-acts.ts), where it is more than resting. */
 export interface RestTag {
-  kind: RestKind; armrest?: -1 | 1 | undefined;
+  kind: RestKind; armrest?: -1 | 1 | undefined; act?: HomeAct | undefined;
   back?: number | undefined; backTop?: number | undefined; front?: number | undefined; arm?: number | undefined; armTop?: number | undefined;
   top?: number | undefined;
 }
@@ -20,13 +21,14 @@ export function scaleRest(tag: RestTag, k: number): RestTag {
   return out;
 }
 
-const restKinds: readonly RestKind[] = ["sofa", "chair", "table", "bed", "stove", "desk"];
+const restKinds: readonly RestKind[] = ["sofa", "chair", "table", "bed", "stove", "desk", "stand"];
 /** A rest tag read back from a live pose's loose fields, or undefined. */
 export function restTagOf(value: unknown): RestTag | undefined {
   if (!value || typeof value !== "object" || !("kind" in value)) return undefined;
   const kind = restKinds.find((k) => k === value.kind), arm = "armrest" in value ? value.armrest : undefined;
   if (!kind) return undefined;
-  const out: RestTag = { kind, ...((arm === 1 || arm === -1) && { armrest: arm }) };
+  const act = homeActOf("act" in value ? value.act : undefined);
+  const out: RestTag = { kind, ...((arm === 1 || arm === -1) && { armrest: arm }), ...(act && { act }) };
   for (const key of lengths) {
     const v: unknown = key in value ? Reflect.get(value, key) : undefined;
     if (typeof v === "number" && Number.isFinite(v)) out[key] = v;
@@ -43,10 +45,12 @@ export interface HomePlace {
   rest?: RestTag | undefined;
   // The fixture this spot works at (interior-kit.ts), whose moving parts a view shows in use while someone stands here.
   use?: KitchenWork | undefined;
+  // A place to stand at the window, looking out (home-windows.ts).
+  window?: true | undefined;
 }
 
-/** What a cook does at the start of a meal: at the stove, or at the fridge for what goes on it. */
-export type KitchenWork = "stove" | "fridge";
+/** Where a cook works: at the stove, at the fridge for what goes on it, or at the sink. */
+export type KitchenWork = "stove" | "fridge" | "sink";
 
 export function homeSeat(x: number, top: number, z: number, heading: number, front = .22, aisleX = x, rest?: RestTag): HomePlace {
   // The hips stay on the support, with room in front of its edge for bent shins.

@@ -65,6 +65,7 @@ test("fixtures stand inside the room, clear of its door and of where people stan
     assert.ok(m.fixtures.length, `${label} has fixtures`);
     for (const f of m.fixtures) {
       // Moving parts swing; what stands is the fixture's body. Things on a worktop or a table are not in the way.
+      // A screen on the wall (home-screen.ts) stands on nothing.
       if (["kettle", "plates", "table-lamp", "monitor", "hood-60", "wall-60"].includes(f.name)) continue;
       const [l, r, n, far] = fixtureFootprint(f.name as FixtureName, [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0], f.heading, f.scale);
       const what = `${label}: ${f.name} [${[l, r, n, far].map((v) => v.toFixed(2))}]`;

@@ -101,7 +101,7 @@ export function syncAbsentSeats(
     const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
     if (!fixtures?.length || !frame) return new Set();
     const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
-      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving }));
+      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving, seated: pose.posture === "seated" }));
     return fixturesInUse(fixtures, people);
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {

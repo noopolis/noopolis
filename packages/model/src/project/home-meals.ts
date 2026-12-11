@@ -18,7 +18,7 @@ const minuteOf = (time: string): number => {
 
 /** Every household's breakfast and dinner, by the days of the people who live there, in one pass. Breakfast ends ten
  * minutes before the first of them sets off (07:00 to 08:30); dinner starts twenty minutes after the last is home from
- * the day (18:00 to 18:45), so an evening out comes after it. */
+ * the day (18:00 to 18:45), so an evening out comes after it. A household's own hours (`team.homeDay`) come first. */
 export function householdMeals(s: Society): Map<string, HouseholdMeals> {
   const food = eateries(s), legs = new Map<string, Trip[]>();
   for (const person of s.people) {
@@ -36,8 +36,10 @@ function mealsOf(team: Team, legs: readonly Trip[]): HouseholdMeals {
   const home = (end: string): boolean => end === team.id || end === team.name;
   const leaving = legs.filter((leg) => home(leg.from)).map((leg) => minuteOf(leg.departure)).filter((m) => m >= 300 && m < 720);
   const back = legs.filter((leg) => home(leg.to)).map((leg) => minuteOf(leg.departure) + leg.minutes).filter((m) => m >= 720 && m < 1140);
-  const breakfastEnd = clamp(leaving.length ? Math.min(...leaving) - 10 : 465, 420, 510);
-  const dinnerStart = clamp(back.length ? Math.max(...back) + 20 : 1080, 1080, 1125);
+  // A household that keeps its own hours (team.homeDay) sits down when it says.
+  const own = team.homeDay, breakfastEnd = own?.breakfast ? minuteOf(own.breakfast) + BREAKFAST_MINUTES
+    : clamp(leaving.length ? Math.min(...leaving) - 10 : 465, 420, 510);
+  const dinnerStart = own?.dinner ? minuteOf(own.dinner) : clamp(back.length ? Math.max(...back) + 20 : 1080, 1080, 1125);
   return {
     breakfast: { kind: "breakfast", start: breakfastEnd - BREAKFAST_MINUTES, end: breakfastEnd },
     dinner: { kind: "dinner", start: dinnerStart, end: dinnerStart + DINNER_MINUTES },

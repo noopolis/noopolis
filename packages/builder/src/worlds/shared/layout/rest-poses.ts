@@ -4,15 +4,18 @@
 // the armrest, a partner's shoulder). Numbers are model units (a standing person is about 1.03 tall). Looks only.
 import { bone, type RestSkeleton, type Triple } from "./body-skeleton.ts";
 import { restPose, type BodyPose, type LimbGoal } from "./body-pose.ts";
+import type { HomeAct } from "./home-acts.ts";
 
 type Vec3 = Triple;
 
 /** What a resting body rests on and who is beside it, in model units from the body's origin: `armrest` is the side
  * (sign of +Z) of a sofa's arm, `arm` how far across its inner face is and `armTop` how high it stands over the
  * cushion; `back` how far behind the backrest's face is and `backTop` how high its top is over the cushion; `mate` the side and distance of someone seated next to it. */
-export type RestKind = "sofa" | "chair" | "table" | "bed" | "stove" | "desk";
+// "stand": on one's feet at a window or the sink, doing what `act` says (home-poses.ts).
+export type RestKind = "sofa" | "chair" | "table" | "bed" | "stove" | "desk" | "stand";
 export interface RestPlace {
   kind: RestKind;
+  act?: HomeAct | undefined;
   armrest?: -1 | 1 | undefined;
   arm?: number | undefined;
   armTop?: number | undefined;
@@ -31,7 +34,7 @@ export type HandGoal = LimbGoal | { thigh: 0 | 1; u: number; across?: number; li
   | { on: "head" | "chest"; offset: Vec3; pole: Vec3; turn?: Vec3 };
 export interface HeldPose extends Omit<BodyPose, "hands"> { hands: [HandGoal, HandGoal]; props?: readonly Prop[] }
 /** Something a hand holds while the pose lasts. */
-export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot";
+export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot" | "book" | "controller" | "meme" | "mixer" | "dish";
 
 export type SofaKey = "settled" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
 export type PairKey = "lean" | "hold" | "feet" | "lap";

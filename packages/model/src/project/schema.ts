@@ -12,6 +12,7 @@ import { populationRefSchema, populationSettingsSchema } from "../population/sch
 import { personClothesSchema } from "./clothing.ts";
 import { appearanceSchema } from "./appearance.ts";
 import { groupMeetingSchema } from "./group-meeting-schema.ts";
+import { homeDaySchema } from "./home-day-schema.ts";
 import { personMindSchema, tripSchema } from "./person-fields.ts";
 
 export { tripSchema };
@@ -125,6 +126,7 @@ export const teamSchema = z.looseObject({
   leadId: z.string().nullable().optional(),
   dynamics: z.string(),
   meets: groupMeetingSchema.optional(), // Its weekly meeting, which every member's day keeps (group-meetings.ts).
+  homeDay: homeDaySchema.optional(), // A household's own meal times and window moments (home-day-schema.ts).
   groupType: z.string().optional(),
   mapSymbol: z.string().optional(),
   buildingUse: z.string().optional(),
