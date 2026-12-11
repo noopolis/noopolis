@@ -1,0 +1,74 @@
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import type { Person } from "@noopolis/model";
+import { loadModelFile } from "#body-models";
+import { citySolids, fixtureSheet, furnishCafe, useKitDetail } from "../layout/index.ts";
+import { readGlb } from "./body-glb.ts";
+import { preloadInteriorKit } from "./interior-kit-files.ts";
+import { readFile } from "node:fs/promises";
+
+test("every indoor and street fixture has both authored meshes with valid parts and triangle counts", async () => {
+  for (const kind of ["interior", "street"]) {
+    const file = new URL(`../layout/${kind}-kit.json`, import.meta.url);
+    const kit = JSON.parse(await readFile(file, "utf8")) as {
+      fixtures: Record<string, { near: number; far: number; colors?: Record<string, string> }>;
+      colors: Record<string, string>;
+    };
+    for (const detail of ["near", "far"] as const) {
+      const prefix = kind === "street" ? "street-" : "";
+      const { meshes } = readGlb(await loadModelFile("interiors/" + prefix + detail));
+      assert.equal(meshes.size, Object.keys(kit.fixtures).length);
+      for (const [name, sheet] of Object.entries(kit.fixtures)) {
+        const key = name + "/" + detail, mesh = meshes.get(key);
+        assert.ok(mesh, key);
+        assert.equal(mesh.indices.length, sheet[detail] * 3, key);
+        assert.ok(sheet[detail] > 0 && sheet[detail] <= (detail === "near" ? 2600 : 180), key);
+        assert.ok(mesh.positions.every(Number.isFinite) && mesh.indices.every(index => index * 3 < mesh.positions.length), key);
+        for (const part of mesh.parts) assert.ok(sheet.colors?.[part] ?? kit.colors[part], key + ": " + part);
+      }
+    }
+  }
+});
+
+test("original seats, mattress and kitchen work points retain their local coordinates", () => {
+  assert.deepEqual(fixtureSheet("office-chair").contacts.seat, [0, .5, .02]);
+  assert.deepEqual(fixtureSheet("dining-chair").contacts.seat, [0, .5, .02]);
+  assert.deepEqual(fixtureSheet("cafe-chair").contacts.seat, [0, .48, .02]);
+  assert.deepEqual(fixtureSheet("sofa-seat").contacts.seat, [0, .44, .1]);
+  assert.deepEqual(fixtureSheet("bed").contacts.edge, [.8, .52, 0]);
+  assert.deepEqual(fixtureSheet("cooker-60").contacts.use, [0, 0, .62]);
+  assert.deepEqual(fixtureSheet("cooker-60").contacts.stove, [0, .92, 0]);
+  assert.deepEqual(fixtureSheet("fridge").contacts.use, [0, 0, .78]);
+  assert.deepEqual(fixtureSheet("fridge").hinge, [.3, .64, .28]);
+});
+
+test("the cafe kit keeps the same staff, seated guests, counter aisle and offset as the stand-ins", async () => {
+  const people = ["maker", "runner"].map((id, index): Person => ({
+    id, name: id, role: "Barista", stationary: !index, teamIds: ["cafe"], tools: [], traits: [],
+    story: "", goal: "", instructions: "", runtime: { name: "picoclaw" },
+  }));
+  const draw = () => {
+    const mesh = citySolids();
+    const layout = furnishCafe({ m: mesh, x: 2, w: 7, back: -3.5, front: 2.3 }, { name: "Cafe", type: "cafe", people });
+    return { mesh, layout };
+  };
+  const before = draw();
+  await preloadInteriorKit();
+  for (const detail of ["far", "near"] as const) {
+    const prior = useKitDetail(detail);
+    try {
+      const { mesh, layout } = draw();
+      assert.deepEqual(layout, before.layout);
+      const counters = mesh.fixtures.filter(item => item.name === "counter");
+      assert.equal(counters.length, 3);
+      assert.equal(counters[0]!.at[0], 2);
+      for (const name of ["espresso", "grinder", "pastry-case", "cafe-table", "cafe-chair", "stool", "pendant"])
+        assert.ok(mesh.fixtures.some(item => item.name === name), name);
+      const front = counters[0]!.at[2]! - .36, back = counters[1]!.at[2]! + .22;
+      assert.ok(Math.abs(front - back - .9) < 1e-8);
+      assert.ok(layout.seats.every(seat => seat.z > back + .4 && seat.z < front - .4));
+      for (const face of mesh.faces) for (const point of face.points)
+        assert.ok(Math.abs(point[0]! - 2) <= 3.501 && Math.abs(point[2]!) <= 3.501, String(point));
+    } finally { useKitDetail(prior); }
+  }
+});

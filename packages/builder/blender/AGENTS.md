@@ -28,7 +28,7 @@ Rules:
   file loads. `body-models.test.ts` fails when the table and the build differ: copy the printed values across.
 - Keep a far model under 420 faces and the near model detailed; `body-models.test.ts` checks both.
 
-## Interior kit
+## Interior and street kits
 
 ```sh
 blender -b --factory-startup --python blender/build_interiors.py -- [--out=<dir>]
@@ -36,13 +36,17 @@ blender -b --factory-startup --python blender/build_interiors.py -- [--out=<dir>
 
 Run it from `packages/builder`. It writes `src/worlds/shared/three/interiors/near.glb` and `far.glb` and each
 fixture's sheet (size, wall, contacts, hinge, moving parts) with the part colours in
-`src/worlds/shared/layout/interior-kit.json`. Commit all three with the script change.
+`src/worlds/shared/layout/interior-kit.json`. The street kit has its own `street-near.glb`, `street-far.glb` and
+`street-kit.json` in the same folders. Commit the generated files with each script change.
 
 | File | Holds |
 |---|---|
 | `kit_mesh.py` | The shapes (bevelled boxes, panels, tubes, lathes, handles), each face tagged with its part. |
 | `kit_wet.py` | Kitchen and bathroom fixtures in real metres, with their sheets. |
 | `kit_rooms.py` | Living room, bedroom, office, cafe and stair pieces, the Berlin tiled stove and the Buenos Aires water heater. |
+| `kit_detail.py` | Soft furnishings, wood grain, lights, pictures, teaching and newsroom pieces. |
+| `kit_trade.py` | Shop and bakery fittings, coffee equipment and counters. |
+| `kit_street.py` | City variants, street furniture, railings, stops and kiosks. |
 | `build_interiors.py` | The entry: near and far models within their triangle budgets, baked ambient occlusion, the sheets. |
 
 Rules:

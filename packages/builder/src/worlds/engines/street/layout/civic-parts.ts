@@ -114,9 +114,6 @@ export function windowRow(m: CitySolids, x: number, faceZ: number, front: number
   frame: Material, glass: string, seed: number, w = .5, h = .66): void {
   for (let i = 0; i < count; i++) {
     const xx = x - span / 2 + span * (i + .5) / count;
-    if (placeFixture(m, "planter", [xx, y, z], Math.PI / 2, {
-      scale: [.73, .68, .73], colors: { leaf: typeof leaf === "string" ? leaf : leaf.hex },
-    })) continue;
     m.box(xx, y, faceZ, w + .1, h + .1, .06, frame);
     m.box(xx, y + .05, faceZ + front * .035, w - .04, h - .04, .04, illuminated(glass, (i + seed) % 3 === 0));
   }
@@ -157,6 +154,9 @@ export function door(m: CitySolids, x: number, y: number, faceZ: number, front: 
 export function planters(m: CitySolids, x: number, z: number, span: number, count: number, y: number, leaf: Material): void {
   for (let i = 0; i < count; i++) {
     const xx = x - span / 2 + span * (i + .5) / count;
+    if (placeFixture(m, "planter", [xx, y, z], Math.PI / 2, {
+      scale: [.73, .68, .73], colors: { leaf: typeof leaf === "string" ? leaf : leaf.hex },
+    })) continue;
     m.box(xx, y, z, .5, .22, .5, "#cfc3a6");
     m.crown(xx, y + .2, z, .32, .55, leaf);
   }
