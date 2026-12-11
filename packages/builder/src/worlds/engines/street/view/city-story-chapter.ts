@@ -48,11 +48,9 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       }
       if (at && !there) {
         // Once it leaves, the camera rides along a moment longer; with no swap to tell, the caption says it left. A
-        // train bound off the map is let go: the camera stays on the platform a moment and the chapter ends.
+        // train bound off the map is seen off for a moment only, before it leaves the drawn city.
         if (!told) caption = capital(line) + " pulls away from " + at;
-        const away = !!v.nextStop && world.edge(v.service, v.nextStop);
-        if (away) subject = null;
-        finish(now, away ? 1500 : LINGER_MS + 1500);
+        finish(now, v.nextStop && world.edge(v.service, v.nextStop) ? 1500 : LINGER_MS + 1500);
       }
       last = new Set(v.riders);
       return view(now);
@@ -106,11 +104,16 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         }
         if (firstOff) caption = crowd(off.size, "get off", "gets off") + (stopName ? " at " + stopName : "");
       }
-      // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another; one bound
-      // off the map leaves the camera on the platform, where the riders it set down still walk.
+      // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another. One bound off
+      // the map is let go: the camera moves to the street vehicle standing nearest the platform, where a change is likely.
       if (firstOff && !v?.stop && leg) {
         if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
-        if (v?.nextStop && world.edge(v.service, v.nextStop)) { subject = null; held = true; }
+        if (v?.nextStop && world.edge(v.service, v.nextStop)) {
+          held = true;
+          const near = vehicles.filter(w => w.stop && !w.underground && w.mode !== "train" && w.mode !== "subway" && w.service !== offService && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR)
+            .sort((a, b) => Math.hypot(a.x - offX, a.z - offZ) - Math.hypot(b.x - offX, b.z - offZ))[0];
+          subject = near ? vehicleSubject(world, near) : null;
+        }
         leg = "";
       }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.

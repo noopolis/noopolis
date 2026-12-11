@@ -125,7 +125,7 @@ function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgen
     // Far enough ahead that the camera lands while the vehicle is still on its way: the stop after the next one, or for
     // a train (a long run between few stations) the next one, early on that run. Never through the edge of the map.
     if (v.stop || v.underground || !v.nextStop || world.edge(v.service, v.nextStop)) continue;
-    const target = RAIL.has(v.mode) ? (v.progress < 0.4 ? v.nextStop : undefined) : world.stopsAhead(v.service, v.nextStop, 2)[1];
+    const target = RAIL.has(v.mode) ? (v.progress < 0.25 ? v.nextStop : undefined) : world.stopsAhead(v.service, v.nextStop, 2)[1];
     if (!target || world.edge(v.service, target)) continue;
     const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
     if (!stop || (v.riders.length < 8 && !waiting.length)) continue;
