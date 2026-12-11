@@ -13,6 +13,13 @@ import type { LiveLooks } from "../../core/index.ts";
 // or on four legs) carries it at its front end.
 export type CrownAxis = "up" | "auto";
 const upright = 0.15, front = 0.2, frontCap = 0.25, sampled = 32, longer = 1.3;
+// The whole head of an upright body, as a camera sees its outline: the top of the body this deep, no wider round the
+// cap's middle than this many times the cap's own reach (so the shoulders stay out).
+const headDepth = 0.3, headReach = 1.6;
+
+/** A head in a model's own frame: its cap (the top, where the name is centred) and its outline (every point of the
+ *  head a camera may see highest on screen). */
+export interface Crown { cap: readonly Point[]; outline: readonly Point[] }
 
 const meshIds = new WeakMap<CityMesh, number>();
 let nextMesh = 0;
@@ -21,10 +28,10 @@ const meshId = (mesh: CityMesh): number => {
   if (id === undefined) meshIds.set(mesh, id = nextMesh++);
   return id;
 };
-const crowns = new Map<string, readonly Point[]>();
+const crowns = new Map<string, Crown>();
 
-/** A few points of the head's top in the models' own frame, cached per set of models. */
-export function modelCrown(meshes: readonly CityMesh[], axis: CrownAxis = "auto"): readonly Point[] {
+/** A few points of the head's top and outline in the models' own frame, cached per set of models. */
+export function modelCrown(meshes: readonly CityMesh[], axis: CrownAxis = "auto"): Crown {
   const key = axis + ":" + meshes.map(meshId).join(",");
   let crown = crowns.get(key);
   if (!crown) {
@@ -35,39 +42,53 @@ export function modelCrown(meshes: readonly CityMesh[], axis: CrownAxis = "auto"
   return crown;
 }
 
-function headCap(points: readonly Point[], axis: CrownAxis): readonly Point[] {
-  if (!points.length) return [[0, 0, 0]];
+function headCap(points: readonly Point[], axis: CrownAxis): Crown {
+  if (!points.length) return { cap: [[0, 0, 0]], outline: [[0, 0, 0]] };
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [x = 0, y = 0] of points) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   const tall = y1 - y0, long = x1 - x0;
-  let cap: readonly Point[];
   if (axis === "auto" && long > tall * longer) {
     const head = points.filter(([x = 0]) => x >= x1 - long * front), top = Math.max(...head.map(([, y = 0]) => y));
-    cap = head.filter(([, y = 0]) => y >= top - tall * frontCap);
-  } else cap = points.filter(([, y = 0]) => y >= y1 - tall * upright);
-  // A spread of the cap's points for its middle, and its highest point and its extremes so its top and width are exact.
-  const step = Math.max(1, Math.floor(cap.length / sampled)), pick = new Set(cap.filter((_, i) => i % step === 0));
-  for (const axis of [0, 1, 2]) for (const sign of [1, -1])
-    pick.add(cap.reduce((best, p) => sign * ((p[axis] ?? 0) - (best[axis] ?? 0)) > 0 ? p : best));
+    return { cap: spread(head.filter(([, y = 0]) => y >= top - tall * frontCap)), outline: spread(head) };
+  }
+  const cap = points.filter(([, y = 0]) => y >= y1 - tall * upright);
+  let cx0 = Infinity, cx1 = -Infinity, cz0 = Infinity, cz1 = -Infinity;
+  for (const [x = 0, , z = 0] of cap) { cx0 = Math.min(cx0, x); cx1 = Math.max(cx1, x); cz0 = Math.min(cz0, z); cz1 = Math.max(cz1, z); }
+  const mx = (cx0 + cx1) / 2, mz = (cz0 + cz1) / 2, reach = headReach * Math.max(cx1 - cx0, cz1 - cz0) / 2;
+  const outline = points.filter(([x = 0, y = 0, z = 0]) => y >= y1 - tall * headDepth && Math.hypot(x - mx, z - mz) <= reach);
+  return { cap: spread(cap), outline: spread(outline) };
+}
+
+// A spread of a part's points for its middle, plus its farthest point in each of many directions, so whichever way a
+// camera looks at it, the point it sees highest is kept to within a hair.
+const ways = [-2, -1, 0, 1, 2].flatMap((a) => [-2, -1, 0, 1, 2].flatMap((b) => [-2, -1, 0, 1, 2].map((c): Vec3 => [a, b, c])))
+  .filter(([a, b, c]) => a || b || c);
+function spread(points: readonly Point[]): readonly Point[] {
+  if (!points.length) return [[0, 0, 0]];
+  const step = Math.max(1, Math.floor(points.length / sampled)), pick = new Set(points.filter((_, i) => i % step === 0));
+  const along = (p: Point, [a, b, c]: Vec3): number => (p[0] ?? 0) * a + (p[1] ?? 0) * b + (p[2] ?? 0) * c;
+  for (const way of ways) pick.add(points.reduce((best, p) => along(p, way) > along(best, way) ? p : best));
   return [...pick];
 }
 
-type Projects = Pick<SceneCamera, "project">;
+type Projects = Pick<SceneCamera, "project" | "down">;
 
-/** Where a set of crown points stands once placed like a drawn body: over the middle of the head, at its top. Seen by
- *  a camera, the top is where the head's outline ends on screen (looking down, the back of the head shows above its
- *  crown), so the anchor is lifted to that height over the middle of the head. */
-export function placedCrown(crown: readonly Point[], placement: TrafficPlacement, camera?: Projects): Vec3 {
-  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, top = -Infinity, seen = Infinity;
-  for (const point of crown) {
-    const placed = trafficPoint(point, placement), [x, y, z] = placed;
+/** Where a head stands once placed like a drawn body: over the middle of its cap, at its top. Seen by a camera, the top
+ *  is where the head's outline ends on screen (looking down, the back of the head shows above its crown), so the anchor
+ *  moves up the screen (against the camera's down, which works even looking straight down) to that height. */
+export function placedCrown(crown: Crown, placement: TrafficPlacement, camera?: Projects): Vec3 {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity, top = -Infinity;
+  for (const point of crown.cap) {
+    const [x, y, z] = trafficPoint(point, placement);
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); top = Math.max(top, y);
-    if (camera) seen = Math.min(seen, camera.project(placed).y);
   }
   const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   if (!camera) return [cx, top, cz];
-  const at = camera.project([cx, top, cz]).y, above = camera.project([cx, top + 1, cz]).y;
-  return [cx, top + (above < at && seen < at ? (seen - at) / (above - at) : 0), cz];
+  let seen = Infinity;
+  for (const point of crown.outline) seen = Math.min(seen, camera.project(trafficPoint(point, placement)).y);
+  const [dx, dy, dz] = camera.down, at = camera.project([cx, top, cz]).y, above = camera.project([cx - dx, top - dy, cz - dz]).y;
+  const lift = above < at && seen < at ? (seen - at) / (above - at) : 0;
+  return [cx - dx * lift, top - dy * lift, cz - dz * lift];
 }
 
 // A drawn moving item as the painters place it (traffic-models.ts): its plain model, a look's parts on top of it,

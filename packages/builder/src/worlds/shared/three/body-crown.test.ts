@@ -91,3 +91,26 @@ test("a walking body's crown moves with its stride in the same frame", () => {
   assert.ok(still && stepping);
   assert.ok(Math.abs(still[1] - stepping[1]) < .1, "the head bobs a little, never jumps");
 });
+
+test("seen by a camera, the name stands just above the head's outline on screen, even looking straight down", () => {
+  for (const tilt of [.5, 1.1, Math.PI / 2]) for (const posture of ["standing", "seated"] as const) {
+    const { model, item } = walker("person", "kim", posture);
+    // An eye looking down by `tilt`, as sceneCamera's axes give it: screen y runs along `down`.
+    const yaw = .8, right = [Math.cos(yaw), 0, -Math.sin(yaw)] as const;
+    const down = [Math.sin(yaw) * Math.sin(tilt), -Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)] as const;
+    const dot = (p: Point, v: readonly number[]): number => (p[0] ?? 0) * (v[0] ?? 0) + (p[1] ?? 0) * (v[1] ?? 0) + (p[2] ?? 0) * (v[2] ?? 0);
+    // Far enough that the body draws its plain model and parts (robot-body-render.ts), whose head the check reads.
+    const camera = { down, scale: 10, perspective: undefined, project: (p: Point) => ({ x: dot(p, right), y: dot(p, down), depth: 0 }) };
+    const crown = bodyCrowns([item], [], undefined, undefined, camera)("kim");
+    assert.ok(crown);
+    let top = Infinity, x0 = Infinity, x1 = -Infinity;
+    // The head and the hair on it.
+    for (const mesh of model.parts.slice(0, 2)) for (const face of mesh.faces) for (const point of face.points) {
+      const { x, y } = camera.project(trafficPoint(point, item));
+      top = Math.min(top, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x);
+    }
+    const seen = camera.project(crown), label = `${posture} at tilt ${tilt.toFixed(2)}`;
+    assert.ok(seen.y <= top + .005 && seen.y >= top - .12 * item.scale, `${label}: at the head's top on screen (${seen.y} vs ${top})`);
+    assert.ok(Math.abs(seen.x - (x0 + x1) / 2) < .06 * item.scale, `${label}: centred over the head on screen`);
+  }
+});
