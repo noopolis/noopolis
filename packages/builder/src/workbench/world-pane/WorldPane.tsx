@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { chatPlace, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -95,7 +95,7 @@ interface WorldMountProps extends WorldPaneProps {
 // window is open; the pane carries the open window's group (`data-chat-open`), which the speech layer reads each frame
 // to hold the bubbles and mark who speaks instead.
 function useChatControl(stage: React.RefObject<HTMLDivElement | null>, project: Society, ui: ProjectView): void {
-  const place = chatPlace(project, ui.selected, ui.focus);
+  const place = chatPlace(project, ui.selected, useOpenInterior(), ui.focus);
   React.useEffect(() => {
     const root = stage.current;
     const pane = root?.querySelector<HTMLElement>(".orbit-pane");

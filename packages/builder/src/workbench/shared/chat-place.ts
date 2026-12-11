@@ -6,11 +6,12 @@ import type { Society, Team } from "@noopolis/model";
 export const hasChat = (s: Society, team: Team | null | undefined): team is Team =>
   !!team && team.id !== s.rootGroupId && team.groupType !== "Circle";
 
-/** The group the world's Chat control opens: the chosen group when it has a chat, else the open place's. */
-export function chatPlace(s: Society, selected: string | null | undefined, focus: string | null | undefined): Team | null {
-  const team = (id: string | null | undefined): Team | undefined => (id ? s.teams.find((t) => t.id === id) : undefined);
-  const chosen = team(selected);
-  if (hasChat(s, chosen)) return chosen;
-  const open = team(focus);
-  return hasChat(s, open) ? open : null;
+/** The group the world's Chat control opens: the first of `ids` (the chosen group, the place whose interior is open,
+ * the group in focus) that has a chat. */
+export function chatPlace(s: Society, ...ids: readonly (string | null | undefined)[]): Team | null {
+  for (const id of ids) {
+    const team = id ? s.teams.find((t) => t.id === id) : undefined;
+    if (hasChat(s, team)) return team;
+  }
+  return null;
 }

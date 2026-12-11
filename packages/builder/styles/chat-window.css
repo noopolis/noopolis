@@ -14,9 +14,11 @@
 .shell.chat-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount {
   right: calc(360px + 24px);
 }
+/* The clock moves left of the window, onto the gesture hint's spot: the hint steps aside while the window is open. */
+.shell.chat-open[data-page="map"] .gesture-hint { display: none; }
 .chat-window-head { display: grid; gap: var(--space-2); padding: 0 var(--space-3) var(--space-2); flex: none; }
 .chat-window-head:empty { display: none; }
-.chat-window-rooms { display: flex; gap: var(--space-1); overflow-x: auto; scrollbar-width: thin; padding-bottom: 2px; }
+.chat-window-rooms { display: flex; flex-wrap: wrap; gap: var(--space-1); max-height: 64px; overflow-y: auto; scrollbar-width: thin; }
 .chat-window-rooms .ds-chip { flex: none; gap: var(--space-1); }
 .chat-window-count { color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .chat-window-note { margin: 0; font-size: var(--text-sm); color: var(--text-muted); }

@@ -10,7 +10,7 @@ const NAMES = ".city-resident[data-orbit-id]";
 // Robot head top, in body heights (robot-body-head.ts), and the dot's gap above it in pixels.
 const HEAD_TOP = 1.18, DOT_GAP_PX = 8;
 
-/** The colour a person is marked in: their group's, as the map draws their walker. */
+/** The colour a person is marked in: their first group's, as their face shows in the chat and their walker on the map. */
 export function speakerTone(society: Society, id: string): string {
   const person = society.people.find((p) => p.id === id);
   return "var(--group-" + normalizeGroupColor(person ? personColor(society, person) : undefined) + ")";
