@@ -1,10 +1,10 @@
 // A session that takes over from the one playing, after an edit or once the crowd is in, never stops the clock. It
-// opens on a worker of its own and catches up behind the live session, which keeps playing: it steps every tick in
-// full (a coarse jump skips departures, so anyone due to leave before the edit would stay home) to a tick a little
+// opens on a worker of its own and catches up behind the live session, which keeps playing: from the start of the
+// clock's pass (an open-ended run's earlier days leave nothing behind), it steps every tick in full (a coarse jump skips departures, so anyone due to leave before the edit would stay home) to a tick a little
 // ahead of the clock, waits there, and takes over when the clock reaches the tick before. Known practice: a hot
 // standby that replays the log in the background before the switchover.
 import * as React from "react";
-import { openWorldWorker } from "../../simulation/live/index.ts";
+import { openWorldWorker, passStart } from "../../simulation/live/index.ts";
 import { replyOf, type PreparedInput } from "./live-log.ts";
 
 /** What the live clock does as it steps from `live` while the session catching up waits at `ready` (null while it
@@ -60,7 +60,7 @@ export function useHandover(): Handover {
     open(input, clock, ready, spare) {
       const next = spare ?? openWorldWorker();
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
-      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legFrom = 0, legClock = clock().tick;
+      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legClock = clock().tick, legFrom = passStart(legClock, input.settings);
       const aim = (pace: number, distance: number): void => {
         const { tick, running } = clock();
         legClock = tick;

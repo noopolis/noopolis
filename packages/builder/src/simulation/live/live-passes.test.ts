@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { RoadChange } from "@noopolis/model";
-import { MAX_WORLD_TICKS, openPasses, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
+import { MAX_WORLD_TICKS, openPasses, passStart, recordedInput, sessionLength, sessionPassTicks } from "./live-passes.ts";
 import type { LiveSession, LiveStep, SessionInput } from "./live-types.ts";
 
 const input: SessionInput = {
@@ -69,4 +69,16 @@ test("passes follow one another on one count, with their own seeds and the roads
   assert.equal(session.seekCoarse!(20).frame.tick, 7);
   assert.equal(session.seekCoarse!(10).frame.tick, 9);
   assert.equal(opened.length, 3);
+});
+
+test("a session opened at a later tick starts that pass on the session's count, with its seed and the roads", () => {
+  const opened: SessionInput[] = [], roads: RoadChange[][] = [];
+  const session = openPasses(input, 4, fakePass(opened, roads), 9);
+  session.scheduleNavigation([{ tick: 2, section: "s1", closed: true }]);
+  assert.equal(session.tick, 8);
+  assert.equal(session.step().frame.tick, 8);
+  assert.deepEqual(opened.map((pass) => pass.seed), ["town#2"]);
+  assert.deepEqual(roads, [[{ tick: 0, section: "s1", closed: true }]]);
+  assert.equal(passStart(9, input.settings), 8);
+  assert.equal(passStart(9, {}), 0);
 });
