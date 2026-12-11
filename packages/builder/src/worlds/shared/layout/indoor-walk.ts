@@ -3,7 +3,7 @@ import { projectHomePlace, type HomePlace } from "./home-place.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { liftStep, type WalkLift } from "./vertical-links.ts";
-import { stepped, type StairStep } from "./stairwell.ts";
+import { stepped, type StairStep } from "./stair-steps.ts";
 
 // Clearance between two adult robot bodies, scaled with the drawn world.
 export const pedestrianDiameter = .65;
