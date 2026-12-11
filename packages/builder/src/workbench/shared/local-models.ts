@@ -53,6 +53,10 @@ export const removeModel = (model: LocalModel): Promise<unknown> => ask({ op: "r
 
 export const isModelCached = async (model: LocalModel): Promise<boolean> => (await ask({ op: "cached", ...model })) === true;
 
+/** One chat turn on a browser model, at most `maxTokens` long. */
+export const chatLocal = (model: LocalModel, messages: readonly { role: "system" | "user" | "assistant"; content: string }[], maxTokens: number): Promise<unknown> =>
+  ask({ op: "chat", ...model, messages, maxTokens });
+
 /** A port a mind worker uses to run chat turns on the browser models. */
 export function localModelsPort(): MessagePort {
   const channel = new MessageChannel();

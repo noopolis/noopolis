@@ -1,12 +1,16 @@
-// The real-map tour as the viewer meets it: a caption only over a landed shot of its subject, a subject the camera
-// cannot see skipped, the clock slowed while it plays, and only a deliberate act (a drag, Escape, Stop) ending it,
-// never a stray click; no card over a story that opens on its subject and nothing over the world builder. Run on the real Amsterdam frame of city-moments.fixture.json, over a stub page.
+// The real-map tour as the viewer meets it: a chapter told on the story card only over a landed shot of its subject, a
+// subject the camera cannot see skipped, the clock slowed while it plays, the storyteller asked ahead and its late reply
+// swapped in, six chapters and an end, and only a deliberate act (a drag, Escape, Stop) ending it, never a stray click;
+// no card over a story that opens on its subject and nothing over the world builder. Run on the real Amsterdam frame of
+// city-moments.fixture.json, over a stub page.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test, vi } from "vitest";
-import { cityDirector } from "./city-director.ts";
+import { cityDirector, TOUR_CHAPTERS } from "./city-director.ts";
+import { inShot } from "./city-director-view.ts";
 import { amsterdamMoments } from "./city-moments-test-support.ts";
 import type { MomentSubject } from "./city-moments.ts";
+import type { StoryAsk, StoryTeller } from "./city-story-voice.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 type Listener = (event: StubEvent) => void;
@@ -25,6 +29,7 @@ class StubElement {
   listeners = new Map<string, Listener[]>();
   constructor(tag: string, className = "") { this.tagName = tag.toUpperCase(); this.className = className; }
   append(...nodes: StubElement[]): void { for (const node of nodes) { node.parent = this; this.children.push(node); } }
+  replaceWith(node: StubElement): void { if (this.parent) { node.parent = this.parent; this.parent.children = this.parent.children.map(c => c === this ? node : c); } this.parent = null; }
   remove(): void { if (this.parent) this.parent.children = this.parent.children.filter(c => c !== this); this.parent = null; }
   setAttribute(): void {}
   addEventListener(type: string, fn: Listener): void { this.listeners.set(type, [...this.listeners.get(type) ?? [], fn]); }
@@ -32,9 +37,9 @@ class StubElement {
   matches(selector: string): boolean {
     return selector.split(",").map(s => s.trim()).some(s => s === this.tagName.toLowerCase() || (s.startsWith(".") && this.className.split(" ").includes(s.slice(1))));
   }
-  querySelector(selector: string): StubElement | null {
-    for (const child of this.children) { const hit = child.matches(selector) ? child : child.querySelector(selector); if (hit) return hit; }
-    return null;
+  querySelector(selector: string): StubElement | null { return this.querySelectorAll(selector)[0] ?? null; }
+  querySelectorAll(selector: string): StubElement[] {
+    return this.children.flatMap(child => [...child.matches(selector) ? [child] : [], ...child.querySelectorAll(selector)]);
   }
   contains(node: StubElement): boolean { for (let n: StubElement | null = node; n; n = n.parent) if (n === this) return true; return false; }
   closest(selector: string): StubElement | null { return this.matches(selector) ? this : this.parent?.closest(selector) ?? null; }
@@ -63,8 +68,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.useRealTimers(); Object.assign(globalThis, saved); });
 
-interface Setup { visible?: (subject: MomentSubject) => boolean; ui?: StreetUi; offer?: boolean; focused?: boolean }
-function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false }: Setup = {}) {
+interface Setup { visible?: (subject: MomentSubject) => boolean; ui?: StreetUi; offer?: boolean; focused?: boolean; tell?: StoryTeller }
+function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false, tell }: Setup = {}) {
   const pane = new StubElement("div", "orbit-pane"), space = new StubElement("div", "orbit-space"), canvas = new StubElement("canvas", "world-canvas");
   space.append(canvas);
   pane.append(space);
@@ -72,30 +77,33 @@ function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetU
   const society = focused ? { ...project, worldFocus: { place: project.teams[0]?.id ?? "", lock: false } } : project;
   const director = cityDirector({ pane: pane as unknown as HTMLElement, ui, project: society, transit, offer, signal: controller.signal,
     follow: { follow: entry => aims.push(entry.id), stop: () => {} }, look: subject => aims.push(subject.id), visible,
-    flying: () => false, drawn: () => true });
+    flying: () => false, drawn: () => true, tell });
   director.frame(fixture);
-  const caption = pane.querySelector(".city-story-caption"), end = pane.querySelector(".city-story-stop"), card = pane.querySelector(".city-story-card");
-  assert.ok(caption && card);
+  const story = pane.querySelector(".city-story"), end = pane.querySelector(".city-story-stop"), card = pane.querySelector(".city-story-card");
+  assert.ok(story && card);
+  const blocks = (): StubElement[] => pane.querySelectorAll(".city-story-block");
+  const text = (block: StubElement | undefined): string => block?.querySelector(".city-story-line")?.textContent ?? "";
   const fire = (type: string, event: StubEvent): StubEvent => {
     const full: StubEvent = { type, defaultPrevented: false, preventDefault() { full.defaultPrevented = true; }, stopPropagation() {}, ...event };
     for (const fn of windowListeners.get(type) ?? []) fn(full);
     return full;
   };
-  return { director, pane, canvas, caption, card, end, aims, fire, dispose: () => controller.abort() };
+  return { director, pane, canvas, story, blocks, text, card, end, aims, fire, dispose: () => controller.abort() };
 }
 const paces = (): unknown[] => sent.filter(e => e.type === "noopolis:tour-pace").map(e => (e.detail as { speed: number | null }).speed);
 
-test("the tour slows the clock while it plays and tells a moment only once the camera has landed on it", () => {
-  const { director, caption, pane, aims, dispose } = setup();
+test("the tour slows the clock while it plays and tells a chapter only once the camera has landed on it", () => {
+  const { director, blocks, text, pane, aims, dispose } = setup();
   assert.equal(director.active, true);
   assert.deepEqual(paces(), [10], "the clock slows so a tram's stop lasts long enough to watch");
   assert.ok(aims.length > 0, "the camera heads for the first moment's subject");
-  assert.equal(caption.hidden, true, "no caption while the camera is on its way");
+  assert.equal(blocks().length, 0, "nothing is told while the camera is on its way");
   assert.equal(pane.dataset["tourFraming"], "flying");
   vi.advanceTimersByTime(1000);
   assert.equal(pane.dataset["tourFraming"], "framed");
-  assert.equal(caption.hidden, false);
-  assert.ok(caption.textContent.length > 0);
+  assert.equal(blocks().length, 1);
+  assert.match(text(blocks()[0]), /^Welcome to Amsterdam\. It is \d+:\d\d on a /, "the first chapter opens the tour with its time of day");
+  assert.equal(pane.querySelector(".city-story-step")?.textContent, "Chapter 1 of " + TOUR_CHAPTERS);
   dispose();
   assert.deepEqual(paces(), [10, null], "leaving the world gives the viewer's speed back");
 });
@@ -126,21 +134,23 @@ test("a drag, Escape or the Stop button ends the tour and hands the camera back"
   assert.equal(key.director.active, false);
   key.dispose();
   const button = setup();
-  assert.ok(button.end, "the strip offers a Stop button");
+  assert.ok(button.end, "the card offers a Stop button");
   button.end.click();
   assert.equal(button.director.active, false);
+  assert.equal(button.story.hidden, true, "stopped, the card folds away");
+  assert.equal(button.pane.querySelector(".city-story-resume")?.hidden, false, "to a Resume button");
   button.dispose();
 });
 
-test("a subject the landed camera cannot see is skipped without a caption", () => {
-  const { pane, caption, dispose } = setup({ visible: () => false });
+test("a subject the landed camera cannot see is skipped without a word", () => {
+  const { pane, blocks, dispose } = setup({ visible: () => false });
   vi.advanceTimersByTime(800);
   const first = pane.dataset["tourSubject"];
   assert.equal(pane.dataset["tourFraming"], "searching");
-  assert.equal(caption.hidden, true, "nothing is told over a shot that does not show it");
+  assert.equal(blocks().length, 0, "nothing is told over a shot that does not show it");
   vi.advanceTimersByTime(1600);
   assert.notEqual(pane.dataset["tourSubject"], first, "the tour moves on to another moment");
-  assert.equal(caption.hidden, true);
+  assert.equal(blocks().length, 0);
   dispose();
 });
 
@@ -180,4 +190,85 @@ test("the world builder pauses the world: no tour plays or is offered over it", 
   const building = setup({ ui: { cityTourPlaying: true, worldBuilderOpen: true } as StreetUi });
   assert.equal(building.director.active, false, "a view mounted under the builder does not pick the tour up");
   building.dispose();
+});
+
+// A storyteller that answers only when the test says so, and remembers when and what it was asked.
+function teller() {
+  const asks: { ask: StoryAsk; signal: AbortSignal; at: number; answer(text: string): void }[] = [];
+  const tell: StoryTeller = (ask, signal) => new Promise(resolve => asks.push({ ask, signal, at: performance.now(), answer: resolve }));
+  return { tell, asks };
+}
+const sceneOf = (ask: StoryAsk | undefined): string => /Now we see: (.*)\.\n/.exec(ask?.turns.at(-1) ?? "")?.[1] ?? "";
+// Plays until `done` or a time out, one tour step at a time.
+function playUntil(done: () => boolean, ms = 600000): void {
+  for (let t = 0; t < ms && !done(); t += 200) vi.advanceTimersByTime(200);
+}
+
+test("a late reply from the storyteller takes the authored narration's place; one after its chapter is dropped", async () => {
+  const { tell, asks } = teller();
+  const { pane, blocks, text, dispose } = setup({ tell });
+  assert.equal(asks.length, 1, "the first chapter is asked for as the camera sets off");
+  vi.advanceTimersByTime(1000);
+  const authored = text(blocks()[0]);
+  assert.equal(blocks()[0]?.dataset["source"], "authored", "the camera landed first: the authored narration shows at once");
+  const story = "Our tour opens here. " + sceneOf(asks[0]?.ask) + ".";
+  asks[0]?.answer(story);
+  await vi.advanceTimersByTimeAsync(0);
+  assert.notEqual(story, authored);
+  assert.equal(text(blocks()[0]), story, "the storyteller's words take its place");
+  assert.equal(blocks()[0]?.dataset["source"], "model");
+  playUntil(() => pane.dataset["tourChapters"] === "2");
+  const late = asks[1];
+  assert.ok(late);
+  playUntil(() => pane.dataset["tourChapters"] === "3");
+  assert.equal(late.signal.aborted, true, "a chapter that ends drops its call");
+  late.answer("Our tour goes on. " + sceneOf(late.ask) + ".");
+  await vi.advanceTimersByTimeAsync(0);
+  assert.equal(blocks().filter(b => b.dataset["source"] === "model").length, 1, "and a reply after it changes nothing");
+  dispose();
+});
+
+test("the next chapter is asked for while the one on screen closes, so its words are ready when the camera lands", () => {
+  const { tell, asks } = teller();
+  const { pane, dispose } = setup({ tell });
+  playUntil(() => pane.dataset["tourChapters"] === "2");
+  const asked = asks[1]?.at ?? Infinity;
+  assert.ok(performance.now() - asked >= 3000, "asked " + Math.round(performance.now() - asked) + " ms before it landed, during the last chapter's close");
+  dispose();
+});
+
+test("a chapter asked for ahead is dropped when the frame no longer shows its moment", () => {
+  const { tell, asks } = teller();
+  const { director, pane, blocks, dispose } = setup({ tell });
+  playUntil(() => asks.length === 2);
+  assert.equal(pane.dataset["tourChapters"], "1", "asked ahead while the first chapter plays");
+  const subjects = new Set([pane.dataset["tourSubject"]]);
+  director.frame({ agents: [], vehicles: [] });
+  playUntil(() => { subjects.add(pane.dataset["tourSubject"]); return false; }, 60000);
+  assert.equal(subjects.size, 1, "the camera never heads for what the frame no longer shows");
+  assert.equal(blocks().length, 1, "and nothing more is told");
+  assert.equal(asks[1]?.signal.aborted, true);
+  dispose();
+});
+
+test("the tour ends after its chapters with the choice to watch again, and starts over from the first", () => {
+  const { pane, story, fire, dispose } = setup();
+  playUntil(() => pane.dataset["tour"] === "complete");
+  assert.equal(pane.dataset["tour"], "complete");
+  assert.equal(pane.dataset["tourChapters"], String(TOUR_CHAPTERS));
+  assert.equal(story.hidden, false, "the card stays with its closing words");
+  assert.equal(pane.querySelector(".city-story-end")?.hidden, false);
+  assert.equal(paces().at(-1), null, "the viewer's speed comes back");
+  pane.querySelector(".city-story-replay")?.click();
+  assert.equal(pane.dataset["tour"], "playing");
+  vi.advanceTimersByTime(1000);
+  assert.equal(pane.querySelector(".city-story-step")?.textContent, "Chapter 1 of " + TOUR_CHAPTERS);
+  fire("keydown", { key: "Escape" });
+  dispose();
+});
+
+test("a subject behind the story card is not in the shot", () => {
+  assert.equal(inShot({ x: 700, y: 700 }, 1400, 850), true);
+  assert.equal(inShot({ x: 700, y: 700 }, 1400, 850, 240), false, "the card covers the bottom 240 pixels");
+  assert.equal(inShot({ x: 700, y: 420 }, 1400, 850, 240), true);
 });

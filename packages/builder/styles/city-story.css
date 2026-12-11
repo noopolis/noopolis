@@ -1,4 +1,4 @@
-/* The city tour of a real map: the opening card in the middle of the world, and the caption strip over it. */
+/* The city tour of a real map: the opening card in the middle of the world, and the story card under it while it plays. */
 .orbit-pane .city-story-card {
   position: absolute; z-index: 8; top: 50%; left: 50%; transform: translate(-50%, -50%);
   display: grid; gap: var(--space-2); width: min(340px, calc(100% - 32px)); padding: var(--space-4);
@@ -18,19 +18,51 @@
 .city-story-explore, .city-story-resume, .city-story-stop { border: var(--border-width) solid var(--glass-line); background: transparent; color: var(--ink-strong); }
 .city-story-explore:hover, .city-story-resume:hover { background: var(--soft-hover); }
 .city-story-card button:focus-visible, .city-story-resume:focus-visible, .city-story-stop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-/* At the top: the bottom of the world holds the playback dock and the map controls. */
+/* The story card: at the bottom centre, above the playback dock, so the subject the camera centres stays clear of it.
+   Each chapter's words fade in as the camera lands; earlier chapters scroll up and fade out at the top edge. */
 .orbit-pane .city-story {
-  position: absolute; z-index: 8; left: 50%; top: var(--space-4); transform: translateX(-50%);
-  display: flex; align-items: center; max-width: min(560px, calc(100% - 32px)); pointer-events: none;
+  position: absolute; z-index: 8; left: 50%; bottom: 76px; transform: translateX(-50%);
+  display: grid; gap: var(--space-2); width: min(540px, calc(100% - 32px)); padding: var(--space-3) var(--space-4) var(--space-4);
+  border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-lg);
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); box-shadow: 0 12px 32px var(--shadow-lg);
+  color: var(--ink-strong); font: var(--weight-regular) var(--text-md) / 1.5 var(--sans, sans-serif);
 }
-.city-story-caption {
-  margin: 0; padding: 8px 14px; border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md);
-  background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); color: var(--ink-strong);
-  font: var(--weight-medium) var(--text-md) / 1.35 var(--sans, sans-serif); text-align: center; text-wrap: balance;
+.city-story-head { display: flex; align-items: center; gap: var(--space-3); }
+.city-story-label { display: grid; flex: 1 1 auto; min-width: 0; }
+.city-story-step { color: var(--ink-dim); font: var(--weight-medium) var(--text-sm) / 1.3 var(--sans, sans-serif); }
+.city-story-step:empty { display: none; }
+.city-story-name { overflow: hidden; font: var(--weight-strong) var(--text-lg) / 1.3 var(--sans, sans-serif); text-overflow: ellipsis; white-space: nowrap; }
+.city-story-dots { display: flex; gap: 5px; }
+.city-story-dot { width: 6px; height: 6px; border-radius: var(--radius-pill); background: var(--glass-line); transition: background-color 400ms ease, transform 400ms ease; }
+.city-story-dot[data-state="done"] { background: var(--ink-dim); }
+.city-story-dot[data-state="now"] { background: var(--accent); transform: scale(1.35); }
+.city-story-scroll {
+  display: grid; gap: var(--space-3); max-height: 9.5em; overflow: hidden; scrollbar-width: none;
+  mask-image: linear-gradient(to bottom, transparent 0, var(--city-story-fade-mask-image) 2.2em);
 }
-.city-story-resume, .city-story-stop { pointer-events: auto; flex: none; background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); }
-.city-story { gap: var(--space-2); }
-.city-story[hidden], .city-story-card[hidden], .city-story > [hidden] { display: none !important; }
+.city-story-block { display: grid; gap: 2px; transition: opacity 600ms ease; }
+.city-story-block:not(:last-child) { opacity: 0.45; }
+.city-story-block:first-child:last-child { padding-top: 1.6em; }
+.city-story-chapter { margin: 0; color: var(--ink-dim); font: var(--weight-strong) var(--text-sm) / 1.3 var(--sans, sans-serif); }
+.city-story-block:last-child .city-story-chapter { display: none; }
+.city-story-line { margin: 0; text-wrap: pretty; animation: city-story-in 700ms ease both; }
+.city-story-now { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); animation: city-story-in 500ms ease both; }
+.city-story-end { display: flex; gap: var(--space-2); }
+@keyframes city-story-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .city-story-line, .city-story-now { animation: none; } }
+.city-story-stop { flex: none; height: 28px; }
+.orbit-pane .city-story-resume {
+  position: absolute; z-index: 8; left: 50%; bottom: 76px; transform: translateX(-50%); flex: none;
+  background: var(--glass); backdrop-filter: blur(14px) saturate(1.15);
+}
+.city-story-replay { flex: 1 1 0; height: 32px; border: 0; border-radius: var(--radius-md); background: var(--accent); color: var(--text-on-accent);
+  font: var(--weight-strong) var(--text-sm) / 1 var(--sans, sans-serif); cursor: pointer; }
+.city-story-replay:hover { background: var(--accent-hover); }
+.city-story-close { flex: 1 1 0; height: 32px; border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-md); background: transparent;
+  color: var(--ink-strong); font: var(--weight-strong) var(--text-sm) / 1 var(--sans, sans-serif); cursor: pointer; }
+.city-story-close:hover { background: var(--soft-hover); }
+.city-story button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.city-story[hidden], .city-story-card[hidden], .city-story-resume[hidden], .city-story [hidden] { display: none !important; }
 
 /* While the tour plays, the camera is not the viewer's: the gesture hint and the rules notice step aside. They keep
    their boxes, so nothing moves when the tour stops. */

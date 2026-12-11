@@ -10,7 +10,9 @@ import {
 } from "./city-moments.ts";
 
 /** What a chapter shows now: `subject` null holds the camera where it is. */
-export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean }
+export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean;
+  /** The chapter is about to end: its last lines show, and the tour may choose what comes next. */
+  closing: boolean }
 export interface Chapter { readonly kind: MomentKind; readonly key: string; step(frame: unknown, now: number): ChapterView }
 
 const MIN_MS = 10000;
@@ -37,7 +39,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   // A vehicle leaving the drawn city ends its moment at once (`early`): past the edge there is only empty track.
   const over = (now: number): boolean => now >= start + MAX_MS[kind] || (now >= endAt && (early || now >= start + MIN_MS));
   const finish = (now: number, linger = LINGER_MS): void => { endAt = Math.min(endAt, now + linger); };
-  const view = (now: number): ChapterView => ({ caption, subject, done: over(now) });
+  const view = (now: number): ChapterView => ({ caption, subject, done: over(now), closing: endAt !== Infinity || now >= start + MAX_MS[kind] - LINGER_MS });
 
   if (kind === "board") {
     // The vehicle comes in to the stop the moment names, stands while riders swap (counted from who leaves and joins
@@ -103,7 +105,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   // Past the edge of the map a vehicle's riders are no longer the ones it carried out: the journey is over.
   let held = false, waiting = "", waitedAt = "", stopName: string | undefined, boardedAt: string | undefined, left = false, offX = NaN, offZ = NaN, shownAt = 0, offService = "";
   // The last stop the vehicle they ride stood at, as it stood there: riders gone between frames got off there.
-  let lastStop: MomentSubject | undefined, change = false;
+  let lastStop: MomentSubject | undefined, change = false, named: string | undefined;
   const off = new Set<string>();
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame, world), v = vehicles.find(item => item.id === leg);
@@ -168,11 +170,13 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       const next = changes.find(w => !w.hidden) ?? (now - firstOff > (held ? HELD_MS / 2 : UNDERGROUND_MS) ? changes[0] : undefined);
       if (next) {
         rider = next.riders.find(id => off.has(id));
+        // A rider the city knows by name is followed by name.
+        named = rider ? world.person(rider)?.name.split(/\s+/)[0] : undefined;
         leg = next.id;
         shownAt = now;
         const label = vehicleSubject(world, next).name;
         boardedAt = (next.stop && world.stop(next.service, next.stop)) || stopName;
-        caption = next.underground ? "One of them heads down to " + label : "One of them changes to " + label + (boardedAt ? " at " + boardedAt : "");
+        caption = (named ?? "One of them") + (next.underground ? " heads down to " + label : " changes to " + label + (boardedAt ? " at " + boardedAt : ""));
         if (next.hidden) finish(now, 5000);
         else subject = vehicleSubject(world, next);
       } else if (firstOff && now - firstOff > (held ? HELD_MS : CHANGE_MS)) finish(now, 0);
@@ -183,16 +187,16 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       if (endAt === Infinity) {
         // Gone from the vehicle where they got on is no trip to tell; anywhere else they got off there, shown from the stop.
         const stop = v?.stop ? stopSubject(world, v.service, v.stop, v) : lastStop;
-        if (v?.stop && world.edge(v.service, v.stop)) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
-        else if (stop && stop.name !== boardedAt) { caption = "They get off at " + stop.name; subject = holdOn(stop, subject); }
+        if (v?.stop && world.edge(v.service, v.stop)) caption = capital(vehicleSubject(world, v).name) + " takes " + (named ?? "them") + " out of town";
+        else if (stop && stop.name !== boardedAt) { caption = (named ? named + " gets" : "They get") + " off at " + stop.name; subject = holdOn(stop, subject); }
         else early = true;
         finish(now, early ? 0 : LINGER_MS);
       }
     } else if (now - shownAt >= READ_MS && !v.hidden) {
       const next = v.nextStop ? world.stop(v.service, v.nextStop) : undefined;
       const leaving = !!v.nextStop && world.edge(v.service, v.nextStop);
-      if (leaving) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
-      else if (next) caption = "They ride " + vehicleSubject(world, v).name + " toward " + next;
+      if (leaving) caption = capital(vehicleSubject(world, v).name) + " takes " + (named ?? "them") + " out of town";
+      else if (next) caption = (named ? named + " rides " : "They ride ") + vehicleSubject(world, v).name + " toward " + next;
       shownAt = now;
       if (leaving || (v.stop && world.edge(v.service, v.stop))) { early = true; finish(now, 1500); }
     }
