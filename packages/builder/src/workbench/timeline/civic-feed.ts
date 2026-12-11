@@ -1,9 +1,11 @@
 // Rules in the Feed, in plain words with plain names: a rule added, changed or removed while the city plays, and
-// the moments a rule starts or stops holding, with the people it moves. Also the day a session with a weekday rule
-// compiles for, so its routines follow that day's rules.
+// the moments a rule starts or stops holding, with the people it moves. Also the session to compile: named with the
+// day while a rule depends on the weekday, and after a rule edited while it plays, with the rulebook it replaced
+// holding until the next tick, so the session that takes over replays the day as it went and follows the edit from
+// that tick on.
 import * as React from "react";
-import { civicMoment, civicRoles, civicView, homeOf, ruleSentence, type CivicRule, type Society } from "@noopolis/model";
-import { onCivicDay, type SessionInput } from "../../simulation/live/index.ts";
+import { civicMoment, civicRoles, civicView, homeOf, ruleSentence, type CivicRule, type RuleEpoch, type Society } from "@noopolis/model";
+import { afterCivicEdit, onCivicDay, type SessionInput } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, type FeedPart } from "../shared/index.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
 
@@ -77,18 +79,36 @@ export function createCivicFeed() {
   };
 }
 
-/** The live session's civic side: the project to compile (named with the day while a rule depends on the weekday)
- * and each frame's Feed lines about the rules. */
+/** The live session's civic side: the project to compile and each frame's Feed lines about the rules. */
 export function useCivicSession(project: Society): { world: Society; civicLines(design: Society, data: FrameReply, input: SessionInput, time: string | undefined): LogLine[] } {
-  const [day, setDay] = React.useState(0);
+  const [day, setDay] = React.useState(0), [restarts, setRestarts] = React.useState(0);
   const feed = React.useRef(createCivicFeed());
-  const world = React.useMemo(() => onCivicDay(project, day), [project, day]);
+  // The run minute of the next tick and of the session's opening, from the last frame; null before the first.
+  const clock = React.useRef<{ next: number; start: number } | null>(null);
+  const seen = React.useRef<{ key: string; rules: readonly CivicRule[] } | null>(null), epochs = React.useRef<RuleEpoch[]>([]);
+  const world = React.useMemo(() => {
+    const rules = project.civics?.rulebook.rules ?? [], key = JSON.stringify(rules);
+    if (seen.current && seen.current.key !== key && clock.current) {
+      const until = clock.current.next;
+      epochs.current = [...epochs.current.filter((epoch) => epoch.until < until), { until, rules: seen.current.rules }];
+    }
+    seen.current = { key, rules };
+    const dayStart = (clock.current?.start ?? 0) + day * 1440;
+    epochs.current = epochs.current.filter((epoch) => epoch.until > dayStart);
+    const edited = epochs.current.reduce((design, epoch) => afterCivicEdit(design, epoch.rules, epoch.until), project);
+    return onCivicDay(edited, day, dayStart);
+  }, [project, day, restarts]);
   const civicLines = (design: Society, data: FrameReply, input: SessionInput, time: string | undefined): LogLine[] => {
-    const played = data.frame.tick * (input.minutesPerTick ?? 1 / 60);
+    const perTick = input.minutesPerTick ?? 1 / 60, played = data.frame.tick * perTick, start = input.settings.startMinute;
+    clock.current = { next: start + played + perTick, start };
     // A session's routine day runs from its opening minute: the day it compiles for turns there.
     setDay(Math.floor(played / 1440));
-    if (data.frame.tick === 0) feed.current = createCivicFeed();
-    return feed.current(design, data.frame.agents, input.settings.startMinute + played, data.frame.tick, time);
+    if (data.frame.tick === 0) {
+      feed.current = createCivicFeed();
+      // A session played from the start follows the rulebook as it now stands.
+      if (epochs.current.length) { epochs.current = []; setRestarts((n) => n + 1); }
+    }
+    return feed.current(design, data.frame.agents, start + played, data.frame.tick, time);
   };
   return { world, civicLines };
 }

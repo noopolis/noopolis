@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { clockTime, emptySociety, startingCivics, teamFields, type CivicRule, type Society } from "@noopolis/model";
 import { liveSessionFiles } from "./live-design.ts";
-import { civicDay, onCivicDay } from "./live-civic.ts";
+import { afterCivicEdit, civicDay, civicEpochs, onCivicDay } from "./live-civic.ts";
 
 // A café owner who walks home at 23:30, in a town whose rulebook may hold quiet hours.
 function town(rules: CivicRule[]): Society {
@@ -39,4 +39,18 @@ test("the page names the day only while a rule depends on the weekday", () => {
   assert.equal(civicDay(onCivicDay(weekly, 6)), 6);
   assert.deepEqual(departures(onCivicDay(weekly, 5)), ["15:00", "23:30"], "Saturday as usual");
   assert.deepEqual(departures(onCivicDay(weekly, 6)), [], "Sunday: the café is shut, so the owner stays home");
+});
+
+test("a rule edited while the session plays holds from the edit: the session compiled next replays the day as it went", () => {
+  // Quiet hours added at 22:30 on the first day: the owner leaves the café then, not at 22:00 as if they always held.
+  const edited = afterCivicEdit(town([quiet]), [], 22 * 60 + 30);
+  assert.deepEqual(departures(edited), ["15:00", "22:30"]);
+  // Removed at 22:30 again: the first rulebook held until then, so the owner had gone home at 22:00 all the same.
+  assert.deepEqual(departures(afterCivicEdit(town([]), [quiet], 22 * 60 + 30)), ["15:00", "22:00"]);
+  // The edit splits only its own day: the next day forgets it and plays the new rulebook from the start.
+  assert.equal(civicDay(onCivicDay(edited, 0)), 0);
+  const next = onCivicDay(edited, 1, 1440);
+  assert.deepEqual(civicEpochs(next), []);
+  assert.deepEqual(departures(next), ["15:00", "22:00"]);
+  assert.equal(onCivicDay(next, 1, 1440), next, "nothing left to forget");
 });

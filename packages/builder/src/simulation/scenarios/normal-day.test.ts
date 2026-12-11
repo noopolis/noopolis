@@ -56,7 +56,8 @@ test("a session restarted by an edit catches up in full, so departures before th
   const ana = project.people.find((p) => p.id === "ana");
   const input = sessionInput(projectFiles(project)), session = createSession(input);
   const target = Math.round((11 - 7) * 60 / (input.minutesPerTick ?? 1));
-  // What the worker does for a "full" seek: step every tick (live-runtime.ts), as resumeSeek asks after an edit.
+  // What the worker does for a "full" seek: step every tick (live-runtime.ts), as a session catching up after an edit
+  // asks (live-handover.ts).
   let frame = session.step().frame;
   while (frame.tick < target) frame = session.step().frame;
   assert.equal(frame.agents.find((agent) => agent.id === "ana")?.place, ana?.work);
