@@ -3,6 +3,7 @@ import type { Society, Team } from "@noopolis/model";
 import { isProjectKind, projectKinds, type ProjectKind } from "./project-kinds.ts";
 import { presets, previewTemplate, societyPresets, registryEntry, registryTemplate } from "./presets.ts";
 import { captureTemplate } from "./templates.ts";
+import { isPlaceStart, startInPlace } from "./world-starts.ts";
 import type { LibraryItem, ProjectLibrary, Template } from "./catalog-types.ts";
 
 export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t.id === s.rootGroupId) || s;
@@ -10,7 +11,8 @@ export const projectRoot = (s: Society): Society | Team => s.teams.find((t) => t
 // Where the Library lists a template: its registry kind, else its document type.
 export const libraryKind = (template: LibraryItem): string => template.libraryKind || templateType(template);
 
-// A blank project in a world preset (blueprint) or a skin; the preset sets layout and skin together.
+// A blank project in a world preset (blueprint), a place to start in (world-starts.ts) or a skin; the preset sets
+// layout and skin together.
 export function blankProject(name: string, type = "society", world = ""): Society {
   if (!isProjectKind(type)) throw Error("Choose a project type.");
   const project = emptySociety(name);
@@ -22,6 +24,7 @@ export function blankProject(name: string, type = "society", world = ""): Societ
     project.rootGroupId = root.id;
   }
   if (knownBlueprint(world)) applyBlueprint(project, project, world);
+  else if (type === "society" && isPlaceStart(world)) startInPlace(project, world);
   else if (world) setSkin(project, project, world);
   // A new simulation's people look like people unless its world picks other bodies.
   if (type === "society") project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };
