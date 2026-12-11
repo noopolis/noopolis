@@ -102,6 +102,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
+  const untucked = cut === "tee" || cut === "hoodie";
   const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
   const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
@@ -132,11 +133,17 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
         const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        // Widen the shirt into the stitched hem instead of putting a second shell over the waist.
+        if (untucked && name === shape && raw[1] >= .46 && raw[1] < .54) {
+          const drape = (.54 - raw[1]) / .079;
+          raw[0] *= 1 + .24 * drape;
+          raw[2] *= 1 + .125 * drape;
+        }
         // Hang the cloth from the calf over the shoe. Bare shins and tights follow the leg.
         if (trousers && name === "legs" && source.parts[partOf[index]!] === "shin") {
-          const cuff = Math.max(0, 1 - (raw[1] - .046) / .135);
-          raw[0] *= 1 + .55 * cuff;
-          raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .54 * cuff;
+          const cuff = Math.max(0, 1 - (raw[1] - .046) / .12);
+          raw[0] *= 1 + .59 * cuff;
+          raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .59 * cuff;
         }
         let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
@@ -177,7 +184,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     return mesh;
   };
   const shape = person.age === "adult" ? person.presents : person.age;
-  const parts = lying ? [part("quilt")] : [part(shape, top), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+  const parts = lying ? [part("quilt")] : [part(shape, top + untucked), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
@@ -189,7 +196,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     parts.push(fixed(name, bone.head, remapped((sink) => portraitGlasses(sink, glasses),
       ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
   }
-  if (!skirt && !coat) parts.push(part(cut === "tee" || cut === "hoodie" ? "untucked" : "waist"));
+  if (!skirt && !coat) parts.push(part(untucked ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
   if (person.scarf) parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, frame, coat, true),

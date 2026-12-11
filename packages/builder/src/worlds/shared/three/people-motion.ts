@@ -13,10 +13,12 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
   talking = false, time = 0, emphasis?: number): Float32Array {
   const { rest, measures } = skin, pose = restPose(rest);
   const [breath = 0, yaw = 0, pitch = 0, shift = 0, sip = 0, stretch = 0] = signals;
-  const sway = .021 * shift - .016 * passing, bob = step * step;
+  const bob = step * step;
+  const still = Math.max(0, 1 - bob - passing * passing);
+  const sway = .021 * shift - .016 * passing + .008 * still;
   pose.root = [0, -.034 * bob - .003 * Math.abs(shift) + .002 * breath, sway];
-  pose.pelvis = [.009 * step * passing, -.042 * passing, .12 * step];
-  pose.chest = [-.019 + .019 * breath - .016 * bob, .060 * passing - .043 * shift, -.245 * step];
+  pose.pelvis = [.009 * step * passing, -.042 * passing + .019 * still, .12 * step - .035 * still];
+  pose.chest = [-.019 + .019 * breath - .016 * bob, .060 * passing - .043 * shift - .032 * still, -.245 * step + .055 * still];
   pose.head = [.019 - .014 * breath + .024 * step * passing - .27 * pitch, -.022 * passing + .035 * shift, .125 * step - .53 * yaw];
   for (const index of [0, 1] as const) {
     const side = index ? 1 : -1, stride = step * side, lift = Math.max(0, passing * side);
@@ -26,7 +28,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
     const roll = heel - toe - lift * .21 * (1 - stride);
     const sole = ankle[1] * Math.cos(roll) + (roll > 0 ? .037 : -.103) * Math.sin(roll);
     pose.feet[index] = {
-      at: [.185 * stride - .026 * lift, sole + .033 * lift * lift, ankle[2] * (1.13 - .31 * (bob + passing * passing))],
+      at: [.185 * stride - .026 * lift + .022 * still * side, sole + .033 * lift * lift, ankle[2] * (.82 + .31 * still)],
       pole: [1, 0, .045 * side], turn: [roll, 0, -.104 * side],
     };
     const held = index ? carry.tray || carry.cane || carry.umbrella : carry.left;
