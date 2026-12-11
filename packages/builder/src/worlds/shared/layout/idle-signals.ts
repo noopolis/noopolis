@@ -79,3 +79,24 @@ export const envelope = (phase: number, ramp = .2): number => smooth(phase / ram
 
 /** A fast beat in [-1, 1] at `rate` per second, for a wag, a lick or a scratch. */
 export const beat = (t: number, rate: number, seed = 0): number => Math.sin(tau * (t * rate + seed));
+
+/** A damped spring's answer to a step from 0 to 1 made `τ` seconds ago: `omega` its natural speed (radians a second),
+ * `zeta` its damping (under 1 overshoots a little and settles). Closed form, so it carries no state. */
+export function springStep(τ: number, omega: number, zeta = .7): number {
+  if (τ <= 0) return 0;
+  const decay = Math.exp(-zeta * omega * τ);
+  if (zeta >= 1) return 1 - decay * (1 + omega * τ);
+  const wd = omega * Math.sqrt(1 - zeta * zeta);
+  return 1 - decay * (Math.cos(wd * τ) + zeta * omega / wd * Math.sin(wd * τ));
+}
+
+/** Like `hold`, but each move to the next place springs there, overshooting a little and settling, as a head turning to
+ * look or a hand settling does. */
+export function springHold(t: number, every: readonly [number, number], omega: number, seed: number, home = .3, lo = -1, hi = 1, zeta = .55): number {
+  const [least, most] = every, slot = Math.floor(t / most);
+  const at = (n: number): number => n * most + slotUnit(seed, n) * (most - least);
+  const now = at(slot) <= t ? slot : slot - 1, start = at(now);
+  const place = (n: number): number => slotUnit(seed + .75, n) < home ? 0 : lo + (hi - lo) * slotUnit(seed + .5, n);
+  const from = place(now - 1), to = place(now);
+  return from + (to - from) * springStep(t - start, omega, zeta);
+}
