@@ -12,9 +12,16 @@ describe("speech bubble placement", () => {
   });
 
   it("stacks bubbles over one spot without overlap, the first placed nearest the head", () => {
-    const [newest, older] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }, { w: 100, h: 40, ax: 405, ay: 300 }], [], bounds);
-    expect(newest).toEqual({ x: 350, y: 260 });
-    expect(clear(older!, 100, 40, { ...newest!, w: 100, h: 40 })).toBe(true);
+    const [first, second] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300 }, { w: 100, h: 40, ax: 405, ay: 300 }], [], bounds);
+    expect(first).toEqual({ x: 350, y: 260 });
+    expect(clear(second!, 100, 40, { ...first!, w: 100, h: 40 })).toBe(true);
+  });
+
+  it("keeps a bubble where it sat while that stays clear, and moves it only when something takes the spot", () => {
+    const lifted = { x: -50, y: -120 };
+    expect(placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300, kept: lifted }], [], bounds)).toEqual([{ x: 350, y: 180 }]);
+    const [moved] = placeSpeech([{ w: 100, h: 40, ax: 400, ay: 300, kept: lifted }], [{ x: 340, y: 170, w: 120, h: 30 }], bounds);
+    expect(moved).toEqual({ x: 350, y: 260 });
   });
 
   it("never covers a name, a label or a face it can get clear of", () => {

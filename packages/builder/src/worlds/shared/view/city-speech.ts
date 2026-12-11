@@ -1,5 +1,5 @@
 // Speech bubbles over the agents who speak: the line, the speaker's first name and a tail to their head, placed clear of
-// faces, cards and labels, stacked oldest on top when several talk in one place. Zoomed far out, or with the speaker
+// faces, cards and labels, stacked when several talk in one place, each keeping its spot while it is read. Zoomed far out, or with the speaker
 // behind a closed roof or on another floor, a small talking sign stands in. Clicking either opens the speaker's profile.
 import type { Person, Society } from "@noopolis/model";
 import type { SceneCamera } from "../layout/index.ts";
@@ -23,6 +23,8 @@ interface SpeechNode {
   w: number;
   h: number;
   last: string;
+  /** Where it sat from its speaker's head when last placed: a fading line stays there instead of moving. */
+  off?: { x: number; y: number };
 }
 
 interface Speaking { line: ShownLine; person: Person; ax: number; ay: number; text: boolean; focused: boolean }
@@ -118,7 +120,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       const text = at.px >= TEXT_MIN_PX && (at.inView || focused);
       speakers.push({ line, person, ax: at.x, ay: at.y - HEAD_GAP_PX - TAIL_PX, text, focused });
     }
-    // The newest lines and the followed speaker are placed first; past the cap, older lines shrink to a talking sign.
+    // The followed speaker and the newest lines keep their text; past the cap, older lines shrink to a talking sign.
     speakers.sort((a, b) => Number(b.focused) - Number(a.focused) || b.line.since - a.line.since);
     let texts = 0;
     for (const s of speakers) if (s.text && ++texts > MAX_TEXT && !s.focused) s.text = false;
@@ -129,6 +131,10 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
 
     const boxes: SpeechBox[] = [];
     const shown: { s: Speaking; node: SpeechNode; key: string }[] = [];
+    const fading: { s: Speaking; node: SpeechNode; key: string }[] = [];
+    // Placed oldest first, so a line keeps its spot while it is read and a newer one fits around it; a fading line
+    // stays where it was and gives its room to the next.
+    speakers.sort((a, b) => a.line.since - b.line.since);
     for (const s of speakers) {
       const key = s.line.id + (s.text ? "" : ":sign");
       let node = nodes.get(key);
@@ -141,10 +147,18 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
         node.w = s.text ? node.el.offsetWidth : SIGN_W;
         node.h = s.text ? node.el.offsetHeight : SIGN_H;
       }
-      boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay });
-      shown.push({ s, node, key });
+      if (s.line.leaving && node.off) fading.push({ s, node, key });
+      else {
+        boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay, kept: node.off });
+        shown.push({ s, node, key });
+      }
     }
     const spots = placeSpeech(boxes, [...occupied, ...faces, ...cards], { w: camera.w, h: camera.h, right });
+    for (const [i, { s, node }] of shown.entries()) node.off = { x: spots[i]!.x - s.ax, y: spots[i]!.y - s.ay };
+    for (const f of fading) {
+      spots.push({ x: f.s.ax + f.node.off!.x, y: f.s.ay + f.node.off!.y });
+      shown.push(f);
+    }
 
     const speaking = new Set<string>();
     shown.forEach(({ s, node }, i) => {
@@ -167,7 +181,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
         node.el.classList.toggle("is-focused", s.focused);
       }
       if (s.text) speaking.add(s.person.id);
-      occupied.push({ x, y, w: node.w, h: node.h });
+      if (!s.line.leaving) occupied.push({ x, y, w: node.w, h: node.h });
     });
     const kept = new Set(shown.map(({ key }) => key));
     for (const key of [...nodes.keys()]) if (!kept.has(key)) drop(key);
