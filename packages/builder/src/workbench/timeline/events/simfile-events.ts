@@ -63,9 +63,11 @@ export function simfileRows(recorded: ScannedTick, name: Namer, withTick = true)
       ref: { source: "simfile", tick, list: "messages", index } });
   });
   recorded.actResults.forEach((raw, index) => {
-    const result = loose(raw), refused = field(result, "status") === "rejected";
-    rows.push({ type: refused ? "refused" : "act", kind: "act." + (field(result, "status") || "result"), tick, time,
-      text: oneLine((refused ? "Action refused · " : "Act " + field(result, "status") + " · ") + (field(result, "reason") || field(result, "code"))),
+    // Simfile's act result: { accepted, act_id, event_id?, apply_tick?, code? }.
+    const result = loose(raw), refused = result["accepted"] === false, code = field(result, "code"), at = Number(result["apply_tick"]);
+    rows.push({ type: refused ? "refused" : "act", kind: refused ? "act.refused" : "act.accepted", tick, time,
+      text: oneLine((refused ? "Act refused · " : "Act accepted · ") + field(result, "act_id") + (code ? " · " + code : "")
+        + (!refused && Number.isFinite(at) ? " · applies at tick " + (at + 1) : "")),
       ref: { source: "simfile", tick, list: "actResults", index } });
   });
   return rows;

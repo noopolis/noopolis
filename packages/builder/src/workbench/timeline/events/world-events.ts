@@ -44,7 +44,7 @@ function summary(entry: Loose, name: Namer): string {
   const kind = field(entry, "kind"), who = name(field(entry, "agent")), text = field(entry, "text");
   switch (kind) {
     case "model": {
-      const ticks = field(entry, "asked") + "→" + field(entry, "tick");
+      const ticks = (Number(entry["asked"]) + 1) + "→" + (Number(entry["tick"]) + 1);
       const outcome = field(entry, "error") ? "error: " + field(entry, "error") : field(entry, "reply") || (Array.isArray(entry["calls"]) ? "calls " + (entry["calls"] as Loose[]).map((call) => field(call, "name")).join(", ") : "");
       return modelPurpose(entry) + " · " + who + " · " + field(entry, "provider") + "/" + field(entry, "model") + " · " + tokens(entry) + " · " + field(entry, "ms") + " ms · ticks " + ticks + " · " + outcome;
     }

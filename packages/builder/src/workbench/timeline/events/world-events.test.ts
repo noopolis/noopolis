@@ -38,8 +38,8 @@ describe("world record events", () => {
     const call = entry("model", { purpose: "council", part: "Shadow", provider: "ollama", model: "qwen3", tokens: { input: 90, output: 10, total: 100 }, ms: 812, asked: 10, reply: "Push harder." });
     const row = worldRow(call, 3, name);
     expect(row.type).toBe("model");
-    expect(row.text).toBe("Inner part Shadow · Ada · ollama/qwen3 · 100 tokens · 812 ms · ticks 10→12 · Push harder.");
-    expect(worldRow(entry("model", { purpose: "body", provider: "p", model: "m", ms: 5, asked: 12, error: "timeout" }), 0, name).text).toContain("tokens not reported · 5 ms · ticks 12→12 · error: timeout");
+    expect(row.text).toBe("Inner part Shadow · Ada · ollama/qwen3 · 100 tokens · 812 ms · ticks 11→13 · Push harder.");
+    expect(worldRow(entry("model", { purpose: "body", provider: "p", model: "m", ms: 5, asked: 12, error: "timeout" }), 0, name).text).toContain("tokens not reported · 5 ms · ticks 13→13 · error: timeout");
     expect(modelPurpose({ purpose: "narrator" })).toBe("Narrator");
     expect(modelPurpose({ purpose: "tour" })).toBe("Tour storyteller");
   });

@@ -27,16 +27,16 @@ describe("Simfile events", () => {
         { kind: "service.boarded", actor: "ada", payload: { place: "cafe", service: "tram-2" } },
       ],
       messages: [{ from: "ada", text: "On my way", status: "delivered" }, { from: "ada", text: "x", status: "refused", reason: "no room" }],
-      actResults: [{ status: "rejected", reason: "closed" }, { status: "accepted", code: "ok" }],
+      actResults: [{ accepted: false, act_id: "ada-go-1", code: "place_closed" }, { accepted: true, act_id: "ada-go-2", apply_tick: 5 }],
     }), name);
     expect(rows.map((row) => row.type)).toEqual(["tick", "arrival", "rule", "road", "transit", "message", "message", "refused", "act"]);
     expect(rows[0]?.text).toBe("Tick 5 · 08:05 · 4 events, 2 messages, 2 act results");
+    expect(rows.slice(-2).map((row) => row.text)).toEqual(["Act refused · ada-go-1 · place_closed", "Act accepted · ada-go-2 · applies at tick 6"]);
     expect(rows[1]).toMatchObject({ agent: "ada", place: "cafe", text: "Ada arrived at Cafe", time: "08:05", ref: { source: "simfile", tick: 4, list: "events", index: 0 } });
     expect(rows[2]?.text).toBe("lunch rush · Cafe");
     expect(rows[3]?.text).toBe("Main Street closed");
     expect(rows[4]).toMatchObject({ agent: "ada", place: "cafe", text: "Ada boarded Cafe" });
     expect(rows[6]?.text).toBe("Ada · Message refused (no room)");
-    expect(rows[7]?.text).toBe("Action refused · closed");
   });
 
   it("skips the set-down arrivals of the first tick and can leave the tick row out", () => {
