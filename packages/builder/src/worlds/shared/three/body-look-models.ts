@@ -7,6 +7,7 @@ import { gaitKinds, robotSeatHeight, type BodyGait, type Palette } from "../layo
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import { wornKey, type WornLook } from "./worn-look.ts";
+import type { FaceExpression } from "../../core/index.ts";
 import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robots.ts";
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
@@ -24,8 +25,11 @@ export interface LookModel {
   mid: CityMesh;
   // More plain parts drawn at the body's place (a person's head, hair, hat and bag), each shared across the crowd.
   parts: readonly CityMesh[];
-  // The parts drawn close up, in place of the plain ones.
-  near: readonly CityMesh[];
+  // The parts drawn near, in place of the plain ones.
+  readonly near: readonly CityMesh[];
+  // The parts drawn closest (a person's rounded body, hands and head), and the face it shows there in an expression.
+  readonly close: readonly CityMesh[];
+  face(expression: FaceExpression): CityMesh | undefined;
   ink: readonly [number, number, number];
   // The body's own colours (look-palette.ts): a person's skin, hair, clothes and shoes; a pet's markings.
   palette: Palette;
@@ -35,11 +39,17 @@ export interface LookModel {
   child: boolean;
 }
 
-interface Built { mid: readonly CityMesh[]; near: readonly CityMesh[]; paint: string; palette: Palette; scale: number }
+interface Built {
+  mid: readonly CityMesh[]; readonly near: readonly CityMesh[]; readonly close?: readonly CityMesh[];
+  face?(expression: FaceExpression): CityMesh | undefined; paint: string; palette: Palette; scale: number;
+}
 
 const g = gaitKinds, none = paletteOf([]);
-const single = (key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built =>
-  ({ mid: [lookMesh(key, false, gait, draw)], near: [lookMesh(key, true, gait, draw)], paint, palette, scale });
+// The near model is built the first time a body comes near.
+function single(key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built {
+  let near: CityMesh[] | undefined;
+  return { mid: [lookMesh(key, false, gait, draw)], get near() { return near ??= [lookMesh(key, true, gait, draw)]; }, paint, palette, scale };
+}
 
 // A machine lies on its back like the classic robot: its top toward the pillow, its front looking up.
 const onBack = (draw: LookDraw): LookDraw => (m, near) => remapped((s) => draw(s, near), ([x = 0, y = 0, z = 0]) => [y, x, -z])(m);
@@ -78,7 +88,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
   switch (look) {
     case "person": {
       const p = personModel(id, child, pose, worn);
-      return { mid: p.mid, near: p.near, paint: p.shirt, palette: p.palette, scale: p.scale };
+      return { mid: p.mid, get near() { return p.near; }, get close() { return p.close; }, face: p.face, paint: p.shirt, palette: p.palette, scale: p.scale };
     }
     case "coffee-bot": return robot(coffeeBot, [g.glide, 0], 1, machine);
     case "robot-dog": return robot((m, near) => robotDog(m, near, !!rest), [g.trot, 0], .8, creature);
@@ -132,7 +142,8 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   let model = bodies.get(key);
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined), [mid = cityMesh(), ...parts] = b.mid;
-    model = { look, pose, mid, parts, near: b.near, ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
+    model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; },
+      face: (expression) => b.face?.(expression), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) bodies.clear();
     bodies.set(key, model);
   }

@@ -4,7 +4,7 @@
 import { accent, ball, hair, limb, shell, skin, trim, type Material, type MeshSink, type Section } from "./look-kit.ts";
 import type { Age, Beard, Brows, Eyes, Glasses, HairStyle, Hat, HeadShape, Mouth, Nose } from "./look-person-traits.ts";
 
-interface Head { x: number; y: number; rx: number; ry: number; rz: number }
+export interface Head { x: number; y: number; rx: number; ry: number; rz: number }
 
 const ink = "#1d1714", white = "#f6f3ee", lips = "#8f4a42", mouthLine = "#5e2a26", frame = "#1d2224";
 const shapeOf: Readonly<Record<HeadShape, readonly [number, number, number, number]>> = {
@@ -15,23 +15,25 @@ const profile: readonly (readonly [number, number, number])[] = [[0, .42, .46], 
   [.7, 1, 1], [.86, .9, .9], [.96, .6, .6], [1, .22, .22]];
 const plain = [0, 2, 3, 5, 7];
 
-/** The head of an age in the person frame (look-person-traits.ts frameOf: neck at 0.8). */
-export function headOf(age: Age): Head {
+/** The head of an age in the person frame (look-person-traits.ts frameOf: neck at 0.8). Up close (`fine`) it takes an
+ * adult's proportions, about a sixth of the body; from afar the larger head reads better. */
+export function headOf(age: Age, fine = false): Head {
   const k = age === "child" ? 1.14 : 1;
-  return { x: .012, y: .8 + .1 * k + .035, rx: .09 * k, ry: .1 * k, rz: .082 * k };
+  return fine ? { x: .012, y: .8 + .088 * k + .03, rx: .083 * k, ry: .088 * k, rz: .074 * k }
+    : { x: .012, y: .8 + .1 * k + .035, rx: .09 * k, ry: .1 * k, rz: .082 * k };
 }
 
-const level = (h: Head, t: number): number => h.y - h.ry + 2 * h.ry * t;
-const front = (h: Head, z: number, at = 1): number => h.x + h.rx * at * Math.sqrt(Math.max(0, 1 - (z / (h.rz * at)) ** 2)) * .97;
+export const level = (h: Head, t: number): number => h.y - h.ry + 2 * h.ry * t;
+export const front = (h: Head, z: number, at = 1): number => h.x + h.rx * at * Math.sqrt(Math.max(0, 1 - (z / (h.rz * at)) ** 2)) * .97;
 
-/** The bare head (skin) of a shape, with ears close up and a simple face from afar. */
-export function drawHead(m: MeshSink, age: Age, shape: HeadShape, near: boolean): void {
-  const h = headOf(age), [ax, ay, az, exponent] = shapeOf[shape], square = shape === "square";
+/** The bare head (skin) of a shape, with ears close up and a simple face from afar; `sides` rounds it further. */
+export function drawHead(m: MeshSink, age: Age, shape: HeadShape, near: boolean, sides = near ? 14 : 7): void {
+  const h = headOf(age, near), [ax, ay, az, exponent] = shapeOf[shape], square = shape === "square";
   const rings = (near ? profile : plain.map((i) => profile[i]!)).map(([t, dx, dz], i): Section =>
     [h.x + (.5 - t) * .02, h.y - h.ry * ay + 2 * h.ry * ay * t, 0,
       h.rx * ax * (square && i < 2 ? dx + .12 : dx), h.rz * az * (square && i < 2 ? dz + .14 : dz)]);
-  shell(m, "y", rings, skin, near ? 14 : 7, exponent);
-  if (near) for (const side of [-1, 1]) ball(m, h.x - .012, h.y - .006, side * h.rz * az * .98, .016, .026, .014, skin, 6);
+  shell(m, "y", rings, skin, sides, exponent);
+  if (near) for (const side of [-1, 1]) ball(m, h.x - .012, h.y - .006, side * h.rz * az * .98, .016, .026, .014, skin, sides > 14 ? 10 : 6);
   if (near) return;
   const eye = h.y + .004, z = h.rz * .38;
   for (const side of [-1, 1]) m.box(front(h, z) - .004, eye - .012, side * z, .012, .024, .02, ink);
@@ -94,7 +96,7 @@ function mouth(m: MeshSink, h: Head, kind: Mouth): void {
 
 /** The close-up face: eyes, brows, nose and mouth. */
 export function drawFace(m: MeshSink, age: Age, kind: { eyes: Eyes; brows: Brows; nose: Nose; mouth: Mouth }): void {
-  const h = headOf(age);
+  const h = headOf(age, true);
   eyes(m, h, kind.eyes);
   brows(m, h, kind.brows);
   nose(m, h, kind.nose);
@@ -117,7 +119,7 @@ const backHair = (m: MeshSink, h: Head, t0: number, paint: Material, near: boole
 
 /** A hair style over a head of an age. */
 export function drawHair(m: MeshSink, age: Age, style: HairStyle, near: boolean): void {
-  const h = headOf(age), sides = near ? 12 : 6;
+  const h = headOf(age, near), sides = near ? 12 : 6;
   switch (style) {
     case "bald": return;
     case "fringe":
@@ -163,7 +165,7 @@ export function drawHair(m: MeshSink, age: Age, style: HairStyle, near: boolean)
 
 /** A hat over the hair, in the accent colour. */
 export function drawHat(m: MeshSink, age: Age, hat: Exclude<Hat, "none">, near: boolean): void {
-  const h = headOf(age), sides = near ? 14 : 7;
+  const h = headOf(age, near), sides = near ? 14 : 7;
   if (hat === "brim") {
     cap(m, h, .74, .08, accent, near);
     shell(m, "y", [[h.x, level(h, .72), 0, h.rx * 1.9, h.rz * 2], [h.x, level(h, .76), 0, h.rx * 1.85, h.rz * 1.95]], accent, sides, .9);
@@ -180,7 +182,7 @@ export function drawHat(m: MeshSink, age: Age, hat: Exclude<Hat, "none">, near: 
 
 /** A beard, mustache or goatee in the hair colour. */
 export function drawBeard(m: MeshSink, age: Age, beard: Exclude<Beard, "none">, near: boolean): void {
-  const h = headOf(age), x = front(h, 0, .92), y = h.y - .058;
+  const h = headOf(age, near), x = front(h, 0, .92), y = h.y - .058;
   if (beard !== "goatee") m.box(x - .004, y + .009, 0, .016, .013, beard === "full" ? .05 : .046, hair);
   if (beard === "goatee") m.box(x - .008, y - .045, 0, .026, .036, .032, hair);
   if (beard === "full") shell(m, "y", [[h.x + .012, level(h, -.03), 0, h.rx * .5, h.rz * .55], [h.x + .006, level(h, .1), 0, h.rx * .82, h.rz * .78],
@@ -189,7 +191,7 @@ export function drawBeard(m: MeshSink, age: Age, beard: Exclude<Beard, "none">, 
 
 /** Glasses or sunglasses over the eyes. */
 export function drawGlasses(m: MeshSink, age: Age, kind: Exclude<Glasses, "none">): void {
-  const h = headOf(age), y = h.y + .004, z = h.rz * .38, x = front(h, z) + .006, w = kind === "round" ? .034 : .04, t = kind === "round" ? .034 : .03;
+  const h = headOf(age, true), y = h.y + .004, z = h.rz * .38, x = front(h, z) + .006, w = kind === "round" ? .034 : .04, t = kind === "round" ? .034 : .03;
   for (const side of [-1, 1]) {
     const at = side * z;
     if (kind === "sun") m.box(x, y - t / 2, at, .006, t, w, "#14181c");

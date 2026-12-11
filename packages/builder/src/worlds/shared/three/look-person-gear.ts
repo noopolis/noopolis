@@ -1,6 +1,7 @@
 // What a person carries or wears over their clothes: bags, a backpack, a briefcase, a cane, a scarf. Each is a shared
 // part fitted to a build (look-person-traits.ts frameOf). Things held in a hand sit on the arm, past the walk's arm
 // line, so they swing with it; a backpack and a scarf stay on the body.
+import { tube } from "./look-tube.ts";
 import { accent, limb, shell, tinted, type MeshSink } from "./look-kit.ts";
 import { seatContact, type Bag, type Frame } from "./look-person-traits.ts";
 
@@ -44,9 +45,15 @@ export function drawCane(m: MeshSink, f: Frame, near: boolean): void {
 /** A scarf around the neck with its ends down the chest: in the accent colour, or the shirt's over a coat. */
 export function drawScarf(m: MeshSink, f: Frame, overCoat: boolean, near: boolean): void {
   const paint = overCoat ? tinted : accent;
-  shell(m, "y", [[-.006, .75, 0, f.depth * 1.02, f.shoulder * .9], [-.006, .785, 0, f.depth * .9, f.shoulder * .76],
-    [-.006, .82, 0, f.depth * .66, f.shoulder * .56]], paint, near ? 12 : 6, .8);
-  m.box(f.depth * 1.08 + f.belly * .4 + .01, .58, .03, .022, .19, .045, paint);
+  // Near, the head is an adult's size (look-person-head.ts headOf), so the scarf wraps lower and clear of the chin.
+  shell(m, "y", near ? [[-.006, .75, 0, f.depth * 1.02, f.shoulder * .9], [-.006, .78, 0, f.depth * .88, f.shoulder * .72],
+    [-.008, .805, 0, f.depth * .6, f.shoulder * .5]] : [[-.006, .75, 0, f.depth * 1.02, f.shoulder * .9], [-.006, .785, 0, f.depth * .9, f.shoulder * .76],
+    [-.006, .82, 0, f.depth * .66, f.shoulder * .56]], paint, near ? 16 : 6, .8);
+  const front = f.depth * 1.08 + f.belly * .4 + .01;
+  if (!near) { m.box(front, .58, .03, .022, .19, .045, paint); return; }
+  // Near, the two ends hang from the knot as soft flat tails.
+  tube(m, [[f.depth * .7, .79, .012, .02], [front, .72, .026, .022], [front + .002, .64, .03, .021], [front, .57, .032, .02]], paint, 10, .32, 1, [1, 0, 0]);
+  tube(m, [[f.depth * .7, .785, -.006, .018], [front - .004, .72, .006, .02], [front - .004, .66, .01, .019]], paint, 10, .32, .9, [1, 0, 0]);
 }
 
 const canopy = "#2e4a7a", shaft = "#2a2522";

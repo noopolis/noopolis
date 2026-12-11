@@ -1,12 +1,13 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, liveSummary, liveWorn, normalizeLiveFrame } from "../../core/index.ts";
+import { crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
-import type { LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
+import type { FaceExpression, LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
 import type { AgentPose, Located, Point3 } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
+import { shownLines } from "./city-speech-lines.ts";
 import { renderRatio } from "../three/index.ts";
 
 // A figure the layer paints: where it stands on the canvas and how it moves.
@@ -41,8 +42,9 @@ export interface LiveLayer {
   readonly lighting: CityLight;
   // The daylight the session opens with, which lights the world until its first frame.
   readonly opening: LiveDaylight | undefined;
-  // How the frame moves, and what its named agents wear (Clothing only), for the detailed bodies.
-  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined } | null;
+  // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
+  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
+    face(id: string): FaceExpression } | null;
   dispose(): void;
 }
 
@@ -257,8 +259,11 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     opening,
     get motion() {
       if (!frame) return null;
-      const worn = dressed(frame);
-      return { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }) };
+      const worn = dressed(frame), now = performance.now(), sentiments = frame.sentiments;
+      // A speaker's mouth moves while their line is up (still, with reduced motion); otherwise the face shows the mood.
+      const talking = new Set(reduced.matches ? [] : shownLines(now).filter((line) => line.until > now).map((line) => line.agent));
+      const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, talking.has(id), now);
+      return { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face };
     },
     dispose() {
       clear();

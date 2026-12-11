@@ -11,14 +11,20 @@ import { drawBeard, drawFace, drawGlasses, drawHair, drawHat, drawHead } from ".
 import { drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
 import { dressPerson } from "./look-person-dress.ts";
 import type { WornLook } from "./worn-look.ts";
+import { drawCloseBody } from "./look-person-torso.ts";
+import { drawCloseFace } from "./look-person-face.ts";
+import type { FaceExpression } from "../../core/index.ts";
 
 export type PersonPose = "standing" | "seated" | "sleeping";
 
 export interface PersonModel {
   // The plain parts, drawn from afar and by the crowd; the first is the body.
   mid: readonly CityMesh[];
-  // The parts drawn close up, in place of the plain ones.
-  near: readonly CityMesh[];
+  // The parts drawn near, in place of the plain ones.
+  readonly near: readonly CityMesh[];
+  // The parts drawn closest, with the face apart: one model per expression (look-person-face.ts), none asleep.
+  readonly close: readonly CityMesh[];
+  face(expression: FaceExpression): CityMesh | undefined;
   shirt: string;
   palette: Palette;
   scale: number;
@@ -38,10 +44,10 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
-  const lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh =>
-    sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw);
+  const shared = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth: boolean): CityMesh =>
+    sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw, smooth);
   const parts = (near: boolean): CityMesh[] => {
-    const level = near ? "near" : "mid";
+    const level = near ? "near" : "mid", lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh => shared(key, gait, draw, near);
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
     const list = [
       lookPart(`person/body/${body}/${p.garment}/${pose}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near)),
@@ -62,5 +68,27 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
   };
-  return { mid: parts(false), near: parts(true), shirt: p.shirt, palette: p.palette, scale };
+  // Close up the body and the head are drawn afresh; what is worn on them is the near model's. Both levels are built
+  // the first time a body comes that close, so a crowd seen from afar builds neither.
+  const closeParts = (near: readonly CityMesh[]): CityMesh[] => pose === "sleeping" ? [...near] : [
+    shared(`person/close-body/${body}/${p.garment}/${pose}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age), true),
+    shared(`person/close-head/${head}/${p.shape}`, still, (m) => drawHead(m, p.age, p.shape, true, 24), true),
+    // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
+    ...near.slice(3),
+  ];
+  const face = (expression: FaceExpression): CityMesh => shared(`person/close-face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}`,
+    still, (m) => drawCloseFace(m, p.age, p, expression), true);
+  let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
+  const faces = new Map<FaceExpression, CityMesh>();
+  return {
+    mid: parts(false), shirt: p.shirt, palette: p.palette, scale,
+    get near() { return near ??= parts(true); },
+    get close() { return close ??= closeParts(this.near); },
+    face: (expression) => {
+      if (pose === "sleeping") return undefined;
+      let mesh = faces.get(expression);
+      if (!mesh) faces.set(expression, mesh = face(expression));
+      return mesh;
+    },
+  };
 }
