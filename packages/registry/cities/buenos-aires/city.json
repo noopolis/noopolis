@@ -809,7 +809,13 @@
       "tactile": "#e3bf2b"
     }
   },
-  "landmarks": {},
+  "landmarks": {
+    "obelisco": "buenos-aires/obelisco",
+    "casa-rosada": "buenos-aires/casa-rosada",
+    "congreso": "buenos-aires/congreso",
+    "teatro-colon": "buenos-aires/teatro-colon",
+    "palacio-barolo": "buenos-aires/palacio-barolo"
+  },
   "landmarksFrom": [
     "buenos-aires-almagro"
   ],

@@ -38,7 +38,7 @@ export function sharedGround(a: MapBuilding, b: MapBuilding): number {
 }
 
 /** Settles `buildings` in place, pausing as it goes. `around` finds the buildings whose box meets a box. */
-export function* settleBuildings(buildings: readonly MapBuilding[], around: BuildingsIn): Generator<void, void, void> {
+export function* settleBuildings(buildings: readonly MapBuilding[], around: BuildingsIn, landmarks?: ReadonlySet<string>): Generator<void, void, void> {
   yield* rehomeParts(buildings, around);
   // Each drawn building's overlaps with the drawn buildings after it.
   const overlaps = new Map<MapBuilding, { other: MapBuilding; ground: number }[]>();
@@ -62,6 +62,7 @@ export function* settleBuildings(buildings: readonly MapBuilding[], around: Buil
   // Laid across two or more other plain buildings, through the walls of one at least: an outline mapped as a
   // building, or a hall under the street. (A building part is mapped with care; its overlaps are settled in pairs.)
   for (const [b, list] of overlaps) {
+    if (b.name && landmarks?.has(b.name)) continue;
     const shares = list.filter(({ other }) => other.partOf === undefined)
       .map(({ other, ground }) => ground / Math.min(area(b), area(other))).filter((share) => share >= ACROSS);
     if (b.partOf === undefined && shares.length >= 2 && shares.some((share) => share < INSIDE)) b.hidden = true;

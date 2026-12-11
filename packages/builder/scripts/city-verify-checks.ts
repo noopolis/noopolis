@@ -15,7 +15,7 @@ import { skippedBuilding } from "../src/worlds/engines/street/three/city-backdro
 import { BackdropIndex } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { homeFinish } from "../src/worlds/engines/street/layout/city-home-finishes.ts";
 import { landmarkBuilders } from "../src/worlds/engines/street/layout/city-landmark-builders.ts";
-import { cityMap, type CityMap, type MapBuilding, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { cityMap, decodeCityMap, type CityMap, type MapBuilding, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_MAP_VERSION } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { typologyOf } from "../src/worlds/engines/street/layout/city-map-homes.ts";
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
@@ -36,7 +36,7 @@ import { cityMapFiles } from "#city-maps";
 import type { CityMapFiles, SettledBuilding, SettledMap } from "../src/worlds/engines/street/layout/city-map-settled.ts";
 import { isPaged, loadWorkingMap } from "../src/worlds/engines/street/layout/city-paged.ts";
 import { decodeOverview, type CityOverviewFile } from "../src/worlds/engines/street/layout/city-overview-format.ts";
-import { pageAt, pageBox } from "../src/worlds/engines/street/layout/city-pages.ts";
+import { pageAt, pageBox, pagesInBox } from "../src/worlds/engines/street/layout/city-pages.ts";
 
 export type CheckStatus = "pass" | "fail" | "human" | "browser";
 export interface Check { section: string; label: string; status: CheckStatus; detail?: string }
@@ -238,13 +238,30 @@ function look(city: City, check: Add, human: Human): void {
   human("Look", "night lighting: lamps, lit windows and the signature light; water reflections dark between lights");
 }
 
+function* aroundFeature(city: City, map: CityMap, at: [number, number]): Generator<CityMap> {
+  yield map;
+  if (!isPaged(city)) return;
+  const folder = folderOf(city.id);
+  const overview = decodeOverview(JSON.parse(readFileSync(new URL("overview.json", folder), "utf8")) as CityOverviewFile);
+  const [east, south] = at;
+  const keys = pagesInBox(overview.grid, new Set(overview.pages.keys()), [east - 40, east + 40, south - 40, south + 40]);
+  for (const key of keys) {
+    const data = JSON.parse(readFileSync(new URL("pages/" + key + ".json", folder), "utf8")) as CityMapFiles;
+    yield decodeCityMap(city.id, data, "kept");
+  }
+}
+
 function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
     const feature = city.areas.find((a) => a.id === area && a.role === "landmark");
     // A landmark mapped without its name is the unnamed one by its area's point, never another city's unnamed landmark.
     const from = (b: MapBuilding): number => feature ? Math.hypot(b.centre[0] - feature.at[0], b.centre[1] - feature.at[1]) : Infinity;
-    const building = feature && map.buildings.find((b) => (b.name === feature.name || !b.name && from(b) < 40) && mapLandmark(map, b));
-    const near = building && from(building) < 40;
+    let near = false;
+    if (feature) for (const candidate of aroundFeature(city, map, feature.at)) {
+      near = candidate.buildings.some(building => (!building.name || building.name === feature.name) &&
+        from(building) < 40 && mapLandmark(candidate, building) === landmarkBuilders[builder]);
+      if (near) break;
+    }
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }
@@ -261,6 +278,16 @@ function interiors(city: City, map: CityMap, check: Add, human: Human): void {
   for (const b of homes) {
     const typology = typologyOf(city, b);
     if (typology) counts.set(typology.id, (counts.get(typology.id) ?? 0) + 1);
+  }
+  if (isPaged(city)) for (const type of city.definition.typologies) {
+    if (counts.has(type.id)) continue;
+    const area = city.areas.find(area => type.when.districts?.includes(area.id));
+    if (!area) continue;
+    for (const candidate of aroundFeature(city, map, area.at)) {
+      const count = candidate.buildings.filter(building => building.use === "house" && !building.outline && !building.hidden &&
+        typologyOf(city, building)?.id === type.id).length;
+      if (count) { counts.set(type.id, count); break; }
+    }
   }
   for (const typology of new Set(city.definition.typologies.map((t) => t.id)))
     check("Interiors", "typology " + typology + " lays homes out and the skin finishes them", (counts.get(typology) ?? 0) > 0 && !!homeFinish(typology),

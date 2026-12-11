@@ -255,8 +255,12 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
         }
     return found;
   };
-  if (settling === "here" || (settling === "kept" && !applySettled(buildings, kept, file.buildings.rings.length)))
-    yield* settleBuildings(buildings, inBox);
+  const cityMeta = findCityById(id);
+  if (settling === "here" || (settling === "kept" && !applySettled(buildings, kept, file.buildings.rings.length))) {
+    const landmarks = cityMeta?.definition.map.pages ? new Set(cityMeta.areas.filter(area =>
+      area.role === "landmark" && cityMeta.definition.landmarks[area.id]).map(area => area.name)) : undefined;
+    yield* settleBuildings(buildings, inBox, landmarks);
+  }
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
@@ -272,7 +276,6 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   yield;
   const runs = decodeRuns;
   const bounds: MapBox = [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0];
-  const cityMeta = findCityById(id);
   const plateaus: TerrainPlateauSpec[] = (cityMeta?.definition.terrain?.plateaus ?? []).map((p) => {
     const ring = p.ring.map((ll) => cityMeta!.projection.point(ll));
     return {

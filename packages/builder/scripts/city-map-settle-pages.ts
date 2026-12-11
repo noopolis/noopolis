@@ -11,8 +11,10 @@ import type { CityMapFiles, SettledBuilding } from "../src/worlds/engines/street
 import { pageAt } from "../src/worlds/engines/street/layout/city-pages.ts";
 
 const id = process.argv[2] ?? "";
+const selected = process.argv[3];
 const folder = new URL(`../../registry/cities/${id}/pages/`, import.meta.url);
 const keys = (await readdir(folder)).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5))
+  .filter(key => !selected || pageAt(key).every((coordinate, axis) => Math.abs(coordinate - pageAt(selected)[axis]!) <= 1))
   .sort((a, b) => { const [ca, ra] = pageAt(a), [cb, rb] = pageAt(b); return ra - rb || ca - cb; });
 const pages: CityMapFiles[] = [];
 for (const key of keys) pages.push(JSON.parse(await readFile(new URL(key + ".json", folder), "utf8")) as CityMapFiles);
@@ -41,7 +43,7 @@ for (const [i, key] of keys.entries()) {
   crossing += changes.filter((change) => change.index >= from && change.index < from + count && typeof change.partOf === "number"
     && (change.partOf < from || change.partOf >= from + count)).length;
   page.settled = { buildings: count, ringData: page.map.buildings.rings.length, changes: settled };
-  await writeFile(new URL(key + ".json", folder), JSON.stringify(page) + "\n");
+  if (!selected || key === selected) await writeFile(new URL(key + ".json", folder), JSON.stringify(page) + "\n");
   from += count;
 }
 console.log(`${keys.length} pages settled; ${crossing} parts kept apart from a building of another page`);
