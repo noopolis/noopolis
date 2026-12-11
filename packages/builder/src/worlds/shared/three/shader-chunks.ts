@@ -78,6 +78,19 @@ void sceneInk(vec3 color) {
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
 
+// Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
+// a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
+// storeys above would cast over the whole room. Needs the sun and daylight uniforms.
+const indoorChunk = `vec3 indoorLight(vec3 N){
+  vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
+  float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
+  vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));
+  float facing=.74+.26*clamp(dot(N,window)*.5+.5,0.,1.), sky=.9+.1*N.y;
+  vec3 daylight=vec3(1.05,.98,.89)*(.4+.66*day)*facing*sky;
+  vec3 lamps=vec3(1.,.8,.6)*(.62+.18*clamp(N.y,0.,1.));
+  return mix(daylight,lamps,clamp(nightGlow,0.,1.));
+}`;
+
 // Pass 0 draws models at an opacity, lit by directional sun with cast shadows and after dusk by baked lamps;
 // pass 1 draws solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision highp float;
@@ -87,6 +100,7 @@ flat in vec3 roomLampDir;
 in vec3 lightPoint;
 in vec3 smoothNormal;
 flat in float smoothLit;
+flat in float indoorLit;
 uniform vec2 viewAway;
 uniform float viewTilt;
 #ifdef STOREY_CUT
@@ -103,6 +117,7 @@ uniform int atmospherePass;
 in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
+${indoorChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
@@ -123,10 +138,10 @@ void main(){
   }
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
-  vec3 shaded=sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
+  vec3 shaded=indoorLit>0.5 && sunReceive>0.5 ? inkBase*indoorLight(N) : sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
-  if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && lightOn>0. && indoorLit<0.5) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
     float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
@@ -136,7 +151,7 @@ void main(){
   // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
   if(smoothLit>0.5 && lampFlag<0.5){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
-    vec3 ambient=sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
+    vec3 ambient=indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
   fragColor=vec4(skyTint(c),opacity);

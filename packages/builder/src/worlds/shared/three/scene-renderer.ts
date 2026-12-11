@@ -209,16 +209,16 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const part of parts) emit(part, material);
       return;
     }
-    opacity(draw.alpha, parts, bodies.draw(draw.bodies));
+    opacity(draw.alpha, parts, bodies.draw(draw.bodies), draw.indoor);
   }
   function moving(alpha: number, items: readonly BodyInstance[]): void {
     if (alpha > 0 && items.length) opacity(alpha, [], bodies.draw(items));
   }
-  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[]): void {
+  function opacity(alpha: number, parts: readonly BufferGeometry[], instanced: readonly BufferGeometry[], indoor = false): void {
     const passes: readonly ModelPass[] = alpha >= 1 ? ["solid"] : ["depth", "blend"];
     for (const pass of passes) {
       if (parts.length) {
-        const material = materials.model(false, pass, alpha);
+        const material = materials.model(false, pass, alpha, indoor);
         for (const part of parts) emit(part, material);
       }
       if (instanced.length) {

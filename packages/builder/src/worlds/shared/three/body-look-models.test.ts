@@ -149,3 +149,12 @@ test("to a real eye, people a few pixels tall share one stand-in body in their o
   assert.ok(drawn.filter(item => item.id === "b").every(item => item.palette === far.body?.look?.palette), "each in its own colours");
   assert.notEqual(body("a"), body("b"), "the near one keeps its own body");
 });
+
+test("a body inside a building is marked for indoor light, and a lamp-lit window figure keeps its own bit", () => {
+  const light = (pose: { inside?: boolean; roomLight?: number }): number | undefined =>
+    trafficInstances([{ id: "a", mode: "walk", at: [0, 0, 0], ...pose }])[0]?.roomLight;
+  assert.equal(light({}), undefined, "out in the street");
+  assert.equal(light({ inside: true }), 4, "indoors");
+  assert.equal(light({ roomLight: 1 }), 1, "a figure seen through a lit window");
+  assert.equal(light({ inside: true, roomLight: 1 }), 5, "both");
+});

@@ -384,7 +384,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (riders?.length) instance.riders = riders;
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode), alpha: .20 };
     }
-    if (pose.roomLight) instance.roomLight = 1;
+    if (pose.roomLight || pose.inside) instance.roomLight = (pose.roomLight ? 1 : 0) + (pose.inside ? 4 : 0); // lamp-lit 1, indoors 4
     if (pose.underground) instance.underground = true;
     if (pose.footFlow) instance.footFlow = pose.footFlow;
     if (pose.alpha !== undefined) instance.alpha = pose.alpha;

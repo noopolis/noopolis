@@ -179,7 +179,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part);
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
-          bodies: instances(detail?.parts, c) });
+          bodies: instances(detail?.parts, c), ...(part.indoor && { indoor: true }) });
       }
       if (!overlay?.replaceAll && fadedSpans?.length) {
         const valid = fadedSpans.filter(([a, b]) => b > a);

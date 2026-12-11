@@ -30,6 +30,8 @@ out vec3 lightPoint;
 // A close-up body model brings smooth vertex normals (look-smooth.ts); everything else is lit flat, face by face.
 out vec3 smoothNormal;
 flat out float smoothLit;
+flat out float indoorLit;
+uniform float indoorPass;
 ${trafficAttributes}
 ${sceneInkShader}
 ${skyVertexChunk(true)}
@@ -41,7 +43,9 @@ void main(){
   skyVertex(world);
   sunVertex(world);
   lightPoint=world;
-  bool smoothed=trafficPass && itemRoom>1.5;
+  // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts).
+  bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
+  indoorLit=trafficPass ? step(3.5,itemRoom) : indoorPass;
   smoothLit=smoothed?1.:0.;
   smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;
@@ -159,12 +163,13 @@ export class SceneMaterials {
     this.facadeModeUniform.value = mode;
   }
 
-  // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity.
-  model(traffic: boolean, pass: ModelPass, alpha = 1): RawShaderMaterial {
-    if (pass === "blend") return this.blend(EqualDepth, traffic, alpha);
-    return this.cached(traffic + "/" + pass, () => {
+  // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity. Models of a
+  // room's inside (`indoor`) take the daylight through its windows (shader-chunks.ts indoorLight).
+  model(traffic: boolean, pass: ModelPass, alpha = 1, indoor = false): RawShaderMaterial {
+    if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
+    return this.cached(traffic + "/" + pass + (indoor ? "/indoor" : ""), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
-      this.set(material, { trafficPass: traffic });
+      this.set(material, { trafficPass: traffic, indoorPass: indoor ? 1 : 0 });
       return material;
     });
   }
@@ -220,13 +225,13 @@ export class SceneMaterials {
   }
 
   // A pooled blend material, handed out once per frame so each draw keeps its own opacity.
-  private blend(depthFunc: typeof EqualDepth | typeof LessEqualDepth, traffic: boolean, alpha: number): RawShaderMaterial {
+  private blend(depthFunc: typeof EqualDepth | typeof LessEqualDepth, traffic: boolean, alpha: number, indoor = false): RawShaderMaterial {
     const material = (this.blends[this.usedBlends++] ??= this.create({
       blending: CustomBlending, blendSrc: SrcAlphaFactor, blendDst: OneMinusSrcAlphaFactor,
       blendSrcAlpha: OneFactor, blendDstAlpha: OneMinusSrcAlphaFactor,
     }));
     material.depthFunc = depthFunc;
-    this.set(material, { trafficPass: traffic, opacity: alpha });
+    this.set(material, { trafficPass: traffic, opacity: alpha, indoorPass: indoor ? 1 : 0 });
     return material;
   }
 
@@ -249,7 +254,7 @@ export class SceneMaterials {
       vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
-        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, ...this.sky,
+        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });
