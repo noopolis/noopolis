@@ -2,7 +2,7 @@
 // Usage (from packages/builder, with Chrome and NOOPOLIS_GPU=1 on a GPU machine):
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin> <out-dir>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts frames <origin|dist> <out.json>
-// `shots` writes street, mid and tour height screenshots by day and by night. `frames` reports frame gaps, the
+// `shots` writes street, mid and tour height screenshots by day and by night (PROBE_POSES and PROBE_TIMES choose others). `frames` reports frame gaps, the
 // main-thread work in each animation frame and, where the GPU offers timer queries, GPU time per frame, at rest,
 // along a tour flight and on a fast zoom from the whole city to the street; plus the first map, the first full
 // meshes and the bytes loaded. `dist` serves the static build.
@@ -28,7 +28,8 @@ const tourPath: Pose[] = [
   { anchor: [60, 5, 40], yaw: 0.8, tilt: 0.3, zoom: 16 },
   { anchor: [-60, 5, -14], yaw: 0.35, tilt: 0.24, zoom: 22 },
 ];
-const DAY = 13 * 60, NIGHT = 22 * 60 + 30;
+const DAY = 13 * 60, EVENING = 21 * 60 + 15, NIGHT = 22 * 60 + 30;
+const TIMES: Readonly<Record<string, number>> = { day: DAY, evening: EVENING, night: NIGHT };
 // PROBE_QUICK=1 shortens every timed stretch tenfold, to check the probe itself.
 const span = (ms: number): number => process.env["PROBE_QUICK"] ? ms / 10 : ms;
 
@@ -122,7 +123,8 @@ async function shots(origin: string, out: string): Promise<void> {
     await openAmsterdam(page, origin, poses["mid"]!, true);
     await page.addStyleTag({ content: ".topbar,.rail,.inspector,.outline-panel,.workspace-sidebar,.live-mount,.view-dock,.city-minimap,.map-dock,.gesture-hint,.stage-tools,.world-hud,.add-wrap,.orbit-nodes,.map-credit,.load-progress{visibility:hidden!important}" });
     const chosen: Record<string, Pose> = process.env["PROBE_POSES"] ? JSON.parse(process.env["PROBE_POSES"]) as Record<string, Pose> : poses;
-    const times = process.env["PROBE_TIMES"] === "day" ? [["day", DAY]] as const : [["day", DAY], ["night", NIGHT]] as const;
+    // PROBE_TIMES lists the times of day to shoot (day, evening, night), day and night by default.
+    const times = (process.env["PROBE_TIMES"] ?? "day,night").split(",").map((name) => [name, TIMES[name] ?? DAY] as const);
     for (const [name, pose] of Object.entries(chosen)) for (const [time, minute] of times) {
       await setPose(page, pose);
       await settled(page);
