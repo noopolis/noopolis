@@ -50,7 +50,7 @@ export interface FootprintFloor extends WalkFloor {
 }
 
 const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
-// The home rooms someone stands at the window of.
+// The home rooms someone stands at the window of; the street front is the plan's -x (place-frame.ts).
 const WINDOW_ROOMS = new Set(["living", "apartment", "kitchen", "bedroom"]);
 
 /** One floor laid out on its footprint, in plan coordinates. Without a mesh to draw into, it only places people. */
@@ -138,7 +138,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
       : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, walk: { door: doorAt, apron: APRON } });
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
-      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt) : [];
+      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0]) : [];
     const homePlaces = [...furnished.homePlaces ?? [], ...windows];
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
