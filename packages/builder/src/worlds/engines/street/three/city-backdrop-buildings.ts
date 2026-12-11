@@ -5,8 +5,7 @@ import { redRoomEdge } from "../layout/city-map-night-windows.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { ringArea } from "../../../shared/layout/index.ts";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
 import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
@@ -18,6 +17,7 @@ import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
+import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-porteno.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/index.ts";
@@ -221,7 +221,7 @@ export interface WallSinks { facades: FacadeSink; red: ReadonlyMap<number, Reado
  *  landmark of the `map` draws as its own model in the tile of its first part. */
 export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: readonly MapBuilding[], around: readonly MapBuilding[],
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
-  const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry";
+  const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry", porteno = hasPortenoDressing(city);
   const elev = map ? cityRailElevation(map) : undefined;
   const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
   const recordFlat = (index: number, fn: () => void): void => {
@@ -245,13 +245,13 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    const exposed = dressing === "zakkyo" ? [] as ExposedEdge[] : undefined;
+    const exposed = dressing === "zakkyo" || porteno ? [] as ExposedEdge[] : undefined;
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     roof(sink, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
-    else if (exposed) drawZakkyoBuildingDetails(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
+    else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
 }

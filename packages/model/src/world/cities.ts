@@ -111,6 +111,12 @@ const streetscapeSchema = z.strictObject({
   shopCounters: z.boolean().optional(),
   electionNotices: z.boolean().optional(),
   viaductShops: z.array(viaductShopSchema).optional(),
+  // Río de la Plata dressing on backdrop houses: the water tank on each flat roof, the roof terrace's parapet and
+  // washing, balconies on each storey of a block's fronts and canvas awnings under the shop signs of the avenues.
+  rooftopTanks: z.boolean().optional(),
+  roofTerraces: z.boolean().optional(),
+  balconies: z.boolean().optional(),
+  shopAwnings: z.boolean().optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 

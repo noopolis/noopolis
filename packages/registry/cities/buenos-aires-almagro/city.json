@@ -168,6 +168,13 @@
       "tactile": "#e3bf2b"
     }
   },
+  "streetscape": {
+    "rooftopHeadroom": 2,
+    "rooftopTanks": true,
+    "roofTerraces": true,
+    "balconies": true,
+    "shopAwnings": true
+  },
   "landmarks": {
     "palacio-raggio": "buenos-aires-almagro/palacio-raggio",
     "basilica-maria-auxiliadora": "buenos-aires-almagro/san-carlos",
