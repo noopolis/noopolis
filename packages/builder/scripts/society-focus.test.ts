@@ -11,6 +11,7 @@ describe("what a person is busy with", () => {
     expect(nowDoing({ day }, { minute: 571, places })).toBe("Your schedule has you at Clank & Slop common room since 09:28. Next on your schedule, at 09:58: Editors' desk.");
     expect(nowDoing({ day }, { minute: 480, places })).toBe("Your planned day has not started yet. Next on your schedule, at 08:25: Editors' desk.");
     expect(nowDoing({ day }, { minute: 1200, places })).toBe("Your schedule has you at Brass flat since 18:20.");
+    expect(nowDoing({ day }, { minute: 600, places }), "a stop hours away is not named").toBe("Your schedule has you at Editors' desk since 09:58.");
     expect(nowDoing({}, { minute: 600, places })).toBe("");
   });
 

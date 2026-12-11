@@ -67,6 +67,15 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.ok(Math.abs(arrives - 447) <= 3, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
 });
 
+test("Brewed Awakening's talk knows the jobs: Crema-12 makes the drinks at the counter, Max takes orders, serves and takes payment", () => {
+  const people = validateSociety(registryDocument("society/scene-brewed-awakening")).people;
+  const duties = (id: string): string => { const p = people.find((person) => person.id === id); return [p?.role, p?.story, p?.instructions].join(" "); };
+  assert.match(duties("crema-12"), /at the counter/);
+  assert.match(duties("crema-12"), /never leaves it/);
+  assert.match(duties("crema-12"), /grind, pull shots, steam milk/);
+  assert.match(duties("max-blackwood"), /Take the orders and call them to Crema-12, carry the drinks to the tables, clear the cups and take payment/);
+});
+
 test("Brewed Awakening ships with Payroll: its till pays Crema-12 and Max a wage at 18:00", () => {
   const project = validateSociety(registryDocument("society/scene-brewed-awakening"));
   const cafe = project.teams.find((team) => team.id === "brewed-awakening");
