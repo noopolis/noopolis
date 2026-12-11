@@ -25,6 +25,19 @@ export function jungianParts(pole: JungianPole): MindPart[] {
   return ["persona", "ego", "shadow", "self", pole].map((id) => ({ id, ...JUNGIAN[id] ?? { name: id, voice: "" } }));
 }
 
+/** Whether a stored list is inner parts a mind can hold: named, with unique ids and a voice each, at most MAX_MIND_PARTS. */
+export function validMindParts(value: unknown): value is MindPart[] {
+  if (!Array.isArray(value) || value.length > MAX_MIND_PARTS) return false;
+  const ids = new Set<string>();
+  for (const part of value as unknown[]) {
+    if (!part || typeof part !== "object") return false;
+    const { id, name, voice } = part as Record<string, unknown>;
+    if (typeof id !== "string" || !id || ids.has(id) || typeof name !== "string" || !name.trim() || typeof voice !== "string" || voice.length > 4000) return false;
+    ids.add(id);
+  }
+  return true;
+}
+
 /** A person's inner parts, none when its mind is one voice. */
 export const innerParts = (person: Pick<Person, "mind">): readonly MindPart[] => person.mind?.parts ?? [];
 

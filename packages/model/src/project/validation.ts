@@ -1,5 +1,6 @@
 import { CANVAS_LIMIT, COLORS, BUILDING_USES, GROUP_TYPES, children, entities, validTrip } from "./model-schema.ts";
 import { connection } from "./access.ts";
+import { validMindParts } from "./inner-mind.ts";
 import { checkWorldAxes } from "../world/districts.ts";
 import { readPublicTransport } from "./public-transport.ts";
 import { readLocalTravelModes } from "./world-transport-modes.ts";
@@ -160,7 +161,9 @@ export function validateSociety(input: unknown): Society {
     if (p.householdRole !== undefined && !["adult", "child"].includes(p.householdRole)) fail();
     const mind: unknown = p.mind;
     if (mind !== undefined && (!mind || typeof mind !== "object" || Array.isArray(mind) ||
-        Object.keys(mind).some((k) => !["body", "rules", "voice"].includes(k)) ||
+        Object.keys(mind).some((k) => !["body", "rules", "voice", "parts", "model"].includes(k)) ||
+        (p.mind?.parts !== undefined && !validMindParts(p.mind.parts)) ||
+        (p.mind?.model !== undefined && (!str(p.mind.model) || p.mind.model.length > 240)) ||
         (p.mind?.body !== undefined && !["mechanical", "llm"].includes(p.mind.body)) ||
         (p.mind?.rules !== undefined && !["deterministic", "stochastic"].includes(p.mind.rules)) ||
         (p.mind?.voice !== undefined && typeof p.mind.voice !== "boolean"))) fail();
