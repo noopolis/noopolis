@@ -265,6 +265,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   function speed(run: boolean): void {
     if (run === fast) return;
     fast = run;
+    // The wait for the people followed starts over at the new pace: slowed down for their trip, it is theirs to fill.
+    gapFrom = clock;
     later ||= run;
     pace(run ? FAST : PACE);
     pane.dataset["tourPace"] = run ? "fast" : "tour";
