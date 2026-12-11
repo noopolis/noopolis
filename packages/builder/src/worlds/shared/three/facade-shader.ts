@@ -146,10 +146,12 @@ void main(){
   // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
   // windows, a string course at each floor, a cornice band over a rusticated ground floor.
   bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
+  bool zinc=localFront&&seed>=256.;
   bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
   bool house=style<3.5;
   bool curtain=style>6.5;
   float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
+  if(zinc){ground=1.09;storey=1.15;}
   float k=0.,y0=0.,h=roof;
   if(style<3.5||style>5.5){
     k=up<ground?0.:1.+floor((up-ground)/storey);
@@ -203,12 +205,16 @@ void main(){
   }else{
     hw=.44*bay;lo=k<.5?.12:.22;hi=k<.5?1.46:1.06;
   }
-  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=.26;hi=1.1;}
-  if(door&&!classical){lo=0.;hi=1.3;hw=min(.24,.3*bay);}
+  if(stucco&&k>.5){hw=min(.25,.3*bay);lo=localFront?.12:.26;hi=1.1;}
+  if(zinc){
+    door=k<.5&&mod(col+seed,3.)<.5;
+    hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;
+  }
+  if(door&&!classical){lo=0.;hi=zinc?.93:1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
   float roofHere=roof+(col+.5-along)*slope-abs(slope)*hw/bay;
-  bool shows=hi>lo+.15&&y0+hi+(classical?.16:(house?.22:.12))<=roofHere&&(classical||style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
+  bool shows=hi>lo+.15&&y0+hi+(zinc?.06:classical?.16:(house?.22:.12))<=roofHere&&(classical||style<5.5||curtain||rand(seed,col,k)<.55)&&(style!=5.||roof>.55);
   float share=.35+.2*rand(seed,1.,1.)+.3*(rand(seed,k,7.)-.5);
   if(style>1.5&&style<2.5&&k<.5)share=.85;
   if(classical)share=taberna?.72:(k>=1.?.32:.15);
@@ -263,7 +269,8 @@ void main(){
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
-  vec3 base=color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
+  vec3 spill=lampLight(lightAt(point))*nightGlow;
+  vec3 base=color+wallAlbedo*spill;
   if(classical){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -286,24 +293,42 @@ void main(){
   vec3 detail=base;
   if(localFront){
     float wear=rand(seed,col,8.);
-    detail*=1.-.15*wear*(1.-smoothstep(0.,.68,up));
-    if(seed>=256.){
-      if(seed>=384.){
-        float paint=mod(seed+floor(col/2.)+k*(1.+mod(seed,3.)),5.);
-        vec3 pigment=paint<1.?vec3(1.,.71,.06):paint<2.?vec3(.04,.5,.88):paint<3.?vec3(.06,.76,.53):
-          paint<4.?vec3(.99,.16,.09):vec3(.94,.38,.07);
-        detail=mix(detail,sunShadeWith(pigment*shade,sunFace,shadowVis),.93);
-      }
-      detail*=1.+.11*cos(along*bay*124.)*(1.-smoothstep(.01,.055,wx));
-      detail=mix(detail,trim,span(y,0.,.045,wy)*fine);
+    float width=along*bay;
+    float leak=.5+.3*sin(width*12.7+seed)+.2*sin(width*29.+up*2.7);
+    float dirt=(.25+.28*wear)*(1.-smoothstep(.03,.24+.53*leak,up));
+    float grit=rand(seed,floor(width*27.),floor(up*32.));
+    if(zinc){
+      bool horizontal=seed>=384.&&rand(seed,12.,1.)<.81;
+      float fold=horizontal?up*165.:width*182.;
+      // Adjoining rooms can use different paint tins. Keep sheets continuous
+      // across floors and vary the length of each run, as on the conventillos.
+      float room=floor(col/(1.6+rand(seed,17.,9.)*1.7)+.5);
+      float paintChoice=rand(seed,room,32.);
+      vec3 panel=paintChoice<.16?vec3(.85,.51,.099):paintChoice<.32?vec3(.31,.69,.65):albedo;
+      if(seed<384.)panel=albedo;
+      vec3 paint=sunShadeWith(panel*1.29,sunFace,shadowVis)+panel*spill;
+      paint+=panel*vec3(.11,.093,.069)*(1.-nightGlow);
+      detail=mix(detail,paint,.91);
+      detail*=1.+(.19*cos(fold)+.052*sin(fold*2.))*(1.-smoothstep(.006,.036,horizontal?wy:wx));
+      detail*=1.-.19*span(mod(width,.4),0.,.007,wx)*fine;
+      detail=mix(detail,wood,span(y,0.,.049,wy)*fine);
+      float framePaint=rand(seed,6.,10.);
+      vec3 enamel=framePaint<.3?vec3(.69,.12,.08):framePaint<.58?vec3(.08,.33,.51):framePaint<.8?vec3(.12,.48,.31):vec3(.89,.73,.47);
+      trim=mix(wood,sunShadeWith(enamel*1.14,sunFace,shadowVis)+enamel*spill,.91);
+      if(up<.21)detail=mix(detail,wood,.63);
+    }else if(stucco){
+      detail=mix(detail,sunShadeWith(albedo*1.1,sunFace,shadowVis)+albedo*spill,.68);
     }
+    detail*=1.-dirt-.12*exp(-max(roof-up,0.)*4.)+.11*(grit-.5)*fine;
+    detail*=1.-.17*leak*(1.-smoothstep(0.,.33,abs(y-lo)))*span(abs(x),hw-.05,hw+.06,wx)*fine;
+    if(shows)detail*=1.-.29*span(x,-hw-.06,hw+.04,wx)*span(y,lo-.08,hi+.04,wy)*fine;
     if(shows&&!door){
       bool shop=k<.5&&style>1.5&&style<2.5;
       float draw=rand(seed,col,k+183.);
-      float closed=shop?(draw<.18?1.:.05):smoothstep(.38,1.,draw)*.88;
+      float closed=shop?(draw<.18?1.:.05):smoothstep(.21,1.,draw)*.81;
       float roll=span(y,hi-(hi-lo)*closed,hi,wy);
       vec3 slats=shop?mix(trim,wood,.52):mix(trim,wood,.12+.5*wear);
-      slats*=.88+.12*cos(y*104.)*(1.-smoothstep(.02,.07,wy));
+      slats*=.81+.19*cos(y*164.)*(1.-smoothstep(.012,.036,wy));
       glass=mix(glass,slats,roll*fine);
     }
   }
@@ -317,6 +342,12 @@ void main(){
     o=max(o,span(up,roof-.3,roof+1.,wy));
     detail*=1.-.14*(1.-upper)*span(mod(up,.24),0.,.03,wy)*fine;
     detail=mix(detail,orn,o*fine);
+    if(localFront){
+      float hood=upper*span(x,-hw-.14,hw+.14,wx);
+      float key=upper*span(x,-.048,.048,wx)*span(y,hi-.04,hi+.18,wy);
+      detail*=1.-fine*(.36*hood*span(y,hi+.03,hi+.077,wy)+.26*span(y,.96*h,h,wy));
+      detail=mix(detail,orn*1.14,fine*max(key,hood*span(y,hi+.125,hi+.157,wy)));
+    }
   }
   if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);

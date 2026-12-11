@@ -3,7 +3,7 @@ import type { Point } from "../layout/index.ts";
 
 const mound = (v: number, center: number, spread: number): number => Math.exp(-(((v - center) / spread) ** 2));
 
-/** Surface atlas tile 1 holds grain. Negative metalness selects skin, hair or cloth. */
+/** The right edge of atlas tile zero holds grain, clear of the plain samples in the centre and corner. Negative metalness selects skin, hair or cloth. */
 export function finishPerson(mesh: CityMesh, kind: "head" | "face" | "hair" | "body", coordinates?: WeakMap<Point, Point>): void {
   if (mesh.surfaceData) return;
   const data = new Float32Array(mesh.vertexCount * 4);
@@ -45,7 +45,7 @@ export function finishPerson(mesh: CityMesh, kind: "head" | "face" | "hair" | "b
 
 export const personFragment = `
 vec3 personColour(vec3 shade,vec3 n,vec3 eye,vec4 f,sampler2D atlas,float glow){
-  vec2 tex=(vec2(1.,0.)+vec2(.035,.07)+fract(f.xy)*vec2(.93,.86))*.25;
+  vec2 tex=(vec2(41.,2.)+fract(f.xy*vec2(2.7,1.))*vec2(22.,28.))/vec2(256.,128.);
   float grain=texture(atlas,tex).r-.5;
   float facing=clamp(dot(n,eye),0.,1.);
   float rim=(1.-facing)*(1.-facing);

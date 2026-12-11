@@ -3,8 +3,8 @@
 // A crowd of thousands draws from a few dozen models, each instanced, in each person's own colours.
 import type { CityMesh } from "./city-mesh.ts";
 import { lookPart as sharedPart, type MeshSink } from "./look-kit.ts";
-import { bone, gaitKinds, restSkeleton, robotSeatHeight, type BodyGait, type MeshSkin, type Palette, type Prop } from "../layout/index.ts";
-import { drawProp, propBone } from "./look-person-props.ts";
+import { bone, gaitKinds, hasInteriorKit, restSkeleton, robotSeatHeight, type BodyGait, type MeshSkin, type Palette, type Prop } from "../layout/index.ts";
+import { drawProp, kitProp, propBone } from "./look-person-props.ts";
 import { frameKey, frameOf, personOf, seatContact, type PersonPose } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
 import { remapped, restPlaced } from "./look-rest.ts";
@@ -78,7 +78,8 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   };
   const prop = (kind: Prop): CityMesh => {
     const { rest, measures } = (artClose ?? artNear)?.skin ?? skin(false);
-    const mesh = sharedPart(`person/prop/${kind}/${body}/${pose}/${scale}/${measures.armZ}`, still, (m) => drawProp(m, kind, rest));
+    const kit = kitProp(kind) && hasInteriorKit("near") ? "/kit" : "";
+    const mesh = sharedPart(`person/prop/${kind}${kit}/${body}/${pose}/${scale}/${measures.armZ}`, still, (m) => drawProp(m, kind, rest));
     mesh.skin = { rest, measures, bone: propBone(kind) };
     return mesh;
   };

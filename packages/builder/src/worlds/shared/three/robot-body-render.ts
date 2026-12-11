@@ -157,7 +157,9 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const live = idleAt !== undefined && Number.isFinite(idleAt);
     const speech = acting.speech?.get(id);
     const shown = face && look.face(speech ? "talking" : face, live && blinking(id, idleAt));
-    const meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
+    // Keep idle poses active in the crowd. Only the closest animals need subdivided skins and the coat atlas.
+    const crowd = !face && !candidate.selected && (look.look === "dog" || look.look === "cat" || look.look === "horse");
+    const meshes = crowd ? [look.mid] : face ? (shown ? [...look.close, shown] : look.close) : look.near;
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
     const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);

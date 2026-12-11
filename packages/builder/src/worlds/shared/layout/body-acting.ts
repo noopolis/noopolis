@@ -8,6 +8,7 @@ import { liveNoise, type SpeechPose } from "../../core/index.ts";
 import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
 import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
 import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
+import { homeActMotion, homeActPose } from "./home-poses.ts";
 import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
   type RestPlace, type SofaKey } from "./rest-poses.ts";
 
@@ -53,6 +54,9 @@ interface Key { name: string; start: number; build(): HeldPose }
 function keyAt(input: ActInput, t: number): Key {
   const { id, rest, place, mateId } = input, seed = liveNoise(id, "body-acting"), v = liveNoise(id, "body-acting-side");
   if (place.kind === "bed") return { name: "bed", start: -Infinity, build: () => bedPose(0, rest) };
+  // Something in hand at home (home-poses.ts) holds while it lasts.
+  const doing = place.act && homeActPose(place.act, rest, place, v);
+  if (doing && place.act) return { name: place.act, start: -Infinity, build: () => doing };
   if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v, place.top, place.front) };
   if (place.kind === "table" || place.kind === "desk") {
     const work = place.kind === "desk" ? "type" : "eat", s = segment(t, 25, 70, seed);
@@ -153,7 +157,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   out.root[2] += .008 * shift;
   if (place.kind === "stove") out.root[2] += .015 * shift;
   // Gaze: places it springs between, toward the partner while they talk, back to the phone or the work.
-  const busy = key === "phone" || key === "eat" || key === "type" || key === "counter";
+  const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act;
   const m = place.mate?.side ?? 0, toward = -m * (place.kind === "sofa" ? .75 : .2);
   const look = springHold(t, [2.2, 6.5], 8, s2 + 2, .45, -.45, .45), nod = springHold(t, [3, 8], 7, s2 + 3, .5, -.15, .15);
   const attention = input.speech?.attention ?? (talking ? 1 : 0), listening = input.listening ?? (mateTalking ? 1 : 0);
@@ -191,7 +195,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   }
   // A foot that taps in bouts.
   const tap = pulse(t, [20, 70], 7, s2 + 8);
-  if (tap > 0 && place.kind !== "stove") {
+  if (tap > 0 && place.kind !== "stove" && place.kind !== "stand") {
     const f = out.feet[s2 < .5 ? 0 : 1];
     f.turn = [(f.turn?.[0] ?? 0) + .18 * tap * Math.max(0, beat(t, 2.4)), f.turn?.[1] ?? 0, f.turn?.[2] ?? 0];
   }
@@ -206,7 +210,7 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     out.head[0] -= .12 * bite;
   } else if (key === "type") {
     for (const i of [0, 1] as const) out.hands[i].at[1] += .006 * Math.max(0, beat(t, 3.1 + i * .7, s2 + i));
-  }
+  } else homeActMotion(key, t, out, s2, chest);
   return out;
 }
 

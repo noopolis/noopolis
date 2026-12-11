@@ -145,7 +145,12 @@ what the other folders use; when a new caller needs a file the facade does not l
   (`blender/build_interiors.py`): `shared/three/interiors/{near,far}.glb`, loaded lazily when a cutaway opens, and
   each fixture's sheet in `shared/layout/interior-kit.json`, which layout reads without the models. Furnishing records
   every fixture where it stands (`CitySolids.fixtures`) and draws the kit once it is in, its procedural stand-in until
-  then. A fixture someone stands at shows in use (`kit-use.ts`: the fridge door open, the hob aglow).
+  then. A fixture someone stands at shows in use (`kit-use.ts`: the fridge door open, the hob aglow), and a TV
+  (`home-screen.ts`, the kit's `tv-unit` and console) shows a game while someone sits before it. Screens show pictures
+  painted in `home-pictures.ts`; the phone and controller in a hand are the kit's (`look-person-props.ts`). A resident with no trips lives a
+  whole day at home (`home-day.ts`): the bathroom, meals cooked and eaten together, work at the table for whoever has a
+  laptop, chores at the sink, a repair, calls at a window (`home-windows.ts`), a nap and a book on the bed, the
+  household's window moments (`team.homeDay`) and the sofa only in the evening; `home-poses.ts` holds what the hands do.
 - Vehicles use paired Blender assets (`blender/build_vehicles.py`). The WebGL painter calls `vehicleFrame` before
   expanding body parts. It requests only the visible model and detail level. The original mesh remains the software
   and loading fallback. `bindFleetPart` ties a train section, door or boat to the mesh the simulation already places.

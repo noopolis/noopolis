@@ -59,6 +59,18 @@
         "leadId": null,
         "dynamics": "Two people and four walls: one open room all day, nowhere to go.",
         "groupType": "Household",
+        "homeDay": {
+          "breakfast": "08:00",
+          "dinner": "21:15",
+          "moments": [
+            {
+              "at": "21:00",
+              "minutes": 8,
+              "act": "applaud",
+              "label": "The 21:00 applause for health workers from the windows and balconies"
+            }
+          ]
+        },
         "bundles": [
           {
             "bundle": "room-with-rules",

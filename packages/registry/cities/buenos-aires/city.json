@@ -828,6 +828,7 @@
     "bus": true
   },
   "night": {
+    "accent": [0.83, 0.91, 1],
     "windows": [
       {
         "streets": [

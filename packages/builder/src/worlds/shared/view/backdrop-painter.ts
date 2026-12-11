@@ -16,7 +16,7 @@ const LOD_FADE = 250;
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number): BackdropDraw | null;
+    day?: number, glow?: number): BackdropDraw | null;
   stats(): TileStats | null;
   clear(): void;
 }
@@ -41,7 +41,7 @@ export function backdropPainter(): BackdropPainter {
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0) {
       if (source !== backdrop) {
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
@@ -105,7 +105,7 @@ export function backdropPainter(): BackdropPainter {
       }
       return {
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
-        light: backdrop.light?.() ?? null,
+        light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),

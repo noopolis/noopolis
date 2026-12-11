@@ -25,6 +25,12 @@ for (const [area, key, height] of [
     const mesh = citySolids();
     assert.equal(landmark.draw(mesh, map, building), height / 2.4);
     assert.ok(mesh.faces.length > 10);
+    if (area === "obelisco") {
+      const windows = mesh.faces.filter(face => face.paint.rgb[0] < .15 && face.points.every(point => point[1]! > 24));
+      assert.equal(new Set(windows.map(face => face.points[0]![0]! > building.centre[0] ? 1 : -1)).size, 2);
+      assert.ok(mesh.faces.some(face => face.points.some(([east]) => Math.abs(east! - building.centre[0]) > 2.8)));
+    }
+    if (area === "palacio-barolo") assert.ok(mesh.faces.filter(face => face.paint.selfLit).length > 100);
     assert.ok(mesh.faces.every(face => face.points.every(point => point.every(Number.isFinite))));
     const highest = Math.max(...mesh.faces.flatMap(face => face.points.map(point => point[1]!)));
     assert.ok(Math.abs(highest * 2.4 - height) < .01);

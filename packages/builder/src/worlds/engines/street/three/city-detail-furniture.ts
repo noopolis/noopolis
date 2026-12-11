@@ -24,6 +24,7 @@ import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
 import { railSpan, streetProp } from "./street-kit.ts";
+import { caminitoLamp } from "./city-caminito.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
 const BOLLARD = rgb("#5e211b"), BOLLARD_CAP = rgb("#6f2a22"), WOOD = rgb("#8c6a48"), IRON = rgb("#2b2f2d");
@@ -120,6 +121,7 @@ function furniture(sink: BackdropSink, ground: GroundSink, index: DetailIndex, i
   const dy = index.map.hasTerrain ? index.map.groundOffset(item.at[0], item.at[1]) + terrainLayerLift(Layer.sidewalk) : 0;
   switch (item.kind) {
     case "lamp":
+      if (cityStreetscape(city)?.paintedStreet && caminitoLamp(sink, index, item.at)) return;
       lantern(sink, item.at, city, WALK_Y + dy);
       return;
     case "bollard":

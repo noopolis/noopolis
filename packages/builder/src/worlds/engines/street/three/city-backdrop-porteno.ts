@@ -10,6 +10,7 @@ import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
+import { frontFrame, shopFront, tortoniFront } from "./city-porteno-signs.ts";
 
 /** The part of a backdrop building the dressing reads: its outline, floor and roof line, and its seed. */
 export interface DressedShell {
@@ -39,8 +40,8 @@ export function paintedFronts(map: CityMap): Set<number> | undefined {
       const east = end[0] - start[0], south = end[1] - start[1], steps = Math.ceil(Math.hypot(east, south));
       for (let step = 0; step < steps; step++) {
         const along = step / steps;
-        for (const building of map.buildingsNear(start[0] + east * along, start[1] + south * along, 3.6))
-          if (building.use === "house" || building.use === "shop") fronts.add(building.index);
+        for (const building of map.buildingsNear(start[0] + east * along, start[1] + south * along, 4.9))
+          if (!building.hidden && (building.use === "house" || building.use === "shop")) fronts.add(building.index);
       }
     }
   }
@@ -131,11 +132,11 @@ function drawRoof(sink: BackdropSink, shell: DressedShell, tall: boolean, terrac
 }
 
 // A storey's balcony on a front: the slab's top and edge, and the railing over it (iron bars or a glass panel).
-function drawBalconies(sink: BackdropSink, e: ExposedEdge, floor: number, top: number, seed: number): void {
+function drawBalconies(sink: BackdropSink, e: ExposedEdge, floor: number, top: number, seed: number, ornate: boolean): void {
   const { a, b, length } = e;
   if (length < 1.8) return;
   const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length, nx = uz, nz = -ux, light = wallLight(nx, nz);
-  const h = hashOf(seed), run = (h & 3) !== 0, depth = 0.38, rail = (h >>> 2) % 3 === 0 ? GLASS_RAIL : BARS;
+  const h = hashOf(seed), run = (h & 3) !== 0, depth = ornate ? .31 : .38, rail = !ornate && (h >>> 2) % 3 === 0 ? GLASS_RAIL : BARS;
   // A running balcony across most of the front, or two French balconies a storey.
   const spans: [number, number][] = run ? [[0.12, 0.88]] : [[0.12, 0.4], [0.6, 0.88]];
   for (let y = floor + GROUND, n = 0; y + STOREY < top - 0.2 && n < 14; y += STOREY, n++)
@@ -145,13 +146,19 @@ function drawBalconies(sink: BackdropSink, e: ExposedEdge, floor: number, top: n
       sink.quad(p(s0, 0, 0.06), p(s1, 0, 0.06), p(s1, depth, 0.06), p(s0, depth, 0.06), SLAB, 1);
       sink.quad(p(s0, depth, -0.04), p(s1, depth, -0.04), p(s1, depth, 0.06), p(s0, depth, 0.06), SLAB, light);
       // The railing seen through: its bars as a lighter screen under the dark handrail.
-      if (rail === GLASS_RAIL || n > 3) {
+      if (rail === GLASS_RAIL || n > (ornate ? 5 : 3)) {
         sink.quad(p(s0, depth, 0.06), p(s1, depth, 0.06), p(s1, depth, 0.44), p(s0, depth, 0.44), rail, light * 0.9);
       } else {
-        const bars = Math.min(10, Math.ceil(length * (s1 - s0) / .16));
+        const bars = Math.min(ornate ? 24 : 10, Math.ceil(length * (s1 - s0) / .12));
+        if (ornate) {
+          sink.quad(p(s0, depth, .13), p(s1, depth, .13), p(s1, depth, .156), p(s0, depth, .156), IRON, light);
+          sink.quad(p(s0, depth, .36), p(s1, depth, .36), p(s1, depth, .387), p(s0, depth, .387), IRON, light);
+        }
         for (let post = 0; post <= bars; post++) {
-          const at = s0 + (s1 - s0) * post / bars, end = at + .028 / length;
+          const at = s0 + (s1 - s0) * post / bars, end = at + .021 / length;
           sink.quad(p(at, depth, .06), p(end, depth, .06), p(end, depth, .44), p(at, depth, .44), IRON, light);
+          if (ornate && n < 3 && post % 2 === 1)
+            sink.quad(p(at - .052 / length, depth, .26), p(at, depth, .18), p(at + .052 / length, depth, .26), p(at, depth, .34), IRON, light);
         }
       }
       sink.quad(p(s0, depth + 0.01, 0.44), p(s1, depth + 0.01, 0.44), p(s1, depth + 0.01, 0.5), p(s0, depth + 0.01, 0.5), IRON, light);
@@ -165,8 +172,14 @@ function drawAwning(sink: BackdropSink, e: ExposedEdge, floor: number, seed: num
   const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length, nx = uz, nz = -ux, color = AWNINGS[hashOf(seed) % AWNINGS.length]!;
   const s0 = Math.min(0.25, length * 0.1), s1 = length - s0, y = floor + 1.18, depth = 0.7;
   const p = (s: number, out: number, dy: number): [number, number, number] => [a[0] + ux * s + nx * out, y + dy, a[1] + uz * s + nz * out];
-  sink.quad(p(s0, 0.02, 0.12), p(s1, 0.02, 0.12), p(s1, depth, -0.18), p(s0, depth, -0.18), color, 0.97);
-  sink.quad(p(s0, depth, -0.36), p(s1, depth, -0.36), p(s1, depth, -0.18), p(s0, depth, -0.18), color, wallLight(nx, nz));
+  const stripes = hashOf(seed + 11) % 4 === 0 ? Math.min(27, Math.floor(length / .25) * 2 + 1) : 1;
+  for (let stripe = 0; stripe < stripes; stripe++) {
+    const start = s0 + (s1 - s0) * stripe / stripes, end = s0 + (s1 - s0) * (stripe + 1) / stripes;
+    const paint = stripe % 2 ? PARAPET_CAP : color;
+    sink.quad(p(start, .02, .12), p(end, .02, .12), p(end, depth, -.12), p(start, depth, -.12), paint, .97);
+    sink.quad(p(start, depth, -.25), p(end, depth, -.25), p(end, depth, -.12), p(start, depth, -.12), paint, wallLight(nx, nz));
+  }
+  sink.quad(p(s0, depth, -.264), p(s1, depth, -.264), p(s1, depth, -.25), p(s0, depth, -.25), PARAPET_CAP);
 }
 
 export function streetFronts(index: DetailIndex, shell: DressedShell, avenues?: ReadonlySet<number>): ExposedEdge[] {
@@ -189,17 +202,27 @@ export function streetFronts(index: DetailIndex, shell: DressedShell, avenues?: 
 
 /** Dresses one backdrop building: its roof terrace and tank, its fronts' balconies, its shop's awning and sign. */
 export function drawPortenoBuildingDetails(sink: BackdropSink, facades: FacadeSink | undefined, cityId: string, shell: DressedShell,
-  exposed: readonly ExposedEdge[], avenueEdges: ReadonlySet<number> | undefined): void {
+  exposed: readonly ExposedEdge[], avenueEdges: ReadonlySet<number> | undefined, index?: DetailIndex): void {
   const s = cityStreetscape(cityId), use = shell.building.use;
   if (!s || shell.area < 6 || !["house", "shop", "civic"].includes(use)) return;
   const eave = shell.platform?.eave ?? shell.top, height = eave - shell.floor, tall = height > LOW + STOREY;
   if (!shell.capped && !shell.gable && !shell.platform && (shell.area > 20 || tall)) drawRoof(sink, shell, tall, !!s.roofTerraces, !!s.rooftopTanks);
   const fronts = [...exposed].filter((e) => e.length >= 1.4).sort((x, y) => y.length - x.length);
   for (const e of fronts.slice(0, shell.platform ? 2 : 1)) {
-    const seed = shell.building.index * 31 + e.index, shop = !!avenueEdges?.has(e.index) || use === "shop";
-    if (s.balconies && (tall || shell.platform || shell.seed >= 256) && use !== "civic") drawBalconies(sink, e, shell.floor, eave, seed);
+    const tortoni = index && tortoniFront(index, shell, e);
+    const seed = shell.building.index * 31 + e.index, shop = !!avenueEdges?.has(e.index) || use === "shop" || tortoni;
+    const ornate = shell.seed >= 128 && shell.seed < 256;
+    if (ornate) {
+      const { at, length } = frontFrame(e);
+      for (const [level, depth] of [[eave - .09, .19], [eave - .24, .12], [shell.floor + GROUND, .11]] as const) {
+        sink.quad(at(0, 0, level), at(length, 0, level), at(length, depth, level), at(0, depth, level), PARAPET, .61);
+        sink.quad(at(0, depth, level), at(length, depth, level), at(length, depth, level + .08), at(0, depth, level + .08), PARAPET_CAP);
+      }
+    }
+    if (s.balconies && (tall || shell.platform || shell.seed >= 256) && use !== "civic") drawBalconies(sink, e, shell.floor, eave, seed, ornate);
     if (s.shopAwnings && shop && height > GROUND + 0.4) {
-      if (hashOf(seed + 7) % 5 !== 0) drawAwning(sink, e, shell.floor, seed);
+      if (!tortoni && hashOf(seed + 7) % 5 !== 0) drawAwning(sink, e, shell.floor, seed);
+      if (index) shopFront(sink, index, shell, e, seed);
       if (facades) drawNeonSigns(facades, e.a, e.b, shell.floor, shell.top, seed);
     }
   }
