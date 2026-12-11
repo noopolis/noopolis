@@ -8,7 +8,7 @@ import type { BuildingLayout, BuildingRoom } from "./building-layout.ts";
 import { anchorsOnly } from "./city-solids.ts";
 import { walkable } from "./floor-architecture.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
-import { commonAreaGroup, householdMeals } from "@noopolis/model";
+import { commonAreaGroup, householdMeals, type HomeMoment } from "@noopolis/model";
 import type { HouseholdMeals, Society, Team } from "@noopolis/model";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
@@ -196,10 +196,12 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   let meals: Map<string, HouseholdMeals> | undefined;
   const mealsOf = (household: string | undefined): HouseholdMeals | undefined =>
     household && city.places.get(household)?.kind === "house" ? (meals ??= householdMeals(project)).get(household) : undefined;
+  const momentsOf = (household: string | undefined): readonly HomeMoment[] =>
+    (household && project.teams.find((team) => team.id === household)?.homeDay?.moments) || [];
   locate.houseSpot = (household: string, personId: string, minute: number | undefined): HouseRoutineSpot | undefined =>
-    houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed, mealsOf(household));
+    houseRoutineSpot(city.places.get(household), personId, minute, interior, locate.bed, mealsOf(household), momentsOf(household));
   locate.housePhase = (household: string | undefined, minute: number | undefined, id: string): HomeActivity =>
-    homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household));
+    homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
   locate.prepare = function* () {
     for (const building of new Set([...city.places.values()].map((site) => site.building))) {
       if (building.kind === "park") continue;
