@@ -126,4 +126,5 @@ class Model:
                     here = row * count + index
                     after = row * count + (index + 1) % count
                     triangles.extend([(here - count, after - count, here), (here, after - count, after)])
-        self.build(paint, points, triangles, [joint] * len(points), 1)
+        weights = [joint(p[1]) for p in points] if callable(joint) else [joint] * len(points)
+        self.build(paint, points, triangles, weights, 1)

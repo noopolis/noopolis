@@ -133,6 +133,25 @@ test("the strap touches the shoulder through a full swinging stride and the tote
   }
 });
 
+test("the small handbag drapes over the shoulder and only swings below the armhole", () => {
+  const person = lookModel("person", "walk-29")!;
+  for (const level of [person.near, person.close]) {
+    const bag = level.find((mesh) => mesh.skin?.buffer?.[0] === bone.prop)!;
+    const strap = points(bag).filter((p) => p[1]! > .746);
+    const purse = points(bag).filter((p) => p[1]! < .52);
+    const length = (axis: number): number => Math.max(...purse.map((p) => p[axis]!)) - Math.min(...purse.map((p) => p[axis]!));
+    assert.ok(length(0) > .09 && length(0) < .13 && length(1) > .065 && length(1) < .095);
+    assert.ok(strap.length > 10 && strap.every((p) => bag.skin!.weights!.get(p)![0] === bone.chest));
+    const shoulder = points(level[1]!).filter((p) => p[2]! < 0 && p[1]! > .745);
+    for (const phase of cycle) {
+      const pose = peopleMotion(level[0]!.skin!, Math.sin(phase), Math.cos(phase), [], person.carry!);
+      const top = Math.max(...shoulder.map((p) => move(level[1]!, pose, p)[1]!));
+      const high = Math.max(...strap.map((p) => move(bag, pose, p)[1]!));
+      assert.ok(high >= top - .003 && high <= top + .009, "strap height " + (high - top));
+    }
+  }
+});
+
 test("the tray stays level on the right palm, including during idle gestures", () => {
   const model = lookModel("person", "max-blackwood", "standing", false, { settled: "hook", tray: "full", carry: "apron" })!;
   const [body, arms] = model.close, tray = model.close.find((mesh) => mesh.skin?.bone === bone.hand[1])!;

@@ -78,6 +78,10 @@ export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], ben
     color.setRGB(r, g, b, SRGBColorSpace);
     const points = face.points.map((p) => bend(p, mesh));
     for (let i = 1; i + 1 < points.length; i++) for (const p of [points[0], points[i], points[i + 1]]) {
+      if (normals && mesh.skin && shade !== undefined) {
+        const light = -mesh.vertices[corner * 6 + (slot ? 4 : 3)]!;
+        color.setRGB(base[0] * light, base[1] * light, base[2] * light, SRGBColorSpace);
+      }
       position.push(p?.[0] ?? 0, p?.[1] ?? 0, p?.[2] ?? 0);
       tint.push(color.r, color.g, color.b);
       normal.push(normals?.[corner * 3] ?? 0, normals?.[corner * 3 + 1] ?? 0, normals?.[corner * 3 + 2] ?? 0);

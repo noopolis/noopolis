@@ -51,7 +51,7 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
   if (carry.left) solved.turn[bone.hand[0]!] = euler([.19 * step - .12 * passing, 0, 0]);
   if (carry.shoulder) {
     const chest = solved.turn[bone.chest]!, pivot = rest.joints[bone.chest]!;
-    const anchor: Triple = [-.006, .765, -measures.armZ * .89];
+    const anchor: Triple = [-.005, .77, -measures.armZ * .84];
     const angled: Mat3 = mul(chest, euler([.11 * step - .07 * passing, 0, 0]));
     const moved = apply(chest, anchor.map((value, axis) => value - pivot[axis]!)), local = apply(angled, anchor);
     solved.turn[bone.prop] = angled;

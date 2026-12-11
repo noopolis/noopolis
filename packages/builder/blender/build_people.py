@@ -36,7 +36,7 @@ def torso(model, kind):
     if not model.fine:
         rings = [rings[index] for index in (0, 2, 5, 8, 11, 14)]
     model.loft("top", [(height, ahead - lean * max(0, 1 - abs(height - .687) / .12), 0, deep, wide, joint)
-                       for height, ahead, deep, wide, joint in rings], 24 if model.fine else 8, .89)
+                       for height, ahead, deep, wide, joint in rings], 36 if model.fine else 8, .89)
     model.loft("skin", [(.767, -.004, 0, .039, .039, 2), (.796, .002, 0, .032, .03, (2, 3, .45)),
                         (.844, .006, 0, .035, .032, 3)])
     model.loft("collar", [(.775, -.003, 0, .043, .061, 2), (.786, -.003, 0, .039, .048, 2),
@@ -71,12 +71,12 @@ def arms(model):
         if not model.fine:
             upper = [upper[index] for index in (0, 3, 5)]
             lower = [lower[index] for index in (0, 3, 5, 8)]
-        model.loft("top", upper, 14 if model.fine else 6)
+        model.loft("top", upper, 24 if model.fine else 6)
         model.loft("sleeve", [(height, ahead, across, radius, radius * .9, joint)
-                              for height, ahead, radius, joint in lower], 12 if model.fine else 6)
+                              for height, ahead, radius, joint in lower], 22 if model.fine else 6)
         model.loft("skin", [(.371, .026, across, .016, .009, wrist), (.386, .023, across, .021, .011, wrist),
                             (.404, .02, across, .021, .013, wrist), (.428, .014, across, .015, .012, wrist)],
-                   10 if model.fine else 5, .76)
+                   16 if model.fine else 5, .76)
         model.loft("skin", [(.373, .047, across - side * .008, .004, .004, wrist),
                             (.38, .046, across - side * .007, .007, .007, wrist),
                             (.397, .038, across - side * .005, .009, .008, wrist),
@@ -107,9 +107,9 @@ def legs(model):
             thigh = [thigh[index] for index in (0, 3, 5, 6)]
             calf = [calf[index] for index in (0, 4, 7)]
         model.loft("lower", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in thigh],
-                   14 if model.fine else 6)
+                   24 if model.fine else 6)
         model.loft("shin", [(height, ahead, across, radius, radius * .925, joint) for height, ahead, radius, joint in calf],
-                   14 if model.fine else 6)
+                   24 if model.fine else 6)
         model.loft("shoe", [(0, .032, across, .069, .03, ankle), (.014, .032, across, .071, .031, ankle),
                             (.029, .031, across, .067, .03, ankle), (.043, .012, across, .047, .029, ankle),
                             (.064, 0, across, .032, .027, ankle)], 14 if model.fine else 6, .67)
@@ -192,13 +192,41 @@ def garments(model):
     model.loft("tie", [(.35, .094, .038, .004, .035, (1, 13, .4)), (.405, .093, .038, .005, .035, 1)], exponent=.35)
 
 
+def handbag(model):
+    model.select("shoulder")
+    across = -.159
+    shell = [(.43, .037, .013), (.433, .049, .019), (.438, .055, .022), (.447, .059, .024),
+             (.462, .06, .0245), (.485, .058, .022), (.505, .054, .018), (.515, .05, .013)]
+    if not model.fine:
+        shell = [shell[i] for i in (0, 2, 4, 7)]
+    model.loft("bag", [(y, 0, across, x, z, 16) for y, x, z in shell], 24 if model.fine else 8, .64)
+    if model.fine:
+        model.loft("bag", [(.477, 0, -.181, .016, .003, 16), (.481, 0, -.181, .035, .004, 16),
+                           (.495, 0, -.178, .048, .005, 16), (.513, 0, -.17, .049, .006, 16),
+                           (.517, 0, across, .048, .013, 16)], 20, .8, .85)
+        model.oval("button", (0, .481, -.185), (.0065, .005, .0025), 16)
+
+    def strap(height):
+        if height > .744:
+            return 2
+        if height < .6:
+            return 16
+        return (2, 16, (.744 - height) / .144)
+
+    path = [(-.046, .507, across), (-.053, .592, -.158), (-.054, .66, -.152),
+            (-.051, .707, -.135), (-.043, .74, -.114), (-.035, .756, -.105),
+            (-.024, .766, -.101), (-.014, .77, -.1), (-.005, .771, -.099),
+            (.005, .77, -.1), (.015, .766, -.101), (.025, .756, -.106),
+            (.033, .74, -.114), (.041, .707, -.135), (.048, .66, -.152),
+            (.049, .592, -.158), (.046, .507, across)]
+    model.cord("strap", path if model.fine else path[::2], .0038, strap)
+
+
 def bags(model):
-    for bag in ("shoulder", "tote", "briefcase"):
+    handbag(model)
+    for bag in ("tote", "briefcase"):
         model.select(bag)
-        joint = 16 if bag == "shoulder" else 6
-        top = .534 if joint == 16 else .327
-        across = -.17 if joint == 16 else -.118
-        ahead = 0 if joint == 16 else .022
+        joint, top, across, ahead = 6, .327, -.118, .022
         low = top - (.152 if bag == "tote" else .123)
         width = .098 if bag == "briefcase" else .078
         model.loft("bag", [(low, ahead, across, width * .88, .024, joint), (low + .012, ahead, across, width, .03, joint),
@@ -207,13 +235,8 @@ def bags(model):
         model.loft("bag", [(top - .046, ahead, across - .027, width * .91, .004, joint),
                            (top, ahead, across - .023, width * .91, .005, joint)], 8, .4, .75)
         model.oval("button", (ahead, top - .041, across - .032), (.01, .006, .003), joint)
-        if joint == 16:
-            path = [(-.057, top - .005, across), (-.065, .692, -.145), (-.046, .757, -.116),
-                    (-.016, .769, -.104), (.014, .765, -.104), (.043, .741, -.115),
-                    (.058, .668, -.15), (.059, top - .005, across)]
-        else:
-            path = [(-.022, top - .005, across), (-.012, .365, across), (.01, .381, across),
-                    (.04, .381, across), (.062, top - .005, across)]
+        path = [(-.022, top - .005, across), (-.012, .365, across), (.01, .381, across),
+                (.04, .381, across), (.062, top - .005, across)]
         model.cord("strap", path, .0065, joint)
     model.select("backpack")
     model.loft("bag", [(.519, -.116, 0, .047, .08, 2), (.549, -.119, 0, .056, .087, 2),
