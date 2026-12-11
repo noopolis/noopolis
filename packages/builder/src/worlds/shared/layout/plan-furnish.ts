@@ -14,7 +14,7 @@ import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts"
 import { clearSeats } from "./plan-standing.ts";
 import { furnishVenue, isVenueRoom } from "./venue-programs.ts";
 import { classroomDesks } from "./venue-rooms.ts";
-import { fitFixture, kitTable } from "./kit-furnish.ts";
+import { fitFixture, kitFridge, kitTable } from "./kit-furnish.ts";
 
 export type { PlanFurnished, PlanSlot };
 
@@ -140,14 +140,23 @@ function meeting({ m, w, back, front }: Area): void {
 // A kitchenette along the back wall, round tables with stools before it.
 function breakroom({ m, w, back, front }: Area): void {
   const run = Math.min(w - 1.4, 4.2), left = -w / 2 + .5;
-  m.box(left + run / 2, FLOOR, back + .45, run, .84, .82, "#7f9b93");
-  m.box(left + run / 2, .98, back + .45, run + .1, .09, .88, "#ede0c5");
-  m.box(left + run - .6, 1.07, back + .4, .56, .42, .42, "#515d60");
-  if (w - run > 2) m.box(left + run + .65, FLOOR, back + .45, .86, 1.5, .86, "#c7d1c6");
+  if (fitFixture(m, "counter", left + run / 2, FLOOR, back + .45, run + .1, .93, .88)) {
+    fitFixture(m, "espresso", left + run - .6, 1.07, back + .4, .56, .42, .42);
+  } else {
+    m.box(left + run / 2, FLOOR, back + .45, run, .84, .82, "#7f9b93");
+    m.box(left + run / 2, .98, back + .45, run + .1, .09, .88, "#ede0c5");
+    m.box(left + run - .6, 1.07, back + .4, .56, .42, .42, "#515d60");
+  }
+  if (w - run > 2 && !kitFridge(m, left + run + .65, back + .02, .86, .86, "kit/fridge", 1.5))
+    m.box(left + run + .65, FLOOR, back + .45, .86, 1.5, .86, "#c7d1c6");
   for (const x of along(-w / 2 + 1.6, w / 2 - 1.6, 2.9)) for (const z of along(back + 2.4, front - 1.2, 2.8)) {
-    m.box(x, FLOOR, z, .3, .62, .3, "#8b7258");
-    m.oval(x, .78, z, 1.3, 1.3, "#d9b784", 16);
-    for (const [dx, dz] of [[-1, 0], [1, 0], [0, -.95], [0, .95]] as const) m.box(x + dx, FLOOR, z + dz, .38, .44, .38, "#c28c63");
+    if (!kitTable(m, "cafe-table", x, z, 1.3, 1.3, .78)) {
+      m.box(x, FLOOR, z, .3, .62, .3, "#8b7258");
+      m.oval(x, .78, z, 1.3, 1.3, "#d9b784", 16);
+    }
+    for (const [dx, dz] of [[-1, 0], [1, 0], [0, -.95], [0, .95]] as const) {
+      if (!fitFixture(m, "stool", x + dx, FLOOR, z + dz, .38, .44, .38)) m.box(x + dx, FLOOR, z + dz, .38, .44, .38, "#c28c63");
+    }
   }
   pottedPlant(m, w / 2 - .45, back + .45, .9);
 }
@@ -155,12 +164,20 @@ function breakroom({ m, w, back, front }: Area): void {
 // A counter facing the door, a sign behind it, and waiting chairs in rows before it.
 function reception({ m, w, back, front }: Area): void {
   const z = back + 1.5;
-  m.box(0, FLOOR, z, Math.min(3.2, w - 1.2), .96, .84, "#8a684e");
-  m.box(0, 1.1, z, Math.min(3.3, w - 1.1), .1, .92, "#ece1c8");
-  m.box(-.5, 1.2, z - .06, .64, .38, .08, "#526366");
+  if (fitFixture(m, "counter", 0, FLOOR, z, Math.min(3.3, w - 1.1), 1.06, .92)) {
+    fitFixture(m, "monitor", -.5, 1.2, z - .06, .64, .38, .32, -Math.PI / 2);
+  } else {
+    m.box(0, FLOOR, z, Math.min(3.2, w - 1.2), .96, .84, "#8a684e");
+    m.box(0, 1.1, z, Math.min(3.3, w - 1.1), .1, .92, "#ece1c8");
+    m.box(-.5, 1.2, z - .06, .64, .38, .08, "#526366");
+  }
   m.box(0, 1.08, back + .15, Math.min(2.2, w - 1.4), .62, .08, "#5f7472");
   for (const x of along(-w / 2 + 1, w / 2 - 1, 2.4)) for (const rz of along(z + 2.2, front - .6, 1.9)) {
     if (Math.abs(x) < .8) continue;
+    if (fitFixture(m, "armchair", x - .475, FLOOR, rz, .95, .86, .7)) {
+      fitFixture(m, "armchair", x + .475, FLOOR, rz, .95, .86, .7);
+      continue;
+    }
     m.box(x, FLOOR, rz, 1.9, .42, .7, "#9b6d5a");
     m.box(x, .56, rz - .28, 1.9, .44, .14, "#bf8a72");
   }

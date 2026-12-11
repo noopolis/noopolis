@@ -771,6 +771,17 @@
    ],
    "wall": false
   },
+  "piano": {
+   "contacts": {},
+   "far": 84,
+   "near": 1512,
+   "size": [
+    1.45,
+    0.88,
+    1.25
+   ],
+   "wall": false
+  },
   "picture": {
    "contacts": {},
    "decor": true,
@@ -816,6 +827,17 @@
     1,
     0.7,
     0.06
+   ],
+   "wall": true
+  },
+  "rack": {
+   "contacts": {},
+   "far": 132,
+   "near": 1956,
+   "size": [
+    1.06,
+    1.62,
+    0.82
    ],
    "wall": true
   },
@@ -1062,6 +1084,17 @@
     1.0,
     0.2,
     0.3
+   ],
+   "wall": false
+  },
+  "trunk": {
+   "contacts": {},
+   "far": 84,
+   "near": 452,
+   "size": [
+    0.9,
+    0.554,
+    0.57
    ],
    "wall": false
   },

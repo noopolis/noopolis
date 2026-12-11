@@ -135,5 +135,63 @@ def till(shape):
     return sheet((.42, .42, .34), {}, False)
 
 
-BUILDERS = {"counter": counter, "cup": cup, "espresso": espresso, "grinder": grinder, "pastry-case": pastry,
+def piano(shape):
+    rbox(shape, "dark", (-.72, .57, -.61), (.72, .83, .4), .032)
+    rbox(shape, "keys", (-.725, .83, -.625), (.725, .88, .415), .012)
+    box(shape, "dark", (-.72, .55, .4), (.72, .61, .625))
+    for x, z in ((-.63, .42), (.63, .42), (0, -.54)):
+        box(shape, "dark", (x - .04, 0, z - .04), (x + .04, .57, z + .04))
+        if shape.near:
+            cylinder(shape, "brass", (x, 0, z), .062, .046, 8)
+    if shape.near:
+        for index in range(52):
+            left = (index - 26) * .026
+            box(shape, "porcelain", (left, .61, .4), (left + .024, .632, .617))
+            if index % 7 not in (1, 4) and index != 51:
+                box(shape, "keys", (left + .018, .632, .4), (left + .032, .648, .522))
+        box(shape, "brass", (-.72, .81, .401), (.72, .82, .409))
+        for x in (-.05, 0, .05):
+            tube(shape, "brass", [(x, .57, .25), (x, .09, .25), (x, .08, .39)], .017)
+    else:
+        box(shape, "porcelain", (-.68, .61, .4), (.68, .632, .617))
+    return sheet((1.45, .88, 1.25), {}, False)
+
+
+def rack(shape):
+    rbox(shape, "metal-dark", (-.53, 0, -.41), (.53, 1.62, .35), .021)
+    count = 14 if shape.near else 5
+    for row in range(count):
+        y = .06 + row * 1.5 / count
+        top = y + 1.5 / count - .012
+        box(shape, "keys", (-.46, y, .35), (.46, top, .39))
+        box(shape, "go" if row % 5 else "sun", (-.4, y + .02, .39), (-.34, y + .04, .397))
+        if shape.near:
+            for index in range(8):
+                left = -.26 + .08 * index
+                box(shape, "metal-dark", (left, y + .013, .39), (left + .065, top - .013, .41))
+            box(shape, "steel", (.435, y, .39), (.45, top, .41))
+    return sheet((1.06, 1.62, .82), {})
+
+
+def trunk(shape):
+    rbox(shape, "wood", (-.43, 0, -.26), (.43, .46, .26), .016)
+    rbox(shape, "wood-dark", (-.45, .46, -.28), (.45, .55, .28), .021)
+    for side in (-1, 1):
+        x = side * .29
+        box(shape, "iron", (x - .024, .01, .26), (x + .024, .45, .264))
+        box(shape, "iron", (x - .024, .55, -.276), (x + .024, .554, .276))
+        if shape.near:
+            for y in (.05, .39):
+                cylinder(shape, "brass", (x, y, .264), .011, .009, 8, "z")
+    box(shape, "brass", (-.049, .36, .265), (.049, .526, .282))
+    if shape.near:
+        cylinder(shape, "iron", (0, .392, .282), .013, .004, 8, "z")
+        for row in range(1, 4):
+            y = .115 * row
+            box(shape, "wood-dark", (-.424, y, .26), (.424, y + .005, .262))
+    return sheet((.9, .554, .57), {}, False)
+
+
+BUILDERS = {"piano": piano, "rack": rack, "trunk": trunk,
+            "counter": counter, "cup": cup, "espresso": espresso, "grinder": grinder, "pastry-case": pastry,
             "deck-oven": oven, "stock-shelves": shelves, "till": till}

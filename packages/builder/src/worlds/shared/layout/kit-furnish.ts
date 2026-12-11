@@ -37,8 +37,8 @@ function used(m: MeshSink, name: FixtureName, at: Point3, heading: number, id: s
 }
 
 /** A fridge `w` by `d` against the back wall: its door shut at rest and swung open in use. */
-export function kitFridge(m: MeshSink, x: number, back: number, w: number, d: number, id = "kit/fridge"): boolean {
-  const [fw = .6, , fd = .66] = size("fridge"), scale: Scale = [w / fw, 1, d / fd], at = floorAt(x, back + d / 2);
+export function kitFridge(m: MeshSink, x: number, back: number, w: number, d: number, id = "kit/fridge", height?: number): boolean {
+  const [fw = .6, fh = 1.86, fd = .66] = size("fridge"), scale: Scale = [w / fw, (height ?? fh) / fh, d / fd], at = floorAt(x, back + d / 2);
   const hinge = fixturePoint(at, UP, fixtureSheet("fridge").hinge ?? [0, 0, 0], scale);
   const door = (angle: number) => (figure: string) =>
     placeFixture(m, "fridge-door", hinge, UP, { scale, figure, swing: { hinge: [0, 0, 0], angle } });
