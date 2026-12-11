@@ -60,9 +60,13 @@ export function wornLook(clothes: Clothes, posture: Posture, outdoors: boolean, 
   return look;
 }
 
+// The moment look of most bodies: out of doors with empty hands. Shared, so never change it.
+const NOTHING_WORN: WornLook = Object.freeze({});
+
 /** What a body's moment adds to its look, whatever it wears: a tray it carries while standing or walking, and inside a
  * place its coat and bag put by, on its chair while it sits, else on a hook by the door, taken up again when it leaves. */
 export function momentLook(tray: Tray | undefined, indoors: boolean, posture: Posture): WornLook {
+  if (!tray && !indoors) return NOTHING_WORN;
   return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && { settled: posture === "seated" ? "chair" as const : "hook" as const }) };
 }
 

@@ -32,7 +32,20 @@ export interface RobotHardware {
 const chassisKinds: readonly Chassis[] = ["scout", "standard", "armoured"];
 const displays: readonly RobotDisplay[] = ["optics", "matrix", "signal", "optics"];
 
+// Every drawn body asks for its hardware every frame: each id's is worked out once, dropped wholesale past a bound.
+const known = new Map<string, RobotHardware>();
+
+/** The hardware seeded by an id, the same object each time it is asked for: read it, never change it. */
 export function robotHardware(id: string): RobotHardware {
+  let hardware = known.get(id);
+  if (!hardware) {
+    if (known.size >= 50000) known.clear();
+    known.set(id, hardware = seededHardware(id));
+  }
+  return hardware;
+}
+
+function seededHardware(id: string): RobotHardware {
   let hash = 2166136261;
   for (const ch of id) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
   hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b);
