@@ -24,7 +24,13 @@
       [52.5259, 13.4048, 52.5355, 13.4210]
     ],
     "clip": "extent",
-    "maxBytes": 3000000
+    "maxBytes": 3000000,
+    "treeRegister": {
+      "url": "https://gdi.berlin.de/services/wfs/baumbestand",
+      "format": "wfs",
+      "layers": ["baumbestand:strassenbaeume", "baumbestand:anlagenbaeume"],
+      "attribution": "Trees: Baumbestand Berlin, Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt (dl-de/zero-2.0)"
+    }
   },
   "arrival": [52.5245, 13.3695],
   "numbering": [52.5186, 13.3982],

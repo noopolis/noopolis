@@ -1,11 +1,12 @@
 // The kinds of street and park tree a real map draws, read from a city's open tree register by genus
 // (scripts/city-map-bake-trees.ts), and how each grows: its usual height, the share of it that is bare trunk, how wide its
 // crown spreads, its bark and its leaves through the year. Amsterdam's register (Bomen, Gemeente Amsterdam) inside the
-// Singelgracht is about half elms, then plane trees, lindens and maples. Pure data: the models are
+// Singelgracht is about half elms, then plane trees, lindens and maples; Berlin's (Baumbestand Berlin) in Mitte about a
+// quarter lindens and a quarter maples, then oaks, beeches, horse chestnuts and hornbeams. Pure data: the models are
 // three/city-tree-models.ts, each tree's own size and lean three/city-tree-plan.ts.
 
 /** The kinds, in file order (a baked map's `treeSpecies.names` lists them by these keys). */
-export const TREE_KINDS = ["elm", "plane", "linden", "maple", "chestnut", "ash", "blossom", "birch", "willow", "poplar", "conifer", "unknown"] as const;
+export const TREE_KINDS = ["elm", "plane", "linden", "maple", "chestnut", "ash", "blossom", "birch", "willow", "poplar", "conifer", "oak", "beech", "robinia", "unknown"] as const;
 export type TreeKind = typeof TREE_KINDS[number];
 
 // Genus (the register's first word) to kind. A genus not listed is a broad round crown, like a maple.
@@ -13,10 +14,11 @@ const GENUS: Readonly<Record<string, TreeKind>> = {
   Ulmus: "elm", Zelkova: "elm",
   Platanus: "plane",
   Tilia: "linden", Carpinus: "linden", Ostrya: "linden",
-  Acer: "maple", Liquidambar: "maple", Celtis: "maple", Parrotia: "maple", Quercus: "maple", Fagus: "maple", Castanea: "maple",
+  Acer: "maple", Liquidambar: "maple", Celtis: "maple", Parrotia: "maple", Castanea: "maple",
+  Quercus: "oak", Fagus: "beech", Robinia: "robinia",
   Juglans: "maple", Catalpa: "maple", Paulownia: "maple", Morus: "maple", Koelreuteria: "maple", Tetradium: "maple", Corylus: "maple",
   Aesculus: "chestnut",
-  Fraxinus: "ash", Robinia: "ash", Gleditsia: "ash", Styphnolobium: "ash", Sophora: "ash", Pterocarya: "ash", Gymnocladus: "ash",
+  Fraxinus: "ash", Gleditsia: "ash", Styphnolobium: "ash", Sophora: "ash", Pterocarya: "ash", Gymnocladus: "ash",
   Ailanthus: "ash", Phellodendron: "ash", Cladrastis: "ash",
   Prunus: "blossom", Malus: "blossom", Crataegus: "blossom", Amelanchier: "blossom", Pyrus: "blossom", Cornus: "blossom",
   Magnolia: "blossom", Cercis: "blossom", Sorbus: "blossom", Laburnum: "blossom", Cydonia: "blossom", Mespilus: "blossom",
@@ -29,10 +31,10 @@ const GENUS: Readonly<Record<string, TreeKind>> = {
   Larix: "conifer", Juniperus: "conifer", Pseudotsuga: "conifer", Tsuga: "conifer", Cupressocyparis: "conifer", Ginkgoaceae: "birch",
 };
 
-/** A register's scientific name ("Ulmus hollandica 'Vegeta'") as a kind; no name, or "Onbekend", is unknown. */
+/** A register's scientific name ("Ulmus hollandica 'Vegeta'") as a kind; no name, or "Onbekend" / "Unbekannt", is unknown. */
 export function treeKindOf(species: string): TreeKind {
   const genus = species.trim().split(/[\s']/)[0] ?? "";
-  if (!/^[A-Z][a-z]+$/.test(genus) || genus === "Onbekend") return "unknown";
+  if (!/^[A-Z][a-z]+$/.test(genus) || genus === "Onbekend" || genus === "Unbekannt") return "unknown";
   // A genus not listed (under 1% of Amsterdam's register: katsura, tulip tree, tupelo) is a round broadleaf: a maple.
   return GENUS[genus] ?? "maple";
 }
@@ -58,7 +60,7 @@ export interface TreeForm {
   heightM: number;
   trunk: number;
   width: number;
-  form: "vase" | "dome" | "egg" | "round" | "airy" | "small" | "narrow" | "weeping" | "column" | "cone";
+  form: "vase" | "dome" | "egg" | "round" | "airy" | "small" | "narrow" | "weeping" | "column" | "cone" | "broad";
   bark: readonly [string, string];
   leaves: LeafYear;
 }
@@ -108,6 +110,20 @@ export const TREE_FORMS: Readonly<Record<TreeKind, TreeForm>> = {
   conifer: { heightM: 9, trunk: .15, width: .5, form: "cone", bark: ["#4a3a2e", "#3e3127"],
     leaves: { out: 0, full: 0, turn: 400, fall: 400, spring: "#2a3b28", summer: ["#2f4a2c", "#2a4229", "#355231"],
       autumn: ["#2f4a2c"], evergreen: true } },
+  // English and sessile oaks: a broad, uneven crown of heavy lumps on a thick furrowed trunk, dark green, holding
+  // their leaves late into autumn as dull rust and brown.
+  oak: { heightM: 16, trunk: .3, width: .95, form: "broad", bark: ["#4f473e", "#3c352e"],
+    leaves: { out: 112, full: 140, turn: 290, fall: 340, spring: "#8a9650", summer: ["#435f2b", "#4b662f", "#3d5827", "#52692f"],
+      autumn: ["#9c6f34", "#8a5f2d", "#a87e3e"] } },
+  // Beeches (the Tiergarten's, and the old beeches of the squares): a dense high dome on a smooth silver-grey trunk,
+  // fresh light green in May and copper in autumn.
+  beech: { heightM: 20, trunk: .28, width: .82, form: "dome", bark: ["#8b8a83", "#a3a29a"],
+    leaves: { out: 110, full: 135, turn: 285, fall: 325, spring: "#9fb05c", summer: ["#4d6a2f", "#55722f", "#466528"],
+      autumn: ["#b3672c", "#a45a28", "#c07a34"] } },
+  // Robinias: an open, ragged crown of small leaflets on a deeply ridged trunk, a light yellow green, white racemes in June.
+  robinia: { heightM: 15, trunk: .36, width: .66, form: "airy", bark: ["#5d5147", "#4a4139"],
+    leaves: { out: 125, full: 150, turn: 282, fall: 312, spring: "#a2ac66", summer: ["#78923f", "#6f8a3b", "#83994a"],
+      autumn: ["#cfbd52", "#c4b04a", "#d9c763"], blossom: "#eeeadb" } },
   // A tree the register does not know (a private garden's): drawn as one of the common forms by its own seed.
   unknown: { heightM: 10, trunk: .3, width: .75, form: "round", bark: ["#544a40", "#463d34"],
     leaves: { out: 100, full: 128, turn: 278, fall: 318, spring: "#879452", summer: ["#506b32", "#5a7538", "#48632d"],

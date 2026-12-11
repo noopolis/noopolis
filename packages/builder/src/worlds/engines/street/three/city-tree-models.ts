@@ -29,13 +29,15 @@ const CROWNS: Readonly<Record<TreeForm["form"], Crown>> = {
   column: { rings: [{ n: 1, y: .14, out: .2, r: .9, ry: .14 }, { n: 1, y: .38, out: .22, r: 1, ry: .15 }, { n: 1, y: .62, out: .2, r: .9, ry: .14 },
     { n: 1, y: .86, out: .1, r: .65, ry: .12 }], lumps: .14, limbs: 1 },
   cone: { rings: [], lumps: 0, limbs: 0 },
+  broad: { rings: [{ n: 5, y: .3, out: .8, r: .32, ry: .24 }, { n: 4, y: .58, out: .56, r: .36 }, { n: 2, y: .82, out: .2, r: .34, ry: .24 }],
+    lumps: .28, limbs: 5 },
 };
 
 /** Where the trunk of a kind's model forks, as a share of its height (the instance stretches the trunk from there). */
 export const modelFork = (kind: DrawnKind, variant: number): number => TREE_FORMS[kind].trunk * (.92 + .08 * (variant % TREE_VARIANTS));
 
 const barkPaint = (kind: DrawnKind) => (side: number): Paint =>
-  slotPaint(kind === "plane" && side % 2 ? TREE_SLOTS.mottle : TREE_SLOTS.bark, .74 + .26 * Math.abs(Math.cos(side * 1.3)));
+  slotPaint((kind === "plane" || kind === "beech") && side % 2 ? TREE_SLOTS.mottle : TREE_SLOTS.bark, .74 + .26 * Math.abs(Math.cos(side * 1.3)));
 const twigPaint = (shade: number): Paint => slotPaint(TREE_SLOTS.twig, shade);
 
 // The crown's clumps for a stage: all, every other one shrunk (sparse), or bare twig haze.
@@ -69,7 +71,7 @@ function conifer(m: TreeMesh, kind: DrawnKind, variant: number, lod: TreeLod): v
 
 function build(kind: DrawnKind, stage: LeafStage, lod: TreeLod, variant: number): Float32Array {
   const m = new TreeMesh(), form = TREE_FORMS[kind], crown = CROWNS[form.form], fork = modelFork(kind, variant);
-  const trunkR = (kind === "plane" || kind === "chestnut" ? .032 : kind === "poplar" || kind === "birch" ? .02 : .026) / Math.max(.5, form.width);
+  const trunkR = (kind === "plane" || kind === "chestnut" || kind === "oak" ? .032 : kind === "poplar" || kind === "birch" ? .02 : .026) / Math.max(.5, form.width);
   const bark = barkPaint(kind);
   if (lod !== "far") {
     const top: Point3 = [0, form.form === "cone" || form.form === "column" ? .9 : fork + (1 - fork) * .25, 0];
