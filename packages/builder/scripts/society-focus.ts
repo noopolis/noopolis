@@ -9,15 +9,18 @@ import type { WorldPlace } from "./society-world.ts";
 export const FOCUS = "Talk like people in the middle of their day: mostly about what you are doing here and now, from your job, your duties and"
   + " your schedule. A little small talk now and then is fine. Keep to real, concrete things: no daydreams, fantasies, made-up wonders or poetry.";
 
+/** A place on a schedule by name; an organization's shared room ("org/common") is its common room. */
+const stop = (view: Pick<WorldView, "places">, id: string): string => placeName(view, id) + (id.endsWith("/common") ? " common room" : "");
+
 /** Where the person's planned day has them now and where it takes them next, or nothing without a planned day. */
 export function nowDoing(spec: Pick<AgentMindSpec, "day">, view: Pick<WorldView, "minute" | "places">): string {
   const day = [...spec.day ?? []].sort((a, b) => a.at - b.at);
   if (!day.length) return "";
   const current = day.filter((leg) => leg.at <= view.minute).at(-1), next = day.find((leg) => leg.at > view.minute);
   return [
-    current ? "Your schedule has you at " + placeName(view, current.to) + " since " + clockTime(current.at) + "."
+    current ? "Your schedule has you at " + stop(view, current.to) + " since " + clockTime(current.at) + "."
       : "Your planned day has not started yet.",
-    next ? "Next on your schedule, at " + clockTime(next.at) + ": " + placeName(view, next.to) + "." : "",
+    next ? "Next on your schedule, at " + clockTime(next.at) + ": " + stop(view, next.to) + "." : "",
   ].filter(Boolean).join(" ");
 }
 

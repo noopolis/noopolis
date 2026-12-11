@@ -7,7 +7,7 @@ import { deliberate, type Council, type CouncilPush, type CouncilStep, type Mode
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { FOCUS, nowDoing } from "./society-focus.ts";
 import { spokenLine } from "./society-talk-line.ts";
-import { avoidRule, notAReply, talkedAbout, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
+import { avoidRule, notAReply, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
 export { repeats } from "./society-talk-repeats.ts";
@@ -48,6 +48,10 @@ export interface TalkOptions {
   inner?: (agent: string, beat: number, step: InnerStep) => void;
   failed: (error: unknown) => void;
 }
+
+/** What the room already went over today, so the next line picks up another part of the work. */
+const covered = (words: readonly string[]): string =>
+  words.length ? " Already talked about here today: " + words.join(", ") + ". Bring up another part of your work: something on offer here, a sign, your next task." : "";
 
 const textOf = (line: string): string => line.slice(line.indexOf(": ") + 2).replace(/[“”]/g, "");
 
@@ -97,9 +101,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     } else {
       // Small chat models default to sounding like an assistant, and left with a name and a room they free-associate; the
       // prompt casts them as a person at work among people they know: job and duties, the schedule, the room, then the talk.
-      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.brief ? " " + speaker.brief : "")
+      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
         + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
-        + " " + FOCUS + " Speak as yourself in one line, under 20 words."
+        + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names))
         + (heard.length ? " Answer the last thing said, then carry the work on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
           + " bring it back to the job. Do not greet again." : " Open with the work in front of you right now.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
@@ -109,7 +113,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
     // opens like a recent line or answers a question with a question.
     const own = options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": ")).map((entry) => ({ who: speaker.id, text: textOf(entry) }));
-    const why = text ? notAReply(text, speaker.id, [...own, ...said]) : "";
+    const why = text ? notAReply(text, speaker.id, [...own, ...said], vocabulary([cast, speaker.role ?? "", speaker.duties ?? ""].join(" "))) : "";
     if (!text || why) {
       if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });

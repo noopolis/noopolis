@@ -87,3 +87,19 @@ test("random and AI bodies know their household's meals: the AI from its brief, 
   assert.match(ai?.brief ?? "", /Your household eats breakfast at \d\d:\d\d and dinner at \d\d:\d\d together at home in the kitchen/u);
   assert.deepEqual(random?.meals?.map((meal) => meal.kind), ["breakfast", "dinner"]);
 });
+
+test("talk keeps to a person's duties: where they work, the organization it belongs to, the goal and the instructions, no meals", () => {
+  const s = society();
+  const team = (id: string, name: string, parentId: string | null, groupType: string, description: string) =>
+    s.teams.push({ id, name, parentId, color: "green", description, mode: "swarm", dynamics: "", groupType });
+  team("paper", "Clank & Slop", null, "Organization", "A newsroom that ships one paper a day.");
+  team("desk", "Editors' desk", "paper", "Team", "The lineup and every review verdict.");
+  team("home", "Smit family", null, "Household", "");
+  Object.assign(s.people[0]!, { teamIds: ["home", "desk"], goal: "Commission a defensible lineup.", instructions: "Hear the pitches." });
+  s.people[0]!.trips = [{ id: "conference", from: "desk", to: "paper/common", departure: "09:28", minutes: 1, mode: "Walk", channels: [] }];
+  setAgentMind(s.people[0]!, { voice: true });
+  const [brass] = profileRunAgents(s);
+  assert.equal(brass?.duties, "You work at Editors' desk, part of Clank & Slop. A newsroom that ships one paper a day. The lineup and every review verdict."
+    + " Commission a defensible lineup. Hear the pitches.");
+  assert.match(brass?.brief ?? "", /09:28 to Clank & Slop\b/, "a room on the schedule goes by its place's name");
+});

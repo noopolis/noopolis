@@ -41,6 +41,8 @@ export interface AgentMindSpec {
   story?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
   brief?: string;
+  /** Where it works and what is done there, then its goal and instructions: what room talk and councils keep to. */
+  duties?: string;
   /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
   soul?: string;
   /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */

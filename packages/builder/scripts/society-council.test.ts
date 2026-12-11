@@ -67,7 +67,7 @@ describe("inner council", () => {
   it("gives every voice the person's duties and schedule, and keeps them on the matter at hand", async () => {
     const systems: string[] = [], prompts: string[] = [];
     await deliberate({
-      speaker: { name: "Spike", role: "Review editor", brief: "Read the filing and its sources.", parts }, others: "Brass (Editor-in-chief)", where: "Clank & Slop", time: "09:31",
+      speaker: { name: "Spike", role: "Review editor", duties: "Read the filing and its sources.", parts }, others: "Brass (Editor-in-chief)", where: "Clank & Slop", time: "09:31",
       doing: "Your schedule has you at Clank & Slop since 09:28.", heard: [],
       ask: async (system, prompt) => { systems.push(system); prompts.push(prompt); return "Ask Brass about the lineup."; },
     });

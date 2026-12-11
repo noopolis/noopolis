@@ -8,7 +8,7 @@ const day = [{ at: 505, to: "desk" }, { at: 568, to: "org/common" }, { at: 598, 
 
 describe("what a person is busy with", () => {
   it("names where the day has them now and where it takes them next", () => {
-    expect(nowDoing({ day }, { minute: 571, places })).toBe("Your schedule has you at Clank & Slop since 09:28. Next on your schedule, at 09:58: Editors' desk.");
+    expect(nowDoing({ day }, { minute: 571, places })).toBe("Your schedule has you at Clank & Slop common room since 09:28. Next on your schedule, at 09:58: Editors' desk.");
     expect(nowDoing({ day }, { minute: 480, places })).toBe("Your planned day has not started yet. Next on your schedule, at 08:25: Editors' desk.");
     expect(nowDoing({ day }, { minute: 1200, places })).toBe("Your schedule has you at Brass flat since 18:20.");
     expect(nowDoing({}, { minute: 600, places })).toBe("");

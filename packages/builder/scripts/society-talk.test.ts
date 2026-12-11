@@ -57,7 +57,7 @@ describe("room talk", () => {
     const systems: string[] = [];
     const brief = "Hold every filing to the paper's evidence standard.";
     const day = [{ at: 510, to: "office" }, { at: 570, to: "press" }];
-    await office(async (system) => { systems.push(system); return "Line " + systems.length; }, { role: "Review editor", brief, day });
+    await office(async (system) => { systems.push(system); return "Line " + systems.length; }, { role: "Review editor", duties: brief, day });
     const [opening, reply] = systems;
     expect(opening).toMatch(/^You are Ada, Review editor\. Hold every filing/);
     expect(opening).toContain("Your schedule has you at The Office since 08:30. Next on your schedule, at 09:30: The Press Room.");
@@ -65,6 +65,14 @@ describe("room talk", () => {
     expect(opening).toContain("Open with the work in front of you right now.");
     expect(opening).not.toContain("about your day");
     expect(reply).toContain("If the talk drifted off into fancy, bring it back to the job.");
+  });
+
+  it("names what the room already went over, so the next line moves to another part of the work", async () => {
+    const systems: string[] = [];
+    const lines = ["The espresso grinder jams again.", "Espresso grinder needs a clean.", "Clean the espresso grinder after the rush.", "Fine."];
+    await office(async (system) => { systems.push(system); return lines[systems.length - 1] ?? "Done " + systems.length; });
+    expect(systems[0]).not.toContain("Already talked about");
+    expect(systems[3]).toContain("Already talked about here today: espresso, grinder. Bring up another part of your work");
   });
 
   it("drops a line that only repeats one already said", async () => {

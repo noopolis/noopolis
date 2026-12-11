@@ -22,7 +22,7 @@ export const STREAK = 2;
 export const HELD_BACK = 8;
 
 export interface DeliberateInput {
-  speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "brief" | "soul" | "parts">;
+  speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "duties" | "soul" | "parts">;
   /** Who else is present, as "Name (role)". */
   others: string;
   cast?: string;
@@ -113,7 +113,7 @@ const owed = (input: DeliberateInput): string => {
 export async function deliberate(input: DeliberateInput): Promise<Deliberation> {
   const { speaker } = input;
   const parts = speaker.parts ?? [];
-  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "") + (speaker.brief ? " " + speaker.brief : "");
+  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "") + (speaker.duties ? " " + speaker.duties : "");
   const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
   const asks: ModelAsk[] = [];
   const ask = async (whom: string, system: string, prompt: string): Promise<string> => {
