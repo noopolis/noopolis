@@ -5,6 +5,7 @@
 // browser run plays, each made by one agent at one tick.
 import { z } from "zod";
 import { characterRoleIds } from "../skins/character-dressing.ts";
+import { populationClockSchema, weekdaySchema } from "../population/schema.ts";
 
 // Rule and role ids become Simfile identifiers: lowercase words joined by single hyphens.
 export const civicIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
@@ -32,7 +33,16 @@ export const civicRoleSchema = z.strictObject({
 });
 export type CivicRole = z.infer<typeof civicRoleSchema>;
 
-// The text of a rule: its ADICO statement under a short title.
+// What the city does about a rule, beyond its text. "home": the people it applies to stay home between two times
+// (quiet hours). "closed": a place is shut on the chosen days (none means every day) between two times; the same
+// time twice means all day. Times are 24-hour clock times.
+export const ruleEffectSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("home"), from: populationClockSchema, to: populationClockSchema }),
+  z.strictObject({ kind: z.literal("closed"), place: z.string().min(1), days: z.array(weekdaySchema).max(7), from: populationClockSchema, to: populationClockSchema }),
+]);
+export type RuleEffect = z.infer<typeof ruleEffectSchema>;
+
+// The text of a rule: its ADICO statement under a short title, and what the city does about it, if anything.
 export const ruleTextSchema = z.strictObject({
   id: civicId,
   title: label(80),
@@ -42,6 +52,7 @@ export const ruleTextSchema = z.strictObject({
   aim: label(240),
   conditions: z.string().trim().max(240),
   orElse: z.string().trim().max(240),
+  effect: ruleEffectSchema.optional(),
 });
 export type RuleText = z.infer<typeof ruleTextSchema>;
 
