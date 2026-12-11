@@ -3,7 +3,7 @@
 // still matches.
 import { cityMapFiles } from "#city-maps";
 import { decodeCityMap } from "./city-map-data.ts";
-import { settledChanges, type CityMapFiles, type SettledMap } from "./city-map-settled.ts";
+import { settledChanges, type CityMapFiles, type SettledBuilding, type SettledMap } from "./city-map-settled.ts";
 
 export function cityMapSettlement(id: string, files: CityMapFiles | undefined = cityMapFiles(id)): SettledMap {
   if (!files) throw new Error("No baked map for " + id);
@@ -16,4 +16,18 @@ export function cityMapSettlement(id: string, files: CityMapFiles | undefined = 
   }
   const before = decodeCityMap(id, flat, "none").buildings, after = decodeCityMap(id, flat, "here").buildings;
   return settledChanges(before, after, files.map.buildings.rings.length);
+}
+
+/** The changes to buildings `from` up to `to`, as that page counts them; a reference outside it is left unchanged. */
+export function pageChanges(changes: readonly SettledBuilding[], from: number, to: number): SettledBuilding[] {
+  const own = (index: number): boolean => index >= from && index < to;
+  return changes.filter((change) => own(change.index)).flatMap((change): SettledBuilding[] => {
+    const out: SettledBuilding = { ...change, index: change.index - from };
+    if (typeof change.partOf === "number") {
+      if (own(change.partOf)) out.partOf = change.partOf - from;
+      else delete out.partOf;
+    }
+    if (Array.isArray(change.parts)) out.parts = change.parts.filter(own).map((part) => part - from);
+    return Object.keys(out).length > 1 ? [out] : [];
+  });
 }
