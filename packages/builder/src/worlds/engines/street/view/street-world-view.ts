@@ -358,6 +358,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityFloorPlace = initial.building.id;
     ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
   }
+  const dispose = (): void => { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); };
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
   function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); }
   let drawn = false;
@@ -371,7 +372,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });
   }
-
   return {
     draw, resize: draw, select: updateSelection, fit, zoom,
     // The place, district or traveller under a point in canvas pixels.
