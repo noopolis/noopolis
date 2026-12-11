@@ -10,7 +10,8 @@ import { changeGroup, confirmDraft } from "./draft-actions.ts";
 import { DraftFoot, LiveText, Stepper, useDraftLeave } from "./draft-fields.tsx";
 import { joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup } from "./group-draft.ts";
 import { JoinSomeone, LookingForWork } from "./GroupMembers.tsx";
-import { ChosenBuilding, LotKind, placeMode } from "./GroupPlace.tsx";
+import { ChosenBuilding, LOT_HOME, PlaceKindTiles, picksKind, placeMode } from "./GroupPlace.tsx";
+import { setPlaceKind } from "./place-kind.ts";
 
 const typeTiles: Record<AddedGroupType, Omit<ChoiceTile<string>, "id">> = {
   Household: { label: "Household", detail: "People who live together", icon: "home" },
@@ -30,11 +31,7 @@ function Where({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): Reac
   const mode = placeMode(s, team), [listing, setListing] = React.useState(false);
   const draft = ui.draft as GroupDraft;
   if (mode.mode === "none") return null;
-  if (mode.mode === "lot") {
-    return <Section title="Its building">
-      <LotKind household={mode.household} use={team.buildingUse} onChange={(use) => changeGroup(ui, draft, (_, t) => { t.buildingUse = use; }, true)} />
-    </Section>;
-  }
+  if (mode.mode === "lot") return mode.household ? <Section title="Its building"><p className="form-note">{LOT_HOME}</p></Section> : null;
   const pick = (index: number | undefined): void => changeGroup(ui, draft, (_, t) => {
     if (index === undefined) delete t.mapBuilding;
     else t.mapBuilding = index;
@@ -64,6 +61,9 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
       <ChoiceTiles label="Group type" value={team.groupType ?? "Team"} options={typesIn(parent)} className="group-types"
         onChange={(type) => changeGroup(ui, draft, (society) => retypeGroup(society, draft, type), true)} />
     </Section>
+    {picksKind(s, team) && <Section title="Kind of place">
+      <PlaceKindTiles team={team} onChange={(kind) => changeGroup(ui, draft, (society, t) => setPlaceKind(society, t, kind, draft), true)} />
+    </Section>}
     <Section title="About it">
       <Card>
         <Row label="Name" htmlFor="draft-group-name">

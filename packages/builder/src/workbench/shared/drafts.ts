@@ -65,7 +65,8 @@ export function placeChoice(ui: { placing?: Placing | null | undefined; selected
 export function rolePlace(s: Society, team: Team | undefined): RolePlace {
   if (!team) return {};
   const building = streetOnMap(s) ? team.mapBuilding ?? placedBuilding(s, team.id) : undefined;
-  return { use: team.buildingUse ?? (building === undefined ? undefined : mapBuildingChoice(s, building)?.use), name: team.name };
+  const use = team.buildingUse ?? (team.mapSymbol === "school" ? "school" : undefined);
+  return { use: use ?? (building === undefined ? undefined : mapBuildingChoice(s, building)?.use), name: team.name };
 }
 
 /** Gives the people a new group started with roles that fit where it is now: the first runs it, the rest differ. */

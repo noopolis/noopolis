@@ -2,12 +2,13 @@
 // gets), how it looks on the map, which neighbourhood it belongs to and what people can do there. A district or circle
 // sets its own district settings; a group in a world of its own picks that world here. Each change saves at once.
 import * as React from "react";
-import { BUILDING_USES, chosenSkin, editDistrict, mapSymbols, ownLayout, type Society, type Team } from "@noopolis/model";
+import { BUILDING_USES, chosenSkin, editDistrict, mapSymbols, ownLayout, placeRoles, type Society, type Team } from "@noopolis/model";
 import { Card, PanelBody, Row, Section } from "@noopolis/ui/react";
-import { BuildingPicker, editProject, type ViewState } from "../shared/index.ts";
+import { BuildingPicker, editProject, fitRoles, rolePlace, type ViewState } from "../shared/index.ts";
 import { streetOnMap } from "../../worlds/contract/index.ts";
 import { editGroup } from "./GroupOverview.tsx";
-import { ChosenBuilding, LotKind, placeMode } from "./GroupPlace.tsx";
+import { ChosenBuilding, LOT_HOME, PlaceKindTiles, picksKind, placeMode } from "./GroupPlace.tsx";
+import { setPlaceKind } from "./place-kind.ts";
 import { inheritedWorld } from "./project-form.tsx";
 import { applyWorldEdit, isDistrictGroup } from "./world-edit.ts";
 import { AffordanceFields, DistrictFields, WorldFields } from "./world-fields.tsx";
@@ -15,9 +16,7 @@ import { AffordanceFields, DistrictFields, WorldFields } from "./world-fields.ts
 function Building({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): React.JSX.Element | null {
   const mode = placeMode(s, team), [listing, setListing] = React.useState(false);
   if (mode.mode === "none") return null;
-  if (mode.mode === "lot") return <Section title="Its building">
-    <LotKind household={mode.household} use={team.buildingUse} onChange={(use) => editGroup(team.id, (t) => { t.buildingUse = use; }, true)} />
-  </Section>;
+  if (mode.mode === "lot") return mode.household ? <Section title="Its building"><p className="form-note">{LOT_HOME}</p></Section> : null;
   const choosing = ui.placing?.id === team.id;
   const pick = (index: number | undefined): void => editGroup(team.id, (t) => {
     if (index === undefined) delete t.mapBuilding;
@@ -40,6 +39,14 @@ export function GroupPlaceTab({ s, team, ui }: { s: Society; team: Team; ui: Vie
   const pickOne = (key: "mapSymbol" | "buildingUse" | "cityDistrict") => (event: React.ChangeEvent<HTMLSelectElement>): void =>
     editGroup(team.id, (t) => { if (event.target.value) t[key] = event.target.value; else delete t[key]; }, true);
   return <PanelBody label="Place">
+    {picksKind(s, team) && <Section title="Kind of place">
+      <PlaceKindTiles team={team} onChange={(kind) => editGroup(team.id, (t, society) => {
+        // People who still have the roles the last kind gave take the new kind's.
+        const before = placeRoles(t.groupType ?? "", rolePlace(society, t));
+        setPlaceKind(society, t, kind, { named: true, described: true });
+        fitRoles(society, t, society.people.filter((p) => p.teamIds.includes(t.id) && before.includes(p.role)).map((p) => p.id));
+      }, true)} />
+    </Section>}
     <Building s={s} team={team} ui={ui} />
     <Section title="On the map">
       <Card>

@@ -129,6 +129,12 @@ export function suggestGroupName(type: string, taken: readonly string[], layout?
   }
 }
 
+/** A place's name for its kind ("Bakery", "School"), fitting the city of `layout`, not one of `taken`. */
+export function suggestPlaceName(kind: string, taken: readonly string[], layout?: string, random: Random = Math.random): string {
+  const names = namesFor(layout);
+  return fresh(taken, () => pick(names.family, random) + " " + kind);
+}
+
 const purposes: Record<AddedGroupType, string> = {
   Household: "A home. The people here live, eat and sleep under one roof.",
   Organization: "A workplace. Its people come here each day to work together.",
@@ -147,6 +153,11 @@ const roles: Record<AddedGroupType, readonly string[]> = {
 // A workplace's roles by what it is, found in its building's use, else its name: the first is the one who runs it.
 const workRoles: [RegExp, readonly string[]][] = [
   [/bak/i, ["Head baker", "Baker", "Shop assistant"]],
+  [/school|college|academy/i, ["Head teacher", "Teacher", "Teaching assistant"]],
+  [/pharmac/i, ["Pharmacist", "Pharmacy assistant", "Cashier"]],
+  [/gym/i, ["Gym manager", "Trainer", "Receptionist"]],
+  [/cinema/i, ["Cinema manager", "Projectionist", "Usher"]],
+  [/community/i, ["Centre manager", "Youth worker", "Volunteer"]],
   [/librar|archive/i, ["Head librarian", "Librarian", "Archivist"]],
   [/book/i, ["Bookseller", "Shop assistant", "Buyer"]],
   [/bicycle|repair|depot|mechanic/i, ["Head mechanic", "Mechanic", "Apprentice"]],
@@ -168,14 +179,19 @@ const rolesOf = (text: string): readonly string[] | undefined =>
  *  group's name. */
 export interface RolePlace { use?: string | undefined; name?: string | undefined }
 
+/** The roles people in a group of `type` take, fitting its building and name, the one who runs it first. */
+export function placeRoles(type: string, place: RolePlace = {}): readonly string[] {
+  const own = roles[type as AddedGroupType] ?? roles.Team, use = place.use ?? "";
+  // A building of a known kind (an office, a cafe) decides; a broad one or none leaves it to the name.
+  return type !== "Organization" ? own
+    : use && !broadUses.has(use) ? rolesOf(use) ?? own : rolesOf(place.name ?? "") ?? rolesOf(use) ?? own;
+}
+
 /** The role a new person in a group of `type` starts with, fitting its building and name; none outside a group. The
  *  first person in a workplace runs it, the others take roles not in `taken` while any are left. */
 export function suggestRole(type: string | undefined, place: RolePlace = {}, taken: readonly string[] = [], random: Random = Math.random): string {
   if (!type) return "";
-  const own = roles[type as AddedGroupType] ?? roles.Team, use = place.use ?? "";
-  // A building of a known kind (an office, a cafe) decides; a broad one or none leaves it to the name.
-  const list = type !== "Organization" ? own
-    : use && !broadUses.has(use) ? rolesOf(use) ?? own : rolesOf(place.name ?? "") ?? rolesOf(use) ?? own;
+  const list = placeRoles(type, place);
   if (list.length === 1 || !taken.length) return list[0] as string;
   const rest = list.slice(1), free = rest.filter((role) => !taken.includes(role));
   return pick(free.length ? free : rest, random);

@@ -48,3 +48,5 @@
 .insp-item.is-new { background: var(--brand-soft); }
 .draft-joined { font-size: var(--text-md); color: var(--text-strong); text-align: right; }
 .draft-looking { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1); }
+.inspector .place-kinds { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-1); }
+.inspector .place-kinds .ui-choice-tile { min-height: 0; padding: var(--space-2); }
