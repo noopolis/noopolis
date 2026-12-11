@@ -92,3 +92,25 @@ test("Covid couple is one open flat in Almagro with Mara and Julián, each one p
   // Ready on the first chat model in Providers: no part and no person needs a model picked by hand.
   assert.ok(project.people.every((person) => person.mind?.body !== "llm" && !person.mind?.model));
 });
+
+test("Clank & Slop works in the Mossehaus: a desk room per team, the conference upstairs and the paper's day on rules", () => {
+  const project = validateSociety(registryDocument("society/scene-clank-and-slop"));
+  project.population = undefined;
+  const house = cityMapScene(project, false, false).buildings.get("clank-and-slop");
+  const floors = house?.plan.floors.map((floor) => floor.map((room) => room.name + (room.people.length ? " " + room.people.length : "")));
+  assert.deepEqual(floors, [
+    ["Front desk", "Studio", "Research desk 2", "Editors' desk 2"],
+    ["Conference room", "Reporters' desks 6", "Production desk 3"],
+  ], "each desk of the Mossehaus seats its own team, the conference room beside the reporters");
+  assert.equal(project.people.length, 13);
+  assert.ok(project.people.every((person) => person.mind?.voice), "everyone speaks when a model is set up");
+  // Everyone meets in the conference room at 09:30 and 14:30; the release huddle closes the day before 18:00.
+  const at = (clock: string): string[] => project.people
+    .filter((person) => person.trips?.some((trip) => trip.to === "clank-and-slop/common" && trip.departure === clock))
+    .map((person) => person.id);
+  assert.equal(at("09:28").length, 13);
+  assert.equal(at("14:28").length, 13);
+  assert.deepEqual(at("17:30").sort(), ["brass", "caslon", "ledger", "pressman", "spike"]);
+  const out = project.people.flatMap((person) => person.trips ?? []).filter((trip) => trip.from.startsWith("cs-") && !trip.to.startsWith("clank") && !trip.to.startsWith("home"));
+  assert.deepEqual([...new Set(out.map((trip) => trip.to))].sort(), ["bmf", "bundesrat", "deutscher-dom", "drude-institut", "mauer-panorama"], "reporters go out to research");
+});

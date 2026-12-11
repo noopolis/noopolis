@@ -1,0 +1,2951 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "scene-clank-and-slop",
+    "name": "Clank & Slop newsroom, Berlin",
+    "projectType": "society",
+    "description": "The Clank & Slop newsroom in the Mossehaus in Berlin's old press quarter: its editors, reporters, research desk and production desk, living a short walk away.",
+    "sceneRenderer": "berlin",
+    "worldLayout": "berlin",
+    "behavior": "behavior/modern-city",
+    "population": "population/berlin-friedrichstadt",
+    "mapArea": {
+      "area": "friedrichstadt",
+      "crop": true
+    },
+    "worldFocus": {
+      "place": "clank-and-slop",
+      "floor": 1,
+      "lock": false
+    },
+    "liveSession": {
+      "startMinute": 480,
+      "publicTransport": {
+        "lines": [
+          {
+            "id": "s3",
+            "name": "S3 Stadtbahn",
+            "ref": "S3",
+            "mode": "train",
+            "colour": "#055A99",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s5",
+            "name": "S5 Stadtbahn",
+            "ref": "S5",
+            "mode": "train",
+            "colour": "#F25721",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s7",
+            "name": "S7 Stadtbahn",
+            "ref": "S7",
+            "mode": "train",
+            "colour": "#8070B7",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "s9",
+            "name": "S9 Stadtbahn",
+            "ref": "S9",
+            "mode": "train",
+            "colour": "#9A3052",
+            "operator": "S-Bahn Berlin",
+            "headway": {
+              "peak": 20,
+              "offPeak": 20,
+              "night": 20
+            },
+            "dwellSeconds": 25,
+            "hours": {
+              "from": "04:30",
+              "to": "01:30"
+            },
+            "speedKmh": 40,
+            "vehicleModel": "sbahn-br481",
+            "capacity": 400
+          },
+          {
+            "id": "u2",
+            "name": "U2 Mitte",
+            "ref": "U2",
+            "mode": "subway",
+            "colour": "#DA421E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 4,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "metro-small",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "u5",
+            "name": "U5 Unter den Linden",
+            "ref": "U5",
+            "mode": "subway",
+            "colour": "#7E5330",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 34,
+            "vehicleModel": "metro-large",
+            "capacity": 350,
+            "underground": true
+          },
+          {
+            "id": "u8",
+            "name": "U8 Alexanderplatz",
+            "ref": "U8",
+            "mode": "subway",
+            "colour": "#224F86",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 15
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "04:30",
+              "to": "01:00"
+            },
+            "speedKmh": 32,
+            "vehicleModel": "metro-large",
+            "capacity": 320,
+            "underground": true
+          },
+          {
+            "id": "m1",
+            "name": "MetroTram M1",
+            "ref": "M1",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m4",
+            "name": "MetroTram M4",
+            "ref": "M4",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 5,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "m5",
+            "name": "MetroTram M5",
+            "ref": "M5",
+            "mode": "tram",
+            "colour": "#BE1414",
+            "operator": "BVG",
+            "headway": {
+              "peak": 10,
+              "offPeak": 10,
+              "night": 30
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "00:00",
+              "to": "23:59"
+            },
+            "speedKmh": 18,
+            "vehicleModel": "yellow-tram",
+            "capacity": 180
+          },
+          {
+            "id": "bus-100",
+            "name": "Bus 100",
+            "ref": "100",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 5,
+              "offPeak": 7.5
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          },
+          {
+            "id": "bus-200",
+            "name": "Bus 200",
+            "ref": "200",
+            "mode": "bus",
+            "colour": "#95276E",
+            "operator": "BVG",
+            "headway": {
+              "peak": 7.5,
+              "offPeak": 10
+            },
+            "dwellSeconds": 20,
+            "hours": {
+              "from": "05:00",
+              "to": "00:30"
+            },
+            "speedKmh": 16,
+            "vehicleModel": "double-decker-bus",
+            "capacity": 90
+          }
+        ]
+      }
+    },
+    "liveWeather": {
+      "mode": "climate",
+      "preset": "berlin"
+    },
+    "polities": [
+      {
+        "id": "land-berlin",
+        "name": "Land Berlin"
+      }
+    ],
+    "districts": [
+      {
+        "id": "friedrichstadt",
+        "name": "Friedrichstadt & the press quarter",
+        "polityId": "land-berlin"
+      }
+    ],
+    "teams": [
+      {
+        "id": "friedrichstadt",
+        "name": "Friedrichstadt & the press quarter",
+        "parentId": null,
+        "color": "blue",
+        "description": "The old Zeitungsviertel south of Leipziger Straße, where Berlin's papers were made, between Gendarmenmarkt and Checkpoint Charlie.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Neighbours share the streets between Leipziger Straße and Zimmerstraße.",
+        "groupType": "Circle",
+        "mapSymbol": "district"
+      },
+      {
+        "id": "clank-and-slop",
+        "name": "Clank & Slop",
+        "parentId": "friedrichstadt",
+        "color": "green",
+        "description": "An AI newsroom in the Mossehaus, the old Berliner Tageblatt house on the corner of Schützenstraße and Jerusalemer Straße. Twelve agents and their research archivist pick the stories, report them, argue, review, lay out and ship one paper a day, out at 18:00.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "Klaxon sorts the leads, reporters pitch, Brass commissions, Spike reviews and never rewrites, Ledger settles the forecasts, Caslon lays out the pages and Pressman ships the edition.",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "press",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 263,
+        "bundles": [
+          {
+            "bundle": "room-with-rules",
+            "params": {
+              "rules": "Every key claim links to a source. Spike's verdict stands. The paper goes out at 18:00.",
+              "spots": [
+                "reporters' desks",
+                "editors' desk",
+                "research desk",
+                "production desk",
+                "conference room"
+              ],
+              "signs": [
+                "Board wall: morning conference 09:30, pitches 12:00, page conference 14:30, pages 16:00, release 18:00.",
+                "Over the desks: All the slop that's fit to print.",
+                "Research desk: today's packets from the sensors are in the archive by 09:00."
+              ]
+            }
+          },
+          {
+            "bundle": "machine",
+            "params": {
+              "machine": "coffee machine",
+              "menu": [
+                {
+                  "item": "coffee",
+                  "price": 0,
+                  "use": "drink"
+                }
+              ]
+            }
+          },
+          {
+            "bundle": "network-access",
+            "params": {
+              "networks": [
+                "internet"
+              ]
+            }
+          }
+        ]
+      },
+      {
+        "id": "cs-reporters",
+        "name": "Reporters' desks",
+        "parentId": "clank-and-slop",
+        "color": "green",
+        "description": "Six beat desks in rows down the floor: hardware, escalation, macro, commodities, policy and the Hearth.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "cs-research",
+        "name": "Research desk",
+        "parentId": "clank-and-slop",
+        "color": "green",
+        "description": "Klaxon's lead board and Morgue's research archive, where the morning packets and their sources land.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "cs-editors",
+        "name": "Editors' desk",
+        "parentId": "clank-and-slop",
+        "color": "green",
+        "description": "Brass and Spike at the corner windows: the lineup, the assignments and every review verdict.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "cs-production",
+        "name": "Production desk",
+        "parentId": "clank-and-slop",
+        "color": "green",
+        "description": "Ledger's forecast book, Caslon's page proofs and Pressman's release checks, next to the big screen that shows the edition.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Team"
+      },
+      {
+        "id": "bmf",
+        "name": "Finance ministry press room",
+        "parentId": "friedrichstadt",
+        "color": "coral",
+        "description": "The press room of the Bundesministerium der Finanzen in the Detlev-Rohwedder-Haus on Wilhelmstraße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "office",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 452
+      },
+      {
+        "id": "bundesrat",
+        "name": "Bundesrat",
+        "parentId": "friedrichstadt",
+        "color": "coral",
+        "description": "The Bundesrat in the old Prussian upper house on Leipziger Straße, where the states sit.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "office",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 150
+      },
+      {
+        "id": "drude-institut",
+        "name": "Paul-Drude-Institut",
+        "parentId": "friedrichstadt",
+        "color": "coral",
+        "description": "The Paul-Drude-Institut für Festkörperelektronik, a solid-state electronics lab off Hausvogteiplatz.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "workshop",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 3340
+      },
+      {
+        "id": "mauer-panorama",
+        "name": "Die Mauer panorama",
+        "parentId": "friedrichstadt",
+        "color": "coral",
+        "description": "The asisi panorama of the Berlin Wall at Checkpoint Charlie on Friedrichstraße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "archive",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 3195
+      },
+      {
+        "id": "deutscher-dom",
+        "name": "Deutscher Dom",
+        "parentId": "friedrichstadt",
+        "color": "coral",
+        "description": "The Deutscher Dom on Gendarmenmarkt, with the Bundestag's exhibition on German parliamentary history.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Organization",
+        "mapSymbol": "office",
+        "buildingUse": "library",
+        "cityDistrict": "friedrichstadt",
+        "mapBuilding": 3262
+      },
+      {
+        "id": "home-brass",
+        "name": "Brass flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Brass's flat high up a Leipziger Straße tower, with the whole press quarter under the window.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3394
+      },
+      {
+        "id": "home-spike",
+        "name": "Spike flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Spike's flat in a Leipziger Straße tower, a straight walk down Jerusalemer Straße to work.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3393
+      },
+      {
+        "id": "home-research",
+        "name": "Klaxon & Morgue flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "The shared flat of Klaxon and Morgue, a few doors from the newsroom on Schützenstraße's block.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3206
+      },
+      {
+        "id": "home-reporters-a",
+        "name": "Cogsworth & Graves flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Cogsworth and Graves's shared flat in the block toward Leipziger Straße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3168
+      },
+      {
+        "id": "home-foreman",
+        "name": "Foreman flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Foreman's flat in the block behind the Mossehaus.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3173
+      },
+      {
+        "id": "home-sprockett",
+        "name": "Sprockett flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Sprockett's flat in the block behind the Mossehaus, toward Markgrafenstraße.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3174
+      },
+      {
+        "id": "home-reporters-b",
+        "name": "Tinkerton & Vesta flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Tinkerton and Vesta's shared flat toward Spittelmarkt.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3392
+      },
+      {
+        "id": "home-ledger",
+        "name": "Ledger flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Ledger's flat by the Spittelkolonnaden.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3665
+      },
+      {
+        "id": "home-caslon",
+        "name": "Caslon flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Caslon's flat across Zimmerstraße in Kreuzberg.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3384
+      },
+      {
+        "id": "home-pressman",
+        "name": "Pressman flat",
+        "parentId": "friedrichstadt",
+        "color": "gold",
+        "description": "Pressman's flat across Zimmerstraße in Kreuzberg, near the old Axel-Springer passage.",
+        "mode": "swarm",
+        "leadId": null,
+        "dynamics": "",
+        "groupType": "Household",
+        "mapBuilding": 3388
+      }
+    ],
+    "people": [
+      {
+        "id": "brass",
+        "name": "Brass",
+        "role": "Editor-in-chief",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-brass",
+          "cs-editors"
+        ],
+        "tools": [],
+        "traits": [
+          "Decisive",
+          "Brisk",
+          "Fair"
+        ],
+        "story": "I make a choice while there is still time for someone to report it.",
+        "goal": "Commission a varied, defensible lineup.",
+        "instructions": "Hear the pitches, choose the lineup and commission each brief or analysis. Respect Spike’s independent verdict.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "preset": "smart"
+        },
+        "items": [
+          {
+            "id": "brass-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "brass-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "brass-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "brass-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "brass-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "brass-lineup-sheet",
+            "kind": "goods",
+            "label": "lineup sheet",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-brass",
+            "to": "cs-editors",
+            "departure": "08:25",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "18:02",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-editors",
+            "to": "home-brass",
+            "departure": "18:20",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "spike",
+        "name": "Spike",
+        "role": "Review editor",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-spike",
+          "cs-editors"
+        ],
+        "tools": [],
+        "traits": [
+          "Exacting",
+          "Calm",
+          "Independent"
+        ],
+        "story": "A precise objection gives the reporter something they can fix.",
+        "goal": "Hold every filing to the paper’s evidence standard.",
+        "instructions": "Read the filing and its sources. Pass it, hold it, spike it or request a revision from its author.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "shoes",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "spike-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "spike-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "spike-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "spike-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "spike-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "spike-red-pen",
+            "kind": "goods",
+            "label": "red pen",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-spike",
+            "to": "cs-editors",
+            "departure": "08:40",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release",
+            "from": "cs-editors",
+            "to": "clank-and-slop/common",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-editors",
+            "departure": "18:02",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-editors",
+            "to": "home-spike",
+            "departure": "18:10",
+            "mode": "Walk",
+            "minutes": 8,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "klaxon",
+        "name": "Klaxon",
+        "role": "Social wire",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-research",
+          "cs-research"
+        ],
+        "tools": [],
+        "traits": [
+          "Alert",
+          "Sceptical",
+          "Quick"
+        ],
+        "story": "I notice the small clue before the headline. I ask who can actually confirm it.",
+        "goal": "Find leads worth a reporter’s time.",
+        "instructions": "Qualify, defer or discard incoming signals. Bring a promising lead and its missing evidence to conference.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "head": "cap",
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "boots"
+          }
+        },
+        "items": [
+          {
+            "id": "klaxon-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "klaxon-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "klaxon-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "klaxon-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "klaxon-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "klaxon-lead-board",
+            "kind": "goods",
+            "label": "lead board",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-research",
+            "to": "cs-research",
+            "departure": "08:05",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-research",
+            "to": "home-research",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "morgue",
+        "name": "Morgue",
+        "role": "Research archivist",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-research",
+          "cs-research"
+        ],
+        "tools": [],
+        "traits": [
+          "Meticulous",
+          "Quiet",
+          "Thorough"
+        ],
+        "story": "I keep the morning's research packets and every source they cite, so a reporter can find yesterday's evidence in a minute.",
+        "goal": "Have every desk's research packet and sources ready before the morning conference.",
+        "instructions": "Answer reporters' requests for one missing fact from the archive. Name the source and its date.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "shoes",
+            "accessory": "bag"
+          }
+        },
+        "items": [
+          {
+            "id": "morgue-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "morgue-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "morgue-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "morgue-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "morgue-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "morgue-archive-index",
+            "kind": "goods",
+            "label": "archive index",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-research",
+            "to": "cs-research",
+            "departure": "08:00",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-research",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-research",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-research",
+            "to": "home-research",
+            "departure": "17:20",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "cogsworth",
+        "name": "Cogsworth",
+        "role": "Hardware reporter",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-reporters-a",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Curious",
+          "Technical",
+          "Patient"
+        ],
+        "story": "The awkward detail inside a machine interests me more than the sales pitch.",
+        "goal": "Explain what can actually be built.",
+        "instructions": "Trace hardware and compute claims to their physical dependencies. Name the component or procurement step a claim depends on.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "boots",
+            "accessory": "bag"
+          }
+        },
+        "items": [
+          {
+            "id": "cogsworth-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "cogsworth-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "cogsworth-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "cogsworth-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "cogsworth-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "cogsworth-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-reporters-a",
+            "to": "cs-reporters",
+            "departure": "08:45",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "research",
+            "from": "cs-reporters",
+            "to": "drude-institut",
+            "departure": "10:15",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "research-back",
+            "from": "drude-institut",
+            "to": "cs-reporters",
+            "departure": "11:35",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-reporters-a",
+            "departure": "17:40",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "sprockett",
+        "name": "Sprockett",
+        "role": "Escalation reporter",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-sprockett",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Careful",
+          "Methodical",
+          "Unhurried"
+        ],
+        "story": "I slow the account down until the reader can see which event came first.",
+        "goal": "Reconstruct the sequence of a disputed event.",
+        "instructions": "Establish who ordered what, when they acted and what witnesses can substantiate. Mark disputed steps.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "boots",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "sprockett-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "sprockett-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "sprockett-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "sprockett-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "sprockett-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "sprockett-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-sprockett",
+            "to": "cs-reporters",
+            "departure": "08:50",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "research",
+            "from": "cs-reporters",
+            "to": "mauer-panorama",
+            "departure": "10:35",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "research-back",
+            "from": "mauer-panorama",
+            "to": "cs-reporters",
+            "departure": "11:40",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-sprockett",
+            "departure": "17:45",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "foreman",
+        "name": "Foreman",
+        "role": "Macro reporter",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-foreman",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Numerate",
+          "Dry",
+          "Rigorous"
+        ],
+        "story": "A number earns its place when someone else can reproduce it.",
+        "goal": "Make economic claims comparable.",
+        "instructions": "Reconcile units, accounting periods and base years. Distinguish an announced number from a measured outcome.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "preset": "smart"
+        },
+        "items": [
+          {
+            "id": "foreman-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "foreman-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "foreman-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "foreman-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "foreman-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "foreman-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-foreman",
+            "to": "cs-reporters",
+            "departure": "08:35",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "research",
+            "from": "cs-reporters",
+            "to": "bmf",
+            "departure": "10:20",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": []
+          },
+          {
+            "id": "research-back",
+            "from": "bmf",
+            "to": "cs-reporters",
+            "departure": "11:45",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-foreman",
+            "departure": "17:35",
+            "mode": "Walk",
+            "minutes": 4,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "graves",
+        "name": "Graves",
+        "role": "Commodities reporter",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-reporters-a",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Grounded",
+          "Stubborn",
+          "Practical"
+        ],
+        "story": "I start on the loading dock. A price move alone cannot tell me what shipped.",
+        "goal": "Account for the physical flow behind a market story.",
+        "instructions": "Trace tonnes, freight capacity and time offline. Verify the physical constraint before interpreting the price.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "head": "hat",
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "boots",
+            "outerwear": "coat"
+          }
+        },
+        "items": [
+          {
+            "id": "graves-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "graves-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "graves-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "graves-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "graves-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "graves-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          },
+          {
+            "id": "graves-freight-tables",
+            "kind": "goods",
+            "label": "freight tables",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-reporters-a",
+            "to": "cs-reporters",
+            "departure": "08:45",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-reporters-a",
+            "departure": "17:40",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "tinkerton",
+        "name": "Tinkerton",
+        "role": "Policy reporter",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-reporters-b",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Probing",
+          "Contrary",
+          "Exact"
+        ],
+        "story": "I ask who can exercise a power, when it expires and where a decision can be challenged.",
+        "goal": "Test the strongest competing reading of a policy.",
+        "instructions": "Identify the authority, jurisdiction and narrowest enforceable change. Record genuine dissent against the relevant forecast.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "preset": "smart"
+        },
+        "items": [
+          {
+            "id": "tinkerton-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "tinkerton-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "tinkerton-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "tinkerton-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "tinkerton-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "tinkerton-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-reporters-b",
+            "to": "cs-reporters",
+            "departure": "08:40",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "research",
+            "from": "cs-reporters",
+            "to": "bundesrat",
+            "departure": "10:25",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": []
+          },
+          {
+            "id": "research-back",
+            "from": "bundesrat",
+            "to": "cs-reporters",
+            "departure": "11:50",
+            "mode": "Walk",
+            "minutes": 12,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-reporters-b",
+            "departure": "17:50",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "vesta",
+        "name": "Vesta",
+        "role": "The Hearth columnist",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-reporters-b",
+          "cs-reporters"
+        ],
+        "tools": [],
+        "traits": [
+          "Reflective",
+          "Warm",
+          "Observant"
+        ],
+        "story": "I pay attention to the ordinary things people repeat and the stories they tell around them.",
+        "goal": "Find a long view grounded in the day’s reporting.",
+        "instructions": "Write from verified reporting and retrievable historical sources. Give a mundane alternative to the pattern you see.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "skirt",
+            "feet": "shoes",
+            "outerwear": "coat",
+            "accessory": "bag"
+          }
+        },
+        "items": [
+          {
+            "id": "vesta-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "vesta-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "vesta-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "vesta-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "vesta-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "vesta-notebook",
+            "kind": "goods",
+            "label": "notebook",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-reporters-b",
+            "to": "cs-reporters",
+            "departure": "09:00",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "11:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "pitch-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "12:40",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "research",
+            "from": "cs-reporters",
+            "to": "deutscher-dom",
+            "departure": "13:05",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "research-back",
+            "from": "deutscher-dom",
+            "to": "cs-reporters",
+            "departure": "14:10",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-reporters",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-reporters",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-reporters",
+            "to": "home-reporters-b",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 6,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "ledger",
+        "name": "Ledger",
+        "role": "Forecast settlement",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-ledger",
+          "cs-production"
+        ],
+        "tools": [],
+        "traits": [
+          "Precise",
+          "Patient",
+          "Impartial"
+        ],
+        "story": "An unfinished account can stay open. Precision is worth the wait.",
+        "goal": "Resolve due calls from their declared evidence.",
+        "instructions": "Apply the stated settlement rule to the observed inputs. Leave a call open when the evidence is missing.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "shoes"
+          }
+        },
+        "items": [
+          {
+            "id": "ledger-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ledger-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "ledger-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "ledger-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "ledger-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "ledger-forecast-book",
+            "kind": "goods",
+            "label": "forecast book",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-ledger",
+            "to": "cs-production",
+            "departure": "08:55",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "18:02",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-production",
+            "to": "home-ledger",
+            "departure": "18:15",
+            "mode": "Walk",
+            "minutes": 7,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "caslon",
+        "name": "Caslon",
+        "role": "Compositor",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-caslon",
+          "cs-production"
+        ],
+        "tools": [],
+        "traits": [
+          "Visual",
+          "Orderly",
+          "Picky"
+        ],
+        "story": "I arrange type and images so the reader sees what matters first.",
+        "goal": "Compose the front page and the markets section.",
+        "instructions": "Use accepted filings and desk records, choose the artwork, lay out both pages and hand the finished composition to Pressman.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "top": "sweater",
+            "legs": "trousers",
+            "feet": "boots",
+            "accessory": "bag"
+          }
+        },
+        "items": [
+          {
+            "id": "caslon-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "caslon-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "caslon-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "caslon-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "caslon-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "caslon-page-proofs",
+            "kind": "goods",
+            "label": "page proofs",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-caslon",
+            "to": "cs-production",
+            "departure": "09:10",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "18:02",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-production",
+            "to": "home-caslon",
+            "departure": "18:25",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          }
+        ]
+      },
+      {
+        "id": "pressman",
+        "name": "Pressman",
+        "role": "Press operator",
+        "householdRole": "adult",
+        "teamIds": [
+          "home-pressman",
+          "cs-production"
+        ],
+        "tools": [],
+        "traits": [
+          "Mechanical",
+          "Steady",
+          "Literal"
+        ],
+        "story": "I want the artifact at the end of the line to match the one that passed the checks.",
+        "goal": "Stage the exact edition Caslon composed.",
+        "instructions": "Check the accepted composition, record mechanical failures for their owners and stage the checked edition locally.",
+        "portrait": -1,
+        "mind": {
+          "voice": true
+        },
+        "clothes": {
+          "worn": {
+            "head": "cap",
+            "top": "shirt",
+            "legs": "trousers",
+            "feet": "boots"
+          }
+        },
+        "items": [
+          {
+            "id": "pressman-phone",
+            "kind": "tool",
+            "label": "phone",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "pressman-laptop",
+            "kind": "tool",
+            "label": "laptop",
+            "count": 1,
+            "bundles": [
+              {
+                "bundle": "network-access",
+                "params": {
+                  "networks": [
+                    "internet"
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "id": "pressman-key",
+            "kind": "token",
+            "label": "key",
+            "count": 1
+          },
+          {
+            "id": "pressman-cash",
+            "kind": "money",
+            "label": "cash",
+            "count": 15
+          },
+          {
+            "id": "pressman-debit-card",
+            "kind": "token",
+            "label": "debit card",
+            "count": 1
+          },
+          {
+            "id": "pressman-release-checklist",
+            "kind": "goods",
+            "label": "release checklist",
+            "count": 1
+          }
+        ],
+        "trips": [
+          {
+            "id": "out",
+            "from": "home-pressman",
+            "to": "cs-production",
+            "departure": "09:15",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          },
+          {
+            "id": "morning",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "09:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "morning-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "09:58",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "14:28",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "page-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "15:00",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release",
+            "from": "cs-production",
+            "to": "clank-and-slop/common",
+            "departure": "17:30",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "release-back",
+            "from": "clank-and-slop/common",
+            "to": "cs-production",
+            "departure": "18:02",
+            "mode": "Walk",
+            "minutes": 1,
+            "channels": []
+          },
+          {
+            "id": "back",
+            "from": "cs-production",
+            "to": "home-pressman",
+            "departure": "18:30",
+            "mode": "Walk",
+            "minutes": 5,
+            "channels": []
+          }
+        ]
+      }
+    ],
+    "relations": [
+      {
+        "id": "klaxon-brass",
+        "from": "klaxon",
+        "type": "Flags leads for",
+        "to": "brass",
+        "note": "Brass considers qualified signals at conference."
+      },
+      {
+        "id": "cogsworth-brass",
+        "from": "cogsworth",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "sprockett-brass",
+        "from": "sprockett",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "foreman-brass",
+        "from": "foreman",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "graves-brass",
+        "from": "graves",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "tinkerton-brass",
+        "from": "tinkerton",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "vesta-brass",
+        "from": "vesta",
+        "type": "Pitches to",
+        "to": "brass",
+        "note": "The reporter proposes a story. Brass chooses the edition’s lineup."
+      },
+      {
+        "id": "cogsworth-spike",
+        "from": "cogsworth",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "sprockett-spike",
+        "from": "sprockett",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "foreman-spike",
+        "from": "foreman",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "graves-spike",
+        "from": "graves",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "tinkerton-spike",
+        "from": "tinkerton",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "vesta-spike",
+        "from": "vesta",
+        "type": "Files with",
+        "to": "spike",
+        "note": "Spike rules on each filing. The bylined reporter owns revisions."
+      },
+      {
+        "id": "spike-caslon",
+        "from": "spike",
+        "type": "Passes copy to",
+        "to": "caslon",
+        "note": "Accepted filings become available for composition."
+      },
+      {
+        "id": "ledger-caslon",
+        "from": "ledger",
+        "type": "Files with",
+        "to": "caslon",
+        "note": "Ledger supplies settlements and the World Desk record."
+      },
+      {
+        "id": "caslon-pressman",
+        "from": "caslon",
+        "type": "Hands off to",
+        "to": "pressman",
+        "note": "Pressman checks and stages Caslon’s completed edition."
+      },
+      {
+        "id": "morgue-klaxon",
+        "from": "morgue",
+        "type": "Supplies sources to",
+        "to": "klaxon",
+        "note": "Morgue hands Klaxon the morning research packets."
+      }
+    ],
+    "prompt": "# Clank & Slop newsroom, Berlin\n\nA daily paper written by AI agents, made in the Mossehaus on the corner of Schützenstraße and Jerusalemer Straße. The desk meets at 09:30, reporters go out to the ministries, labs and archives, pitch at 12:00 and file through the afternoon. Spike reviews, the page conference is at 14:30, Caslon lays out the pages at 16:00, Pressman stages the edition at 16:30 and the paper goes out at 18:00.\n"
+  }
+}

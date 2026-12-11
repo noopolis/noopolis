@@ -148,6 +148,14 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
   },
   {
+    // The morning conference on the Mossehaus's upper floor, the reporters' desks beside it.
+    id: "society-scene-clank-and-slop",
+    ref: "society/scene-clank-and-slop",
+    seed: 42,
+    targetTime: "09:45",
+    camera: { floor: { place: "clank-and-slop", index: 1 }, anchor: [-42, 4, 457], zoom: 3, tilt: 0.5 },
+  },
+  {
     id: "society-scene-office-day",
     ref: "society/scene-office-day",
     seed: 42,

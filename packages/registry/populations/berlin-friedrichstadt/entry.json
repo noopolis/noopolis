@@ -1,0 +1,658 @@
+{
+  "kind": "population",
+  "slug": "berlin-friedrichstadt",
+  "name": "Friedrichstadt & press quarter, Berlin",
+  "description": "900 statistical inhabitants scaled to Friedrichstadt between Gendarmenmarkt and Checkpoint Charlie: ministry and office staff, shop and café workers, residents of the Leipziger Straße towers, U-Bahn commuters at Stadtmitte and Spittelmarkt, and Checkpoint Charlie visitors (1 in 10).",
+  "version": "0.1.0",
+  "order": 5,
+  "tags": [
+    "city",
+    "berlin",
+    "modern"
+  ],
+  "settings": {
+    "seed": "berlin-friedrichstadt",
+    "scale": 10,
+    "footDetail": "adaptive",
+    "planner": {
+      "id": "planner",
+      "latencyMinutes": 5,
+      "refreshMinutes": 30,
+      "errorMinutes": 3
+    },
+    "categories": [
+      {
+        "id": "planning",
+        "label": "Trip planning",
+        "pick": "one",
+        "values": [
+          {
+            "id": "route-planner",
+            "label": "Uses BVG planner",
+            "share": 0.188,
+            "usePlanner": true
+          },
+          {
+            "id": "surface-planner",
+            "label": "Uses BVG planner, keeps to trams and buses",
+            "share": 0.062,
+            "usePlanner": true,
+            "modes": {
+              "tram": 2.6,
+              "bus": 2.5,
+              "subway": 1,
+              "train": 1
+            }
+          },
+          {
+            "id": "local-habit",
+            "label": "Goes by local habit",
+            "share": 0.75,
+            "usePlanner": false
+          }
+        ]
+      },
+      {
+        "id": "pace",
+        "label": "Walking pace",
+        "pick": "one",
+        "values": [
+          {
+            "id": "brisk",
+            "label": "Brisk walker",
+            "share": 0.28,
+            "walkSpeedMultiplier": 1.13
+          },
+          {
+            "id": "steady",
+            "label": "Steady walker",
+            "share": 0.54,
+            "walkSpeedMultiplier": 1
+          },
+          {
+            "id": "unhurried",
+            "label": "Unhurried walker",
+            "share": 0.18,
+            "walkSpeedMultiplier": 0.88
+          }
+        ]
+      },
+      {
+        "id": "kiez",
+        "label": "Local habits",
+        "pick": "some",
+        "values": [
+          {
+            "id": "museums",
+            "label": "Museums and churches",
+            "share": 0.3,
+            "likes": {
+              "leisure": 0.9,
+              "worship": 0.7
+            }
+          },
+          {
+            "id": "cafes",
+            "label": "Cafes and markets",
+            "share": 0.36,
+            "likes": {
+              "eating": 0.9,
+              "shopping": 0.7
+            }
+          },
+          {
+            "id": "parks",
+            "label": "Spree bank and Lustgarten",
+            "share": 0.34,
+            "likes": {
+              "leisure": 0.8,
+              "energy": 0.6
+            }
+          }
+        ]
+      }
+    ],
+    "outings": [
+      {
+        "id": "early-errand",
+        "label": "An early errand",
+        "share": 0.1,
+        "at": "06:50",
+        "spreadMinutes": 30,
+        "stayMinutes": 30,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "errands",
+        "label": "Morning errands from home",
+        "share": 0.2,
+        "at": "10:45",
+        "spreadMinutes": 75,
+        "stayMinutes": 35,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "lunch",
+        "label": "Lunch out from work",
+        "share": 0.22,
+        "at": "12:10",
+        "spreadMinutes": 55,
+        "stayMinutes": 25,
+        "from": "work",
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "shop",
+        "label": "A short shop from home",
+        "share": 0.2,
+        "at": "13:45",
+        "spreadMinutes": 80,
+        "stayMinutes": 30,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "pickup",
+        "label": "School pickup from work",
+        "share": 0.1,
+        "at": "15:20",
+        "spreadMinutes": 35,
+        "stayMinutes": 25,
+        "from": "work",
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "after-work",
+        "label": "An errand after work",
+        "share": 0.08,
+        "at": "17:15",
+        "spreadMinutes": 40,
+        "stayMinutes": 30,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "evening",
+        "label": "An evening out from home",
+        "share": 0.14,
+        "at": "19:30",
+        "spreadMinutes": 50,
+        "stayMinutes": 60,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "nightlife",
+        "label": "Bars and clubs",
+        "share": 0.015,
+        "at": "23:00",
+        "spreadMinutes": 60,
+        "stayMinutes": 90,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "clubs",
+        "label": "Clubs",
+        "share": 0.005,
+        "at": "01:30",
+        "spreadMinutes": 50,
+        "stayMinutes": 90,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      },
+      {
+        "id": "late-shift",
+        "label": "Late shift",
+        "share": 0.015,
+        "at": "22:00",
+        "spreadMinutes": 25,
+        "stayMinutes": 420,
+        "sources": [
+          "MiD 2017 Kurzreport (BMVI, infas), p. 19, trips by start time: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://www.mobilitaet-in-deutschland.de/archive/pdf/infas_Mobilitaet_in_Deutschland_2017_Kurzreport_DS.pdf"
+        ]
+      }
+    ],
+    "groups": [
+      {
+        "id": "residents",
+        "label": "Friedrichstadt residents",
+        "size": {
+          "count": 520
+        },
+        "home": {
+          "affordance": "home",
+          "weightBy": "even"
+        },
+        "walkSpeed": {
+          "mean": 1.35,
+          "sd": 0.14
+        },
+        "marginMinutes": {
+          "from": 3,
+          "to": 8
+        },
+        "learn": 0.5,
+        "replan": true,
+        "modes": {
+          "walk": 1,
+          "tram": 2.1,
+          "bus": 1.89,
+          "train": 2.2,
+          "subway": 2.1
+        }
+      },
+      {
+        "id": "civic-and-offices",
+        "label": "Ministry and office staff",
+        "parent": "residents",
+        "size": {
+          "share": 0.34
+        },
+        "work": {
+          "affordance": "work",
+          "kinds": [
+            "city-hall",
+            "bank",
+            "workshop",
+            "depot"
+          ]
+        },
+        "travelGroups": [
+          {
+            "id": "colleagues",
+            "kind": "friends",
+            "share": 0.16,
+            "size": {
+              "from": 2,
+              "to": 3
+            },
+            "cohesion": 4,
+            "split": "on_capacity",
+            "rejoin": "at_destination"
+          }
+        ],
+        "routine": {
+          "activities": [
+            {
+              "id": "work",
+              "need": "work",
+              "at": "work",
+              "start": {
+                "from": "07:30",
+                "to": "09:00"
+              },
+              "stay": {
+                "from": 450,
+                "to": 510
+              },
+              "earlyMinutes": 15,
+              "lateMinutes": 10,
+              "takes": {
+                "about": 14,
+                "error": 4
+              }
+            },
+            {
+              "id": "home",
+              "need": "home",
+              "at": "home",
+              "start": "18:15",
+              "notBefore": {
+                "from": "16:30",
+                "to": "18:15"
+              },
+              "stay": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "culture-and-shops",
+        "label": "Shop, café and museum staff",
+        "parent": "residents",
+        "size": {
+          "share": 0.3
+        },
+        "work": {
+          "affordance": "work",
+          "kinds": [
+            "museum",
+            "market",
+            "cafe",
+            "theater"
+          ]
+        },
+        "routine": {
+          "activities": [
+            {
+              "id": "work",
+              "need": "work",
+              "at": "work",
+              "start": {
+                "from": "08:15",
+                "to": "10:00"
+              },
+              "stay": {
+                "from": 420,
+                "to": 510
+              },
+              "earlyMinutes": 12,
+              "lateMinutes": 10,
+              "takes": {
+                "about": 12,
+                "error": 4
+              }
+            },
+            {
+              "id": "home",
+              "need": "home",
+              "at": "home",
+              "start": "19:00",
+              "notBefore": {
+                "from": "17:15",
+                "to": "19:00"
+              },
+              "stay": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "kiez-regulars",
+        "label": "Neighbourhood regulars",
+        "parent": "residents",
+        "size": {
+          "share": 0.36
+        },
+        "travelGroups": [
+          {
+            "id": "couples",
+            "kind": "couple",
+            "share": 0.28,
+            "size": 2,
+            "cohesion": 3.5,
+            "split": "on_capacity",
+            "rejoin": "at_destination"
+          },
+          {
+            "id": "friends",
+            "kind": "friends",
+            "share": 0.16,
+            "size": {
+              "from": 2,
+              "to": 4
+            },
+            "cohesion": 4,
+            "split": "on_capacity",
+            "rejoin": "at_destination"
+          }
+        ],
+        "routine": {
+          "activities": [
+            {
+              "id": "morning-errand",
+              "need": "shopping",
+              "at": {
+                "affordance": [
+                  "shopping",
+                  "eating",
+                  "social"
+                ]
+              },
+              "start": {
+                "from": "08:00",
+                "to": "10:30"
+              },
+              "stay": {
+                "from": 60,
+                "to": 120
+              },
+              "lateMinutes": 15
+            },
+            {
+              "id": "afternoon-promenade",
+              "need": "leisure",
+              "at": {
+                "affordance": [
+                  "leisure",
+                  "social",
+                  "worship"
+                ]
+              },
+              "start": {
+                "from": "13:30",
+                "to": "16:00"
+              },
+              "stay": {
+                "from": 75,
+                "to": 120
+              },
+              "lateMinutes": 15
+            },
+            {
+              "id": "home",
+              "need": "home",
+              "at": "home",
+              "start": "18:30",
+              "notBefore": {
+                "from": "17:00",
+                "to": "18:30"
+              },
+              "stay": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "commuters",
+        "label": "Stadtmitte and Spittelmarkt commuters",
+        "size": {
+          "count": 220
+        },
+        "home": {
+          "affordance": "work",
+          "kinds": [
+            "depot"
+          ]
+        },
+        "walkSpeed": {
+          "mean": 1.4,
+          "sd": 0.12
+        },
+        "marginMinutes": {
+          "from": 3,
+          "to": 7
+        },
+        "learn": 0.6,
+        "replan": true,
+        "traits": {
+          "planning": {
+            "route-planner": 0.375,
+            "surface-planner": 0.125,
+            "local-habit": 0.5
+          }
+        },
+        "modes": {
+          "walk": 1,
+          "tram": 2.2,
+          "bus": 1.98,
+          "train": 2.3,
+          "subway": 2.2
+        },
+        "work": {
+          "affordance": "work",
+          "kinds": [
+            "city-hall",
+            "museum",
+            "market",
+            "cafe",
+            "bank"
+          ]
+        },
+        "routine": {
+          "activities": [
+            {
+              "id": "work",
+              "need": "work",
+              "at": "work",
+              "start": {
+                "from": "07:30",
+                "to": "09:15"
+              },
+              "stay": {
+                "from": 450,
+                "to": 510
+              },
+              "earlyMinutes": 15,
+              "lateMinutes": 10,
+              "takes": {
+                "about": 16,
+                "error": 4
+              }
+            },
+            {
+              "id": "depart",
+              "need": "home",
+              "at": "home",
+              "start": "18:30",
+              "notBefore": {
+                "from": "16:45",
+                "to": "18:30"
+              },
+              "stay": 0
+            }
+          ]
+        }
+      },
+      {
+        "id": "visitors",
+        "label": "Gendarmenmarkt and Checkpoint Charlie visitors",
+        "size": {
+          "count": 160
+        },
+        "home": {
+          "affordance": "work",
+          "kinds": [
+            "depot"
+          ]
+        },
+        "walkSpeed": {
+          "mean": 1.18,
+          "sd": 0.12
+        },
+        "marginMinutes": {
+          "from": 2,
+          "to": 6
+        },
+        "learn": 0.3,
+        "replan": true,
+        "traits": {
+          "planning": {
+            "route-planner": 0.225,
+            "surface-planner": 0.075,
+            "local-habit": 0.7
+          }
+        },
+        "modes": {
+          "walk": 1,
+          "tram": 2.0,
+          "bus": 1.8,
+          "train": 2.1,
+          "subway": 2.0
+        },
+        "travelGroups": [
+          {
+            "id": "couples",
+            "kind": "couple",
+            "share": 0.34,
+            "size": 2,
+            "cohesion": 3.5,
+            "split": "on_capacity",
+            "rejoin": "at_destination"
+          },
+          {
+            "id": "families",
+            "kind": "family",
+            "share": 0.22,
+            "size": {
+              "from": 3,
+              "to": 5
+            },
+            "cohesion": 4.5,
+            "split": "on_capacity",
+            "rejoin": "at_destination"
+          }
+        ],
+        "routine": {
+          "activities": [
+            {
+              "id": "morning-sight",
+              "need": "leisure",
+              "at": {
+                "affordance": [
+                  "leisure",
+                  "worship",
+                  "social"
+                ]
+              },
+              "start": {
+                "from": "09:00",
+                "to": "11:30"
+              },
+              "stay": {
+                "from": 90,
+                "to": 140
+              },
+              "lateMinutes": 20
+            },
+            {
+              "id": "afternoon-cafe",
+              "need": "eating",
+              "at": {
+                "affordance": [
+                  "eating",
+                  "social",
+                  "shopping"
+                ]
+              },
+              "start": {
+                "from": "13:30",
+                "to": "16:00"
+              },
+              "stay": {
+                "from": 75,
+                "to": 120
+              },
+              "lateMinutes": 20
+            },
+            {
+              "id": "depart",
+              "need": "home",
+              "at": "home",
+              "start": "19:15",
+              "notBefore": {
+                "from": "17:30",
+                "to": "19:15"
+              },
+              "stay": 0
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

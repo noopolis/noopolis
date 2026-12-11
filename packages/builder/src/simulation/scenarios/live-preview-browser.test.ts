@@ -35,7 +35,10 @@ test("offline World plays, records, edits and ends the same project that it down
   // The tick fields show with technical details on (Settings > General).
   await page.addInitScript(() => localStorage.setItem("noopolis.preferences.v1", JSON.stringify({ showTechnical: true })));
   await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  await button("Play the newsroom").click();
+  // Press shift is the two-agent Amsterdam newsroom among the organization presets.
+  await button("Use a preset").click();
+  await page.getByRole("group", { name: "Preset type" }).getByRole("button", { name: "Organization", exact: true }).click();
+  await page.locator('[data-action="start-template"][data-id="society-press-shift"]').click();
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick) >= 1);
   // The world pane draws the frame after the dock shows its tick.

@@ -75,7 +75,7 @@ function StartChoices(): React.JSX.Element {
         ))}
       </div>
       <div className="welcome-secondary">
-        <Action action="start-template" id="society-press-shift" label="Play the newsroom" icon="globe" className="welcome-action" />
+        <Action action="start-template" id="society-scene-clank-and-slop" label="Play the newsroom" icon="globe" className="welcome-action" />
         <Action action="start-template" id="society-amsterdam" label="Explore Amsterdam" icon="map" className="welcome-action" />
         <Action
           action="starter"

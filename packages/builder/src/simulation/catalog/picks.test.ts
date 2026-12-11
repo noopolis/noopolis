@@ -9,7 +9,7 @@ const covers = new URL("../../../public/covers/", import.meta.url);
 test("Our picks are Amsterdam, Brewed Awakening, the Almagro couple and the newsroom, each with a cover and one line", () => {
   const picks = pickedPresets();
   assert.deepEqual(picks.map((p) => p.template.id), [
-    "society-amsterdam", "society-scene-brewed-awakening", "society-scene-covid-couple", "preset-clank-and-slop",
+    "society-amsterdam", "society-scene-brewed-awakening", "society-scene-covid-couple", "society-scene-clank-and-slop",
   ]);
   for (const { template, line } of picks) {
     const cover = presetCoverId(template);
