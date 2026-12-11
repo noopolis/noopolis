@@ -5,9 +5,12 @@ import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
 import { atSeat, personTagAnchor, tagOrder } from "./person-tags.ts";
 import { namesShown } from "./names-shown.ts";
+import { hushRooms, type HushedRoom } from "./room-hover.ts";
 import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 
 export const citySymbols: Readonly<Record<string, string>> = { house: "home", school: "book", office: "org", park: "park" };
+// Once people are drawn this many pixels tall their names read, and room names step back to the pointer (room-hover.ts).
+const ROOMS_HUSH_PX = 24;
 
 // What the labels read of the view state.
 export interface CityLabelUi {
@@ -243,6 +246,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       return show;
     });
     measureLabels(shown.map((n) => n.el), camera);
+    // Near enough to read people, the room names give way to them, all but the chosen room's.
+    const hush = 1.2 * camera.scale >= ROOMS_HUSH_PX, hushed: HushedRoom[] = [];
     for (const n of shown) {
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
@@ -250,9 +255,14 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       // A place with no name in the mesh steps around the district titles, and shows even when crowded.
       const unlettered = !!n.place?.unlettered;
       const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered, head: n.head };
-      placeLabel(n.el, n, camera, useSigns && n.sign ? focusOnly : accepted, options);
+      const quiet = n.type === "room" && hush && n.id !== u.selected;
+      if (n.type === "room") n.el.classList.toggle("is-hushed", quiet);
+      // A hushed room name keeps clear of the others but takes no room from them.
+      placeLabel(n.el, n, camera, quiet ? [...accepted] : useSigns && n.sign ? focusOnly : accepted, options);
+      if (quiet && !n.el.hidden) hushed.push({ el: n.el, x: n.x, y: n.y });
       if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }
+    hushRooms(layer, hushed);
     return accepted;
   }
   return positionLabels;

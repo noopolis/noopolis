@@ -118,6 +118,17 @@ if (typeof window !== "undefined") {
 export const shownLines = (now = clock()): readonly ShownLine[] => page.shown(now);
 /** Whether any line is up or waiting its turn. */
 export const hasSpeech = (): boolean => page.busy();
-/** Whether talk shows in bubbles over the world, given where the sidebar's choice says it shows (the pane's
- * `data-talk-shows`: bubbles, chat or both): only in the chat, the bubbles stay away. */
-export const bubblesShown = (shows: string | undefined): boolean => shows !== "chat";
+/** Whether talk shows in bubbles over the world: not while a place's chat window is open (the pane's `data-chat-open`
+ * names the place), since its every line reads there and the world only marks who speaks. */
+export const bubblesShown = (chatOpen: string | undefined): boolean => !chatOpen;
+
+/** One line per speaker, their newest: a speaker who goes on drops the line before at once rather than stacking a
+ * second bubble over the first. Keeps the order the lines went up in. */
+export function onePerSpeaker(lines: readonly ShownLine[]): ShownLine[] {
+  const newest = new Map<string, ShownLine>();
+  for (const line of lines) {
+    const kept = newest.get(line.agent);
+    if (!kept || line.since >= kept.since) newest.set(line.agent, line);
+  }
+  return lines.filter((line) => newest.get(line.agent) === line);
+}

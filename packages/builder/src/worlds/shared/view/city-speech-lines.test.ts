@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubblesShown, createSpeechQueue, FADE_MS, nearEnough, readMs } from "./city-speech-lines.ts";
+import { bubblesShown, createSpeechQueue, FADE_MS, nearEnough, onePerSpeaker, readMs } from "./city-speech-lines.ts";
 
 const texts = (lines: readonly { text: string }[]): string[] => lines.map((line) => line.text);
 
@@ -81,11 +81,25 @@ describe("speech lines", () => {
 });
 
 describe("where talk shows", () => {
-  it("hides the bubbles only when talk shows in the chat alone", () => {
-    expect(bubblesShown("chat")).toBe(false);
-    expect(bubblesShown("both")).toBe(true);
-    expect(bubblesShown("bubbles")).toBe(true);
-    // A pane the sidebar has not told yet shows them.
+  it("hides the bubbles while a place's chat window is open, and shows them otherwise", () => {
+    expect(bubblesShown("clank-and-slop")).toBe(false);
+    expect(bubblesShown("")).toBe(true);
+    // A pane with no chat window open shows them.
     expect(bubblesShown(undefined)).toBe(true);
+  });
+
+  it("keeps at most one line per speaker, their newest, in the order the lines went up", () => {
+    const queue = createSpeechQueue();
+    queue.say("brass", "Conference in five.", 0, true);
+    queue.say("spike", "Which lead?", 100, true);
+    queue.say("brass", "The bridge.", 200, true);
+    const shown = queue.shown(200);
+    // The queue still fades Brass's first line out; the bubbles take only her newest.
+    expect(texts(shown)).toEqual(["Conference in five.", "Which lead?", "The bridge."]);
+    const kept = onePerSpeaker(shown);
+    expect(texts(kept)).toEqual(["Which lead?", "The bridge."]);
+    const per = new Map<string, number>();
+    for (const line of kept) per.set(line.agent, (per.get(line.agent) ?? 0) + 1);
+    expect(Math.max(...per.values())).toBe(1);
   });
 });

@@ -106,6 +106,9 @@
 }
 .city-room { pointer-events: none; background: var(--city-room-fill); color: var(--city-room-ink); font-size: var(--text-md); box-shadow: none; padding: 2px 5px; }
 button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(--city-room-ring); }
+/* Near enough to read people, room names step back and show only where the pointer is (room-hover.ts). */
+.city-room { transition: opacity 200ms ease; }
+.city-room.is-hushed:not(.is-near, :focus-visible) { opacity: 0; }
 .city-resident {
   display:inline-flex; align-items:center; padding:2px 5px; border:1px solid transparent;
   border-radius:4px; background:var(--city-resident-fill); color:var(--ink-strong); font:var(--weight-strong) var(--text-md) var(--sans,sans-serif);

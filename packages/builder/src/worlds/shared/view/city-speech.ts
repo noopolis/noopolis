@@ -1,13 +1,14 @@
 // Speech bubbles over the agents who speak: the line, the speaker's first name and a tail to their head, placed clear of
-// faces, cards and labels, stacked when several talk in one place, each keeping its spot while it is read. A bubble fades
-// in only once its speaker is near enough to read and fades out as the camera pulls away: far out, talk lives only in
-// the chat. With the speaker behind a closed roof or on another floor, a small talking sign stands in. Clicking either
-// opens the speaker's profile. When talk shows only in the chat, no bubble shows.
+// faces, cards, labels and each other, each keeping its spot while it is read. One bubble per speaker, their current
+// line; the newest few keep their text and the older ones fade back. A bubble fades in only once its speaker is near
+// enough to read and fades out as the camera pulls away: far out, talk lives only in the chat. With the speaker behind
+// a closed roof or on another floor, a small talking sign stands in. Clicking either opens the speaker's profile. While
+// a place's chat window is open no bubble shows: the overlay only says who is talking now, for the speaking marks.
 import type { Person, Society } from "@noopolis/model";
 import type { SceneCamera } from "../layout/index.ts";
 import type { AgentPoseOf, CityLabelUi, LabelInside } from "./city-labels.ts";
 import type { Occupied } from "./scene-labels.ts";
-import { bubblesShown, FADE_MS, hasSpeech, nearEnough, shownLines, type ShownLine } from "./city-speech-lines.ts";
+import { bubblesShown, FADE_MS, hasSpeech, nearEnough, onePerSpeaker, shownLines, type ShownLine } from "./city-speech-lines.ts";
 import { placeSpeech, type SpeechBox, type SpeechSpot } from "./city-speech-place.ts";
 
 // Robot head top and the bottom of its face, in body heights (robot-body-head.ts).
@@ -15,7 +16,8 @@ const HEAD_TOP = 1.18, FACE_BOTTOM = 0.72, SLEEPING_HEAD_TOP = 0.65;
 const HEAD_GAP_PX = 6, TAIL_PX = 7;
 // Faces clear of bubbles are those of robots drawn at least this many pixels tall.
 const TEXT_MIN_PX = 4;
-const MAX_TEXT = 8;
+// The most lines that keep their text at once; older ones shrink to a talking sign, so a busy room stays readable.
+const MAX_TEXT = 3;
 const SIGN_W = 24, SIGN_H = 18;
 
 interface SpeechNode {
@@ -80,10 +82,13 @@ function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode 
   return { el, leader, tail, w: 0, h: 0, last: "" };
 }
 
-/** Draws what agents say over the world each frame; returns the boxes it took and who shows a line, for the
- * sentiment bubbles to stay clear of. */
+/** What the overlay drew: the boxes it took, who shows a line in a bubble (the sentiment bubbles stay clear of both)
+ * and who is talking now in view, bubbles or not (their names light up, everyone else's dims). */
+export interface SpeechDrawn { occupied: Occupied[]; speaking: ReadonlySet<string>; talking: ReadonlySet<string> }
+
+/** Draws what agents say over the world each frame. */
 export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: CityLabelUi, agentPose?: AgentPoseOf):
-  (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => { occupied: Occupied[]; speaking: ReadonlySet<string> } {
+  (camera: SceneCamera, inside: LabelInside | null | undefined, reserved?: readonly Occupied[] | null) => SpeechDrawn {
   const nodes = new Map<string, SpeechNode>();
   // Lines that found no room for their text: they stay talking signs until they go.
   const signed = new Set<number>();
@@ -117,6 +122,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
   ): { shown: Laid[]; spots: SpeechSpot[] } => {
     const boxes: SpeechBox[] = [];
     const shown: Laid[] = [], fading: Laid[] = [];
+    const firm = [...cards];
     for (const s of speakers) {
       const key = s.line.id + (s.text ? "" : ":sign");
       let node = nodes.get(key);
@@ -129,14 +135,18 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
         node.w = s.text ? node.el.offsetWidth : SIGN_W;
         node.h = s.text ? node.el.offsetHeight : SIGN_H;
       }
-      if (s.line.leaving && node.off) fading.push({ s, node, key });
+      if (s.line.leaving && node.off) {
+        fading.push({ s, node, key });
+        // A fading line keeps its spot until it is gone, and nothing new goes over it.
+        firm.push({ x: s.ax + node.off.x, y: s.ay + node.off.y, w: node.w, h: node.h });
+      }
       else {
         const yields = s.text && !s.focused;
         boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay, yields, ...(node.off ? { kept: node.off } : {}) });
         shown.push({ s, node, key });
       }
     }
-    const spots = placeSpeech(boxes, obstacles, { w: camera.w, h: camera.h, right }, cards);
+    const spots = placeSpeech(boxes, obstacles, { w: camera.w, h: camera.h, right }, firm);
     for (const [i, { s, node }] of shown.entries()) node.off = { x: spots[i]!.x - s.ax, y: spots[i]!.y - s.ay };
     for (const f of fading) {
       spots.push({ x: f.s.ax + f.node.off!.x, y: f.s.ay + f.node.off!.y, fits: true });
@@ -147,15 +157,16 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
 
   return (camera, inside, reserved) => {
     const occupied: Occupied[] = [...(reserved || [])];
-    const shows = bubblesShown(pane?.dataset["talkShows"]);
+    const shows = bubblesShown(pane?.dataset["chatOpen"]);
     if (pane && pane.dataset["speechBubbles"] !== (shows ? "on" : "off")) pane.dataset["speechBubbles"] = shows ? "on" : "off";
-    if (!shows) for (const key of [...nodes.keys()]) drop(key);
-    if (!shows || (!hasSpeech() && !nodes.size)) {
+    const quiet = (talking: ReadonlySet<string> = new Set()): SpeechDrawn => {
       if (!layer.hidden && !fading.size) layer.hidden = true;
       if (pane && pane.dataset["visibleSpeech"] !== "0") pane.dataset["visibleSpeech"] = "0";
-      return { occupied, speaking: new Set() };
-    }
-    const lines = shownLines();
+      return { occupied, speaking: new Set(), talking };
+    };
+    if (!shows) for (const key of [...nodes.keys()]) drop(key);
+    if (!hasSpeech() && !nodes.size) return quiet();
+    const lines = onePerSpeaker(shownLines());
     const following = pane?.dataset["following"] ?? null;
     const faces: Occupied[] = [];
     const speakers: Speaking[] = [];
@@ -172,7 +183,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     };
 
     // Every agent drawn on this view keeps its face clear.
-    for (const person of society.people) {
+    if (shows) for (const person of society.people) {
       const at = where(person.id);
       if (at?.inView && at.px >= TEXT_MIN_PX) faces.push(at.face);
     }
@@ -181,12 +192,15 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       .filter((box): box is Occupied => !!box);
     const right = inspector && inspector.x > camera.w / 2 ? Math.min(camera.w, inspector.x) - 4 : camera.w - 4;
     const reachX = camera.w * OFF_REACH, reachY = camera.h * OFF_REACH, EDGE = 8;
+    const talking = new Set<string>();
     for (const line of lines) {
       const person = people.get(line.agent);
       const at = person && where(person.id);
       if (!person || !at) continue;
       if (!nearEnough(at.px, near.has(person.id))) { near.delete(person.id); continue; }
       near.add(person.id);
+      if (!line.leaving && at.inView) talking.add(person.id);
+      if (!shows) continue;
       const focused = person.id === following || (!following && person.id === ui.selected);
       const hx = at.x, hy = at.y - HEAD_GAP_PX - TAIL_PX;
       if (!focused && (hx < -reachX || hx > camera.w + reachX || hy < -reachY || hy > camera.h + reachY)) continue;
@@ -199,6 +213,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       speakers.push({ line, person, ax, ay, hx, hy, off: ax !== hx || ay !== hy, text, focused });
     }
     for (const id of near) if (!lines.some((line) => line.agent === id)) near.delete(id);
+    if (!shows) return quiet(talking);
     // The followed speaker and the newest lines keep their text; past the cap, older lines shrink to a talking sign.
     speakers.sort((a, b) => Number(b.focused) - Number(a.focused) || b.line.since - a.line.since);
     let texts = 0;
@@ -218,7 +233,8 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     }
     const { shown, spots } = laid;
     for (const id of signed) if (!lines.some((line) => line.id === id)) signed.delete(id);
-
+    // The newest line reads in full; the ones before it step back.
+    const newest = Math.max(-Infinity, ...shown.filter(({ s }) => s.text && !s.line.leaving).map(({ s }) => s.line.since));
 
     const speaking = new Set<string>();
     shown.forEach(({ s, node }, i) => {
@@ -231,8 +247,8 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       const fromY = below ? 0 : node.h + (untailed ? 0 : TAIL_PX - 2);
       const dx = s.hx - (x + tailX), dy = s.hy - (y + fromY);
       const reach = Math.hypot(dx, dy);
-      const order = shown.length - i;
-      const state = `${x},${y},${Math.round(tailX)},${Math.round(dx)},${Math.round(dy)},${s.line.leaving},${s.focused},${untailed},${order}`;
+      const order = shown.length - i, older = s.line.since < newest;
+      const state = `${x},${y},${Math.round(tailX)},${Math.round(dx)},${Math.round(dy)},${s.line.leaving},${s.focused},${untailed},${order},${older}`;
       if (state !== node.last) {
         node.last = state;
         node.el.style.setProperty("--speech-order", String(order));
@@ -246,19 +262,21 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
         node.el.classList.toggle("is-leaving", s.line.leaving);
         node.el.classList.toggle("is-focused", s.focused);
         node.el.classList.toggle("is-untailed", untailed);
+        node.el.classList.toggle("is-older", older);
       }
       if (s.text) speaking.add(s.person.id);
       if (!s.line.leaving) occupied.push({ x, y, w: node.w, h: node.h });
     });
     const kept = new Set(shown.map(({ key }) => key));
-    const talking = new Set(lines.map((line) => line.id));
-    // A line still up whose bubble left was dropped by distance: it fades. One that ended was already faded.
-    for (const key of [...nodes.keys()]) if (!kept.has(key)) drop(key, talking.has(Number.parseInt(key, 10)));
+    const up = new Set(lines.map((line) => line.id));
+    // A line still up whose bubble left was dropped by distance: it fades. One that ended was already faded, and one its
+    // speaker followed with a newer line goes at once, so their two bubbles never stand together.
+    for (const key of [...nodes.keys()]) if (!kept.has(key)) drop(key, up.has(Number.parseInt(key, 10)));
     if (!nodes.size && !fading.size && !layer.hidden) layer.hidden = true;
     if (pane) {
       const count = String(speaking.size);
       if (pane.dataset["visibleSpeech"] !== count) pane.dataset["visibleSpeech"] = count;
     }
-    return { occupied, speaking };
+    return { occupied, speaking, talking };
   };
 }
