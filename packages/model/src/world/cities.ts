@@ -5,6 +5,7 @@ import { z } from "zod";
 import { transitLineSpecSchema } from "../project/transit-lines.ts";
 import { cityPaletteSchema, hexColor } from "./city-palette.ts";
 export type { CityPaletteConfig } from "./city-palette.ts";
+import { cityAirSchema } from "./city-air.ts";
 
 export const CITY_FORMAT = "noopolis.city.v1";
 // Metres per scene unit, the same in every street world: a lot of 6 to 8 metres is 2.5 to 3.3 units.
@@ -305,6 +306,7 @@ export const cityDefinitionSchema = z.strictObject({
   // Canals cut below the street: how far, in metres, the water lies under the quay's top.
   canals: z.strictObject({ quayDropM: z.number().min(0).max(5) }).optional(),
   palette: cityPaletteSchema.optional(),
+  air: cityAirSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   // Cities on the same ground (a district's own map) whose landmarks, as their areas and builders, this city takes too.
   landmarksFrom: z.array(slug).optional(),

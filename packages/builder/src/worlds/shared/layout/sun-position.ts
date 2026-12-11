@@ -1,5 +1,6 @@
 // Standard NOAA/Meeus solar position calculation for any city latitude, longitude, date and local clock time.
 // World coordinates match cityProjection (+X east, +Y up, +Z south). Pure maths: no DOM, no three.js.
+import type { CityAir } from "@noopolis/model";
 
 export interface SolarInput {
   /** Latitude in degrees north (-90 to 90). */
@@ -37,6 +38,8 @@ export interface SunContext {
   utcOffsetMinutes?: number;
   /** IANA time zone (e.g. "Europe/Amsterdam", "Asia/Tokyo") resolved for the session date with DST. */
   timeZone?: string;
+  /** The city's own air (city.json `air`), which colours its sky and haze. */
+  air?: CityAir | undefined;
 }
 
 const DEG = Math.PI / 180;

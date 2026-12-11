@@ -37,8 +37,8 @@ export function streetSunContext(project: Society, mapCity?: string): SunContext
   const day = (typeof rawDay === "number" && Number.isFinite(rawDay) ? rawDay : DEFAULT_CLIMATE_DAY) + 1;
   if (city) {
     const [lat, lon] = city.definition.map.origin;
-    const { timeZone } = city.definition;
-    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}) };
+    const { timeZone, air } = city.definition;
+    return { lat, lon, dayOfYear: day, ...(timeZone ? { timeZone } : {}), ...(air ? { air } : {}) };
   }
   return { lat: 52.3731, lon: 4.8929, dayOfYear: day, timeZone: "Europe/Amsterdam" };
 }

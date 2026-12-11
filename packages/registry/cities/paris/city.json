@@ -114,6 +114,7 @@
       "what": "A Haussmann immeuble de rapport: rusticated shopfront, grand salons en enfilade and zinc mansard"
     }
   ],
+  "air": {"visibilityKm": 18, "angstrom": 1.4, "albedo": 0.88, "mixingM": 1100, "glow": "#d79c64", "glowLevel": 0.65},
   "landmarks": {
     "notre-dame": "paris/notre-dame",
     "sainte-chapelle": "paris/sainte-chapelle",

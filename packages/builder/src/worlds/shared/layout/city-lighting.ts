@@ -2,6 +2,8 @@ import { lamplight } from "./scene-light.ts";
 import type { Vec3 } from "./scene-camera.ts";
 import { lunarPosition } from "./moon-position.ts";
 import { solarPosition, type SunContext } from "./sun-position.ts";
+import type { AirWeather } from "./sky-air.ts";
+import { skyLight, type SkyLight } from "./sky-light.ts";
 
 export type { SunContext };
 
@@ -27,7 +29,7 @@ export interface SunLight {
   blueHour: number;
   /** Exposure multiplier tuned by sun elevation. */
   exposure: number;
-  /** Sky/horizon tint RGB matched to sun elevation for haze, fog and water Fresnel reflection. */
+  /** What a still mirror of the sky shows (water, wet stone): the low sky round the compass, from sky-radiance.ts. */
   skyTint: Vec3;
 }
 
@@ -46,10 +48,11 @@ export interface MoonLight {
 }
 
 // One lighting palette drives the streets, interiors, shadows and sky in both painters.
-// `center` and `edge` are the sky's CSS colours; the neutral light has none.
-export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight; moon?: MoonLight; day?: number }
+// `center` and `edge` are the sky's CSS colours; the neutral light has none. `sky` is the sky the WebGL view draws
+// and hazes with, present with a real sun.
+export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight; moon?: MoonLight; day?: number; sky?: SkyLight }
 export interface DaylightLevel { light?: number | undefined; minute?: number | undefined }
-export interface CloudCover { cloud: number; sun: number; rain?: number | undefined; fog?: number | undefined }
+export interface CloudCover extends AirWeather { cloud: number; sun: number }
 
 const palettes = new Map<number, CityLight>();
 export { lamplight };
@@ -162,25 +165,8 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const cosSh = Math.cos(shadowEl);
   const shadowDirection: Vec3 = [cosSh * Math.sin(azRad), Math.sin(shadowEl), -cosSh * Math.cos(azRad)];
 
-  // Sky gradient (CSS center/edge) and atmospheric fog/water reflection tint matched to solar elevation.
-  const nightCenter: Vec3 = [20, 28, 50], nightEdge: Vec3 = [10, 14, 28];
-  const blueCenter: Vec3 = [34, 58, 108], blueEdge: Vec3 = [14, 24, 58];
-  const goldCenter: Vec3 = [176, 104, 58], goldEdge: Vec3 = [46, 52, 90];
-  const dayCenter: Vec3 = [70, 96, 128], dayEdge: Vec3 = [30, 44, 68];
-  const cloudCenter: Vec3 = [60 - 12 * rain, 65 - 12 * rain, 74 - 10 * rain];
-  const cloudEdge: Vec3 = [34 - 8 * rain, 38 - 8 * rain, 45 - 6 * rain];
-
-  let cCenter = mix3(nightCenter, blueCenter, blueHour);
-  cCenter = mix3(cCenter, goldCenter, goldenArc * (1 - 0.72 * overcast));
-  cCenter = mix3(cCenter, dayCenter, smoothstep(10.0, 28.0, el));
-  cCenter = mix3(cCenter, cloudCenter, overcast * dayAmount);
-
-  let cEdge = mix3(nightEdge, blueEdge, blueHour);
-  cEdge = mix3(cEdge, goldEdge, goldenArc * (1 - 0.72 * overcast));
-  cEdge = mix3(cEdge, dayEdge, smoothstep(10.0, 28.0, el));
-  cEdge = mix3(cEdge, cloudEdge, overcast * dayAmount);
-
-  const skyTint: Vec3 = [cCenter[0] / 255, cCenter[1] / 255, cCenter[2] / 255];
+  // The sky the city sees: its colour, its haze and its mirror on water (sky-radiance.ts); set once the moon is known.
+  const skyTint: Vec3 = [0, 0, 0];
 
   // Effective average gain for the 2D software fallback painter.
   const avgSun = 0.55 * smoothstep(0.0, 35.0, el) + 0.35 * sunAbove;
@@ -221,10 +207,9 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     moonHue[2] * moonPower * moonAltBoost * 1.55,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
-  const moonGlow = moonPower * 26;
-  const skyCenter: Vec3 = [cCenter[0] + moonGlow * 0.55, cCenter[1] + moonGlow * 0.7, cCenter[2] + moonGlow];
-  const skyEdge: Vec3 = [cEdge[0] + moonGlow * 0.35, cEdge[1] + moonGlow * 0.45, cEdge[2] + moonGlow * 0.7];
-  sun.skyTint = [skyCenter[0] / 255, skyCenter[1] / 255, skyCenter[2] / 255];
+  const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air), { mirror, high } = sky.tones;
+  sun.skyTint = [mirror[0], mirror[1], mirror[2]];
+  const byte = (c: Vec3): Vec3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const moonAmbientLift: Vec3 = [
     moonColor[0] * 0.22,
     moonColor[1] * 0.22,
@@ -253,5 +238,5 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     visible: true,
   } : undefined;
 
-  return { gain: gainWithMoon, glow, center: rgbCss(skyCenter), edge: rgbCss(skyEdge), sun, ...(moon ? { moon } : {}), day: sunContext.dayOfYear };
+  return { gain: gainWithMoon, glow, center: rgbCss(byte(mirror)), edge: rgbCss(byte(high)), sun, ...(moon ? { moon } : {}), day: sunContext.dayOfYear, sky };
 }

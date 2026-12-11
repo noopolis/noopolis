@@ -175,6 +175,7 @@
     "balconies": true,
     "shopAwnings": true
   },
+  "air": {"visibilityKm": 14, "angstrom": 1.1, "albedo": 0.88, "mixingM": 1000, "glow": "#e3904c", "glowLevel": 0.65},
   "landmarks": {
     "palacio-raggio": "buenos-aires-almagro/palacio-raggio",
     "basilica-maria-auxiliadora": "buenos-aires-almagro/san-carlos",

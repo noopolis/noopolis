@@ -351,6 +351,7 @@
       "tactile": "#b8ae9c"
     }
   },
+  "air": {"visibilityKm": 45, "angstrom": 0.8, "albedo": 0.96, "mixingM": 1200, "glow": "#b47c48", "glowLevel": 0.05},
   "landmarks": {
     "temple-of-jupiter": "pompeii/temple-of-jupiter",
     "basilica": "pompeii/basilica",

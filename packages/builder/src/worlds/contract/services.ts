@@ -55,6 +55,8 @@ export const defaultTransportOf: typeof cityDefaultTransport = cityDefaultTransp
 export const personalVehiclesOf: typeof cityPersonalVehicles = cityPersonalVehicles;
 export const vehicleDefaultsOf: typeof cityVehicleDefaults = cityVehicleDefaults;
 export const onRealMap = (project: Society): boolean => !!cityOfProject(project);
+// A real-map city's public coordinates (latitude, longitude of its map's origin); null off the map.
+export const cityCoordinates = (project: Society): readonly [number, number] | null => cityOfProject(project)?.definition.map.origin ?? null;
 export const buildSessionRoadTraffic: typeof buildRoadTraffic = buildRoadTraffic;
 export const appendRoadTrafficPoses: typeof appendRoadTraffic = appendRoadTraffic;
 export const sampleSmoothedRoadTrail: typeof smoothRoadTrail = smoothRoadTrail;
