@@ -72,7 +72,7 @@ export function NewGroupPanel({ s, ui, draft }: { s: Society; ui: ViewState; dra
             }, false)} />
         </Row>
         <Row label="Purpose" htmlFor="draft-group-purpose">
-          <LiveText id="draft-group-purpose" label="Purpose" value={team.description ?? ""} onEnter={() => confirmDraft(ui)}
+          <LiveText id="draft-group-purpose" label="Purpose" multiline value={team.description ?? ""} onEnter={() => confirmDraft(ui)}
             onType={(text) => changeGroup(ui, draft, (_, t) => { t.description = text; draft.described = true; }, false)} />
         </Row>
       </Card>

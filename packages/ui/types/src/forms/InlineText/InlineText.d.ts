@@ -6,6 +6,7 @@ export interface InlineTextProps {
     placeholder?: string;
     required?: boolean;
     id?: string;
+    multiline?: boolean;
 }
 export declare const inlineControl = "ds-inline";
-export declare function InlineText({ label, value, onCommit, placeholder, required, id }: InlineTextProps): React.JSX.Element;
+export declare function InlineText({ label, value, onCommit, placeholder, required, id, multiline }: InlineTextProps): React.JSX.Element;

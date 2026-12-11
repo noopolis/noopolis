@@ -1,6 +1,6 @@
 // Said at Play: agents with an LLM body think only on a model set up in Settings > Providers. Without one they stand
 // still, so the clock offers to set one up, or to run them on rules for now. With no model at all, it says plainly
-// that everyone runs on rules: they keep their day but do not talk, buy or decide.
+// that everyone runs on rules: they keep their daily routine but do not talk or make choices of their own.
 import * as React from "react";
 import { agentBody, isSimulation, setAgentMind, type Society } from "@noopolis/model";
 import { Action, Icon } from "@noopolis/ui/react";
@@ -18,7 +18,7 @@ export function ModelNotice({ project, running }: { project: Society; running: b
   const onRules = project.people.filter((person) => agentBody(project, person) === "mechanical");
   if (!waiting.length && !models.length && isSimulation(project) && onRules.length) return (
     <div className="live-model-notice" data-tone="info" role="status">
-      <p><Icon name="people" /><span><b>{onRules.length === project.people.length ? "Everyone runs" : onRules.length + " of " + project.people.length + " agents run"} on rules:</b> they keep their day but do not talk, buy or decide. Set up a model to let them think.</span></p>
+      <p><Icon name="people" /><span><b>{onRules.length === project.people.length ? "Everyone runs" : onRules.length + " of " + project.people.length + " agents run"} on rules:</b> they keep their daily routine but do not talk or make choices of their own. Set up a model to let them think.</span></p>
       <div className="live-model-actions">
         <Action action="app-settings" id="providers" label="Set up a model" className="button ink" />
         {close}

@@ -79,6 +79,9 @@ function toast(text: string, undo?: () => void): void {
     el.append(button);
   }
   el.classList.toggle("has-undo", !!undo);
+  // Above a notice standing over the playback dock, so the two never cover each other.
+  const notice = document.querySelector(".live-model-notice")?.getBoundingClientRect();
+  el.style.bottom = notice ? Math.round(innerHeight - notice.top + 8) + "px" : "";
   el.classList.add("show");
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hide, undo ? 10000 : 4400);

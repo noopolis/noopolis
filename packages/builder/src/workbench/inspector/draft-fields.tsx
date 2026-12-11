@@ -24,10 +24,12 @@ export interface LiveTextProps {
   placeholder?: string | undefined;
   required?: boolean | undefined;
   onEnter?: (() => void) | undefined;
+  // A sentence: the field wraps and grows to show all of it.
+  multiline?: boolean | undefined;
 }
 
 /** A text field whose value reaches the project as it is typed. */
-export function LiveText({ id, label, value, onType, placeholder, required, onEnter }: LiveTextProps): React.JSX.Element {
+export function LiveText({ id, label, value, onType, placeholder, required, onEnter, multiline }: LiveTextProps): React.JSX.Element {
   const [text, setText] = React.useState(value);
   const timer = React.useRef(0), sent = React.useRef(value);
   React.useEffect(() => { if (value !== sent.current) { sent.current = value; setText(value); } }, [value]);
@@ -39,20 +41,23 @@ export function LiveText({ id, label, value, onType, placeholder, required, onEn
     sent.current = trimmed;
     onType(trimmed);
   };
-  return <input id={id} className={inlineControl} aria-label={label} value={text} placeholder={placeholder} maxLength={240} autoComplete="off"
-    onChange={(event) => {
-      const next = event.currentTarget.value;
+  const props = {
+    id, className: inlineControl, "aria-label": label, value: text, placeholder, maxLength: 240, autoComplete: "off",
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      const next = event.currentTarget.value.replace(/\n/g, " ");
       setText(next);
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => send(next), 350);
-    }}
-    onBlur={() => { if (required && !text.trim()) setText(sent.current); else send(text); }}
-    onKeyDown={(event) => {
-      if (event.key !== "Enter" || !onEnter) return;
+    },
+    onBlur: () => { if (required && !text.trim()) setText(sent.current); else send(text); },
+    onKeyDown: (event: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+      if (event.key !== "Enter" || (!onEnter && !multiline)) return;
       event.preventDefault();
       send(text);
-      onEnter();
-    }} />;
+      onEnter?.();
+    },
+  };
+  return multiline ? <textarea {...props} rows={1} /> : <input {...props} />;
 }
 
 /** A small count with minus and plus buttons. */

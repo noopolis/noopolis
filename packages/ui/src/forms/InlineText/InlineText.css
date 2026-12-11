@@ -7,3 +7,5 @@ select.ds-inline { padding-right: var(--space-8); cursor: pointer; }
 .ds-inline::placeholder { color: var(--text-faint); font-weight: var(--weight-regular); }
 .ds-inline:hover { border-color: var(--line-subtle); background-color: var(--well); }
 .ds-inline:focus { outline: none; border-color: var(--accent-line); background-color: var(--well); }
+/* A sentence wraps and grows with its text, so nothing is cut off. */
+textarea.ds-inline { display: block; field-sizing: content; resize: none; overflow: hidden; line-height: var(--leading-normal); }

@@ -158,7 +158,7 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
             <RolePicker society={society} person={person} />
           </Row>
           <Row label="Goal" htmlFor="agent-goal">
-            <InlineText id="agent-goal" label="Goal" value={person.goal} placeholder="What they want, such as Open a bakery"
+            <InlineText id="agent-goal" label="Goal" multiline value={person.goal} placeholder="What they want, such as Open a bakery"
               onCommit={(goal) => editAgent(person.id, (p) => { p.goal = goal; })} />
           </Row>
           {households && (
