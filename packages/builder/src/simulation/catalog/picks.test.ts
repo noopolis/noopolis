@@ -31,3 +31,10 @@ test("every picked scene opens on its own place, not on the whole city", () => {
     assert.ok(place && world.teams.some((team) => team.id === place), pick.ref + " names the place it opens on");
   }
 });
+
+test("every person in a picked story talks once a chat model is set up: a voice or an inner mind is on by default", () => {
+  for (const pick of homePicks().filter((each) => each.ref.includes("/scene-"))) {
+    const silent = registryWorld(pick.ref).people.filter((person) => !person.mind?.voice && !person.mind?.parts?.length).map((person) => person.id);
+    assert.deepEqual(silent, [], pick.ref + " has people with no voice");
+  }
+});
