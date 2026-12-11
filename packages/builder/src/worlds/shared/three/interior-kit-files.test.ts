@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
 import { loadModelFile } from "#body-models";
-import { citySolids, fixtureSheet, furnishCafe, useKitDetail } from "../layout/index.ts";
+import { citySolids, fixtureSheet, furnishCafe, placeFixture, useKitDetail } from "../layout/index.ts";
 import { readGlb } from "./body-glb.ts";
 import { preloadInteriorKit, preloadStreetKit } from "./interior-kit-files.ts";
 import { trafficInstances } from "./traffic-models.ts";
@@ -41,6 +41,14 @@ test("original seats, mattress and kitchen work points retain their local coordi
   assert.deepEqual(fixtureSheet("cooker-60").contacts.stove, [0, .92, 0]);
   assert.deepEqual(fixtureSheet("fridge").contacts.use, [0, 0, .78]);
   assert.deepEqual(fixtureSheet("fridge").hinge, [.3, .64, .28]);
+});
+
+test("the console and hand-held devices have grip or power points without fetching any models", () => {
+  assert.deepEqual(fixtureSheet("game-console").contacts.power, [.123, .05, .102]);
+  assert.deepEqual(fixtureSheet("game-controller").contacts.left, [-.056, .031, 0]);
+  assert.deepEqual(fixtureSheet("game-controller").contacts.right, [.056, .031, 0]);
+  assert.deepEqual(fixtureSheet("phone").contacts.grip, [0, .053, 0]);
+  assert.equal(placeFixture(citySolids(), "phone", [0, 0, 0], 0), false);
 });
 
 test("signal phase meshes replace cached posts and share the same mount and instance buffers", async () => {
@@ -90,5 +98,23 @@ test("the cafe kit keeps the same staff, seated guests, counter aisle and offset
       for (const face of mesh.faces) for (const point of face.points)
         assert.ok(Math.abs(point[0]! - 2) <= 3.501 && Math.abs(point[2]!) <= 3.501, String(point));
     } finally { useKitDetail(prior); }
+  }
+});
+
+test("the phone and TV display an RGBA image with a transparent pixel on their front glass", async () => {
+  await preloadInteriorKit();
+  const image = { width: 2, height: 2, data: Uint8Array.of(255, 0, 0, 255, 255, 0, 0, 255, 0, 0, 0, 0, 0, 0, 255, 255) };
+  for (const name of ["tv-unit", "phone"] as const) {
+    for (const detail of ["near", "far"] as const) {
+      const mesh = citySolids(), sheet = fixtureSheet(name);
+      assert.ok(placeFixture(mesh, name, [1, 0, 2], 0, { image, detail }));
+      const pixels = mesh.faces.slice(sheet[detail]);
+      assert.deepEqual(pixels.map(p => p.paint.rgb), [[1, 0, 0], [0, 0, 1]]);
+      const [w, h, z] = sheet.display!;
+      const [red, blue] = pixels;
+      assert.ok(red!.points.every(p => p[1]! >= sheet.contacts.screen![1]! && Math.abs(p[0]! - 1 - z! - .0007) < 1e-6));
+      assert.ok(Math.abs(red!.points[0]![2]! - red!.points[1]![2]! - w!) < 1e-6);
+      assert.ok(Math.abs(blue!.points[0]![1]! + h! / 2 - sheet.contacts.screen![1]!) < 1e-6);
+    }
   }
 });

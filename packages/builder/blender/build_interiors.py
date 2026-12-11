@@ -18,6 +18,7 @@ from body_glb import write_glb  # noqa: E402
 from kit_mesh import Shape, triangles  # noqa: E402
 from kit_rooms import BUILDERS as ROOMS  # noqa: E402
 from kit_detail import BUILDERS as DETAIL, grain
+from kit_devices import BUILDERS as DEVICES
 from kit_trade import BUILDERS as TRADE
 from kit_street import BUILDERS as STREET
 from kit_wet import BUILDERS as WET  # noqa: E402
@@ -169,4 +170,4 @@ def write_kit(builders, prefix, reach):
 
 if __name__ == "__main__":
     write_kit(STREET, "street", 4)
-    write_kit({**WET, **ROOMS, **DETAIL, **TRADE}, "interior", REACH)
+    write_kit({**WET, **ROOMS, **DETAIL, **TRADE, **DEVICES}, "interior", REACH)

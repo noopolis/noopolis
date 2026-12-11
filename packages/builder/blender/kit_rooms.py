@@ -27,18 +27,6 @@ def coffee_table(s):
     return sheet((.9, .45, .5), {}, wall=False)
 
 
-def tv_unit(s):
-    rbox(s, "carcass", (-.7, .08, -.2), (.7, .45, .2), .008)
-    for x0 in (-.69, -.23, .23):
-        panel(s, "door", (x0, .1, .2), (x0 + .455, .43, .215))
-    box(s, "wood-dark", (-.66, 0, -.16), (.66, .08, .16))
-    rbox(s, "dark", (-.56, .58, -.06), (.56, 1.22, -.02), .01)
-    box(s, "screen", (-.54, .6, -.02), (.54, 1.2, -.018))
-    box(s, "dark", (-.08, .45, -.1), (.08, .47, .02))
-    box(s, "dark", (-.02, .47, -.05), (.02, .6, -.03))
-    return sheet((1.4, 1.22, .4), {"screen": [0, .9, -.01]})
-
-
 BOOKS = ("book-a", "book-b", "book-c", "book-d")
 
 
@@ -301,7 +289,7 @@ def door(s):
 
 
 BUILDERS = {
-    "sofa-seat": sofa_seat, "sofa-arm": sofa_arm, "armchair": armchair, "coffee-table": coffee_table, "tv-unit": tv_unit,
+    "sofa-seat": sofa_seat, "sofa-arm": sofa_arm, "armchair": armchair, "coffee-table": coffee_table,
     "bookcase": bookcase, "floor-lamp": floor_lamp, "table-lamp": table_lamp, "plant": plant, "bed": bed,
     "wardrobe": wardrobe, "nightstand": nightstand, "desk": desk, "monitor": monitor, "office-chair": office_chair,
     "dining-table": dining_table, "dining-chair": dining_chair, "cafe-table": cafe_table, "cafe-chair": cafe_chair,

@@ -602,6 +602,45 @@
    ],
    "wall": false
   },
+  "game-console": {
+   "contacts": {
+    "power": [
+     0.123,
+     0.05,
+     0.102
+    ]
+   },
+   "far": 48,
+   "near": 940,
+   "size": [
+    0.29,
+    0.066,
+    0.204
+   ],
+   "wall": false
+  },
+  "game-controller": {
+   "contacts": {
+    "left": [
+     -0.056,
+     0.031,
+     0
+    ],
+    "right": [
+     0.056,
+     0.031,
+     0
+    ]
+   },
+   "far": 64,
+   "near": 1192,
+   "size": [
+    0.16,
+    0.093,
+    0.048
+   ],
+   "wall": false
+  },
   "grinder": {
    "contacts": {},
    "far": 108,
@@ -803,6 +842,33 @@
     2,
     0.92,
     0.48
+   ],
+   "wall": false
+  },
+  "phone": {
+   "contacts": {
+    "grip": [
+     0,
+     0.053,
+     0
+    ],
+    "screen": [
+     0,
+     0.075,
+     0.0055
+    ]
+   },
+   "display": [
+    0.066,
+    0.132,
+    0.0055
+   ],
+   "far": 36,
+   "near": 808,
+   "size": [
+    0.076,
+    0.151,
+    0.015
    ],
    "wall": false
   },
@@ -1181,15 +1247,28 @@
    "wall": false
   },
   "tv-unit": {
+   "colors": {
+    "door": "#bc8e65"
+   },
    "contacts": {
     "screen": [
      0,
      0.9,
      -0.01
+    ],
+    "shelf": [
+     0,
+     0.45,
+     0.025
     ]
    },
-   "far": 108,
-   "near": 528,
+   "display": [
+    1.088,
+    0.612,
+    -0.018
+   ],
+   "far": 172,
+   "near": 1344,
    "size": [
     1.4,
     1.22,

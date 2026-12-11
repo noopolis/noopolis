@@ -34,6 +34,7 @@ export interface FixtureSheet {
   stretchTo?: number;
   smooth?: boolean;
   seatDepth?: number;
+  display?: readonly number[];
   colors?: Readonly<Record<string, string>>;
   near: number;
   far: number;
@@ -85,6 +86,7 @@ const material = (part: string, hex: string): Material =>
   ["glow", "oven-light", "stop", "go", "amber"].includes(part) ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
 
 export interface FixtureOptions {
+  image?: { width: number; height: number; data: ArrayLike<number> };
   detail?: KitDetail;
   // Stretches along the fixture's width, height and depth (a run of cabinets, a bed's width, a sofa's lanes).
   scale?: readonly [number, number, number];
@@ -96,6 +98,32 @@ export interface FixtureOptions {
   id?: string;
   // Turns the model about its own hinge first (a door opening): the hinge in the model's frame and the angle.
   swing?: { hinge: readonly number[]; angle: number };
+}
+
+function drawImage(m: MeshSink, sheet: FixtureSheet, image: NonNullable<FixtureOptions["image"]>, at: Point3,
+  heading: number, scale: readonly number[]): void {
+  const { width, height, data } = image;
+  const screen = sheet.contacts.screen;
+  if (!screen || !sheet.display || width < 1 || height < 1 || data.length !== width * height * 4) return;
+  const [w = 0, h = 0, z = 0] = sheet.display;
+  const shrink = Math.max(1, width / 32, height / 32);
+  const cols = Math.max(1, Math.round(width / shrink)), rows = Math.max(1, Math.round(height / shrink));
+  const point = (x: number, y: number) => fixturePoint(at, heading,
+    [screen[0]! + w * (x / cols - .5), screen[1]! + h * (.5 - y / rows), z + .0007], scale);
+  const channel = (i: number) => Math.round(data[i]! / 17) * 17;
+  for (let y = 0; y < rows; y++) {
+    const row = Math.floor((y + .5) * height / rows) * width;
+    let start = 0, prior = -1;
+    for (let x = 0; x <= cols; x++) {
+      const i = (row + Math.floor((x + .5) * width / cols)) * 4;
+      const color = x === cols || data[i + 3]! < 128 ? -1 : (channel(i) << 16) | (channel(i + 1) << 8) | channel(i + 2);
+      if (color === prior) continue;
+      if (prior >= 0) m.face([point(start, y + 1), point(x, y + 1), point(x, y), point(start, y)],
+        selfLit("#" + prior.toString(16).padStart(6, "0")));
+      start = x;
+      prior = color;
+    }
+  }
 }
 
 /** Where a point of a fixture's frame lands in the room: `at` its feet, facing `heading`, stretched by `scale`. */
@@ -147,6 +175,7 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     // The scene lights each face by its own normal; the baked shade darkens it where the fixture hides it from the room.
     m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
   }
+  if (options.image) drawImage(m, sheet, options.image, at, heading, scale);
   if (options.figure !== undefined) m.figure(null);
   return true;
 }
