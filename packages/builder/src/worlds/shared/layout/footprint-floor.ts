@@ -3,6 +3,7 @@
 // building's one interior scale with its back to the wall away from its door, and the stairs stand at the far end of
 // the hall. Seats, beds and walks come out in plan coordinates; place-frame.ts turns them into the world.
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
+import { projectHomePlace } from "./home-place.ts";
 import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
 import { isHallRoom } from "./hall-interiors.ts";
@@ -135,6 +136,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
     passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),
+      ...(furnished.homePlaces?.length && { homePlaces: furnished.homePlaces.map(p => projectHomePlace(p, inRoom, spin)) }),
       ...(furnished.guests?.length && { guests: furnished.guests.map((guest) => ({ ...guest, at: inRoom(guest.at),
         heading: guest.heading + spin })) }) });
   }

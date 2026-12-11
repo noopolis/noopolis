@@ -13,7 +13,7 @@ import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
 
 type CafeArea = Pick<VenueArea, "m" | "w" | "back" | "front"> & { x?: number | undefined };
 // The top of a cafe chair's seat and of a bar stool.
-const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .76;
+const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .74;
 
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
@@ -90,7 +90,7 @@ function standingBar(m: MeshSink, x: number, from: number, to: number): GuestPla
   m.box(x + .08, FLOOR + 1.04, mid, .42, .05, length, WOOD_LIGHT);
   for (const z of along(from + .45, to - .45, .8)) {
     m.box(x + .62, FLOOR, z, .06, .74, .06, DARK);
-    m.oval(x + .62, FLOOR + .74, z, .2, .2, LEATHER, 10);
+    m.oval(x + .62, STOOL_TOP, z, .2, .2, LEATHER, 10);
     guests.push(sitAt(x + .62, z, FACE_LEFT, STOOL_TOP));
   }
   return guests;

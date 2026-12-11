@@ -1,3 +1,4 @@
+import { HomeWalks } from "./street-home-walk.ts";
 import {
   streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams,
 } from "../../../shared/layout/index.ts";
@@ -79,8 +80,6 @@ export interface StreetLive {
   dispose(): void;
 }
 
-// The street engine keeps its own camera and scene. This adapter says where its places are,
-// which seated figures a live agent replaces, and where the weather has to stay outside.
 
 /** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
 export const countRecordedCohortWalkers = (
@@ -115,7 +114,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     }
   })());
   const router = city.streetRouter || createStreetRouter(city), people = new Map(project.people.map(p => [p.id, p]));
-  const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new Map<string, { place: string | undefined; phase: HousePhase; pose: StreetPose }>();
+  const locations = new Map<string, Map<string | undefined, Anchor>>(), stationary = new HomeWalks();
   const byId = new Map<string, StreetPose>(), vehiclePoses = new Map<string, TrafficPose>(), seats = new WeakMap<CityMesh, Set<string>>();
   const walkGait = createWalkGaitTracker();
   const sentimentTracker = createSentimentTracker();
@@ -178,16 +177,21 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute;
       const tick = layer.motion?.tick;
+      stationary.frame(tick, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1);
       currentPhase = housePhase(minute);
       bedtime = currentPhase === "sleep";
       recordedCohortMoving = countRecordedCohortWalkers(agents);
-      poses = agents.map(agent => {
-        const cohort = agent.id.includes(".");
-        const previous = cohort ? undefined : stationary.get(agent.id);
-        const phase = cohort ? currentPhase : lookup.housePhase(agent.place?.split("/")[0], minute);
-        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === phase && previous) {
-          walkGait.sample(agent.id, previous.pose, tick);
-          return previous.pose;
+      poses = agents.map(record => {
+        const cohort = record.id.includes(".");
+        const agent = cohort ? record : stationary.residentFrame(record, locate);
+        const still = !cohort && !agent.moving && !agent.offstage;
+        const anchor = still ? locate(agent.place, agent.id) : undefined;
+        const home = anchor && !anchor.offstage ? anchor.household : undefined;
+        const phase = home ? lookup.housePhase(home, minute, agent.id) : "day";
+        const previous = still && stationary.cached(agent.id, agent.place, phase);
+        if (previous) {
+          const step = walkGait.sample(agent.id, previous, tick);
+          return previous.moving ? { ...previous, step } : previous;
         }
         const legacy = typeof agent.vehicleId === "string" ? cars.get(agent.vehicleId) : undefined;
         const aboard = typeof agent.vehicleId === "string" ? (vehicles.get(agent.vehicleId) ?? liftBodies.get(agent.vehicleId)) : undefined;
@@ -198,11 +202,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
-        if (!cohort && !agent.moving && !agent.offstage) {
-          const household = pose["household"];
-          const spot = typeof household === "string" ? lookup.houseSpot(household, agent.id, minute) : undefined;
-          if (spot) pose = { ...pose, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside, seated: false, posture: spot.posture };
-          stationary.set(agent.id, { place: agent.place, phase, pose });
+        if (anchor) {
+          const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute) : undefined;
+          pose = stationary.arrive(agent.place, phase, pose, anchor, spot);
         }
         const step = walkGait.sample(agent.id, pose, tick);
         if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };

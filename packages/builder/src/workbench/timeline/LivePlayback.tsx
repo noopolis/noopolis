@@ -147,7 +147,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
     const base = sessionTraffic && !frame.traffic ? { ...frame, traffic: sessionTraffic } : frame, worn = wornAtTick(project.id, frame.tick);
-    handle.current?.setLiveFrame({ ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, skyEpoch: skyEpoch.current }, animate);
+    handle.current?.setLiveFrame({ ...base, ...preview, ...(worn && { worn }), rainTime: rt * timing.rainSecPerTick, cloudSecPerTick: timing.cloudSecPerTick, tickSeconds: timing.tickSeconds, playbackSecondsPerTick: stepMs / 1000, skyEpoch: skyEpoch.current }, animate);
   }
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);

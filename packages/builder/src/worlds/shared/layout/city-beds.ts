@@ -1,3 +1,4 @@
+import { homeSeat, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import type { Bed, BedRoom, PlacedBed, Point3 } from "./interior-types.ts";
 import { robotPillowHeight, robotPillowOffset } from "./robot-measures.ts";
@@ -38,4 +39,10 @@ export function projectBeds(beds: readonly Bed[], project: (point: Point3) => Po
     at[2] += robotPillowOffset * scale;
     return { id: bed.id, at, heading: bed.heading, scale };
   });
+}
+
+export function bedEdges(beds: Bed[], top: number): HomePlace[] {
+  return beds.map(({ id, at: [x, , z], scale, footroom }) => ({
+    ...homeSeat(x, top, z - robotPillowOffset * scale + footroom - .12, Math.PI / 2, .10), resident: id,
+  }));
 }
