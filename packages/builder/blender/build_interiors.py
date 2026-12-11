@@ -17,6 +17,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from body_glb import write_glb  # noqa: E402
 from kit_mesh import Shape, triangles  # noqa: E402
 from kit_rooms import BUILDERS as ROOMS  # noqa: E402
+from kit_detail import BUILDERS as DETAIL, grain
+from kit_trade import BUILDERS as TRADE
 from kit_wet import BUILDERS as WET  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -24,6 +26,8 @@ REACH = 2.4
 # Triangle budgets per fixture: the far model is what a whole floor of desks or a tower's flats can afford.
 BUDGET = {"near": 2600, "far": 180}
 PALETTE = {
+    "grain": "#96683f", "sky": "#a7bfd2", "sun": "#ffc278", "hills": "#72899a", "forest": "#365957",
+    "bread": "#c97f39",
     "porcelain": "#f2f1ec", "seat": "#f7f6f1", "water": "#a8cad0", "chrome": "#c9cfd2", "carcass": "#e9e5db",
     "door": "#efece4", "plinth": "#6b6862", "mirror-frame": "#d8d2c4", "mirror": "#b8ccd2", "glass": "#d9e9eb",
     "cup": "#e8d8b0", "panel": "#eeeae2", "inner": "#f6f4ee", "rail": "#ecebe8", "towel": "#e3a98c", "handle": "#aeb5b8",
@@ -102,6 +106,9 @@ def occlusion(tris, sheet, rays):
 def build(name, builder, lod, rays):
     shape = Shape(lod)
     sheet = builder(shape)
+    if name in ("desk", "coffee-table", "dining-table"):
+        width, height, depth = sheet["size"]
+        grain(shape, width, depth, .42 if name == "coffee-table" else height)
     tris = triangles(shape)
     shades = occlusion(tris, sheet, rays)
     # One part per primitive group: vertices are shared where position, part and shade agree.
@@ -126,7 +133,7 @@ def main():
     out = arg("out", os.path.join(HERE, "..", "src", "worlds", "shared", "three", "interiors"))
     manifest = os.path.join(HERE, "..", "src", "worlds", "shared", "layout", "interior-kit.json")
     os.makedirs(out, exist_ok=True)
-    builders = {**WET, **ROOMS}
+    builders = {**WET, **ROOMS, **DETAIL, **TRADE}
     meshes = {"near": [], "far": []}
     sheets = {}
     for name in sorted(builders):
