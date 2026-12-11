@@ -3,6 +3,7 @@
 // pictures. Same coordinates as furniture.ts: the interior's metres, the floor's top at FLOOR, +z toward the door side,
 // a back wall facing +z. Looks only; where a piece stands is decided by its caller.
 import { anchorsOnly, illuminated, type MeshSink } from "./city-solids.ts";
+import { kitAt, kitChair, kitTable } from "./kit-furnish.ts";
 
 const FLOOR = .14, BRASS = "#a8894f", IRON = "#3b3632";
 const BOOKS = ["#8f5f4b", "#6d7d6a", "#b8935f", "#3f5a66", "#a34e3c", "#d8c9a3", "#4c4a5e", "#7a8f5a"];
@@ -48,6 +49,7 @@ export function legs(m: MeshSink, x: number, z: number, w: number, d: number, y:
 
 /** A table whose top is at `top`: the board, the apron under its edge and four legs. */
 export function table(m: MeshSink, x: number, z: number, w: number, d: number, top: number, wood: string, leg = tint(wood, .72)): void {
+  if (kitTable(m, top < .6 ? "coffee-table" : "dining-table", x, z, w, d, top, wood)) return;
   m.box(x, top - .04, z, w, .04, d, wood);
   m.box(x, top - .13, z, w - .12, .09, d - .12, leg);
   legs(m, x, z, w - .08, d - .08, FLOOR, top - .04 - FLOOR, .055, leg);
@@ -64,6 +66,7 @@ export function roundTable(m: MeshSink, x: number, z: number, r: number, top: nu
 /** A dining chair facing `heading` (+z is π / 2), its seat at `top`: four legs, a padded seat, the back's posts and
  * rails behind. */
 export function diningChair(m: MeshSink, x: number, z: number, heading: number, frame: string, pad: string, top = .52): void {
+  if (kitChair(m, "dining-chair", x, z, heading, top, { wood: frame, cushion: pad, upholstery: pad, seat: pad })) return;
   const box = seatBoxes(m, x, z, heading);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(x + sx * .18, FLOOR, z + sz * .18, .04, top - .06 - FLOOR, .04, frame);
   box(x, top - .06, z, .44, .06, .44, pad);
@@ -74,6 +77,7 @@ export function diningChair(m: MeshSink, x: number, z: number, heading: number, 
 
 /** A floor lamp: a weighted foot, a pole and a cloth shade that lights after dusk. */
 export function floorLamp(m: MeshSink, x: number, z: number, h = 1.55, shade = "#f0dcb0"): void {
+  if (kitAt(m, "floor-lamp", x, z, Math.PI / 2, { scale: [1, h / 1.58, 1], colors: { lampshade: shade } })) return;
   frustum(m, x, FLOOR, z, .15, .13, .03, IRON);
   m.box(x, FLOOR + .03, z, .03, h - .3, .03, IRON);
   frustum(m, x, FLOOR + h - .3, z, .21, .13, .27, illuminated(shade), 12);
@@ -81,6 +85,7 @@ export function floorLamp(m: MeshSink, x: number, z: number, h = 1.55, shade = "
 
 /** A table lamp standing at y: a ceramic foot and its shade, lit after dusk. */
 export function tableLamp(m: MeshSink, x: number, y: number, z: number, foot = "#c8b48a", shade = "#f3e2bb"): void {
+  if (kitAt(m, "table-lamp", x, z, Math.PI / 2, { colors: { lampshade: shade, ceramic: foot } }, y - .14)) return;
   frustum(m, x, y, z, .07, .05, .2, foot, 8);
   m.box(x, y + .2, z, .015, .05, .015, BRASS);
   frustum(m, x, y + .24, z, .14, .09, .17, illuminated(shade), 10);

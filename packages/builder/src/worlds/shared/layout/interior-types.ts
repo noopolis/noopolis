@@ -81,6 +81,11 @@ export interface InteriorFinish {
   // Wall tiles behind a kitchen's counter and in wet rooms, and the timber of beams and trusses.
   tiles?: string | undefined;
   beams?: string | undefined;
+  // What the city's homes keep that others do not: a bidet by the toilet, a gas water heater (calefón) in the
+  // kitchen, a tiled stove (Kachelofen) in the front room.
+  bidet?: boolean | undefined;
+  calefon?: boolean | undefined;
+  stove?: boolean | undefined;
 }
 
 export interface PlanLabel { name: string; at: Point3 }

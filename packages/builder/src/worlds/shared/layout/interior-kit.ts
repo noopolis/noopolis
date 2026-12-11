@@ -79,6 +79,8 @@ export interface FixtureOptions {
   colors?: Readonly<Record<string, string>>;
   // The figure the faces belong to, so a view can hide them (a fridge door while it stands open).
   figure?: string;
+  // The id a fixture people use is recorded under, the stem of its moving parts' figures.
+  id?: string;
   // Turns the model about its own hinge first (a door opening): the hinge in the model's frame and the angle.
   swing?: { hinge: readonly number[]; angle: number };
 }
@@ -94,7 +96,8 @@ export function fixturePoint(at: Point3, heading: number, local: readonly number
  * not loaded so the caller draws its stand-in. */
 export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading: number, options: FixtureOptions = {}): boolean {
   const scale = options.scale ?? [1, 1, 1];
-  m.fixture?.({ name, at, heading, scale, ...(options.figure !== undefined && { figure: options.figure }) });
+  // A moving part belongs to the fixture recorded before it.
+  if (!sheets[name]?.moving) m.fixture?.({ name, at, heading, scale, ...(options.id !== undefined && { id: options.id }) });
   const mesh = meshOf(name);
   if (!mesh) return false;
   const sheet = sheets[name]!;

@@ -59,7 +59,7 @@ export function furnishPeriod(area: PeriodArea, room: PlanRoom, finish: Interior
     case "front": case "front-piano": front(area, plan, room.set === "front-piano", side); break;
     case "dining": dining(area, plan, side); break;
     case "diner": counter(area, plan, side, tiles, Math.min(3.2, area.w * .4)); table(area, plan, -side, 1.7); break;
-    case "souterrain": range(area, plan, side, tiles); table(area, plan, -side, 2.1); break;
+    case "souterrain": counter(area, plan, side, tiles, Math.min(2.4, area.w * .4)); table(area, plan, -side, 2.1); break;
     case "galley": counter(area, plan, side, tiles, area.w - 1.1); table(area, plan, -side, 1.1); break;
     case "study": study(area, plan, side); break;
     case "attic-studio": attic(area, plan, beams, true); break;
@@ -199,7 +199,8 @@ function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, ais
 // A kitchen counter along the back wall from the door's end, the fridge at that end, the hob and sink on it and tiles
 // above it.
 function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles: string, run: number): void {
-  const fx = side * (w / 2 - .4);
+  // A hair off the side wall, so the fit test never loses the fridge to rounding.
+  const fx = side * (w / 2 - .41);
   plan.place(fx, back + .4, .7, .7, () => fridge(m, fx, back + .05, .7, 1.7, .7));
   const length = Math.max(.9, Math.min(run, w - 1.9)), cx = side * (w / 2 - .85 - length / 2);
   plan.place(cx, back + .35, length, .64, () => {
@@ -207,19 +208,6 @@ function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tile
     tileWall(m, cx - length / 2, cx + length / 2, back, .96, .62, tiles);
     groutLines(m, cx - length / 2, cx + length / 2, back, .96, .62);
   });
-}
-
-// A cooking range against the back wall in its tiled hearth, and a copper rail over it.
-function range({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles: string): void {
-  const x = side * Math.max(0, w / 2 - 1.4);
-  tileWall(m, x - 1, x + 1, back, FLOOR, 1.6, tiles);
-  plan.place(x, back + .4, 1.3, .7, () => {
-    m.box(x, FLOOR, back + .4, 1.3, .8, .7, "#2d2b2a");
-    m.box(x, .94, back + .4, 1.35, .05, .74, "#545250");
-    m.box(x, 1.6, back + .05, 1.2, .05, .08, "#b87333");
-  });
-  const sx = -side * (w / 2 - .9);
-  plan.place(sx, back + .28, 1.2, .46, () => m.box(sx, FLOOR, back + .28, 1.2, .85, .46, "#9c8466"));
 }
 
 // A table toward the room's end `s` (-1 or +1) with chairs round it: in the middle of the room where it is deep
