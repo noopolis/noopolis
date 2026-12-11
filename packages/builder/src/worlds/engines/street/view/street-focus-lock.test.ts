@@ -32,19 +32,26 @@ const focused = (lock?: boolean): Society => ({ ...society, worldFocus: { place:
 
 test("a locked focus opens on its place at its guests' floor and refuses the way out until unlocked, then locks again", () => {
   const ui = fresh(), reframed: [string, number][] = [];
-  const lock = streetFocusLock(pane as unknown as HTMLElement, focused(true), ui, buildings, (id, floor) => reframed.push([id, floor]), () => {},
-    new AbortController().signal);
+  let released = 0;
+  const lock = streetFocusLock(pane as unknown as HTMLElement, focused(true), ui, buildings, (id, floor) => reframed.push([id, floor]),
+    () => released++, new AbortController().signal);
   assert.deepEqual([ui.focus, ui.cityFloorPlace, ui.cityFloor], ["fernsehturm", "fernsehturm", 2], "framed on the Sphere");
   assert.ok(lock.locked && lock.fixes(buildings.get("fernsehturm")) && lock.refuses(society.id) && !lock.refuses("fernsehturm"));
   const button = pane.children.at(-1)!;
   assert.equal(button.dataset["attr:aria-label"], "Show the city");
   button.press();
   assert.ok(!lock.locked && !lock.refuses(society.id) && !lock.fixes(buildings.get("fernsehturm")), "unlocked: the city is open");
+  assert.equal(released, 1, "unlocking backs the view out to the city");
   assert.equal(button.dataset["attr:aria-label"], "Lock on Berliner Fernsehturm");
   ui.focus = society.id;
   button.press();
   assert.ok(lock.locked);
+  assert.equal(released, 1);
   assert.deepEqual(reframed, [["fernsehturm", 2]], "locking again flies back to the Sphere");
+  lock.release();
+  assert.ok(!lock.locked, "following someone out of the place lets the lock go");
+  assert.equal(button.dataset["attr:aria-label"], "Lock on Berliner Fernsehturm");
+  assert.equal(released, 1, "without backing the view out");
 });
 
 test("an unlocked focus frames its place once; no focus leaves the view alone", () => {

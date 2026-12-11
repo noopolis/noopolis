@@ -70,7 +70,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
-    begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
+    begin: () => { tour?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     tour?.stop(); follow.stop(); tip.hide();
@@ -91,7 +91,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       follow.select(entry);
     }});
   // Any map building opens for a look inside; it lives while the view points at it.
-  const lock = streetFocusLock(pane, project, ui, buildings, (id, floor) => go(id, null, null, true, floor), draw, signal);
+  const lock = streetFocusLock(pane, project, ui, buildings, (id, floor) => go(id, null, null, true, floor), () => closeInterior() || draw(), signal);
   const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); }, lock.fixes);
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.

@@ -15,13 +15,15 @@ export interface StreetFocusLock {
   fixes(building: StreetBuilding | null | undefined): boolean;
   // Whether going to `id` would leave the locked place.
   refuses(id: string): boolean;
+  // Lets the view go without moving it (following someone out of the place), so the button offers to lock again.
+  release(): void;
   sync(): void;
 }
 
 /** Points the view at the society's focus once, or every time while it is locked, and shows the way to unlock it
- *  (and lock it again) in the world panel's footer. */
+ *  (`release`: back out to the city) and lock it again (`reframe`) in the world panel's footer. */
 export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetUi, buildings: ReadonlyMap<string, StreetBuilding>,
-  reframe: (place: string, floor: number) => void, draw: () => void, signal: AbortSignal): StreetFocusLock {
+  reframe: (place: string, floor: number) => void, release: () => void, signal: AbortSignal): StreetFocusLock {
   const focus = project.worldFocus, building = focus ? buildings.get(focus.place) : undefined;
   const place = building?.id;
   const floor = building ? Math.min(focus?.floor ?? building.frame?.guestFloor ?? 0, Math.max(0, building.plan.floors.length - 1)) : 0;
@@ -32,6 +34,7 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
     get locked() { return lockable && !ui.cityUnlocked; },
     fixes: (b) => lock.locked && !!b && b.id === place,
     refuses: (id) => lock.locked && id !== place,
+    release: () => { if (lock.locked) { ui.cityUnlocked = true; sync(); } },
     sync,
   };
   if (place && (lock.locked || !ui.cityFocused)) {
@@ -46,7 +49,7 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
   button.addEventListener("click", () => {
     ui.cityUnlocked = !ui.cityUnlocked;
     sync();
-    if (ui.cityUnlocked) draw();
+    if (ui.cityUnlocked) release();
     else reframe(building.id, floor);
   }, { signal });
   function sync(): void {
