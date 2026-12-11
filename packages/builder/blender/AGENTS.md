@@ -1,6 +1,6 @@
 # Authored models (Blender)
 
-The authored animal bodies (cats, eleven dog breeds and the horse) and the interior kit (kitchens, bathrooms, beds,
+The authored bodies (robots, birds, cats, eleven dog breeds and the horse) and the interior kit (kitchens, bathrooms, beds,
 sofas, desks, cafe tables, stair parts and each city's own pieces). Each is built headless from these scripts, so every
 model can be rebuilt; nothing here is edited by hand in Blender.
 
@@ -16,6 +16,7 @@ Run it from `packages/builder`. It writes `src/worlds/shared/three/bodies/<anima
 | File | Holds |
 |---|---|
 | `quadrupeds.py` | Each species in real metres (withers, length, legs, chest, head, ears, tail, coat) fitted to the trot frame of `body-gait.ts`, and its lumps per pose. |
+| `coat_detail.py` | Ray casts against the final decimated skin, toes, whiskers, mane and nostrils. |
 | `body_mesh.py` | Lumps melted into one skin (metaballs), decimation to a triangle budget, ears, eyes and rings, inward winding. |
 | `build_bodies.py` | The entry: poses, budgets, ears, eyes, collar and the per-vertex fields (shade, stripes or spots, patches, underside). |
 | `body_glb.py` | The GLB writer: quantised positions, four 8-bit fields, a part number per vertex, 16-bit indices. |
@@ -27,6 +28,25 @@ Rules:
 - `look-pets.ts` `authoredSizes` repeats each animal's scale and leg height so looks can size an animal before its
   file loads. `body-models.test.ts` fails when the table and the build differ: copy the printed values across.
 - Keep a far model under 420 faces and the near model detailed; `body-models.test.ts` checks both.
+
+## Machines and birds
+
+From `packages/builder`:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_creatures.py
+```
+
+Commit all six GLBs. Each family loads its own `-far.glb` and a separate close file through `#body-models`.
+The shared frame faces +X with +Y up. The part names in `creature_mesh.py` are pigment values, `enamel` for
+instance paint, or a hex colour prefixed by `!` for a lamp. Keep inward winding for baked light.
+
+- `machines.py`: chassis, legs, arms, helmet, ear modules and sensor panels. The seeded display lights and aerial
+  stay on the head. Preserve the contacts from `robot-measures.ts` and the elbow and hand locations.
+- `automata.py`: the ten specialist machines in their own gait frames. Only the bipeds and robot dog need folded
+  models. The barista is fixed to a counter, with arm joints in the frame of `barista-gait.ts`.
+- `plumage.py`: one mesh per flock pose, in metres relative to the flock point. A standing or resting bird can
+  also be worn as a body look. Keep each distant bird under 200 triangles.
 
 ## Interior kit
 
