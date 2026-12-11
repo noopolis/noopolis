@@ -34,7 +34,7 @@
 .start-row > .icon:last-child { flex: none; color: var(--lime); }
 .start-row:hover, .start-row:focus-visible { border-color: var(--lime); background: var(--surface-raised); }
 /* Our picks: the four stories as big cover cards under one plain heading, two by two on narrow screens. */
-.our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); margin-top: clamp(8px, 5vh, 72px); }
+.our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); margin-top: auto; }
 .our-picks h2 { font-size: var(--text-2xl); font-weight: var(--weight-strong); color: var(--text-strong); }
 .our-picks-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
 .our-picks .pick-card { text-align: left; background: var(--glass-clear); backdrop-filter: var(--glass-blur); }
@@ -56,7 +56,7 @@
 .welcome-secondary .welcome-action { color: var(--welcome-cards-welcome-action-ink); background: var(--welcome-cards-welcome-action-fill); border: 1px solid var(--welcome-cards-welcome-action-line); }
 .ecosystem-footer {
   display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center;
-  gap: 3px 18px; flex: none; width: min(100%, 890px); margin-top: auto;
+  gap: 3px 18px; flex: none; width: min(100%, 890px);
   padding-top: 12px; border-top: 1px solid var(--line);
   font-size: var(--text-md); color: var(--muted);
 }
