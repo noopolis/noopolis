@@ -143,6 +143,9 @@ def bird(lod, pose, gull):
                                      (-.071*length, .12, 0, .046, .012)], 8 if part.near else 4)
     if not flying and pose != "rest":
         feet(part, gull)
+    if pose == "rest":
+        part.shell(shade, [(-.077, .081, 0, .036, .037), (-.027, .079, 0, .052, .042),
+                           (.045, .081, 0, .043, .035)], 12 if part.near else 8, .83)
     for side in (-1, 1):
         if flying:
             wing(part, side, gull, pose in ("up", "flap"))
