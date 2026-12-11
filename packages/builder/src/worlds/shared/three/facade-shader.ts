@@ -85,6 +85,7 @@ void main(){
 // the storey; a window shows only where it fits under the roof line with room for the cornice.
 function buildFacadeFragmentShader(detailed: boolean): string {
   return `precision highp float;
+precision highp int;
 in vec3 wall;
 in vec3 albedo;
 in vec3 point;
@@ -288,9 +289,10 @@ void main(){
     detail*=1.-.15*wear*(1.-smoothstep(0.,.68,up));
     if(seed>=256.){
       if(seed>=384.){
-        float paint=rand(seed,floor(col/2.),k);
-        vec3 pigment=paint<.25?vec3(.92,.44,.12):paint<.5?vec3(.11,.42,.67):paint<.75?vec3(.17,.61,.49):vec3(.84,.15,.1);
-        detail=mix(detail,sunShadeWith(pigment*shade,sunFace,shadowVis),.76);
+        float paint=mod(seed+floor(col/2.)+k*(1.+mod(seed,3.)),5.);
+        vec3 pigment=paint<1.?vec3(1.,.71,.06):paint<2.?vec3(.04,.5,.88):paint<3.?vec3(.06,.76,.53):
+          paint<4.?vec3(.99,.16,.09):vec3(.94,.38,.07);
+        detail=mix(detail,sunShadeWith(pigment*shade,sunFace,shadowVis),.93);
       }
       detail*=1.+.11*cos(along*bay*124.)*(1.-smoothstep(.01,.055,wx));
       detail=mix(detail,trim,span(y,0.,.045,wy)*fine);
