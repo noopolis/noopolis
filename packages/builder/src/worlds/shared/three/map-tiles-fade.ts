@@ -25,11 +25,13 @@ export class TileFades<T> {
 
   private readonly ms: number;
   private readonly level: (key: number) => number;
-  private readonly late: (level: number) => boolean;
+  private readonly late: boolean[];
 
-  // `ms` is a whole fade; `level` is the level a key is of; `late` levels show a tile built late at once.
-  constructor(ms: number, level: (key: number) => number, late: (level: number) => boolean) {
-    [this.ms, this.level, this.late] = [ms, level, late];
+  // `ms` is a whole fade; `level` is the level a key is of. A level drawn from the first zoom with no stand-in is the
+  // first map: it is `late`, and its tiles built late show at once.
+  constructor(ms: number, level: (key: number) => number, levels: readonly { from: number; standIn?: number }[]) {
+    [this.ms, this.level] = [ms, level];
+    this.late = levels.map((each) => each.from <= 0 && each.standIn === undefined);
   }
 
   // True while a tile is still fading: draw again.
@@ -58,7 +60,7 @@ export class TileFades<T> {
       const fading = this.fading.get(key);
       const level = this.level(key);
       if (fading) fading.rising = true;
-      else if (!last.levels.has(level) || last.seen.has(key) && !this.late(level)) this.fading.set(key, { tile, shown: 0, rising: true });
+      else if (!last.levels.has(level) || last.seen.has(key) && !this.late[level]) this.fading.set(key, { tile, shown: 0, rising: true });
     }
     for (const [key, fading] of this.fading) {
       fading.shown = Math.min(1, Math.max(0, fading.shown + (fading.rising ? step : -step)));
