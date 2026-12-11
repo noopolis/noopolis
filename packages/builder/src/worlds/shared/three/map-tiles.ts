@@ -8,9 +8,9 @@
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
-import { eyeTileDistance, viewFootprint } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
 
-export type TileBox = readonly [left: number, right: number, near: number, far: number];
+export type { TileBox } from "./map-tiles-view.ts";
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
 export type TileSpan = readonly [number, number, number, number];
 
@@ -144,26 +144,6 @@ export interface TileOptions {
   idle?: number;
   now?: () => number;
 }
-
-function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {
-  const { eye, focal, near, far } = view.perspective!;
-  const { right, down, front } = view;
-  const rx = view.w / (2 * focal), ry = view.h / (2 * focal);
-  const outside = [true, true, true, true, true, true];
-  let nearest = Infinity;
-  for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
-    const point = [x - (eye[0] ?? 0), y - (eye[1] ?? 0), z - (eye[2] ?? 0)];
-    const depth = -dot(point, front), px = dot(point, right), py = dot(point, down);
-    nearest = Math.min(nearest, Math.max(near, depth));
-    outside[0] &&= depth < near; outside[1] &&= depth > far;
-    outside[2] &&= px < -rx * depth; outside[3] &&= px > rx * depth;
-    outside[4] &&= py < -ry * depth; outside[5] &&= py > ry * depth;
-  }
-  return outside.some(Boolean) ? undefined : nearest;
-}
-
-/** The canvas pixels per unit a real eye's view has at a distance: what a level's zoom range is measured in there. */
-export const eyeScale = (view: AxisView, distance: number): number => (view.perspective?.focal ?? view.scale) / Math.max(1e-6, distance);
 
 interface Resident { tile: MapTile; used: number }
 

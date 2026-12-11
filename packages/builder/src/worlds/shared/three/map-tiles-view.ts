@@ -2,7 +2,9 @@
 // at all, and the ground a view can see between two heights, so a map of tens of thousands of tiles tests only those
 // under the camera. No DOM and no three.js.
 import { dot, type AxisView } from "../layout/index.ts";
-import type { TileBox } from "./map-tiles.ts";
+
+/** A tile's ground box: left, right, near and far. */
+export type TileBox = readonly [left: number, right: number, near: number, far: number];
 
 /** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view. */
 export function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {
@@ -21,6 +23,9 @@ export function eyeTileDistance(view: AxisView, box: TileBox, floor: number, cei
   }
   return outside.some(Boolean) ? undefined : nearest;
 }
+
+/** The canvas pixels per unit a real eye's view has at a distance: what a level's zoom range is measured in there. */
+export const eyeScale = (view: AxisView, distance: number): number => (view.perspective?.focal ?? view.scale) / Math.max(1e-6, distance);
 
 /** The box of ground (left, right, near, far) a view can see between heights `floor` and `ceiling`, or null when the
  *  view gives no bound (an orthographic view looking flat along the ground). */

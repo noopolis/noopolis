@@ -79,7 +79,8 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
       if (!found) return { flats: new Float32Array(0) };
       const data = found[0].tiles.levels[index]!.build(found[1], found[2]);
       if (found[3] || !data.spans) return data;
-      const { spans: _, ...rest } = data;
+      const rest = { ...data };
+      delete rest.spans;
       return rest;
     },
   });

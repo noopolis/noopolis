@@ -199,10 +199,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     const { view, sections, moving } = framePeople(shots.view(w, h, sky) ?? sky(), agentPt, live.walkers(), pointed?.id ?? target?.id);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
-    worldFit = scopeBounds === homeBounds && !target ? view.fit
-      : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
-    const extent = mesh.backdrop?.extent; // a backdrop wider than the world (a paged city): zoom out to all of it
-    outerFit = extent ? Math.min(worldFit, cityCamera([...extent], city.height, ui, w, h, ui.cityPlan).fit) : worldFit;
+    worldFit = scopeBounds === homeBounds && !target ? view.fit : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
+    outerFit = Math.min(worldFit, mesh.backdrop?.extent ? cityCamera([...mesh.backdrop.extent], city.height, ui, w, h, ui.cityPlan).fit : worldFit); // a paged city zooms out to its whole backdrop
     const previous = overlay?.id ? buildings.get(overlay.id) ?? visits.get(overlay.id) : undefined;
     let near = cutawayTarget({ pointed, target, previous }, flight.active);
     if (landmark) {
