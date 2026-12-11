@@ -71,7 +71,7 @@ test("World identifies the same car in its parking space, on the road and at wor
     return r?.dataset.vehicleState === "parked" && r.textContent.includes("Parked at " + text);
   }, { id: original.id, text: label(destination) });
   assert.equal(await pane.getAttribute("data-live-cars-parked"), "1");
-  await button("Inspect " + name).click();
+  await row.getByRole("button", { name: "Inspect " + name, exact: true }).click();
   await inspector.waitFor();
   assert.deepEqual(errors, []);
 });
