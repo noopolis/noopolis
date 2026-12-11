@@ -6,15 +6,17 @@
 // planted once its tiles in view are built, and count as pending until then.
 import type { AxisView } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { MapTiles, pickTrees, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
 // The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
 const DEFAULT_DAY = 106;
+// Milliseconds a tile takes to crossfade into a finer or coarser one as the zoom changes.
+const LOD_FADE = 250;
 
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number): BackdropDraw | null;
+    day?: number, glow?: number): BackdropDraw | null;
   stats(): TileStats | null;
   clear(): void;
 }
@@ -39,13 +41,13 @@ export function backdropPainter(): BackdropPainter {
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0) {
       if (source !== backdrop) {
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
-        tiles = backdrop && new MapTiles(backdrop.tiles);
+        tiles = backdrop && new MapTiles(backdrop.tiles, { fade: LOD_FADE });
         ghostKey = askedKey = "";
         lines = null;
       }
@@ -72,8 +74,9 @@ export function backdropPainter(): BackdropPainter {
         }
       }
       for (const tile of drawn.tiles) {
+        const fade = drawn.fades?.get(tile);
         if (!hidden.size || !tile.spans) {
-          draws.push({ tile, flats: [], facades: [] });
+          draws.push({ tile, flats: [], facades: [], ...(fade !== undefined && { fade }) });
           continue;
         }
         const sections: NonNullable<TileDraw["sections"]> = [];
@@ -81,11 +84,11 @@ export function backdropPainter(): BackdropPainter {
           const span = tile.spans.get(id);
           if (span) sections.push({ height, span });
         }
-        draws.push({ tile, ...spansIn(tile, hidden), sections });
+        draws.push({ tile, ...spansIn(tile, hidden), sections, ...(fade !== undefined && { fade }) });
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
-      if (plant === backdrop && tiles && !tiles.pending) {
+      if ((plant === backdrop && tiles && !tiles.pending) || (!plant && backdrop.tiles.generation && backdrop.trees)) {
         trees = backdrop.trees?.() ?? null;
         plant = null;
       }
@@ -102,7 +105,7 @@ export function backdropPainter(): BackdropPainter {
       }
       return {
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
-        light: backdrop.light?.() ?? null,
+        light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
@@ -111,7 +114,7 @@ export function backdropPainter(): BackdropPainter {
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && treeAssetsPending()) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();
       tiles = source = trees = picked = plant = null;

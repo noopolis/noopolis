@@ -1,6 +1,6 @@
 // People at rest in a frame: what each rests on, who sits beside whom on one sofa, and each one's bone matrices from
 // the acting (body-acting.ts), for the painters to skin their near and close models with. Looks only.
-import { act, poseFloats, scaleRest, skinMatrices, type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
+import { act, bone, poseFloats, scaleRest, skinMatrices, type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
 import type { Posture } from "./city-mesh.ts";
 
 /** A person drawn close enough to pose: where it is, which way it faces (cos, sin) and what it rests on. */
@@ -46,12 +46,23 @@ const coarseStep = .1, cache = new Map<string, { t: number; pose: Float32Array<A
 export function restingPose(skin: MeshSkin | undefined, id: string, place: RestPlace, t: number, mate: Mate | undefined,
   talking: (id: string) => boolean, coarse: boolean): Posed | undefined {
   if (!skin) return undefined;
-  const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t, key = `${id}|${place.kind}|${mate?.id ?? ""}|${skin.rest.kind}`;
+  const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t;
+  const key = `${id}|${place.kind}|${place.front}|${mate?.id ?? ""}|${skin.rest.kind}|${skin.measures.armZ}|${skin.rest.seat}`;
   const kept = cache.get(key);
   if (kept && kept.t === at) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
     mateTalking: !!mate && talking(mate.id) });
+  if (skin.weights && place.kind === "sofa" && place.front !== undefined) {
+    const joints = acted.solved.at, clearance = skin.measures.legR * 1.8;
+    let slide = 0;
+    for (const side of [0, 1]) {
+      const knee = joints[bone.shin[side]!]!, ankle = joints[bone.foot[side]!]!;
+      const down = Math.max(0, Math.min(1, (skin.rest.seat - ankle[1]) / .15));
+      slide = Math.max(slide, Math.min(clearance, place.front + clearance - knee[0]) * down);
+    }
+    if (slide) for (const point of joints) point[0] += slide;
+  }
   if (cache.size > 256) cache.clear();
   const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: at, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);

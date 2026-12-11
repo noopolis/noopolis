@@ -10,6 +10,7 @@ import {
 } from "three";
 import { poseFloats } from "../layout/index.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
+import { indexBody } from "./body-indices.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
 interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean }
@@ -29,6 +30,7 @@ export class BodyDraws {
   private readonly entries = new Map<Vertices, Entry[]>();
   private readonly used = new Map<Vertices, number>();
   private rows = 0;
+  private readonly poseRows = new Map<Float32Array, number>();
   private poses = new Float32Array(poseFloats * 8);
   // The frame's bone matrices, shared by the scene and shadow materials.
   readonly uniforms = { bodyPoses: { value: poseTexture(this.poses) } };
@@ -36,6 +38,7 @@ export class BodyDraws {
   begin(): void {
     this.used.clear();
     this.rows = 0;
+    this.poseRows.clear();
   }
 
   // One geometry per shape, in the order shapes first appear, holding that shape's instances.
@@ -66,7 +69,10 @@ export class BodyDraws {
 
   // The texture row a pose goes in this frame, plus one; the texture grows by doubling.
   private posed(pose: Float32Array): number {
+    const shared = this.poseRows.get(pose);
+    if (shared) return shared;
     const row = this.rows++;
+    this.poseRows.set(pose, row + 1);
     if ((row + 1) * poseFloats > this.poses.length) {
       const grown = new Float32Array(this.poses.length * 2);
       grown.set(this.poses);
@@ -87,10 +93,16 @@ export class BodyDraws {
     let entry = list[slot];
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
-      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones);
+      const { normals, surface, triangleIndices } = items[0]!, bones = items.find(item => item.bones)?.bones;
+      const shared = items.length >= 6 && !triangleIndices && !normals && !bones && !surface ? indexBody(shape) : null;
+      entry = create(shared?.vertices ?? shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), normals, bones, surface);
+      const indices = triangleIndices ?? shared?.indices;
+      if (indices) entry.geometry.setIndex(new BufferAttribute(indices, 1));
       list[slot] = entry;
     }
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
+    // A group shared with an outdoor pedestrian must still cast its shadow.
+    entry.geometry.userData["cabin"] = !!items[0]?.cabin && items.every(item => item.cabin);
     let i = 0, posed = false;
     // Written float by float: a typed array's set() from a short plain array costs more than the copy itself.
     for (let n = 0; n < items.length; n++) {
@@ -122,10 +134,11 @@ export class BodyDraws {
 
 // A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them;
 // a skinned one its bones.
-function create(shape: Vertices, capacity: number, normals: Float32Array | undefined, bones: Float32Array | undefined): Entry {
+function create(shape: Vertices, capacity: number, normals?: Float32Array, bones?: Float32Array, surface?: Float32Array): Entry {
   const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(shape, 6);
   geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
+  if (surface) geometry.setAttribute("surface", new BufferAttribute(surface, 4));
   const smooth = !!normals && normals.length * 2 === shape.length;
   if (smooth) geometry.setAttribute("normal", new BufferAttribute(normals, 3));
   if (bones && bones.length * 3 === shape.length) geometry.setAttribute("bones", new BufferAttribute(bones, 2));

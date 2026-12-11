@@ -12,15 +12,18 @@
 // fewer than two rooms a floor, or that no typology takes, keeps the plain flats (city-map-rooms.ts).
 import { CITY_UNIT, insideRing, type CityTypology } from "@noopolis/model";
 import { orientedBox, ringArea } from "../../../shared/layout/index.ts";
-import type { FootprintGrid } from "../../../shared/layout/index.ts";
+import type { FootprintGrid, FootprintInput } from "../../../shared/layout/index.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
+import { patioHome } from "./buenos-aires-homes.ts";
 import type { City } from "./city-registry.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
 export interface HomePlan {
   // The typology's id: the skin dresses its interior by it.
   type: string;
+  rows?: 1;
+  fixtures?: FootprintInput<StreetRoom>["fixtures"];
   // The rooms each floor must have, in the order they take cells; `spare` fills the cells they leave.
   floors: StreetRoom[][];
   spare(floor: number, slot: number): StreetRoom;
@@ -40,10 +43,10 @@ function holds(city: City, { when }: CityTypology, b: MapBuilding): boolean {
   if (when.builtFrom !== undefined && !(year && year >= when.builtFrom)) return false;
   if (when.builtBefore !== undefined && !(year && year < when.builtBefore)) return false;
   if (when.uses && !when.uses.includes(b.use)) return false;
-  if (when.districts && !city.areas.some((area) => when.districts!.includes(area.id) && insideRing(b.centre, area.ring))) return false;
   if (when.hasCourtyard !== undefined && when.hasCourtyard !== (b.rings.length > 1)) return false;
   if (when.minHeight !== undefined && !((b.top - b.base) * CITY_UNIT >= when.minHeight)) return false;
   if (when.maxHeight !== undefined && !((b.top - b.base) * CITY_UNIT <= when.maxHeight)) return false;
+  if (when.districts && !city.areas.some((area) => when.districts!.includes(area.id) && insideRing(b.centre, area.ring))) return false;
   if (when.minArea !== undefined || when.maxArea !== undefined) {
     const areaSqm = ringArea(b.rings[0] ?? []) * CITY_UNIT * CITY_UNIT;
     if (when.minArea !== undefined && !(areaSqm >= when.minArea)) return false;
@@ -67,7 +70,7 @@ export const typologyOf = (city: City, b: MapBuilding): CityTypology | undefined
 export function homeTypology(city: City, b: MapBuilding, grid: FootprintGrid): CityTypology | undefined {
   const typology = typologyOf(city, b);
   if (!typology) return undefined;
-  if (typology.program === "courtyard-house") return typology;
+  if (typology.program === "courtyard-house" || (grid.cells >= 2 && ["casa-chorizo", "conventillo"].includes(typology.id))) return typology;
   return grid.cells >= 2 && grid.storeys >= 2 ? typology : undefined;
 }
 
@@ -98,6 +101,8 @@ function typologyPlan(city: City, b: MapBuilding, grid: FootprintGrid, household
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);
+  const local = patioHome(typology, grid, bedrooms);
+  if (local) return local;
   if (typology.id === "gruenderzeit-altbau") return altbauFlats(typology, grid, b.index, bedrooms);
   if (typology.id === "plattenbau-wbs70") return plattenbauFlats(typology, grid, b.index, bedrooms);
   if (typology.id === "postwar-infill") return infillFlats(typology, grid, bedrooms);

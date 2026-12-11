@@ -145,6 +145,7 @@
     "metroEntrances": true,
     "monuments": [{ "id": "neptunbrunnen", "at": [52.51917, 13.40694], "builder": "berlin/neptunbrunnen" }]
   },
+  "air": {"visibilityKm": 20, "angstrom": 1.4, "albedo": 0.89, "mixingM": 1100, "glow": "#d6955c", "glowLevel": 0.6},
   "landmarks": {
     "brandenburger-tor": "berlin/brandenburger-tor",
     "reichstag": "berlin/reichstag",

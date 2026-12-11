@@ -6,7 +6,7 @@ import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
-import { kitBathroom, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
+import { fitFixture, kitBathroom, kitBed, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenue, venueFloorColor } from "./venue-programs.ts";
@@ -29,6 +29,12 @@ const textile = (n: number): string => textiles[n % textiles.length] ?? "";
 
 function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Bed[] {
   const w = room.people.length > 1 ? 2.08 : 1.35;
+  if (kitBed(m, x, z, w + .13, 2.29, modernBedding.mattress, col)) {
+    const side = x + w / 2 + .45;
+    fitFixture(m, "nightstand", side, .14, z - .79, .64, .49, .58);
+    fitFixture(m, "table-lamp", side, .63, z - .79, .37, .49, .32);
+    return bedPillows(anchorsOnly, room, x, z, w, modernBedding);
+  }
   m.box(x, 0.14, z, w + 0.13, 0.29, 2.29, "#9a7258");
   m.box(x, 0.4, z, w, modernBedding.mattress - 0.4, modernBedding.depth, "#f1dfbc");
   bedQuilt(m, x, z, w, modernBedding, -.355, col);
@@ -44,9 +50,11 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
 export function living(m: MeshSink, x: number, z: number): HomePlace[] {
   rug(m, x, z + 0.28, 3.65, 2.81, "#91aaa0");
   const spots = sofa(m, x, z - .94, 2.86, .72, deskHeading);
-  m.box(x, 0.18, z + 0.56, 1.17, 0.46, 0.63, "#aa855f");
-  m.box(x, 0.62, z + 0.56, 1.51, 0.12, 0.84, "#d9af78");
-  m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
+  if (!kitTable(m, "coffee-table", x, z + .56, 1.51, .84, .74, "#d9af78")) {
+    m.box(x, 0.18, z + 0.56, 1.17, 0.46, 0.63, "#aa855f");
+    m.box(x, 0.62, z + 0.56, 1.51, 0.12, 0.84, "#d9af78");
+    m.box(x - 0.31, 0.74, z + 0.57, 0.42, 0.065, 0.33, "#79a59e");
+  }
   plant(m, x + 2.0, z - .98, 0, 1.13);
   return [...spots, homeStand(x - 1.4, z + .6, 0), homeStand(x + 1.4, z + .6, Math.PI)];
 }
@@ -102,10 +110,12 @@ function bathroom(m: MeshSink, x: number, z: number): HomePlace {
 // An upper floor kept for storage: shelving along the back wall and stacked crates.
 function storage(m: MeshSink, x: number, z: number): void {
   for (const dx of [-1.9, 0, 1.9]) {
+    if (fitFixture(m, "stock-shelves", x + dx, .14, z - 1.9, 1.6, 1.7, .5)) continue;
     m.box(x + dx, 0.14, z - 1.9, 1.6, 1.7, 0.5, "#9c8466");
     for (const y of [0.55, 1.05, 1.5]) m.box(x + dx, y, z - 1.82, 1.5, 0.3, 0.36, textile(Math.round(dx + y * 3)));
   }
   for (const [dx, dz, size] of [[-1.4, 0.6, 0.7], [-0.6, 0.9, 0.6], [1.2, 0.4, 0.8], [1.3, 1.4, 0.55]] as const) {
+    if (fitFixture(m, "trunk", x + dx, .14, z + dz, size, size * .8, size)) continue;
     m.box(x + dx, 0.14, z + dz, size, size * 0.8, size, "#b8935f");
   }
 }
@@ -144,8 +154,10 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
   } else if (room.type === "bedroom") {
     rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
     beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
-    m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
-    m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
+    if (!fitFixture(m, "wardrobe", outerRight - .54, .14, far + .85, 1.27, 1.25, .75, Math.PI)) {
+      m.box(outerRight - 0.54, 0.14, far + 0.85, 0.67, 1.17, 1.18, "#b18c68");
+      m.box(outerRight - 0.54, 1.29, far + 0.85, 0.75, 0.1, 1.27, "#cfac80");
+    }
     // Each resident leaves their own side of the bed before joining the common aisle.
     room.people.forEach((p, k) => {
       const sx = x + .94 + k * 1.04;

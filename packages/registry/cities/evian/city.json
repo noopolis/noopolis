@@ -177,6 +177,7 @@
       "tactile": "#d8d1c2"
     }
   },
+  "air": {"visibilityKm": 35, "angstrom": 1.0, "albedo": 0.95, "mixingM": 1000, "glow": "#cfa884", "glowLevel": 0.35},
   "landmarks": {
     "hotel-royal": "evian/hotel-royal",
     "hotel-ermitage": "evian/hotel-ermitage",

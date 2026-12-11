@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeRuns, encodeRun, type CityMapFile } from "./city-map-format.ts";
+import { decodeRuns, encodeRun, treeCodes, type CityMapFile } from "./city-map-format.ts";
 import { mergeCityMapFiles } from "./city-map-merge.ts";
 import type { CityMapFiles, SettledBuilding } from "./city-map-settled.ts";
 import { pageAt, pageBox, pageGrid, pageKey, pageOf, pagesInBox } from "./city-pages.ts";
@@ -31,6 +31,15 @@ function page(left: number, names: string[], buildings: number, extra: Partial<C
 }
 
 describe("mergeCityMapFiles", () => {
+  it("joins tree columns by name, leaving gaps for pages without a register", () => {
+    const pages = [0, 20, 40].map(x => page(x, [], 0, {}, []));
+    pages[0]!.map.treeSpecies = { names: ["ash"], kind: "0", height: "8" };
+    pages[2]!.map.treeSpecies = { names: ["jacaranda"], kind: "0", height: "9" };
+    const column = mergeCityMapFiles(pages, square(0, 0, 60), [0, 60, 0, 20]).map.treeSpecies!;
+    expect(treeCodes(column.kind).map(code => column.names[code])).toEqual(["ash", "unknown", "jacaranda"]);
+    expect(column.height).toBe("809");
+  });
+
   it("joins pages, shifting every name and building index past the pages before", () => {
     const a = page(0, ["Rivadavia"], 1, { named: [0, 0] }, [{ index: 0, base: 4 }]);
     const b = page(20, ["Palacio", "Corrientes"], 2, { named: [1, 0], outline: [0], partOf: [1, 0] }, [{ index: 1, partOf: 0 }]);

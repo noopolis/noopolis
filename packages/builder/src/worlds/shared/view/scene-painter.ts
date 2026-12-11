@@ -1,17 +1,18 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { SceneCamera, MoonLight, SunLight } from "../layout/index.ts";
+import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer,
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
+import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
@@ -89,6 +90,10 @@ function isMoonLight(value: unknown): value is MoonLight {
   return !!value && typeof value === "object" && "direction" in value && "visible" in value && "illuminated" in value;
 }
 
+function isSkyLight(value: unknown): value is SkyLight {
+  return !!value && typeof value === "object" && "key" in value && "setup" in value && "tones" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
@@ -96,12 +101,14 @@ function lightingOf(value: unknown): SceneLighting {
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
   const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
     glow,
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
     ...(day !== undefined ? { day } : {}),
+    ...(sky ? { sky } : {}),
   };
 }
 
@@ -122,6 +129,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const bones = (mesh: SceneMesh): Float32Array | undefined => {
     const skin = mesh.skin;
     if (!skin) return undefined;
+    if (skin.buffer) return skin.buffer;
     let baked = skins.get(mesh);
     if (!baked) skins.set(mesh, (baked = bakeBones(vertices(mesh), skin.rest, skin.measures, skin.bone)));
     return baked;
@@ -147,7 +155,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const { mesh } = item, rig = item.rig && packRig(item.rig);
       out.push({ shape: vertices(mesh), at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink, roomLight: item.roomLight,
         deformation: rig?.deformation ?? item.deformation ?? null, gait: rig?.gait ?? mesh.gait, palette: item.palette, normals: mesh.normals,
-        frame: mesh.idleFrame, bones: mesh.skin && bones(mesh), pose: item.pose });
+        frame: mesh.idleFrame, bones: mesh.skin && bones(mesh), pose: item.pose, surface: mesh.surfaceData, triangleIndices: mesh.triangleIndices,
+        cabin: item.cabin });
     }
     return out;
   };
@@ -162,7 +171,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
       const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, traffic, Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -202,7 +211,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
           alpha: districts.highlight.alpha },
-        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix,
+        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix, alpha: title.alpha,
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
       const groundCut = overlay?.groundCut
@@ -214,10 +223,12 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const lit = lightingOf(lighting);
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
-        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus === undefined ? overlay?.focus : focus, sections, lit.day),
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
+        water: waterFrame(traffic, motion, c),
       };
       renderer.paint(frame);
       return bodies.idleVisible;

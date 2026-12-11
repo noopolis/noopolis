@@ -314,6 +314,12 @@ export function groundPalette(city?: string): GroundPalette {
   const g = found?.definition.palette?.ground;
   if (!g) return AMSTERDAM_GROUND;
   const built = buildGroundPalette(g, found.definition.era === "ancient");
+  if (found.definition.streetscape?.portenoPavement) {
+    built.sidewalk = look(g.sidewalk, Surface.vereda);
+    built.footway = look(g.footway, Surface.vereda);
+    built.land = look(g.land, Surface.vereda);
+    built.pedestrian = look(g.pedestrian, Surface.adoquines);
+  }
   derivedGround.set(city, built);
   return built;
 }

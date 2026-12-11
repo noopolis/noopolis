@@ -49,6 +49,8 @@ export interface SkyFrame {
   haze: Float32Array;
   hazeDensity: number;
   wet: number;
+  // Metres per world unit, for the air's distances and a low deck's height.
+  unit: number;
 }
 
 // Where the sun stands for every cloud shadow and crown: high, a little to the east and south.
@@ -92,7 +94,7 @@ const FULL_CITY_CLOUD_RADIUS_M = 220;
 // Cloud bases sit about half a kilometre to a kilometre up, cumulus a few hundred metres across; over a world too
 // small for that, they keep to a height and size the world can frame. `unit` is metres per world unit. A sky drawn
 // again for the same world goes on from the clock of the one before.
-export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): Sky {
+export function createSky(scene: WeatherScene, unit: number, from?: SkyClock, riverHaze = false): Sky {
   const { bounds, span, width, depth, ceiling } = scene;
   const cx = (bounds[0] + bounds[1]) / 2, cz = (bounds[2] + bounds[3]) / 2, ground = scene.groundAt(cx, cz);
   const altitude = Math.max(ceiling + span * .03, Math.min(700 / unit, span * .15));
@@ -107,7 +109,7 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): S
     lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * 1.6, radius * 8), fadeFar: 0, veil: 1,
     shadowSize: 128, shadowFrame: new Float32Array([bounds[0], bounds[2], width, depth]),
     shadowSlope: new Float32Array([sunDirection[0] / sunDirection[1], sunDirection[2] / sunDirection[1]]), shadowStrength: 0, ground,
-    haze: new Float32Array(4), hazeDensity: 0, wet: 0,
+    haze: new Float32Array(4), hazeDensity: 0, wet: 0, unit,
   };
   frame.fadeFar = frame.fadeNear * 2.2;
   const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);
@@ -195,6 +197,15 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): S
       frame.shadowSlope[1] = sunDirection[2] / sunDirection[1];
     }
     air(w, storm);
+    if (riverHaze) {
+      const heat = clamp(((reading.temperature ?? 20) - 16) / 15);
+      const humid = clamp(((reading.humidity ?? .65) - .4) * 2);
+      const veil = humid * (.25 + .75 * heat) * (1 - w.wind) * (1 - storm) * w.light;
+      frame.hazeDensity *= 1 + veil * 1.8;
+      frame.haze[0] = clamp(frame.haze[0]! + veil * .14);
+      frame.haze[1] = clamp(frame.haze[1]! + veil * .075);
+      frame.haze[3] = clamp(frame.haze[3]! + veil * .24);
+    }
     // Sharp cloud shadows need a sun between the clouds; an overcast or rainy sky lights the ground evenly.
     const sunUp = solar ? smooth(0, 6, solar.elevation) : w.light;
     frame.shadowStrength = .42 * sunUp * (1 - smooth(.78, .98, map.meanCover)) * (1 - .7 * smooth(.05, .5, map.meanRain));

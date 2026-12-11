@@ -30,6 +30,16 @@ function sources(light: LightMap, x: number, z: number): [number, number] {
 }
 
 describe("the baked night light", () => {
+  it("Buenos Aires keeps LED pools separate from sodium lamps", () => {
+    const lamps: CityMap["furniture"] = Array.from({ length: 16 }, (_, index) =>
+      ({ kind: "lamp", at: [index % 4 * 9 - 14, Math.floor(index / 4) * 9 - 14] }));
+    const pools = bakeLight({ ...map, city: "buenos-aires", furniture: lamps }, new Map());
+    const seen = lamps.map(item => sample(pools, ...item.at));
+    expect(seen.some(([warm, cold]) => warm > 100 && !cold)).toBe(true);
+    expect(seen.some(([warm, cold]) => !warm && cold > 100)).toBe(true);
+    expect(pools.accent?.[2]).toBe(1);
+  });
+
   const light = bakeLight(map, new Map([[0, new Set([0])]]));
 
   it("pools each lamp's light round its foot, brightest under it, and leaves the rest of the map dark", () => {
@@ -59,5 +69,27 @@ describe("the baked night light", () => {
     expect(sources(light, 2, 5)).toEqual([0, 0]);
     expect(sources(light, 10, 10)).toEqual([0, 0]);
     expect(light.sources).toEqual([LAMP_HEAD, RED_WINDOW]);
+  });
+});
+
+describe("the lit windows the canals mirror", () => {
+  // A canal from x -10 to 10 between z -10 and -2, the house standing behind its north quay and nothing behind its south.
+  const canal: CityMap = {
+    ...map, furniture: [], water: [[[[-10, -10], [10, -10], [10, -2], [-10, -2]]]],
+    buildingsNear: (x, z, reach = 0) => x + reach >= 0 && x - reach <= 4 && z + reach >= 0 && z - reach <= 4 ? [house] : [],
+  };
+  const along = (light: LightMap, z: number): number[] => Array.from({ length: 41 }, (_, i) => sources(light, -9.5 + i * 0.475, z)[0]);
+
+  it("stand some of them lit along a quay with a house behind it, as lights the water mirrors", () => {
+    const north = along(bakeLight(canal, new Map()), -2);
+    expect(north.filter((v) => v > 60).length).toBeGreaterThan(4);
+    // Not every window is lit.
+    expect(north.filter((v) => v === 0).length).toBeGreaterThan(4);
+  });
+
+  it("leave a quay with no house behind it dark, and a city whose water is not below its streets", () => {
+    expect(along(bakeLight(canal, new Map()), -10).every((v) => v === 0)).toBe(true);
+    const hilly = { ...canal, hasTerrain: true };
+    expect(along(bakeLight(hilly, new Map()), -2).every((v) => v === 0)).toBe(true);
   });
 });

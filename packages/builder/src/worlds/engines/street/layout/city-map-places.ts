@@ -6,7 +6,9 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
 import { findCityById } from "./city-registry.ts";
-import { cityRoofStyle } from "./city-roof-style.ts";
+import { cityRoofStyle, mansardProfile, zincRise } from "./city-roof-style.ts";
+import { typologyOf } from "./city-map-homes.ts";
+import { mansard } from "./buenos-aires-landmark-kit.ts";
 import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
@@ -31,7 +33,10 @@ function gable(b: MapBuilding, city = "amsterdam"): number | null {
   }
   // A city whose roof rules make this building flat (Buenos Aires' azoteas) draws it flat close up as from afar.
   const rules = findCityById(city);
-  if (rules?.definition.roofs && cityRoofStyle(rules, b, b) === "flat") return null;
+  const style = rules?.definition.roofs && cityRoofStyle(rules, b, b);
+  if (style === "flat") return null;
+  if (style === "mansard") return mansardProfile(height).rise;
+  if (style === "gabled" && rules && typologyOf(rules,b)?.id === "conventillo") return zincRise(height);
   const placeLook = cityPlaceLook(city);
   const limit = placeLook?.pitchAreaLimit ?? (city === "florence" ? 400 : 140);
   if (!((b.use === "house" || b.use === "shop") && b.roof !== "flat" && ringArea(outer) < limit && height > 2)) return null;
@@ -69,6 +74,11 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   }
   // The eave plate closes the footprint under the roof, which stands on the footprint alone.
   for (const [a, c, d] of earClip(outer)) m.face([[a[0], eave, a[1]], [c[0], eave, c[1]], [d[0], eave, d[1]]], wall);
+  const rules = findCityById(city);
+  if (rules?.definition.roofs && cityRoofStyle(rules, b, b) === "mansard") {
+    const pitch = rules.definition.palette?.roofs.pitched;
+    return mansard(m, outer, eave, rise, mansardProfile(top - base).inset, pitch?.[b.index % pitch.length] ?? slate, roof);
+  }
   const placeLook = cityPlaceLook(city);
   const trim = placeLook ? placeLook.colors(b, b.index).trim : city === "florence" ? FLORENCE_PIETRA_SERENA : stone;
   drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, trim);

@@ -1,15 +1,17 @@
 // The low walls along bridge decks: along both edges of every mapped bridge way, and around the outline of every mapped
 // bridge area (a wide deck, a square built over the water) where it stands over the water. A wall stops where another
 // deck runs on beyond it, so none stands in the middle of a deck.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { ringsHold, type Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { BRIDGE_Y } from "../layout/city-map-levels.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
-import { insideRings, onBridgeDeck, overWater } from "./city-bridge-decks.ts";
+import { onBridgeDeck } from "./city-bridge-decks.ts";
 import { cityPalette } from "./city-palettes.ts";
+import { railSpan } from "./street-kit.ts";
 
 const PARAPET = rgb("#3a3230"), FLORENCE_PARAPET = rgb("#8c7d6b"), PARIS_PARAPET = rgb("#8f877b"), PARAPET_HEIGHT = 0.35, PARAPET_THICK = 0.12;
 // How far past a parapet another deck may run on for the parapet to stop: a deck touching it, or one mapped a narrow
@@ -38,9 +40,9 @@ export function drawParapets(sink: BackdropSink, ways: readonly MapWay[], city =
     // none stands on land beside its deck; one over land (a flyover) keeps them whole.
     const sides = [1, -1].map((side) => {
       const offset = side * (half - PARAPET_THICK / 2), [outside] = ribbonEdges(pts, 0, offset + side * RIM_PROBE);
-      return { side, offset, wet: map ? outside.slice(1).map((_, i) => overWater(map, ...mid(outside, i))) : [] };
+      return { side, offset, wet: map ? outside.slice(1).map((_, i) => onWater(map, ...mid(outside, i))) : [] };
     });
-    const dry = !map || !(sides.some(({ wet }) => wet.includes(true)) || pts.slice(1).some((_, i) => overWater(map, ...mid(pts, i))));
+    const dry = !map || !(sides.some(({ wet }) => wet.includes(true)) || pts.slice(1).some((_, i) => onWater(map, ...mid(pts, i))));
     for (const { side, offset, wet } of sides) {
       const beyond = PARAPET_CLEAR.map((clear) => ribbonEdges(pts, 0, offset + side * clear)[0]);
       const nearWet = (i: number): boolean => wet.slice(Math.max(0, i - HEAD_REACH), i + HEAD_REACH + 1).includes(true);
@@ -64,12 +66,12 @@ function rim(sink: BackdropSink, map: CityMap, area: MapCover, ring: readonly Po
   };
   for (let i = 0; i < pieces; i++) {
     const m = middle(i), n = leftOf(i);
-    leftInside += insideRings(area.rings, m[0] + n[0] * 0.2, m[1] + n[1] * 0.2) ? 1 : -1;
+    leftInside += ringsHold(area.rings, m[0] + n[0] * 0.2, m[1] + n[1] * 0.2) ? 1 : -1;
   }
   const out = leftInside >= 0 ? -1 : 1;
   const keep = (i: number): boolean => {
     const m = middle(i), n = leftOf(i), at = (d: number): Point2 => [m[0] + n[0] * out * d, m[1] + n[1] * out * d];
-    return overWater(map, ...at(RIM_PROBE)) && !PARAPET_CLEAR.some((clear) => onBridgeDeck(map, ...at(clear)));
+    return onWater(map, ...at(RIM_PROBE)) && !PARAPET_CLEAR.some((clear) => onBridgeDeck(map, ...at(clear)));
   };
   const base = (i: number): number => BRIDGE_Y + (map.hasTerrain ? 0.1 + map.groundOffset(pts[i]![0], pts[i]![1]) : 0);
   wall(sink, pts, -out * PARAPET_THICK / 2, color, base, keep);
@@ -81,6 +83,8 @@ function wall(sink: BackdropSink, pts: readonly Point2[], offset: number, color:
   for (let i = 0; i + 1 < left.length; i++) {
     if (!keep(i)) continue;
     const ya = base(i), yb = base(i + 1);
+    const centre = (at: number): Point2 => [(left[at]![0] + right[at]![0]) / 2, (left[at]![1] + right[at]![1]) / 2];
+    if (railSpan(sink, "railing", centre(i), centre(i + 1), ya, yb, PARAPET_HEIGHT)) continue;
     for (const [a, b] of [[left[i]!, left[i + 1]!], [right[i]!, right[i + 1]!]] as const) {
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
       sink.quad([a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + PARAPET_HEIGHT, b[1]], [a[0], ya + PARAPET_HEIGHT, a[1]], color,

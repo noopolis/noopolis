@@ -3,7 +3,7 @@
 // city, shared by everything drawn at a junction: the kerb-return fillets, the lane paint and cycle lanes that stop
 // at the mouths, the kerb faces that hand over to the curved return, and the crossings and stop lines set just
 // outside. Pure geometry, no map data.
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { ringHolds, type Point2 } from "../../../shared/layout/index.ts";
 
 /** What the core needs of an arm: its heading away from the junction, carriageway half-width, the length of its
  *  first segment, whether it has a sidewalk on its counter-clockwise and clockwise sides (and the map says so),
@@ -186,14 +186,7 @@ function convexHull(points: readonly Point2[]): Point2[] {
 }
 
 /** Whether a point lies inside a ring (even-odd rule). */
-export function insideRing(ring: readonly Point2[], x: number, z: number): boolean {
-  let hit = false;
-  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) hit = !hit;
-  }
-  return hit;
-}
+export const insideRing = ringHolds;
 
 // The fractions along p0-p1 where it crosses a ring's edges.
 function crossings(ring: readonly Point2[], p0: Point2, p1: Point2, into: number[]): void {

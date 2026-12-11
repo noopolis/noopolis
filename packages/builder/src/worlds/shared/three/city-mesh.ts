@@ -26,6 +26,9 @@ export interface CityMesh extends CitySolids {
   idleFrame?: readonly number[];
   // Smooth normals, three floats per vertex, for a close-up body model lit as a rounded surface (look-smooth.ts).
   normals?: Float32Array;
+  surfaceData?: Float32Array;
+  // Instanced assets may share vertices between triangles. Baked scene spans remain unindexed.
+  triangleIndices?: Uint16Array | Uint32Array;
   // How a person look's model is skinned to its skeleton (body-skeleton.ts), for a body posed at rest.
   skin?: MeshSkin;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
@@ -67,8 +70,8 @@ export interface Backdrop {
   ghosts?(focus: BackdropFocus, view: AxisView, opened: readonly number[]): readonly number[];
   // Their contours as line segments in six-float vertices.
   ghostLines?(buildings: readonly number[]): Float32Array;
-  // The night light of its lamps and windows, once baked.
-  light?(): LightMap | null;
+  // The night light of its lamps and windows. A view is supplied after dusk.
+  light?(view?: AxisView): LightMap | null;
   // True when the map carries 3D terrain elevation (uses depth-tested ground rendering instead of flat stencil).
   readonly hasTerrain?: boolean;
   // Water sunk below the street, drawn through openings at street level (flat maps only).
@@ -117,7 +120,19 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in without per-face closures or destructuring.
-      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0;
+      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0, shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
+      if (shade) {
+        const s0 = shade[0] ?? 1;
+        for (let i = 1; i + 1 < points.length; i++) {
+          const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
+          vertices.push(
+            fx, fy, fz, r * s0, g * s0, blue * s0,
+            p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r * s1, g * s1, blue * s1,
+            p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r * s2, g * s2, blue * s2,
+          );
+        }
+        continue;
+      }
       for (let i = 1; i + 1 < points.length; i++) {
         const p1 = points[i]!, p2 = points[i + 1]!;
         vertices.push(

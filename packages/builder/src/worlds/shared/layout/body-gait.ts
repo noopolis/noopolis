@@ -1,9 +1,10 @@
 // How each body look moves, as a model-space deformation of its points by the walk phase `s` (the sine of the gait
-// phase, 0 standing still). The robot keeps its own walk exactly; every other look is authored in the normalised frame
+// phase, 0 standing still, or a full cycle from animal-stride.ts). The robot keeps its own walk exactly; every other look is authored in the normalised frame
 // of its gait kind (below) and sized by its instance scale, so one shader serves a cat and a horse. The same function
 // runs on the GPU (bodyGaitShader) and in the software painter (gaitPoint). Looks only.
 import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "./walk-gait.ts";
 import { baristaGaitShader, baristaPoint } from "./barista-gait.ts";
+import { animalPoint, animalStrideShader } from "./animal-stride.ts";
 import type { Point } from "./scene-camera.ts";
 
 // A look's gait: its kind and one tuning value (tail wag for four legs, stiffness for two).
@@ -74,11 +75,14 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
     return [x, y, z];
   }
   if (kind === 2) {
-    const L = legHeight(legH), reach = L / .3, leg = clamp((L - y) / (.8 * L)), pair = Math.sign(z) * (x >= 0 ? 1 : -1), swing = leg * pair * s;
+    if (s >= 2) return animalPoint(x, y, z, s - 2, tune, legHeight(legH));
+    const L = legHeight(legH), reach = L / .3, trailing = clamp((-x - .38) / .07);
+    const leg = clamp((L - y) / (.8 * L)) * (1 - trailing), pair = Math.sign(z) * (x >= 0 ? 1 : -1), swing = leg * pair * s;
     // The paw ahead folds up under the leg; the back rocks over the stride and the head nods at each footfall.
-    const body = clamp((y - L + .04) / .1), tail = body * clamp((-x - .42) / .2), head = body * clamp((x - .36) / .1);
+    const body = clamp((y - L + .04) / .1), tail = trailing * clamp((-x - .42) / .2), head = body * clamp((x - .36) / .1);
     const fold = Math.max(0, swing) * clamp((.4 * L - y) / (.27 * L));
-    return [x + (.16 * swing - .04 * fold) * reach, y + (.05 * Math.max(0, swing) + .025 * fold) * reach + body * (.025 * Math.abs(s) + .04 * x * s) - .02 * head * Math.abs(s),
+    const joint = Math.max(0, pair * s) * leg * (1 - leg) * (x > 0 ? .086 : -.103);
+    return [x + (.16 * swing - .04 * fold + joint) * reach, y + (.05 * Math.max(0, swing) + .025 * fold) * reach + body * (.025 * Math.abs(s) + .04 * x * s) - .02 * head * Math.abs(s),
       z + tune * .16 * tail * s];
   }
   if (kind === 3) {
@@ -105,6 +109,7 @@ export function gaitPoint(point: Point, s: number, gait: BodyGait | null | undef
 // The GLSL twin of gaitPoint, for the scene and shadow shaders: `vec3 bodyGaitPoint(vec3 p, float s, vec2 g, float legH)`.
 export const bodyGaitShader = `${baristaGaitShader}
 float gaitClamp(float v){return clamp(v,0.,1.);}
+${animalStrideShader}
 vec3 bodyGaitPoint(vec3 p, float s, vec2 g, float legH){
   float k=g.x, tune=g.y;
   if(k>8.5) return baristaPoint(p,s,tune);
@@ -140,10 +145,13 @@ vec3 bodyGaitPoint(vec3 p, float s, vec2 g, float legH){
   }
   if(k<2.5){
     float L=legH>0.?legH:.3, reach=L/.3;
-    float leg=gaitClamp((L-p.y)/(.8*L)), swing=leg*sign(p.z)*(p.x>=0.?1.:-1.)*s;
-    float body=gaitClamp((p.y-L+.04)/.1), tail=body*gaitClamp((-p.x-.42)/.2), head=body*gaitClamp((p.x-.36)/.1);
+    if(s>=2.) return animalPoint(p,s-2.,tune,L);
+    float trailing=gaitClamp((-p.x-.38)/.07), pair=sign(p.z)*(p.x>=0.?1.:-1.);
+    float leg=gaitClamp((L-p.y)/(.8*L))*(1.-trailing), swing=leg*pair*s;
+    float body=gaitClamp((p.y-L+.04)/.1), tail=trailing*gaitClamp((-p.x-.42)/.2), head=body*gaitClamp((p.x-.36)/.1);
     float fold=max(0.,swing)*gaitClamp((.4*L-p.y)/(.27*L));
-    return vec3(p.x+(.16*swing-.04*fold)*reach, p.y+(.05*max(0.,swing)+.025*fold)*reach+body*(.025*abs(s)+.04*p.x*s)-.02*head*abs(s), p.z+tune*.16*tail*s);
+    float joint=max(0.,pair*s)*leg*(1.-leg)*(p.x>0.?.086:-.103);
+    return vec3(p.x+(.16*swing-.04*fold+joint)*reach, p.y+(.05*max(0.,swing)+.025*fold)*reach+body*(.025*abs(s)+.04*p.x*s)-.02*head*abs(s), p.z+tune*.16*tail*s);
   }
   if(k<3.5){
     float rotor=step(.95,p.y);

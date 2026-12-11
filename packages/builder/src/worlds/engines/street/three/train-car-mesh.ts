@@ -2,7 +2,7 @@
 // rails and the pantographs on the roof. Each set draws at most five meshes (leading and trailing cab, a car between
 // with or without a raised or lowered pantograph), built on first use and shared by every train of the set.
 import {
-  cityMesh, illuminated, type CityMesh, type Material, type MeshSink, finishTintedMesh, tyres, wheel,
+  bindFleetPart, cityMesh, illuminated, type CityMesh, type Material, type MeshSink, finishTintedMesh, tyres, wheel,
 } from "../../../shared/three/index.ts";
 import type { TrainModel } from "@noopolis/model";
 import { body, END_GAP, nose } from "./train-car-body.ts";
@@ -147,16 +147,23 @@ export function doorLeafMesh(set: TrainSet): CityMesh {
     m.box(0, 0, 0, w - .02, h, .04, set.livery.door);
     m.box(0, .95, .022, w * .7, h - 1.15, .01, illuminated(set.livery.glass));
     m.box(0, 0, .022, w - .02, .08, .012, "#2a2f33");
-    meshes.set(key, mesh = finishTintedMesh(m, Math.hypot(w, h)));
+    meshes.set(key, mesh = bindFleetPart(finishTintedMesh(m, Math.hypot(w, h)), { name: set.model, section: "door", unit: 1 }));
   }
   return mesh;
 }
 
 /** The mesh of one kind of car in a set, built once and shared; `shut` draws a set with sliding leaves with them closed. */
 export function setCarMesh(set: TrainSet, role: CarRole, raised?: Pantograph, shut = false): CityMesh {
-  const key = set.model + "/" + role + "/" + (raised ?? "") + (shut && set.leaves ? "/shut" : "");
+  const key = set.model + "/" + role + "/" + (raised ?? "") + (set.leaves ? shut ? "/shut" : "/open" : "");
   let mesh = meshes.get(key);
-  if (!mesh) meshes.set(key, (mesh = build(set, role, raised, shut)));
+  if (!mesh) {
+    const length = role === "middle" ? set.middle : set.cab;
+    const doors = set.leaves && !shut ? [] : doorPositions(set, length).filter(along =>
+      along + set.doorWidth / 2 <= length / 2 - (role === "middle" ? .085 : set.nose));
+    mesh = bindFleetPart(build(set, role, raised, shut), { name: set.model, unit: 1, doors,
+      section: role === "middle" ? "middle" : "cab", pantograph: raised, tail: role === "tail" });
+    meshes.set(key, mesh);
+  }
   return mesh;
 }
 

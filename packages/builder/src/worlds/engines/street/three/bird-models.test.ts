@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { preloadBodyModels } from "../../../shared/three/index.ts";
 import { gullMesh, pigeonMesh } from "./bird-models.ts";
 
 const extent = (mesh: ReturnType<typeof pigeonMesh>): [number, number, number] => {
@@ -11,6 +12,23 @@ const extent = (mesh: ReturnType<typeof pigeonMesh>): [number, number, number] =
 };
 
 describe("bird models", () => {
+  it("keeps all six flock poses instanced, detailed near and inexpensive far", async () => {
+    await preloadBodyModels(["birds", "birds-far"]);
+    const models = (near: boolean) => [
+      ...(["stand", "peck", "up", "down"] as const).map((pose) => pigeonMesh(pose, near)),
+      gullMesh("glide", near), gullMesh("flap", near),
+    ];
+    const far = models(false), close = models(true);
+    expect(new Set(close).size).toBe(6);
+    for (const [index, mesh] of close.entries()) {
+      expect(mesh).toBe(models(true)[index]);
+      expect(mesh.vertexCount / 3).toBeGreaterThan(800);
+      expect(mesh.normals).toBeDefined();
+      expect(far[index]!.vertexCount / 3).toBeLessThan(200);
+      expect(Math.abs(extent(mesh)[2] - extent(far[index]!)[2])).toBeLessThan(.04);
+    }
+  });
+
   it("are a pigeon's size: some 33 cm long, standing 25 cm, about 65 cm across its open wings", () => {
     const [length, height] = extent(pigeonMesh("stand"));
     expect(length).toBeGreaterThan(.28);

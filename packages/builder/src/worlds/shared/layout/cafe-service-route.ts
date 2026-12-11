@@ -1,12 +1,15 @@
 // Where a counter cafe's service happens, from the anchors its staff and guests stand at: the staff line behind the
 // counter runs from the maker to the runner (plan-furnish-cafe.ts puts them at its two ends), the pass is on the
-// counter at the maker's side away from the machine, the till near the runner's end, and each guest's table half a
-// metre past the runner's stop beside it. The runner leaves the counter by its own post, where the room's aisle starts.
+// counter at the maker's side away from the machine, the till near the runner's end. At a table the runner stands
+// where the guest's place says one serving it stands, on the tray lane at the table's open side, facing the table;
+// beside a guest with no such place it stops half a metre short. The runner leaves the counter by its own post,
+// where the room's aisle starts.
 import type { Placed } from "./live-anchor-types.ts";
 import type { Point3 } from "./interior-types.ts";
+import type { WalkPoint } from "./indoor-walk.ts";
 import type { ServiceSetup, ServiceSpot, ServiceWalk } from "./cafe-service.ts";
 import { FLOOR } from "./furniture.ts";
-import { STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
+import { CHAIR_OUT, STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
@@ -62,17 +65,24 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
     along(from, (u[0] * back + f[0] * over) * m, (u[1] * back + f[1] * over) * m, up * m + y - from[1]);
   const pick = on(maker.at, PICK_ALONG, 0, 0), tillStand = on(post, -TILL_BACK, 0, 0);
   const ways = new Map<string, ServiceWalk>();
-  // The walk from the runner's post to its stop beside a guest's table, half a metre short of the guest.
+  // The walk by the room's aisles from the runner's post to `to`, `short` of its end.
+  const walkTo = (to: WalkPoint, short: number): ServiceWalk => {
+    const route = indoor(runner, to), full = route.legs?.reduce((sum, leg) => sum + leg.span, 0) ?? 0, length = Math.max(0, full - short);
+    return { length, at: (d) => {
+      const pose = route(full ? Math.min(d, length) / full : 1, m);
+      return { at: [pose.at[0], y, pose.at[2]], heading: pose.heading };
+    } };
+  };
   const toTable = (id: string): ServiceWalk => {
     let walk = ways.get(id);
     const seat = guest(id);
     if (walk || !seat) return walk ?? straight(post, post);
-    const route = indoor(runner, seat), full = route.legs?.reduce((sum, leg) => sum + leg.span, 0) ?? 0;
-    const length = Math.max(0, full - TABLE_STOP * m);
-    walk = { length, at: (d) => {
-      const pose = route(full ? Math.min(d, length) / full : 1, m);
-      return { at: [pose.at[0], y, pose.at[2]], heading: pose.heading };
-    } };
+    if (!seat.serve) walk = walkTo(seat, TABLE_STOP * m);
+    else {
+      const h = seat.heading ?? 0, there = walkTo(seat.serve, 0), stand = there.at(there.length).at;
+      const facing = Math.atan2(seat.at[2] + Math.sin(h) * CHAIR_OUT * m - stand[2], seat.at[0] + Math.cos(h) * CHAIR_OUT * m - stand[0]);
+      walk = { length: there.length, at: (d) => d >= there.length ? { ...there.at(d), heading: facing } : there.at(d) };
+    }
     ways.set(id, walk);
     return walk;
   };

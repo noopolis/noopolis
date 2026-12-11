@@ -24,6 +24,8 @@ import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
 import { bodyScale, type PlaceFrame } from "./place-frame.ts";
 import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
+import { isHomeRoom } from "./plan-furnish-home.ts";
+import { litFloor, roomLight } from "./room-light.ts";
 import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
 
 export { partsIn, roomPieces };
@@ -66,7 +68,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const seats: FootprintFloor["seats"] = [], beds: PlacedBed[] = [], labels: FootprintFloor["labels"] = [];
   const passages: LocalPassage[] = [];
   const hallZ = (layout.hall[0] + layout.hall[1]) / 2;
-  const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index);
+  const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index), outer = wallEdges(ring);
 
   shell.tag(place.id);
   const underground = !!frame.underground;
@@ -86,7 +88,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     if (!open) for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
   }
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
-  if (full && !underground) for (const [a, b] of wallEdges(ring)) {
+  if (full && !underground) for (const [a, b] of outer) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < .05) continue;
     const inX = -(b[1] - a[1]) / length * .04, inZ = (b[0] - a[0]) / length * .04;
@@ -114,7 +116,9 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     if (i) yield;
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
-    for (const part of piece.piece) shell.face(flat(part, .13 * k), finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type));
+    // A home's rooms have their light baked (room-light.ts): the floor is laid once the furniture is known.
+    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), lit = full && !underground && isHomeRoom(place, room);
+    if (!lit) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
     plankSeams(shell, room, rect, k, .132 * k, finish);
     if (!open) wallsOf(walls, piece, k);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
@@ -129,8 +133,11 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
+    const light = lit ? roomLight(rect, outer, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
+    if (light) litFloor(shell, piece.piece, .13 * k, floorColor, light, k);
     const spin = turn > 0 ? 0 : Math.PI, own = (id: string): string => id.startsWith("kit/") ? `${index}.${i}:${id}` : id;
-    for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }) });
+    for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }),
+      ...(light && { shade: face.points.map((p) => { const [x, y, z] = inRoom(p); return light.piece(x, y, z); }) }) });
     if (hasBodies(local)) kit.push(...local.fixtures.map((f) => ({ ...f, at: into(f.at), heading: f.heading + spin,
       scale: f.scale.map((n) => n * k), ...(f.id && { id: own(f.id) }) })));
     if (hasBodies(local)) robotBodies.push(...projectRobotBodies(local.robotBodies, into, k, k, k).map((body) => ({ ...body, heading: body.heading + spin })));

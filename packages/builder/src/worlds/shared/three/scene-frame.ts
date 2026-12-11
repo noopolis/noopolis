@@ -5,7 +5,7 @@
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import type { TreeFrame } from "./tree-field.ts";
-import type { BodyGait, Palette, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
+import type { BodyGait, Palette, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
 // for the body's paint (sceneInkShader). The same array object means the same model on the GPU.
@@ -15,6 +15,7 @@ export type Span = readonly [number, number];
 
 // One robot or walker: its model drawn at a place, size, heading, stride, paint and breathing.
 export interface BodyInstance {
+  cabin?: boolean | undefined;
   shape: Vertices;
   // Place, heading (cos and sin), paint and squash: the first three, two, three and three numbers are read.
   at: readonly number[];
@@ -32,6 +33,8 @@ export interface BodyInstance {
   frame?: readonly number[] | undefined;
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
   normals?: Float32Array | undefined;
+  surface?: Float32Array | undefined;
+  triangleIndices?: Uint16Array | Uint32Array | undefined;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;
   pose?: Float32Array | undefined;
@@ -95,6 +98,8 @@ export interface SceneLighting {
   moon?: MoonLight | undefined;
   // The day of the year it lights (1 to 366), which the trees' leaves follow.
   day?: number | undefined;
+  // The sky behind the scene and the city's air (sky-light.ts), with a real sun.
+  sky?: SkyLight | undefined;
 }
 
 // A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix
@@ -103,6 +108,8 @@ export interface TitleDraw {
   letters: Vertices;
   accent: Vertices | null;
   matrix: readonly number[];
+  // Below 1 the title blends over what is drawn (it is fading in or out).
+  alpha?: number | undefined;
 }
 
 // District names over the city and the outline of the hovered district: a wash blended at `alpha`, then
@@ -115,6 +122,8 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  // A tile crossfading between levels of detail draws this lodFade share of its pixels (map-tiles-fade.ts).
+  fade?: number | undefined;
   sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
@@ -158,6 +167,13 @@ export interface GroundCut {
   cap?: Vertices | null | undefined;
 }
 
+// What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
+// each (x, z and the way it heads, x and z), whose wakes it draws.
+export interface WaterFrame {
+  readonly clock: number;
+  readonly wakes: Float32Array;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -174,4 +190,5 @@ export interface SceneFrame {
   dots?: DotDraw | null | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
+  water?: WaterFrame | null | undefined;
 }

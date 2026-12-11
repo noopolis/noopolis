@@ -5,22 +5,23 @@
 // other page is loaded when a tile of it comes into view, decoded, indexed a step a frame and drawn by a backdrop of
 // its own. While a page loads, is out of reach or its tiles are over the tile budget, the overview's tile stands in
 // for it. The least recently drawn pages go past MAX_PAGES. Buildings outside the working map are drawn but never
-// opened, so their tiles keep no spans. Everything the view asks of a backdrop besides its tiles (opening a building,
-// ghosts, the night light) is the working map's.
+// opened, so their tiles keep no spans. Opening a building and ghosts belong to the working map.
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview } from "../layout/city-overview-format.ts";
-import { pageKey } from "../layout/city-pages.ts";
-import type { Backdrop, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
+import { pageKey, pageOf } from "../layout/city-pages.ts";
+import { screenToPlane } from "../../../shared/layout/index.ts";
+import type { Backdrop, LightMap, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { overviewLevel } from "./city-overview-tiles.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
 
 // Canvas pixels per unit from which pages replace the overview.
 export const PAGES_FROM = 0.9;
 // Pages held besides the working map's, and how many load at once.
-export const MAX_PAGES = 40;
+export const MAX_PAGES = 20;
 const LOADS = 2;
 // The overview as it stands in for the page levels' tiles, whose ground and blocks over the budget or still loading
 // it draws, last (so the renderer's shadow casters stay the first three).
@@ -88,7 +89,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
     pages.set(key, { state: "loading" });
     loading++;
     options.loadPage(key).then((map) => {
-      pages.set(key, map ? { state: "indexing", backdrop: cityBackdrop(map, new Set()), used: frame } : { state: "failed" });
+      pages.set(key, map ? { state: "indexing", backdrop: cityBackdrop(map, new Set(), { streamed: true }), used: frame } : { state: "failed" });
     }, () => { pages.set(key, { state: "failed" }); }).finally(() => { loading--; });
   };
   const evict = (): void => {
@@ -142,8 +143,38 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
   const land = new BackdropSink(1 << 12);
   land.polygon([overview.outline], GROUND_Y, groundPalette(city).land.color);
   const [l, r, n, f] = overview.bounds, top = Math.max(...overview.towers.map((tower) => tower.top), 0);
+  let planted = -1, field: ReturnType<typeof joinedTrees> = null;
+  // Bake just the page under the night camera. Never retain a texture per visited page.
+  let visiting: {key: string; light: LightMap | null} | undefined;
   return {
     ...inner,
+    light(view) {
+      if (view && city === "buenos-aires" && view.scale >= PAGES_FROM) {
+        const [x,,z] = view.perspective?.eye ?? screenToPlane(view,view.w / 2,view.h / 2);
+        const key = pageKey(...pageOf(grid,[x ?? 0,z ?? 0]));
+        const page = pages.get(key);
+        if (page?.state === "ready") {
+          if (visiting?.key !== key) visiting = {key, light: page.backdrop.light?.(view) ?? null};
+          return visiting.light;
+        }
+      }
+      visiting = undefined;
+      return inner.light?.() ?? null;
+    },
+    trees() {
+      if (planted !== generation) {
+        const workingTrees = inner.trees?.();
+        const sources = workingTrees ? [workingTrees] : [];
+        for (const page of pages.values()) {
+          if (page.state !== "ready") continue;
+          const other = page.backdrop.trees?.();
+          if (other) sources.push(other);
+        }
+        field = joinedTrees(sources);
+        planted = generation;
+      }
+      return field;
+    },
     tiles,
     land: land.result(),
     extent: [l, r, n, f],

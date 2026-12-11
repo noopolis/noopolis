@@ -3,13 +3,15 @@
 // the first time one of its kind is drawn close up. Until a file is in, the close model is the far one, and until
 // `far` is in, the caller draws its own stand-in.
 import { bodyMesh, bodyModels, loadedBodyModels } from "./body-models.ts";
-import { drawGlbAnimal, type Coat } from "./body-glb-pets.ts";
+import { coatSurface, drawGlbAnimal, type Coat } from "./body-glb-pets.ts";
+import type { CityMesh } from "./city-mesh.ts";
 import type { MeshSink } from "./look-kit.ts";
 import type { PetPose } from "./look-pets.ts";
 
 export interface Authored {
   // Which files the drawing reads, for the model cache key: a look built before a file came in draws differently.
   tag: string;
+  finish(mesh: CityMesh, pose: PetPose): void;
   draw(m: MeshSink, pose: PetPose, near: boolean): void;
 }
 
@@ -19,6 +21,10 @@ export function authoredAnimal(file: string, coat: Coat): Authored | undefined {
   if (!far && !own) return undefined;
   return {
     tag: "@" + (far ? "f" : "") + (own ? "o" : ""),
+    finish(mesh, pose) {
+      const source = bodyMesh(own, pose + "/near");
+      if (source) coatSurface(mesh, source, coat);
+    },
     draw(m, pose, near) {
       // Drawing close starts the animal's own file loading.
       if (near && !own) bodyModels(file);

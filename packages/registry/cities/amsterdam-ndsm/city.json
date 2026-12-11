@@ -63,6 +63,7 @@
       "church": "gabled"
     }
   },
+  "air": {"visibilityKm": 26, "angstrom": 0.8, "albedo": 0.95, "mixingM": 900, "glow": "#d2ae8c", "glowLevel": 0.5},
   "landmarks": {
     "ndsm-loods": "amsterdam-ndsm/ndsm-loods",
     "kraanspoor": "amsterdam-ndsm/kraanspoor",

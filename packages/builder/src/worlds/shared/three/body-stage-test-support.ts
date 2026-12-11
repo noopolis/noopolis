@@ -11,7 +11,8 @@ import { preloadBodyModels } from "./body-models.ts";
 import { catCoats, dogBreeds } from "./look-pets.ts";
 import { pickOf } from "./look-kit.ts";
 import { personOf } from "./look-person-traits.ts";
-import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
+import { peopleMotion } from "./people-motion.ts";
+import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, trafficPoint, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
 
 export interface StageFrame { at: number; walk?: number }
 type Channel = keyof typeof idleChannels;
@@ -77,6 +78,16 @@ export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], ben
     color.setRGB(r, g, b, SRGBColorSpace);
     const points = face.points.map((p) => bend(p, mesh));
     for (let i = 1; i + 1 < points.length; i++) for (const p of [points[0], points[i], points[i + 1]]) {
+      if (normals && (mesh.surfaceData || mesh.gait?.[0] === 5)) {
+        const at = corner * 6 + 3, red = mesh.vertices[at]!, green = mesh.vertices[at + 1]!;
+        const ink = green < 0 ? unpackRgb(model.palette[red - 1] ?? 0) : own;
+        const light = green < 0 ? -green : -red;
+        if (light > 0) color.setRGB(ink[0] * light, ink[1] * light, ink[2] * light, SRGBColorSpace);
+        else if (mesh.vertices[at + 2]! >= 0) color.setRGB(red, green, mesh.vertices[at + 2]!, SRGBColorSpace);
+      } else if (normals && mesh.skin && shade !== undefined) {
+        const light = -mesh.vertices[corner * 6 + (slot ? 4 : 3)]!;
+        color.setRGB(base[0] * light, base[1] * light, base[2] * light, SRGBColorSpace);
+      }
       position.push(p?.[0] ?? 0, p?.[1] ?? 0, p?.[2] ?? 0);
       tint.push(color.r, color.g, color.b);
       normal.push(normals?.[corner * 3] ?? 0, normals?.[corner * 3 + 1] ?? 0, normals?.[corner * 3 + 2] ?? 0);
@@ -93,7 +104,7 @@ export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], ben
 }
 
 // Every authored model file, so a stage shows the models the world draws once they have loaded.
-export const bodyFiles = ["far", "cat", "horse", ...new Set(dogBreeds)];
+export const bodyFiles = ["far", "cat", "horse", "people-mid", "people-near", ...new Set(dogBreeds)];
 
 /** An id that draws a look's variant (a dog's breed, a cat's coat), for portraits of each. */
 export function stageId(look: BodyLookId, variant: string): string {
@@ -125,9 +136,15 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
   const pictures: string[] = [];
   for (const frame of stageFrames(shot)) {
     const walking = frame.walk !== undefined, idle = packIdle(bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking));
-    const step = walking ? Math.sin(frame.walk ?? 0) : 0;
+    const animal = shot.look === "dog" || shot.look === "horse" || shot.look === "cat";
+    const step = walking ? animal ? 2 + frame.walk! / (2 * Math.PI) : Math.sin(frame.walk!) : 0;
     const shown = meshesOf(model, shot.level, shot.look === "person" && blinking(shot.id, frame.at));
-    const built = stageGeometry(model, shown, (p, mesh) => gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait, mesh.idleFrame?.[3]));
+    const skin = shown[0]?.skin;
+    const pose = skin?.weights && skin.rest.kind === "standing" && model.carry ? peopleMotion(skin, step, walking ? Math.cos(frame.walk!) : 0,
+      bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking), model.carry) : undefined;
+    const built = stageGeometry(model, shown, (p, mesh) => pose
+      ? trafficPoint(p, { at: [0, 0, 0], turn: [1, 0], scale: 1, step: 0, pose, mesh })
+      : gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait, mesh.idleFrame?.[3]));
     const body = new Mesh(built, material);
     scene.add(body);
     gl.render(scene, camera);

@@ -189,14 +189,14 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
       city.definition.anchors[place.id]?.storey) : undefined;
-    const courtyardFixtures = home && site.building && site.building.rings.length > 1
+    const fixtures = home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
-      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : undefined;
+      ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
-      ...shape, floors: home?.floors ?? floors,
+      ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
-      ...(courtyardFixtures && { fixtures: courtyardFixtures }),
+      ...(fixtures && { fixtures }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
@@ -297,7 +297,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   }
 
   const { transport } = city.definition;
-  const arrival = project.mapArea?.crop && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
+  const arrival = (project.mapArea?.crop || city.definition.map.pages) && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
   const realTransit = resolveCityTransit(project);
   let trams: ReturnType<typeof tramLine> = null;
   let stops: MapStopPin[] = [];

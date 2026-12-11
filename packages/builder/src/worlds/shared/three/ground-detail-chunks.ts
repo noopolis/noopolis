@@ -14,12 +14,14 @@ vec3 sampleGroundSurface(
 ) {
   outN = vec3(0.0, 1.0, 0.0);
   outRough = 0.85;
-  if (obs <= 0.001 || (code > 0.5 && code < 1.5) || code > 15.5) return baseColor;
+  if (obs <= 0.001 || (code > 0.5 && code < 1.5) || (code > 15.5 && code < 19.5)) return baseColor;
   float layer = -1.0;
   float tile = 1.6;
   float bump = 0.45;
   float albWeight = 0.45;
-  if (code > 5.5 && code < 6.5) {
+  if (code > 19.5) {
+    layer = 3.0; tile = 1.1; bump = 0.39; albWeight = 0.42;
+  } else if (code > 5.5 && code < 6.5) {
     layer = 0.0; tile = 1.25; bump = 0.62; albWeight = 0.52;
   } else if ((code > 6.5 && code < 7.5) || (code > 9.5 && code < 10.5) || (code > 13.5 && code < 14.5)) {
     layer = 4.0; tile = 1.35; bump = 0.48; albWeight = 0.44;

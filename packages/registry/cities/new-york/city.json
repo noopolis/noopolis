@@ -179,6 +179,7 @@
       "tactile": "#e4be28"
     }
   },
+  "air": {"visibilityKm": 18, "angstrom": 1.4, "albedo": 0.9, "mixingM": 1200, "glow": "#dba474", "glowLevel": 0.8},
   "landmarks": {
     "empire-state": "new-york/empire-state",
     "chrysler": "new-york/chrysler",

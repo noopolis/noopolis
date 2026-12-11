@@ -9,6 +9,13 @@ import type { City } from "./city-registry.ts";
 const POINTED = new Set(["pyramidal", "dome", "round"]);
 const GABLED = new Set(["gabled", "gambrel", "skillion"]);
 
+export const zincRise = (height: number) => Math.min(.32, height * .083);
+
+export function mansardProfile(height: number) {
+  const rise = Math.min(1.4, Math.max(.75, height * .24));
+  return { rise, inset: Math.min(.95, Math.max(.55, rise * .65)) };
+}
+
 /** The roof style of `building` (a part of `outline`, or the outline itself) under `city`'s roof rules. */
 export function cityRoofStyle(city: City, building: MapBuilding, outline: MapBuilding): RoofStyle | "spire" {
   const { roof } = building;

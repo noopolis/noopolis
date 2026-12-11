@@ -37,7 +37,7 @@ test("Office day puts eight coworkers at their desks in the NDSM-loods hall, wit
   assert.deepEqual(bundles[0]?.params?.["spots"], ["desks", "kitchen"]);
 });
 
-test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and Max, and Gus rides the lift up by 07:30", () => {
+test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and Max, and Gus rides the lift up as it opens, by 07:15", () => {
   const project: Society = validateSociety(registryDocument("society/scene-brewed-awakening"));
   project.population = undefined;
   const cafe = cityMapScene(project, false, false).buildings.get("brewed-awakening");
@@ -64,7 +64,8 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.equal(ride && typeof ride === "object" && "line" in ride ? ride.line : undefined, "lift/brewed-awakening/main-lift", "Gus rides the tower's lift");
   const paper = project.people.find((person) => person.id === "gus-ledger")?.trips?.find((trip) => trip.to === "brewed-awakening");
   const arrives = minute(paper?.departure ?? "") + (route?.travel_ticks ?? 0) * tickMinutes(world.clock);
-  assert.ok(Math.abs(arrives - 447) <= 3, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
+  // The first guest is seated and served within the scene's first 20 minutes at 1x (the service takes about three).
+  assert.ok(arrives >= 420 && arrives <= 435, "Gus arrives at " + Math.floor(arrives / 60) + ":" + String(Math.round(arrives % 60)).padStart(2, "0"));
 });
 
 test("Brewed Awakening's talk knows the jobs: Crema-12 makes the drinks at the counter, Max takes orders, serves and takes payment", () => {

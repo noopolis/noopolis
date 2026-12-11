@@ -23,7 +23,13 @@ export interface SkeletonMeasures { armZ: number; legZ: number; tune: number; le
 
 /** How a shared model is skinned: its body's rest skeleton and measures, and the one bone that carries all of it when
  * one does (a head part, a phone in a hand; 0 leaves a thing on a table where it lies in the body's frame). */
-export interface MeshSkin { rest: RestSkeleton; measures: SkeletonMeasures; bone?: number | undefined }
+export interface MeshSkin {
+  rest: RestSkeleton;
+  measures: SkeletonMeasures;
+  bone?: number | undefined;
+  weights?: WeakMap<readonly number[], readonly [number, number]>;
+  buffer?: Float32Array;
+}
 
 /** Where each bone turns at rest (its pivot), and the far end of each limb's last bone, in the model frame. */
 export interface RestSkeleton {

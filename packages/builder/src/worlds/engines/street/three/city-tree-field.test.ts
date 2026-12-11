@@ -6,6 +6,7 @@ import { treeCodes } from "../layout/city-map-format.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, TREE_NEAR } from "../../../shared/three/index.ts";
+import { joinedTrees } from "./city-paged-trees.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 
 const amsterdam = () => decodeCityMap("amsterdam", cityMapFiles("amsterdam")!, "kept");
@@ -67,5 +68,27 @@ test("a bare tree near the eye is wood only: thin branches and twigs, no lumps o
     const sides = [edge(p[0]!, p[1]!), edge(p[1]!, p[2]!), edge(p[2]!, p[0]!)], s = (sides[0]! + sides[1]! + sides[2]!) / 2;
     const area = Math.sqrt(Math.max(0, s * (s - sides[0]!) * (s - sides[1]!) * (s - sides[2]!))), longest = Math.max(...sides);
     assert.ok(longest >= 3 * (2 * area / longest), "triangle " + i / 18 + " is a sliver of a branch");
+  }
+});
+
+test("trees on a newly streamed page batch with the working map, preserving its indices", () => {
+  const page = (x: number) => cityTreeField({ city: "rome", trees: [[x, 0]], hasTerrain: false } as unknown as Parameters<typeof cityTreeField>[0])!;
+  const local = page(10), streamed = page(400);
+  const field = joinedTrees([local, streamed])!;
+  assert.equal(field.count, 2);
+  assert.deepEqual(field.cells.map(c => c.trees), [[0], [1]]);
+  assert.equal(field.instances(150)[0], 10);
+  assert.equal(field.instances(150)[field.stride], 400);
+  assert.equal(field.model(1, TREE_FAR, 150), streamed.model(0, TREE_FAR, 150));
+  assert.equal(joinedTrees([local]), local);
+});
+
+test("Almagro keeps the street census and a surveyed pair of jacarandas on Guardia Vieja", () => {
+  const map = decodeCityMap("buenos-aires-almagro", cityMapFiles("buenos-aires-almagro")!, "kept");
+  assert.match(map.attribution, /Arbolado público lineal/);
+  assert.equal(map.treeKinds?.length, map.trees.length);
+  for (const [x, z] of [[-32.7, -341.4], [-26, -340.6]]) {
+    const index = map.trees.findIndex(([tx, tz]) => tx === x && tz === z);
+    assert.equal(map.treeKinds?.[index], "jacaranda");
   }
 });

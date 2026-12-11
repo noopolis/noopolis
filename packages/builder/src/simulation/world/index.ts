@@ -4,6 +4,7 @@ export * from "./daily-routines.ts";
 export * from "./org-flows.ts";
 export * from "./personal-transport.ts";
 export * from "./simulation.ts";
+export * from "./today-weather.ts";
 export * from "./world-activities-records.ts";
 export * from "./world-activities.ts";
 export * from "./world-builder.ts";

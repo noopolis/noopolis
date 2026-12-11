@@ -38,6 +38,9 @@ export interface WeatherReading {
   temperature?: number; humidity?: number;
   // Rain rate at the centre and the light rain that falls everywhere, mm/h.
   precip?: number; drizzle?: number;
+  // A low cloud deck's base over the ground in metres (0 is fog on the ground), how far one sees in metres where
+  // the forecast says so, and haze 0 to 1 that thickens the city's own air (docs/weather.md, "Sky and air").
+  ceiling?: number; visibility?: number; haze?: number;
   front?: WeatherFront | undefined;
   cells?: WeatherCell[] | undefined;
 }

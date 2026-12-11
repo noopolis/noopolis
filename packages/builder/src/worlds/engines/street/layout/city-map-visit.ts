@@ -192,11 +192,12 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   if (landmark) return landmarkVisit(map, b, landmark, door, floor, mapBuildingTitle(map, b));
   // A home is laid out as the kind of house it is (city-map-homes.ts), any other building by its use.
   const home = b.use === "house" ? homePlan(city, b, footprintGrid({ rings: b.rings, door, base: floor, eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE })) : undefined;
-  const plan = home ? { floors: home.floors, what: home.what } : planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
+  const plan: Plan = home ?? planOf(b, storeysOf(floor, eave), area), finish = home && homeFinish(home.type);
   const footprint = planFootprint({
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
+    ...(home?.fixtures && { fixtures: home.fixtures }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);

@@ -7,14 +7,16 @@ import type { CityMapFiles } from "./city-map-settled.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
 
-const urls = (found: Record<string, string>, pattern: RegExp): Map<string, string> =>
+// Even a ?url import is a request on the dev server. Keep each page lazy in the app and its workers.
+type Asset = () => Promise<string>;
+const urls = (found: Record<string, Asset>, pattern: RegExp): Map<string, Asset> =>
   new Map(Object.entries(found).flatMap(([path, url]) => {
     const match = pattern.exec(path);
     return match ? [[match.slice(1).join("."), url] as const] : [];
   }));
-const pageUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/pages/*.json", { query: "?url", import: "default", eager: true }),
+const pageUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/pages/*.json", { query: "?url", import: "default" }),
   /cities\/([^/]+)\/pages\/([^/]+)\.json$/);
-const overviewUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/overview.json", { query: "?url", import: "default", eager: true }),
+const overviewUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/overview.json", { query: "?url", import: "default" }),
   /cities\/([^/]+)\/overview\.json$/);
 
 const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;
@@ -30,13 +32,13 @@ export function providePagedText(name: string, text: string): void {
 export const pagedText = (name: string): string | null =>
   given.get(name) ?? (globalThis as OfflineCityHost).__noopolisCityMap?.(name) ?? null;
 
-function load<T>(name: string, url: string | undefined): Promise<T> {
+function load<T>(name: string, asset: Asset | undefined): Promise<T> {
   const known = pending.get(name);
   if (known) return known as Promise<T>;
   const text = pagedText(name);
   const parse = (body: string): Promise<T> => isMainThread() ? parseJsonSliced<T>(body) : Promise.resolve(JSON.parse(body) as T);
-  const loading = (text !== null ? parse(text) : url
-    ? fetch(url).then((response) => {
+  const loading = (text !== null ? parse(text) : asset
+    ? asset().then((url) => fetch(url)).then((response) => {
       if (!response.ok) throw Error("Could not fetch " + name + " (" + response.status + ")");
       return response.text();
     }).then(parse)

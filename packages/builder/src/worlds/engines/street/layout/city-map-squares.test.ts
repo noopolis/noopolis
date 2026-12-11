@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { cityMap, type MapRings } from "./city-map-data.ts";
+import { loadCityPageFiles } from "#city-maps";
+import { cityMap, decodeCityMap, type CityMap, type MapRings } from "./city-map-data.ts";
+import { COVER_KINDS } from "./city-map-format.ts";
+import { isPaged, loadCityOverview } from "./city-paged.ts";
 import { pointInRing } from "./city-map-plane.ts";
-import { cityIds } from "./city-registry.ts";
+import { cityById, cityIds } from "./city-registry.ts";
 import { signedArea } from "./city-map-clip.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -11,8 +14,8 @@ const inside = (rings: MapRings, x: number, z: number): boolean =>
   pointInRing([x, z], rings[0] ?? []) && !rings.slice(1).some((hole) => pointInRing([x, z], hole));
 
 /** Square area over mapped water, sampled every quarter unit, with the largest spot's square. */
-function squaresOverWater(city: string): { area: number; worst: { name: string; at: [number, number]; area: number } } {
-  const map = cityMap(city), water = map.water.map((rings) => ({ rings, box: boxOf(rings[0] ?? []) }));
+function squaresOverWater(map: CityMap): { area: number; worst: { name: string; at: [number, number]; area: number } } {
+  const water = map.water.map((rings) => ({ rings, box: boxOf(rings[0] ?? []) }));
   let area = 0, worst = { name: "", at: [0, 0] as [number, number], area: 0 };
   for (const square of map.cover) {
     if (square.kind !== "square") continue;
@@ -57,10 +60,28 @@ describe("ringsOffWater", () => {
   });
 });
 
+async function* squareMaps(id: string) {
+  if (!isPaged(cityById(id))) {
+    yield cityMap(id);
+    return;
+  }
+  const overview = await loadCityOverview(id);
+  for (const key of overview.pages.keys()) {
+    const files = await loadCityPageFiles(id, key);
+    if (files.map.water.rings.length && files.map.cover.kind.includes(COVER_KINDS.indexOf("square")))
+      yield decodeCityMap(id, files, "kept");
+  }
+}
+
 describe("city squares", () => {
   for (const city of cityIds())
-    it(`${city}: no square paves the water`, () => {
-      const { area, worst } = squaresOverWater(city);
+    it(`${city}: no square paves the water`, async () => {
+      let area = 0, worst;
+      for await (const map of squareMaps(city)) {
+        const page = squaresOverWater(map);
+        area += page.area;
+        if (!worst || page.worst.area > worst.area) worst = page.worst;
+      }
       console.log("SQW", city, area.toFixed(2), JSON.stringify(worst));
       expect(area, `${city}, worst at ${JSON.stringify(worst)}`).toBeLessThanOrEqual(0.5);
     }, 300_000);

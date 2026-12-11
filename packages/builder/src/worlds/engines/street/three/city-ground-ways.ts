@@ -10,6 +10,7 @@ import { COVER_KINDS, WAY_BRIDGE, WAY_TUNNEL, type CoverKind } from "../layout/c
 import type { CityMap, MapCover, MapWay } from "../layout/city-map-data.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
@@ -162,6 +163,10 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
+  if (way.name && way.name === cityStreetscape(detail.map.city)?.paintedStreet) {
+    ribbon(sink, carriageLayer(way), line, Math.max(half, 1.94), 0, y, look, undefined, map, bridge);
+    return;
+  }
   const open = (a: Point2, b: Point2): boolean => way.kind !== "pedestrian" || !OPEN.has(coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind ?? "parking");
   const baseLine = map?.hasTerrain ? subdivideLine(line, 6) : line;
   const tapered = taperedLine(baseLine, half, adj);

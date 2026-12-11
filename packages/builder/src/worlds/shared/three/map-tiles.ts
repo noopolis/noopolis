@@ -8,7 +8,8 @@
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, viewFootprint, type TileBox, type TileProp } from "./map-tiles-view.ts";
+import { TileFades } from "./map-tiles-fade.ts";
 
 export type { TileBox } from "./map-tiles-view.ts";
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
@@ -18,6 +19,7 @@ export type TileSpan = readonly [number, number, number, number];
 // (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
+  props?: readonly TileProp[];
   flats: Float32Array;
   facades?: Float32Array;
   ground?: Float32Array;
@@ -94,11 +96,12 @@ export class MapTile {
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
+  readonly props: readonly TileProp[];
   private data: TileData | null;
-
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
     this.data = data;
+    this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
     this.groundFloats = groundFloats;
@@ -106,10 +109,7 @@ export class MapTile {
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }
-
-  get vertices(): number {
-    return this.flats + this.facades + this.ground;
-  }
+  get vertices(): number { return this.flats + this.facades + this.ground + this.props.length * 3; }
 
   // The vertex arrays, handed over once; null after.
   take(): { flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null } | null {
@@ -119,10 +119,12 @@ export class MapTile {
   }
 }
 
-// What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go.
+// What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
+// in `fades` is crossfading between levels (map-tiles-fade.ts): its lodFade share, 0 to leave it out this frame.
 export interface TileFrame {
   tiles: readonly MapTile[];
   released: readonly MapTile[];
+  fades?: ReadonlyMap<MapTile, number>;
 }
 
 export interface TileStats {
@@ -143,6 +145,8 @@ export interface TileOptions {
   slice?: number;
   // Frames a tile may go undrawn before it is dropped even under the budget.
   idle?: number;
+  // Milliseconds a tile takes to fade in or out when the level of detail changes; 0 swaps at once.
+  fade?: number;
   now?: () => number;
 }
 
@@ -164,6 +168,7 @@ export class MapTiles {
   private readonly grids: { columns: number; rows: number }[];
   // Levels another stands in for are never dropped: they are what the map falls back on.
   private readonly pinned: Set<number>;
+  private readonly fades: TileFades<MapTile> | null;
   private ready: boolean;
   private warmed = false;
   private boxGeneration = 0;
@@ -175,7 +180,7 @@ export class MapTiles {
   // How long a tile build typically takes, in milliseconds: a running average.
   private typical = 0;
 
-  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, now = () => globalThis.performance.now() }: TileOptions = {}) {
+  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
     this.budget = budget;
     this.slice = slice;
@@ -186,6 +191,7 @@ export class MapTiles {
       columns: Math.max(1, Math.ceil(source.width / size)), rows: Math.max(1, Math.ceil(source.depth / size)),
     }));
     this.pinned = new Set(source.levels.flatMap((level) => level.standIn === undefined ? [] : [level.standIn]));
+    this.fades = fade > 0 ? new TileFades<MapTile>(fade, (key) => Math.floor(key / LEVEL), source.levels) : null;
   }
 
   get pending(): number {
@@ -212,21 +218,25 @@ export class MapTiles {
       this.boxes.clear();
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
+    const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
     const use = (key: number): MapTile | undefined => {
       const held = this.resident.get(key);
       if (held) held.used = frame;
       return held?.tile;
     };
+    const draw = (key: number, tile: MapTile | undefined): void => void (tile && tiles.add(tile) && drawn.set(key, tile));
     // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
     // spans there (eyeScale), instead of everywhere at once.
     const eye = view.perspective, nearest = eye ? eye.focal / eye.far : view.scale, farthest = eye ? Infinity : view.scale;
     this.source.levels.forEach((level, index) => {
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
+      levels.add(index);
+      for (const key of visible) seen.add(key);
       if (level.standIn === undefined) {
         for (const key of visible) {
           const tile = use(key);
-          if (tile) tiles.add(tile);
+          if (tile) draw(key, tile);
           else if (this.isPending(key)) this.waiting++;
           else later.push(key);
         }
@@ -243,13 +253,13 @@ export class MapTiles {
       for (const [parent, children] of families) {
         const built = children.map(use);
         if (built.every(Boolean)) {
-          for (const tile of built) if (tile) tiles.add(tile);
+          built.forEach((tile, i) => draw(children[i]!, tile));
           continue;
         }
         const stand = this.boxOf(parent) ? use(parent) : undefined;
-        if (stand) tiles.add(stand);
+        if (stand) draw(parent, stand);
         else {
-          for (const tile of built) if (tile) tiles.add(tile);
+          built.forEach((tile, i) => draw(children[i]!, tile));
           if (this.boxOf(parent)) first.push(parent);
         }
         children.forEach((key, i) => {
@@ -289,13 +299,17 @@ export class MapTiles {
     }
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
-    return { tiles: [...tiles], released };
+    if (!this.fades) return { tiles: [...tiles], released };
+    const fades = this.fades.frame(this.now(), { drawn, seen, levels }, tiles, use);
+    if (this.fades.busy) this.waiting++;
+    return { tiles: [...tiles].sort((a, b) => a.level - b.level), released, fades };
   }
 
   // Every tile still held, now dropped.
   clear(): MapTile[] {
     const tiles = [...this.resident.values()].map((held) => held.tile);
     this.resident.clear();
+    this.fades?.clear();
     this.total = this.waiting = 0;
     return tiles;
   }

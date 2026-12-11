@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { MODEL_PER_METRE } from "../../../shared/layout/index.ts";
-import type { TrafficPose } from "../../../shared/three/index.ts";
+import { pinQuality } from "../../../core/index.ts";
+import { eyeCamera, MODEL_PER_METRE } from "../../../shared/layout/index.ts";
+import { loadVehicleFile, vehicleFrame, type TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { doorsOpen, fleetDoors, transitConsists } from "./street-transit-consists.ts";
@@ -13,6 +14,36 @@ const tram = (at: [number, number, number], fields: Partial<TrafficPose> = {}): 
   ({ id: "line-tram-14/1", vehicleId: "line-tram-14/1", service: "line-tram-14", mode: "tram", vehicleModel: "tram", at, heading: 0, scale: PEOPLE_SCALE, ...fields });
 
 describe("transit consists", () => {
+  it("draws the 30 m authored tram with sliding leaves and a single seat per rider", async () => {
+    await loadVehicleFile("gvb-15g-near");
+    pinQuality("high");
+    try {
+      const camera = eyeCamera([0,2,18],0,.09,40,1280,800);
+      const draw = (waiting: boolean) => {
+        const pose = tram([0,0,0],{ waiting, passengers: ["ada","emma","luis"] });
+        return vehicleFrame(transitConsists([pose],"amsterdam",straight).cars,camera)!;
+      };
+      const shut = draw(false), open = draw(true);
+      expect(shut).toHaveLength(5);
+      expect(open).toHaveLength(25);
+      const leaves = open.filter(item => item.id?.endsWith("/door"));
+      expect(leaves).toHaveLength(20);
+      expect(new Set(leaves.map(item => item.mesh)).size).toBe(1);
+      expect(shut[0]!.mesh.vertices.length-open[0]!.mesh.vertices.length).toBe(4*leaves[0]!.mesh.vertices.length);
+      expect(open.flatMap(item => item.riders?.map(rider => rider.id) ?? [])).toEqual(["ada","emma","luis"]);
+      let left = Infinity, right = -Infinity;
+      for (const item of shut) {
+        expect(item.mesh.surfaceData).toBeDefined();
+        const vertices = item.mesh.vertices;
+        for (let index = 0; index < vertices.length; index += 6) {
+          const along = item.at[0]!/item.scale + vertices[index]!*item.turn[0]!;
+          left = Math.min(left,along); right = Math.max(right,along);
+        }
+      }
+      expect(right-left).toBeCloseTo(30,1);
+    } finally { pinQuality(null); }
+  });
+
   it("draw an Amsterdam tram as its five modules with their door leaves, and leave other vehicles alone", () => {
     const bus = { id: "b", mode: "bus", at: [0, 0, 0] as [number, number, number], scale: PEOPLE_SCALE };
     const { rest, cars } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>), bus], "amsterdam", straight);

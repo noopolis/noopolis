@@ -1,4 +1,4 @@
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import { fitFixture, type CitySolids } from "../../../shared/layout/index.ts";
 import type { StreetDressing } from "./street-dressing.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetBuilding } from "./street-scene.ts";
@@ -67,8 +67,11 @@ export function drawCityPark(mesh: CitySolids, place: StreetBuilding, metropolis
   const crownHeight = metropolis ? 1.5 : 1.05;
   for (const direction of [-1, 1]) {
     const bx = x + direction * reach * .73;
-    mesh.box(bx, base, pathZ - side * .55, 1.24, .29, .39, "#a38361");
-    mesh.box(bx, base + .26, pathZ - side * .7, 1.26, .29, .1, "#a38361");
+    const city = dressing?.furnitureCity;
+    if (!city || !fitFixture(mesh, `${city}-bench`, bx, base, pathZ - side * .55, 1.24, .537, .39, side * Math.PI / 2)) {
+      mesh.box(bx, base, pathZ - side * .55, 1.24, .29, .39, "#a38361");
+      mesh.box(bx, base + .26, pathZ - side * .7, 1.26, .29, .1, "#a38361");
+    }
     for (const end of [-1, 1]) {
       const tx = x + direction * width * .37, tz = z + end * depth * .32;
       mesh.box(tx, base, tz, .16, .85, .17, "#8f775c");

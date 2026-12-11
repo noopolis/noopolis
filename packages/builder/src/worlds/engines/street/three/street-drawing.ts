@@ -14,7 +14,7 @@ import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
 import { metropolisScene, neighborhoodScene } from "../layout/street-models.ts";
-import type { StreetDressing } from "../layout/street-dressing.ts";
+import { streetFamily, type StreetDressing } from "../layout/street-dressing.ts";
 import { streetSceneModelInSteps } from "../layout/street-paths-context.ts";
 import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts";
 
@@ -102,6 +102,7 @@ export function drawnStreetModel(kind: string, skin: StreetSkin = {}, architectu
   function* inSteps(project: Society, furniture?: boolean, includeDistricts?: boolean): WorkSteps<DrawnStreetScene> {
     const inventory = new Set<string>();
     const dressing: StreetDressing = { ...streetLettering, networks: skin.networks ?? {}, furniture: skin.furniture, places: skin.places, architecture,
+      furnitureCity: streetFamily(kind) ?? streetFamily(architecture),
       ...(skin.houseType && { houseType: skin.houseType }),
       inventory, lineName, lineColor, roofName: (solids, place) => { mountRoofName(solids, place, architecture); } };
     const teams = new Map(project.teams.map(team => [team.id, team]));
