@@ -15,7 +15,7 @@ import { drawnMetropolisScene as metropolisScene } from "../engines/street/index
 import { summitWorld, evianReplay } from "../../simulation/summit/index.ts";
 test("looks preview and save independently of the Metropolis layout", options, async t => {
   const page = await open(t);
-  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Courtyard city");
   await page.getByRole("radio", { name: "Metropolis", exact: true }).click();
   await page.getByRole("button", { name: "Create simulation", exact: true }).click();
@@ -26,7 +26,7 @@ test("looks preview and save independently of the Metropolis layout", options, a
   const edit = async () => {
     await page.getByRole("button", { name: "Project settings", exact: true }).click();
     await page.getByRole("button", { name: "Edit society", exact: true }).click();
-    return page.getByRole("dialog", { name: "Edit society" });
+    return page.getByRole("dialog", { name: "Project settings" });
   };
   let dialog = await edit();
   const looks = dialog.getByRole("combobox", { name: "Skin (looks only)", exact: true });
@@ -210,20 +210,13 @@ test("Show interior opens a building in a town with no houses", options, async (
 
 test("new projects, the Worlds palette and settings edit the saved design offline", options, async (t) => {
   const page = await open(t);
-  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
   await page.getByRole("button", { name: "Start an organization", exact: true }).click();
-  await page.getByLabel("Organization name").fill("Test summit");
-  await page.getByRole("combobox", { name: "World", exact: true }).selectOption("summit");
-  await page.getByRole("img", { name: "World Summit preview of G7 Summit, Évian-les-Bains" }).waitFor();
-  const [preview] = await Promise.all([
-    page.waitForEvent("popup"),
-    page.getByRole("link", { name: "Preview World Summit skin in a new tab" }).click(),
-  ]);
-  await preview.getByRole("dialog", { name: "World Summit" }).getByLabel("Find a room").waitFor();
-  await preview.close();
-  assert.equal(await page.getByLabel("Organization name").inputValue(), "Test summit");
+  await page.getByLabel("Organization name").fill("Test office");
   await page.getByRole("button", { name: "Create organization", exact: true }).click();
-  await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
+  // A new organization is its own office building standing in the town, opened on its staffed floor.
+  const office = page.locator('.orbit-pane[data-skin="city"][data-cutaway]:not([data-cutaway=""])');
+  await office.locator(".city-resident:visible").first().waitFor();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("tab", { name: "Worlds" }).click();
   // World presets first, then the views no preset bundles.
@@ -234,14 +227,22 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
     const id = must(await entry.getAttribute("data-skin-item"));
     await entry.locator(`[data-cover="${blueprints.get(id)?.skin ?? id}"] img`).evaluate((img: HTMLImageElement) => img.decode());
   }
-  await page.locator('[data-skin-item="city"]').click();
-  await page.locator('.orbit-pane[data-skin="city"]').waitFor();
+  const [preview] = await Promise.all([
+    page.waitForEvent("popup"),
+    page.getByRole("link", { name: "Preview World Summit skin in a new tab" }).click(),
+  ]);
+  await preview.getByRole("dialog", { name: "World Summit" }).getByLabel("Find a room").waitFor();
+  await preview.close();
+  await page.locator('[data-skin-item="summit"]').click();
+  await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
   await page.reload();
-  await page.locator('.orbit-pane[data-skin="city"]').waitFor();
+  await page.locator('.orbit-pane[data-skin="summit"]').waitFor();
+  // Project settings opens the organization in the sidebar, where its own edit button holds the world fields.
   await page.getByRole("button", { name: "Project settings", exact: true }).click();
+  await page.getByRole("complementary", { name: "Inspector" }).getByRole("button", { name: "Edit organization", exact: true }).click();
   const looks = page.getByRole("dialog").getByRole("combobox", { name: "Skin (looks only)", exact: true });
-  assert.equal(await looks.inputValue(), "city");
-  await page.getByRole("dialog").getByRole("img", { name: "City preview of Open City Grid" }).waitFor();
+  assert.equal(await looks.inputValue(), "summit");
+  await page.getByRole("dialog").getByRole("img", { name: "World Summit preview of G7 Summit, Évian-les-Bains" }).waitFor();
   await looks.selectOption("hierarchy");
   await page.getByRole("dialog").getByRole("img", { name: "Hierarchy preview of Local newsroom" }).waitFor();
   assert.equal(new URL(must(await page.getByRole("dialog").getByRole("link", { name: "Preview Hierarchy skin in a new tab" }).getAttribute("href"))).searchParams.get("skin"), "hierarchy");
@@ -252,7 +253,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await page.locator('.orbit-pane[data-skin="building"]').waitFor();
   const s = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
-  assert.equal(s.name, "Test summit");
+  assert.equal(s.name, "Test office");
   assert.ok(!s.sceneRenderer);
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("link", { name: /Browse Library/ }).click();
@@ -274,7 +275,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();
   const home = new URL("../../../dist/offline.html", import.meta.url);
   await page.goto(home.href);
-  await page.getByRole("button", { name: "New simulation", exact: true }).click();
+  await page.getByRole("complementary", { name: "Workspace sidebar" }).getByRole("button", { name: "New simulation", exact: true }).click();
   await page.getByRole("radio", { name: "Hierarchy", exact: true }).click();
   await page.getByRole("button", { name: "Create simulation", exact: true }).click();
   await page.locator('.orbit-pane[data-skin="hierarchy"]').waitFor();

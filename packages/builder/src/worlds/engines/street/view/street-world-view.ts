@@ -153,7 +153,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       tourEvents = new AbortController();
       tour = cityTour({ pane, toolbar, state: ui, bounds: scopeBounds, places: districtBuildings.filter(b => b.kind !== "park"),
         camera: () => camera, draw, signal: tourEvents.signal, autoplay: !district && !ui.shelf && ui.focus === project.id });
-    }
+    } else ui.cityTourSeen = true; // The intro is a town's first view only: a world that opened on a place has had its own.
   }
 
   function visitUnit(building: StreetBuilding, index: number): void {
