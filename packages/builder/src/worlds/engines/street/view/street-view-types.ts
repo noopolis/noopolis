@@ -70,6 +70,8 @@ export interface ActorPose {
   interiorScale?: number | undefined;
   posture?: string | undefined;
   inside?: { id: string; floor: number } | undefined;
+  /** The way the body faces, as the live layer draws it (an angle from +x toward +z). */
+  heading?: number | undefined;
 }
 
 // What the finder and the follow button need of a place: an agent or a vehicle by id and type.

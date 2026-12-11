@@ -2,12 +2,13 @@
 // follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
 // middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
 // viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
-import { eyeCamera, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, type ShotObstacle, type ShotRoom } from "../layout/street-shot-world.ts";
+import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
-  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, type ShotMode, type ShotPose, type ShotSubject, type Vec3,
+  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
@@ -21,6 +22,11 @@ const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
   tram: [10, .55, 1.5], bus: [5.2, .55, 1.45], train: [26, .6, 1.8], rail: [26, .6, 1.8], subway: [22, .6, 1.7], ferry: [9, 1.2, 1.4],
   drive: [1.9, .42, .65], taxi: [1.9, .42, .65], van: [2.2, .45, .9], cycle: [.8, .2, .6],
 };
+// How far round a subject, in body heights, the furniture that may hide it is gathered, and how far the subject may walk
+// before it is gathered again round where it stands then.
+const SOLIDS_REACH = 9, SOLIDS_DRIFT = 3;
+// The live layer's heading (from +x toward +z) as a shot's (from +z toward +x).
+const shotHeading = (heading: number): number => Math.PI / 2 - heading;
 const ease = (t: number): number => (t < .5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
 const turnToward = (from: number, to: number, k: number): number => from + Math.atan2(Math.sin(to - from), Math.cos(to - from)) * k;
 const vec = (p: Point): Vec3 => [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
@@ -63,7 +69,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   const { ui, city, signal } = d, scale = city.residentScale ?? 1;
   const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
-  let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: { turn: number; reach: number } | undefined;
+  let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: ShotPick | undefined;
   let glide: { from: ShotPose; start: number; ms: number } | null = null;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
   let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } }, sky: SceneCamera | undefined;
@@ -76,6 +82,27 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       centre[2] + right[2] * across + down[2] * along];
     const reach = h / (2 * Math.tan(SKY_FOV * Math.PI / 360)) / s;
     return { eye: [look[0] + front[0] * reach, look[1] + front[1] * reach, look[2] + front[2] * reach], look, fov: SKY_FOV };
+  }
+  // The furniture round the subject, kept while it stays near where it was gathered: a room's from its floor as drawn,
+  // a platform's from the street's own faces (shelter, sign, poles), above the ground and the platform.
+  let solids: { key: string; at: Vec3; solids: ShotSolids } | undefined, floorFaces: { key: string; faces: readonly MeshFace[] } | undefined;
+  function furniture(key: string, at: Vec3, faces: () => readonly MeshFace[], below: number): ShotSolids {
+    if (solids?.key === key && Math.hypot(at[0] - solids.at[0], at[2] - solids.at[2]) < SOLIDS_DRIFT * scale) return solids.solids;
+    solids = { key, at, solids: shotSolids(faces(), at, SOLIDS_REACH * scale, below) };
+    return solids.solids;
+  }
+  function roomFaces(inside: ShotRoom): readonly MeshFace[] {
+    const key = inside.building.id + "/" + inside.floor;
+    if (floorFaces?.key !== key) floorFaces = { key, faces: floorInWorld(inside.building, inside.floor).faces };
+    return floorFaces.faces;
+  }
+  function solidsFor(target: { id: string; shot: ShotSubject; room: ShotRoom | undefined }): ShotSolids | undefined {
+    if (target.room) {
+      const inside = target.room;
+      return furniture(inside.building.id + "/" + inside.floor, target.shot.at, () => roomFaces(inside), roomLevels(inside).base + .06 * scale);
+    }
+    if (mode === "platform" && placed) return furniture(target.id, target.shot.at, () => city.mesh.faces, placed.walk[1] + .1 * scale);
+    return undefined;
   }
   function room(): ShotRoom | undefined {
     const inside = d.follow.place();
@@ -99,23 +126,28 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       heading = heading === null ? raw : turnToward(heading, raw, 1 - Math.exp(-dt / .7));
     }
     lastAt = at;
-    if (heading === null && vehicle?.heading !== undefined) heading = Math.PI / 2 - vehicle.heading;
+    if (heading === null && vehicle?.heading !== undefined) heading = shotHeading(vehicle.heading);
+    // Standing still, a body faces the way the live layer turns it.
+    if (heading === null && !vehicle && pose.heading !== undefined) heading = shotHeading(pose.heading);
     heading ??= ui.yaw + Math.PI;
     const size = vehicle ? SIZES[String(vehicle.mode)] : undefined, inside = room();
     const shot: ShotSubject = { at, heading, height: size ? size[2] : (pose.scale ?? scale), ...(size && { length: size[0] }),
       ...(inside && { ceiling: roomLevels(inside).ceiling }) };
-    if (mode === "closeup" && entry.type === "agent") shot.partner = partner(entry.id, at, shot.height);
+    if (mode === "closeup" && entry.type === "agent") {
+      const other = partner(entry.id, at, shot.height);
+      if (other) Object.assign(shot, { partner: other.at, partnerHeading: other.heading === undefined ? undefined : shotHeading(other.heading) });
+    }
     return { id, shot, room: inside, ...(vehicle?.mode && { vehicle: entry.vehicleId ?? entry.id }) };
   }
   // The nearest other person within talking distance on the same floor, in body heights (indoors people stand smaller).
-  function partner(self: string, at: Vec3, height: number): Vec3 | undefined {
-    let best: Vec3 | undefined, near = 4 * height;
+  function partner(self: string, at: Vec3, height: number): { at: Vec3; heading: number | undefined } | undefined {
+    let best: { at: Vec3; heading: number | undefined } | undefined, near = 4 * height;
     for (const id of d.people) {
       if (id === self) continue;
-      const p = d.agentPose(id)?.at;
+      const pose = d.agentPose(id), p = pose?.at;
       if (!p || Math.abs((p[1] ?? 0) - at[1]) > height) continue;
       const far = Math.hypot((p[0] ?? 0) - at[0], (p[2] ?? 0) - at[2]);
-      if (far < near && far > .2 * height) { near = far; best = vec(p); }
+      if (far < near && far > .2 * height) { near = far; best = { at: vec(p), heading: pose.heading }; }
     }
     return best;
   }
@@ -184,9 +216,9 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
         rel = null;
         prefer = undefined;
       }
-      const world = shotWorld(map, target.room, obstacles(target.shot.at, target.vehicle));
+      const world = shotWorld(map, target.room, obstacles(target.shot.at, target.vehicle), solidsFor(target));
       const shot = shotPose(mode, target.shot, world, offset(), prefer);
-      prefer = shot.reach ? { turn: shot.turn, reach: shot.reach } : undefined;
+      prefer = shot.reach ? { turn: shot.turn, reach: shot.reach, ...(shot.level && { level: true }) } : undefined;
       const at = target.shot.at, aim: ShotPose = { eye: minus(shot.eye, at), look: minus(shot.look, at), fov: shot.fov };
       rel = rel ? dampPose(rel, aim, dt, .35) : aim;
       goal = { eye: plus(rel.eye, at), look: plus(rel.look, at), fov: rel.fov };

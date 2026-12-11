@@ -66,10 +66,10 @@ test("a vehicle shot reaches by its length; a platform shot looks along the plat
   const pose = shotPose("platform", stop, open);
   assert.ok(pose.eye[1] < 1.2, "at the height of someone waiting");
   assert.ok(Math.abs(pose.look[2] - pose.eye[2]) > 5 * Math.abs(pose.look[0] - pose.eye[0]), "looking along the platform");
-  // A house front a few units off down one way of the platform: the camera looks the other way, or along the street.
+  // A house front a few units off down one way of the platform: the camera stands down the other way and looks back.
   const housed: ShotWorld = { open: (_x, y, z) => y > 0 && z < 3 };
   const away = shotPose("platform", stop, housed);
-  assert.ok(housed.open(...away.eye) && away.look[2] < away.eye[2], "it turns its back on the wall");
+  assert.ok(housed.open(...away.eye) && away.eye[2] < 0 && away.look[2] > away.eye[2], "it stands clear of the wall, facing the stop");
 });
 
 test("poses blend and damp smoothly toward their target, and angles match the axis camera's", () => {
@@ -88,4 +88,40 @@ test("the viewer's shot cycle runs sky, shoulder, street, close-up and back", ()
   assert.deepEqual(["sky", "shoulder", "street", "closeup"].map(m => nextShot(m as "sky")), ["shoulder", "street", "closeup", "sky"]);
   assert.equal(nextShot("sky", true), "closeup");
   assert.equal(nextShot("platform"), "shoulder");
+});
+
+// A box of furniture as the solids report it: whether a straight line of sight passes through it.
+function box(min: Vec3, max: Vec3): (from: Vec3, to: Vec3) => boolean {
+  return (from, to) => {
+    let lo = 0, hi = 1;
+    for (let k = 0; k < 3; k++) {
+      const d = to[k]! - from[k]!;
+      if (Math.abs(d) < 1e-12) { if (from[k]! < min[k]! || from[k]! > max[k]!) return false; continue; }
+      const a = (min[k]! - from[k]!) / d, b = (max[k]! - from[k]!) / d;
+      lo = Math.max(lo, Math.min(a, b));
+      hi = Math.min(hi, Math.max(a, b));
+    }
+    return lo <= hi;
+  };
+}
+
+test("a platform shot stands on the track side of the shelter and looks past it at the edge and the track", () => {
+  const stop: ShotSubject = { at: [0, 0, 0], heading: 0, height: .7, platform: { walk: [0, 0, 0], ride: [2, 0, 0] } };
+  // The shelter stands down the platform one way, between the waiting edge and an eye that stood there.
+  const sheltered: ShotWorld = { open: (_x, y) => y > 0, blocks: box([-1, 0, -1.4], [.6, 1.6, -1]) };
+  const pose = shotPose("platform", stop, sheltered);
+  assert.ok(pose.eye[2] > 0, "it looks from the side of the platform the shelter does not hide");
+  assert.ok(pose.eye[0] > 0, "it stands toward the track, not behind the shelter's back");
+  assert.ok(!sheltered.blocks?.(pose.eye, [0, .56, 0]) && !sheltered.blocks?.(pose.eye, [2, .42, 0]), "it sees the edge and the track");
+});
+
+test("a close-up sees the faces: at their own height when nothing is in the way, round a counter that would hide them", () => {
+  const indoors: ShotSubject = { ...walker, height: .7, ceiling: 2.4 };
+  const level = shotPose("closeup", indoors, { open: (_x, y) => y > 0, blocks: () => false });
+  assert.ok(level.eye[1] < 1, "at face height, not from high in the room");
+  // Two people at a counter, facing it, with a tall display case on the side their faces turn to.
+  const pair: ShotSubject = { ...indoors, at: [-.4, 0, 0], partner: [.4, 0, 0], partnerHeading: 0 };
+  const counter: ShotWorld = { open: (_x, y) => y > 0 && y < 2.4, blocks: box([-3, 0, .5], [3, 2.2, .8]) };
+  const pose = shotPose("closeup", pair, counter);
+  for (const face of [[-.4, .62, 0], [.4, .62, 0]] as Vec3[]) assert.ok(!counter.blocks?.(pose.eye, face), "the counter hides no face");
 });

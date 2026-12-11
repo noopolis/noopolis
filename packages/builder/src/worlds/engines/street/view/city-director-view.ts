@@ -15,6 +15,9 @@ import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
 // The follow's own shot of a body, in resident heights (street-follow.ts), and the share of the canvas round its middle
 // a subject must stand in to count as shown.
 const FOLLOW_SPAN = 5.6, MARGIN_X = .06, MARGIN_TOP = .08, MARGIN_BOTTOM = .1;
+// How far from a stop's own place its platform may stand, and from a transfer hub's (a square with stops round it), in
+// resident heights.
+const STOP_REACH = 14, HUB_REACH = 40, PLATFORM_GAP = .05;
 
 export interface CityDirectorViewDeps {
   pane: HTMLElement;
@@ -52,7 +55,7 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
       if (!subject.at) return;
       spot = [subject.at[0], 0, subject.at[1]];
       // A placed camera on the stop's platform when it has one; else the eye in the sky frames the stop.
-      const platform = want === "platform" ? nearestStation(spot) : undefined;
+      const platform = want === "platform" ? nearestStation(spot, subject.id.startsWith("hub/") ? HUB_REACH : STOP_REACH, subject.id) : undefined;
       if (platform) return d.shots.place(platform);
       d.shots.place(null);
       frameStreetLandmark({ at: [...spot], span: FOLLOW_SPAN * scale * (subject.span ?? 1) }, city, space, ui, d.camera(), flight, draw);
@@ -71,10 +74,13 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
     return inShot(camera.project([x, y + .5 * scale, z]), camera.w, camera.h, covered);
   }
   // The stop's platform: its waiting edge and the track beside it, within a short walk of the spot.
-  function nearestStation([x, , z]: Spot): { walk: Spot; ride: Spot } | undefined {
-    let best: { walk: Spot; ride: Spot } | undefined, near = 14;
+  // The platform nearest a stop: its own when it has one, else any within reach. Terminals of trains and ferries and
+  // underground entrances are places to find, not platforms (their edge and track are one point), so they never count.
+  function nearestStation([x, , z]: Spot, reach: number, id: string): { walk: Spot; ride: Spot } | undefined {
+    let best: { walk: Spot; ride: Spot } | undefined, near = reach * scale;
     for (const s of city.transit?.stations.values() ?? []) {
-      const far = Math.hypot(s.at[0] - x, s.at[2] - z);
+      if (Math.hypot(s.ride[0] - s.walk[0], s.ride[2] - s.walk[2]) < PLATFORM_GAP * scale) continue;
+      const far = id === "stop/" + s.line + "/" + s.stop ? -1 : Math.hypot(s.at[0] - x, s.at[2] - z);
       if (far < near) { near = far; best = { walk: s.walk, ride: s.ride }; }
     }
     return best;
