@@ -2,6 +2,7 @@
 // so the timeline never imports the inspector.
 import type { Society } from "@noopolis/model";
 import type { LiveFrame } from "../../simulation/live/index.ts";
+import { restoreDeeds } from "./agent-lines.ts";
 import type { FrameReply } from "./live-reply.ts";
 
 export interface LivePovInput {
@@ -21,6 +22,8 @@ type Enrich = <T extends LiveFrame & { localMinute?: number | undefined }>(
 ) => T;
 
 interface LiveObserve {
+  replay?(frame: FrameReply | null): void;
+  resume?(project: Society, frame: FrameReply, input: LivePovInput): Promise<void>;
   enrich: Enrich;
   record: (data: FrameReply, project: Society, input: LivePovInput) => void;
 }
@@ -36,4 +39,13 @@ export const enrichLiveFrame: Enrich = (project, frame, anchors) => installed.en
 
 export function recordLiveFrame(data: FrameReply, project: Society, input: LivePovInput): void {
   installed.record(data, project, input);
+}
+
+
+export const showProfileReplay = (frame: FrameReply | null): void => installed.replay?.(frame);
+
+export async function resumeProfiles(project: Society, frame: FrameReply, input: LivePovInput): Promise<void> {
+  await restoreDeeds(project.id, project.people.map(person => person.id));
+  if (installed.resume) await installed.resume(project, frame, input);
+  else installed.record(frame, project, input);
 }

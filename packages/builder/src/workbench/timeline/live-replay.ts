@@ -4,8 +4,8 @@
 // from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
 // returns to the run untouched.
 import * as React from "react";
-import { openSessionRecorder, type SessionRecorder } from "../../simulation/live/index.ts";
-import { onMindEvent, setReplayTick } from "../shared/index.ts";
+import { savedRunValue, putRunValue, openSessionRecorder, type SessionRecorder } from "../../simulation/live/index.ts";
+import { onMindEvent, setReplayTick, showProfileReplay } from "../shared/index.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
@@ -36,7 +36,10 @@ export interface ReplayView {
 export interface LiveReplay {
   view: ReplayView | null;
   /** Records a live world worker's ticks from now on. */
-  connect(world: Worker): void;
+  connect(world: Worker, resume?: boolean): void;
+  recorded(tick: number): Promise<RecordedTick | null>;
+  log(): LogLine[];
+  restore(lines: LogLine[], tick: number): void;
   /** Notes a live tick the dock showed, with its log lines. */
   record(data: FrameReply, lines: readonly LogLine[]): void;
   reset(): void;
@@ -79,23 +82,27 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   project.current = projectId;
   const viewRef = React.useRef(view);
   viewRef.current = view;
-  const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>());
+  const store = (): SessionRecorder<RecordedTick> => (recorder.current ??= openSessionRecorder<RecordedTick>(projectId));
   React.useEffect(() => () => { recorder.current?.dispose(); recorder.current = null; }, []);
   React.useEffect(() => onMindEvent((project, event) => {
     if (project !== projectId || (event.kind !== "voice" && event.kind !== "say") || !event.agent || !event.text) return;
     voices.current.push({ tick: liveTick.current, agent: event.agent, text: event.text });
     if (voices.current.length > VOICES_KEPT) voices.current.splice(0, voices.current.length - VOICES_KEPT);
+    void putRunValue("mindFeed", [projectId, "voices", "history"], voices.current).catch(() => {});
   }), [projectId]);
   const land = (recorded: RecordedTick, previous: FrameReply["frame"] | null): void => {
     const before = previous ? viewRef.current : null, tick = recorded.frame.tick;
     sayVoices(voices.current, before ? before.tick : tick - Math.ceil(VOICE_SHOWN_MS / stepMs), tick, !before);
+    const output = prepare(replyOfRecord(recorded));
+    showProfileReplay(output);
     setReplayTick(project.current, tick);
-    setView({ tick, output: prepare(replyOfRecord(recorded)), previous, entries: logAt(log.current, tick) });
+    setView({ tick, output, previous, entries: logAt(log.current, tick) });
   };
   // Closes the replay at once, so a step already due before the next render finds it closed.
   const backToLive = (): void => {
     token.current++;
     if (viewRef.current) clearVoices();
+    showProfileReplay(null);
     viewRef.current = null;
     setReplayTick(project.current, undefined);
     setView(null);
@@ -132,7 +139,16 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
   }, [view, playing, stepMs]);
   return {
     view,
-    connect: (world) => store().connect(world),
+    log: () => log.current,
+    restore(lines, tick) {
+      void savedRunValue<Voice[]>("mindFeed", [projectId, "voices", "history"]).then(saved => { if (saved) voices.current = saved; }).catch(() => {});
+      log.current = lines;
+      liveTick.current = tick;
+      store().saw(0);
+      store().saw(tick);
+    },
+    connect: (world, resume) => store().connect(world, resume),
+    recorded: (tick) => store().read(tick),
     record(data, lines) {
       const tick = data.frame.tick;
       if (tick <= liveTick.current && log.current.length) log.current = log.current.filter((line) => line.tick < tick);

@@ -24,6 +24,7 @@ export function chaseTarget(live: number, running: boolean, pace = 0, distance =
 export interface Handover {
   /** Whether a session is catching up to take over. */
   busy: boolean;
+  pause(): void;
   /** The worker playing before this prepared session, to hand over from, or null; call once per prepared session. */
   take(sameProject: boolean): Worker | null;
   /** Keeps the worker playing for the next prepared session to take over, ending it when none does by the next task. */
@@ -38,12 +39,15 @@ export interface Handover {
 
 export function useHandover(): Handover {
   const kept = React.useRef<Worker | null>(null), chase = React.useRef<((tick: number) => boolean) | null>(null);
+  const rewind = React.useRef<(() => void) | null>(null);
   const [busy, setBusy] = React.useState(false);
   return {
     busy,
+    pause() { rewind.current?.(); },
     take(sameProject) {
       const early = kept.current;
       kept.current = null;
+      rewind.current = null;
       chase.current = null;
       setBusy(false);
       if (!sameProject) early?.terminate();
@@ -64,6 +68,7 @@ export function useHandover(): Handover {
       };
       const handOver = (event: MessageEvent): void => {
         chase.current = null;
+        rewind.current = null;
         setBusy(false);
         ready(next, event);
       };
@@ -75,12 +80,14 @@ export function useHandover(): Handover {
       next.onmessage = (event: MessageEvent) => {
         const data = replyOf(event);
         if (data.type === "error") { next.terminate(); chase.current = null; setBusy(false); return; }
-        if (data.type !== "frame" || !data.sought) return;
+        if (data.type !== "frame") return;
+        // Opening already supplies tick zero. Seeking to zero after that would advance to tick one.
+        if (!data.sought && (clock().tick !== 0 || clock().running)) return;
         const at = data.frame.tick, now = clock().tick;
         // Caught up with a clock that stands still: it shows this tick in place of its own.
         if (at === now) handOver(event);
         else if (at < now) behind(at);
-        else { waitsAt = at; waiting = event; }
+        else { waitsAt = at; waiting = event; if (!clock().running) rewind.current?.(); }
       };
       next.onerror = (event) => { event.preventDefault(); next.terminate(); chase.current = null; setBusy(false); };
       chase.current = (tick) => {
@@ -91,9 +98,15 @@ export function useHandover(): Handover {
         handOver(new MessageEvent("message", { data: { ...replyOf(waiting), sought: false } }));
         return true;
       };
+      rewind.current = () => {
+        if (waitsAt === null) return;
+        waitsAt = null; waiting = null;
+        next.postMessage({ type: "open", input });
+        if (clock().tick > 0) aim(0, 0);
+      };
       setBusy(true);
       next.postMessage({ type: "open", input });
-      aim(0, 1);
+      if (clock().running || clock().tick > 0) aim(0, 1);
       return next;
     },
     step(tick) {

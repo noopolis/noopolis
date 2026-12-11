@@ -116,3 +116,15 @@ describe("timeline-history", () => {
     assert.equal(at(1440 + 70).day, 3);
   });
 });
+
+test("restoring a day retains its events and continues across midnight", () => {
+  const live = new TimelineHistory(), reopened = new TimelineHistory();
+  live.record({ tick: 0, loop: 0, agents: [] }, 1430, [], undefined);
+  const snapshot = live.record({ tick: 4, loop: 0, agents: [] }, 1434,
+    [{ kind: "navigation.closed", target: "station", payload: {} }], undefined);
+  reopened.restore(structuredClone(snapshot), 4, 0);
+  assert.deepEqual(reopened.snapshot(), snapshot);
+  const frame = { tick: 12, loop: 0, agents: [] };
+  assert.deepEqual(reopened.record(frame, 2, [], undefined), live.record(frame, 2, [], undefined));
+  assert.equal(reopened.snapshot().day, 2);
+});

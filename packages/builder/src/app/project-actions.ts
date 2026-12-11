@@ -1,3 +1,4 @@
+import { forgetRun } from "../simulation/live/index.ts";
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
 import {
   chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settledNote, settledState, settleSince, withoutProject, type SettledState, type Society,
@@ -102,6 +103,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
   function removeProject(id: string): void {
     if (session.readError) throw Error(session.readError);
     session.data = session.store.write(withoutProject(session.data, id, session.folderState));
+    void forgetRun(id).catch(() => {});
     ui.navOpen = false;
     if (session.page !== "home") return navigate("home");
     render();

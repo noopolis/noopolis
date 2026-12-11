@@ -43,7 +43,7 @@ export {
 } from "./feed-mentions.ts";
 export { FeedText, type FeedTextProps } from "./FeedText.tsx";
 export { timeText, weatherText } from "./live-clock.ts";
-export { enrichLiveFrame, installLiveObserve, recordLiveFrame, type LivePovInput } from "./live-observe.ts";
+export { enrichLiveFrame, installLiveObserve, showProfileReplay, resumeProfiles, recordLiveFrame, type LivePovInput } from "./live-observe.ts";
 export type { ActResult, FrameReply, WorkerMessage } from "./live-reply.ts";
 export {
   formatSimClock,
@@ -97,7 +97,9 @@ export * from "./model-providers.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
 export { wornAtTick } from "./live-worn.ts";
-export { editLiveHolding, onReplayTick, readLiveHolding, readLiveTill, replayTick, setReplayTick, type LiveHolding } from "./live-holding.ts";
+export { editLiveHolding, readLiveHolding, readLiveTill, type LiveHolding } from "./live-holding.ts";
 export { closeOpenInterior, useOpenInterior } from "./open-interior.ts";
 export { useTechnicalDetails } from "./technical-details.ts";
 export { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "./agent-lines.ts";
+
+export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";

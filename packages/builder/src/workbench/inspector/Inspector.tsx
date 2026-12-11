@@ -6,7 +6,7 @@ import { entity, isSimulation, kind, titleOf, type GraphNode, type Person, type 
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PanelBody, PanelHeader, PanelTabs } from "@noopolis/ui/react";
 import { Portrait, groupIcon, installLiveObserve, type InspectorTab, type ViewState } from "../shared/index.ts";
-import { enrichLiveFrame, recordLiveFrame } from "./agent-pov.ts";
+import { enrichLiveFrame, recordLiveFrame, resumeProfiles, showProfileReplay } from "./agent-pov.ts";
 import { AgentPovPanel } from "./AgentPovPanel.tsx";
 import { Overview } from "./Overview.tsx";
 import { NewAgentPanel } from "./AgentStep.tsx";
@@ -26,7 +26,7 @@ import { LookTab } from "./LookTab.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
 // Here, not in the barrel: the build drops a module's load-time calls unless one of its exports is used.
-installLiveObserve({ enrich: enrichLiveFrame, record: recordLiveFrame });
+installLiveObserve({ enrich: enrichLiveFrame, record: recordLiveFrame, resume: resumeProfiles, replay: showProfileReplay });
 
 const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) => ({ default: module.MindProfile })));
 const MemoryTab = React.lazy(() => import("./MemoryTab.tsx").then((module) => ({ default: module.MemoryTab })));

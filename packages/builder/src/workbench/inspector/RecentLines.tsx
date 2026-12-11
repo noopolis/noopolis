@@ -4,7 +4,7 @@
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { Chip, Section, type ChipTone } from "@noopolis/ui/react";
-import { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "../shared/index.ts";
+import { conversation, onLines, onReplayTick, openedLine, recentDeeds, type MindDeed, type SaidLine } from "../shared/index.ts";
 
 const DEEDS: Record<MindDeed, [string, ChipTone]> = {
   said: ["Said", "green"], went: ["Went", "blue"], used: ["Used", "gold"], read: ["Read", "brand"], waited: ["Waited", "strong"], did: ["Did", "strong"],
@@ -16,6 +16,7 @@ export function RecentLines({ society, person, deeds = false }: { society: Socie
   const [, setVersion] = React.useState(0);
   const marked = React.useRef<HTMLLIElement | null>(null);
   React.useEffect(() => onLines(() => setVersion((n) => n + 1)), []);
+  React.useEffect(() => onReplayTick(() => setVersion(n => n + 1)), []);
   const entries = deeds ? recentDeeds(society.id, person.id) : conversation(society.id, person.id);
   const opened = openedLine();
   const at = !deeds && opened?.agent === person.id ? entries.findLast((line) => line.agent === person.id && line.text === opened.text)?.id : undefined;

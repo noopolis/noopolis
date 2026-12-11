@@ -5,7 +5,7 @@ import { attachRecordingPort, readRecordingLine, type RecordedTick, type Recordi
 
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   /** Has a live world worker send its settled frames to the recording from now on. */
-  connect(world: { postMessage(message: unknown, transfer: Transferable[]): void }): void;
+  connect(world: { postMessage(message: unknown, transfer: Transferable[]): void }, resume?: boolean): void;
   /** Notes a tick the live run showed; one at or before the first starts the range again. */
   saw(tick: number): void;
   /** The tick recorded at `tick` or the nearest before it; with `after`, the first one after it. */
@@ -40,15 +40,15 @@ function channel(): Channel {
   }
 }
 
-export function openSessionRecorder<T extends RecordedTick = RecordedTick>(): SessionRecorder<T> {
+export function openSessionRecorder<T extends RecordedTick = RecordedTick>(project?: string): SessionRecorder<T> {
   const port = channel(), waiting = new Map<number, (line: string | null) => void>();
   let asked = 0, first = -1, last = -1;
   port.onReply(({ id, found }) => { waiting.get(id)?.(found?.line ?? null); waiting.delete(id); });
   return {
-    connect(world) {
+    connect(world, resume = false) {
       const { port1, port2 } = new MessageChannel();
-      world.postMessage({ type: "record-to", port: port1 }, [port1]);
-      port.send({ type: "source", port: port2 }, [port2]);
+      world.postMessage({ type: "record-to", port: port1, resume }, [port1]);
+      port.send({ type: "source", port: port2, project }, [port2]);
     },
     saw(tick) {
       if (first < 0 || tick <= first) first = tick;
