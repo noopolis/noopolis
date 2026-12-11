@@ -36,7 +36,7 @@ def bus_spec(name, size, colour, trim, skirt, display):
                 underside=.29,floor=floor,pitch=1.44,pillar=.112,doorHeight=1.91 if high else 1.94,
                 doorWidth=1.08 if mini else 1.23,nose=.43,axles=[half-(1.4 if mini else 2.53),-half+(1.6 if mini else 3.28)]+([-half+1.79] if double else []),
                 rows=[[.91,1.98],[2.68,3.71]] if double else [[1.55 if high else .99,roof-.46]],
-                doorways=[half-1.11] if mini else [-1.1,4.87] if high else [-half+1.2,.1,half-1.19],
+                doorways=[half-1.11] if mini else [-1.1,4.87] if high else [-half+1.75,.1,half-1.19],
                 livery=dict(body=colour,door="#323638",roof="#dadde0",band=trim,brow=trim,foot=skirt,
                             stripe=dict(color=trim,y=1.16 if high else .69,h=.16 if high else .083)))
 

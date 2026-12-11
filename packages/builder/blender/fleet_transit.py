@@ -147,8 +147,6 @@ def windows(body, spec, start, end, hand, levels):
     if body.near and length>1:
         body.side(paint.get("brow",black),mid,height-.22,cross+hand*.008,length,.085)
         body.side(rim,mid,spec["underside"]+.029,cross+hand*.012,length,.029)
-        body.side(white,mid,levels[0][0]-.21,cross+hand*.018,.62,.18,6)
-        body.side(black,mid,levels[0][0]-.34,cross+hand*.018,.56,.035)
         if spec["model"]=="gvb-15g":
             body.side("#2356a9",mid,.718,cross+hand*.014,length,.046)
 
@@ -195,9 +193,22 @@ def coach(spec, driving, near):
             else:
                 body.side(paint["body"],doorway,(height-.1+head)/2,hand*width/2,spec["doorWidth"],height-.1-head)
             body.box(rubber,(doorway,floor-.045,hand*(width/2-.08)),(spec["doorWidth"],.09,.17))
+            if bus and floor>.65:
+                body.box(paint["foot"],(doorway,(floor+depth)/2,hand*(width/2-.32)),
+                         (spec["doorWidth"],floor-depth,.63))
+                if near:
+                    for step in range(3):
+                        body.box("#dea542",(doorway,depth+.135+step*.22,hand*(width/2+.011)),
+                                 (spec["doorWidth"]-.06,.032,.034))
+            if near and driving and doorway==doorways[-1] and head+.39<height:
+                body.side(black,doorway,head+.185,hand*(width/2+.011),spec["doorWidth"],.34)
+                body.side("#ffca66",doorway,head+.185,hand*(width/2+.019),spec["doorWidth"]-.04,.25,spec["display"])
             cursor = right
         windows(body,spec,cursor,end,hand,spec["rows"])
         if near:
+            if driving:
+                mark = start+.61
+                body.side(white,mark,spec["rows"][0][0]-.21,hand*(width/2+.018),.52,.146,6)
             for index in range(5):
                 body.box("#393d42" if index%2 else black,(start+.03*index,(height+depth)/2,hand*(width/2+.011)),
                          (.031,height-depth-.13,.055))
