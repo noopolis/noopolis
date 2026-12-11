@@ -1,5 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { applyBlueprint, emptySociety } from "@noopolis/model";
+import { loadWorkingMap } from "./city-paged.ts";
+import { cityMapLayout } from "./city-map-layout.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityRoofStyle } from "./city-roof-style.ts";
@@ -8,6 +11,16 @@ import type { MapBuilding } from "./city-map-data.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 
 const city = cityById("buenos-aires");
+test("Almagro connects to its own street network when the Obelisco is outside the working pages", async () => {
+  const project = emptySociety("Buenos Aires");
+  applyBlueprint(project, project, city.id);
+  project.mapArea = { area: "almagro" };
+  await loadWorkingMap(city, project);
+  const layout = cityMapLayout(project);
+  assert.ok(city.arrival[0] > layout.map.bounds[1]);
+  assert.ok(layout.streetPaths);
+});
+
 function building(lat: number, lon: number, height: number, width = 5): MapBuilding {
   const [east, south] = city.projection.point([lat, lon]);
   return {

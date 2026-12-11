@@ -296,7 +296,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   }
 
   const { transport } = city.definition;
-  const arrival = project.mapArea?.crop && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
+  const arrival = (project.mapArea?.crop || city.definition.map.pages) && !pointInRing(city.arrival, map.outline) ? insidePoint(map.outline) : city.arrival;
   const realTransit = resolveCityTransit(project);
   let trams: ReturnType<typeof tramLine> = null;
   let stops: MapStopPin[] = [];
