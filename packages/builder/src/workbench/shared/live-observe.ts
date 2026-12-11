@@ -3,6 +3,7 @@
 import type { Society } from "@noopolis/model";
 import type { LiveFrame } from "../../simulation/live/index.ts";
 import { restoreDeeds } from "./agent-lines.ts";
+import { restoreInner } from "./inner-talk.ts";
 import type { FrameReply } from "./live-reply.ts";
 
 export interface LivePovInput {
@@ -45,7 +46,8 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: LiveP
 export const showProfileReplay = (frame: FrameReply | null): void => installed.replay?.(frame);
 
 export async function resumeProfiles(project: Society, frame: FrameReply, input: LivePovInput): Promise<void> {
-  await restoreDeeds(project.id, project.people.map(person => person.id));
+  const ids = project.people.map(person => person.id);
+  await Promise.all([restoreDeeds(project.id, ids), restoreInner(project.id, ids)]);
   if (installed.resume) await installed.resume(project, frame, input);
   else installed.record(frame, project, input);
 }

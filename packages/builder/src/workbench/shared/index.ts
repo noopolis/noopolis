@@ -103,5 +103,6 @@ export { editLiveHolding, readLiveHolding, readLiveTill, type LiveHolding } from
 export { closeOpenInterior, useOpenInterior } from "./open-interior.ts";
 export { useTechnicalDetails } from "./technical-details.ts";
 export { conversation, onLines, openedLine, recentDeeds, type MindDeed, type SaidLine } from "./agent-lines.ts";
+export { innerTalks, momentOf, onInnerTalk, type InnerMoment, type InnerStep, type InnerTalk } from "./inner-talk.ts";
 
 export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";

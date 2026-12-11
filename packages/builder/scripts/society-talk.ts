@@ -3,7 +3,7 @@
 // needs no tools, only a chat model, so it works on any body (a mechanical one too). A person with inner parts holds a
 // private council first (`society-council.ts`) and says the line it settles on.
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
-import { deliberate, type Council, type CouncilPush, type ModelAsk } from "./society-council.ts";
+import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import { avoidRule, notAReply, talkedAbout, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
@@ -17,6 +17,9 @@ export interface LineTrace {
   agent: string; place: string; time: string; beat: number; said: string;
   asks: ModelAsk[]; pushes: CouncilPush[]; winner: string; note?: string; turnedDown: TurnedDown[];
 }
+
+/** A council step, or the line a council settled on turned down (`dropped`), and why. */
+export type InnerStep = CouncilStep | { dropped: string; why: string };
 
 export const placeRoom = (place: string): string => "place-" + place;
 
@@ -41,6 +44,8 @@ export interface TalkOptions {
   said: (agent: string, place: string, text: string, trace: LineTrace) => void;
   /** A person's private council before its line; only the observer sees it. */
   deliberated?: (council: Council) => void;
+  /** Each step of a council on the beat it began as it happens, and a council's line turned down. */
+  inner?: (agent: string, beat: number, step: InnerStep) => void;
   failed: (error: unknown) => void;
 }
 
@@ -83,7 +88,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     let council: Omit<Council, "said"> | undefined;
     if (speaker.parts?.length) {
       const where = placeName(view, place);
-      const result = await deliberate({ speaker, others, where, time, heard, ask: model, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
+      const result = await deliberate({ speaker, others, where, time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
@@ -102,6 +108,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const why = text ? notAReply(text, speaker.id, [...own, ...said]) : "";
     if (!text || why) {
       if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
+      if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });
       return false;
     }
     turnedDown.delete(speaker.id);

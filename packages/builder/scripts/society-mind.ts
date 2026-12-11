@@ -13,7 +13,7 @@ import { modelSource, type LocalAsk, type ModelSource } from "./society-models.t
 import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { networkRoom, networkRooms } from "./society-networks.ts";
-import { HEARD, placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { HEARD, placeRoom, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
@@ -35,6 +35,8 @@ export type SocietyEvent =
   | { kind: "state"; phase: "running" | "idle"; note: string }
   // A person's private inner council before its line: for the observer only, never heard in the world.
   | { kind: "council"; agent: string; council: Council }
+  // One step of that council as it happens, on the beat it began.
+  | { kind: "inner"; agent: string; beat: number; step: InnerStep }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
 
@@ -61,10 +63,6 @@ export interface SocietyOptions {
   post: (event: SocietyEvent) => void;
 }
 
-/**
- * One line an agent said or heard: dir says which, to names who it was said to (or who heard it), time is the clock
- * time, room the chat room or "said:"/"heard:" and the place where it was spoken aloud.
- */
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; decisions: Decision[] }
@@ -280,6 +278,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       records.council(council);
       if (!stopped) post({ kind: "council", agent: council.agent, council });
     },
+    inner: (agent, beat, step) => { if (!stopped) post({ kind: "inner", agent, beat, step }); },
     failed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.
