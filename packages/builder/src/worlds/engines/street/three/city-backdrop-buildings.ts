@@ -129,6 +129,16 @@ function spireOf(outer: readonly Point2[], top: number, floor: number, size: num
 // A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof, and a
 // building with a real roof wears that instead of the guessed one, in today's roof colours.
 export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam", maxTop?: number): Shell {
+  // Tiles ask for a building's shell many times over (its walls, its neighbours' party walls): work it out once.
+  const kept = shells.get(building);
+  if (kept && kept.outline === outline && kept.city === city && kept.maxTop === maxTop) return kept.shell;
+  const shell = shellFor(building, outline, city, maxTop);
+  shells.set(building, { outline, city, maxTop, shell });
+  return shell;
+}
+const shells = new WeakMap<MapBuilding, { outline: MapBuilding; city: string; maxTop: number | undefined; shell: Shell }>();
+
+function shellFor(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
   const shell = guessedShell(building, outline, city, maxTop), model = building.roofModel;
   if (!model || shell.capped || building.use === "houseboat") return shell;
   const real: Shell = { ...shell }, plain = city === "amsterdam";

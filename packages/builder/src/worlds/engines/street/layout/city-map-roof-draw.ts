@@ -3,7 +3,7 @@
 // piece stands above the roof beside it (a dormer's cheeks, a raised wing's wall, a penthouse's walls). The walls
 // along the footprint are the caller's, up to `roofBreaks` and `runHeights`. Plain geometry over footprint points.
 import { earClip, keyhole } from "../../../shared/layout/index.ts";
-import { pieceAt, planeAt, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
+import { inRegion, pieceAt, planeAt, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
@@ -57,6 +57,50 @@ function toRegion(points: readonly Point2[], region: readonly Point2[]): Point2[
   return out;
 }
 
+// Triangles merged across their shared edges while the union stays convex (Hertel and Mehlhorn), counter-clockwise.
+function convexParts(triangles: readonly (readonly Point2[])[]): Point2[][] {
+  const parts: (Point2[] | undefined)[] = triangles.map((t) => [...t]), owner = new Map<Point2, Map<Point2, number>>();
+  const own = (part: readonly Point2[], k: number): void => part.forEach((a, i) => {
+    let to = owner.get(a);
+    if (!to) owner.set(a, to = new Map());
+    to.set(part[(i + 1) % part.length]!, k);
+  });
+  parts.forEach((part, k) => own(part!, k));
+  for (let k = 0; k < parts.length; k++) {
+    for (let i = 0, part = parts[k]; part && i < part.length; i++) {
+      const a = part[i]!, b = part[(i + 1) % part.length]!, j = owner.get(b)?.get(a), other = j === undefined || j === k ? undefined : parts[j];
+      if (!other) continue;
+      // The other part runs b, a, then its own points back to b.
+      const at = other.indexOf(b), joined = [...part.slice(i + 1), ...part.slice(0, i + 1)];
+      for (let t = 2; t < other.length; t++) joined.push(other[(at + t) % other.length]!);
+      if (!convex(joined)) continue;
+      parts[j!] = undefined;
+      parts[k] = part = joined;
+      own(joined, k);
+      i = -1;
+    }
+  }
+  return parts.filter((part): part is Point2[] => !!part);
+}
+
+function convex(ring: readonly Point2[]): boolean {
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i]!, b = ring[(i + 1) % ring.length]!, c = ring[(i + 2) % ring.length]!;
+    if ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]) < -1e-9) return false;
+  }
+  return true;
+}
+
+// Which plane of a piece is lowest over a point (the first of equals): the plane the roof follows there.
+function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
+  let best = 0, low = Infinity;
+  piece.planes.forEach((plane, i) => {
+    const h = planeAt(plane, x, z);
+    if (h < low - 1e-9) [best, low] = [i, h];
+  });
+  return best;
+}
+
 // The roof of every piece but `skip` over (x, z).
 function besides(model: RoofModel, skip: RoofPiece, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
@@ -66,20 +110,28 @@ function besides(model: RoofModel, skip: RoofPiece, x: number, z: number): numbe
 
 /** The roof's faces over `rings` (outer first, then courtyards), `y` units above the heights the model gives. */
 export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): void {
-  const triangles = earClip(keyhole(rings));
+  // The footprint in as few convex parts as its triangles merge into, so each is cut once.
+  const triangles = convexParts(earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
   const emit = (polygon: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
     if (polygon.length < 3 || Math.abs(area(polygon)) < 1e-4) return;
-    // A piece wholly under another there is hidden: leave it out.
+    // A piece wholly under another there is hidden: leave it out (a lone piece over the whole footprint never is).
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
-    if (polygon.every((p, i) => lift[i]! < (piece ? besides(model, piece, p[0], p[1]) : roofHeight(model, p[0], p[1])) - HIDDEN)) return;
+    if (!alone && polygon.every((p, i) => lift[i]! < (piece ? besides(model, piece, p[0], p[1]) : roofHeight(model, p[0], p[1])) - HIDDEN)) return;
     const at = (i: number): Point3 => [polygon[i]![0], y + lift[i]!, polygon[i]![1]];
     for (let i = 1; i + 1 < polygon.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
   };
   for (const triangle of triangles) {
     if (model.base > 0) emit(triangle, flat(model.base), undefined);
     for (const piece of model.pieces) {
-      const cut = piece.region ? toRegion(triangle, piece.region) : triangle;
+      const region = piece.region, whole = !region || triangle.every((p) => inRegion(region, p[0], p[1], 0));
+      const cut = whole ? triangle : toRegion(triangle, region);
       if (cut.length < 3) continue;
+      // Most triangles lie under one plane of the piece: no cutting then.
+      const under = lowestPlane(piece, cut[0]!);
+      if (cut.every((p) => lowestPlane(piece, p) === under)) {
+        emit(cut, piece.planes[under]!, piece);
+        continue;
+      }
       piece.planes.forEach((plane, i) => {
         // Where this plane is the lowest of its piece (ties go to the first).
         let cell: Point2[] = cut;

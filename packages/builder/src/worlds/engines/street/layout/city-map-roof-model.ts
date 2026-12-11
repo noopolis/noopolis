@@ -149,6 +149,9 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
   const ts = [0];
   for (const t of cuts) if (t > 1e-4 && t < 1 - 1e-4 && t - ts[ts.length - 1]! >= 1e-4) ts.push(t);
   ts.push(1);
+  // A lone piece of one or two planes over the whole footprint folds at every crossing.
+  const [only] = model.pieces;
+  if (model.pieces.length === 1 && !only!.region && only!.planes.length <= 2 && model.base <= 0) return ts.map((t) => [a[0] + dx * t, a[1] + dz * t]);
   // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there. Each
   // run is read a hair inside its ends, as runHeights reads it, and the run before is carried on to compare.
   const height = (t: number): number => roofHeight(model, a[0] + dx * t, a[1] + dz * t), nudge = 3 * EDGE / length;
