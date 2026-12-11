@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { forecastState, simulatedForecast } from "@noopolis/model";
 import { parseDocument } from "yaml";
-import { berlinSociety, gridSociety } from "../cities/index.ts";
-import { configureWeather } from "./simulation.ts";
-import { hasTodayWeather, todayForecast } from "./today-weather.ts";
+import { berlinSociety } from "./berlin-society.ts";
+import { gridSociety } from "./grid-sample.ts";
+import { configureWeather, hasTodayWeather, todayForecast } from "../world/index.ts";
 
 const answer = { current: { time: "2026-12-11T09:00", temperature_2m: 3, relative_humidity_2m: 96, dew_point_2m: 1.7, precipitation: 0,
   weather_code: 3, cloud_cover: 100, cloud_cover_low: 100, visibility: 4000, wind_speed_10m: 3, wind_direction_10m: 270 } };
