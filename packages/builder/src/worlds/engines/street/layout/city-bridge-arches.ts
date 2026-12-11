@@ -3,8 +3,7 @@
 // curve (a superellipse) from just over the water at the walls to a deck's thickness under the street at the crown.
 // Pure geometry, shared by the view, which draws each arch's faces and soffit, and the boat planner, which keeps every
 // boat clear under them.
-import type { Point2 } from "../../../shared/layout/index.ts";
-import { pointInRing } from "./city-map-plane.ts";
+import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { BRIDGE_Y } from "./city-map-levels.ts";
@@ -28,19 +27,19 @@ export interface BridgeArch {
   box: readonly [number, number, number, number];
 }
 
+// The cell side water areas are filed by.
+const WATER_CELL = 32;
 interface Water { box: readonly [number, number, number, number]; rings: readonly (readonly Point2[])[] }
-const waters = new WeakMap<CityMap, Water[]>();
+const waters = new WeakMap<CityMap, (x: number, z: number) => readonly Water[]>();
 
 /** Whether a point lies on the map's water: inside a water area's outline and out of its islands. */
 export function onWater(map: CityMap, x: number, z: number): boolean {
-  let list = waters.get(map);
-  if (!list) waters.set(map, (list = map.water.map((rings) => {
+  let near = waters.get(map);
+  if (!near) waters.set(map, (near = boxCells(map.water.map((rings) => {
     const xs = (rings[0] ?? []).map((p) => p[0]), zs = (rings[0] ?? []).map((p) => p[1]);
     return { box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] as const, rings };
-  })));
-  const p: Point2 = [x, z];
-  return list.some(({ box: [l, r, n, f], rings }) => x >= l && x <= r && z >= n && z <= f &&
-    pointInRing(p, rings[0] ?? []) && !rings.slice(1).some((hole) => pointInRing(p, hole)));
+  }), (water) => water.box, WATER_CELL)));
+  return near(x, z).some(({ box: [l, r, n, f], rings }) => x >= l && x <= r && z >= n && z <= f && ringsHold(rings, x, z));
 }
 
 /** The underside's height over the water at a fraction of the arch's span (0 and 1 at the walls). */

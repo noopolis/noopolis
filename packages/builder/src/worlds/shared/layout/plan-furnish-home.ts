@@ -22,6 +22,8 @@ export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
 const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "wc", "attic"]);
+// A room furnished as a home: the kit whose light is baked (room-light.ts).
+export const isHomeRoom = (place: InteriorPlace, room: PlanRoom): boolean => place.cityArchitecture !== "roman" && HOME.has(room.type ?? "");
 
 /** A home room's furniture, or undefined for any other room. */
 export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, slot: PlanSlot): PlanFurnished | undefined {

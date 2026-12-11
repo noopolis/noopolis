@@ -12,6 +12,7 @@ import {
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
 import { backdropPainter } from "./backdrop-painter.ts";
+import { waterFrame } from "./water-frame.ts";
 
 export type { DistrictScene, DistrictTitle, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 
@@ -203,7 +204,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const titled: DistrictDraw | null = districts && (districts.highlight || districts.titles.length) ? {
         highlight: districts.highlight && { wash: vertices(districts.highlight.wash), line: vertices(districts.highlight.line),
           alpha: districts.highlight.alpha },
-        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix,
+        titles: districts.titles.map((title) => ({ letters: vertices(title.mesh), matrix: title.matrix, alpha: title.alpha,
           accent: title === districts.highlight?.title ? vertices(title.accent) : null })),
       } : null;
       const groundCut = overlay?.groundCut
@@ -219,6 +220,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
+        water: waterFrame(traffic, motion, c),
       };
       renderer.paint(frame);
       return bodies.idleVisible;

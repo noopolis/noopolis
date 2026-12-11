@@ -117,7 +117,19 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       const first = points[0];
       if (!first) continue;
       // A fan of triangles from the first corner, written straight in without per-face closures or destructuring.
-      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0;
+      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0, shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
+      if (shade) {
+        const s0 = shade[0] ?? 1;
+        for (let i = 1; i + 1 < points.length; i++) {
+          const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
+          vertices.push(
+            fx, fy, fz, r * s0, g * s0, blue * s0,
+            p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r * s1, g * s1, blue * s1,
+            p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r * s2, g * s2, blue * s2,
+          );
+        }
+        continue;
+      }
       for (let i = 1; i + 1 < points.length; i++) {
         const p1 = points[i]!, p2 = points[i + 1]!;
         vertices.push(

@@ -103,6 +103,8 @@ export interface TitleDraw {
   letters: Vertices;
   accent: Vertices | null;
   matrix: readonly number[];
+  // Below 1 the title blends over what is drawn (it is fading in or out).
+  alpha?: number | undefined;
 }
 
 // District names over the city and the outline of the hovered district: a wash blended at `alpha`, then
@@ -115,6 +117,8 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  // A tile crossfading between levels of detail draws this lodFade share of its pixels (map-tiles-fade.ts).
+  fade?: number | undefined;
   sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
@@ -158,6 +162,13 @@ export interface GroundCut {
   cap?: Vertices | null | undefined;
 }
 
+// What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
+// each (x, z and the way it heads, x and z), whose wakes it draws.
+export interface WaterFrame {
+  readonly clock: number;
+  readonly wakes: Float32Array;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -174,4 +185,5 @@ export interface SceneFrame {
   dots?: DotDraw | null | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
+  water?: WaterFrame | null | undefined;
 }

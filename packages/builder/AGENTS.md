@@ -99,14 +99,16 @@ what the other folders use; when a new caller needs a file the facade does not l
   blocks from afar, the 96-unit house tiles nearer with each block tile standing in for its children until they are
   built, street detail zoomed in, `three/city-detail*.ts`). A `MapTiles` (`shared/three/map-tiles.ts`) culls the
   tiles off the canvas, builds those in view nearest the middle first a time slice per frame, keeps them under a vertex
-  budget and hands dropped ones back; the renderer uploads a tile once, drops its arrays and frees its buffers when it
+  budget and hands dropped ones back; with a `fade` time it crossfades a tile swap between levels by a screen-door
+  dither (`map-tiles-fade.ts`, the `lodFade` uniform) so zooming does not pop; the renderer uploads a tile once, drops its arrays and frees its buffers when it
   comes back. The building a cutaway opens is left out of its tiles, and the map buildings in front of its open floor
   draw as faint ghosts with their contours (`backdrop-painter.ts`, `city-backdrop-ghosts.ts`).
   A home's floors follow the city's first matching typology (`city-map-homes.ts`), finished by the skin
   (`city-home-finishes.ts`); the city's signature night light is its `night.windows` (`city-map-night-windows.ts`).
   A place's floors follow its real footprint: `shared/layout/footprint-plan.ts` fixes its plan frame (along the
   footprint's long side), storeys from its height and how its rooms spread over them; `footprint-floor.ts` cuts each
-  floor into room pieces. Floors, seats, walks and guest places are worked out in that plan frame and turned into
+  floor into room pieces. A home room's floor and furniture carry light worked out ahead of time (`room-light.ts`:
+  daylight from its outer walls, darker wall feet and contact shade under furniture) as per-corner vertex shade. Floors, seats, walks and guest places are worked out in that plan frame and turned into
   the world where they leave it (`place-frame.ts`); a place without a frame is its own plan, so grid worlds are
   unchanged.
   The great landmarks (Amsterdam's Oude Kerk, Paleis op de Dam, Westerkerk and its tower) are found by the mapped

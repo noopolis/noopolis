@@ -1,6 +1,6 @@
 // Measures how Amsterdam looks and how fast it draws, the same way on any branch, for look changes.
 // Usage (from packages/builder, with Chrome and NOOPOLIS_GPU=1 on a GPU machine):
-//   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin> <out-dir>
+//   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin|dist> <out-dir>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts frames <origin|dist> <out.json>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts marks <origin|dist> <out.json> [loads]
 // `shots` writes street, mid and tour height screenshots by day and by night (PROBE_POSES and PROBE_TIMES choose others). `frames` reports frame gaps, the
@@ -17,7 +17,7 @@ import { launchChrome } from "./chrome-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
-interface Pose { anchor: [number, number, number]; yaw: number; tilt: number; zoom: number; captureFov?: number }
+export interface Pose { anchor: [number, number, number]; yaw: number; tilt: number; zoom: number; captureFov?: number }
 interface Probe { society: typeof amsterdamSociety; poses: Record<string, Pose>; tour: Pose[]; zoom: [Pose, Pose] }
 const PROBES: Readonly<Record<string, Probe>> = {
   amsterdam: {
@@ -126,7 +126,7 @@ export const arm = (): void => {
   });
 };
 
-async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: boolean): Promise<void> {
+export async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: boolean): Promise<void> {
   const project = probe.society();
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
     cityAnchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 }, outline: false,
@@ -139,18 +139,19 @@ async function openAmsterdam(page: Page, origin: string, pose: Pose, capture: bo
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 180000 });
 }
 
-const setPose = (page: Page, pose: Pose): Promise<void> => page.evaluate((p) => {
+export const setPose = (page: Page, pose: Pose): Promise<void> => page.evaluate((p) => {
   window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail: { cityAnchor: p.anchor, yaw: p.yaw, tilt: p.tilt, zoom: p.zoom, captureFov: p.captureFov, orbitPan: { x: 0, y: 0 } } }));
 }, pose);
-const settled = (page: Page): Promise<unknown> => page.waitForFunction(
+export const settled = (page: Page): Promise<unknown> => page.waitForFunction(
   () => document.querySelector(".orbit-pane")?.getAttribute("data-map-tiles-pending") === "0", undefined, { timeout: 60000 });
 
 async function shots(origin: string, out: string): Promise<void> {
   await mkdir(out, { recursive: true });
+  const site = origin === "dist" ? await serveDist() : null;
   const browser = await launchChrome();
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-    await openAmsterdam(page, origin, poses["mid"]!, true);
+    await openAmsterdam(page, site ? site.origin : origin, poses["mid"]!, true);
     await page.addStyleTag({ content: ".topbar,.rail,.inspector,.outline-panel,.workspace-sidebar,.live-mount,.view-dock,.city-minimap,.map-dock,.gesture-hint,.stage-tools,.world-hud,.add-wrap,.orbit-nodes,.map-credit,.load-progress{visibility:hidden!important}" });
     const chosen: Record<string, Pose> = process.env["PROBE_POSES"] ? JSON.parse(process.env["PROBE_POSES"]) as Record<string, Pose> : poses;
     // PROBE_TIMES lists the times of day to shoot (day, evening, night), day and night by default.
@@ -163,7 +164,7 @@ async function shots(origin: string, out: string): Promise<void> {
       await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
       await page.locator(".orbit-pane").screenshot({ path: path.join(out, name + "-" + time + ".png") });
     }
-  } finally { await browser.close(); }
+  } finally { await browser.close(); await site?.close(); }
 }
 
 const pct = (values: number[], p: number): number => {
@@ -194,7 +195,7 @@ async function fly(page: Page, path: Pose[], ms: number): Promise<void> {
   }), { path, ms });
 }
 
-async function jumpTo(page: Page, minute: number): Promise<void> {
+export async function jumpTo(page: Page, minute: number): Promise<void> {
   const clock = page.getByRole("button", { name: "Show session activity" });
   if (await clock.getAttribute("aria-expanded") !== "true") await clock.click();
   await page.locator(".activity-time-chip:not([disabled])").click();

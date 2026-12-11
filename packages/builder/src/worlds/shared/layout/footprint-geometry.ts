@@ -88,25 +88,33 @@ function bandsOfRing(ring: readonly Point2[]): RingBands {
   return built;
 }
 
-export function pointInRing(p: Point2, ring: readonly Point2[]): boolean {
+export const pointInRing = (p: Point2, ring: readonly Point2[]): boolean => ringHolds(ring, p[0], p[1]);
+
+/** Whether a point lies inside a ring (even-odd rule); a long ring tests only the edges in the point's band. */
+export function ringHolds(ring: readonly Point2[], px: number, pz: number): boolean {
+  let hit = false;
   if (ring.length >= 48) {
-    const idx = bandsOfRing(ring), px = p[0], pz = p[1];
+    const idx = bandsOfRing(ring);
     if (px < idx.minX || px > idx.maxX || pz < idx.minZ || pz > idx.maxZ) return false;
-    const k = Math.max(0, Math.min(BANDS - 1, Math.floor((pz - idx.minZ) * idx.inv)));
-    const edges = idx.bands[k]!;
-    let hit = false;
+    const edges = idx.bands[Math.max(0, Math.min(BANDS - 1, Math.floor((pz - idx.minZ) * idx.inv)))]!;
     for (let i = 0; i < edges.length; i += 4) {
       const ax = edges[i]!, az = edges[i + 1]!, bx = edges[i + 2]!, bz = edges[i + 3]!;
       if ((az > pz) !== (bz > pz) && px < (bx - ax) * (pz - az) / (bz - az) + ax) hit = !hit;
     }
     return hit;
   }
-  let hit = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+    if ((a[1] > pz) !== (b[1] > pz) && px < (b[0] - a[0]) * (pz - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
   }
   return hit;
+}
+
+/** Whether a point lies inside an area's rings: its outer ring, out of its holes. */
+export function ringsHold(rings: readonly (readonly Point2[])[], x: number, z: number): boolean {
+  if (!ringHolds(rings[0] ?? [], x, z)) return false;
+  for (let i = 1; i < rings.length; i++) if (ringHolds(rings[i]!, x, z)) return false;
+  return true;
 }
 
 export const ringArea = (ring: readonly Point2[]): number =>
