@@ -245,11 +245,22 @@ export class SceneMaterials {
     return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost, () => new RawShaderMaterial({
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
-        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 },
+        daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 },
         facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
+  }
+
+  // A solid model or facade material drawing a share of a crossfading tile's pixels (lodFade, shader-chunks.ts): the
+  // same program and uniforms but its own lodFade, one material per step of the dither.
+  faded(source: RawShaderMaterial, share: number): RawShaderMaterial {
+    if (share >= 1) return source;
+    return this.cached(source.uuid + "/" + share, () => {
+      const material = source.clone();
+      material.uniforms = { ...source.uniforms, lodFade: { value: share } };
+      return material;
+    });
   }
 
   dispose(): void {
@@ -288,7 +299,8 @@ export class SceneMaterials {
       vertexShader, fragmentShader: sceneFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, sunReceive: { value: 1 },
-        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, ...this.sky,
+        opacity: { value: 1 }, trafficPass: { value: false }, atmospherePass: { value: 0 }, indoorPass: { value: 0 }, lodFade: { value: 1 },
+        ...this.sky,
       },
       side: DoubleSide, blending: NoBlending, depthFunc: LessEqualDepth, transparent: false,
     });

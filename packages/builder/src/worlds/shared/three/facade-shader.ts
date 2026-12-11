@@ -6,7 +6,7 @@
 import { lamplight } from "../layout/index.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
-import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const facadeFloats = 10;
@@ -112,10 +112,12 @@ float rand(float a,float b,float c){
 ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
+${lodFadeChunk}
 void main(){
 #ifdef STOREY_CUT
   if (point.y > cutHeight) discard;
 #endif
+  if(lodHidden()) discard;
   float seed=kind.x,style=kind.y,bay=kind.w;
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;

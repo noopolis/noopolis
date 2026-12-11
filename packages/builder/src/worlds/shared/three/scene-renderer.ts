@@ -161,10 +161,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   }
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false): void {
-    const flat = ghost ? materials.ghost() : materials.model(false, "solid"), wall = materials.facade(ghost, detailedLook);
-    for (const { tile, flats, facades, sections: cuts } of draws) {
+    const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
+    for (const { tile, flats, facades, sections: cuts, fade = 1 } of draws) {
       const held = tileRanges(tile);
-      if (!held) continue;
+      if (!held || !fade) continue;
+      const flat = materials.faded(solidFlat, fade), wall = materials.faded(solidWall, fade);
       const [plain, walls] = held, pick = (ranges: VertexRanges, count: number, spans: readonly Span[]): BufferGeometry[] =>
         ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
@@ -172,7 +173,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (walls && d > c) for (const material of sections.materials(wall, height)) emit(walls.range(c, d - c), material);
       }
       const place = ghost ? lifted : identity;
-      const castShadow = !ghost && tile.level < 3;
+      const castShadow = !ghost && tile.level < 3 && fade > 0;
       for (const part of pick(plain, tile.flats, flats)) {
         emit(part, flat, false, place);
         if (castShadow) casters.push({ geometry: part, instanced: false });

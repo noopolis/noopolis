@@ -107,6 +107,17 @@ void sceneInk(vec3 color) {
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
 // storeys above would cast over the whole room. Needs the sun and daylight uniforms.
+// A backdrop tile crossfading between levels of detail (map-tiles-fade.ts) keeps a share of each 4 by 4 pixel block:
+// lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
+export const lodFadeChunk = `uniform float lodFade;
+const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
+bool lodHidden(){
+  if(lodFade>=1.) return false;
+  ivec2 p=ivec2(gl_FragCoord.xy)&3;
+  float d=(LOD_ORDER[p.y*4+p.x]+.5)/16.;
+  return lodFade>=0. ? d>=lodFade : d<1.+lodFade;
+}`;
+
 const indoorChunk = `vec3 indoorLight(vec3 N){
   vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
   float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
@@ -144,10 +155,12 @@ in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
+${lodFadeChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
 #endif
+  if(lodHidden()) discard;
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){

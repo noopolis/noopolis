@@ -114,6 +114,8 @@ export interface DistrictDraw {
 // A backdrop tile drawn around the vertex spans (in order, apart) left out of its flats and facades.
 export interface TileDraw {
   tile: MapTile;
+  // A tile crossfading between levels of detail draws this lodFade share of its pixels (map-tiles-fade.ts).
+  fade?: number | undefined;
   sections?: { height: number; span: readonly [number, number, number, number] }[];
   flats: readonly Span[];
   facades: readonly Span[];
