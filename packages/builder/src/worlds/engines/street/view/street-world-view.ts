@@ -351,7 +351,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (target || district) go(project.id);
     else { flight.cancel(); Object.assign(ui, home, { cityAnchor: null, cityTarget: null, zoom: 1, orbitPan: { ...still } }); draw(); }
   }
-  const { zoom, syncTools } = bindStreetWorldInput({
+  const { zoom, settleZoom, syncTools } = bindStreetWorldInput({
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
     follow, flight, tip, live, floors,
     getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
@@ -366,7 +366,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
   }
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
-  draw();
+  draw(); if (settleZoom()) draw();
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });
