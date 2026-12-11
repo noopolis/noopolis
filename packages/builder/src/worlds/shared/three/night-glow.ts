@@ -3,8 +3,8 @@
 // and laid over the canvas additively. Nothing is allocated or drawn while the night glow is off, so a day frame costs
 // what it did before.
 import {
-  AdditiveBlending, BufferGeometry, Float32BufferAttribute, FramebufferTexture, GLSL3, LinearFilter, Mesh, NoBlending,
-  OrthographicCamera, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, Vector2, WebGLRenderTarget,
+  BufferGeometry, CustomBlending, Float32BufferAttribute, FramebufferTexture, GLSL3, LinearFilter, Mesh, NoBlending, OneFactor,
+  OrthographicCamera, RawShaderMaterial, RGBAFormat, Scene, UnsignedByteType, Vector2, WebGLRenderTarget, ZeroFactor,
   type Texture, type WebGLRenderer,
 } from "three";
 import { DOWN_FRAGMENT_SHADER, POST_VERTEX_SHADER, UP_FRAGMENT_SHADER } from "./detailed-post-shaders.ts";
@@ -37,9 +37,12 @@ void main() {
   fragColor = vec4(texture(tSrc, vUv).rgb * uK, 1.0);
 }`;
 
+// Adding adds light only: the colour adds up and the alpha stays the canvas's own, so the sky the page draws behind a
+// transparent canvas still shows where no building stands.
+const ADD = { blending: CustomBlending, blendSrc: OneFactor, blendDst: OneFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor } as const;
 const pass = (fragmentShader: string, uniforms: Record<string, { value: unknown }>, add = false): RawShaderMaterial =>
   new RawShaderMaterial({ vertexShader: POST_VERTEX_SHADER, fragmentShader, glslVersion: GLSL3, uniforms, depthTest: false,
-    depthWrite: false, transparent: add, blending: add ? AdditiveBlending : NoBlending });
+    depthWrite: false, transparent: add, ...(add ? ADD : { blending: NoBlending }) });
 
 /** The glow's strength over the canvas for a night glow of `glow` (0 by day, 1 deep in the night). */
 export const glowStrength = (glow: number): number => glow < GLOW_FROM ? 0 : 0.9 * Math.min(1, glow);
