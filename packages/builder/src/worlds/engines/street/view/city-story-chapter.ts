@@ -11,7 +11,7 @@ export interface Chapter { readonly kind: MomentKind; readonly key: string; step
 const MIN_MS = 10000;
 const MAX_MS: Readonly<Record<MomentKind, number>> = { board: 18000, chat: 15000, ride: 20000, commute: 18000, journey: 50000 };
 // How long a finished moment stays on screen, and how long a journey waits for a rider to turn up on another vehicle.
-const LINGER_MS = 3500, CHANGE_MS = 18000, UNDERGROUND_MS = 12000;
+const LINGER_MS = 3500, CHANGE_MS = 18000, UNDERGROUND_MS = 12000, HELD_MS = 8000;
 // A rider seen aboard a vehicle further than this from where they got off is someone else under a reused crowd id:
 // a change of line at one stop stays within it (Amsterdam Centraal's platforms to its tram stops are about 70 apart).
 const CHANGE_NEAR = 100;
@@ -47,9 +47,12 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         byName ||= named.on.length + named.off.length > 0;
       }
       if (at && !there) {
-        // Once it leaves, the camera rides along a moment longer; with no swap to tell, the caption says it left.
+        // Once it leaves, the camera rides along a moment longer; with no swap to tell, the caption says it left. A
+        // train bound off the map is let go: the camera stays on the platform a moment and the chapter ends.
         if (!told) caption = capital(line) + " pulls away from " + at;
-        finish(now, LINGER_MS + 1500);
+        const away = !!v.nextStop && world.edge(v.service, v.nextStop);
+        if (away) subject = null;
+        finish(now, away ? 1500 : LINGER_MS + 1500);
       }
       last = new Set(v.riders);
       return view(now);
@@ -77,7 +80,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   // A journey: the first vehicle, the riders it set down, then the one of them seen aboard another.
   let leg = moment.subject.id, aboard = new Set<string>(), rider: string | undefined, firstOff = 0;
   // Past the edge of the map a vehicle's riders are no longer the ones it carried out: the journey is over.
-  let stopName: string | undefined, boardedAt: string | undefined, left = false, offX = NaN, offZ = NaN, shownAt = 0, offService = "";
+  let held = false, stopName: string | undefined, boardedAt: string | undefined, left = false, offX = NaN, offZ = NaN, shownAt = 0, offService = "";
   const off = new Set<string>();
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame), v = vehicles.find(item => item.id === leg);
@@ -107,13 +110,14 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       // off the map leaves the camera on the platform, where the riders it set down still walk.
       if (firstOff && !v?.stop && leg) {
         if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
-        if (v?.nextStop && world.edge(v.service, v.nextStop)) subject = null;
+        if (v?.nextStop && world.edge(v.service, v.nextStop)) { subject = null; held = true; }
         leg = "";
       }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.
       const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.service !== offService && !!w.stop && !world.edge(w.service, w.stop) && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR &&
         w.riders.some(id => off.has(id))) : [];
-      const next = changes.find(w => !w.underground) ?? (now - firstOff > UNDERGROUND_MS ? changes[0] : undefined);
+      // On a platform the train has left there is little to watch: the wait for a change is shorter.
+      const next = changes.find(w => !w.underground) ?? (now - firstOff > (held ? HELD_MS / 2 : UNDERGROUND_MS) ? changes[0] : undefined);
       if (next) {
         rider = next.riders.find(id => off.has(id));
         leg = next.id;
@@ -123,7 +127,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         caption = next.underground ? "One of them heads down to " + label : "One of them changes to " + label + (boardedAt ? " at " + boardedAt : "");
         if (next.underground) finish(now, 5000);
         else subject = vehicleSubject(world, next);
-      } else if (firstOff && now - firstOff > CHANGE_MS) finish(now, 0);
+      } else if (firstOff && now - firstOff > (held ? HELD_MS : CHANGE_MS)) finish(now, 0);
       return view(now);
     }
     if (!v || !v.riders.includes(rider)) {

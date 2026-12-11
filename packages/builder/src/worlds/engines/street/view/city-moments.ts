@@ -35,8 +35,8 @@ export interface MomentWorld {
 export interface MomentVehicle {
   id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
   boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
-  /** Where it is on the ground plan (world x and z). */
-  x: number; z: number;
+  /** Where it is on the ground plan (world x and z), and how far along the way to its next stop (0 to 1). */
+  x: number; z: number; progress: number;
 }
 
 const RAIL = new Set(["train", "subway", "rail"]);
@@ -70,7 +70,8 @@ export function frameVehicles(frame: unknown): MomentVehicle[] {
     const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
     out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
       alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5,
-      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN });
+      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN,
+      progress: typeof v["progress"] === "number" ? v["progress"] : NaN });
   }
   return out;
 }
@@ -121,8 +122,10 @@ export function namedAt(v: MomentVehicle, stop: string, agents: readonly LiveAge
 function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   const out: Moment[] = [];
   for (const v of vehicles) {
-    // The stop after the next one: the camera lands while the vehicle is still on its way.
-    const target = v.stop || v.underground || !v.nextStop ? undefined : world.stopsAhead(v.service, v.nextStop, 2)[1];
+    // Far enough ahead that the camera lands while the vehicle is still on its way: the stop after the next one, or for
+    // a train (a long run between few stations) the next one, early on that run. Never through the edge of the map.
+    if (v.stop || v.underground || !v.nextStop || world.edge(v.service, v.nextStop)) continue;
+    const target = RAIL.has(v.mode) ? (v.progress < 0.4 ? v.nextStop : undefined) : world.stopsAhead(v.service, v.nextStop, 2)[1];
     if (!target || world.edge(v.service, target)) continue;
     const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
     if (!stop || (v.riders.length < 8 && !waiting.length)) continue;

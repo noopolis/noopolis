@@ -8,7 +8,7 @@ import { findMoments } from "./city-moments.ts";
 import { amsterdamMoments } from "./city-moments-test-support.ts";
 import { storyChapter } from "./city-story-chapter.ts";
 
-type Vehicle = { id: string; stop?: string | undefined; nextStop?: string | undefined; passengers?: unknown; alighting?: number; boarding?: number; at?: number[] };
+type Vehicle = { id: string; stop?: string | undefined; nextStop?: string | undefined; progress?: number; passengers?: unknown; alighting?: number; boarding?: number; at?: number[] };
 const fixture: { agents: unknown[]; vehicles: Vehicle[] } =
   JSON.parse(readFileSync(new URL("./city-moments.fixture.json", import.meta.url), "utf8"));
 const { world } = await amsterdamMoments();
@@ -95,4 +95,23 @@ test("a boarding whose swap the frames only show as the tram leaves tells the sw
   assert.equal(quiet.step(at({ stop: undefined, nextStop: "leidseplein" }), 900).caption, "Tram 17 pulls away from Prinsengracht");
   assert.equal(swap.step(at({ stop: "prinsengracht", passengers: [] }), 4000).caption, "Dozens of people get on tram 17 at Prinsengracht",
     "coming back to the stop later is another moment");
+});
+
+test("a train boarding starts early on its run into Centraal and lets the train go off the map from the platform", () => {
+  const early = frame({ stop: undefined, nextStop: "centraal-station", progress: 0.1 }, {});
+  const late = frame({ stop: undefined, nextStop: "centraal-station", progress: 0.8 }, {});
+  const outbound = frame({ stop: undefined, nextStop: "ic-direct-edge-east", progress: 0.1 }, {});
+  const board = (f: unknown) => findMoments(f, world).find(m => m.kind === "board" && m.subject.id === train.id);
+  const moment = board(early);
+  assert.equal(moment?.caption, "The IC Direct train is coming into Amsterdam Centraal");
+  assert.equal(board(late), undefined, "too late for the camera to land first");
+  assert.equal(board(outbound), undefined, "never toward the edge of the map");
+  const chapter = storyChapter(moment, world, 0);
+  chapter.step(early, 100);
+  chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders }, {}), 1000);
+  let view = chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(60) }, {}), 2000);
+  assert.equal(view.caption, "A crowd gets off the IC Direct train at Amsterdam Centraal");
+  view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(60) }, {}), 3000);
+  assert.equal(view.subject, null, "the camera stays on the platform");
+  assert.equal(chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east" }, {}), 10000).done, true);
 });
