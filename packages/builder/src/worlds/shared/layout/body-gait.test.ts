@@ -60,7 +60,7 @@ test("a four-legged walk swings only what stands below the model's own legs, sho
   assert.notEqual(gaitPoint(chest, 1, trot)[0], gaitPoint(chest, -1, trot)[0]);
   // Its paw steps in proportion to its legs, and the default frame walks as before.
   const paw: Point = [.2, .01, .05];
-  const stride = (legs?: number): number => gaitPoint(paw, 1, trot, legs)[0] - gaitPoint(paw, -1, trot, legs)[0];
+  const stride = (legs?: number): number => (gaitPoint(paw, 1, trot, legs)[0] ?? 0) - (gaitPoint(paw, -1, trot, legs)[0] ?? 0);
   assert.ok(Math.abs(stride(short) / stride(.3) - short / .3) < .02, "stride follows leg height");
   assert.deepEqual(gaitPoint(paw, .5, trot, .3), gaitPoint(paw, .5, trot));
 });
