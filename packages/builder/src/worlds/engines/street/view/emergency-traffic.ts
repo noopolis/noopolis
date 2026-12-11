@@ -26,7 +26,7 @@ export function patrolPose(route: PatrolRoute, index: number, tick: number, step
   const seconds = tick*step, offset = index*call+11+Math.floor(index/5)*17;
   const phase = wrap(seconds+offset,shift), siren = phase < call;
   const pulse = wrap(seconds*2+index*.17,1);
-  const flash = !siren ? null : pulse < .36 ? "blue" : pulse >= .5 && pulse < .86 ? "red" : null;
+  const flash = !siren ? null : pulse < .36 ? "port" : pulse >= .5 && pulse < .86 ? "starboard" : null;
   const metre = worldUnitsPerMeter(scale), pace = 6.5+index*.13;
   const position = (t: number) => {
     const time = t*step+offset;

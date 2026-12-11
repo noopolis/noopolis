@@ -4,6 +4,7 @@ import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
 import { materialRgb, type CityMesh } from "./city-mesh.ts";
 import { riderSpan } from "./cabin-riders.ts";
 import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
+import type { SceneLighting } from "./scene-frame.ts";
 import { qualityProfile } from "./quality.ts";
 import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
 import type { FleetState } from "./traffic-models.ts";
@@ -39,16 +40,33 @@ function roadPart(model: string, state: FleetState): FleetPart | undefined {
 
 const colour = (hex: string): number => parseInt(hex.slice(1),16);
 
+// All-round lenses. Rear-only blue lamps in New York are outside this model.
+// See the emergency fleet table in the Blender guide for the local rules.
+const blue = { on: 0x419aff, off: 0x163872, spill: [.09,.39,1] };
+const red = { on: 0xff3828, off: 0x731a24, spill: [1,.075,.035] };
+const green = { on: 0x32ff85, off: 0x12633b, spill: [.045,1,.22] };
+
+function lens(model: string) {
+  switch (model) {
+    case "buenos-aires-ambulance": return green;
+    case "new-york-police": case "new-york-ambulance":
+    case "tokyo-police": case "tokyo-ambulance":
+    case "doral-ambulance": return red;
+    default: return blue;
+  }
+}
+
 function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
   if (!state || state.index !== undefined) return { ink: item.ink };
   const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
-  const flash = state.pose.response?.flash;
+  const response = state.pose.response, bar = response && lens(response.model);
   const taxi = part.name === "taxi" || part.name === "tall-taxi";
   return {
     ink: taxi ? materialRgb(road.taxi.body) : van ? materialRgb(road.van.main) : item.ink,
     palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === -1 ? 0xffae19 : 0x8c5621,
       state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
-      colour(road.taxi.sign), flash === "blue" ? 0x419aff : 0x163872, flash === "red" ? 0xff3828 : 0x731a24, 0],
+      colour(road.taxi.sign), bar ? response?.flash === "port" ? bar.on : bar.off : 0,
+      bar ? response?.flash === "starboard" ? bar.on : bar.off : 0, 0],
   };
 }
 
@@ -105,49 +123,44 @@ function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
   return drawn;
 }
 
-export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera): readonly BodyTraffic[] | undefined {
+export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera, lighting?: SceneLighting): readonly BodyTraffic[] | undefined {
   if (!traffic?.length) return traffic;
   const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
+  let first = Infinity, second = Infinity;
   let changed: BodyTraffic[] | undefined;
   for (let index = 0; index < traffic.length; index++) {
     const item = traffic[index]!;
     const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
     if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
     const eye = camera.perspective;
-    const pixels = (eye ? eye.focal / Math.max(eye.near, -camera.project(item.at).depth) : camera.scale) * part.unit * item.scale;
+    const depth = eye ? Math.max(eye.near, -camera.project(item.at).depth) : 0;
+    const pixels = (eye ? eye.focal / depth : camera.scale) * part.unit * item.scale;
+    // Reuse visibility and projection. Normally a single unit responds, but in
+    // lockdown two may be on calls at once. No extra pass over the street.
+    if (lighting && lighting.glow > 0 && item.fleet?.pose.response?.flash) {
+      const point = !eye && camera.project(item.at);
+      const rank = point ? Math.hypot(point.x-camera.w/2,point.y-camera.h/2) : depth;
+      if (rank < second) {
+        const lights = lighting.beacons ??= new Float32Array(16);
+        const slot = rank < first ? 0 : 8;
+        if (!slot) {
+          lights.copyWithin(8,0,8);
+          second = first;
+          first = rank;
+        } else second = rank;
+        const medical = part.name.endsWith("-ambulance"), metre = part.unit * item.scale;
+        const along = (medical ? 1.22 : .04) * metre;
+        lights[slot] = item.at[0]! + along * item.turn[0]!;
+        lights[slot+1] = item.at[1]! + (medical ? 2.6 : 1.69) * metre;
+        lights[slot+2] = item.at[2]! + along * item.turn[1]!;
+        lights[slot+3] = 1 / (11*metre)**2;
+        lights.set(lens(part.name).spill,slot+4);
+      }
+    }
     const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
     if (drawn === item) continue;
     changed ??= traffic.slice();
     changed[index] = drawn;
   }
   return changed ?? traffic;
-}
-
-// One uniform update for the two nearest visible bars. Positive radius means blue, negative red.
-// No lights in the scene graph, extra geometry, shadow maps or shader variants.
-export function vehicleBeacons(traffic: readonly Draw[] | undefined, camera: SceneCamera): Float32Array | undefined {
-  if (!traffic?.length) return undefined;
-  let first = Infinity, second = Infinity, lights: Float32Array | undefined;
-  for (const body of traffic) {
-    const response = body.fleet?.pose.response;
-    if (!response?.flash || body.alpha === 0 || !trafficVisible(body, camera)) continue;
-    const screen = camera.project(body.at);
-    const rank = camera.perspective ? -screen.depth : Math.hypot(screen.x-camera.w/2,screen.y-camera.h/2);
-    if (rank >= second) continue;
-    lights ??= new Float32Array(8);
-    const slot = rank < first ? 0 : 4;
-    if (slot === 0) {
-      lights.copyWithin(4,0,4);
-      second = first;
-      first = rank;
-    } else second = rank;
-    const metre = MODEL_PER_METRE * body.scale;
-    const medical = response.model.endsWith("-ambulance");
-    const along = (medical ? 1.22 : .04) * metre;
-    lights[slot] = body.at[0]! + along * body.turn[0]!;
-    lights[slot+1] = body.at[1]! + (medical ? 2.6 : 1.69) * metre;
-    lights[slot+2] = body.at[2]! + along * body.turn[1]!;
-    lights[slot+3] = (response.flash === "blue" ? 1 : -1) / (11*metre)**2;
-  }
-  return lights;
 }

@@ -48,7 +48,7 @@ interface Style {
 
 // One moving body as the street's live frame describes it: a walker, rider, vehicle or passenger.
 export interface TrafficPose {
-  response?: { model: string; siren: boolean; flash: "red" | "blue" | null };
+  response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
   mode?: string | undefined;
   at?: Point | undefined;

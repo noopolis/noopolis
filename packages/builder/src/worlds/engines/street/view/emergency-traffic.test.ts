@@ -82,7 +82,7 @@ it("oncoming drivers clear the centre before the unit passes and return to their
   const scale = 1/metres(1);
   const car: TrafficPose = { id:"oncoming", mode:"taxi", at:[10,0,-2], heading:Math.PI };
   const pass = (x: number) => yieldToPatrols([car],[{
-    id:"unit", mode:"drive", at:[x,0,0], heading:0, response:{ model:"tokyo-police",siren:true,flash:"blue" },
+    id:"unit", mode:"drive", at:[x,0,0], heading:0, response:{ model:"tokyo-police",siren:true,flash:"port" },
   }],"right",scale);
   expect(pass(-5)[0]!.at![2]).toBeLessThan(-2);
   expect(pass(10)[0]!.at![2]).toBeLessThan(-3);

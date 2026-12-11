@@ -92,7 +92,7 @@ export interface Atmosphere {
 }
 
 export interface SceneLighting {
-  // Closest flashing light bars, packed as xyz and signed inverse squared radius.
+  // Two nearest light bars. Each has xyz, inverse radius squared, RGB and a spare channel.
   beacons?: Float32Array;
   gain: Vec3;
   glow: number;

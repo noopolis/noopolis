@@ -7,7 +7,7 @@ import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame, vehicleBeacons,
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -171,7 +171,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
       const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const lit = lightingOf(lighting);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -220,9 +221,6 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           ...(overlay.groundCut.cap?.vertices.length ? { cap: vertices(overlay.groundCut.cap) } : {}),
         }
         : null;
-      const lit = lightingOf(lighting);
-      const beacons = lit.glow > 0 && vehicleBeacons(traffic, c);
-      if (beacons) lit.beacons = beacons;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,

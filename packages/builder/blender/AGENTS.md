@@ -144,3 +144,19 @@ paint blocks and contrast only. Do not copy seals, logos, plates or unit identif
 | New York | [FDNY](https://commons.wikimedia.org/wiki/File:FDNY_Ambulance_1432_001.jpg) | [NYPD](https://commons.wikimedia.org/wiki/File:NYPD_Police_Car.jpg) |
 | Paris | [Pompiers de Paris](https://commons.wikimedia.org/wiki/File:Ambulance_de_R%C3%A9animation_AR69_des_pompiers_de_Paris.jpg) | [Police nationale](https://fr.wikipedia.org/wiki/V%C3%A9hicules_de_la_Police_nationale_%28France%29) |
 | Tokyo | [Tokyo Fire Department](https://www.english.metro.tokyo.lg.jp/documents/d/seisakukikaku/2021cmcreport_en#page=60) | [Metropolitan Police](https://commons.wikimedia.org/wiki/File:Tokyo_Metropolitan_Police_Department_Type_200_Patrol_car.jpg) |
+
+The two sides alternate. Both use the same local service colour for the idle lens,
+the flash and the street spill. These choices cover visible all-round lamps. New York
+permits blue to the rear only, so the all-round bar uses red. In Florida the table
+selects one permitted colour per service.
+
+| Country and fleet | Ambulance | Police | Basis |
+|---|---|---|---|
+| Argentina, Buenos Aires and Almagro | Green | Blue | [Ley 24.449 art. 32 e, g](https://www.argentina.gob.ar/normativa/nacional/818/actualizacion), [city inspection manual](https://documentosboletinoficial.buenosaires.gob.ar/publico/PE-RES-MIGC-SECT-52-25-ANX-1.pdf#page=168) |
+| Netherlands, Amsterdam and NDSM | Blue | Blue | [Rijksoverheid, blue warning lights](https://www.rijksoverheid.nl/themas/verkeer-en-vervoer/verkeersveiligheid/vraag-en-antwoord/verkeersveiligheid/wanneer-is-het-gebruik-van-zwaailichten-en-sirenes-toegestaan) |
+| Germany, Berlin and Zehlendorf | Blue | Blue | [StVZO §52(3)](https://www.gesetze-im-internet.de/stvzo_2012/__52.html) |
+| France, Paris and Évian | Blue | Blue | [Arrêté du 30 octobre 1987 art. 2](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049856778) |
+| Italy, Florence | Blue | Blue | [Codice della strada art. 177](https://www.aci.it/fileadmin/cds/art-177.php) |
+| Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
+| US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
+| US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
