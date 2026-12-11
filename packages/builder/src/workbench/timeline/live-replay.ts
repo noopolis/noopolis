@@ -4,9 +4,10 @@
 // from the moment shown, and on reaching now the live run takes over at the same tick and plays on. Back to live
 // returns to the run untouched.
 import * as React from "react";
-import { savedRunValue, putRunValue, openSessionRecorder, type SessionRecorder } from "../../simulation/live/index.ts";
+import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, setReplayTick, showProfileReplay } from "../shared/index.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
+import { wallTicks } from "./events/index.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
 
@@ -38,6 +39,8 @@ export interface LiveReplay {
   /** Records a live world worker's ticks from now on. */
   connect(world: Worker, resume?: boolean): void;
   recorded(tick: number): Promise<RecordedTick | null>;
+  /** What happened on up to `max` recorded ticks after `tick`, without their frames: the events console reads these. */
+  scan(tick: number, max: number): Promise<ScannedTick[]>;
   log(): LogLine[];
   restore(lines: LogLine[], tick: number): void;
   /** Notes a live tick the dock showed, with its log lines. */
@@ -149,10 +152,12 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     },
     connect: (world, resume) => store().connect(world, resume),
     recorded: (tick) => store().read(tick),
+    scan: (tick, max) => store().scan(tick, max),
     record(data, lines) {
       const tick = data.frame.tick;
       if (tick <= liveTick.current && log.current.length) log.current = log.current.filter((line) => line.tick < tick);
       liveTick.current = tick;
+      wallTicks(project.current).note(Date.now(), tick);
       log.current.push(...lines);
       if (log.current.length > LOG_KEPT) log.current.splice(0, log.current.length - LOG_KEPT);
       store().saw(tick);

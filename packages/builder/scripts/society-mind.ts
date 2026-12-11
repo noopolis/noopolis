@@ -4,7 +4,7 @@
 // Model turns run on Daimon's browser session.
 import { phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
-import { agentMemory } from "./society-memory.ts";
+import { agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
 import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
@@ -21,7 +21,9 @@ import { sceneCast, type ScenePerson } from "./society-scene.ts";
 import { placeNews, placeScene, placeSubjects } from "./society-focus.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
-import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
+import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
+import { modelCalls, type ModelCallWho } from "./society-model-calls.ts";
+import { readRecords, recordAt, type RecordsCursor } from "./society-records.ts";
 import { bankErrand, shopErrand } from "./society-use.ts";
 import { payroll } from "./society-wages.ts";
 import { mechanicalDress } from "./society-clothing.ts";
@@ -69,8 +71,7 @@ export interface SocietyOptions {
 
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
-export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; decisions: Decision[] }
-export type { Decision, HistoryMessage };
+export type { AgentHistory, Decision, HistoryMessage };
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
 export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
@@ -120,6 +121,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const wakeNext = new Set<string>();
   const packages = options.packages ?? [];
   const world = createWorld({ seed: options.seed, agents, places: options.places.map((place) => worldPlace(place, packages)), view, packages, wake: (id) => { wakeNext.add(id); }, clothing: options.clothing });
+  // Every model call, recorded once in the world record as a `model` entry: who asked, the context, reply, tokens and ticks.
+  const watch = modelCalls(world.log, () => view.tick ?? 0);
   // The world clock pays wages from every till with payroll, the same for every body.
   const saveWallets = await restoreWallets(options.savedProject, world);
   const payday = payroll(world, (staff, text) => {
@@ -145,7 +148,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const wake = { current: spec.id + "-wake-0" };
     // The context of the model's last step and its reply, so a line it says keeps what was behind it.
     const step: { context?: Parameters<StreamFn>[1]; reply: string } = { reply: "" };
-    const stream = source.stream(spec) ?? mind.streamSimple;
+    const stream = watch(source.stream(spec) ?? mind.streamSimple, { purpose: "body", agent: spec.id }, run);
     const verbs = verbTools({
       mind, world, transport, networks, phoneRoom: roomOf,
       goPlace: (id, to) => { decided.set(id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" }); },
@@ -176,13 +179,13 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return open;
   };
   // Narration, room talk and inner councils: one reply from a model, a fresh session for every line.
-  const lineOn = async (run: RunModel, systemPrompt: string, prompt: string): Promise<string> => {
-    const source = await sourceOf(run);
-    return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [], systemPrompt }), prompt);
+  const lineOn = async (run: RunModel, systemPrompt: string, prompt: string, who: ModelCallWho): Promise<string> => {
+    const source = await sourceOf(run), streamFn = watch(source.stream(null) ?? mind.streamSimple, who, run);
+    return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn, tools: [], systemPrompt }), prompt);
   };
-  const narratorLine = async (systemPrompt: string, prompt: string): Promise<string> => {
+  const narratorLine = async (agent: string, systemPrompt: string, prompt: string): Promise<string> => {
     if (!options.narrator) throw Error("The narrator voice needs a model. Add one in Settings > Providers.");
-    return lineOn(options.narrator, systemPrompt, prompt);
+    return lineOn(options.narrator, systemPrompt, prompt, { purpose: "narrator", agent });
   };
   // A person with inner parts talks and deliberates on its own model, else on the narrator's; a voice on the narrator's.
   const talkModel = (spec: AgentMindSpec): RunModel | null =>
@@ -200,7 +203,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // `place`: where the speaker stood when it chose the act; its line joins that place's room, said as it set off.
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string, place: string | undefined): Promise<void> => {
     const system = narratorSystem(spec), prompt = [narratorPrompt(view.time, spec, from, action), cast(spec.id)].filter(Boolean).join("\n"), time = view.time;
-    const said = await narratorLine(system, prompt);
+    const said = await narratorLine(spec.id, system, prompt);
     const line = inWorld(spokenLine(said, spec.name));
     if (stopped || !line) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
@@ -264,7 +267,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     agents, view, cast: (id) => [cast(id), placeScene(world.placeOf(id), world.of(id))].filter(Boolean).join(" "),
     news: (place, since) => placeNews(world.record, place, since, world.nameOf, (id) => world.placeOf(id)?.id),
     subjects: (id) => placeSubjects(world.placeOf(id)),
-    speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt) => lineOn(run, system, prompt)); },
+    speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt, part) => lineOn(run, system, prompt, part ? { purpose: "council", agent: spec.id, part } : { purpose: "talk", agent: spec.id })); },
     heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
     said: (agent, place, text, trace) => {
@@ -374,22 +377,11 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     line: records.line,
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
-    async history(agentId: string): Promise<AgentHistory> {
-      const messages: HistoryMessage[] = [];
-      const contacts = new Set<string>();
-      for (const room of [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))]) {
-        const page = await transport.roomMessages(room.id, { limit: 50 }, { token: agentId + "-token" });
-        for (const message of page.messages) {
-          const from = message.from?.id ?? "";
-          messages.push({ from, text: message.parts.map((part) => part.text ?? "").join(""), room: room.id, dir: from === agentId ? "said" : "heard",
-            ...(from === agentId ? { to: room.members.filter((member) => member !== agentId) } : {}), ...(message.created_at ? { time: message.created_at } : {}) });
-        }
-        if (page.messages.length) for (const member of room.members) if (member !== agentId) contacts.add(member);
-      }
-      // Talk aloud and its AI turns, from the world record, so the speaker and everyone who heard it keep the line.
-      const aloud = talkFromRecord(world.record, agentId);
-      for (const who of aloud.contacts) contacts.add(who);
-      return { messages: [...messages, ...aloud.messages], contacts: [...contacts], decisions: aloud.decisions };
-    },
+    history: (agentId: string): Promise<AgentHistory> => agentHistory(agentId, [...roomsOf(agentId), ...nets.filter((net) => net.members.includes(agentId))], transport, world.record),
+    /** The run's records from `cursor` on, for the events console: the world record, Mneme and causal ledgers. */
+    records: async (cursor: RecordsCursor) => ({ run: capture.runId, ...await readRecords({ record: world.record, agents: openBanks(),
+      ledger: (id, name) => (name === "causal" ? capture.read(id, "telemetry/causal.jsonl") : memoryLedgerText(mind, id)) }, cursor) }),
+    /** One world entry whole, such as a model call with its prompt. */
+    record: (at: number) => ({ run: capture.runId, entry: recordAt(world.record, at) }),
   };
 }

@@ -11,7 +11,8 @@ export type ChatMessage =
   | { role: "tool"; content: string; tool_call_id: string };
 export interface ChatTool { type: "function"; function: { name: string; description: string; parameters: unknown } }
 export interface ChatRequest { messages: ChatMessage[]; tools: ChatTool[] }
-export interface ChatReply { text: string; calls: ChatToolCall[] }
+/** usage: the tokens the provider reported for the call, when it reports any. */
+export interface ChatReply { text: string; calls: ChatToolCall[]; usage?: { input: number; output: number } }
 /** Pi's provider seams: the exact request sent (a hook may replace it) and the response status, as Daimon captures them. */
 export interface ProviderHooks { payload: (body: object) => Promise<object>; response: (status: number, headers: Record<string, string>) => Promise<void> }
 export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: ProviderHooks) => Promise<ChatReply>;
@@ -119,8 +120,9 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
     turn += 1;
     const stream = mind.createAssistantMessageEventStream();
     const signal = options && typeof options === "object" && "signal" in options && options.signal instanceof AbortSignal ? options.signal : undefined;
-    const message = (content: unknown[], stopReason: string, errorMessage?: string) => ({
-      role: "assistant", content, api: source.api, provider: source.provider, model: source.model, usage: USAGE, stopReason, timestamp: Date.now(),
+    const message = (content: unknown[], stopReason: string, errorMessage?: string, used?: ChatReply["usage"]) => ({
+      role: "assistant", content, api: source.api, provider: source.provider, model: source.model, stopReason, timestamp: Date.now(),
+      usage: used ? { ...USAGE, input: used.input, output: used.output, totalTokens: used.input + used.output } : USAGE,
       ...(errorMessage && { errorMessage }),
     });
     const seams = (options && typeof options === "object" ? options : {}) as { onPayload?: (payload: unknown, model: unknown) => unknown; onResponse?: (response: unknown, model: unknown) => unknown };
@@ -133,7 +135,7 @@ export function chatStream(mind: StreamParts, source: { api: string; provider: s
         ...(reply.text ? [{ type: "text", text: reply.text }] : []),
         ...reply.calls.map((call) => ({ type: "toolCall", id: call.id || "call-" + turn, name: call.name, arguments: call.arguments })),
       ];
-      const done = message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop");
+      const done = message(content.length ? content : [{ type: "text", text: "" }], reply.calls.length ? "toolUse" : "stop", undefined, reply.usage);
       stream.push({ type: "done", reason: reply.calls.length ? "toolUse" : "stop", message: done });
       stream.end(done);
     }, (error: unknown) => {

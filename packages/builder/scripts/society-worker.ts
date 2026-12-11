@@ -6,6 +6,7 @@ import type { RunModel } from "../src/workbench/shared/index.ts";
 import type { ScenePerson } from "./society-scene.ts";
 import { startSociety, type WorldObservation } from "./society-mind.ts";
 import { portAsk, type LocalAsk } from "./society-models.ts";
+import type { RecordsCursor } from "./society-records.ts";
 import { societyModule, type SocietyModule } from "./society-payload.ts";
 
 export type SocietyRequest =
@@ -17,6 +18,8 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
   | { type: "ask"; id: number; op: "export" }
+  | { type: "ask"; id: number; op: "records"; cursor: RecordsCursor }
+  | { type: "ask"; id: number; op: "record"; at: number }
   | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
   | { type: "ask"; id: number; op: "till"; place: string }
   | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit }
@@ -50,6 +53,8 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "edit-memory": return editMemory(loaded, request.agent, request.memoryId, request.text);
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];
+    case "records": return (society ?? stopped)?.records(request.cursor) ?? null;
+    case "record": return (society ?? stopped)?.record(request.at) ?? null;
     case "holding": return (society ?? stopped)?.holding(request.agent, request.tick) ?? null;
     case "till": return (society ?? stopped)?.till(request.place) ?? null;
     case "edit":
