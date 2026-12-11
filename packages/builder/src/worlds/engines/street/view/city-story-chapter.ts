@@ -48,12 +48,20 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
 
   // A journey: the first vehicle, the riders it set down, then the one of them seen aboard another.
   let leg = moment.subject.id, aboard = new Set<string>(), rider: string | undefined, changedAt = 0, firstOff = 0;
-  let stopName: string | undefined, boardedAt: string | undefined;
+  // Past the edge of the map a vehicle's riders are no longer the ones it carried out: the journey is over.
+  let stopName: string | undefined, boardedAt: string | undefined, left = false;
   const off = new Set<string>();
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame), v = vehicles.find(item => item.id === leg);
     if (!rider) {
       if (!v) { finish(now, 0); return view(now); }
+      // Riders reaching the edge of the map leave town; nobody gets off there.
+      if (left || (v.stop && world.edge(v.service, v.stop))) {
+        if (!left && !firstOff) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
+        left = true;
+        finish(now, 1500);
+        return view(now);
+      }
       const current = new Set(v.riders);
       for (const id of aboard) if (!current.has(id)) off.add(id);
       aboard = current;
@@ -83,7 +91,8 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
       if (endAt === Infinity) {
         // Gone from the vehicle where they got on is no trip to tell; anywhere else they got off there.
         const at = v?.stop ? world.stop(v.service, v.stop) : undefined;
-        if (at && at !== boardedAt) caption = "They get off at " + at;
+        if (v?.stop && world.edge(v.service, v.stop)) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
+        else if (at && at !== boardedAt) caption = "They get off at " + at;
         finish(now);
       }
     } else if (now - changedAt > 4000 && !v.underground) {

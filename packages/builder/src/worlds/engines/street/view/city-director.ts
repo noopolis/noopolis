@@ -22,7 +22,7 @@ export interface CityDirectorOptions {
 export interface CityDirector { frame(raw: unknown): void; stop(): void; readonly active: boolean }
 
 // The order chapters take turns in; a kind with nothing to show now is skipped.
-const ORDER: readonly MomentKind[] = ["board", "chat", "journey", "ride", "commute"];
+const ORDER: readonly MomentKind[] = ["board", "journey", "chat", "ride", "commute"];
 const STEP_MS = 200, SPOKE_MS = 30000, INPUTS = ["pointerdown", "wheel", "keydown", "dragstart"] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
