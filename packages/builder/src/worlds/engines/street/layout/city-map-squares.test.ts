@@ -66,6 +66,7 @@ async function* squareMaps(id: string) {
     return;
   }
   const overview = await loadCityOverview(id);
+  expect(overview.pages.size).toBeGreaterThan(0);
   for (const key of overview.pages.keys()) {
     const files = await loadCityPageFiles(id, key);
     if (files.map.water.rings.length && files.map.cover.kind.includes(COVER_KINDS.indexOf("square")))
