@@ -142,3 +142,19 @@ test("a hall of studios opens over many short slices, and draws the cut built at
   const digest = (mesh: CityMesh): string => createHash("sha1").update(new Float64Array(mesh.vertices)).digest("hex");
   assert.equal(digest(ready.mesh), digest(once.mesh));
 });
+
+test("a civic building set back in its lot opens its front facade down to the sill", () => {
+  const city = cityLayout(gridSociety(15)),
+    street = streetMesh(city),
+    library = built(city, "south-library");
+  const full = need(cutawayBuilder(street)(library, 0, 1, 0), "the library's ground floor");
+  // At yaw 0 the camera looks from +z: no wall of the building in that half may stand above the sill. The room's
+  // furniture belongs to the building too, so it is left out.
+  const key = (points: readonly (readonly number[])[]): string => points.map((p) => p.map((v) => v.toFixed(3))).join(";");
+  const furniture = new Set(floorInWorld(library, 0).faces.map((f) => key(f.points)));
+  const sill = full.inside.base + 0.3;
+  const tall = need(full.mesh.owners.get(library.id), library.id).faces
+    .filter((f) => !furniture.has(key(f.points)) && f.points.every((p) => (p[2] ?? NaN) > library.z + 0.05) &&
+      f.points.some((p) => (p[1] ?? NaN) > sill));
+  assert.deepEqual(tall.map((f) => f.points.map((p) => p.map((v) => +v.toFixed(2)))), []);
+});

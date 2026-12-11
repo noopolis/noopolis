@@ -135,6 +135,8 @@ function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
 // How high the walls of an opened floor stand at most: a storey and a half, so a tall floor (a church's nave) shows
 // its floor and furniture over the walls behind it.
 const WALL_CAP = 2.2;
+// How far in front of a building's middle a wall stands to count as on the camera's side.
+const FRONT_HALF = .05;
 
 function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): Section {
   const { shell, x, z, frame } = place,
@@ -208,8 +210,10 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
       if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
       continue;
     }
-    const near = (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= halfW - 0.16)) ||
-      (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= halfD - 0.16));
+    // The camera's side of the building opens down to the sill: its front wall, and anything standing wholly in its
+    // front half, such as the facade of a civic building set back inside its lot, which would hide the room.
+    const near = (frontX && wall.every((p) => frontX * (coord(p, 0) - x) >= Math.min(halfW - 0.16, FRONT_HALF))) ||
+      (frontZ && wall.every((p) => frontZ * (coord(p, 2) - z) >= Math.min(halfD - 0.16, FRONT_HALF)));
     if (near) {
       const [lower, upper] = splitAt(wall, sill);
       if (lower.length >= 3) open.surface(lower, face.paint, place.id);
