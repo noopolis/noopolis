@@ -31,6 +31,9 @@ export interface FixtureSheet {
   module?: boolean;
   moving?: boolean;
   decor?: boolean;
+  stretchTo?: number;
+  smooth?: boolean;
+  seatDepth?: number;
   colors?: Readonly<Record<string, string>>;
   near: number;
   far: number;
@@ -102,6 +105,11 @@ export function fixturePoint(at: Point3, heading: number, local: readonly number
   return [at[0] + x * c - z * s, at[1] + y, at[2] + x * s + z * c];
 }
 
+function height(sheet: FixtureSheet, y: number, scale: number): number {
+  const limit = sheet.stretchTo;
+  return limit !== undefined && y > limit ? limit * scale + (y - limit) : y * scale;
+}
+
 /** Draws a fixture's model into the mesh with its feet at `at` (y the floor's top), or answers false while the kit is
  * not loaded so the caller draws its stand-in. */
 export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading: number, options: FixtureOptions = {}): boolean {
@@ -126,11 +134,15 @@ export function placeFixture(m: MeshSink, name: FixtureName, at: Point3, heading
     }
     x *= scale[0];
     z *= scale[2];
-    return [at[0] + x * cosine - z * sine, at[1] + p[i * 3 + 1]! * scale[1], at[2] + x * sine + z * cosine];
+    return [at[0] + x * cosine - z * sine, at[1] + height(sheet, p[i * 3 + 1]!, scale[1]), at[2] + x * sine + z * cosine];
   };
   if (options.figure !== undefined) m.figure(options.figure);
   for (let t = 0; t + 2 < indices.length; t += 3) {
     const a = indices[t]!, b = indices[t + 1]!, c = indices[t + 2]!;
+    if (sheet.smooth) {
+      m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, 1, [fields[a * 4]!, fields[b * 4]!, fields[c * 4]!]);
+      continue;
+    }
     const f = (fields[a * 4]! + fields[b * 4]! + fields[c * 4]!) / 3;
     // The scene lights each face by its own normal; the baked shade darkens it where the fixture hides it from the room.
     m.face([corner(a), corner(b), corner(c)], paints[partOf[a]!]!, Math.round(f * 16) / 16);
@@ -149,7 +161,9 @@ export function fixture(m: MeshSink, name: FixtureName, at: Point3, heading: num
 export function fixtureContact(name: FixtureName, contact: string, at: Point3, heading: number,
   scale?: readonly number[]): Point3 | undefined {
   const local = sheets[name]?.contacts[contact];
-  return local && fixturePoint(at, heading, local, scale);
+  if (!local) return undefined;
+  const [x, , z] = fixturePoint(at, heading, local, scale);
+  return [x, at[1] + height(sheets[name]!, local[1]!, scale?.[1] ?? 1), z];
 }
 
 /** The ground a fixture covers in the room, as [left, right, back, front], for keeping doors and walks clear. */

@@ -3,6 +3,7 @@
 import math
 
 from kit_mesh import bar_handle, box, cylinder, knob, lathe, panel, rbox, tube
+from kit_sofa import armchair, sofa_arm, sofa_seat
 from kit_wet import seg, sheet
 
 
@@ -14,38 +15,6 @@ def _legs(s, part, w, d, h, t=.04, inset=.05, taper=False):
                 lathe(s, part, [(t * .45, 0), (t * .7, h)], 6, (x, 0, z))
             else:
                 box(s, part, (x - t / 2, 0, z - t / 2), (x + t / 2, h, z + t / 2))
-
-
-def sofa_seat(s):
-    # One sitter's width of sofa (.8 m, stretched to the sofa's lanes): the frame, the seat cushion and the back cushion.
-    box(s, "upholstery", (-.4, .1, -.43), (.4, .3, .4))
-    rbox(s, "cushion", (-.395, .3, -.2), (.395, .44, .41), .05, 3)
-    rbox(s, "upholstery", (-.4, .3, -.43), (.4, .5, -.25), .02)
-    rbox(s, "back", (-.39, .4, -.42), (.39, .84, -.18), .07, 3)
-    if s.near:
-        for side in (-1, 1):
-            tube(s, "upholstery", [(side * .394, .37, -.19), (side * .394, .37, .35),
-                                   (side * .34, .37, .41), (0, .37, .41)], .004, 5)
-            for level in (.55, .696):
-                cylinder(s, "upholstery", (side * .165, level, -.183), .014, .009, 8, "z")
-        for x in (-.34, .34):
-            lathe(s, "wood", [(.022, 0), (.016, .1)], 6, (x, 0, .32))
-            lathe(s, "wood", [(.022, 0), (.016, .1)], 6, (x, 0, -.36))
-    return sheet((.8, .84, .86), {"seat": [0, .44, .1], "stand": [0, 0, .7]})
-
-
-def sofa_arm(s):
-    rbox(s, "upholstery", (-.08, .1, -.43), (.08, .62, .42), .06, 3)
-    if s.near:
-        rbox(s, "cushion", (-.07, .6, -.38), (.07, .64, .38), .03, 2)
-    return sheet((.16, .64, .86), {"armrest": [0, .63, 0]})
-
-
-def armchair(s):
-    sofa_seat(s)
-    for x in (-.48, .48):
-        rbox(s, "upholstery", (x - .08, .1, -.43), (x + .08, .62, .42), .06, 3)
-    return sheet((1.12, .84, .86), {"seat": [0, .44, .1], "armrest": [.48, .63, 0], "stand": [0, 0, .75]})
 
 
 def coffee_table(s):

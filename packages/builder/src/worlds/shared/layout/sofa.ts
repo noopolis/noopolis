@@ -12,7 +12,7 @@ export function sofa(m: MeshSink, x: number, z: number, width: number, top: numb
     m.box(cx, y, cz, w, h, d, colour, yaw);
   };
   const arm = Math.min(.13, width * .08), lane = (width - 2 * arm) / 2, pad = .1;
-  const kit = kitSofa(m, centre(0, 0)[0], centre(0, 0)[1], width, top, heading), draw: typeof box = kit ? () => {} : box;
+  const kit = kitSofa(m, x, z, width, top, heading, arm), draw: typeof box = kit ? () => {} : box;
   draw(0, -.05, FLOOR, width, top - FLOOR - pad, .74, "#a26c59");
   draw(0, -.28, top - pad, width, .59, .28, "#ce8c70");
   return [-1, 1].map(side => {

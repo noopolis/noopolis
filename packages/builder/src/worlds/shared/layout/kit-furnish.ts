@@ -100,15 +100,17 @@ export function kitKitchenRun(m: MeshSink, run: ModuleRun): boolean {
 }
 
 /** A sofa of the kit's modules: an arm at each end and a seat module per sitter, its seats `top` high. */
-export function kitSofa(m: MeshSink, x: number, z: number, width: number, top: number, heading: number): boolean {
-  const arm = size("sofa-arm")[0] ?? .16, seat = size("sofa-seat")[0] ?? .8, sy = (top - FLOOR) / .44;
+export function kitSofa(m: MeshSink, x: number, z: number, width: number, top: number, heading: number,
+  arm = Math.min(.13, width * .08)): boolean {
+  const seat = fixtureSheet("sofa-seat"), sy = (top - FLOOR) / seat.contacts.seat![1]!;
+  const [armWidth = .16, armHeight = .63] = size("sofa-arm");
   const lane = (width - 2 * arm) / 2, c = Math.cos(heading), s = Math.sin(heading);
   const along = (a: number): [number, number] => [x + a * s, z - a * c];
   let drawn = true;
   for (const side of [-1, 1]) {
     const [ax, az] = along(side * (width - arm) / 2), [sx, sz] = along(side * lane / 2);
-    drawn = kitAt(m, "sofa-arm", ax, az, heading, { scale: [1, sy, 1] }) && drawn;
-    drawn = kitAt(m, "sofa-seat", sx, sz, heading, { scale: [lane / seat, sy, 1] }) && drawn;
+    drawn = kitAt(m, "sofa-arm", ax, az, heading, { scale: [arm / armWidth, (top - FLOOR + .13) / armHeight, 1] }) && drawn;
+    drawn = kitAt(m, "sofa-seat", sx, sz, heading, { scale: [lane / seat.size[0]!, sy, 1] }) && drawn;
   }
   return drawn;
 }

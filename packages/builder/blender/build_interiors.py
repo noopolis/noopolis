@@ -113,6 +113,12 @@ def build(name, builder, lod, rays):
         grain(shape, width, depth, .42 if name == "coffee-table" else height)
     tris = triangles(shape)
     shades = occlusion(tris, sheet, rays)
+    if sheet.get("smooth"):
+        samples = {}
+        for (part, *points), shade in zip(tris, shades):
+            for p in points:
+                samples.setdefault((part, p), []).append(shade)
+        smooth = {key: sum(values) / len(values) for key, values in samples.items()}
     # One part per primitive group: vertices are shared where position, part and shade agree.
     parts = {}
     for (part, a, b, c), shade in zip(tris, shades):
@@ -121,6 +127,8 @@ def build(name, builder, lod, rays):
         index, pos, fld, out = entry
         corner = []
         for p in (a, b, c):
+            if sheet.get("smooth"):
+                q = smooth[part, p]
             key = (round(p[0], 4), round(p[1], 4), round(p[2], 4), q)
             if key not in index:
                 index[key] = len(pos)

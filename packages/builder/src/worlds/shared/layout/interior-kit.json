@@ -103,13 +103,14 @@
      0.75
     ]
    },
-   "far": 72,
-   "near": 1136,
+   "far": 120,
+   "near": 1420,
    "size": [
     1.12,
     0.84,
     0.86
    ],
+   "smooth": true,
    "wall": true
   },
   "baluster": {
@@ -983,6 +984,9 @@
    "wall": false
   },
   "sofa-arm": {
+   "colors": {
+    "welt": "#a06551"
+   },
    "contacts": {
     "armrest": [
      0,
@@ -990,17 +994,36 @@
      0
     ]
    },
-   "far": 12,
-   "near": 296,
+   "far": 56,
+   "near": 1564,
    "size": [
     0.16,
-    0.64,
+    0.63,
     0.86
    ],
+   "smooth": true,
    "wall": true
   },
   "sofa-seat": {
+   "colors": {
+    "welt": "#a06551"
+   },
    "contacts": {
+    "backTop": [
+     0,
+     0.93,
+     -0.255
+    ],
+    "backrest": [
+     0,
+     0.62,
+     -0.14
+    ],
+    "front": [
+     0,
+     0.44,
+     0.33
+    ],
     "seat": [
      0,
      0.44,
@@ -1013,12 +1036,15 @@
     ]
    },
    "far": 48,
-   "near": 760,
+   "near": 2392,
+   "seatDepth": 0.47,
    "size": [
     0.8,
-    0.84,
+    0.93,
     0.86
    ],
+   "smooth": true,
+   "stretchTo": 0.44,
    "wall": true
   },
   "stock-shelves": {
