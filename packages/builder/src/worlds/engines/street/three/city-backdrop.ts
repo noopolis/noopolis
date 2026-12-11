@@ -14,6 +14,7 @@
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
+import { planFleetStep } from "../layout/city-canal-boats.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
@@ -93,7 +94,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
     prepare: () => index.prepare(),
-    idle: warmLandmarks(map),
+    idle: idleWork(warmLandmarks(map), planBoats(map)),
     levels: [
       {
         size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
@@ -169,6 +170,20 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ghosts: (focus, view, opened) => backdropGhosts(index, focus, view, new Set(opened)),
     ghostLines: (buildings) => ghostLines(index, buildings),
     light: () => index.light,
+  };
+}
+
+// The work a source does while every tile in view is built: one piece after another, each true once done.
+function idleWork(...works: (() => boolean)[]): () => boolean {
+  return () => works.every((work) => work());
+}
+
+// The canal boats' routes, planned a few milliseconds at a time.
+function planBoats(map: CityMap): () => boolean {
+  return () => {
+    const until = globalThis.performance.now() + 3;
+    while (!planFleetStep(map)) if (globalThis.performance.now() > until) return false;
+    return true;
   };
 }
 
