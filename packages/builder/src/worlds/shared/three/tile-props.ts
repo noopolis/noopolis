@@ -6,6 +6,27 @@ import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 const NEAR_SCALE = 28;
 const source = { stride: trafficInstanceFloats };
 
+// Each tile's props as instance floats, worked out once: the set of tiles in view changes as the camera moves, the
+// props on a tile never do.
+const transformsOf = new WeakMap<TileDraw["tile"], Float32Array>();
+function tileTransforms(tile: TileDraw["tile"]): Float32Array {
+  let instances = transformsOf.get(tile);
+  if (instances) return instances;
+  instances = new Float32Array(tile.props.length * trafficInstanceFloats);
+  tile.props.forEach((prop, index) => {
+    const offset = index * trafficInstanceFloats;
+    instances!.set(prop.at, offset);
+    instances![offset + 3] = prop.scale;
+    instances![offset + 4] = Math.cos(prop.yaw);
+    instances![offset + 5] = Math.sin(prop.yaw);
+    instances![offset + 10] = 8;
+    instances![offset + 11] = prop.widthScale ?? 1;
+    instances![offset + 12] = 1;
+  });
+  transformsOf.set(tile, instances);
+  return instances;
+}
+
 export class TileProps extends TreeDraws {
   private prior: readonly TileDraw[] = [];
   private selected: Vertices[] = [];
@@ -53,16 +74,11 @@ export class TileProps extends TreeDraws {
     let count = 0;
     for (const { tile } of tiles) count += tile.props.length;
     const instances = new Float32Array(count * trafficInstanceFloats);
-    let index = 0;
-    for (const { tile } of tiles) for (const prop of tile.props) {
-      const offset = index++ * trafficInstanceFloats;
-      instances.set(prop.at, offset);
-      instances[offset + 3] = prop.scale;
-      instances[offset + 4] = Math.cos(prop.yaw);
-      instances[offset + 5] = Math.sin(prop.yaw);
-      instances[offset + 10] = 8;
-      instances[offset + 11] = prop.widthScale ?? 1;
-      instances[offset + 12] = 1;
+    let offset = 0;
+    for (const { tile } of tiles) {
+      const own = tileTransforms(tile);
+      instances.set(own, offset);
+      offset += own.length;
     }
     return instances;
   }

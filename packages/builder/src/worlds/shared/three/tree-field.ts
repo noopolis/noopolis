@@ -82,11 +82,13 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   source.cells.forEach((cell, c) => {
     const band = bands[c]!;
     if (band < 0) return;
-    for (const tree of cell.trees) {
-      if (hidden.has(tree)) continue;
-      const model = source.model(tree, band, day), list = byModel.get(model);
-      if (list) list.push(tree);
-      else byModel.set(model, [tree]);
+    for (const [model, trees] of cellGroups(source, cell, band, day)) {
+      let list = byModel.get(model);
+      for (const tree of trees) {
+        if (hidden.has(tree)) continue;
+        if (list) list.push(tree);
+        else byModel.set(model, list = [tree]);
+      }
     }
   });
   const frame: TreeFrame = { source, day, instances: source.instances(day), groups: [...byModel].map(([model, trees]) => ({ model, trees: Int32Array.from(trees) })) };
@@ -96,3 +98,21 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
 }
 
 const keys = new WeakMap<TreeFrame, string>(), looks = new WeakMap<TreeFrame, string>();
+
+// A cell's trees by the model each takes at a distance on a day, in tree order, kept for the band the cell last drew
+// at: a moving camera changes the band of a few cells a frame, not of all.
+const cells = new WeakMap<TreeCell, { key: string; groups: Map<Vertices, number[]> }>();
+function cellGroups(source: TreeSource, cell: TreeCell, band: number, day: number): Map<Vertices, number[]> {
+  const key = band + "|" + day + "|" + treeAssetVersion();
+  let held = cells.get(cell);
+  if (held?.key !== key) {
+    const groups = new Map<Vertices, number[]>();
+    for (const tree of cell.trees) {
+      const model = source.model(tree, band, day), list = groups.get(model);
+      if (list) list.push(tree);
+      else groups.set(model, [tree]);
+    }
+    cells.set(cell, held = { key, groups });
+  }
+  return held.groups;
+}
