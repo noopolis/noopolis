@@ -5,7 +5,7 @@ import * as React from "react";
 import type { Person } from "@noopolis/model";
 import { Card, DocRow, Row, Section } from "@noopolis/ui/react";
 import { profilePresets, type CatalogItem, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
-import { editProject, openTextEditor, useTechnicalDetails } from "../shared/index.ts";
+import { editProject, openTextEditor } from "../shared/index.ts";
 
 const CUSTOM = "custom";
 
