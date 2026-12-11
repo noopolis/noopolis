@@ -25,6 +25,10 @@ export function stitchCircuitPaths(paths: readonly number[][][], rail = false): 
         cur.splice(cur.length - 1, 0, [holdProg, last[1]!, last[2]!, last[3]!, last[4]!]);
       }
     }
+  }
+  // A short crossover can change its departure heading. Join only once every heading is final.
+  for (const [i, cur] of paths.entries()) {
+    const next = paths[(i + 1) % paths.length]![0]!;
     const end = cur.at(-1)!;
     end[1] = next[1]!;
     end[2] = next[2]!;
@@ -59,5 +63,18 @@ function crossOver(course: number[][], to: readonly number[]): void {
     if (left[i]! > span) return;
     const a = course[Math.max(0, i - 1)]!, b = course[Math.min(course.length - 1, i + 1)]!;
     if (a !== b) row[4] = round4(Math.atan2(b[3]! - a[3]!, b[1]! - a[1]!));
+  });
+}
+
+// Check the generated service before publishing any routes, vehicles or stop metadata for it.
+export function validTransitCircuit(stops: readonly { id: string; dwell_ticks: number; travel_ticks: number; path: number[][] }[]): boolean {
+  if (stops.length < 2 || new Set(stops.map(stop => stop.id)).size !== stops.length) return false;
+  return stops.every((stop, i) => {
+    const path = stop.path, next = stops[(i + 1) % stops.length]!.path[0];
+    const end = path.at(-1);
+    return !!next && !!end && path.length >= 2 && path[0]![0] === 0 && end[0] === 1 &&
+      [stop.travel_ticks, stop.dwell_ticks].every(ticks => Number.isSafeInteger(ticks) && ticks > 0) &&
+      path.every((row, j) => row.length === 5 && row.every(Number.isFinite) && (!j || row[0]! > path[j - 1]![0]!)) &&
+      end.slice(1).every((value, j) => value === next[j + 1]);
   });
 }

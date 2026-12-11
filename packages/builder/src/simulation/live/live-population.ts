@@ -279,7 +279,8 @@ export function installPopulationCohorts(
   if (!places.length) return;
   const streetScale = streets?.city.residentScale ?? 1;
   const speedScale = worldUnitsPerMeter(streetScale);
-  const transitNetwork = resolveCityTransit(project);
+  const network = resolveCityTransit(project);
+  const transitNetwork = network && { ...network, lines: network.lines.filter(line => world.services?.[`line-${line.id}`]) };
   const boards = railBoardPlaces(project.population, settings, transitNetwork);
   for (const board of boards) {
     const portal = board.origin.portal;
