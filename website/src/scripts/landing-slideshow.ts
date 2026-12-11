@@ -4,6 +4,13 @@
 const SLIDE_INTERVAL_MS = 6600;
 const FIRST_VIDEO_DELAY_MS = 450;
 
+// How long one city dissolves into the next: the stylesheet's --dissolve, in milliseconds.
+function dissolveMs(): number {
+  const value = getComputedStyle(document.documentElement).getPropertyValue("--dissolve").trim();
+  const seconds = Number.parseFloat(value);
+  return Number.isFinite(seconds) ? seconds * (value.endsWith("ms") ? 1 : 1000) : 1600;
+}
+
 interface SlideNode {
   el: HTMLElement;
   id: string;
@@ -88,6 +95,10 @@ export function initLandingSlideshow(): void {
   const cityEl = document.querySelector<HTMLElement>("[data-scene-city]");
   const tagEl = document.querySelector<HTMLElement>("[data-scene-tag]");
   const locEl = document.querySelector<HTMLElement>("[data-scene-location]");
+  const card = document.querySelector<HTMLElement>("[data-city-card]");
+  const cardKicker = card?.querySelector<HTMLElement>("[data-card-kicker]");
+  const cardName = card?.querySelector<HTMLElement>("[data-card-name]");
+  const cardPlace = card?.querySelector<HTMLElement>("[data-card-place]");
 
   const motionQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
   let reducedMotion = motionQuery.matches;
@@ -95,6 +106,9 @@ export function initLandingSlideshow(): void {
   let paused = reducedMotion;
   let videosStarted = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  // The slide fading out keeps playing its clip until the dissolve ends, instead of falling back to its poster.
+  let leaving: SlideNode | null = null;
+  let leavingTimer: ReturnType<typeof setTimeout> | null = null;
 
   function updateToggleIcon(): void {
     if (!toggleBtn) return;
@@ -115,6 +129,15 @@ export function initLandingSlideshow(): void {
     if (locEl) locEl.textContent = slide.location;
     for (let i = 0; i < dots.length; i++) {
       dots[i]?.setAttribute("aria-selected", String(i === index));
+    }
+    if (card && cardKicker && cardName && cardPlace) {
+      cardKicker.textContent = slide.shotLabel;
+      cardName.textContent = slide.city;
+      cardPlace.textContent = slide.location;
+      // Restart the title's rise for the city now dissolving in.
+      card.classList.remove("is-showing");
+      void card.offsetWidth;
+      card.classList.add("is-showing");
     }
   }
 
@@ -165,6 +188,8 @@ export function initLandingSlideshow(): void {
         ensureVideo(slide, !paused, resetActive);
       } else if (i === nextIndex) {
         ensureVideo(slide, false, true);
+      } else if (slide === leaving) {
+        continue;
       } else {
         releaseVideo(slide);
       }
@@ -194,7 +219,15 @@ export function initLandingSlideshow(): void {
     prev.el.classList.add("is-leaving");
     next.el.classList.remove("is-leaving");
     next.el.classList.add("is-active");
-    window.setTimeout(() => prev.el.classList.remove("is-leaving"), 950);
+    if (leavingTimer !== null) clearTimeout(leavingTimer);
+    if (leaving && leaving !== next) leaving.el.classList.remove("is-leaving");
+    leaving = prev;
+    leavingTimer = window.setTimeout(() => {
+      prev.el.classList.remove("is-leaving");
+      leaving = null;
+      leavingTimer = null;
+      syncMediaWindow(false);
+    }, dissolveMs() + 50);
     active = nextIndex;
     updateMeta(active);
     syncMediaWindow(true);

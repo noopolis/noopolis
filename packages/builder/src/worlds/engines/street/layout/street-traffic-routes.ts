@@ -4,6 +4,7 @@
 // offsets into the city's driving lane, and queues smoothly at live red signals with zero jump.
 import { ROAD_Y } from "./city-map-levels.ts";
 import type { SessionTrafficRoadMeta } from "./city-traffic-lower.ts";
+import { flowSlot, routeEndFade } from "./street-flow-slots.ts";
 import { buildSmoothedLaneCurve, sampleSmoothedLaneCurve } from "./street-road-curves.ts";
 
 export type RoadDriveSide = "left" | "right";
@@ -43,6 +44,8 @@ export interface FlowVehiclePose {
   readonly moving: boolean;
   readonly waiting: boolean;
   readonly architecture: string;
+  // Below 1 while the vehicle enters at the start of an open route or leaves at its end.
+  readonly alpha?: number;
 }
 
 const AMBER_TICKS = 1;
@@ -348,10 +351,10 @@ export function visibleFlowVehicles(
       const rand = seededRng(mixSeed(seedHash, route.index, mIdx + 11));
       const basePhase = rand();
       const speed = baseSpeed * (0.9 + rand() * 0.2);
-      const slotGap = route.length / count;
       for (let k = 0; k < count; k++) {
-        const jitter = (rand() - 0.5) * Math.min(slotGap * 0.25, 2.0 * scale);
-        const baseRaw = basePhase * route.length + k * slotGap + jitter + renderTick * speed;
+        // Each vehicle keeps its own slot whatever the count: the golden-ratio sequence spreads any number of
+        // slots nearly evenly, so a vehicle joining or leaving the flow never moves the others along the road.
+        const baseRaw = flowSlot(basePhase, k) * route.length + renderTick * speed;
         const { dist: baseDist, waiting } = signalControlledDistance(baseRaw, route, signals, renderTick, speed, scale);
         const maxAttempts = accept ? 16 : 1;
         for (let attempt = 0; attempt < maxAttempts; attempt++) {
@@ -359,6 +362,8 @@ export function visibleFlowVehicles(
           const [x, y, z, heading] = sampleRoadRoute(route, dist, driveSide, scale);
           if (x < minX || x > maxX || z < minZ || z > maxZ) { if (attempt === 0) break; continue; }
           if (accept && !accept(x, z, heading, mode)) continue;
+          const alpha = routeEndFade(route, dist, speed);
+          if (alpha <= 0) break;
           const id = `flow/${mode}/${route.index}/${k}`;
           out.push({
             id,
@@ -370,6 +375,7 @@ export function visibleFlowVehicles(
             moving: !waiting,
             waiting,
             architecture,
+            ...(alpha < 1 && { alpha }),
           });
           break;
         }

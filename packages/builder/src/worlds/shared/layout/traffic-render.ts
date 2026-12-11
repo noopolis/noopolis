@@ -1,6 +1,6 @@
 import { robotMotionPoint } from "./robot-body-motion.ts";
 import { gaitPoint, type BodyGait } from "./body-gait.ts";
-import type { Point, SceneCamera, Vec3 } from "./scene-camera.ts";
+import { dot, type EyeProjection, type Point, type SceneCamera, type Vec3 } from "./scene-camera.ts";
 
 // Where a traffic body stands and how it is posed, as the painters place its model points.
 export interface TrafficPlacement {
@@ -19,8 +19,24 @@ export function trafficPoint(point: Point, instance: TrafficPlacement): Vec3 {
   return [(at[0] ?? 0) + scale * (c * x - s * z), (at[1] ?? 0) + scale * y, (at[2] ?? 0) + scale * (s * x + c * z)];
 }
 
-export function trafficVisible(item: { at: Point; scale: number; mesh: { radius?: number | undefined } },
-  camera: Pick<SceneCamera, "project" | "scale" | "w" | "h">): boolean {
-  const p = camera.project(item.at), r = (item.mesh.radius ?? NaN) * item.scale * camera.scale;
+type ViewCamera = Pick<SceneCamera, "project" | "scale" | "w" | "h"> & Partial<Pick<SceneCamera, "perspective" | "right" | "down" | "front">>;
+type EyeView = Pick<SceneCamera, "w" | "h" | "right" | "down" | "front">;
+
+export function trafficVisible(item: { at: Point; scale: number; mesh: { radius?: number | undefined } }, camera: ViewCamera): boolean {
+  const reach = (item.mesh.radius ?? NaN) * item.scale;
+  const { perspective, right, down, front } = camera;
+  if (perspective && right && down && front) return sphereInView(item.at, reach, perspective, { w: camera.w, h: camera.h, right, down, front });
+  const p = camera.project(item.at), r = reach * camera.scale;
   return p.x + r >= 0 && p.y + r >= 0 && p.x - r <= camera.w && p.y - r <= camera.h;
+}
+
+// An eye camera sees a body whose bounding sphere reaches into its view, even while the body's anchor stands
+// beside or behind it: a train pulling out past a platform camera fills the frame after its nose has passed.
+function sphereInView(at: Point, reach: number, eye: EyeProjection, camera: EyeView): boolean {
+  const depth = dot(eye.eye, camera.front) - dot(at, camera.front);
+  const x = dot(at, camera.right) - dot(eye.eye, camera.right), y = dot(at, camera.down) - dot(eye.eye, camera.down);
+  const a = camera.w / (2 * eye.focal), b = camera.h / (2 * eye.focal);
+  // Signed distances outside the near and far planes and the four sides; the sphere is seen if none exceeds its reach.
+  return depth + reach >= eye.near && depth - reach <= eye.far &&
+    (Math.abs(x) - a * depth) / Math.hypot(1, a) <= reach && (Math.abs(y) - b * depth) / Math.hypot(1, b) <= reach;
 }

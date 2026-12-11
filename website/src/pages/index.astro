@@ -5,6 +5,7 @@ import { createRequire } from 'node:module';
 import { builderFontHref } from '../../scripts/builder-assets.ts';
 import { LANDING_SLIDES } from '../data/landing-slides.ts';
 import '../styles/landing.css';
+import '../styles/landing-city-card.css';
 
 const fontHref = await builderFontHref();
 const builderRoot = path.dirname(createRequire(import.meta.url).resolve('@noopolis/builder/package.json'));
@@ -90,6 +91,12 @@ const first = LANDING_SLIDES[0]!;
       </div>
 
       <div class="scrim" aria-hidden="true"></div>
+
+      <div class="city-card is-showing" data-city-card aria-hidden="true">
+        <span class="city-card-kicker" data-card-kicker>{first.shotLabel}</span>
+        <span class="city-card-name" data-card-name>{first.city}</span>
+        <span class="city-card-place" data-card-place>{first.location}</span>
+      </div>
 
       <header class="topnav">
         <a class="brand" href="/" aria-label="Noopolis">

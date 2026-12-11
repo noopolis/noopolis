@@ -1,11 +1,11 @@
 // Run after capture with the same --scratch directory. Requires ffmpeg and ffprobe.
 import { execFile } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { TrafficFrame, TrafficSample } from "./landing-traffic-capture.ts";
-import { cameraPath, LANDING_SHOTS, type LandingShot } from "./landing-shots.ts";
+import { readTraffic, type TrafficFrame, type TrafficSample } from "./landing-traffic-capture.ts";
+import { cameraPath, easedTravel, LANDING_SHOTS, type LandingShot } from "./landing-shots.ts";
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL("../../..", import.meta.url));
@@ -87,7 +87,12 @@ async function checkPictures(file: string, shot: LandingShot): Promise<string> {
     return Math.hypot(nx - x, ny - y, nz - z);
   });
   const average = steps.reduce((sum, step) => sum + step, 0) / steps.length;
-  const variation = Math.max(...steps.map(step => Math.abs(step / average - 1)));
+  // The camera eases in and out, so each step is held to its share of the eased travel.
+  const total = steps.reduce((sum, step) => sum + step, 0);
+  const variation = Math.max(...steps.map((step, i) => {
+    const expected = (easedTravel((i + 1) / (count - 1)) - easedTravel(i / (count - 1))) * total;
+    return Math.abs(step / expected - 1);
+  }));
   check(variation < MAX_PATH_STEP_VARIATION, shot.id, `camera steps vary by ${(variation * 100).toFixed(2)}%`);
   return `luma swing ${swing.toFixed(1)}, step ${average.toFixed(2)}u, max deviation ${(variation * 100).toFixed(2)}%, duplicates ${duplicates}, peak change ${peakJump.toFixed(2)}× local median`;
 }
@@ -126,7 +131,7 @@ async function visibleCrossingProgress(frames: readonly TrafficFrame[]): Promise
 }
 
 async function checkTraffic(shot: LandingShot): Promise<string> {
-  const frames = JSON.parse(await readFile(path.join(scratch, `${shot.id}-traffic.json`), "utf8")) as TrafficFrame[];
+  const frames = await readTraffic(path.join(scratch, `${shot.id}-traffic.jsonl`));
   check(frames.length === Math.round(shot.durationSec * shot.fps) && frames.every((frame, i) => frame.frame === i),
     shot.id, "motion trace must cover every captured frame");
   const walkSteps: number[] = [], vehicleSteps: number[] = [];

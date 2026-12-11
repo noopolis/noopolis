@@ -21,6 +21,37 @@ function mixPose(a: Pose, b: Pose, amount: number): Pose {
     at(a, 3) + Math.atan2(Math.sin(difference), Math.cos(difference)) * amount];
 }
 
+// A rail car runs either end first. When its heading turns about by more than this between two samples it has
+// reversed at the end of its line: the body stays on the track's axis instead of spinning round in its place.
+const REVERSAL = 2.5;
+const RAIL_MODES = new Set(["train", "rail", "tram", "subway", "metro", "monorail", "funicular"]);
+function mixRailPose(a: Pose, b: Pose, amount: number): Pose {
+  let turn = Math.atan2(Math.sin(at(b, 3) - at(a, 3)), Math.cos(at(b, 3) - at(a, 3)));
+  if (Math.abs(turn) <= REVERSAL) return mixPose(a, b, amount);
+  turn -= Math.sign(turn) * Math.PI;
+  return [mix(at(a, 0), at(b, 0), amount), mix(at(a, 1), at(b, 1), amount), mix(at(a, 2), at(b, 2), amount), at(a, 3) + turn * amount];
+}
+
+// A recording can also turn a rail car's heading round over several samples, as it pulls in or where it stands. A
+// rail car never turns on the spot: its body lies along its last move (or its first heading, before it has moved),
+// the end nearer the recorded heading first.
+const RAIL_MOVE = 0.05;
+function railTrail(trail: NonEmpty<Pose>): NonEmpty<Pose> {
+  const moves = trail.map((pose, i) => {
+    const from = trail[i - 1];
+    if (!from) return undefined;
+    const dx = at(pose, 0) - at(from, 0), dz = at(pose, 2) - at(from, 2);
+    return Math.hypot(dx, dz) > RAIL_MOVE ? Math.atan2(dz, dx) : undefined;
+  });
+  let along = moves.find(move => move !== undefined) ?? at(trail[0], 3);
+  const [first, ...rest] = trail.map((pose, i): Pose => {
+    along = moves[i] ?? along;
+    const facing = Math.cos(at(pose, 3) - along) >= 0 ? along : along + Math.PI;
+    return [at(pose, 0), at(pose, 1), at(pose, 2), facing];
+  });
+  return [first ?? trail[0], ...rest];
+}
+
 const ROAD_VEHICLE_MODES = new Set(["car", "drive", "van", "taxi"]);
 
 // Simfile records a walker's or road vehicle's corners at the times they were reached.
@@ -124,7 +155,8 @@ export function frameTransition(before: LiveFrame | null | undefined, after: Liv
       if (!old) return [];
       const track = vehicleTracks?.[i];
       const car = (track && along(track, amount, next)) || old;
-      const where = nonEmpty(next.trail) ? sampleSteps(next.trail, amount, mixPose) : old.at;
+      const rail = RAIL_MODES.has(String(next.mode));
+      const where = nonEmpty(next.trail) ? sampleSteps(rail ? railTrail(next.trail) : next.trail, amount, rail ? mixRailPose : mixPose) : old.at;
       const motion = track?.motion;
       if (motion && motion.length > 1) {
         const slice = Math.floor(amount * (motion.length - 1));
