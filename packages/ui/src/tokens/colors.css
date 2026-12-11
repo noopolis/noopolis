@@ -75,6 +75,15 @@
   --series-6: #ef6c50;
   --series-7: #d598c5;
 
+  /* Speakers: one colour per person who talks (speaker-1..6, by the person's place in the design), shared by the
+     chat window, the speaking dot and the name tag. Text-safe (>= 4.5:1 on every surface and on glass) and apart under CVD. */
+  --speaker-1: #cfdf76;
+  --speaker-2: #ff8207;
+  --speaker-3: #10daff;
+  --speaker-4: #00c073;
+  --speaker-5: #a296ff;
+  --speaker-6: #ffa4bf;
+
   /* Floating glass over the world, and soft fills inside it. */
   --glass: rgb(22 25 33 / 0.78);
   --glass-strong: rgb(23 25 32 / 0.95);
@@ -185,6 +194,14 @@
   --series-5: #102068;
   --series-6: #bc4217;
   --series-7: #983886;
+
+  /* Speakers deepened for >= 4.5:1 on light surfaces, apart under CVD. */
+  --speaker-1: #5a3400;
+  --speaker-2: #c91439;
+  --speaker-3: #0f5cde;
+  --speaker-4: #066b00;
+  --speaker-5: #2f0b55;
+  --speaker-6: #7d457b;
 
   /* Floating glass over the world in light mode. */
   --glass: rgb(252 252 250 / 0.91);
