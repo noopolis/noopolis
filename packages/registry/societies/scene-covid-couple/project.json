@@ -103,10 +103,9 @@
         "seed": "- Met Julián at the 2016 Feria del Libro.\n- 2020-03-19: the president announced mandatory isolation from midnight, decree 297/2020.\n- Wednesday 2020-03-25: first workday indoors after the 23 March bridge holiday and the 24 March national holiday; her first online class is at 09:00.\n",
         "clothes": {
           "worn": {
-            "top": "shirt",
+            "top": "sweater",
             "legs": "trousers",
-            "feet": "shoes",
-            "accessory": "scarf"
+            "feet": "shoes"
           }
         },
         "items": [
@@ -190,6 +189,10 @@
               "voice": "Mara's inner masculine. Wants a straight answer and a clear plan: ask him directly, set a deadline, decide."
             }
           ]
+        },
+        "age": 34,
+        "appearance": {
+          "description": "Chestnut brown hair in a loose bun, light olive skin, round glasses. A mustard cardigan over a cream tee, grey leggings and brown slippers."
         }
       },
       {
@@ -212,11 +215,9 @@
         "seed": "- Met Mara at the 2016 Feria del Libro.\n- Mid-March 2020: all his gigs were cancelled.\n",
         "clothes": {
           "worn": {
-            "head": "cap",
             "top": "shirt",
             "legs": "trousers",
-            "feet": "shoes",
-            "accessory": "bag"
+            "feet": "sandals"
           }
         },
         "items": [
@@ -283,6 +284,10 @@
               "voice": "Julián's inner feminine. Feels how tense Mara is and wants closeness: to listen, to ask how she really is."
             }
           ]
+        },
+        "age": 36,
+        "appearance": {
+          "description": "Short black hair, a short beard, light skin. A faded grey t-shirt, navy track pants and black sandals."
         }
       }
     ],
