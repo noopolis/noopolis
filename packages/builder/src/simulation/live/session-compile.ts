@@ -56,7 +56,7 @@ export const prepareLoadedSession = (project: Society, crowd = true): Promise<Pr
 // The compile worker's messages: the page asks with a design and an id, the worker answers with that id; asked for
 // an `early` session of a design with a crowd, with the session without its crowd. It also lays a design's world
 // out: each part of the layout as it is done, then a reply with no part.
-export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean }
+export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean | "if-needed" }
   | { type: "lay-out"; id: number; project: Society }
   | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
@@ -99,6 +99,10 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     const reply = (prepared: PreparedInput): void => port.postMessage({ type: "compiled", id, prepared });
     void (async () => {
       const whole = cache && await cache.key(project).catch(() => null), key = whole && (crowd ? whole : whole + "\nwithout crowd");
+      if (whole && !crowd && data.early === "if-needed") {
+        const ready = await cache?.get(whole).catch(() => null);
+        if (ready) return reply(ready);
+      }
       const kept = key && await cache?.get(key).catch(() => null);
       if (kept) return reply(kept);
       const prepared = await compile(project, crowd);

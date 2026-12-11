@@ -60,7 +60,7 @@ function ask(at: Compiler, project: Society, early = false): Promise<PreparedInp
     waiting.set(id, { at, project, done });
     try {
       handOfflineMap(at, port, project);
-      port.postMessage({ type: "compile", id, project, ...(early && { early }) } satisfies CompileRequest);
+      port.postMessage({ type: "compile", id, project, ...(early && { early: "if-needed" as const }) } satisfies CompileRequest);
     }
     catch { fallBack(at); }
   });
