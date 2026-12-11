@@ -60,10 +60,10 @@ function walk(pose: AgentPose): Walk {
   };
 }
 
-async function visit(t: TestContext, skin: string, count: number) {
-  const project = blankProject("Untitled", "organization", skin);
-  // A skin never names the layout, so the summit visit chooses the summit layout as well as its skin.
-  if (skin === "summit") setLayout(project, project, "summit");
+async function visit(t: TestContext, layoutId: string, count: number) {
+  const project = blankProject("Untitled", "organization");
+  // Exercise a standalone floor plan. The building starter places a staffed office in a town.
+  setLayout(project, project, layoutId);
   project.name = "Kestrel Cartography";
   const root = project.teams[0];
   assert.ok(root);
