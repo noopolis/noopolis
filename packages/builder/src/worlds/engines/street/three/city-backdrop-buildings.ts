@@ -8,7 +8,7 @@ import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-land
 import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
-import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { screenWalls } from "./city-backdrop-screens.ts";
@@ -18,13 +18,12 @@ import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./ci
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-porteno.ts";
+import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 
-// A roof ridge: the long axis (ux, uz), the ridge's place vc along the short axis, the half width, eave and rise.
-interface Gable { ux: number; uz: number; vc: number; half: number; eave: number; rise: number }
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
@@ -112,38 +111,6 @@ function wallColor(building: MapBuilding, seed: number, city = "amsterdam", size
   return year >= 1820 && year < 1920 && seed % 7 === 0 ? pick(PLASTER, seed >>> 3) : pick(BRICKS, seed >>> 3);
 }
 
-// The ridge of a gabled house along the long side of its smallest enclosing rectangle.
-function gableOf(outer: readonly Point2[], top: number, floor: number, steep = false, lowPitch = false): Gable | undefined {
-  let best: { ux: number; uz: number; u: number; v: number; vc: number; size: number } | undefined;
-  for (let i = 0; i < outer.length; i++) {
-    const a = outer[i]!, b = outer[(i + 1) % outer.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (length < 1e-6) continue;
-    const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length;
-    let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
-    for (const [x, z] of outer) {
-      const u = x * ux + z * uz, v = -x * uz + z * ux;
-      [u0, u1, v0, v1] = [Math.min(u0, u), Math.max(u1, u), Math.min(v0, v), Math.max(v1, v)];
-    }
-    const size = (u1 - u0) * (v1 - v0);
-    if (!best || size < best.size) best = { ux, uz, u: u1 - u0, v: v1 - v0, vc: (v0 + v1) / 2, size };
-  }
-  if (!best) return undefined;
-  // Turn the axes so u is the long side.
-  const along = best.u >= best.v;
-  const ux = along ? best.ux : -best.uz, uz = along ? best.uz : best.ux;
-  const half = (along ? best.v : best.u) / 2;
-  let vc = best.vc;
-  if (!along) {
-    let low = Infinity, high = -Infinity;
-    for (const [x, z] of outer) { const v = -x * uz + z * ux; [low, high] = [Math.min(low, v), Math.max(high, v)]; }
-    vc = (low + high) / 2;
-  }
-  const rise = lowPitch
-    ? Math.min(0.38 * half, 1.35, (top - floor) * 0.25)
-    : steep ? Math.min(1.15 * half, (top - floor) * 0.45) : Math.min(1.15 * half, 1.8, (top - floor) * 0.4);
-  return rise > 0.2 && half > 0.3 ? { ux, uz, vc, half, eave: top - rise, rise } : undefined;
-}
-
 // A spire over a part's footprint: the apex over the middle of its corners, as steep as a tower's.
 function spireOf(outer: readonly Point2[], top: number, floor: number, size: number): Spire | undefined {
   let x = 0, z = 0;
@@ -181,19 +148,23 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     : custom || florence ? (building.use === "house" || building.use === "shop" || building.use === "civic") && building.roof !== "flat" && size < (pal.roofPitchAreaLimit ?? 400)
     : paris ? building.use === "house" && building.roof === "gabled" && size < GABLE_AREA
     : dressed ? zakkyoPitchedRoof(city, building) && size < GABLE_AREA
-    : building.use === "house" && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
-  const gable = ridged && building.rings.length === 1 ? gableOf(outer, top, floor, part, (florence || dressed || !!pal.lowPitchRoofs) && !part) : undefined;
+    : (building.use === "house" || (city === "amsterdam" && building.use === "shop")) && (building.roof === "unknown" || building.roof === "gabled") && size < GABLE_AREA;
+  const gable = !ridged || building.rings.length !== 1 ? undefined
+    : gableOf(outer, top, floor, part, (florence || dressed || !!pal.lowPitchRoofs) && !part);
+  // Amsterdam's deeper blocks with no mapped roof shape: a row of ridges, not a flat slab.
+  const rows = city === "amsterdam" && !part && !gable && !boat && building.roof === "unknown" && size >= GABLE_AREA &&
+    building.rings.length === 1 && ["house", "shop", "civic"].includes(building.use) ? ridgesOf(outer, top, floor) : undefined;
   const style = classical && outline.use === "house" && outline.rings.length > 1 ? FacadeStyle.block
     : streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline);
   return {
-    building, floor, top, ...(gable && { gable }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style,
+    building, floor, top, ...(gable ? { gable } : rows && { gable: rows }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style,
     seed, area: size, group: part ? outline.index : -1,
     roof: boat ? pick(BOAT_ROOF, seed)
       : (dressed || custom) ? pal.roofColor(building, seed, !!(gable || spire))
         : florence ? (gable || spire ? pick(FLORENCE_TERRACOTTA, seed >>> 5) : pick(FLORENCE_ROOF_FLAT, seed >>> 5))
           : paris ? (spire || building.use === "church" || building.use === "civic" || (gable && building.roof === "gabled")
             ? pick(PARIS_SLATES, seed >>> 5) : pick(PARIS_ZINC, seed >>> 5))
-            : gable || spire ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
+            : gable || spire || rows ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
 }
@@ -202,10 +173,7 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
 export function heightAt(shell: Shell, x: number, z: number): number {
   if (shell.platform) return shell.platform.eave;
   if (shell.spire) return shell.spire.eave;
-  const g = shell.gable;
-  if (!g) return shell.top;
-  const v = -x * g.uz + z * g.ux;
-  return g.eave + g.rise * Math.max(0, 1 - Math.abs(v - g.vc) / g.half);
+  return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
 }
 
 export interface BuildingOptions {
@@ -329,15 +297,8 @@ function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
 interface Face { a: Point2; wall: FacadeWall; shade: number }
 
-// An edge, split where it crosses the ridge so the wall top follows the gable's peak.
-export function splitAtRidge(shell: Shell, a: Point2, b: Point2): Point2[] {
-  const g = shell.gable;
-  if (!g) return [a, b];
-  const sa = -a[0] * g.uz + a[1] * g.ux - g.vc, sb = -b[0] * g.uz + b[1] * g.ux - g.vc;
-  if (sa * sb >= 0) return [a, b];
-  const t = sa / (sa - sb);
-  return [a, [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], b];
-}
+// An edge, split where it crosses a ridge or a valley so the wall top follows each gable.
+export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] => splitAtFolds(shell.gable, a, b);
 
 // A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
 // above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
@@ -369,32 +330,6 @@ function roof(sink: BackdropSink, shell: Shell, coveredOuter?: Uint8Array): void
     }
     return;
   }
-  const g = shell.gable;
-  if (!g) return void sink.polygon(shell.building.rings, shell.top, shell.roof);
-  // Each footprint triangle cut along the ridge, its corners lifted onto the two slopes.
-  for (const triangle of triangulate(shell.building.rings))
-    for (const side of [1, -1]) {
-      const part = clipSide(triangle, g, side);
-      // The slope on side +1 faces along (-uz, ux).
-      const light = 0.9 + side * (0.08 * g.ux - 0.06 * g.uz);
-      for (let i = 1; i + 1 < part.length; i++) {
-        const [a, b, c] = [part[0]!, part[i]!, part[i + 1]!];
-        sink.triangle([a[0], heightAt(shell, a[0], a[1]), a[1]], [b[0], heightAt(shell, b[0], b[1]), b[1]],
-          [c[0], heightAt(shell, c[0], c[1]), c[1]], shell.roof, light);
-      }
-    }
-}
-
-function clipSide(points: readonly Point2[], g: Gable, side: number): Point2[] {
-  const out: Point2[] = [];
-  const s = (p: Point2): number => side * (-p[0] * g.uz + p[1] * g.ux - g.vc);
-  for (let i = 0; i < points.length; i++) {
-    const a = points[i]!, b = points[(i + 1) % points.length]!, sa = s(a), sb = s(b);
-    if (sa >= 0) out.push(a);
-    if ((sa >= 0) !== (sb >= 0)) {
-      const t = sa / (sa - sb);
-      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-    }
-  }
-  return out;
+  if (!shell.gable) return void sink.polygon(shell.building.rings, shell.top, shell.roof);
+  drawRidges(sink, shell.building.rings, shell.gable, shell.roof);
 }

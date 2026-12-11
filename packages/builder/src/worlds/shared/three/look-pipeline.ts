@@ -1,11 +1,13 @@
 // Coordinates optional render looks ("current", "detailed", "pixel") inside SceneRenderer.
-// All GPU resources for detailed and pixel looks are allocated lazily on first use, so the default "current" look
-// allocates nothing extra, compiles no extra shaders, and renders directly to the canvas.
-import type { Material, WebGLRenderer } from "three";
+// All GPU resources for detailed and pixel looks are allocated lazily on first use. The default "current" look renders
+// directly to the canvas; by night it adds a soft glow round lit windows and lamps (night-glow.ts), whose shaders warm
+// with the rest and whose small targets are allocated on the first night frame.
+import { Vector2, type Material, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
 import { DetailedPostPass } from "./detailed-post.ts";
 import { generateDetailedTextures, type DetailedTextures } from "./detailed-textures.ts";
+import { glowStrength, NightGlowPass } from "./night-glow.ts";
 import { PixelPostPass, type SnappedPixelView } from "./pixel-post.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 
@@ -19,6 +21,8 @@ export class LookPipeline {
   private textures: DetailedTextures | null = null;
   private detailed: DetailedPostPass | null = null;
   private pixel: PixelPostPass | null = null;
+  private glow: NightGlowPass | null = null;
+  private readonly buffer = new Vector2();
 
   constructor(renderer: WebGLRenderer) {
     this.renderer = renderer;
@@ -34,7 +38,8 @@ export class LookPipeline {
       this.pixel ??= new PixelPostPass(this.renderer);
       return this.pixel.materials();
     }
-    return [];
+    this.glow ??= new NightGlowPass(this.renderer);
+    return this.glow.materials();
   }
 
   /** Lazily generates procedural texture arrays only when the detailed look is active. */
@@ -67,6 +72,10 @@ export class LookPipeline {
       this.detailed?.finish(view.w, view.h, view.scale, reach, nightGlow);
     } else if (state.look === "pixel" && state.snapped) {
       this.pixel?.finish(view, state.snapped, reach, nightGlow);
+    } else if (state.look === "current" && glowStrength(nightGlow)) {
+      this.glow ??= new NightGlowPass(this.renderer);
+      const size = this.renderer.getDrawingBufferSize(this.buffer);
+      this.glow.apply(size.x, size.y, nightGlow);
     }
   }
 
@@ -74,6 +83,8 @@ export class LookPipeline {
     this.textures?.dispose();
     this.detailed?.dispose();
     this.pixel?.dispose();
+    this.glow?.dispose();
+    this.glow = null;
     this.textures = null;
     this.detailed = null;
     this.pixel = null;
