@@ -96,7 +96,9 @@ describe("society bodies", () => {
     expect(prompt).toContain("Act with your verbs: read what is new, say things");
     expect(prompt).toContain("Address people aloud only when they are here.");
     expect(prompt).toContain("Contacts around the city: Relay-3 @relay.");
-    expect(bodyPrompt({ name: "Ada" }, "")).toMatch(/^You are Ada, living in a city\. Each wake/);
+    const plain = bodyPrompt({ name: "Ada" }, "");
+    expect(plain.startsWith("You are Ada, living in a city. Your job, your duties and your schedule come first: "
+      + "what you do and say should move them on. Each wake tells you where you are")).toBe(true);
   });
 
   it("puts the profile's voice into everything said by or about the agent", () => {
