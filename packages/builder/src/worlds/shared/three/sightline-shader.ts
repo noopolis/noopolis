@@ -10,5 +10,7 @@ void cutScenery(vec3 world) {
   float ahead = dot(delta, cutFront);
   vec3 lateral = delta - ahead * cutFront;
   float lateral2 = dot(lateral, lateral);
-  if (lateral2 < r*r && ahead*4.*r > lateral2 && delta.y > -.15*r) discard;
+  // Narrow the section near foot level so a flat roof touching its sill opens gradually.
+  float width2 = min(r*r, 8.*r*(delta.y + .15*r));
+  if (lateral2 < width2 && ahead*4.*r > lateral2) discard;
 }`;

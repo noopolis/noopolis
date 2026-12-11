@@ -39,5 +39,6 @@ export function cutAt(cut: Sightline, camera: SceneCamera, x: number, y: number,
     lateral2 = delta.reduce((sum, v, i) => sum + (v - ahead * cut.front[i]!) ** 2, 0);
     height = delta[1]!;
   }
-  return lateral2 < radius * radius && ahead * 4 * radius > lateral2 && height > -.15 * radius;
+  const width2 = Math.min(radius * radius, 8 * radius * (height + .15 * radius));
+  return lateral2 < width2 && ahead * 4 * radius > lateral2;
 }
