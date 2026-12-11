@@ -23,7 +23,7 @@ test("a reopened world brings a kept zoom past the range back into it", { skip: 
     { ["noopolis.view.v2." + s.id]: JSON.stringify(kept) });
   const world = page.locator('[data-pane="world"]');
   await world.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
-  const shown = parseInt(await world.locator("[data-zoom]").innerText());
+  const shown = Number(await world.locator("[data-zoom]").getAttribute("data-zoom-level"));
   // Past the range this reads in the tens of millions of percent; the buttons and wheel stop near ten thousand.
   assert.ok(shown > 0 && shown <= 50000, shown + "%");
 });

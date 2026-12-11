@@ -54,7 +54,7 @@ test("district and house clicks ease on the same split-view canvas and hand back
       { ["noopolis.view.v2." + s.id]: JSON.stringify({ cityVersion: 2, cityTourSeen: true }) });
     const world = page.locator('[data-pane="world"]');
     await world.locator('.orbit-pane[data-world-layer="meshes"]').waitFor();
-    const zoom = async () => parseInt(await world.locator("[data-zoom]").innerText());
+    const zoom = async () => Number(await world.locator("[data-zoom]").getAttribute("data-zoom-level"));
     const clock = new Date("2026-03-01T12:00:00Z");
     await page.clock.install({ time: clock });
     await page.clock.pauseAt(new Date(clock.getTime() + 1000));

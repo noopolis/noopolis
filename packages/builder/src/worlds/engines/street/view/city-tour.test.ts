@@ -61,7 +61,7 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
         window.tourPhases.push({
           phase,
           time: performance.now(),
-          zoom: parseInt(document.querySelector("[data-zoom]")?.textContent ?? ""),
+          zoom: Number(document.querySelector<HTMLElement>("[data-zoom]")?.dataset["zoomLevel"]),
           sameCanvas: firstCanvas === canvas,
           url: location.href,
         });
@@ -157,7 +157,7 @@ test(
   async (t) => {
     const { page } = await openTown(t, { phone: true });
     await page.locator('[data-tour="idle"]').waitFor();
-    assert.equal(await page.locator("[data-zoom]").innerText(), "100%");
+    assert.equal(await page.locator("[data-zoom]").getAttribute("data-zoom-level"), "100");
     await page.getByRole("button", { name: "Show interior" }).click();
     const home = page.locator('[data-tour="complete"][data-cutaway="moss-household"][data-cut-depth="1"]');
     await home.waitFor();
@@ -200,7 +200,7 @@ test(
     assert.equal(await page.locator(".city-pane").getAttribute("data-tour"), "stopped");
     const rotated = await openTown(t, { rotation: { yaw: 0.3, tilt: 0.81 } });
     await rotated.page.locator('[data-tour="idle"]').waitFor();
-    assert.equal(await rotated.page.locator("[data-zoom]").innerText(), "100%");
+    assert.equal(await rotated.page.locator("[data-zoom]").getAttribute("data-zoom-level"), "100");
   },
 );
 
