@@ -30,7 +30,8 @@ test("a journey follows a train into town, holds where riders get off, and follo
   view = chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
   assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
   view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }, {}), 3000);
-  assert.equal(view.subject, null, "the camera stays at the stop the train left");
+  assert.equal(view.subject?.id, train.id, "the camera rides along with the train, never on an empty street");
+  assert.equal(view.caption, "The IC Direct train pulls away from Amsterdam Centraal");
   const changer = riders[7]!;
   view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "centraal-station", at: tramStop, passengers: [changer] }), 5000);
   assert.equal(view.subject?.id, tram.id);
@@ -50,6 +51,26 @@ test("a rider id that turns up on a vehicle across town is someone else, not a c
   chapter.step(frame({ stop: undefined, nextStop: "centraal-station" }, {}), 100);
   chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
   const view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "leidseplein", at: [-334, 0.3, 458], passengers: [riders[7]!] }), 5000);
-  assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
-  assert.notEqual(view.subject?.id, tram.id);
+  assert.doesNotMatch(view.caption, /changes/);
+  assert.equal(view.subject?.id, train.id);
+});
+
+test("a boarding follows its tram in, says who gets on at the stop, and rides along as it pulls away", () => {
+  const ride = fixture.vehicles.find(v => v.id === "line-tram-2/1");
+  assert.ok(ride && Array.isArray(ride.passengers));
+  const aboard = ride.passengers.filter((id): id is string => typeof id === "string");
+  const at = (state: Partial<Vehicle>) => ({ ...fixture, vehicles: fixture.vehicles.map(v => v.id === ride.id ? { ...v, ...state } : v) });
+  const moment = findMoments(at({}), world).find(m => m.kind === "board" && m.subject.id === ride.id);
+  assert.ok(moment);
+  assert.equal(moment.caption, "Yara waits for tram 2 at Nieuwezijds Kolk");
+  const chapter = storyChapter(moment, world, 0);
+  chapter.step(at({}), 100);
+  chapter.step(at({ stop: "nieuwezijds-kolk", passengers: aboard }), 1000);
+  let view = chapter.step(at({ stop: "nieuwezijds-kolk", passengers: [...aboard.slice(20), "new-1", "new-2"] }), 2000);
+  assert.equal(view.caption, "Yara gets on tram 2 at Nieuwezijds Kolk", "the person the frame names, not the count");
+  assert.equal(view.subject?.id, ride.id);
+  view = chapter.step(at({ stop: undefined, nextStop: "dam", passengers: aboard.slice(20) }), 3000);
+  assert.equal(view.caption, "Tram 2 pulls away from Nieuwezijds Kolk");
+  assert.equal(view.subject?.id, ride.id, "the camera rides along with it");
+  assert.equal(chapter.step(at({ stop: undefined, nextStop: "dam" }), 11000).done, true);
 });

@@ -2,7 +2,7 @@
 // over. A journey follows a vehicle to the stop where its riders get off, then whichever of them the frames show
 // boarding another vehicle, and hands over once they get off again. Wall-clock time bounds each chapter.
 import { normalizeLiveFrame } from "../../../core/index.ts";
-import { agentCaption, crowd, frameVehicles, vehicleSubject, type Moment, type MomentKind, type MomentSubject, type MomentWorld } from "./city-moments.ts";
+import { agentCaption, capital, crowd, frameVehicles, namedAt, stopCaption, vehicleSubject, type Moment, type MomentKind, type MomentSubject, type MomentWorld } from "./city-moments.ts";
 
 /** What a chapter shows now: `subject` null holds the camera where it is. */
 export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean }
@@ -18,7 +18,6 @@ const CHANGE_NEAR = 100;
 // A caption that tracks the ride changes at most this often, so it can be read.
 const READ_MS = 4000;
 const firstName = (name: string): string => name.split(/\s+/)[0] || name;
-const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 export function storyChapter(moment: Moment, world: MomentWorld, start: number, prefix = ""): Chapter {
   const { kind, key } = moment;
@@ -27,15 +26,28 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   const finish = (now: number, linger = LINGER_MS): void => { endAt = Math.min(endAt, now + linger); };
   const view = (now: number): ChapterView => ({ caption, subject, done: over(now) });
 
-  let at: string | undefined;
-  if (kind === "board") return { kind, key, step(frame, now) {
-    const v = frameVehicles(frame).find(item => item.id === moment.subject.id);
-    if (v?.stop) at ??= world.stop(v.service, v.stop);
-    // Once it leaves, the camera rides along a moment longer and the caption says so.
-    else if (v && at && endAt === Infinity) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + at;
-    if (!v || !v.stop) finish(now, LINGER_MS + 1500);
-    return view(now);
-  } };
+  if (kind === "board") {
+    // The vehicle comes in, stands while riders swap (counted from who leaves and joins it), then pulls away.
+    let at: string | undefined, last: ReadonlySet<string> | undefined, off = 0, on = 0;
+    return { kind, key, step(frame, now) {
+      const v = frameVehicles(frame).find(item => item.id === moment.subject.id);
+      if (!v || (v.stop && world.edge(v.service, v.stop))) { finish(now, 0); return view(now); }
+      const line = vehicleSubject(world, v).name;
+      if (v.stop) {
+        at ??= world.stop(v.service, v.stop) ?? "the stop";
+        if (last) for (const id of last) if (!v.riders.includes(id)) off++;
+        if (last) for (const id of v.riders) if (!last.has(id)) on++;
+        const named = namedAt(v, v.stop, normalizeLiveFrame(frame)?.agents ?? [], world);
+        if (off + on || named.on.length + named.off.length) caption = stopCaption(line, at, named, off, on);
+      } else if (at && endAt === Infinity) {
+        // Once it leaves, the camera rides along a moment longer and the caption says so.
+        caption = capital(line) + " pulls away from " + at;
+        finish(now, LINGER_MS + 1500);
+      }
+      last = new Set(v.riders);
+      return view(now);
+    } };
+  }
   if (kind === "chat") return { kind, key, step: (_frame, now) => view(now) };
   let lead = prefix;
   const opening = moment.caption;
@@ -84,8 +96,11 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         }
         if (firstOff) caption = crowd(off.size, "get off", "gets off") + (stopName ? " at " + stopName : "");
       }
-      // Once the vehicle pulls away, the camera stays at the stop the riders got off at, wherever the vehicle goes.
-      if (firstOff && !v?.stop) { subject = null; leg = ""; }
+      // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another.
+      if (firstOff && !v?.stop && leg) {
+        if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
+        leg = "";
+      }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.
       const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.service !== offService && !!w.stop && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR &&
         w.riders.some(id => off.has(id))) : [];

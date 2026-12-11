@@ -101,11 +101,11 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     if (airborne && !flying() && now - aimedAt > LIFTOFF_MS) airborne = false;
     if (!airborne) clock += now - (lastNow || now);
     lastNow = now;
-    pane.dataset["tourFraming"] = airborne ? "flying" : "framed";
     chapter ??= pick(clock);
     if (!chapter) return show("Looking for the next moment in the city");
     const view = chapter.step(raw, clock);
     aim(view.subject, now);
+    pane.dataset["tourFraming"] = airborne ? "flying" : "framed";
     if (!airborne || !caption.textContent) show(view.caption);
     if (view.done) { chapter = null; step(now); }
   }
