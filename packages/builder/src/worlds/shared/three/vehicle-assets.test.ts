@@ -10,7 +10,7 @@ import { ModelSurfaces } from "./model-surfaces.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
-import { vehicleFrame } from "./vehicle-frame.ts";
+import { vehicleFrame, vehicleBeacons } from "./vehicle-frame.ts";
 
 afterEach(() => pinQuality(null));
 
@@ -45,7 +45,7 @@ it("exports matched close and distant variants with seats inside the body", asyn
     await Promise.all(["near","far"].map(detail => loadVehicleFile(name + "-" + detail)));
     const road = ["cart","carriage","ox-wagon","ox-long","sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over","sloep",
       "sloep-wood","tour-boat","tour-boat-green","sailboat","bicycle","omafiets","racer-bike","cargo-bike","e-bike","moped","e-moped","ferry"];
-    const part = { name, unit: 1, section: road.includes(name) ? "body" as const : "cab" as const };
+    const part = { name, unit: 1, section: road.includes(name) || /-(ambulance|police)$/.test(name) ? "body" as const : "cab" as const };
     const close = vehicleAsset(part,true)!, far = vehicleAsset(part,false)!;
     expect(close.body.vertices.length,name).toBeGreaterThan(far.body.vertices.length);
     expect(close.body.surfaceData?.length,name).toBe(close.body.vertices.length / 6 * 4);
@@ -193,4 +193,26 @@ it("keeps outdoor shadow casters when a batch is reused or shared with a cabin",
   expect(cast([true,false])).toBe(true);
   expect(cast([false])).toBe(true);
   draws.dispose();
+});
+
+it("shares emergency meshes while independent lenses drive two street reflections", async () => {
+  pinQuality("high");
+  await loadVehicleFile("berlin-ambulance-near");
+  const camera = eyeCamera([0,2,9],0,.1,45,1280,800);
+  const items = trafficInstances((["blue","red",null] as const).map((flash,i) => ({
+    id: "unit-"+i, mode:"van", at:[i-1,0,0], driver:"driver", riderCount:2,
+    response: { model:"berlin-ambulance", siren:!!flash, flash },
+  })));
+  const [blue,red,off] = vehicleFrame(items,camera)!;
+  expect(blue!.mesh).toBe(red!.mesh);
+  expect(red!.mesh).toBe(off!.mesh);
+  expect(blue!.palette![5]).toBe(0x419aff);
+  expect(red!.palette![6]).toBe(0xff3828);
+  expect(off!.palette!.slice(5,7)).toEqual([0x163872,0x731a24]);
+  expect(blue!.riders).toHaveLength(2);
+  expect(blue!.canopy).toBeDefined();
+  const lights = vehicleBeacons(items,camera)!;
+  expect(lights[3]).toBeGreaterThan(0);
+  expect(lights[7]).toBeLessThan(0);
+  expect(vehicleBeacons(items.slice(2),camera)).toBeUndefined();
 });

@@ -18,6 +18,19 @@ uniform highp float lightOn;
 uniform highp float lightFloor;
 uniform highp vec2 lightSources;
 uniform vec3 lightAccent;
+uniform highp vec4 beacons[2];
+vec3 responseLight(highp vec3 p){
+  if(beacons[0].w==0.)return vec3(0.);
+  vec3 spill=vec3(0.);
+  for(int i=0;i<2;i++){
+    highp vec4 b=beacons[i];
+    if(b.w==0.)break;
+    highp vec3 d=p-b.xyz;
+    float f=max(0.,1.-dot(d,d)*abs(b.w));
+    spill+=(b.w>0.?vec3(.09,.39,1.):vec3(1.,.075,.035))*f*f*1.68;
+  }
+  return spill;
+}
 const vec3 LIGHT_LAMP=vec3(${lamplight.map(glsl).join(",")});
 // The lamp and signature accent light at a point: x, z place it on the map, y over the ground fades it.
 vec2 lightAt(highp vec3 p){

@@ -29,7 +29,7 @@ export * from "./surface.ts";
 export * from "./traffic-models.ts";
 export { bindFleetPart, loadVehicleFile } from "./vehicle-assets.ts";
 export { default as houseboatKit } from "./vehicles/houseboat.json" with { type: "json" };
-export { vehicleFrame } from "./vehicle-frame.ts";
+export { vehicleFrame, vehicleBeacons } from "./vehicle-frame.ts";
 export * from "./tree-field.ts";
 export * from "./tree-assets.ts";
 export type { TileProp } from "./map-tiles-view.ts";

@@ -23,6 +23,7 @@ const small = new Set(["ferry", "sailboat", "sloep", "bicycle", ...Object.keys(p
 
 function roadPart(model: string, state: FleetState): FleetPart | undefined {
   const { road, pose } = state;
+  if (pose.response) return { name: pose.response.model, section: "body", unit: MODEL_PER_METRE };
   if (model === "cart" || model === "carriage" || model === "ox-wagon") {
     const long = model === "ox-wagon" && (pose.mode === "rail" || pose.mode === "train");
     return { name: long ? "ox-long" : model, section: "body", unit: MODEL_PER_METRE };
@@ -41,12 +42,13 @@ const colour = (hex: string): number => parseInt(hex.slice(1),16);
 function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
   if (!state || state.index !== undefined) return { ink: item.ink };
   const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
+  const flash = state.pose.response?.flash;
   const taxi = part.name === "taxi" || part.name === "tall-taxi";
   return {
     ink: taxi ? materialRgb(road.taxi.body) : van ? materialRgb(road.van.main) : item.ink,
     palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === -1 ? 0xffae19 : 0x8c5621,
       state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
-      colour(road.taxi.sign), 0, 0, 0],
+      colour(road.taxi.sign), flash === "blue" ? 0x419aff : 0x163872, flash === "red" ? 0xff3828 : 0x731a24, 0],
   };
 }
 
@@ -119,4 +121,33 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
     changed[index] = drawn;
   }
   return changed ?? traffic;
+}
+
+// One uniform update for the two nearest visible bars. Positive radius means blue, negative red.
+// No lights in the scene graph, extra geometry, shadow maps or shader variants.
+export function vehicleBeacons(traffic: readonly Draw[] | undefined, camera: SceneCamera): Float32Array | undefined {
+  if (!traffic?.length) return undefined;
+  let first = Infinity, second = Infinity, lights: Float32Array | undefined;
+  for (const body of traffic) {
+    const response = body.fleet?.pose.response;
+    if (!response?.flash || body.alpha === 0 || !trafficVisible(body, camera)) continue;
+    const screen = camera.project(body.at);
+    const rank = camera.perspective ? -screen.depth : Math.hypot(screen.x-camera.w/2,screen.y-camera.h/2);
+    if (rank >= second) continue;
+    lights ??= new Float32Array(8);
+    const slot = rank < first ? 0 : 4;
+    if (slot === 0) {
+      lights.copyWithin(4,0,4);
+      second = first;
+      first = rank;
+    } else second = rank;
+    const metre = MODEL_PER_METRE * body.scale;
+    const medical = response.model.endsWith("-ambulance");
+    const along = (medical ? 1.22 : .04) * metre;
+    lights[slot] = body.at[0]! + along * body.turn[0]!;
+    lights[slot+1] = body.at[1]! + (medical ? 2.6 : 1.69) * metre;
+    lights[slot+2] = body.at[2]! + along * body.turn[1]!;
+    lights[slot+3] = (response.flash === "blue" ? 1 : -1) / (11*metre)**2;
+  }
+  return lights;
 }

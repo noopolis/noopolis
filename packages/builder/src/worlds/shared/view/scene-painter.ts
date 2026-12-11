@@ -7,7 +7,7 @@ import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
+  visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame, vehicleBeacons,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -224,6 +224,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         }
         : null;
       const lit = lightingOf(lighting);
+      const beacons = lit.glow > 0 && vehicleBeacons(traffic, c);
+      if (beacons) lit.beacons = beacons;
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,

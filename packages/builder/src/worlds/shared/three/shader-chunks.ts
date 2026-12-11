@@ -207,7 +207,8 @@ void main(){
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
-  if(lampFlag<0.5 && lightOn>0. && indoorLit<0.5) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
+    c+=inkBase*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
     float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
