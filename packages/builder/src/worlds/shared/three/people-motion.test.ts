@@ -88,6 +88,24 @@ test("open eyes clear the Blender sockets and sleeping faces have no exposed iri
   }
 });
 
+test("the cap covers the crown and shirt tails stay inside trousers", () => {
+  const covered = (clothes: CityMesh, point: Point, direction: Vector3): boolean => {
+    const ray = new Ray(new Vector3(...point), direction);
+    return clothes.faces.some(({ points: [a, b, c] }) => ray.intersectTriangle(
+      new Vector3(...a!), new Vector3(...b!), new Vector3(...c!), false, new Vector3()));
+  };
+  const elder = lookModel("person", "walk-3")!.close;
+  const crown = points(elder[3]!).filter((p) => p[1]! > .925);
+  assert.ok(crown.length > 10);
+  for (const point of crown) assert.ok(covered(elder[4]!, point, new Vector3(0, 1, 0)), "exposed scalp " + point);
+  for (const id of ["walk-29", "walk-186"]) {
+    const parts = lookModel("person", id)!.close;
+    const tail = points(parts[0]!).filter((p) => p[1]! < .46);
+    assert.ok(tail.length > 10);
+    for (const p of tail) assert.ok(covered(parts[4]!, p, new Vector3(Math.sign(p[0]!) || 1, 0, 0)), "exposed fabric " + p);
+  }
+});
+
 test("one GPU pose moves every part, arms oppose legs and the lifted foot alternates on passing", () => {
   const camera = { w: 800, h: 800, scale: 100, down: [0, -1, 0] as const, project: () => ({ x: 400, y: 400, depth: 0 }) };
   for (const phase of cycle) {
@@ -166,6 +184,26 @@ test("the small handbag drapes over the shoulder and only swings below the armho
       const top = Math.max(...shoulder.map((p) => move(level[1]!, pose, p)[1]!));
       const high = Math.max(...strap.map((p) => move(bag, pose, p)[1]!));
       assert.ok(high >= top - .003 && high <= top + .009, "strap height " + (high - top));
+    }
+  }
+});
+
+test("the backpack rests on the back and follows the chest through a turn", () => {
+  const person = lookModel("person", "walk-22")!;
+  for (const parts of [person.near, person.close]) {
+    const body = parts[0]!, pack = parts.find((part) => part.skin?.buffer?.[0] === bone.chest)!, skin = body.skin!;
+    const back = points(body).filter((p) => p[0]! < 0 && p[1]! > .54 && p[1]! < .71);
+    const pad = points(pack).filter((p) => p[0]! > -.08 && p[0]! < -.05 && p[1]! < .71);
+    assert.ok(pad.length > 0);
+    assert.ok(points(pack).every((p) => pack.skin!.weights!.get(p)![0] === bone.chest));
+    for (const phase of cycle) {
+      const pose = peopleMotion(skin, Math.sin(phase), Math.cos(phase), [], person.carry!);
+      const surface = back.map((p) => move(body, pose, p));
+      const contact = pad.some((p) => {
+        const front = move(pack, pose, p);
+        return surface.some((q) => gap(front, q) < .022);
+      });
+      assert.ok(contact);
     }
   }
 });
