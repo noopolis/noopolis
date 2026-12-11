@@ -65,12 +65,17 @@ function passSeed(input: SessionInput, pass: number): string {
   return seed + "#" + pass;
 }
 
-/** Plays `input` open-ended, opening each pass's world with `open`. */
-export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession): LiveSession {
+/** The tick the pass holding `tick` starts on: 0 for a session of one world. */
+export const passStart = (tick: number, settings: Pick<SessionSettings, "passTicks">): number =>
+  settings.passTicks ? Math.floor(Math.max(0, tick) / settings.passTicks) * settings.passTicks : 0;
+
+/** Plays `input` open-ended from the pass holding tick `from`, opening each pass's world with `open`. No pass carries
+ * anything from the one before but the roads, so a session that starts at a later pass plays it as one played through. */
+export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   const passInput = (pass: number): SessionInput =>
     ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks } });
-  let pass = 0, live = open(passInput(0)), edits: RoadChange[] = [];
+  let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
   // The pass that plays the next tick: once one has played all its ticks, the next starts with the roads as they were left.
   const current = (): LiveSession => {

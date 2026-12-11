@@ -3,29 +3,19 @@
 // (`ruledTrips`), the mind run checks them every beat (`civicNow`) and the editor words them (`effectWords`).
 // Day 0 of a run is a Monday, as Simfile counts weekdays.
 import { populationWeekdays, type PopulationWeekday } from "../population/schema.ts";
+import { clockMinute, clockTime, weekdayOf } from "../project/run-clock.ts";
 import { tripPlace } from "../project/project-config.ts";
 import { tripSites } from "../project/routine-places.ts";
 import type { Person, Society, Trip } from "../project/schema.ts";
+import { meetingsNow } from "../project/group-meetings.ts";
+import { withDailyPlans } from "../project/whereabouts.ts";
 import type { CivicRule, LawChange, RuleEffect, RuleText } from "./civics-schema.ts";
 
 const dayNames: Readonly<Record<PopulationWeekday, string>> = {
   mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
 };
 
-/** "22:00" as minutes after midnight. */
-export const clockMinute = (time: string): number => {
-  const [hours = 0, minutes = 0] = time.split(":").map(Number);
-  return hours * 60 + minutes;
-};
-
-/** Minutes after midnight as a 24-hour clock time. */
-export const clockTime = (minute: number): string => {
-  const wrapped = ((Math.round(minute) % 1440) + 1440) % 1440;
-  return String(Math.floor(wrapped / 60)).padStart(2, "0") + ":" + String(wrapped % 60).padStart(2, "0");
-};
-
-/** The weekday of a run's day: day 0 is a Monday. */
-export const weekdayOf = (day: number): PopulationWeekday => populationWeekdays[((Math.floor(day) % 7) + 7) % 7] ?? "mon";
+export { clockMinute, clockTime, weekdayOf } from "../project/run-clock.ts";
 export const weekdayName = (day: PopulationWeekday): string => dayNames[day];
 
 /** When a scheduled change happens, in minutes from midnight before the run's first day. */
@@ -168,23 +158,38 @@ export function withRuledRoutines(project: Society, rules: readonly CivicRule[],
   }) };
 }
 
+/** The people whose day a rule changes on the first day it holds (a Monday unless it names days), each day as the
+ * world plays it: their own trips, else the day their home and work give them. */
+export function touchedBy(project: Society, rule: RuleText): Person[] {
+  const effect = rule.effect;
+  if (!effect) return [];
+  const first = effect.kind === "closed" && effect.days.length ? populationWeekdays.indexOf(effect.days[0] ?? "mon") : 0;
+  const ruled: CivicRule = { ...rule, version: 1 }, planned = withDailyPlans(project);
+  return planned.people.filter((person) => (person.trips ?? []).length > 0 && ruledTrips(planned, person, [ruled], first) !== person.trips);
+}
+
 /** Whether any rule shuts a place on some days only, so a routine differs from one weekday to the next. */
 export const byWeekday = (rules: readonly CivicRule[]): boolean =>
   rules.some((rule) => rule.effect?.kind === "closed" && rule.effect.days.length > 0 && rule.effect.days.length < 7);
 
 /** What a mind run is told of the rules each frame: every rule in force as a sentence, who must be home now and
- * which places are shut now, each with the title of the rule doing it. */
-export interface CivicView { rules: string[]; home: Record<string, string>; closed: Record<string, string> }
+ * which places are shut now, each with the title of the rule doing it, and who has a group meeting now: the place
+ * and the words for it. */
+export interface CivicView { rules: string[]; home: Record<string, string>; closed: Record<string, string>; meet?: Record<string, { place: string; text: string }> }
 
-export function civicView(project: Pick<Society, "teams" | "people" | "civics">, at: CivicMoment, sentence: (rule: CivicRule) => string): CivicView {
+export function civicView(project: Pick<Society, "teams" | "people" | "civics" | "outdoorPlaces">, at: CivicMoment, sentence: (rule: CivicRule) => string): CivicView {
   const rules = project.civics?.rulebook.rules ?? [];
   const now = civicNow(project, rules, at);
   const title = (match: (rule: CivicRule) => boolean): string => now.holding.find(match)?.title ?? "";
   const people = new Map(project.people.map((person) => [person.id, person]));
+  const placeName = (id: string): string => project.teams.find((team) => team.id === id)?.name ?? project.outdoorPlaces?.find((park) => park.id === id)?.name ?? id;
+  const meet = Object.fromEntries(meetingsNow(project, at).flatMap(({ team, meets, members, until }) => members.map((person) =>
+    [person.id, { place: meets.place, text: team.name + " meets at " + placeName(meets.place) + " until " + until }] as const)));
   return {
     rules: rules.map((rule) => rule.title + " (v" + rule.version + "): " + sentence(rule)),
     home: Object.fromEntries(now.home.map((id) => [id, title((rule) => rule.effect?.kind === "home" && appliesTo(rule, people.get(id) ?? {}))])),
     closed: Object.fromEntries(now.closed.map((id) => [id, title((rule) => rule.effect?.kind === "closed" && rule.effect.place === id)])),
+    ...(Object.keys(meet).length && { meet }),
   };
 }
 

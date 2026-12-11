@@ -1,6 +1,6 @@
 // What agents say, paced for reading: lines from the mind run (narrator voices and LLM speech) wait their turn in the
 // order they were said, stay up as long as their length takes to read, then fade. One page-wide queue, fed by the
-// `noopolis-mind-voice` event, so a world mount never owns it and the timeline's replay feeds the same one.
+// `noopolis-mind-voice` event (with `note`, a world note such as heading home for quiet hours), so a world mount never owns it and the timeline's replay feeds the same one.
 
 /** A line on screen, or fading out of it. */
 export interface ShownLine {
@@ -12,9 +12,11 @@ export interface ShownLine {
   /** Wall-clock milliseconds it starts to fade. */
   until: number;
   leaving: boolean;
+  /** A note the world puts over the agent (heading home for quiet hours, a sale at a till), not something said. */
+  note?: true;
 }
 
-interface Waiting { id: number; agent: string; text: string; at: number }
+interface Waiting { id: number; agent: string; text: string; at: number; note?: true }
 
 /** Reading time: about 15 characters a second on top of a glance, never too short to catch nor long enough to linger. */
 export const readMs = (text: string): number => Math.max(3500, Math.min(12000, 1600 + text.length * 65));
@@ -36,8 +38,8 @@ const STALE_MS = 30000;
 const KEPT_WAITING = 24;
 
 export interface SpeechQueue {
-  /** Queues a line; `instant` puts it up at once (a replay seek showing what was being said). */
-  say(agent: string, text: string, now: number, instant?: boolean): void;
+  /** Queues a line; `instant` puts it up at once (a replay seek showing what was being said); `note` marks a world note. */
+  say(agent: string, text: string, now: number, instant?: boolean, note?: boolean): void;
   /** Drops every line, shown or waiting. */
   clear(): void;
   /** The lines up at `now`, oldest first, including those still fading. */
@@ -54,7 +56,7 @@ export function createSpeechQueue(): SpeechQueue {
   const put = (line: Waiting, now: number): void => {
     // The speaker's line before this one gives way: it fades as the new one goes up.
     for (const old of up) if (old.agent === line.agent && old.until > now) old.until = now;
-    up.push({ id: line.id, agent: line.agent, text: line.text, since: now, until: now + readMs(line.text), leaving: false });
+    up.push({ id: line.id, agent: line.agent, text: line.text, since: now, until: now + readMs(line.text), leaving: false, ...(line.note && { note: true }) });
     lastUp = now;
   };
 
@@ -75,8 +77,8 @@ export function createSpeechQueue(): SpeechQueue {
   };
 
   return {
-    say(agent, text, now, instant = false) {
-      const line = { id: next++, agent, text: text.trim(), at: now };
+    say(agent, text, now, instant = false, note = false) {
+      const line: Waiting = { id: next++, agent, text: text.trim(), at: now, ...(note && { note: true }) };
       if (!line.text) return;
       if (instant) put(line, now);
       else {
@@ -106,8 +108,8 @@ const clock = (): number => (typeof performance !== "undefined" ? performance.no
 // queue before a replay shows another moment, or when it goes back to live.
 if (typeof window !== "undefined") {
   window.addEventListener("noopolis-mind-voice", (event: Event) => {
-    const detail = (event as CustomEvent<{ agent?: string; text?: string; instant?: boolean }>).detail;
-    if (detail.agent && detail.text) page.say(detail.agent, detail.text, clock(), detail.instant === true);
+    const detail = (event as CustomEvent<{ agent?: string; text?: string; instant?: boolean; note?: boolean }>).detail;
+    if (detail.agent && detail.text) page.say(detail.agent, detail.text, clock(), detail.instant === true, detail.note === true);
   });
   window.addEventListener("noopolis-mind-voice-reset", () => page.clear());
 }

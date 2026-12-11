@@ -3,7 +3,7 @@
 import * as React from "react";
 import { civicRoles, holders, populationWeekdays, ruleSentence, weekdayName, type PopulationWeekday, type Society } from "@noopolis/model";
 import { Checks, Pick, Text, WhenFields, type When } from "./controls.tsx";
-import { closablePlaces, namesText, ready, ruleText, touched, type RuleDraft } from "./rule-drafts.ts";
+import { closablePlaces, effectPreview, ready, ruleText, touched, type RuleDraft } from "./rule-drafts.ts";
 
 export interface RuleEditorProps {
   project: Society;
@@ -67,7 +67,7 @@ export function RuleEditor({ project, draft: start, editing, onSave, onCancel }:
     <Text title="Or else (optional)" value={draft.orElse} onChange={(orElse) => set({ orElse })} placeholder="a fine of 20 credits" />
     <output className="civic-preview" aria-label="Preview" aria-live="polite">
       <b>{ok ? ruleSentence(text, roles) : draft.kind === "words" ? "Give the rule a name and say what people do." : "Give the rule a name and its hours."}</b>
-      {ok && draft.kind !== "words" && <span>{people.length ? "Changes the day of " + namesText(people) + "." : "Nobody's day changes yet."}</span>}
+      {ok && draft.kind !== "words" && <span>{effectPreview(text, people)}</span>}
       {ok && draft.kind === "words" && <span>People read this rule; the city does not enforce it.</span>}
     </output>
     {lawmakers.length > 0 && <fieldset className="civic-when"><legend>When it starts</legend>

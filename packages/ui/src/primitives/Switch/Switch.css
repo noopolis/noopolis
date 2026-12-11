@@ -1,5 +1,7 @@
 /* The one toggle look. ToggleSwitch draws it on Base UI; every plain checkbox in the app is drawn the same way,
-   so a yes or no choice always reads as a toggle while forms keep their native checkbox. */
+   so a yes or no choice always reads as a toggle while forms keep their native checkbox. The fill and the knob's
+   colour change in the frame the click lands in, so the switch confirms with the rest of the panel; only the knob
+   slides. */
 .ui-switch-row {
   display: flex; align-items: center; justify-content: space-between; gap: var(--space-3);
   padding: var(--space-2) var(--space-3); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-sm);
@@ -15,7 +17,7 @@
 input[type="checkbox"] {
   position: relative; display: inline-flex; align-items: center; flex: none; width: 40px; height: 22px; margin: 0; padding: 2px;
   border: var(--border-width) solid var(--line-control); border-radius: var(--radius-pill); background: var(--well);
-  appearance: none; cursor: pointer; transition: background-color .16s, border-color .16s;
+  appearance: none; cursor: pointer;
 }
 .ui-switch[data-checked],
 input[type="checkbox"]:checked { background: var(--brand); border-color: var(--brand-line); }
@@ -26,7 +28,7 @@ input[type="checkbox"]:focus-visible { outline: var(--focus-ring-width) solid va
 .ui-switch-thumb,
 input[type="checkbox"]::before {
   content: ""; display: block; width: 16px; height: 16px; border-radius: var(--radius-pill); background: var(--text-muted);
-  transform: translateX(0); transition: transform .16s, background-color .16s;
+  transform: translateX(0); transition: transform .12s;
 }
 .ui-switch[data-checked] .ui-switch-thumb,
 input[type="checkbox"]:checked::before { background: var(--text-on-accent); transform: translateX(18px); }

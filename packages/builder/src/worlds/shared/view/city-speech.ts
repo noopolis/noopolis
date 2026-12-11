@@ -50,7 +50,7 @@ const firstName = (person: Person): string => person.name.split(/\s+/)[0] || per
 function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = sign ? "city-speech-bubble is-sign" : line.text.length > LONG_LINE ? "city-speech-bubble is-long" : "city-speech-bubble";
+  el.className = (sign ? "city-speech-bubble is-sign" : line.text.length > LONG_LINE ? "city-speech-bubble is-long" : "city-speech-bubble") + (line.note ? " is-note" : "");
   el.dataset["action"] = "select";
   el.dataset["id"] = person.id;
   el.dataset["tab"] = "about";
@@ -58,7 +58,7 @@ function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode 
   el.dataset["speechLine"] = String(line.id);
   // Clicking opens the speaker's profile (data-action select) at this line (the event the profile listens for).
   el.addEventListener("click", () => window.dispatchEvent(new CustomEvent("noopolis-speech-open", { detail: { agent: person.id, text: line.text } })));
-  const said = person.name + " says: " + line.text;
+  const said = person.name + (line.note ? ": " : " says: ") + line.text;
   el.title = said;
   el.setAttribute("aria-label", said + (/[.!?…]$/.test(said) ? " " : ". ") + "Open " + person.name + "'s profile");
   const leader = document.createElement("span"), tail = document.createElement("span");

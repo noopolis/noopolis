@@ -1,7 +1,7 @@
 // The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
 // the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
 import { bundleSchema, type Bundle } from "./bundle-schema.ts";
-import { bankingBundles, byCard } from "./banking-bundles.ts";
+import { bankingBundles, byCard, inCash } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
   {
@@ -26,19 +26,21 @@ const starters: Bundle[] = [
   },
   {
     id: "counter-service", name: "Counter service", on: ["place"], needs: ["room-with-rules"],
-    description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with. While Banking is installed, a card reader at the counter takes each item's price by card into the till.",
+    description: "Staff, a menu with prices, the order rule and a machine staff make the menu's items with. While Banking is installed, customers pay each item's price into the till as its Payment says: by card at the card reader, in cash at the till, or either.",
     params: {
       rules: { type: "text", label: "Order rule", default: "Customers order in turn at the counter and wait for staff to call their name.", long: true },
       menu: { type: "menu", label: "Menu", default: [{ item: "flat white", price: 4, use: "drink" }, { item: "espresso", price: 3, use: "drink" }] },
       staff: { type: "people", label: "Staff" },
       machine: { type: "text", label: "Machine", default: "espresso machine" },
+      payment: { type: "choice", label: "Payment", default: "card", options: [{ value: "card", label: "Card" }, { value: "cash", label: "Cash" }, { value: "both", label: "Card or cash" }] },
     },
     roles: { staff: "staff, serves customers by taking orders and preparing menu items", visitor: "customer, here to order or be served" },
     rules: "{rules} Staff offer customers an item from the menu. To serve it, staff go to the counter, use the {machine} to make the item, and call the customer to collect it.", staff: "{staff}", spots: ["counter"],
     signs: [{ text: "Menu: {menu}", at: "counter", big: true }],
     things: {
       machine: { label: "{machine}", at: "counter", actions: { "make {menu.item}": { who: "staff", takes: "1m", gives: { label: "{menu.item}", kind: "goods", use: "{menu.use}" } } } },
-      reader: { label: "card reader", at: "counter", actions: byCard("pay for {menu.item}", "{menu.price}") },
+      reader: { label: "card reader", at: "counter", actions: byCard("pay for {menu.item}", "{menu.price}", undefined, { payment: ["card", "both"] }) },
+      till: { label: "till", at: "counter", actions: inCash("pay for {menu.item}", "{menu.price}", { payment: ["cash", "both"] }) },
     },
   },
   {

@@ -10,7 +10,7 @@ export * from "./live-engine.ts";
 export * from "./live-fleet.ts";
 export * from "./live-input.ts";
 export * from "./live-motion.ts";
-export { MAX_WORLD_TICKS, recordedInput, sessionLength } from "./live-passes.ts";
+export { MAX_WORLD_TICKS, passStart, recordedInput, sessionLength } from "./live-passes.ts";
 export * from "./live-runtime.ts";
 export type * from "./live-streets.ts";
 export type * from "./live-types.ts";

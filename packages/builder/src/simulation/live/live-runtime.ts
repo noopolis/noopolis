@@ -5,7 +5,7 @@ import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { recordRun } from "./live-record.ts";
-import { openPasses } from "./live-passes.ts";
+import { openPasses, passStart } from "./live-passes.ts";
 import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
   SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
@@ -13,10 +13,11 @@ export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-ty
 // sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
 
-/** The session the dock plays: open-ended in passes when the design sets no length, else its `ticks`. */
-export function playLiveSession(input: SessionInput, engines: BrowserEngines): LiveSession {
+/** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
+ * its `ticks`. */
+export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {
   const passTicks = input.settings.passTicks;
-  return passTicks ? openPasses(input, passTicks, (pass) => openLiveSession(pass, engines)) : openLiveSession(input, engines);
+  return passTicks ? openPasses(input, passTicks, (pass) => openLiveSession(pass, engines), from) : openLiveSession(input, engines);
 }
 
 // One Simfile world of `settings.ticks` ticks, as `simfile run --local` plays it. Both clocks advance once per step.
@@ -212,9 +213,9 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
   let seekId = 0, lastSeekResult: LiveStep | null = null, seekingCoarse = false;
-  function fresh(source: SessionInput | undefined, changes: RoadChange[]): LiveSession {
+  function fresh(source: SessionInput | undefined, changes: RoadChange[], from = 0): LiveSession {
     if (!source) throw Error("Open a live simulation first.");
-    const take = playLiveSession(source, engines);
+    const take = playLiveSession(source, engines, from);
     if (changes.length) take.scheduleNavigation(changes);
     return take;
   }
@@ -291,8 +292,10 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       } else if (data.type === "seek") {
         const mySeek = ++seekId;
         const target = Math.max(0, Math.floor(data.tick));
-        if (data.restart || !session || session.done || session.tick > target) {
-          session = nextPass ?? fresh(input, edits);
+        // A seek into a later pass opens that pass's world: the passes before it leave nothing behind but the roads.
+        const later = !!session && !!input && passStart(session.tick, input.settings) < passStart(target, input.settings);
+        if (data.restart || !session || session.done || session.tick > target || later) {
+          session = nextPass ?? fresh(input, edits, target);
           nextPass = null;
           loop = 0;
           seekingCoarse = false;

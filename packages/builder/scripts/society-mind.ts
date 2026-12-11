@@ -332,8 +332,9 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       const before = new Map(agents.map((agent) => [agent.id, world.of(agent.id).place]));
       observed = next;
       positions = new Map(next.agents.map((agent) => [agent.id, agent]));
-      // A rule that starts or stops asking something of a mind wakes it at once.
+      // A rule or a group meeting that starts or stops asking something of a mind wakes it at once.
       for (const spec of agents) if (spec.body === "llm" && (was?.home[spec.id] !== next.civic?.home[spec.id]
+        || was?.meet?.[spec.id]?.text !== next.civic?.meet?.[spec.id]?.text
         || Object.keys(was?.closed ?? {}).join() !== Object.keys(next.civic?.closed ?? {}).join())) wakeNext.add(spec.id);
       transit = next.transit ?? transit;
       world.settle(before);

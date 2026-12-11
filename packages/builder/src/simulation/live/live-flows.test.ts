@@ -171,3 +171,18 @@ describe("live-runtime flow and fidelity forwarding", () => {
     assert.equal(finalMsg?.frame?.fidelity, "full");
   });
 });
+
+test("a seek into a later day of an open-ended session opens that day's world instead of playing the days before", () => {
+  const samples: SimSample[] = Array.from({ length: 4 }, (_, tick) => ({ tick, sim_time: tick * 60, variables: { local_minute: 480 + tick }, occupancy: {}, transit: [] }));
+  const engines = fakeEngines(samples), seeds: (string | undefined)[] = [];
+  const counted: BrowserEngines = { ...engines, createBrowserWorld: (source, options) => { seeds.push(options.seed); return engines.createBrowserWorld(source, options); } };
+  const posted: { type: string; sought?: boolean; frame?: { tick: number } }[] = [];
+  const port: WorkerPort = { onmessage: null, postMessage: (message) => posted.push(message as (typeof posted)[number]) };
+  attachLiveWorker(port, counted);
+  port.onmessage!({ data: { type: "open", input: { ...baseInput, settings: { ...baseInput.settings, passTicks: 4 } } } });
+  port.onmessage!({ data: { type: "seek", tick: 13, fidelity: "full" } });
+  const settled = posted.at(-1);
+  assert.equal(settled?.sought, true);
+  assert.equal(settled?.frame?.tick, 13);
+  assert.deepEqual(seeds, ["s1", "s1#3"], "only the first day and the day sought open a world");
+});

@@ -9,7 +9,7 @@ const phone: Item = { id: "p", kind: "tool", label: "phone", count: 1, bundles: 
 
 /** A bank lobby with a cash machine, a cafe whose counter takes cards with Max behind it, a ticket machine at the
  * station, and Ana with cards and a phone. */
-function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number; crew?: boolean } = {}) {
+function town(options: { packages?: string[]; rules?: MindRules; cash?: number; balance?: number; crew?: boolean; payment?: string } = {}) {
   const packages = options.packages ?? ["banking"];
   const where: Record<string, Whereabouts> = { ana: { place: "lobby", moving: false }, max: { place: "cafe", moving: false } };
   const bank = { balance: options.balance ?? 50, creditLimit: 100 };
@@ -23,7 +23,7 @@ function town(options: { packages?: string[]; rules?: MindRules; cash?: number; 
   if (options.crew) where["crema"] = { place: "cafe", moving: false };
   const places = [
     worldPlace({ id: "lobby", name: "Bank lobby", kind: "work", bundles: [{ bundle: "room-with-rules" }, { bundle: "cash-machine", params: { limit: 40 } }] }, packages),
-    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: options.crew ? ["crema", "max"] : ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 90 }] } }] }, packages),
+    worldPlace({ id: "cafe", name: "Brewed", kind: "shop", members: options.crew ? ["crema", "max"] : ["max"], bundles: [{ bundle: "room-with-rules" }, { bundle: "counter-service", params: { menu: [{ item: "flat white", price: 4, use: "drink" }, { item: "cake", price: 90 }], ...(options.payment && { payment: options.payment }) } }] }, packages),
     worldPlace({ id: "station", name: "Station", kind: "work", bundles: [{ bundle: "open-space" }, { bundle: "machine", params: { menu: [{ item: "ticket", price: 3 }, { item: "map", price: 2 }] } }] }, packages),
   ];
   const woken: string[] = [], log: string[] = [];
@@ -134,7 +134,7 @@ describe("banking in a run", () => {
     expect(shopErrand(run.world, spec, 0, "run-1", () => {})).toBeUndefined();
     run.where["max"] = { place: "home", moving: false };
     expect(shopErrand(run.world, spec, 1, "run-1", (id, text) => lines.push(run.world.nameOf(id) + " " + text))).toBe("Done: pay for flat white by debit card. You now hold flat white.");
-    expect(lines).toEqual(["Ana Lima pays 4 by debit card for the flat white at Brewed", "Ana Lima is handed the flat white at the counter"]);
+    expect(lines).toEqual(["Ana Lima pays 4 by debit card for the flat white at Brewed (till 4)", "Ana Lima is handed the flat white at the counter"]);
     expect(run.world.of("ana").spot).toBe("counter");
     expect([run.world.accounts.get("ana")?.balance, run.world.accounts.get("place:cafe")?.balance]).toEqual([46, 4]);
     expect(shopErrand(run.world, spec, 2, "run-1", () => {})).toBeUndefined();
@@ -153,6 +153,24 @@ describe("banking in a run", () => {
       "Ana Lima is brought the flat white by Max Weber"]);
     expect(run.world.record.at(-1)).toMatchObject({ kind: "served", madeBy: "crema", servedBy: "max" });
     expect(run.world.of("crema").spot).toBe("counter");
+  });
+
+  it("pays in cash where the counter takes cash, into the till, and buys nothing without enough cash", () => {
+    const sale = (cash: number) => {
+      const run = town({ payment: "cash", cash });
+      run.where["ana"] = { place: "cafe", moving: false };
+      run.where["max"] = { place: "home", moving: false };
+      run.world.settle(new Map([["ana", "lobby"]]));
+      const lines: string[] = [];
+      const spec = { id: "ana", name: "Ana Lima", body: "mechanical" as const, rules: "deterministic" as const, voice: false, home: "home" };
+      return { run, told: shopErrand(run.world, spec, 0, "run-1", (id, text) => lines.push(run.world.nameOf(id) + " " + text)), lines };
+    };
+    const paid = sale(10);
+    expect(paid.told).toBe("Done: pay for flat white in cash. You hold cash 6. You now hold flat white.");
+    expect(paid.lines[0]).toBe("Ana Lima pays 4 in cash for the flat white at Brewed (till 4)");
+    expect([paid.run.cash(), paid.run.world.accounts.get("ana")?.balance, paid.run.world.accounts.get("place:cafe")?.balance]).toEqual([6, 50, 4]);
+    expect(replayAccounts(paid.run.world.opening, paid.run.world.record)).toEqual(paid.run.world.accounts);
+    expect(sale(2).told).toBeUndefined();
   });
 
   it("banks by phone anywhere: balance, a transfer to a person and paying off the card", () => {

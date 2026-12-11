@@ -73,7 +73,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   const subtitle = failure ? "Session issue"
     : view === "settings" ? "Applying restarts the session"
       : output && input ? [minute !== undefined ? timeText(minute) : "",
-        technical ? tickCaption(output.frame.tick, input.settings) : minute !== undefined ? dayCaption(minute) : ""].filter(Boolean).join(" · ")
+        technical ? tickCaption(output.frame.tick, input.settings) : dayCaption(output.frame.tick, input)].filter(Boolean).join(" · ")
         : "Opening session…";
   const reset = (): void => {
     confirmChange("Reset session?", "The session goes back to its start. Its progress so far will be lost.", "Reset session", onRestart);

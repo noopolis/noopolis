@@ -40,6 +40,8 @@ export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
 export * from "./project/age.ts";
 export * from "./project/person-role.ts";
+export * from "./project/group-meeting-schema.ts";
+export * from "./project/group-meetings.ts";
 export * from "./project/whereabouts.ts";
 export * from "./project/whereabouts-defaults.ts";
 export * from "./project/ties.ts";

@@ -29,6 +29,7 @@ export const paramFieldSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("people"), label }),
   z.object({ type: z.literal("menu"), label, default: z.array(menuRowSchema) }),
   z.object({ type: z.literal("networks"), label, default: z.array(z.enum(NETWORK_RECIPES)) }),
+  z.object({ type: z.literal("choice"), label, default: z.string(), options: z.array(z.object({ value: z.string(), label })).min(2) }),
 ]);
 export type ParamField = z.infer<typeof paramFieldSchema>;
 
@@ -63,7 +64,8 @@ export const moneyMoveSchema = z.object({ from: z.enum(MONEY_SOURCES), to: z.enu
  * gives or garment naming "{menu.item}" repeats per row of that param; a list param repeats per entry
  * ("{garments.item}"). A name naming "{amount}" or "{person}" takes them from the agent ("withdraw 20"). `moves` moves
  * money, and with `gives` the item comes in the same action; `tells` reads the actor's account back. An action naming a
- * `package` runs only while that package is installed (a counter sells by card while Banking is). */
+ * `package` runs only while that package is installed (a counter sells by card while Banking is), and one naming `when`
+ * only while each choice param it names holds one of the values listed (a counter's payment: card, cash or both). */
 export const actionSchema = z.object({
   who: z.enum(["staff", "anyone"]).optional(),
   takes: z.string().regex(/^\d+m$/).optional(),
@@ -75,6 +77,7 @@ export const actionSchema = z.object({
   wears: z.string().optional(),
   takesOff: z.string().optional(),
   package: z.string().optional(),
+  when: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const thingSchema = z.object({ label, at: z.string().optional(), actions: z.record(z.string(), actionSchema) });

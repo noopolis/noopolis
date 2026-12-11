@@ -94,11 +94,12 @@ export function createWorld(options: WorldOptions) {
     const there = places.get(place.split("/")[0] ?? place), hours = there && !there.setup.staff.includes(id) ? closedHours(there, view.minute) : undefined;
     return hours ? (there?.name ?? place) + " is " + hours + "." : undefined;
   };
-  /** The city's rules for the wake: each one in force, then what they ask of this agent now. */
+  /** The city's rules for the wake: each one in force, then what they ask of this agent now, or its group's meeting. */
   const cityRules = (id: string, here: string | undefined): string => {
-    const civic = view.civic;
-    if (!civic?.rules.length) return "";
-    const now = civic.home[id] ? "You must be home now (" + civic.home[id] + ")." : here && refusal(id, here);
+    const civic = view.civic, meet = civic?.meet?.[id];
+    const now = civic?.home[id] ? "You must be home now (" + civic.home[id] + ")." : (here && refusal(id, here))
+      || (meet && (here === meet.place ? "You are at your group's meeting: " : "Your group meets now: ") + meet.text + ".");
+    if (!civic?.rules.length) return now ? "Now: " + now : "";
     return "City rules: " + civic.rules.join(" ") + (now ? " Now: " + now : "");
   };
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.

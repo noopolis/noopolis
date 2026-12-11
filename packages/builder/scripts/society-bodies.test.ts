@@ -76,6 +76,15 @@ describe("society bodies", () => {
     expect(mechanicalAction(spec("deterministic"), at({ place: "north-park", moving: false }, quiet), 3, "a").kind).toBe("wait");
   });
 
+  it("takes a seeded body to its group's meeting while it holds, and never into a place a rule shuts", () => {
+    const at = (civic: WorldView["civic"]): WorldView => ({ ...view(), civic });
+    const meet = { "nora-lin": { place: "east-market", text: "Neighbours' Circle meets at East Market until 11:30" } };
+    expect(mechanicalAction(spec("stochastic"), at({ rules: [], home: {}, closed: {}, meet }), 3, "a"))
+      .toMatchObject({ kind: "go", to: "east-market", reason: "Neighbours' Circle meets at East Market until 11:30" });
+    const shut = mechanicalAction(spec("stochastic"), at({ rules: [], home: {}, closed: { "east-market": "Closed" }, meet }), 3, "a");
+    expect(shut.kind === "go" && shut.to === "east-market").toBe(false);
+  });
+
   it("narrates only what the prompt says about the world", () => {
     const prompt = narratorPrompt("07:31", { name: "Tomas Vega", role: "Student" }, "Household 1", { text: "walks to East Market" });
     expect(narratorLine(prompt)).toBe("At 07:31 Tomas walks from Household 1 to East Market.");

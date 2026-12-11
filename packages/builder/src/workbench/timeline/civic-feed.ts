@@ -6,23 +6,10 @@
 import * as React from "react";
 import { civicMoment, civicRoles, civicView, homeOf, ruleSentence, type CivicRule, type RuleEpoch, type Society } from "@noopolis/model";
 import { afterCivicEdit, onCivicDay, type SessionInput } from "../../simulation/live/index.ts";
-import { createMentionResolver, feedText, type FeedPart } from "../shared/index.ts";
+import { createMentionResolver, feedText, noteInWorld, type FeedPart } from "../shared/index.ts";
+import { joined, placeOf, type FrameAgent } from "./civic-feed-parts.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
-
-interface FrameAgent { id: string; place?: string | undefined }
-const placeOf = (agent: FrameAgent | undefined): string | undefined => agent?.place?.split("/")[0];
-
-/** Names joined as parts: "Marco Bakker, Pieter de Vries and 3 others". */
-export function joined(names: readonly FeedPart[], shown = 4): FeedPart[] {
-  const out: FeedPart[] = [];
-  const listed = names.slice(0, shown), rest = names.length - listed.length;
-  listed.forEach((name, index) => {
-    if (index) out.push(index === listed.length - 1 && !rest ? " and " : ", ");
-    out.push(name);
-  });
-  if (rest) out.push(" and " + rest + " other" + (rest === 1 ? "" : "s"));
-  return out;
-}
+import { createMeetingFeed } from "./meeting-feed.ts";
 
 /**
  * Remembers the rulebook and what held on the last frame, and answers each frame's Feed lines: rule changes since
@@ -67,9 +54,11 @@ export function createCivicFeed() {
         });
         out.push(away.length ? [rule.title + " began: ", ...joined(away.map((person) => name(person.id))), " head" + (away.length === 1 ? "s" : "") + " home."]
           : [rule.title + " began: everyone it applies to is home."]);
+        for (const person of away) noteInWorld(person.id, "Home for " + rule.title);
       } else {
         const inside = project.people.filter((person) => where.get(person.id) === effect.place && homeOf(project, person) !== effect.place);
         const place = resolver.resolvePlace(effect.place) ?? effect.place;
+        for (const person of inside) noteInWorld(person.id, "Leaving: " + rule.title);
         out.push(inside.length ? [place, " closed (" + rule.title + "): ", ...joined(inside.map((person) => name(person.id))), " leave" + (inside.length === 1 ? "s" : "") + "."]
           : [place, " closed (" + rule.title + ")."]);
       }
@@ -79,10 +68,10 @@ export function createCivicFeed() {
   };
 }
 
-/** The live session's civic side: the project to compile and each frame's Feed lines about the rules. */
+/** The live session's civic side: the project to compile and each frame's Feed lines about the rules and meetings. */
 export function useCivicSession(project: Society): { world: Society; civicLines(design: Society, data: FrameReply, input: SessionInput, time: string | undefined): LogLine[] } {
   const [day, setDay] = React.useState(0), [restarts, setRestarts] = React.useState(0);
-  const feed = React.useRef(createCivicFeed());
+  const feed = React.useRef(createCivicFeed()), meetings = React.useRef(createMeetingFeed());
   // The run minute of the next tick and of the session's opening, from the last frame; null before the first.
   const clock = React.useRef<{ next: number; start: number } | null>(null);
   const seen = React.useRef<{ key: string; rules: readonly CivicRule[] } | null>(null), epochs = React.useRef<RuleEpoch[]>([]);
@@ -105,10 +94,12 @@ export function useCivicSession(project: Society): { world: Society; civicLines(
     setDay(Math.floor(played / 1440));
     if (data.frame.tick === 0) {
       feed.current = createCivicFeed();
+      meetings.current = createMeetingFeed();
       // A session played from the start follows the rulebook as it now stands.
       if (epochs.current.length) { epochs.current = []; setRestarts((n) => n + 1); }
     }
-    return feed.current(design, data.frame.agents, start + played, data.frame.tick, time);
+    return [...feed.current(design, data.frame.agents, start + played, data.frame.tick, time),
+      ...meetings.current(design, data.frame.agents, start + played, data.frame.tick, time)];
   };
   return { world, civicLines };
 }

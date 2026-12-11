@@ -5,7 +5,7 @@ import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
 import { lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
 import { strFromU8, unzipSync } from "fflate";
-import { eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
+import { dayCaption, eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
 
 const project: Society = {
   id: "press-shift",
@@ -241,4 +241,16 @@ test("a downloaded session reads back as its playback, from a run zip or bare JS
   const bundle = runBundle([playback], [{ path: "world/ledger.jsonl", chunks: ["a\n"] }]);
   assert.equal(sessionPlayback(new Uint8Array(await bundle.arrayBuffer())), playback);
   assert.equal(sessionPlayback(new TextEncoder().encode(playback)), playback);
+});
+
+test("the day caption counts the run's days from its clock and names the weekday, past the first pass", () => {
+  // Opens Monday at 07:00 with 15 s ticks; an open-ended run's passes and daylight both start the frame's minute again.
+  const run = { minutesPerTick: 0.25, settings: { startMinute: 420 } } as Pick<SessionInput, "minutesPerTick" | "settings">;
+  assert.equal(dayCaption(0, run), "Monday, day 1");
+  assert.equal(dayCaption((1440 - 420) * 4 - 1, run), "Monday, day 1");
+  assert.equal(dayCaption((1440 - 420) * 4, run), "Tuesday, day 2");
+  // Friday 16:00, then Saturday 10:00 and Monday of the next week.
+  assert.equal(dayCaption((4 * 1440 + 960 - 420) * 4, run), "Friday, day 5");
+  assert.equal(dayCaption((5 * 1440 + 600 - 420) * 4, run), "Saturday, day 6");
+  assert.equal(dayCaption((7 * 1440 - 420) * 4, run), "Monday, day 8");
 });

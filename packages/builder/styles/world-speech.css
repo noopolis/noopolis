@@ -50,6 +50,13 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
 }
+/* A world note (heading home for quiet hours, a meeting, a sale at a till): dashed and in italics, so it never reads as speech. */
+.city-pane .orbit-nodes .city-speech-bubble.is-note {
+  border-style: dashed;
+}
+.city-pane .orbit-nodes .city-speech-bubble.is-note .city-speech-text {
+  font-style: italic;
+}
 .city-pane .orbit-nodes .city-speech-bubble.is-long {
   max-width: 340px;
 }

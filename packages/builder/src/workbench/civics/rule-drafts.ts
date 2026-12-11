@@ -1,7 +1,7 @@
 // A rule as the panel edits it: one of three kinds in plain words (quiet hours, closing time, or a rule written out),
 // read from and written to the rulebook's text, and what it would change in the city.
 import {
-  effectWords, populationWeekdays, ruledTrips, type CivicRule, type PopulationWeekday, type RuleText, type Society,
+  effectWords, populationWeekdays, touchedBy, type PopulationWeekday, type RuleText, type Society,
 } from "@noopolis/model";
 
 export type RuleKind = "quiet" | "closing" | "words";
@@ -63,13 +63,13 @@ export function ruleText(draft: RuleDraft, id: string, placeName: (id: string) =
 export const ready = (draft: RuleDraft): boolean => draft.title.trim() !== "" && (draft.kind === "words" ? draft.aim.trim() !== ""
   : draft.kind === "closing" ? draft.place !== "" : draft.allDay || draft.from !== draft.to);
 
-/** The people whose day a rule changes, on the first day it holds (a Monday unless it names days). */
-export function touched(project: Society, rule: RuleText): string[] {
-  if (!rule.effect) return [];
-  const first = rule.effect.kind === "closed" && rule.effect.days.length ? populationWeekdays.indexOf(rule.effect.days[0] ?? "mon") : 0;
-  const ruled: CivicRule = { ...rule, version: 1 };
-  return project.people.filter((person) => ruledTrips(project, person, [ruled], first) !== (person.trips ?? []) && (person.trips ?? []).length > 0)
-    .map((person) => person.name);
+/** The names of the people whose day a rule changes, on the first day it holds. */
+export const touched = (project: Society, rule: RuleText): string[] => touchedBy(project, rule).map((person) => person.name);
+
+/** What a rule does to the city, in plain words, before and after it is saved: who it sends home or keeps out. */
+export function effectPreview(rule: RuleText, names: readonly string[]): string {
+  if (rule.effect?.kind === "home") return names.length ? "Sends " + namesText(names) + " home earlier than their usual day." : "Everyone it applies to is already home then.";
+  return names.length ? "Keeps " + namesText(names) + " out of it then." : "Nobody goes there then.";
 }
 
 /** "Marco Bakker, Pieter de Vries and 3 others". */

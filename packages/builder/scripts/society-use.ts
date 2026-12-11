@@ -2,7 +2,7 @@
 // body reaches it with the use verb, a mechanical body with its errands; both run the same rules and leave the same
 // entries in the world record, so a replay rebuilds every account from it (`replayAccounts`).
 import {
-  AMOUNT_CHOICES, balanceText, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, removeItem, tillOf,
+  AMOUNT_CHOICES, balanceText, CASH, CREDIT_CARD, DEBIT_CARD, findItem, hasNeeds, matchAction, moveMoney, openAccount, removeItem, tillOf,
   type Account, type ActionSetup, type Item, type ItemSpec, type ThingSetup,
 } from "@noopolis/model";
 import { hash, type AgentMindSpec } from "./society-bodies.ts";
@@ -106,12 +106,14 @@ function bank(world: World, agentId: string, thing: ThingSetup, action: ActionSe
   world.log("bank", { agent: agentId, from: move.from, to: move.to, sum, ...(party && { party }), thing: thing.label, action: text });
   const sold = move.to === "place" && placeId ? world.places.get(placeId) : undefined;
   const item = sold && soldItem(sold, action);
-  acted(agentId, sold && (move.from === "debit" || move.from === "credit")
-    ? "pays " + sum + " by " + move.from + " card" + (item ? " for the " + item.label : "") + " at " + sold.name
+  const how = move.from === "cash" ? " in cash" : " by " + move.from + " card";
+  // A sale names how it was paid and what the till holds after it, so the Feed shows the till at work.
+  acted(agentId, sold && party
+    ? "pays " + sum + how + (item ? " for the " + item.label : "") + " at " + sold.name + " (till " + (world.accounts.get(party)?.balance ?? sum) + ")"
     : text + " at the " + thing.label);
   if (move.to === "person" && party) world.notify(party, world.nameOf(agentId) + " sent you " + sum);
   const place = placeId && move.to === "place" ? world.placeOf(agentId) : undefined;
-  for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + " by card");
+  for (const staff of place?.setup.staff ?? []) if (staff !== agentId) world.notify(staff, world.nameOf(agentId) + " paid " + sum + (move.from === "cash" ? " in cash" : " by card"));
   return { ok: true, text: "Done: " + text + "." + (move.to === "cash" || move.from === "cash" ? " You hold cash " + (findItem(me.items, "cash")?.count ?? 0) + "." : "") };
 }
 
@@ -154,9 +156,10 @@ function paidThisVisit(world: World, agentId: string): boolean {
   return false;
 }
 
-/** A mechanical body's shop errand while Banking is installed: standing where a counter sells by card, it buys an item
- * it does not hold yet with a card it holds, once a visit and never where it works, through the same `useThing` as a model body. Fixed rules
- * take the first such sale (the menu's order, debit before credit) that goes through; seeded rules draw one from the
+/** A mechanical body's shop errand while Banking is installed: standing where a counter sells, it buys an item it does
+ * not hold yet with a card it holds or the cash it carries, as the counter's payment allows, once a visit and never where
+ * it works, through the same `useThing` as a model body. Fixed rules take the first such sale (the menu's order, card
+ * before cash, debit before credit) that goes through; seeded rules draw one from the
  * run's seed. At a counter whose staff make the order, it steps up to the counter to pay; when no model body among the
  * staff is there to make it, the counter serves it at once, so a café of bodies on rules still sells its coffee: staff built
  * into the counter (stationary) make it there and staff who walk the room bring it over. */
@@ -170,7 +173,9 @@ export function shopErrand(world: World, spec: AgentMindSpec, beat: number, seed
     const from = action.moves?.from;
     const item = soldItem(place, action);
     const served = !action.gives && !thinking;
-    const fits = action.who === "anyone" && item && (action.gives || served) && !findItem(items, item.label) && (from === "debit" || from === "credit") && findItem(items, card[from]);
+    const sum = action.moves?.sum;
+    const pays = from === "cash" ? typeof sum === "number" && (findItem(items, CASH)?.count ?? 0) >= sum : (from === "debit" || from === "credit") && !!findItem(items, card[from]);
+    const fits = action.who === "anyone" && item && (action.gives || served) && !findItem(items, item.label) && pays;
     return fits ? [{ thing: thing.label, at: thing.at, said: action.name, item, served }] : [];
   }));
   const drawn = sales[hash(seed + "/" + spec.id + "/shop/" + beat) % Math.max(1, sales.length)];

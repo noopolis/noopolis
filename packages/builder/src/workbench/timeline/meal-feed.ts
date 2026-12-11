@@ -4,7 +4,7 @@ import * as React from "react";
 import { householdMeals, type HouseholdMeals, type Society } from "@noopolis/model";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, type FeedPart } from "../shared/index.ts";
-import { joined } from "./civic-feed.ts";
+import { joined } from "./civic-feed-parts.ts";
 import type { FrameReply, LogLine } from "./live-log.ts";
 
 interface FrameAgent { id: string; place?: string | undefined; moving?: boolean | undefined }

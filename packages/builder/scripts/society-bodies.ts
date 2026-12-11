@@ -127,12 +127,16 @@ export function closedHours(place: Pick<MindPlace, "hours"> | undefined, minute:
   return opens === undefined ? "closed" : "closed until " + clockTime(opens);
 }
 
-/** Where the rulebook sends a body now: home while a rule keeps it there or shuts the place it is in. */
+/** Where the rulebook sends a body now: home while a rule keeps it there or shuts the place it is in, else to its
+ * group's meeting while one holds. */
 export function ruledAction(spec: AgentMindSpec, view: WorldView): BodyAction | undefined {
   const home = view.civic?.home[spec.id];
   if (home) return goOrWait(spec, view, spec.home, "the rule " + home + " says so");
   const here = view.where(spec.id).place, shut = here === spec.home ? undefined : shutBy(view, here);
-  return shut ? goOrWait(spec, view, spec.home, placeName(view, here) + " is closed by the rule " + shut) : undefined;
+  if (shut) return goOrWait(spec, view, spec.home, placeName(view, here) + " is closed by the rule " + shut);
+  // A group meeting now takes the member there, unless a rule shuts the place.
+  const meet = view.civic?.meet?.[spec.id];
+  return meet && !shutBy(view, meet.place) ? goOrWait(spec, view, meet.place, meet.text) : undefined;
 }
 
 /** The world's fixed routine, as it walks the agent, or a seeded body's day (a little early or late) or seeded draw,

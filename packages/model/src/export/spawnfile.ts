@@ -10,6 +10,7 @@ import { addScriptedHarness } from "./scripted-export.ts";
 import { civicOrderDoc, civicRoleDoc, civicsBundle, civicsTar, wireRulebook } from "../civics/civics-spawnfile.ts";
 import { civicSimfile } from "../civics/civics-simfile.ts";
 import { gitResourceYaml, repoHarnessDoc, repoMcpConnections } from "./git-resources.ts";
+import { groupMeetingSchema } from "../project/group-meeting-schema.ts";
 import { agentDoc, teamDoc, withSection } from "./spawnfile-docs.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 export type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
@@ -117,6 +118,7 @@ const normalize = (society: Society): ExportModel => {
     if (typeof mode !== "string" || !MODES.has(mode)) return fail(`${at}.mode must be "hierarchical" or "swarm".`);
     const parentId = raw.parentId === undefined || raw.parentId === null ? null : checkId(raw.parentId, `${at}.parentId`);
     const leadId = raw.leadId === undefined || raw.leadId === null ? null : checkId(raw.leadId, `${at}.leadId`);
+    const meets = raw.meets === undefined ? undefined : groupMeetingSchema.safeParse(raw.meets).data;
     teams.set(id, {
       prompt: raw.prompt as string | undefined,
       networks: raw.networks as Network[] | undefined,
@@ -130,6 +132,7 @@ const normalize = (society: Society): ExportModel => {
       description: text(raw.description, `${at}.description`),
       summary: manifestText(raw.description, `${at}.description`),
       dynamics: text(raw.dynamics, `${at}.dynamics`),
+      ...(meets && { meets }),
       people: [],
       children: [],
       relations: [],
