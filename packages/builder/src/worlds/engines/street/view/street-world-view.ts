@@ -101,7 +101,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); }, lock.fixes);
   // A new group's building, chosen on the map itself (a real city's map only), and the view an interior returns to.
   const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined, returnView = streetReturnView();
-  let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
+  let camera: SceneCamera | undefined, worldFit = 1, outerFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
   let fadedIds: ReadonlySet<string> | undefined;
   let site: StreetSite | undefined, district: NavigatedDistrict<StreetDistrict> | null | undefined, room: NavRoom | undefined;
@@ -201,6 +201,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit
       : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
+    const extent = mesh.backdrop?.extent; // a backdrop wider than the world (a paged city): zoom out to all of it
+    outerFit = extent ? Math.min(worldFit, cityCamera([...extent], city.height, ui, w, h, ui.cityPlan).fit) : worldFit;
     const previous = overlay?.id ? buildings.get(overlay.id) ?? visits.get(overlay.id) : undefined;
     let near = cutawayTarget({ pointed, target, previous }, flight.active);
     if (landmark) {
@@ -353,7 +355,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const { zoom, settleZoom, syncTools } = bindStreetWorldInput({
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
     follow, flight, tip, live, floors,
-    getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
+    getCamera: () => camera, getWorldFit: () => outerFit, getOverlay: () => overlay, getTarget: () => target,
     zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour, touring: () => !!director?.active, lowCamera: () => shots.low,
     floorIndex, setScope, go, open, closeInterior, up, fit, draw, inspectDriver,
   });
