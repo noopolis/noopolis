@@ -120,7 +120,8 @@ async function seen(page: Page, want: string[]): Promise<string[]> {
   return logged();
 }
 
-async function select(page: Page, id: string): Promise<void> {
+// A group's tools sit in its "How they work" tab, an agent's in its Tools tab.
+async function select(page: Page, id: string, tab = "Tools"): Promise<void> {
   await page.evaluate((target) => {
     const button = document.createElement("button");
     button.dataset["action"] = "select";
@@ -129,7 +130,7 @@ async function select(page: Page, id: string): Promise<void> {
     button.click();
     button.remove();
   }, id);
-  await page.locator("#inspector").getByRole("tab", { name: "Tools", exact: true }).click();
+  await page.locator("#inspector").getByRole("tab", { name: tab, exact: true }).click();
 }
 
 test("a housemate reads what another posted on the home network", { skip: !driver, timeout: 240000 }, async (t) => {
@@ -181,7 +182,7 @@ test("the Bundles panel edits a place, previews its wake and saves a template; a
   const { page, close } = await open(society, "canvas");
   t.onTestFinished(close);
   await page.locator(".viewport").waitFor({ timeout: 90000 });
-  await select(page, cafeId);
+  await select(page, cafeId, "How they work");
   const panel = page.locator("section[aria-label='Bundles']");
   await panel.waitFor();
   assert.equal(await panel.locator(".bundle-card").count(), 4);

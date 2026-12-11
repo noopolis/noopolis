@@ -1,15 +1,20 @@
-// The new- and edit- actions, which open the forms and save what they return, and the world actions: apply a world
-// preset (layout and skin together), a skin (looks only) or a layout, each to the chosen group or the project.
+// The new- and edit- actions: a new group or agent goes into the project at once and opens its setup in the sidebar;
+// groups and agents are edited in their sidebar tabs; the project settings, relationships and trips open their forms.
+// And the world actions: apply a world preset (layout and skin together), a skin (looks only) or a layout, each to the
+// chosen group or the project.
 import {
-  applyBlueprint, chosenSkin, civicPlaces, dropNode, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
+  applyBlueprint, chosenSkin, civicPlaces, entity, isCivicPlaceKind, kind, ownLayout, repairLeads, sceneHash, setLayout, setSkin, teamFields,
   uid, type GraphNode, type Person, type Relation, type Society, type Team,
 } from "@noopolis/model";
 import { blueprints, layouts, skins } from "../../worlds/contract/index.ts";
 import { confirmChange, editProject, pageUrl, sceneUrl, type ViewState } from "../shared/index.ts";
-import { relationForm, societyForm, teamForm } from "./forms.tsx";
+import { confirmDraft } from "./draft-actions.ts";
+import { addPerson } from "./GroupMembers.tsx";
+import { placingOf, startGroup } from "./group-draft.ts";
+import { projectForm } from "./project-form.tsx";
+import { relationForm } from "./relation-form.tsx";
 import { tripForm } from "./Routine.tsx";
-import { agentForm, startingPeople } from "./agent-form.tsx";
-import { applyWorldEdit, districtWorldBlocked, saveGroup } from "./world-edit.ts";
+import { applyWorldEdit, districtWorldBlocked } from "./world-edit.ts";
 
 export interface EditingContext {
   society: () => Society;
@@ -51,30 +56,16 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     if (n && kind(s, n) === "team") return n.id;
     return ui.focus !== s.id ? ui.focus : s.rootGroupId || null;
   }
-  function saved(node: Team | Person, previous: Team | Person | null): void {
-    const s = society();
-    if (previous) {
-      if (isPerson(node) && node.toolContext && !node.teamIds.includes(node.toolContext)) node.toolContext = "@none";
-      const moved = isPerson(node) && isPerson(previous)
-        ? node.teamIds[0] !== previous.teamIds[0]
-        : "parentId" in node && "parentId" in previous && node.parentId !== previous.parentId;
-      if (moved) delete node.position;
-    }
-    const dropped = !previous && ui.dropPosition ? ui.dropPosition(node) : undefined;
-    if (dropped) node.position = dropped;
-    if (node.id === s.rootGroupId) Object.assign(s, { name: node.name, description: "description" in node ? node.description : undefined });
-    repairLeads(s);
-    ui.selected = node.id;
-    ui.tab = "about";
-    if (!previous && !ui.dropPosition) ui.autoFit = true;
+  // A civic place added from the Add dock: where it was dropped, opened in the sidebar.
+  function added(team: Team): void {
+    const dropped = ui.dropPosition?.(team);
+    if (dropped) team.position = dropped;
+    else ui.autoFit = true;
+    Object.assign(ui, { selected: team.id, tab: "about" });
     persist();
-    toast(previous ? "Changes saved." : node.name + " added.");
+    toast(team.name + " added.");
   }
 
-  function addPerson(person: Person): void {
-    society().people.push(person);
-    saved(person, null);
-  }
   function saveRelation(edit: Relation, previous: Relation | null): void {
     const s = society(), relation: Relation = { ...previous, ...edit };
     if (previous) s.relations[s.relations.indexOf(previous)] = relation;
@@ -84,23 +75,6 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
     ui.tab = "relations";
     persist();
     toast(previous ? "Changes saved." : "Relationship created.");
-  }
-  function removeNode(node: Team | Person): void {
-    const s = society();
-    confirmChange(
-      "Remove " + node.name + "?",
-      kind(s, node) === "team"
-        ? "Its members move up one level. Its own relationships will be removed."
-        : "This removes the agent from every team in this society and removes their relationships.",
-      "Remove",
-      () => {
-        dropNode(s, node);
-        ui.focus = s.id;
-        ui.selected = s.id;
-        ui.tab = "about";
-        persist();
-      },
-    );
   }
   function edit(action: string, id: string, target?: string): void {
     const s = society(),
@@ -133,41 +107,46 @@ export function createEditing({ society, ui, persist, toast, open }: EditingCont
           buildingUse: id, description: civicPlaces[id].visitors + " come here; " + civicPlaces[id].staff.toLowerCase() + "s work here." };
         ui.shelf = false;
         s.teams.push(team);
-        saved(team, null);
+        added(team);
         break;
       }
       case "edit-society": {
-        if (s.rootGroupId) return edit("edit-team", s.rootGroupId);
-        societyForm(s, (name, description, prompt, cityLandscape, world) => {
-          changeWorld(s, s, () => { if (world) applyWorldEdit(s, s, world); });
-          Object.assign(s, { name, description, prompt, cityLandscape });
+        projectForm(s, ({ name, description, prompt, landscape, world }) => {
+          const root = s.teams.find((team) => team.id === s.rootGroupId);
+          changeWorld(s, root ?? s, () => applyWorldEdit(s, s, world));
+          Object.assign(s, { name, description });
+          if (landscape !== undefined) s.cityLandscape = landscape;
+          if (root) Object.assign(root, { name, description, prompt });
+          else s.prompt = prompt;
           persist();
         });
         break;
       }
-      case "new-team":
       case "edit-team": {
-        const t = action === "edit-team" && n && kind(s, n) === "team" ? n as Team : null;
-        teamForm(
-          s,
-          t,
-          n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null,
-          (v, world, people) => {
-            let team: Team | undefined;
-            changeWorld(s, t ?? s, () => { team = saveGroup(s, v, t, world); });
-            if (team && !t) s.people.push(...startingPeople(s, team, people));
-            if (team) saved(team, t);
-          },
-          () => t && removeNode(t),
-          mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
-        );
+        // A group is edited in its sidebar tabs; the project's own group opens the project settings.
+        if (!n || kind(s, n) !== "team") return;
+        if (n.id === s.rootGroupId) return edit("edit-society", s.id);
+        Object.assign(ui, { selected: n.id, tab: "about", inspectorOpen: true });
+        persist();
+        break;
+      }
+      case "new-team": {
+        // The new group is in the project at once, on the map and the canvas; the sidebar sets it up.
+        if (ui.draft) confirmDraft(ui);
+        const parent = n && kind(s, n) === "team" ? n.id : s.teams.some((team) => team.id === ui.focus) ? ui.focus : s.rootGroupId || null;
+        const { team, draft } = startGroup(s, { parent, building: mapBuildingIndex(ui.connectTarget) ?? mapBuildingIndex(id),
+          type: /^type\/(\w+)$/.exec(ui.connectTarget ?? "")?.[1], back: { selected: ui.selected, tab: ui.tab } });
+        const dropped = ui.dropPosition?.(team);
+        if (dropped) team.position = dropped;
+        else ui.autoFit = true;
+        Object.assign(ui, { draft, placing: placingOf(s, team), selected: team.id, tab: "about", inspectorOpen: true, mobileInspector: true });
+        persist();
         break;
       }
       case "new-person": {
-        // A new agent starts from a short form (name, role, look), then opens in the sidebar's Profile tab.
+        // A new agent starts from its short step (name, role, look) in the sidebar, already in its group.
         const parent = n ? (n.id === s.id ? s.rootGroupId || null : n.id) : selectedParent();
-        const group = s.teams.find((team) => team.id === parent);
-        agentForm(s, group, addPerson);
+        addPerson(ui, s.teams.some((team) => team.id === parent) ? parent : null, false);
         break;
       }
       case "edit-person": {

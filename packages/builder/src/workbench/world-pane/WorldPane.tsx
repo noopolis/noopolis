@@ -6,7 +6,8 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { loadedWorlds, loadWorlds, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { loadedWorlds, loadWorlds, placeChoice, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
 import { WorldMarkup } from "./WorldMarkup.tsx";
@@ -28,14 +29,19 @@ export interface WorldPaneProps {
   onMount(mount: WorldMount | null): void;
 }
 
-interface Mounted extends WorldMount { generation: number; revision: number; focus: string; selected: string | null | undefined; resize(): void }
+interface Mounted extends WorldMount {
+  generation: number; revision: number; focus: string; selected: string | null | undefined; resize(): void;
+  // Keeps its picture for the world that replaces it.
+  hold?(): void;
+}
 
 export function WorldPane(input: WorldPaneProps): React.JSX.Element {
-  // A real-map world draws its districts on the city's map in the city's looks, whatever an older save gave them.
-  const drawn = React.useMemo(() => streetDrawnProject(input.project), [input.project]);
+  // A real-map world draws its districts on the city's map in the city's looks, whatever an older save or an added
+  // Library society (Berlin inside Amsterdam) gave them. Edits change the project in place, so each revision looks again.
+  const drawn = React.useMemo(() => streetDrawnProject(input.project), [input.project, input.revision]);
   const props = { ...input, project: drawn };
   const { project, ui, revision, keepWorld } = props;
-  const current = React.useRef<Mounted | null>(null);
+  const current = React.useRef<Mounted | null>(null), heldFor = React.useRef(-1);
   const onMount = React.useRef(props.onMount);
   onMount.current = props.onMount;
   const m = current.current;
@@ -43,10 +49,19 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
   const canFocus = !!m && m.graph.canFocus && m.graph.owner === owner;
   const keep = !!m && m.revision === revision && (m.focus === ui.focus || keepWorld || canFocus);
   const generation = (m?.generation ?? 0) + (keep || !m ? 0 : 1);
+  // Copied while the old world is still on the page, before the new mount replaces it.
+  if (m && !keep && m.generation !== heldFor.current) {
+    heldFor.current = m.generation;
+    m.hold?.();
+  }
   // A focus that leaves the mounted skin tells the next world which branch it came from.
   const previousOwner = m && !keep && m.revision === revision && m.focus !== ui.focus && m.graph.owner !== owner ? m.graph.owner : null;
+  // A group choosing its building on the map makes the world a chooser, in this mount and every one after it.
+  const choice = React.useRef(placeChoice(ui));
+  choice.current = placeChoice(ui);
   const register = React.useCallback((mount: Mounted | null) => {
     current.current = mount;
+    mount?.graph.choosePlace(choice.current);
     onMount.current(mount);
   }, []);
   React.useLayoutEffect(() => {
@@ -60,6 +75,7 @@ export function WorldPane(input: WorldPaneProps): React.JSX.Element {
       mounted.graph.draw();
     }
     mounted.selected = ui.selected;
+    mounted.graph.choosePlace(choice.current);
   });
   return <WorldMount key={generation} {...props} generation={generation} previousOwner={previousOwner} register={register}
     current={() => current.current} />;
@@ -85,6 +101,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     let graph: WorldGraph | null = null, observer: ResizeObserver | null = null, preview: WorldPreview | null = null, open = true;
     let finish = (): void => {}, shownQuality = (): void => {}, shownLook = (): void => {};
     const layer = (name: string): void => { pane.dataset["worldLayer"] = name; };
+    // The last world's picture, kept over this one until it draws.
+    const release = showHeldView(surface, project.id);
     type Scene = ReturnType<Worlds["mountScene"]>;
     const sceneActions = { ...actions, previousOwner };
     function mount(worlds: Worlds, scene?: Scene): void {
@@ -113,8 +131,9 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       observer.observe(surface);
       // A mount that waited for the engines keeps the focus and selection the pane gave its placeholder since.
       const before = waiting ? current() : null;
+      release();
       register({ graph: mounted, liveMount, generation, revision, focus: before?.focus ?? ui.focus,
-        selected: before ? before.selected : ui.selected, resize });
+        selected: before ? before.selected : ui.selected, resize, hold: () => holdView(canvas, () => mounted.draw(), project.id) });
     }
     const loaded = loadedWorlds();
     // A real-map world (Amsterdam) also waits for its map, a chunk of its own, and its layout, which a worker works out.
@@ -124,7 +143,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     else {
       // The chrome and the live dock are up already; the world arrives in layers behind them.
       register({ graph: pendingGraph(skinOwner(project, ui.focus).id), liveMount, generation, revision, focus: ui.focus,
-        selected: ui.selected, resize: () => {} });
+        selected: ui.selected, resize: () => {}, hold: holdShownView });
       layer("loading");
       const laidOut = trackLayer("layout"), drawn = trackLayer("world");
       // The preview frames the whole world; a world opening on a building or district waits for the engine instead.
@@ -154,6 +173,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       observer?.disconnect();
       preview?.dispose();
       graph?.dispose();
+      release();
       register(null);
     };
     // A world mounts once: the pane gives each mount its own key.

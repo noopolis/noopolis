@@ -305,8 +305,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         air.lamps = opening;
         return air;
       }
-      // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit.
-      if (frame.weather) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, unit: 1.75 / scale });
+      // A resident stands about 1.75 m tall, so the scene's resident scale gives metres per unit. An empty project
+      // holds its clouds until its first group, so its first step reads clearly over the city.
+      if (frame.weather && project.teams.some((team) => team.id !== project.rootGroupId)) weather ??= createCityWeather({ ...weatherSurface(), seed: project.id, unit: 1.75 / scale });
       const weathered = frame.weather && weather ? weather({ ...frame, sun: layer.lighting.sun }, camera) : null;
       const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;

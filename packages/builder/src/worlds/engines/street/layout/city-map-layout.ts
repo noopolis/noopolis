@@ -113,6 +113,12 @@ export const cityMapLayout = (project: Society): MapLayout => laidOut(project).l
 
 /** Whether this thread holds a design's layout, so building its scene lays nothing out. */
 export const cityMapLaidOut = (project: Society): boolean => !!keptFor(project);
+const laidOutListeners = new Set<() => void>();
+/** Calls `listener` each time a worker's layout arrives; returns what stops it. */
+export function onMapLaidOut(listener: () => void): () => void {
+  laidOutListeners.add(listener);
+  return () => laidOutListeners.delete(listener);
+}
 
 /** The parts of a design's layout as a worker hands them over: the layout, then the floors it takes longer to plan. */
 export function* cityMapLayoutParts(project: Society): Generator<MapLayoutPart> {
@@ -132,6 +138,7 @@ export function adoptMapLayoutPart(project: Society, part: MapLayoutPart): void 
     floorsComing = { key: keyOf(project), coming, arrived };
     const { city, map } = projectMap(project);
     kept = { key: keyOf(project), data: part.layout, layout: assemble(project, city, map, part.layout) };
+    for (const listener of laidOutListeners) listener();
     return;
   }
   for (const { site, footprint } of keptFor(project)?.layout.placed ?? []) {

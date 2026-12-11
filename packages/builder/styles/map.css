@@ -151,7 +151,25 @@
 .add-wrap {
   top: var(--float-inset);
   right: var(--float-inset);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
 }
+/* The next useful addition, under Add to sim. */
+.next-addition {
+  display: grid;
+  gap: var(--space-2);
+  width: 240px;
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-md);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-lg);
+}
+.next-addition p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); }
+.next-addition b { display: block; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
+.next-addition .button { justify-self: start; }
 .coral-action .icon {
   width: 15px;
   height: 15px;
@@ -191,12 +209,18 @@
   background: var(--map-gesture-hint-fill);
   padding: 2px 4px;
 }
+/* The first step of an empty project: a solid card, so it reads over any city. */
 .empty-canvas {
   top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
   text-align: center;
-  width: 80%;
+  width: min(80%, 440px);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+  border: var(--border-width) solid var(--glass-line);
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel);
+  box-shadow: var(--shadow-lg);
 }
 .empty-canvas > i,
 .empty-state > .icon {
@@ -254,3 +278,11 @@
 }
 .empty-canvas.next-step p { margin: 0; color: var(--text-strong); }
 .empty-canvas .button + .button { margin-left: var(--space-2); }
+/* The last picture of a world drawn again after an edit, held until the new one draws. */
+.world-held { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.world-held-picture { display: block; width: 100%; height: 100%; }
+.world-held-mark {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  padding: var(--space-1) var(--space-3); border: var(--border-width) solid var(--glass-line); border-radius: var(--radius-pill);
+  background: var(--surface-panel); color: var(--text-muted); font-size: var(--text-sm);
+}

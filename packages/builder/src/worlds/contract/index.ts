@@ -1,6 +1,6 @@
 // The worlds feature's DOM-free public surface. Code outside worlds/ imports only this file and ../manifest.ts.
 export type {
-  EngineId, LiveFrame, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldMount, WorldPoint, WorldUi, WorldView,
+  EngineId, LiveFrame, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldMount, WorldPoint, WorldUi, WorldView,
 } from "../core/index.ts";
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
@@ -23,7 +23,7 @@ export { cityMapScene } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
 export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
 export { cityMapLayout } from "../engines/street/layout/index.ts";
-export { buildingLabel, mapBuildingChoice, mapBuildingChoices, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
+export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, onMapLaidOut, placedBuilding, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
 export * from "./services.ts";
 export { skins } from "../core/index.ts";

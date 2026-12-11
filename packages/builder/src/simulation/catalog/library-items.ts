@@ -45,7 +45,7 @@ export type LibraryCategory = [id: string, name: string, icon: IconName];
 export const categories: LibraryCategory[] = [
   ["societies", "Societies", "globe"], ["organizations", "Organizations", "org"], ["teams", "Teams", "people"],
   ["families", "Families", "home"], ["agents", "Agents", "agent"], ["skins", "Worlds", "map"], ["bodies", "Bodies", "footsteps"],
-  ["simulation", "Simulation packages", "globe"], ["bundles", "Bundles", "nodes"],
+  ["simulation", "World systems", "globe"], ["bundles", "Bundles", "nodes"],
   ["personality", "Voices", "person"], ["memory", "Starting memories", "memory"],
 ];
 export const categoryHelp: Record<string, string> = {

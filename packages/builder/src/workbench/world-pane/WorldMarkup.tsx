@@ -81,11 +81,20 @@ const PendingKpis = ({ hasCrowd }: { hasCrowd: boolean }): React.JSX.Element => 
 const PendingToolbar = (): React.JSX.Element => <div className="city-toolbar" data-pending-hud="toolbar" aria-hidden="true">
   <div className="city-toolbar-panel"><span className="city-search" /></div></div>;
 
+// Under Add to sim, once a society has a home and nobody has work yet: a workplace for them.
+function NextAddition({ society: s }: { society: Society }): React.JSX.Element | null {
+  const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
+  const home = groups.find((team) => team.groupType === "Household");
+  if (!(s.projectType === "society" || !s.projectType) || !home || groups.some((team) => team.groupType !== "Household")) return null;
+  return <div className="next-addition"><p><b>Next</b> Add a workplace, a shop, office or cafe where people spend their day.</p>
+    <Action action="new-team" data-target="type/Organization" label="Add a workplace" icon="plus" className="button quiet" canvas /></div>;
+}
+
 // The next step of an empty project, over the world: its first group, then the first person in it.
 function NextStep({ society: s }: { society: Society }): React.JSX.Element | null {
   const groups = s.teams.filter((team) => team.id !== s.rootGroupId);
-  if (s.people.length) return null;
   const society = s.projectType === "society" || !s.projectType;
+  if (s.people.length) return null;
   if (!groups.length) return <div className="empty-canvas"><h2>{society ? "Build your society" : "Build your " + s.projectType}</h2>
     <p>{society ? "Start with a home or a workplace and the people in it." : "Start with a department and the people in it."}</p>
     <Action action="new-team" label="Place your first group" icon="plus" className="button coral-action" canvas />
@@ -179,7 +188,8 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   return <>
     {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}>
-      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add to sim" icon="plus" className="button coral-action" canvas /></div>}
+      {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add to sim" icon="plus" className="button coral-action" canvas />
+        <NextAddition society={s} /></div>}
       <OrbitView
         card={<>{card}{!previewTitle && skins.resolve(s).engine === "street" && <PendingToolbar />}</>}
         actions={actions}

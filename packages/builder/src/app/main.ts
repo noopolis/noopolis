@@ -63,12 +63,24 @@ session.page = bindNavigation(app, (next) => {
   if (dialog.open) dialog.close();
   render();
 });
-function toast(text: string): void {
+// A short message over the page; with `undo`, it offers to take the change back and stays a while longer, and
+// while it is pointed at or focused.
+function toast(text: string, undo?: () => void): void {
   const el = pageElement("#toast", HTMLElement);
-  el.textContent = text;
+  const hide = (): void => { if (!el.matches(":hover, :focus-within")) el.classList.remove("show"); else toastTimer = setTimeout(hide, 1200); };
+  el.replaceChildren(text);
+  if (undo) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "button quiet toast-undo";
+    button.textContent = "Undo";
+    button.addEventListener("click", () => { el.classList.remove("show"); undo(); }, { once: true });
+    el.append(button);
+  }
+  el.classList.toggle("has-undo", !!undo);
   el.classList.add("show");
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove("show"), 4400);
+  toastTimer = setTimeout(hide, undo ? 10000 : 4400);
 }
 function reset(s: Society | undefined): void {
   saveView(ui);
@@ -226,7 +238,10 @@ function render(keepWorld = false): void {
     if (!focused || isPerson(focused)) ui.focus = s.id;
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     const selected = entity(s, ui.selected);
-    if ((ui.tab === "memory" || ui.tab === "routine" || ui.tab === "live") && !(selected && isPerson(selected))) ui.tab = "about";
+    const agentTab = ui.tab === "memory" || ui.tab === "routine" || ui.tab === "live", groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
+    if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
+    // A group's tools sit in its How they work tab.
+    if (ui.tab === "tools" && selected && !isPerson(selected) && selected.id !== s.id && selected.id !== s.rootGroupId) ui.tab = "dynamics";
   }
   const focusable = "button[data-action],button[data-orbit-id],.orbit-space";
   const previousElement = document.activeElement?.closest<HTMLElement>(focusable);

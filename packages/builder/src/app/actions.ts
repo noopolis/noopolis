@@ -1,6 +1,6 @@
 // The action dispatcher: every data-action click, canvas drop and key lands here and is routed to the
 // workbench feature that owns it.
-import { entity, isPerson, kind, repairLeads, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
+import { entity, isPerson, kind, repairLeads, restoreSociety, sceneHash, setBehavior, setToolContext, type Society } from "@noopolis/model";
 import { toggleTheme } from "@noopolis/ui";
 import { behaviors } from "../worlds/contract/index.ts";
 import { availableProjectName, portableItems, projectFromTemplate, projectTemplates } from "../simulation/catalog/index.ts";
@@ -8,7 +8,7 @@ import { hasLocalLauncher, restoreFolder } from "../simulation/export/index.ts";
 import { installWorldPackage, removeTransportPackage } from "../simulation/world/index.ts";
 import { togglePalette } from "../workbench/editor/index.ts";
 import { showStarter } from "../workbench/home/index.ts";
-import { changeAccess, createEditing, editPersonalTransport, editSimulation } from "../workbench/inspector/index.ts";
+import { changeAccess, createEditing, editPersonalTransport, editSimulation, placingOf } from "../workbench/inspector/index.ts";
 import { catalogAction, presetAction, saveAgent, useLibraryItem, type UseOptions } from "../workbench/library/index.ts";
 import { openUrl, setProjectEditor, type CanvasView, type InspectorTab } from "../workbench/shared/index.ts";
 import { openReplay } from "../workbench/timeline/index.ts";
@@ -18,7 +18,7 @@ import { saveView } from "./page-state.ts";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory"];
+const tabs: readonly string[] = ["about", "live", "relations", "tools", "simulation", "routine", "memory", "place", "members", "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 
@@ -42,14 +42,14 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
   };
   const edit = createEditing({ society: current, ui, persist, toast, open: (href) => openUrl(href) });
   // The sidebar's inline edits: apply the change to the open project, keep the selection valid, save and redraw.
-  setProjectEditor((change, { redraw = false }) => {
-    const s = current();
+  setProjectEditor(function edit(change, { redraw = false, undo = false }) {
+    const s = current(), before = undo ? structuredClone(s) : undefined;
     const note = change(s);
     repairLeads(s);
     if (ui.selected && !entity(s, ui.selected)) Object.assign(ui, { selected: s.id, focus: s.id, tab: "about" });
     writeChanges(s, true, redraw);
     render(!redraw);
-    if (note) toast(note);
+    if (note) toast(note, before && (() => edit((society) => { restoreSociety(society, before); return "Undone."; }, { redraw: true })));
   });
 
   async function action(name: string, id = "", options: ActionOptions = {}): Promise<void> {
@@ -270,6 +270,13 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         ui.zoom = 1;
         ui.autoFit = true;
         select(ui.focus);
+        break;
+      }
+      case "choose-place": {
+        // A group's Place tab: start or stop choosing its building on the map.
+        const team = current().teams.find((group) => group.id === id);
+        ui.placing = ui.placing?.id === id || !team ? null : placingOf(current(), team);
+        render(true);
         break;
       }
       case "tab":

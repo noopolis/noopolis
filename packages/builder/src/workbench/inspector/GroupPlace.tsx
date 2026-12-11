@@ -1,21 +1,20 @@
-// Where a group stands in the world, in the group form. On a real city's map: one of the city's free buildings that
-// suits it (homes for a household, workplaces for a team or an organization), found by street, neighbourhood or name,
-// or left to the city. In a world of empty lots: what kind of building its lot gets. Elsewhere there is nothing to ask.
+// Where a group stands in the world. On a real city's map: one of the city's free buildings that suits it (homes for a
+// household, workplaces for a team or an organization), chosen on the map or from the building list, or left to the
+// city. In a world of empty lots: what kind of building its lot gets. Elsewhere there is nothing to ask.
 import * as React from "react";
 import { BUILDING_USES, type Society, type Team } from "@noopolis/model";
 import { ChoiceTiles, type ChoiceTile } from "@noopolis/ui/react";
-import { cityPlaces, skins, streetOnMap, type BuildingWant } from "../../worlds/contract/index.ts";
-import { BuildingPicker } from "../shared/index.ts";
+import { buildingDetail, buildingLabel, cityPlaces, loadStreetData, mapBuildingChoice, onMapLaidOut, placedBuilding, skins, streetDataReady, streetOnMap, type BuildingWant } from "../../worlds/contract/index.ts";
 
 export type PlaceMode = { mode: "map"; want: BuildingWant } | { mode: "lot"; household: boolean } | { mode: "none" };
 
-/** How the form asks where `draft` goes: nothing unless it is a place of its own in a street world. */
-export function placeMode(s: Society, draft: Team): PlaceMode {
-  if (skins.resolve(s).engine !== "street" || draft.id === s.rootGroupId) return { mode: "none" };
-  // A work team becomes a place once someone works in it, so the draft gets a stand-in member.
-  const member = { id: "draft-member", name: "", role: "", story: "", goal: "", instructions: "", tools: [], teamIds: [draft.id] };
-  const project = { ...s, teams: [...s.teams.filter((team) => team.id !== draft.id), draft], people: [...s.people, member] };
-  const place = cityPlaces(project).places.get(draft.id);
+/** How a group's place is chosen: nothing unless it is a place of its own in a street world. */
+export function placeMode(s: Society, team: Team): PlaceMode {
+  if (skins.resolve(s).engine !== "street" || team.id === s.rootGroupId) return { mode: "none" };
+  // A work team becomes a place once someone works in it, so a team with nobody yet gets a stand-in member.
+  const member = { id: "draft-member", name: "", role: "", story: "", goal: "", instructions: "", tools: [], teamIds: [team.id] };
+  const project = { ...s, teams: [...s.teams.filter((group) => group.id !== team.id), team], people: [...s.people, member] };
+  const place = cityPlaces(project).places.get(team.id);
   if (!place || place.kind === "park") return { mode: "none" };
   const household = place.kind === "house";
   return streetOnMap(s) ? { mode: "map", want: household ? "home" : "work" } : { mode: "lot", household };
@@ -30,24 +29,32 @@ const lots: readonly ChoiceTile<string>[] = [
   { id: "grocery", label: "Grocery", icon: "bag" },
 ];
 
-function LotKind({ household, use }: { household: boolean; use: string | undefined }): React.JSX.Element {
-  const [chosen, setChosen] = React.useState(use || "office");
+/** What kind of building a workplace's lot gets; a household gets a house. */
+export function LotKind({ household, use, onChange }: { household: boolean; use: string | undefined; onChange: (use: string) => void }):
+  React.JSX.Element {
   // A workplace of another kind keeps its own tile.
   const options = use && !lots.some((lot) => lot.id === use) ? [...lots, { id: use, label: BUILDING_USES[use] ?? use, icon: "desk" as const }] : lots;
   if (household) return <p className="form-note">It gets a house on a free lot in the neighbourhood.</p>;
-  return <>
-    <p className="form-note">It gets a building of this kind on a free lot.</p>
-    <ChoiceTiles label="Building" name="buildingUse" value={chosen} options={options} onChange={setChosen} className="lot-kinds" />
-  </>;
+  return <ChoiceTiles label="Kind of building" value={use || "office"} options={options} onChange={onChange} className="lot-kinds" />;
 }
 
-/** The "Where it goes" part of the group form, for the mode `placeMode` gives. */
-export function GroupPlace({ s, mode, team, building }: { s: Society; mode: PlaceMode; team: Team | null; building: number | undefined }):
-  React.JSX.Element | null {
-  if (mode.mode === "none") return null;
-  return <fieldset className="group-place" aria-label="Where it goes">
-    <legend>Where it goes</legend>
-    {mode.mode === "map" ? <BuildingPicker key={mode.want} s={s} want={mode.want} value={building} />
-      : <LotKind household={mode.household} use={team?.buildingUse} />}
-  </fieldset>;
+/** The building a group chose on a real city's map, by its address, or the city's choice. */
+export function ChosenBuilding({ s, team, want }: { s: Society; team: Team; want: BuildingWant }): React.JSX.Element {
+  const [ready, setReady] = React.useState(() => streetDataReady(s));
+  React.useEffect(() => {
+    if (ready) return;
+    let live = true;
+    void loadStreetData(s).then(() => { if (live) setReady(true); });
+    return () => { live = false; };
+  }, [ready, s]);
+  // The city's own pick shows once a worker has laid the map out with this group on it.
+  const [, laidOut] = React.useReducer((n: number) => n + 1, 0);
+  React.useEffect(() => onMapLaidOut(laidOut), []);
+  const index = ready ? team.mapBuilding ?? placedBuilding(s, team.id) : undefined;
+  const chosen = index === undefined ? undefined : mapBuildingChoice(s, index);
+  const picked = team.mapBuilding === undefined;
+  return <p className="chosen-building" aria-live="polite">
+    <b>{chosen ? buildingLabel(chosen) : "The city picks a free " + (want === "home" ? "home" : "building")}</b>
+    <small>{chosen ? buildingDetail(chosen) + (picked ? " · picked by the city" : "") : "Near the others, once the map is ready."}</small>
+  </p>;
 }

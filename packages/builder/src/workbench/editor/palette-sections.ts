@@ -1,7 +1,7 @@
 // The Add palette's entries: nodes, Library templates, tools, simulation packages and worlds (world presets first,
 // then layouts and skins on their own), grouped in tabs.
 import { assetKinds, civicPlaceKindIds, civicPlaces, isAssetKind, type LibraryDefinition, type PlaceDressings, type Society } from "@noopolis/model";
-import { catalog, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { catalog, categoryHelp, libraryKind, portableItems, projectKinds, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { transportAction, worldPackages } from "../../simulation/world/index.ts";
 import { count, iconPaths, type IconName } from "@noopolis/ui";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
@@ -20,6 +20,8 @@ export type EntryArt =
 export interface PaletteEntry {
   action: string;
   id: string;
+  // What the action is asked for beyond its id: the type of a new group ("type/Household").
+  target?: string | undefined;
   name: string;
   detail: string;
   symbol: IconName;
@@ -43,20 +45,42 @@ const landmark = (name: string, color?: string): EntryArt => model({ kind: "land
 const landmarks: Partial<Record<string, string>> = { society: "society", organization: "office", team: "team", family: "house" };
 const vehicles: Partial<Record<string, string>> = { "bus-service": "bus", "rail-service": "train", "personal-transport": "bicycle" };
 
-// The palette rail groups sections by what they add; a tab with nothing to add is hidden.
-export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[] }[] = [
-  { id: "basics", name: "Basics", icon: "plus", sections: ["Nodes"] },
-  { id: "places", name: "Places", icon: "home", sections: ["Civic places"] },
-  { id: "agents", name: "Agents", icon: "agent", sections: ["Agents"] },
-  { id: "teams", name: "Teams", icon: "team", sections: ["Teams"] },
-  { id: "families", name: "Families", icon: "people", sections: ["Families"] },
-  { id: "organizations", name: "Orgs", icon: "org", sections: ["Organizations"] },
-  { id: "societies", name: "Societies", icon: "globe", sections: ["Societies"] },
-  { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"] },
-  { id: "tools", name: "Tools", icon: "code", sections: ["Infrastructure", "Profiles"] },
-  { id: "simulation", name: "Simulation", icon: "clock", sections: ["Simulation packages"] },
-  { id: "skins", name: "Worlds", icon: "map", sections: ["Worlds"] },
+// The palette rail groups sections by what they add; a tab with nothing to add is hidden. Its names are the Library's
+// (categories), and each says in a line what it holds.
+export const paletteTabs: { id: string; name: string; icon: IconName; sections: string[]; help: string }[] = [
+  { id: "basics", name: "Start here", icon: "plus", sections: ["Next step", "Ready-made", "Building blocks"],
+    help: "The next step for this world, then the parts every design is made of." },
+  { id: "places", name: "Places", icon: "home", sections: ["Civic places"], help: "Schools, clinics, parks and other places the city runs." },
+  { id: "agents", name: "Agents", icon: "agent", sections: ["Agents"], help: categoryHelp["agents"] ?? "" },
+  { id: "teams", name: "Teams", icon: "team", sections: ["Teams"], help: categoryHelp["teams"] ?? "" },
+  { id: "families", name: "Families", icon: "people", sections: ["Families"], help: categoryHelp["families"] ?? "" },
+  { id: "organizations", name: "Organizations", icon: "org", sections: ["Organizations"], help: categoryHelp["organizations"] ?? "" },
+  { id: "societies", name: "Societies", icon: "globe", sections: ["Societies"], help: categoryHelp["societies"] ?? "" },
+  { id: "mine", name: "Mine", icon: "star", sections: ["My projects", "My library"], help: "Your own projects and what you saved to My library." },
+  { id: "tools", name: "Tools", icon: "code", sections: ["Tools", "Bundles"], help: "Servers, toolsets and bundles of things to use that agents and places can be given." },
+  { id: "minds", name: "Voice and memory", icon: "memory", sections: ["Voices", "Starting memories"],
+    help: "How an agent speaks, and what it already knows on its first wake." },
+  { id: "simulation", name: "World systems", icon: "clock", sections: ["World systems"], help: categoryHelp["simulation"] ?? "" },
+  { id: "skins", name: "Worlds", icon: "map", sections: ["Worlds"], help: categoryHelp["skins"] ?? "" },
 ];
+
+// The next useful step for a design, as big first choices: a home and a workplace for a world with neither, then what
+// it lacks; an organization grows by teams.
+function nextSteps(s: Society, target: string): PaletteEntry[] {
+  const groups = s.teams.filter((team) => team.id !== s.rootGroupId), has = (type: string): boolean => groups.some((team) => team.groupType === type);
+  const group = (type: string, name: string, detail: string, art: EntryArt): PaletteEntry =>
+    ({ ...entry("new-team", target, name, detail, type === "Household" ? "home" : "layers", "", type.toLowerCase(), art), target: "type/" + type });
+  const home = group("Household", has("Household") ? "Add another household" : "Start with a household", "A home and the people who live in it",
+    landmark("house", "coral"));
+  const work = group("Organization", has("Organization") ? "Add another workplace" : "Add a company", "A shop, office or cafe where people spend their day",
+    landmark("office", "blue"));
+  if (s.projectType && s.projectType !== "society")
+    return [group("Team", "Add a team", "People who work side by side on shared tasks", landmark("team", "green"))];
+  if (!has("Household") && !has("Organization")) return [home, work];
+  if (!has("Organization")) return [work, home];
+  if (!has("Household")) return [home, work];
+  return [group("Circle", "Add a circle", "Friends and neighbours who meet up now and then", landmark("team", "gold")), home, work];
+}
 
 // The civic places, named and pictured in the project's skin; a skin that dresses none shows the city's.
 function civicPlaceEntries(dressed: PlaceDressings): PaletteEntry[] {
@@ -82,7 +106,9 @@ const kindOf = (type: string): { name: string; icon: string } | undefined =>
 export function paletteSections(data: LibraryWorkspace, s: Society, target: string): PaletteSection[] {
   const skin = skins.resolve(s);
   const sections: Record<string, PaletteEntry[]> = {
-    Nodes: [
+    "Next step": nextSteps(s, target),
+    "Ready-made": [],
+    "Building blocks": [
       entry("new-person", target, "Agent", "Profile, prompts and runtime", "agent", "new", "person actor", model({ kind: "robot", id: "palette-agent" })),
       entry("new-team", target, "Group", "Team, organization, household or circle", "layers", "new", "", landmark("team", "green")),
       entry("new-relation", "", "Relationship", "A directed tie between two members", "relation", "", "connection",
@@ -95,9 +121,10 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
     Agents: [],
     "My projects": [],
     "My library": [],
-    Infrastructure: [],
+    Tools: [],
+    Bundles: [],
     "Civic places": civicPlaceEntries(skin.places),
-    "Simulation packages": worldPackages.flatMap((item) => {
+    "World systems": worldPackages.flatMap((item) => {
       const state = transportAction(s, item.id);
       if (state && "note" in state) return [];
       const remove = state?.action === "remove-world-package";
@@ -107,7 +134,8 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
       return [entry(state?.action || "world-package", item.id, remove ? "Remove " + item.name : item.name,
         item.description, iconOr("icon" in item ? item.icon : undefined, "globe"), "", "", art)];
     }),
-    Profiles: [],
+    Voices: [],
+    "Starting memories": [],
     // One clean Worlds list: city worlds apply layout, looks, and transport together; non-street views switch view.
     Worlds: [
       ...blueprints.all.map((each) => entry("apply-blueprint", each.id, each.name, each.description, "globe", "skin-item",
@@ -140,22 +168,28 @@ export function paletteSections(data: LibraryWorkspace, s: Society, target: stri
   const itemSymbols: Partial<Record<string, IconName>> = { organization: "org", society: "globe", family: "home", agent: "agent", team: "people" };
   for (const item of portableItems(data)) {
     const isAsset = isAssetKind(item.kind);
-    const section = isAsset ? (["personality", "memory"].includes(item.kind ?? "") ? "Profiles" : "Infrastructure")
-      : { ...kindTitles, family: "Families", agent: "Agents" }[item.kind ?? ""];
+    const section = isAsset ? assetSection(item.kind ?? "") : { ...kindTitles, family: "Families", agent: "Agents" }[item.kind ?? ""];
     const symbol = itemSymbols[item.kind ?? ""] || "layers";
-    const detail = item.sourceName || (data.savedAgents.some((a) => a.id === item.id) ? "My library" : "Noopolis library");
+    // An agent reads by its role; the rest by where they come from.
+    const role = item.definition && "agent" in item.definition ? item.definition.agent.role : "";
+    const detail = role || item.sourceName || (data.savedAgents.some((a) => a.id === item.id) ? "My library" : "Noopolis library");
     const art: EntryArt = isAsset ? { kind: "icon" } : item.kind === "agent" ? model(agentArt(item.id, item.definition ?? item.cached))
       : landmark(landmarks[item.kind ?? ""] ?? "team");
     add(section, entry(isAsset ? "assign-asset" : "use-template", item.id, item.name, detail, symbol, isAsset ? "asset" : "preset", item.description, art));
   }
   const assetSymbols: Record<string, IconName> = { server: "code", toolset: "layers", bundle: "library", memory: "memory", personality: "person" };
   for (const a of catalog(data)) {
-    const profile = ["memory", "personality"].includes(a.kind);
-    add(profile ? "Profiles" : "Infrastructure", entry("assign-asset", a.id, a.name, isAssetKind(a.kind) ? assetKinds[a.kind] : "", iconOr(assetSymbols[a.kind], "layers"),
+    add(assetSection(a.kind), entry("assign-asset", a.id, a.name, isAssetKind(a.kind) ? assetKinds[a.kind] : "", iconOr(assetSymbols[a.kind], "layers"),
       "asset", a.description));
   }
+  // A world with nobody in it also offers a few ready-made households and workplaces.
+  if (!s.people.length) sections["Ready-made"] = [...(sections["Families"] ?? []).slice(0, 2), ...(sections["Organizations"] ?? []).slice(0, 2)];
   return Object.entries(sections).filter(([, items]) => items.length);
 }
+
+// Where a Library asset is listed: voices and starting memories apart from the tools.
+const assetSection = (kind: string): string =>
+  kind === "personality" ? "Voices" : kind === "memory" ? "Starting memories" : kind === "bundle" ? "Bundles" : "Tools";
 
 export interface PaletteOptions { assetTarget?: string | undefined }
 

@@ -19,7 +19,7 @@ test("the offline library and canvas palette install and remove public transport
   url.searchParams.set("page", "library");
   url.searchParams.set("project", project.id);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.getByRole("button", { name: /Simulation packages/ }).click();
+  await page.getByRole("button", { name: /World systems/ }).click();
   const buses = page.getByRole("article", { name: "City buses", exact: true });
   await buses.getByRole("button", { name: "View details" }).click();
   const details = page.getByRole("dialog", { name: "City buses" });
@@ -36,7 +36,7 @@ test("the offline library and canvas palette install and remove public transport
   const palette = page.getByRole("complementary", { name: "Component palette" });
   async function choose(id: string) {
     await shelf.click();
-    await palette.getByRole("tab", { name: "Simulation" }).click();
+    await palette.getByRole("tab", { name: "World systems" }).click();
     await palette.locator('[data-id="' + id + '"]').click();
   }
   await choose("rail-service");
@@ -44,7 +44,7 @@ test("the offline library and canvas palette install and remove public transport
   await choose("bus-service");
   assert.deepEqual(await stored(), { rail: { mode: "train" } });
   await page.goto(url.href);
-  await page.getByRole("button", { name: /Simulation packages/ }).click();
+  await page.getByRole("button", { name: /World systems/ }).click();
   await page.getByRole("article", { name: "Train or tram" }).getByRole("button", { name: "Remove from city" }).click();
   await opened();
   assert.deepEqual(await stored(), {});

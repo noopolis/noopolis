@@ -118,6 +118,16 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
   background: var(--city-tip-fill); border: 1px solid var(--city-tip-line); border-radius: 5px; padding: 5px 8px;
   color: var(--city-tip-ink); font-size: var(--text-md); overflow-wrap: anywhere; line-height: 1.35;
 }
+/* Choosing a new group's building on the map: the free building under the pointer is outlined and named. */
+.choosing-place { cursor: crosshair; }
+.choosing-place.over-choice { cursor: pointer; }
+.choosing-place > .city-tip:not(.place-choice-tip) { display: none; }
+.place-choice { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; overflow: visible; }
+.place-choice-roof { fill: var(--brand-soft); stroke: var(--brand); stroke-width: 2; stroke-linejoin: round; }
+.place-choice-foot { fill: none; stroke: var(--brand); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.place-choice-walls { fill: none; stroke: var(--brand); stroke-width: 1.5; }
+.place-choice-tip b { color: var(--text-strong); font-weight: var(--weight-strong); }
+.place-choice-tip[data-fits="false"] { color: var(--text-muted); }
 .city-route-warning { position: absolute; left: 12px; bottom: 54px; z-index: 4; padding: 5px 8px; background: var(--city-route-warning-fill); color: var(--city-route-warning-ink); border-radius: 5px; font-size: var(--text-md); }
 .city-connections { position: absolute; right: 12px; bottom: 56px; display: flex; gap: 4px; max-width: 55%; overflow-x: auto; z-index: 6; }
 .city-connections button { flex-shrink: 0; padding: 0 8px; max-width: 160px; }

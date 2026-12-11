@@ -1,10 +1,10 @@
-// From an empty society to a city with people in it through the add forms: the first group is one form away, starts
-// with its people named for it, and each new agent opens a short prefilled form before it joins.
+// From an empty society to a city with people in it through the sidebar's add steps: the first group is one click
+// away, starts with its people named for it, and each new agent opens a short prefilled step before it is kept.
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { STORAGE, emptyWorkspace, type Society, type Workspace } from "@noopolis/model";
 import { blankProject } from "../../simulation/catalog/index.ts";
-import { createAgent, createGroup, formDialog } from "../../../scripts/add-flow-driver.ts";
+import { createAgent, createGroup, draftPanel } from "../../../scripts/add-flow-driver.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
@@ -12,7 +12,7 @@ const saved = async (page: import("playwright-core").Page, id: string): Promise<
   page.evaluate(([key, project]) => (JSON.parse(localStorage.getItem(key) ?? "{}") as Workspace).societies.find((s) => s.id === project),
     [STORAGE, id] as const);
 
-test("an empty society gets its first household and people from the add forms", { skip: !driver, timeout: 90000 }, async (t) => {
+test("an empty society gets its first household and people from the add steps", { skip: !driver, timeout: 90000 }, async (t) => {
   const society = blankProject("Blank town");
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
@@ -24,7 +24,9 @@ test("an empty society gets its first household and people from the add forms", 
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: society.id, societies: [society] });
 
   await page.getByRole("button", { name: "Place your first group" }).click();
-  const form = formDialog(page);
+  const form = draftPanel(page);
+  // Nothing covers the world while the group is set up.
+  assert.equal(await page.locator("#dialog[open]").count(), 0);
   // A society starts with a household, named and described for it, and nothing about worlds or skins.
   assert.equal(await form.getByRole("radio", { name: /^Household/ }).getAttribute("aria-checked"), "true");
   assert.match(await form.getByRole("textbox", { name: "Name", exact: true }).inputValue(), / family$/);
@@ -42,7 +44,7 @@ test("an empty society gets its first household and people from the add forms", 
   const family = household.replace(/ family$/, "");
   assert.deepEqual(afterGroup?.people.map((p) => [p.teamIds, p.name.endsWith(family)]), [[[home?.id], true], [[home?.id], true]]);
 
-  // A new agent opens its short form first, prefilled for the household it joins.
+  // A new agent opens its short step first, prefilled for the household it joins.
   await page.getByRole("button", { name: "Add to sim" }).first().click();
   await page.locator('.component-palette .palette-entry[data-action="new-person"]').click();
   assert.ok(await form.getByRole("textbox", { name: "Name", exact: true }).inputValue());

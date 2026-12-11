@@ -239,7 +239,6 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await page.reload();
   await page.locator('.orbit-pane[data-skin="city"]').waitFor();
   await page.getByRole("button", { name: "Project settings", exact: true }).click();
-  await page.getByRole("button", { name: "Edit organization", exact: true }).click();
   const looks = page.getByRole("dialog").getByRole("combobox", { name: "Skin (looks only)", exact: true });
   assert.equal(await looks.inputValue(), "city");
   await page.getByRole("dialog").getByRole("img", { name: "City preview of Open City Grid" }).waitFor();
@@ -250,7 +249,7 @@ test("new projects, the Worlds palette and settings edit the saved design offlin
   await looks.selectOption("");
   await page.getByRole("dialog").getByRole("combobox", { name: "Layout", exact: true }).selectOption("");
   await page.getByRole("dialog").getByRole("img", { name: new RegExp("^" + must(skins.get("building")).name + " preview of ") }).waitFor();
-  await page.getByRole("dialog").getByRole("button", { name: "Save group" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save changes" }).click();
   await page.locator('.orbit-pane[data-skin="building"]').waitFor();
   const s = await page.evaluate((key: string): Society => JSON.parse(localStorage.getItem(key) ?? "null").societies[0], STORAGE);
   assert.equal(s.name, "Test summit");

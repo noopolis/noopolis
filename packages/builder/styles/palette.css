@@ -7,6 +7,12 @@
   width: min(452px, calc(100vw - 96px));
 }
 .component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }
+/* The playback dock moves left of the Add dock, so Play stays in reach while adding. */
+@media (min-width: 1001px) {
+  .shell.palette-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: calc(min(452px, calc(100vw - 96px)) + 2 * var(--float-inset)); }
+  /* Its place is where the gesture hint sits on a laptop; while adding, the hint gives way. */
+  .shell.palette-open[data-page="map"] .map-panel .gesture-hint { display: none; }
+}
 
 /* Search and where new groups go share one row, like the clock's speed row. */
 .palette-filters { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
@@ -69,3 +75,10 @@
 @media (max-width: 600px) {
   .shell .inspector.component-palette { top: calc(var(--header-height, 49px) + 6px); left: 6px; right: 6px; bottom: 49px; width: auto; border-radius: 16px; }
 }
+
+/* The rail's names are the Library's, a line or two each; each tab opens on a line about what it holds. */
+.component-palette .ds-rail { width: 96px; }
+.component-palette .ds-rail button > span { white-space: normal; text-align: center; }
+.palette-help { margin: var(--space-1) 0 var(--space-2); font-size: var(--text-sm); color: var(--text-muted); line-height: var(--leading-normal); }
+/* The label before the target keeps its width when it changes from Into to Apply to. */
+.palette-target > span[data-palette-target] { min-width: 4.4em; text-align: right; }
