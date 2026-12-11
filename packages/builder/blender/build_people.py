@@ -176,10 +176,12 @@ def head(model):
 def hats(model):
     for hat in ("brim", "cap", "beanie", "flatcap"):
         model.select(hat)
-        height = .064 if hat == "beanie" else .042 if hat == "flatcap" else .056
+        height = .085 if hat == "beanie" else .065 if hat == "flatcap" else .074
         edge = .953 if hat != "beanie" else .943
-        model.loft("hat", [(edge, .006, 0, .096, .086, 3), (edge + height * .38, 0, 0, .095, .08, 3),
-                           (edge + height * .84, -.003, 0, .064, .061, 3), (edge + height, -.007, 0, .022, .021, 3)])
+        model.loft("hat", [(edge, .006, 0, .098, .087, 3), (edge + height * .38, .005, 0, .098, .087, 3),
+                           (edge + height * .75, .002, 0, .082, .073, 3),
+                           (edge + height * .91, -.001, 0, .056, .054, 3),
+                           (edge + height, -.003, 0, .022, .021, 3)], 24 if model.fine else 8)
         if hat == "beanie":
             model.loft("hat", [(edge, .006, 0, .099, .089, 3), (edge + .021, .002, 0, .097, .087, 3)], shade=.82)
             model.oval("hat", (-.006, edge + height + .014, 0), (.023, .021, .024), 3)
@@ -190,9 +192,18 @@ def hats(model):
             model.loft("hat", [(edge - .006, center, 0, radius, wide, 3), (edge, center, 0, radius, wide, 3)], shade=.9)
 
 
+def pleats(x, y, z, angle):
+    fall = max(0, .43 - y)
+    fold = fall * (.03 * math.sin(9 * angle + y * 4) + .016 * math.sin(6 * angle))
+    return x + math.cos(angle) * fold, z + math.sin(angle) * fold
+
+
 def garments(model):
     def drape(across):
-        return (10, 13, min(1, max(0, .5 + across * 6.8)))
+        return (10, 13, min(1, max(0, .5 + across * 4.8)))
+
+    def hip(across):
+        return (1, 13 if across > 0 else 10, .36 * min(1, abs(across) / .062))
 
     model.select("waist")
     model.loft("lower", [(.391, -.006, 0, .045, .056, 1), (.41, -.008, 0, .066, .096, 1),
@@ -203,10 +214,17 @@ def garments(model):
         model.loft("button", [(.462, .08, 0, .003, .012, 1), (.476, .079, 0, .003, .012, 1)], 8, .38)
     for name, end in [("dress", .213), ("skirt", .257), ("coat", .32), ("jacket", .427)]:
         model.select(name)
-        model.loft(name, [(end, 0, 0, .107, .136, drape), (end + .01, 0, 0, .106, .135, drape),
-                          (.437, -.002, 0, .084, .113, 1), (.476, .002, 0, .081, .109, 1),
-                          (.524, .004, 0, .075, .096, (1, 2, .4))], exponent=.87)
-        model.loft(name, [(.502, .004, 0, .079, .102, 1), (.52, .004, 0, .078, .099, (1, 2, .35))], shade=.72)
+        jacket = name == "jacket"
+        hem = [(.427, -.003, 0, .094, .117, 1)] if jacket else [
+            (end, 0, 0, .124, .132, drape), (end + .01, 0, 0, .122, .131, drape),
+            (.342, 0, 0, .13, .121, hip), (.386, 0, 0, .124, .119, hip),
+            (.421, -.002, 0, .11, .116, 1)]
+        waist = [(.442, -.002, 0, .09, .115, 1), (.476, .002, 0, .086, .111, 1),
+                 (.507, .004, 0, .081, .105, (1, 2, .3))]
+        model.loft(name, hem + waist, 36 if model.fine else 10, .78,
+                   sculpt=pleats if model.fine and not jacket else None)
+        model.loft(name, [(.499, .004, 0, .083, .107, (1, 2, .24)), (.519, .004, 0, .081, .101, (1, 2, .38))],
+                   28 if model.fine else 10, .78, .82)
         if name in ("coat", "jacket"):
             for side in (-1, 1):
                 model.cord("lapel", [(.075, .594, 0), (.092, .68, side * .027), (.069, .729, side * .05),
