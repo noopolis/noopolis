@@ -7,6 +7,7 @@ import { deliberate, type Council, type CouncilPush, type CouncilStep, type Mode
 import { inWorld, IN_WORLD } from "./in-world.ts";
 import { FOCUS, nowDoing } from "./society-focus.ts";
 import { spokenLine } from "./society-talk-line.ts";
+import { REST, talkPulse } from "./society-talk-pulse.ts";
 import { avoidRule, notAReply, talkedAbout, vocabulary, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
@@ -47,6 +48,8 @@ export interface TalkOptions {
   /** Each step of a council on the beat it began as it happens, and a council's line turned down. */
   inner?: (agent: string, beat: number, step: InnerStep) => void;
   failed: (error: unknown) => void;
+  /** What happened in a place since minute `since` (an order made or served), in a few words each. */
+  news?: (place: string, since: number) => string[];
 }
 
 /** What the room already went over today, so the next line picks up another part of the work. */
@@ -72,6 +75,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   const today = new Map<string, PlaceLine[]>();
   const won = new Map<string, string[]>();
   const names = agents.map((agent) => agent.name);
+  const pulse = talkPulse(options.news);
   let now = 0, minute = -1;
 
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
@@ -84,9 +88,12 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       asks.push({ who: speaker.name, system, prompt, reply });
       return reply;
     };
-    const heard = options.heard(speaker.id).slice(-HEARD).map((entry) => entry.replace(/[“”]/g, ""));
-    const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
     const said = today.get(place) ?? [];
+    // After a rest the talk starts over from what happened, without the loop that came before it.
+    const kept = pulse.heard(place, said.length, HEARD);
+    const heard = (kept ? options.heard(speaker.id).slice(-kept) : []).map((entry) => entry.replace(/[“”]/g, ""));
+    const news = pulse.news(place);
+    const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
     const avoid = turnedDown.get(speaker.id) ?? [];
     const time = view.time;
     let text: string | null;
@@ -94,7 +101,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (speaker.parts?.length) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
-      const result = await deliberate({ speaker, others, where, cast, doing: nowDoing(speaker, view), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      const result = await deliberate({ speaker, others, where, cast, doing: [nowDoing(speaker, view), news.length ? "Just now here: " + news.join("; ") + "." : ""].filter(Boolean).join(" "), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
@@ -103,6 +110,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       // prompt casts them as a person at work among people they know: job and duties, the schedule, the room, then the talk.
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
         + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
+        + (news.length ? " Just now here: " + news.join("; ") + ". Start from that." : "")
         + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names))
         + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
           + " bring it back to what you are here for. Do not greet again." : " Open with what you are here for right now.")
@@ -122,6 +130,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
     today.set(place, [...said, { who: speaker.id, text }]);
+    pulse.answered(place);
     if (council) {
       won.set(speaker.id, [...won.get(speaker.id) ?? [], council.winner]);
       options.deliberated?.({ ...council, said: text });
@@ -133,18 +142,31 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     return true;
   };
 
+  // A try that came to nothing; after REST in a row the place's talk rests until something happens there.
+  const miss = (place: string): void => {
+    const count = (misses.get(place) ?? 0) + 1;
+    misses.set(place, count >= REST ? 0 : count);
+    if (count < REST) return;
+    pulse.rest(place, minute);
+    for (const agent of agents) if (view.where(agent.id).place === place) turnedDown.delete(agent.id);
+  };
+
   return (beat) => {
     now = beat;
     // A new day starts the day's talk afresh.
     if (view.minute < minute) today.clear();
     minute = view.minute;
-    const here = new Map<string, AgentMindSpec[]>();
+    const here = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);
-      if ((agent.voice || agent.parts?.length) && !where.moving && where.place && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
+      if (where.moving || !where.place) continue;
+      everyone.set(where.place, [...everyone.get(where.place) ?? [], agent]);
+      if ((agent.voice || agent.parts?.length) && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
     }
+    pulse.observe(everyone, minute);
     for (const [place, present] of here) {
       if (present.length < 2 || busy.has(place) || beat - (lastLine.get(place) ?? -PAUSE) < PAUSE) continue;
+      if (pulse.resting(place, minute, today.get(place)?.length ?? 0)) continue;
       // Turns: whoever said the last line here waits for a reply, unless the others keep failing to give one. Of the
       // rest, the one who has gone longest without speaking speaks next, so everyone in the room takes turns.
       const open = (misses.get(place) ?? 0) >= PATIENCE;
@@ -156,9 +178,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       tried.set(speaker.id, beat);
       void line(speaker, place, present, beat).then((ok) => {
         if (ok) { spoke.set(speaker.id, beat); lastSpeaker.set(place, speaker.id); misses.set(place, 0); }
-        else misses.set(place, (misses.get(place) ?? 0) + 1);
+        else miss(place);
       }, (error: unknown) => {
-        misses.set(place, (misses.get(place) ?? 0) + 1);
+        miss(place);
         options.failed(error);
       }).finally(() => {
         busy.delete(place);
