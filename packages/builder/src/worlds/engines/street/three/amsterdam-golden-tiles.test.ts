@@ -20,10 +20,11 @@ const GOLDEN: Golden = {
   // road runs out along both kerb lines to the mouth and in to the middle, with a pedestrian street's own ground under
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
   // on, the road between them turns at their kerbs' meeting point. Deep blocks pitch as rows of ridges, shops gable,
-  // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets.
-  tileVertices: 5845512,
-  tileHash: "806a5b7e7506904a",
-  sheds: "8cb1c379efa199e8",
+  // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets. Buildings with a 3D BAG roof
+  // wear it at every level, its main forms only from afar.
+  tileVertices: 7361364,
+  tileHash: "4c8998cf4570175f",
+  sheds: "3171a402ab0ce3e9",
 };
 
 describe("Amsterdam golden: tiles", () => {
