@@ -106,14 +106,6 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         saveView(ui);
         render(true);
         break;
-      case "government":
-        // The Add search's Government entry: the outline opens on its Government section.
-        ui.outline = true;
-        saveView(ui);
-        if (session.page !== "map") navigate("map");
-        else render(true);
-        requestAnimationFrame(() => document.querySelector<HTMLElement>('[data-section="government"]')?.scrollIntoView({ block: "start" }));
-        break;
       case "set-behavior": {
         const project = current();
         if ((project.behavior ?? "") === id) break;
@@ -223,11 +215,22 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         create(preset);
         break;
       }
+      case "government":
+        Object.assign(ui, { shelf: false, inspectorOpen: false, mobileInspector: false, sessionActivityOpen: false, worldBuilderOpen: false,
+          liveRunOpen: false, governmentOpen: true, governmentStart: id || "start" });
+        if (session.page !== "map") navigate("map");
+        else render(true);
+        break;
+      case "close-government":
+        ui.governmentOpen = false;
+        render(true);
+        break;
       case "group-palette":
       case "shelf":
         ui.sessionActivityOpen = false;
         ui.worldBuilderOpen = false;
         ui.liveRunOpen = false;
+        ui.governmentOpen = false;
         return togglePalette(name, id, options.assetTarget === undefined ? {} : { assetTarget: options.assetTarget }, ui, app, render);
       case "access": {
         const project = current(), agent = entity(project, ui.selected);

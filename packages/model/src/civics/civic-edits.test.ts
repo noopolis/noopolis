@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { civicIdFrom, fitCivicRoles, pruneCivics, saveCivics, startingCivics } from "./civic-edits.ts";
+import { civicIdFrom, fitCivicRoles, pruneCivics, saveCivics, seatGovernment, startingCivics } from "./civic-edits.ts";
 import { ward } from "./civics-test-support.ts";
 
 test("when its seat and lawmaker leave, the government and their agenda go; other items stay", () => {
@@ -46,4 +46,23 @@ test("an edit that breaks the order changes nothing and says why", () => {
   assert.deepEqual(s, before);
   saveCivics(s, undefined, {});
   assert.equal(s.civics, undefined);
+});
+
+test("seating a government puts its mayor and council in the town hall, with a working day there for newcomers", () => {
+  const s = ward();
+  s.teams.push({ ...s.teams[2]!, id: "home-visser", name: "Visser household", groupType: "Household", buildingUse: undefined });
+  s.people.push({ id: "mila", name: "Mila Visser", role: "Mayor", story: "", goal: "", instructions: "", teamIds: ["home-visser"], tools: [] });
+  seatGovernment(s, { seat: "hall", mayor: "mila", council: ["cy"] });
+  const mila = s.people.find((p) => p.id === "mila")!, cy = s.people.find((p) => p.id === "cy")!, ada = s.people.find((p) => p.id === "ada")!;
+  assert.equal(mila.civicRole, "mayor");
+  assert.deepEqual(mila.teamIds, ["home-visser", "hall"]);
+  assert.deepEqual(mila.trips?.map((t) => t.departure + " " + t.to), ["09:00 hall", "17:00 home-visser"]);
+  assert.equal(cy.civicRole, "legislator");
+  assert.ok(cy.teamIds.includes("hall"));
+  assert.equal(cy.trips, undefined, "no home of their own, so no new routine");
+  assert.equal(ada.civicRole, undefined, "the old mayor steps down");
+  assert.deepEqual(s.civics?.agenda.map((c) => c.by), ["mila", "bo", "mila"], "her scheduled laws pass to the new mayor");
+  assert.equal(s.civics?.government?.seat, "hall");
+  assert.throws(() => seatGovernment(s, { seat: "homes", mayor: "mila", council: [] }), /city hall/);
+  assert.equal(s.civics?.government?.seat, "hall", "a refused seating leaves the project as it was");
 });

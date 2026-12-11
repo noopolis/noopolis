@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { reachableNetworks, tillOf, wakeParts, type AttachedBundle, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -67,7 +67,7 @@ export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; 
 export type { Decision, HistoryMessage };
 /** A body act for the live world: walk to a place, board a line at the stop serving this place, or get off. */
 export type BodyGo = { act_id: string } & ({ to: string } | { action: "board"; line: string } | { action: "leave"; to?: string });
-export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow }
+export interface WorldObservation { time: string; minute: number; tick?: number; agents: (Whereabouts & { id: string })[]; transit?: Transit; weather?: WeatherNow; civic?: CivicView }
 
 async function promptFor(session: PiSession, text: string): Promise<string> {
   let reply = "";
@@ -118,6 +118,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     where: (id) => observed?.agents.find((agent) => agent.id === id) ?? { moving: false },
     get transit() { return transit; },
     get weather() { return observed?.weather; },
+    get civic() { return observed?.civic; },
   };
   /** Gets a rider off at the next stop, or the stop serving place `to`: a leave act the live run holds until then. */
   const leaveAt = (id: string, stop: string, to?: string): void => {
@@ -311,9 +312,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
 
   return {
     observe(next: WorldObservation): void {
-      const first = !observed;
+      const first = !observed, was = observed?.civic;
       const before = new Map(agents.map((agent) => [agent.id, world.of(agent.id).place]));
       observed = next;
+      // A rule that starts or stops asking something of a mind wakes it at once.
+      for (const spec of agents) if (spec.body === "llm" && (was?.home[spec.id] !== next.civic?.home[spec.id]
+        || Object.keys(was?.closed ?? {}).join() !== Object.keys(next.civic?.closed ?? {}).join())) wakeNext.add(spec.id);
       transit = next.transit ?? transit;
       world.settle(before);
       if (!stopped) payday(next.minute);

@@ -81,6 +81,7 @@ export {
   needsModel,
   ownRunModel,
   innerRunModel,
+  liveMoment,
   runsInWorld,
   type AgentMind,
   type MindCouncil,

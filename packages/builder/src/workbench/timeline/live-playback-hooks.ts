@@ -2,11 +2,15 @@
 // of it, edit and capture events that pause or step playback, page visibility and the playback speed.
 import * as React from "react";
 import type { Society } from "@noopolis/model";
-import { compileSession, loadEngine, openWorldWorker } from "../../simulation/live/index.ts";
+import { compileSession, loadEngine, openWorldWorker, type LiveFrame } from "../../simulation/live/index.ts";
 import { afterLayers, trackLayer, worldsSettled } from "../shared/index.ts";
 import { captureMode } from "./capture-lighting.ts";
 import { hasSession, replyOf, type PreparedInput } from "./live-log.ts";
 import { defaultPlaybackSpeed } from "./live-speed.ts";
+
+/** Whether a frame from a composed run is one the world draws. */
+export const isLiveFrame = (frame: object): frame is LiveFrame => typeof (frame as { tick?: unknown }).tick === "number";
+export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 // The session input compiles on a worker once the world's layout is in. The last input stays until the new one
 // is ready, so an edit with the same input keeps the session playing. A design opening with a crowd plays first

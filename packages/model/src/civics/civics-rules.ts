@@ -7,7 +7,7 @@ import {
   type LawChange, type RuleText,
 } from "./civics-schema.ts";
 
-type CivicProject = Pick<Society, "teams" | "people" | "civics">;
+type CivicProject = Pick<Society, "teams" | "people" | "civics"> & Partial<Pick<Society, "outdoorPlaces">>;
 
 /** The role catalog in effect: the project's own, or the default one. */
 export const civicRoles = (project: Pick<Society, "civics"> & Partial<Pick<Society, "projectType">>): readonly CivicRole[] =>
@@ -158,7 +158,11 @@ export function checkCivics(project: CivicProject): void {
     if (change.kind === "report" && change.subject !== undefined && !people.has(change.subject))
       throw Error("Report " + change.id + " names " + change.subject + ", who is not in this project.");
   }
-  for (const rule of [...civics.rulebook.rules, ...civics.agenda.flatMap((c) => (c.kind === "enact" || c.kind === "amend" ? [c.rule] : []))])
+  const places = new Set([...project.teams, ...project.outdoorPlaces ?? []].map((place) => place.id));
+  for (const rule of [...civics.rulebook.rules, ...civics.agenda.flatMap((c) => (c.kind === "enact" || c.kind === "amend" ? [c.rule] : []))]) {
     for (const id of rule.attributes) if (!roles.has(id)) throw Error("Rule " + rule.id + " applies to " + id + ", which is not in the role catalog.");
+    if (rule.effect?.kind === "closed" && !places.has(rule.effect.place))
+      throw Error("Rule " + rule.title + " closes " + rule.effect.place + ", which is not a place in this project.");
+  }
   lawHistory(civics);
 }

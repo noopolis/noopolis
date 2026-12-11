@@ -4,7 +4,7 @@ import type { Society } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import { characterRoleIds } from "../skins/character-dressing.ts";
 import { lawHistory, roleOf } from "./civics-rules.ts";
-import { governmentPlaceKinds, startingRoles, type Civics, type LawChange } from "./civics-schema.ts";
+import { defaultCivicRoles, governmentPlaceKinds, startingRoles, type Civics, type LawChange } from "./civics-schema.ts";
 
 /** The order a project starts from: its starting roles, a government in its first city hall, an empty rulebook. */
 export function startingCivics(project: Pick<Society, "name" | "teams"> & Partial<Pick<Society, "projectType">>): Civics {
@@ -78,4 +78,47 @@ export function saveCivics(project: Society, civics: Civics | undefined, roles?:
     if (person.civicRole) target.civicRole = person.civicRole;
     else delete target.civicRole;
   }
+}
+
+/** Who governs: the town hall the government meets in, its mayor and its council, all chosen from the project. */
+export interface Seating { seat: string; name?: string | undefined; mayor?: string | undefined; council: readonly string[] }
+
+const MAYOR = "mayor", COUNCIL = "legislator";
+
+/**
+ * Seats a government: it meets in `seat` (a city hall), the mayor and the council hold their roles there and work
+ * there, so the canvas shows them inside the hall. Someone with no routine of their own gets a working day at the
+ * hall. Whoever held the mayor's or a council seat before and is not named loses it, and the changes they had
+ * scheduled pass to the new mayor. Validates before it changes.
+ */
+export function seatGovernment(project: Society, seating: Seating): void {
+  const next = structuredClone(project);
+  const civics = next.civics ?? startingCivics(next);
+  for (const role of defaultCivicRoles.filter((role) => role.id === MAYOR || role.id === COUNCIL))
+    if (!civics.roles.some((held) => held.id === role.id)) civics.roles.push(structuredClone(role));
+  const hall = next.teams.find((team) => team.id === seating.seat);
+  if (!hall) throw Error("Choose the town hall the government meets in.");
+  civics.government = { name: seating.name?.trim() || civics.government?.name || next.name.trim() + " Council", seat: hall.id };
+  next.civics = civics;
+  const seated = new Map<string, string>([...seating.council.map((id) => [id, COUNCIL] as const), ...(seating.mayor ? [[seating.mayor, MAYOR] as const] : [])]);
+  const successor = seating.mayor ?? seating.council[0];
+  for (const person of next.people) {
+    const role = seated.get(person.id);
+    if (!role) {
+      if (person.civicRole !== MAYOR && person.civicRole !== COUNCIL) continue;
+      delete person.civicRole;
+      // The changes someone who steps down had scheduled pass to whoever now leads.
+      if (successor) for (const change of civics.agenda) if (change.by === person.id && change.kind !== "report") change.by = successor;
+      continue;
+    }
+    person.civicRole = role;
+    if (!person.teamIds.includes(hall.id)) person.teamIds.push(hall.id);
+    const home = next.teams.find((team) => team.groupType === "Household" && person.teamIds.includes(team.id));
+    if (home && !person.trips?.length) person.trips = [
+      { id: "to-hall", from: home.id, to: hall.id, departure: "09:00", minutes: 15, mode: "Walk", channels: [] },
+      { id: "from-hall", from: hall.id, to: home.id, departure: "17:00", minutes: 15, mode: "Walk", channels: [] },
+    ];
+  }
+  validateSociety(next);
+  Object.assign(project, { civics: next.civics, people: next.people });
 }

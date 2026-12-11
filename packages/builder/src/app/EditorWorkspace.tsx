@@ -4,7 +4,7 @@ import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { Agents } from "../workbench/agents/index.ts";
-import { LazyCivicsSection } from "../workbench/civics/index.ts";
+import { LazyCivicsSection, LazyGovernmentPanel } from "../workbench/civics/index.ts";
 import { Palette } from "../workbench/editor/index.ts";
 import { Inspector } from "../workbench/inspector/index.ts";
 import { LazyLiveRunPanel } from "../workbench/live-run/index.ts";
@@ -33,8 +33,9 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
   const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
   const liveRun = ui.page === "map" && !!ui.folder && hasLocalLauncher() && !palette && !activity && !worldBuilder && !!ui.liveRunOpen;
   const inspector = !palette && !worldBuilder && !liveRun && !!ui.inspectorOpen;
+  const government = ui.page === "map" && !palette && !worldBuilder && !liveRun && !inspector && !!ui.governmentOpen;
   // Session activity grows up from the clock inside the world pane, so it is not an aside.
-  const aside = palette || inspector || worldBuilder;
+  const aside = palette || inspector || worldBuilder || government;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
   const outline = ui.page === "map" && !!ui.outline;
   return (
@@ -85,6 +86,8 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
         />
       ) : inspector ? (
         <Inspector data={data} project={project} ui={ui} />
+      ) : government ? (
+        <LazyGovernmentPanel key={project.id + (ui.governmentStart ?? "")} project={project} start={ui.governmentStart} persist={() => editor.tools.persistLive(false)} />
       ) : null}
     </div>
   );

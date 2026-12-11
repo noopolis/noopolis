@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { BankingSettings, Clothes, Item, Senses, WeatherNow } from "@noopolis/model";
+import type { BankingSettings, CivicView, Clothes, Item, Senses, WeatherNow } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 import type { Riding, Transit } from "./society-transit.ts";
 
@@ -55,6 +55,8 @@ export interface WorldView {
   transit?: Transit | undefined;
   /** The weather outdoors, when the world has weather. */
   weather?: WeatherNow | undefined;
+  /** The rulebook now: its sentences, who must be home and which places are shut. */
+  civic?: CivicView | undefined;
 }
 
 export type BodyAction =
@@ -103,13 +105,30 @@ export function plannedPlace(spec: AgentMindSpec, minute: number, seed: string):
   return place;
 }
 
-/** The world's fixed routine, as it walks the agent, or a seeded draw that replays the same for the same seed. A seeded
- * body with a home and a workplace keeps its day, a little early or late. */
+/** The rule that shuts a place now, if one does; a room of a place ("cafe/common") goes by the place's. */
+export const shutBy = (view: WorldView, place: string | undefined): string | undefined =>
+  place === undefined ? undefined : view.civic?.closed[place.split("/")[0] ?? place];
+
+/** Where the rulebook sends a body now: home while a rule keeps it there or shuts the place it is in. */
+export function ruledAction(spec: AgentMindSpec, view: WorldView): BodyAction | undefined {
+  const home = view.civic?.home[spec.id];
+  if (home) return goOrWait(spec, view, spec.home, "the rule " + home + " says so");
+  const here = view.where(spec.id).place, shut = here === spec.home ? undefined : shutBy(view, here);
+  return shut ? goOrWait(spec, view, spec.home, placeName(view, here) + " is closed by the rule " + shut) : undefined;
+}
+
+/** The world's fixed routine, as it walks the agent, or a seeded body's day (a little early or late) or seeded draw,
+ * which replays the same for the same seed, kept within the rulebook: home while a rule says so, and never into a
+ * place a rule shuts. */
 export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: number, seed: string): BodyAction {
   const turn = Math.floor(beat / 4);
   if (spec.rules === "deterministic") return goOrWait(spec, view, undefined, "the routine says so");
-  if (spec.day?.length) return goOrWait(spec, view, plannedPlace(spec, view.minute, seed), "its day says so");
-  return goOrWait(spec, view, routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), "the seeded rules drew it");
+  const ruled = ruledAction(spec, view);
+  if (ruled) return ruled;
+  const planned = spec.day?.length;
+  const to = planned ? plannedPlace(spec, view.minute, seed) : routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), shut = shutBy(view, to);
+  if (shut) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is closed", reason: "the rule " + shut + " says so" };
+  return goOrWait(spec, view, to, planned ? "its day says so" : "the seeded rules drew it");
 }
 
 /** What the narrator is told about one action: the time, who, where they were and what they did, in world words only. */

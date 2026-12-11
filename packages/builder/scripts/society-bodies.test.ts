@@ -44,6 +44,21 @@ describe("society bodies", () => {
     expect(at(1080, "east-market")).toMatchObject({ kind: "go", to: "home-1" });
   });
 
+  it("keeps a seeded body within the rulebook: home while quiet hours hold, out of a shut place, never into one", () => {
+    const at = (where: Whereabouts, civic: WorldView["civic"]): WorldView => ({ ...view(where), civic });
+    const quiet = { rules: [], home: { "nora-lin": "Quiet hours" }, closed: {} };
+    const out = mechanicalAction(spec("stochastic"), at({ place: "north-park", moving: false }, quiet), 3, "a");
+    expect(out).toMatchObject({ kind: "go", to: "home-1", reason: "the rule Quiet hours says so" });
+    const shut = { rules: [], home: {}, closed: { "east-market": "Market closes on Sundays" } };
+    const inside = mechanicalAction(spec("stochastic"), at({ place: "east-market/common", moving: false }, shut), 3, "a");
+    expect(inside).toMatchObject({ kind: "go", to: "home-1", reason: "East Market is closed by the rule Market closes on Sundays" });
+    const run = Array.from({ length: 24 }, (_, beat) => mechanicalAction(spec("stochastic"), at({ place: "home-1", moving: false }, shut), beat, "evening"));
+    expect(run.some((action) => action.kind === "go" && action.to === "east-market")).toBe(false);
+    expect(run.some((action) => action.text.endsWith("East Market is closed"))).toBe(true);
+    // Rules-only bodies are the world's routine, which the session compiles with the rules: the mind run leaves them be.
+    expect(mechanicalAction(spec("deterministic"), at({ place: "north-park", moving: false }, quiet), 3, "a").kind).toBe("wait");
+  });
+
   it("narrates only what the prompt says about the world", () => {
     const prompt = narratorPrompt("07:31", { name: "Tomas Vega", role: "Student" }, "Household 1", { text: "walks to East Market" });
     expect(narratorLine(prompt)).toBe("At 07:31 Tomas walks from Household 1 to East Market.");

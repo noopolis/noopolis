@@ -17,14 +17,10 @@ import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, reco
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
-import { resumeSeek, useCrowdHandover, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { useCivicSession } from "./civic-feed.ts";
+import { isLiveFrame, reducedMotion, resumeSeek, useCrowdHandover, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
-
-// The world the dock draws into.
-function isLiveFrame(frame: object): frame is LiveFrame {
-  return typeof (frame as { tick?: unknown }).tick === "number";
-}
 
 export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean): void }
 
@@ -43,13 +39,11 @@ type Frame = FrameReply["frame"];
 type Sampler = NonNullable<ReturnType<typeof frameTransition>>;
 interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame }
 
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches;
-
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
-  const world = useSteeredProject(project), { prepared, compiling } = usePreparedSession(world, revision);
+  const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
   const warm = useWarmWorker(project, worker);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
@@ -82,7 +76,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  useMindBridge(worker, project.id, output, prepared?.input);
+  useMindBridge(worker, project, output, prepared?.input);
   const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion());
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;
@@ -224,7 +218,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           return;
         }
         pending(false);
-        resuming.current = false;
+        const resumed = resuming.current; resuming.current = false;
         setSeeking(false);
         clearSeekTimer();
         setSeekingLabel("");
@@ -234,12 +228,12 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         roads.current.preview = null;
         const design = projectRef.current, tick = data.frame.tick;
         data.frame = readyFrame(data, input);
-        const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
+        const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && !resumed && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);
-        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time))];
+        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time)];
         setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
         setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
         setTimelineSnap(timelineHistory.current.record(data.frame, data.localMinute, data.events, input));

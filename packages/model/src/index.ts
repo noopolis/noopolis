@@ -83,6 +83,7 @@ export * from "./export/composed-world.ts";
 export * from "./export/world-sidecars.ts";
 export * from "./civics/civics-schema.ts";
 export * from "./civics/civics-rules.ts";
+export * from "./civics/civics-effects.ts";
 export * from "./civics/civics-simfile.ts";
 export * from "./civics/civics-spawnfile.ts";
 export * from "./civics/civic-edits.ts";
