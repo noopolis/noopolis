@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { compileProject, parseProjectWorld, settleWhereabouts, teamFields, validateSociety, type Person, type Society } from "@noopolis/model";
-import { blankProject } from "../catalog/index.ts";
+import { blankProject, registryWorld } from "../catalog/index.ts";
 import { amsterdamSociety } from "../cities/index.ts";
 import { projectFiles } from "../export/index.ts";
 import { liveSessionFiles, sessionInput } from "../live/index.ts";
@@ -88,4 +88,16 @@ test("in Amsterdam a family added to the Jordaan plans its way home, also to a f
     assert.ok(goals.some((goal) => goal.at !== "moreno"), id + " goes out");
     assert.equal(goals.at(-1)?.at, "moreno", id + " ends the day at home");
   }
+});
+
+test("a visit up the TV tower to Brewed Awakening comes back down and home at the time it says", () => {
+  const project = registryWorld("society/scene-brewed-awakening");
+  const home = project.teams.find((team) => team.groupType === "Household");
+  assert.ok(home && project.teams.some((team) => team.id === "brewed-awakening"));
+  const trip = (id: string, from: string, to: string, departure: string) => ({ id, from, to, departure, minutes: 15, mode: "Walk", channels: [] });
+  project.people.push(person("lena", [home.id], { work: null,
+    trips: [trip("up", home.id, "brewed-awakening", "08:00"), trip("down", "brewed-awakening", home.id, "10:15")] }));
+  const world = parseProjectWorld(compileProject(project, liveSessionFiles), "preview/Simfile").world;
+  const goals = world.actors?.["lena"]?.goals ?? [];
+  assert.ok(goals.some((goal) => goal.at === home.id && goal.not_before), "the way home is planned: " + JSON.stringify(goals));
 });
