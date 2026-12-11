@@ -63,7 +63,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const seats: FootprintFloor["seats"] = [], beds: PlacedBed[] = [], labels: FootprintFloor["labels"] = [];
   const passages: LocalPassage[] = [];
   const hallZ = (layout.hall[0] + layout.hall[1]) / 2;
-  const walls = new FloorWalls(frame, .12 * k);
+  const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index);
 
   shell.tag(place.id);
   const underground = !!frame.underground;
@@ -80,7 +80,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   else if (rooms.length && finish) boardedHall(shell, frame, .127 * k, finish);
   for (const lane of lanes) {
     for (const part of partsIn(frame, lane)) shell.face(flat(part, .125 * k), HALL);
-    for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
+    if (!open) for (const x of [lane[0], lane[1]]) walls.add(0, x, lane[2], lane[3], .45 * k);
   }
   // Low stubs just inside the outer walls show the building's outline when the cut lifts its facades.
   if (full && !underground) for (const [a, b] of wallEdges(ring)) {
@@ -110,7 +110,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     shell.tag(place.id);
     for (const part of piece.piece) shell.face(flat(part, .13 * k), finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type));
     plankSeams(shell, room, rect, k, .132 * k, finish);
-    wallsOf(walls, piece, k);
+    if (!open) wallsOf(walls, piece, k);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
     // hall lies toward -z is turned half round; a hall room keeps the plan's axes (a nave's altar at the far end).
     const hall = isHallRoom(room.type), turn = hall ? 1 : door, cx = (l + r) / 2, cz = (n + f) / 2;

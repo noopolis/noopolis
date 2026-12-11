@@ -51,6 +51,8 @@ export interface FootprintInput<R> {
   // their width across it; and a name for each floor.
   wells?: readonly (Omit<OpenWell, "rect"> & { centre: Point2; half: Point2 })[] | undefined;
   levelNames?: readonly string[] | undefined;
+  // Floors whose rooms share one open space, with no walls between them.
+  openFloors?: readonly number[] | undefined;
 }
 
 // What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells and floor names.
@@ -64,6 +66,7 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
     return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };
   }) }),
   ...(input.levelNames && { levelNames: input.levelNames }),
+  ...(input.openFloors?.length && { openFloors: input.openFloors }),
 });
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
