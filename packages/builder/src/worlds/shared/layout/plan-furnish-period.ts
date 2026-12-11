@@ -11,6 +11,7 @@ import { plant, rug } from "./city-interiors.ts";
 import { books, diningChair, floorLamp, picture, roundTable, table as woodTable, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
+import { hearthPiece } from "./finish-pieces.ts";
 import type { Block, RoomWalk } from "./plan-standing.ts";
 
 const FLOOR = .14, GAP = .05, WOOD = "#7a5236", DARK = "#4d3426", MARBLE = "#e6e0d4", CLOTH = "#8c3f3a";
@@ -56,7 +57,7 @@ export function furnishPeriod(area: PeriodArea, room: PlanRoom, finish: Interior
   if (room.type === "wc" || (room.closet && room.type !== "bath")) wc(area, plan, tiles);
   else if (room.closet) shower(area, plan, tiles, side);
   else switch (room.type === "attic" ? room.set ?? "attic" : room.set) {
-    case "front": case "front-piano": front(area, plan, room.set === "front-piano", side); break;
+    case "front": case "front-piano": front(area, plan, room.set === "front-piano", side, finish); break;
     case "dining": dining(area, plan, side); break;
     case "diner": counter(area, plan, side, tiles, Math.min(3.2, area.w * .4)); table(area, plan, -side, 1.7); break;
     case "souterrain": range(area, plan, side, tiles); table(area, plan, -side, 2.1); break;
@@ -112,10 +113,13 @@ function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, s
   });
 }
 
-// The hearth on the party wall: a marble mantel with a gilt mirror over it, armchairs either side facing each other,
-// a low table on a rug, a bookcase at the far end and, in a wide room, a sofa along the far end wall or a grand piano.
-function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano: boolean, side: number): void {
-  plan.place(0, back + .21, 1.6, .36, () => {
+// The hearth on the party wall: a marble mantel with a gilt mirror over it (or the piece the finish stands there: a
+// tiled stove, a wall unit), armchairs either side facing each other, a low table on a rug, a bookcase at the far end
+// and, in a wide room, a sofa along the far end wall or a grand piano.
+function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano: boolean, side: number, finish?: InteriorFinish): void {
+  const piece = hearthPiece(finish, w);
+  if (piece) plan.place(0, back + piece.d / 2 + .02, piece.w, piece.d, () => piece.draw(m, 0, back));
+  else plan.place(0, back + .21, 1.6, .36, () => {
     m.box(0, FLOOR, back + .19, 1.6, 1.08, .36, MARBLE);
     m.box(0, FLOOR, back + .3, .72, .62, .16, "#2b2522");
     m.box(0, 1.32, back + .05, 1.2, 1.25, .05, "#c9a85c");
