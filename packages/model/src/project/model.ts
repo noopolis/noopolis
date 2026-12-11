@@ -49,6 +49,8 @@ const originalCast = [
 ];
 const castIndex = (p: Pick<Person, "id" | "name">): number => originalCast.findIndex(([id, name]) => id === p.id && name === p.name);
 export const portraitOf = (p: Pick<Person, "id" | "name" | "portrait">): number => (p.portrait !== undefined && Number.isInteger(p.portrait) ? p.portrait : castIndex(p));
+/** The photo face of a simulation's nth person: the nine faces in turn, so people side by side differ. */
+export const nthFace = (n: number): number => ((Math.round(n) % 9) + 9) % 9;
 export const traitsOf = (p: Pick<Person, "id" | "name" | "traits">): string[] => p.traits ?? originalCast[castIndex(p)]?.slice(2) ?? [];
 
 function member(id: string, name: string, role: string, teamIds: string[], story: string, goal: string): Person {
