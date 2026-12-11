@@ -33,6 +33,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.doesNotMatch(fresh, /aria-label="Agents"/);
   assert.doesNotMatch(fresh, /Times Square, New York|data-frame=|data-node=|data-action="export"/i);
   assert.match(fresh, /No saved projects yet/);
+  // Play the newsroom opens the one newsroom scene, Clank & Slop in the Mossehaus.
+  assert.match(fresh, /data-action="start-template" data-id="society-scene-clank-and-slop"[^>]*>[\s\S]*?Play the newsroom/);
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
@@ -70,11 +72,14 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   ui.starterType = "picks";
   const picks = render();
   assert.match(picks, /aria-label="Preset type"><button[^>]*data-id="picks"[^>]*aria-pressed="true"[^>]*>Our picks/);
-  assert.match(picks, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"/);
+  assert.match(picks, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"[\s\S]+data-id="society-scene-clank-and-slop"/);
   assert.match(picks, /robot barista and Max run the café/);
   assert.doesNotMatch(picks, /data-id="society-tokyo"/);
   ui.starterType = "organization";
-  assert.match(render(), /data-id="preset-clank-and-slop"/);
+  const organizations = render();
+  assert.match(organizations, /data-id="preset-clank-and-slop"/);
+  // One newsroom to play: the Amsterdam press shift is retired.
+  assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
 });
 
 test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {

@@ -148,7 +148,8 @@
     "bode-museum": "berlin/bode-museum",
     "james-simon-galerie": "berlin/james-simon-galerie",
     "neue-synagoge": "berlin/neue-synagoge",
-    "pressehaus": "berlin/pressehaus"
+    "pressehaus": "berlin/pressehaus",
+    "mossehaus": "berlin/mossehaus"
   },
   "transport": {
     "tram": true,

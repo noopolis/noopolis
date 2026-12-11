@@ -299,7 +299,7 @@ Each slice lands as its own PR with its tests beside the code.
 3. **Instruments and wiring.** Instrument schema, error model, per-instrument senses on the world server MCP,
    wiring compiled to grants, Spawnfile connections and rooms. Tests: error statistics over a year match `sd` and
    skill decay; an unwired agent is refused; a reading event names its cause; the newsroom's column cites a reading
-   event id. *Done when* the press-shift newsroom posts a forecast column from a station it reaches only by MCP,
+   event id. *Done when* the press-shift newsroom (now a test design, `press-shift-test-support.ts`) posts a forecast column from a station it reaches only by MCP,
    and a resident learns it only from the room.
 4. **Reactions and mode choice.** Traits, presets, population rules, the logit with seeded picks, clothing,
    terraces, tram ridership, the AGENTS.md weather section. Tests: fixed seed gives fixed picks; a year of

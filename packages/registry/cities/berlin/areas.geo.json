@@ -345,6 +345,18 @@
         "type": "Point",
         "coordinates": [13.412342, 52.5248]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "mossehaus",
+      "properties": {
+        "role": "landmark",
+        "name": "Mossehaus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [13.39630, 52.50863]
+      }
     }
   ]
 }

@@ -8,11 +8,12 @@ import { sessionInput } from "../live/index.ts";
 import { populationInfo, resizeWorldPopulation } from "../world/world-population.ts";
 import type { Society } from "@noopolis/model";
 import { at, loadEngine, must, readWorld, textFile } from "../world/world-test-support.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 const { createSession } = await loadEngine();
 
 test("a new desk worker appears in the authored press simulation without changing its script", () => {
-  const press: Society = registryWorld("organization/press-shift"), pressFiles = must(press.worldFiles);
+  const press: Society = pressShiftWorld(), pressFiles = must(press.worldFiles);
   pressFiles.Simfile = "# Morning edition\n" + pressFiles.Simfile;
   const expanded = resizeWorldPopulation(press, { agents: 3 });
   const original = readWorld(pressFiles.Simfile);
@@ -89,7 +90,7 @@ test("reopening an extracted folder preserves adjustable actor counts and user c
   const { readSource } = await import("@noopolis/model/folder");
   const { liveSessionFiles } = await import("../live/index.ts");
   const { blankProject } = await import("../catalog/index.ts");
-  const initials: Society[] = [blankProject("Little city"), blankProject("Office", "organization"), registryWorld("organization/press-shift")];
+  const initials: Society[] = [blankProject("Little city"), blankProject("Office", "organization"), pressShiftWorld()];
   for (const initial of initials) {
     const built = resizeWorldPopulation(initial, { agents: initial.people.length + 3 });
     at(built.people, -1).instructions = "Keep the visitor register.";

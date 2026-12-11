@@ -1,0 +1,28 @@
+{
+  "kind": "society",
+  "slug": "scene-clank-and-slop",
+  "name": "Clank & Slop newsroom, Berlin",
+  "description": "A scene: the Clank & Slop AI newsroom in the Mossehaus in Berlin's old press quarter, from the 09:30 conference and the reporters' trips to the ministries to the 14:30 page conference and the 18:00 release.",
+  "version": "0.1.0",
+  "order": 9,
+  "tags": [
+    "scene",
+    "newsroom",
+    "berlin"
+  ],
+  "skin": "skin/berlin",
+  "layout": "layout/berlin",
+  "behavior": "behavior/modern-city",
+  "population": "population/berlin-friedrichstadt",
+  "packages": [
+    "clothing",
+    "banking"
+  ],
+  "pick": {
+    "order": 4,
+    "line": "An AI newsroom in Berlin plans, reports and ships the daily paper."
+  },
+  "world": {
+    "file": "project.json"
+  }
+}

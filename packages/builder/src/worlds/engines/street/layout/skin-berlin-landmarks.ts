@@ -225,6 +225,11 @@ export const NEUE_SYNAGOGE_FINISH: InteriorFinish = {
   hall: ["#e8dcc2", "#a87e4d"],
 };
 
+export const MOSSEHAUS_FINISH: InteriorFinish = {
+  floors: { office: "#e8e1d0", meeting: "#ddd3bd", reception: "#d9cfb8", archive: "#cfc5ae", ops: "#c9bfa8" },
+  hall: ["#efe8d8", "#8a5f0f"],
+};
+
 export const PRESSEHAUS_FINISH: InteriorFinish = {
   floors: { office: "#d4d8dc", meeting: "#ced6d2", cafe: "#ddd5c5", archive: "#c6ccd0", ops: "#bcc5ca" },
   hall: ["#dfe2e6", "#9fa7b0"],

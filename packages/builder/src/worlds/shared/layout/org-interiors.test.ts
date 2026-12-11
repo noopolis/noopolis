@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { registryWorld } from "../../../simulation/catalog/index.ts";
 import { gridSociety } from "../../../simulation/cities/index.ts";
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import { interiorMesh } from "./city-interiors.ts";
@@ -17,6 +16,7 @@ import { citySolids } from "./city-solids.ts";
 import type { CityPlace, FloorPlan } from "./city-layout.ts";
 import type { InteriorPlace } from "./interior-types.ts";
 import { must } from "./layout-test-support.ts";
+import { pressShiftWorld } from "../../../simulation/catalog/press-shift-test-support.ts";
 
 const planOf = (place: CityPlace): FloorPlan => place.plan as FloorPlan;
 
@@ -30,7 +30,7 @@ test("orgSpecialtyRoom assigns ops room to technical/production orgs and recepti
 });
 
 test("multi-agent orgs get meeting, breakroom and specialty rooms while single-agent orgs skip meeting room", () => {
-  const pressShift = registryWorld("organization/press-shift");
+  const pressShift = pressShiftWorld();
   const layout = cityLayout(pressShift);
   const copyDesk = must(layout.places.get("desk"));
   const printWorks = must(layout.places.get("press"));

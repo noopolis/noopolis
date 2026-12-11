@@ -7,12 +7,12 @@ import { createHash } from "node:crypto";
 import { pathToFileURL } from "node:url";
 import { parse } from "yaml";
 import { validateSociety } from "@noopolis/model";
-import { registryWorld } from "../catalog/index.ts";
 import { projectFiles, liveChecks } from "../export/index.ts";
 import { sessionInput } from "../live/live-input.ts";
 import { runRecordBundle } from "../live/live-record.ts";
 import type { LiveSession } from "../live/live-runtime.ts";
 import type { SessionInput } from "../live/live-types.ts";
+import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
 interface Engine { createSession(input: SessionInput, wasmCore?: boolean, record?: boolean): LiveSession }
 
@@ -23,7 +23,7 @@ await writeFile(moduleFile, String(liveChecks('{"ticks":30,"world":"Simfile"}')[
 const { createSession } = (await import(pathToFileURL(moduleFile).href)) as Engine;
 
 test("a recorded session writes the Simfile run record and the inputs that write it again", () => {
-  const input = sessionInput(projectFiles(validateSociety(registryWorld("organization/press-shift"))));
+  const input = sessionInput(projectFiles(validateSociety(pressShiftWorld())));
   const session = createSession(input, true, true);
   const acts: unknown[] = [];
   for (let tick = 0; tick < input.settings.ticks; tick++) acts.push(...session.step().actions);
@@ -39,7 +39,7 @@ test("a recorded session writes the Simfile run record and the inputs that write
 });
 
 test("only a session opened to record has a record", () => {
-  const input = sessionInput(projectFiles(validateSociety(registryWorld("organization/press-shift"))));
+  const input = sessionInput(projectFiles(validateSociety(pressShiftWorld())));
   const session = createSession(input);
   while (!session.done) session.step();
   assert.throws(() => session.runRecord(), /record: true/);

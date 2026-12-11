@@ -9,6 +9,9 @@ import { unzipSync } from "fflate";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 import { idleFor, playToTick } from "../../../scripts/time-driver.ts";
 import { sessionDownload } from "../../../scripts/session-download-driver.ts";
+import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
+import { emptyWorkspace } from "@noopolis/model";
+import { pressShiftProject } from "../catalog/press-shift-test-support.ts";
 
 const driver = process.env.NOOPOLIS_PLAYWRIGHT;
 const exec = promisify(execFile);
@@ -32,10 +35,11 @@ test("offline World plays, records, edits and ends the same project that it down
   page.on("request", req => { if (/^https?:/.test(req.url())) remote.push(req.url()); });
   await page.clock.install();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
-  // The tick fields show with technical details on (Settings > General).
-  await page.addInitScript(() => localStorage.setItem("noopolis.preferences.v1", JSON.stringify({ showTechnical: true })));
-  await page.goto(new URL("../../../dist/offline.html", import.meta.url).href);
-  await button("Play the newsroom").click();
+  // Press shift, the two-agent Amsterdam newsroom, as the Library made it, saved and opened in the World. The tick fields
+  // show with technical details on (Settings > General).
+  const design = pressShiftProject(), url = new URL("../../../dist/offline.html", import.meta.url);
+  url.search = new URLSearchParams({ page: "canvas", project: design.id }).toString();
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: design.id, societies: [design] }, {}, technicalDetails);
   const dock = page.locator(".live-dock");
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset.liveTick) >= 1);
   // The world pane draws the frame after the dock shows its tick.

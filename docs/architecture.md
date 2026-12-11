@@ -40,8 +40,7 @@ the root `AGENTS.md` and each package's `AGENTS.md`.
   stale (`packages/builder/scripts/generated-files.ts`, `pnpm generate`).
 - Kinds: a society is a world with several organizations in it; an
   organization is one chain of command, with a Spawnfile `source/` or a default
-  world and skin it is usually shown in (the single newsrooms Press shift and
-  the G7 newsroom replay); a team is one group with no world; a skin is a
+  world and skin it is usually shown in (the G7 newsroom replay); a team is one group with no world; a skin is a
   costume; a behavior is how a world runs.
 - Entries reference each other as `kind/slug` (optionally `@version`). A
   composed world `includes` other entries and `overrides` fields of what it

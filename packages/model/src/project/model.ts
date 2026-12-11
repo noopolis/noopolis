@@ -176,6 +176,7 @@ export const legacySocietySlugs: Readonly<Record<string, string>> = Object.freez
   "evening-edition": "new-york-times-square",
   "city-grid": "berlin-zehlendorf",
   "common-ground": "amsterdam-ndsm",
+  "press-shift": "scene-clank-and-slop",
 });
 
 export function prepareExample(s: Society): void {

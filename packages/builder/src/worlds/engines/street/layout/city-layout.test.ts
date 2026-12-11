@@ -142,3 +142,20 @@ test("independent teams get a workplace, and moving a house leaves no empty dist
   assert.equal(must(c.places.get("studio")).members[0], s.people[0]);
   assert.equal(c.places.has("audio"), false);
 });
+
+test("a team of two or more inside a workplace gets a room named after it, and the rest share the offices", () => {
+  const s = blankProject("New city");
+  s.teams.push(
+    { ...teamFields("terrace", "terrace"), groupType: "Circle" },
+    { ...teamFields("studio", "Studio", "terrace"), groupType: "Team" },
+    teamFields("audio", "Audio", "studio"),
+    teamFields("video", "Video", "studio"),
+  );
+  placeTemplate(s, registryTemplate("team/quill-household"), "terrace");
+  const base = must(s.people[0]);
+  for (const [id, team] of [["a1", "audio"], ["a2", "audio"], ["v1", "video"], ["s1", "studio"]] as const)
+    s.people.push({ ...base, id, name: id, teamIds: [team] });
+  const studio = plan(must(cityLayout(s).places.get("studio")));
+  const rooms = studio.floors.flat().filter((room) => room.people.length).map((room) => [room.name, room.people.map((p) => p.id)]);
+  assert.deepEqual(rooms, [["Audio", ["a1", "a2"]], ["Office 1", ["v1", "s1"]]]);
+});

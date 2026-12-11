@@ -8,11 +8,11 @@ import path from "node:path";
 import { test, type TestContext } from "vitest";
 import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety, type Society } from "@noopolis/model";
-import { registryWorld } from "../../simulation/catalog/index.ts";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { painted, playToTick } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { pressShiftWorld } from "../../simulation/catalog/press-shift-test-support.ts";
 
 const options = { skip: !driver, timeout: 90000 };
 const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -68,7 +68,7 @@ async function stepToTick(page: Page, tick: number): Promise<void> {
 }
 
 test("clicking agent and place mentions in the live feed and POV timeline follows agents and opens places", options, async (t) => {
-  const project = validateSociety(registryWorld("organization/press-shift"));
+  const project = validateSociety(pressShiftWorld());
   const page = await openWorld(t, project);
   const pane = page.locator("[data-pane=world] .orbit-pane");
 

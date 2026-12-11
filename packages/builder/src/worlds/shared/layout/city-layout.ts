@@ -11,6 +11,8 @@ export type { CityBlock, CityDistrict, CityFrontage, CityLayout, CityPlace, Empt
 const buildingKinds = new Set(["house", "office", "school"]);
 const isStreetNode = (group: Team) =>
   [group.worldLayout, group.sceneRenderer].some(id => rendererRegistry.get(id)?.engine === "street");
+// The most desks one department's room holds before it takes another.
+const DEPARTMENT_ROOM = 8;
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
   p?.householdRole ||
@@ -67,12 +69,21 @@ export function floorPlan(place: FloorPlace, relations: Relation[]): FloorPlan {
       rooms.push({ type, name: name + " " + (i + 1), people: i ? [] : members });
   } else {
     const size = kind === "school" ? 8 : 4;
-    for (let i = 0; i < Math.max(1, members.length); i += size) {
+    const seated = new Set<string>();
+    if (kind === "office")
+      for (const { name, people } of place.departments ?? []) {
+        const own = people.filter((p) => !seated.has(p.id) && members.includes(p));
+        for (const p of own) seated.add(p.id);
+        for (let i = 0; i < own.length; i += DEPARTMENT_ROOM)
+          rooms.push({ type: "office", name: name + (i ? " " + (1 + i / DEPARTMENT_ROOM) : ""), people: own.slice(i, i + DEPARTMENT_ROOM) });
+      }
+    const rest = members.filter((p) => !seated.has(p.id));
+    for (let i = 0; i < Math.max(rooms.length ? 0 : 1, rest.length); i += size) {
       const type = kind === "school" ? "classroom" : "office";
       rooms.push({
         type,
         name: (type === "classroom" ? "Classroom" : workroomNames.get(place.use ?? "") || "Office") + " " + (1 + i / size),
-        people: members.slice(i, i + size),
+        people: rest.slice(i, i + size),
       });
     }
   }
@@ -208,6 +219,13 @@ export function cityPlaces(s: Society): CityPlaces {
   }
   for (const p of s.people) {
     for (const id of new Set(p.teamIds.map((id) => venue.get(id)).filter((v): v is string => !!v))) places.get(id)!.members.push(p);
+  }
+  // A team of two or more seated in an enclosing office is a department of it, with a room of its own.
+  for (const t of s.teams) {
+    const place = places.get(venue.get(t.id) ?? "");
+    if (!place || place.id === t.id || place.kind !== "office" || isHousehold(t) || t.groupType === "Organization") continue;
+    const people = s.people.filter((p) => p.teamIds.includes(t.id));
+    if (people.length >= 2) (place.departments ??= []).push({ name: t.name, people });
   }
   for (const p of places.values()) {
     const t = p.group;
