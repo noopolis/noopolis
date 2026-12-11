@@ -41,6 +41,17 @@
 }
 .start-card .preset-name > .icon { color: var(--accent); }
 .start-card:hover, .start-card:focus-visible { border-color: var(--accent); }
+/* Our picks: the four stories as big cover cards under one plain heading, two by two on narrow screens. */
+.our-picks { display: grid; gap: var(--space-3); width: min(100%, 1180px); }
+.our-picks h2 { font-size: var(--text-2xl); font-weight: var(--weight-strong); color: var(--text-strong); }
+.our-picks-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-4); }
+.our-picks .pick-card { text-align: left; }
+.our-picks .pick-card .world-cover { min-height: 0; aspect-ratio: 16 / 10; }
+.our-picks .pick-card .preset-card-title { font-size: var(--text-lg); white-space: normal; }
+.our-picks .pick-card .preset-desc { -webkit-line-clamp: 3; font-size: var(--text-md); white-space: normal; }
+.our-picks .pick-card .preset-name > .icon { color: var(--lime); }
+.our-picks .pick-card:hover, .our-picks .pick-card:focus-visible { border-color: var(--lime); }
+@container (max-width: 900px) { .our-picks-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .welcome-secondary {
   display: flex;
   flex-wrap: wrap;

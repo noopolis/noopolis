@@ -6,7 +6,7 @@ import {
 } from "@noopolis/model";
 import { layouts, skins } from "../../worlds/contract/index.ts";
 import { previewTemplate } from "./presets.ts";
-import { registryCoverIds, skinCoverId } from "./preset-summary.ts";
+import { layoutCoverId, skinCoverId } from "./preset-summary.ts";
 import { libraryDesign } from "./templates.ts";
 
 export interface SkinExample {
@@ -41,6 +41,6 @@ export function skinExample(id: string, layout?: string | null): SkinExample | u
 export function placeExample(id: string, layout?: string | null): SkinExample | undefined {
   const found = skinExample(id, layout);
   if (!found || !layout || !knownLayout(layout) || found.place === layout) return found;
-  const coverId = "society-" + layout, name = layouts.get(layout)?.name ?? layout;
-  return registryCoverIds().has(coverId) ? { ...found, coverId, label: name, caption: "Example · " + name } : undefined;
+  const coverId = layoutCoverId(layout), name = layouts.get(layout)?.name ?? layout;
+  return coverId ? { ...found, coverId, label: name, caption: "Example · " + name } : undefined;
 }

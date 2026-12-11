@@ -35,8 +35,11 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(fresh, /No saved projects yet/);
   // Nothing saved yet: no Open saved button that would open an empty list.
   assert.ok(!fresh.includes('data-action="starter" data-id="saved"'));
-  // Play the newsroom opens the one newsroom scene, Clank & Slop in the Mossehaus.
-  assert.match(fresh, /data-action="start-template" data-id="society-scene-clank-and-slop"[^>]*>[\s\S]*?Play the newsroom/);
+  // Our picks: one heading and the four stories as cover cards, each the one way in, before the new simulation card.
+  assert.match(fresh, /<h2 id="our-picks-heading">Our picks<\/h2>[\s\S]+data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"[\s\S]+data-id="society-scene-clank-and-slop"[\s\S]+class="welcome-tools"/);
+  assert.equal(fresh.match(/data-action="start-template"/g)?.length, 4);
+  assert.match(fresh, /covers\/society-scene-covid-couple\.avif/);
+  assert.doesNotMatch(fresh, /Play the newsroom|Explore Amsterdam/);
   const saved = { ...registryWorld("society/new-york-times-square"), name: "Times Square, New York 2" };
   data.societies.push(saved);
   data.active = saved.id;
@@ -65,8 +68,9 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   const form = render();
   assert.match(form, /New simulation/);
   assert.match(form, /role="radio" aria-checked="true" aria-label="Empty town"/);
-  assert.match(form, /aria-label="Real cities"[\s\S]+aria-label="Made-up worlds"/);
-  assert.equal(form.match(/aria-label="Amsterdam"/g)?.length, 1);
+  assert.match(form, /aria-label="Our picks"[\s\S]+aria-label="Real cities"[\s\S]+aria-label="Made-up worlds"/);
+  // Amsterdam is a pick (the busy city) and once among the real cities (empty, or another ready-made start).
+  assert.equal(form.split('aria-label="Real cities"')[1]?.match(/aria-label="Amsterdam"/g)?.length, 1);
   assert.match(form, /Creating in<\/span> <strong>Empty town<\/strong>/);
   assert.doesNotMatch(form, /<select/);
   assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);

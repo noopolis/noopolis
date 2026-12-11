@@ -20,6 +20,7 @@
     "src/**/*.json",
     "scripts/marketplace.js",
     "scripts/marketplace-source.js",
+    "scripts/marketplace-picks.js",
     "scripts/verify-clearance.mjs",
     "scripts/*-driver.ts"
   ],

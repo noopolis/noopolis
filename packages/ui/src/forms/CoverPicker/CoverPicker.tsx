@@ -82,7 +82,7 @@ export function CoverPicker<T extends string>({
       </label>
       <div ref={list} className="ui-cover-groups" role="radiogroup" aria-label={label}>
         {shown.map((group) => (
-          <section key={group.id} className="ui-cover-group" role="group" aria-label={group.label}>
+          <section key={group.id} className={"ui-cover-group" + (group.large ? " is-large" : "")} role="group" aria-label={group.label}>
             <h3 className="ui-cover-group-label">{group.label}</h3>
             <div className="ui-cover-grid">
               {group.options.map((option) => {

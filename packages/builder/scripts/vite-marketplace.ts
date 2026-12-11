@@ -1,14 +1,17 @@
 import path from "node:path";
 import type { Plugin } from "vite";
-import { isLibraryFile } from "@noopolis/model";
+import { isLibraryFile, registryPicks, type RegistryEntry } from "@noopolis/model";
 import { officialLibraryFiles, type OrganizationExample } from "./official-library.ts";
 
 const moduleId = "#registry";
 const virtualId = "\0noopolis-marketplace";
+// Our picks alone, for the home page (scripts/marketplace-picks.js in Node).
+const picksId = "#picks";
+const picksVirtualId = "\0noopolis-picks";
 
 export function marketplace(): Plugin {
   let catalog: { organizationExamples: OrganizationExample[]; marketplaceRepository: string | null } | undefined;
-  let registry: { registryEntries: unknown; registryProjects: unknown } | undefined;
+  let registry: { registryEntries: RegistryEntry[]; registryProjects: unknown } | undefined;
   let directory = "", files: Map<string, string> | null = null;
   async function examples(): Promise<Map<string, string>> {
     if (!files) {
@@ -29,9 +32,13 @@ export function marketplace(): Plugin {
       directory = path.resolve(config.root, "../registry");
     },
     resolveId(id) {
-      return id === moduleId ? virtualId : undefined;
+      return id === moduleId ? virtualId : id === picksId ? picksVirtualId : undefined;
     },
     async load(id) {
+      if (id === picksVirtualId) {
+        await examples();
+        return "export const ourPicks=" + JSON.stringify(registryPicks(registry?.registryEntries ?? []));
+      }
       if (id !== virtualId) return;
       await examples();
       return Object.entries({ ...catalog, ...registry }).map(([key, value]) => "export const " + key + "=" + JSON.stringify(value)).join(";\n");
@@ -54,8 +61,10 @@ export function marketplace(): Plugin {
         const rel = path.relative(directory, file);
         if (rel.startsWith("..") || rel === "registry.json") return;
         files = null;
-        const module = server.moduleGraph.getModuleById(virtualId);
-        if (module) server.moduleGraph.invalidateModule(module);
+        for (const id of [virtualId, picksVirtualId]) {
+          const module = server.moduleGraph.getModuleById(id);
+          if (module) server.moduleGraph.invalidateModule(module);
+        }
         server.ws.send({ type: "full-reload" });
       });
     },

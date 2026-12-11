@@ -1,8 +1,8 @@
 // The Projects page canvas: the welcome choices, or the chooser (StartProject.tsx) once one is picked.
 import * as React from "react";
-import { isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
-import type { ViewState } from "../shared/index.ts";
+import { coverUrl, type ViewState } from "../shared/index.ts";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 // One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
@@ -27,6 +27,30 @@ function EcosystemFooter(): React.JSX.Element {
         ))}
       </nav>
     </footer>
+  );
+}
+
+// Our picks: the stories we open first, each a big cover card that starts it in one click.
+function OurPicks(): React.JSX.Element {
+  return (
+    <section className="our-picks" aria-labelledby="our-picks-heading">
+      <h2 id="our-picks-heading">Our picks</h2>
+      <div className="our-picks-grid">
+        {homePicks().map((pick) => (
+          <PresetCard
+            key={pick.id}
+            as="button"
+            className="pick-card"
+            dataAction="start-template"
+            dataId={pick.id}
+            cover={<span className="world-cover is-capture"><img src={coverUrl(pick.id)} alt="" decoding="async" draggable={false} /></span>}
+            title={pick.name}
+            headerEnd={<Icon name="right" />}
+            description={pick.line}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
 
@@ -57,6 +81,7 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
           (shared world) projects.
         </p>
       </header>
+      <OurPicks />
       <div className="welcome-tools" role="group" aria-label="Start a project">
         {starts.map(([id, label, detail]) => (
           <PresetCard
@@ -74,13 +99,11 @@ function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
           />
         ))}
       </div>
-      <div className="welcome-secondary">
-        <Action action="start-template" id="society-scene-clank-and-slop" label="Play the newsroom" icon="globe" className="welcome-action" />
-        <Action action="start-template" id="society-amsterdam" label="Explore Amsterdam" icon="map" className="welcome-action" />
-        {saved && (
+      {saved && (
+        <div className="welcome-secondary">
           <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
-        )}
-      </div>
+        </div>
+      )}
       <EcosystemFooter />
     </>
   );

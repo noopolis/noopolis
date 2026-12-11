@@ -75,6 +75,7 @@ export * from "./population/draws.ts";
 export * from "./population/compile.ts";
 export * from "./population/catalog.ts";
 export * from "./registry/entries.ts";
+export * from "./registry/picks.ts";
 export * from "./export/spawnfile.ts";
 export * from "./export/project-export.ts";
 export * from "./export/git-resources.ts";
