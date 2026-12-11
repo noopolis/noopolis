@@ -9,6 +9,7 @@ import { drawTourGuideFlag, finishTintedMesh, instanceEnamel } from "./robot-bod
 import type { RoadVehicleStyle, TransportKindId, VehicleModel } from "@noopolis/model";
 import { chrome, cream, glass, horse, plank, profile, timber, tyres, wheel, type Pair } from "./vehicle-parts.ts";
 import { carriage, oxWagon } from "./period-vehicles.ts";
+import { cafeSale, cafeTable, cafeTill, coffeeCup } from "./cafe-props.ts";
 import { personalModels, personalSaddles } from "./personal-vehicle-models.ts";
 import { boat, ferry } from "./boat-models.ts";
 import { atBus, atMinibus, sirioTram } from "./florence-vehicles.ts";
@@ -29,7 +30,7 @@ import type { LiveLooks } from "../../core/index.ts";
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
-export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table";
+export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table" | "cup" | "cup-empty" | "till" | "sale";
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -79,6 +80,7 @@ export interface TrafficPose {
   vehicleModel?: string | undefined;
   underground?: boolean | undefined; inside?: unknown; // inside: in a building, where an umbrella stays furled
   roomLight?: number | undefined;
+  task?: number | undefined; // what a working body's arms do (barista-gait.ts)
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -248,18 +250,9 @@ function cart(m: MeshSink, style: Style): void {
   if (!style.parked && !style.bare) robot(m, style, -.36, .60, true);
 }
 
-function cafeTable(m: MeshSink): void {
-  m.box(0, 0.46, 0, 0.7, 0.04, 0.7, "#d7b48a");
-  for (const x of [-0.28, 0.28]) for (const z of [-0.28, 0.28]) m.box(x, 0.22, z, 0.04, 0.42, 0.04, "#a67c52");
-  for (const side of [-1, 1]) {
-    m.box(0, 0.32, side * 0.5, 0.36, 0.04, 0.36, "#c49a6c");
-    m.box(0, 0.42, side * 0.66, 0.32, 0.14, 0.04, "#c49a6c");
-  }
-  m.box(0.16, 0.52, 0.12, 0.05, 0.08, 0.05, "#d7ecf5");
-  m.box(-0.12, 0.51, -0.1, 0.05, 0.06, 0.05, "#e7d2a8");
-}
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking); },
-  table: (m) => { cafeTable(m); }, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
+  table: (m) => { cafeTable(m); }, cup: (m) => { coffeeCup(m, true); }, "cup-empty": (m) => { coffeeCup(m, false); },
+  till: (m) => { cafeTill(m); }, sale: (m) => { cafeSale(m); }, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
   "signal-amber": (m) => { trafficSignalPost(m, "amber"); }, "signal-red": (m) => { trafficSignalPost(m, "red"); },
   bus, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,
@@ -350,7 +343,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
-        ? pose.posture : "standing", look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, undefined, looks.profile?.(poseId));
+        ? pose.posture : "standing", look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, undefined, looks.profile?.(poseId), pose.task);
       body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
