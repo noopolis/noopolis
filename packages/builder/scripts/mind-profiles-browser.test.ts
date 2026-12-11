@@ -103,7 +103,9 @@ test("profiles set each agent's body and voice, and show its messages and memori
   await page.getByRole("button", { name: "Close session panel" }).click();
 
   // The LLM agent's message and the contact it talked to, from the in-browser Moltnet.
-  await openTab(page, "talk");
+  const talk = page.getByRole("tab", { name: "Talk", exact: true });
+  assert.equal(await talk.evaluate((el) => el.previousElementSibling?.textContent), "Live");
+  await talk.click();
   await page.locator("#inspector [data-mind-messages]", { hasText: "meet me at East Market" }).waitFor({ timeout: 60000 });
   await page.locator("#inspector [data-mind-contacts]", { hasText: plain.name }).waitFor();
   const noted = "Asked " + plain.name + " to meet at East Market.";

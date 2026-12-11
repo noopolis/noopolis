@@ -59,6 +59,16 @@ describe("OpenAI-compatible endpoints", () => {
     expect(await testChat("bad", "", "", offline)).toMatchObject({ ok: false });
   });
 
+  it("offers a safe certificate link for HTTPS network failures in discovery and chat", async () => {
+    const url = "https://gateway:8317/v1";
+    for (const model of ["", "chat-one"]) {
+      expect(await testChat(url, "", model, offline)).toMatchObject({ ok: false, trustOrigin: "https://gateway:8317" });
+    }
+    expect(await testChat("http://gateway/v1", "", "model", offline)).not.toHaveProperty("trustOrigin");
+    expect(await testChat(url, "", "model", answer({}, 403))).not.toHaveProperty("trustOrigin");
+    expect(await discoverModels(url, "", offline)).toHaveProperty("trustOrigin", "https://gateway:8317");
+  });
+
   it("explains CORS when the page cannot reach the server, and a refused key apart", async () => {
     expect(await discoverModels("http://localhost:11434/v1", "", offline)).toMatchObject({ ok: false, cors: true });
     expect(await discoverModels("http://localhost:8000/v1", "", answer({}, 401))).toMatchObject({ ok: false, cors: false, reason: "The endpoint answered 401: it needs a key." });
