@@ -3,7 +3,8 @@
 // Also prints the playback speed the scene opens at. Run against a dev server or a served build:
 //   node --conditions=noopolis-source scripts/cafe-scene-shots.ts --origin=http://127.0.0.1:56730/ --out=<dir>
 //     [--label=after] [--times=08:50,12:30,19:30] [--close=08:50] [--only=max,crema] [--zoom=2.3] [--tilt=.62]
-// Each shot is saved as <dir>/<label>-<time>-<name>.png.
+// `--origin=dist` serves the static build (pnpm build) on a free port instead. Each shot is saved as
+// <dir>/<label>-<time>-<name>.png.
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import type { Browser, Page } from "playwright-core";
@@ -11,6 +12,7 @@ import type { Society } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { openWorldForCapture } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
+import { serveDist, type StaticSite } from "./static-site-driver.ts";
 import { painted } from "./time-driver.ts";
 
 const arg = (name: string, fallback: string): string =>
@@ -48,7 +50,8 @@ async function open(browser: Browser, origin: string, time: string, tilt: number
 }
 
 async function main(): Promise<void> {
-  const origin = arg("origin", "http://127.0.0.1:56730/"), out = path.resolve(arg("out", "cafe-scene-shots")), label = arg("label", "run");
+  const site: StaticSite | undefined = arg("origin", "") === "dist" ? await serveDist() : undefined;
+  const origin = site?.origin ?? arg("origin", "http://127.0.0.1:56730/"), out = path.resolve(arg("out", "cafe-scene-shots")), label = arg("label", "run");
   const only = arg("only", "").split(",").filter(Boolean);
   await mkdir(out, { recursive: true });
   const browser = await launchChrome();
@@ -79,6 +82,7 @@ async function main(): Promise<void> {
     }
   } finally {
     await browser.close();
+    await site?.close();
   }
 }
 
