@@ -73,6 +73,30 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.deepEqual(result.robots.map((pose) => pose.id), ["in-front"]);
   });
 
+  it("draws each walker on a street-level eye by its own depth: bodies near, dots down the street", () => {
+    const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900), focal = camera.perspective!.focal, scale = city.residentScale ?? 1;
+    const ahead = Array.from({ length: 58 }, (_, i) => 5 + i * 4);
+    const result = walkers.prepare({
+      camera, walkers: ahead.map((d) => ({ id: "w" + d + ".crowd", at: [0, 0, 2 - d] })),
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    const tall = (d: number): number => 1.2 * scale * focal / d;
+    const bodies = new Set(result.robots.map((pose) => pose.id));
+    assert.equal(result.drawnWalkers, ahead.length);
+    for (const d of ahead) {
+      if (tall(d) >= 13) assert.ok(bodies.has("w" + d + ".crowd"), d + " units ahead stands " + tall(d).toFixed(1) + " px: a body");
+      if (tall(d) <= 8) assert.ok(!bodies.has("w" + d + ".crowd"), d + " units ahead stands " + tall(d).toFixed(1) + " px: a dot");
+    }
+    // A far figure stands as tall as the body it stands in for.
+    const dots = result.dots!;
+    for (let i = 0; i < dots.count; i++) {
+      const z = dots.data[i * 10 + 2]!, size = dots.data[i * 10 + 3]!;
+      assert.ok(Math.abs(size - tall(2 - z)) < 1e-3, "a figure " + (2 - z) + " units ahead is " + size.toFixed(1) + " px, its body " + tall(2 - z).toFixed(1));
+    }
+    assert.ok(result.drawnDots > 0 && result.drawnRobots > 0 && result.drawnRobots < ahead.length / 2,
+      result.drawnRobots + " bodies and " + result.drawnDots + " dots");
+  });
+
   it("draws more than the old 5,000-person cap when the crowd fills the overview", () => {
     const camera = sceneCamera(city.bounds, city.height, { ...cityHome, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1440, 900);
     const result = walkers.prepare({
