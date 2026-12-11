@@ -7,12 +7,13 @@ import type { Posture } from "./city-mesh.ts";
 export interface Resting { id: string; at: Point; scale: number; turn: readonly number[]; posture: Posture; rest?: RestTag | undefined }
 
 /** What a resting body of world size `size` rests on: its furniture's tag (measures from world units to the model's),
- * else a chair for anyone seated and a bed for a sleeper. Standing bodies are posed only at a stove. */
+ * else a chair for anyone seated and a bed for a sleeper. Standing bodies are posed only at a stove, or where they
+ * stand doing something at home (a sink, a window). */
 export function restPlaceOf(posture: Posture, rest: RestTag | undefined, size: number): RestPlace | undefined {
   if (posture === "sleeping") return { kind: "bed" };
   const tag = rest && scaleRest(rest, 1 / Math.max(size, 1e-6));
-  if (posture === "seated") return tag && tag.kind !== "stove" && tag.kind !== "bed" ? tag : { kind: "chair" };
-  return tag?.kind === "stove" ? tag : undefined;
+  if (posture === "seated") return tag && tag.kind !== "stove" && tag.kind !== "bed" && tag.kind !== "stand" ? tag : { kind: "chair" };
+  return tag?.kind === "stove" || tag?.kind === "stand" ? tag : undefined;
 }
 
 export interface Mate { id: string; side: -1 | 1; gap: number }
@@ -47,7 +48,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   talking: (id: string) => boolean, coarse: boolean): Posed | undefined {
   if (!skin) return undefined;
   const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t;
-  const key = `${id}|${place.kind}|${place.front}|${mate?.id ?? ""}|${skin.rest.kind}|${skin.measures.armZ}|${skin.rest.seat}`;
+  const key = `${id}|${place.kind}|${place.act ?? ""}|${place.front}|${mate?.id ?? ""}|${skin.rest.kind}|${skin.measures.armZ}|${skin.rest.seat}`;
   const kept = cache.get(key);
   if (kept && kept.t === at) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
