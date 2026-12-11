@@ -49,13 +49,6 @@ export function limb(m: TreeMesh, a: Point3, b: Point3, ra: number, rb: number, 
   }
 }
 
-// The unit icosahedron.
-const T = (1 + Math.sqrt(5)) / 2;
-const ICO: readonly Point3[] = ([[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, -T, 0], [0, -1, T], [0, 1, T], [0, -1, -T], [0, 1, -T],
-  [T, 0, -1], [T, 0, 1], [-T, 0, -1], [-T, 0, 1]] as Point3[]).map(unit);
-const ICO_FACES = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
-  [3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]] as const;
-// The unit octahedron, for the far crowns.
 const OCT: readonly Point3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
 const OCT_FACES = [[0, 2, 4], [4, 2, 1], [1, 2, 5], [5, 2, 0], [0, 4, 3], [4, 1, 3], [1, 5, 3], [5, 0, 3]] as const;
 
@@ -66,17 +59,14 @@ export interface Clump {
   ry: number;
   // How much its corners wander (lumpiness), and the stream that moves them.
   lumps: number;
-  // Shade of its lowest and highest corners; `paint` turns a shade into a vertex colour (leaves unless given).
+  // Shade of its lowest and highest corners.
   low: number;
   high: number;
-  paint?: (shade: number) => Paint;
-  // A coarse clump (8 faces) for the simple crowns.
-  coarse?: boolean;
 }
 
 /** A leaf clump: a lumpy ball, darker underneath. */
 export function clump(m: TreeMesh, c: Clump, random: () => number): void {
-  const shape = c.coarse ? OCT : ICO, faces = c.coarse ? OCT_FACES : ICO_FACES, paint = c.paint ?? leafPaint;
+  const shape = OCT, faces = OCT_FACES, paint = leafPaint;
   const corners = shape.map((p): Point3 => {
     const k = 1 + (random() - .5) * 2 * c.lumps;
     return [c.at[0] + p[0] * c.r * k, c.at[1] + p[1] * c.ry * k, c.at[2] + p[2] * c.r * k];
@@ -85,20 +75,5 @@ export function clump(m: TreeMesh, c: Clump, random: () => number): void {
   for (const [a, b, d] of faces) {
     const pa = corners[a]!, pb = corners[b]!, pd = corners[d]!;
     m.tri(pa, pb, pd, paint(shadeOf(pa)), paint(shadeOf(pb)), paint(shadeOf(pd)));
-  }
-}
-
-/** A cone from a ring of `sides` at `y0` (radius r) to a point at `y1`, shaded darker underneath (tiered conifers). */
-export function cone(m: TreeMesh, x: number, z: number, y0: number, y1: number, r: number, sides: number, turn: number,
-  paint: (shade: number) => Paint): void {
-  const ring = Array.from({ length: sides }, (_, i): Point3 => {
-    const t = turn + i * Math.PI * 2 / sides;
-    return [x + Math.cos(t) * r, y0, z + Math.sin(t) * r];
-  });
-  const tip: Point3 = [x, y1, z], under: Point3 = [x, y0 + (y1 - y0) * .12, z];
-  for (let i = 0; i < sides; i++) {
-    const j = (i + 1) % sides;
-    m.tri(ring[i]!, ring[j]!, tip, paint(.78), paint(.78), paint(1.12));
-    m.tri(ring[j]!, ring[i]!, under, paint(.6), paint(.6), paint(.55));
   }
 }

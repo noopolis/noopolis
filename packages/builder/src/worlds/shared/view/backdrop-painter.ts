@@ -88,10 +88,10 @@ export function backdropPainter(): BackdropPainter {
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
-      if (plant === backdrop && tiles && !tiles.pending) {
-        trees = backdrop.trees?.() ?? null;
-        plant = null;
-      }
+      if (plant === backdrop && tiles && !tiles.pending) plant = null;
+      // A paged city can gain or release tree cells as the camera travels.
+      if (!plant) trees = backdrop.trees?.() ?? null;
+      if (!trees) picked = null;
       if (trees) {
         // A tree's span in the tiles is keyed -(index + 1).
         const hiddenTrees = new Set<number>();

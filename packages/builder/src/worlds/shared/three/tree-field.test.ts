@@ -33,3 +33,14 @@ test("a frame that picks what the last did is the last frame, so nothing is uplo
   assert.notEqual(later, hidden);
   assert.equal(later.instances[0], 101);
 });
+
+test("a loaded species replaces its stand-in even with a stationary camera", () => {
+  let revision = 0;
+  const field = { ...source, revision: () => revision, model: () => models[revision]! };
+  const first = pickTrees(field, view(10), new Set(), 100, null)!;
+  revision++;
+  const second = pickTrees(field, view(10), new Set(), 100, first)!;
+  assert.equal(first.groups[0]!.model, models[0]);
+  assert.equal(second.groups[0]!.model, models[1]);
+  assert.equal(pickTrees(field, view(10), new Set(), 100, second), second);
+});
