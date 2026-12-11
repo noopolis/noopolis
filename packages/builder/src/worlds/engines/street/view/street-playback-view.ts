@@ -16,7 +16,7 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns, renderRatio } from "../../../shared/three/index.ts";
+import { bodyCrowns, paintWithBodyBudget } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -175,6 +175,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   }
 
   function paint(changedCamera = false): void {
+    paintWithBodyBudget(() => paintScene(changedCamera), queue);
+  }
+  function paintScene(changedCamera: boolean): void {
     if (!camera) return;
     const viewer = camera.perspective?.viewer;
     live.prepare(cut, viewer);

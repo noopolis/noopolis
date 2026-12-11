@@ -2,6 +2,7 @@
 // Every model faces +X with its feet on y = 0 in the normalised frame of its gait (body-gait.ts). A part painted
 // `tinted` takes the instance's paint; a part painted with a slot marker takes one of the body's own colours
 // (look-palette.ts), so one shared model draws a crowd of different people, coats and breeds.
+import { startBodyPart } from "./body-build-budget.ts";
 import { cityMesh, illuminated, type CityMesh, type Material, type MeshSink } from "./city-mesh.ts";
 import { finishTintedMesh, instanceEnamel, shell, type Section } from "./robot-body-geometry.ts";
 import { smoothLookMesh } from "./look-smooth.ts";
@@ -88,6 +89,7 @@ export function lookPart(key: string, gait: BodyGait, draw: (m: MeshSink) => voi
   if (!mesh) {
     if (budget?.built && performance.now() > budget.until) throw pending;
     if (smooth && detailCorners > detailCap) letDetailGo();
+    startBodyPart();
     const sink = cityMesh();
     draw(sink);
     mesh = finishLookMesh(sink, gait);

@@ -44,3 +44,5 @@ export * from "./vehicle-parts.ts";
 export { Surface } from "./ground-shader.ts";
 export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
+
+export { paintWithBodyBudget } from "./body-build-budget.ts";
