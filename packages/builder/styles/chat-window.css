@@ -72,6 +72,7 @@
 .chat-no-model .button { flex: none; }
 /* The world's Chat control, beside the open place's name. */
 .world-card .world-hud-chat-btn {
+  height: 28px; min-height: 28px; /* Same as Settings before the chat opens. */
   display: inline-flex; align-items: center; gap: 4px; width: auto; padding: 2px 8px; flex: none;
   font-size: var(--text-sm); font-weight: var(--weight-strong);
 }

@@ -24,6 +24,7 @@
   font-size: var(--text-sm);
   line-height: var(--leading-tight);
 }
+.world-hud > .orbit-path:has([data-pending-hud]) { visibility: hidden; }
 .world-hud > .orbit-path[hidden] { display: none !important; }
 .world-hud > .orbit-path button,
 .city-pane .world-hud > .orbit-path button {
