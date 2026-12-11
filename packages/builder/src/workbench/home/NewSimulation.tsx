@@ -4,7 +4,7 @@
 import * as React from "react";
 import { blueprintRegistry } from "@noopolis/model";
 import {
-  libraryKind, placeExample, presetCoverId, presetStats, projectFromTemplate, projectTemplates, type LibraryWorkspace,
+  isPlaceStart, libraryKind, placeExample, placeStarts, presetCoverId, presetStats, projectFromTemplate, projectTemplates, type LibraryWorkspace,
 } from "../../simulation/catalog/index.ts";
 import { CoverPicker, Icon, LinkButton, type CoverPickerItem } from "@noopolis/ui/react";
 import { blueprints, skins } from "../../worlds/contract/index.ts";
@@ -30,7 +30,8 @@ function useChoices(data: LibraryWorkspace): { id: string; label: string; option
         ...blueprints.all.filter((each) => madeUp.has(each.id) && each.id !== "city")
           .map((each) => ({ id: each.id, label: each.name, detail: each.description, keywords: "made-up", cover: world(each.id) })),
         ...skins.all.filter((each) => !blueprintRegistry.get(each.id))
-          .map((each) => ({ id: each.id, label: each.name, detail: each.description, keywords: "made-up", cover: world(each.id) })),
+          .map((each) => ({ id: each.id, label: each.name, keywords: "made-up", cover: world(each.id),
+            detail: isPlaceStart(each.id) ? placeStarts[each.id].detail : each.description })),
       ] },
       { id: "cities", label: "Real cities", options: blueprints.all.filter((each) => !madeUp.has(each.id)).map((each) => ({
         id: each.id, label: each.name, detail: each.description, keywords: each.tags.join(" ") + " city map", cover: world(each.id),
