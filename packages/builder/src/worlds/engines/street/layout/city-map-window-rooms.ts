@@ -8,7 +8,7 @@ import { GROUND_Y } from "./city-map-levels.ts";
 import { cityById } from "./city-registry.ts";
 import { closestOnSegment, FRONT_REACH, frontsSegment, type Segment } from "./city-map-night-windows-geometry.ts";
 import { RED_DOOR, redDoorHalf, takesRedDoor, wallBay, wallStyle } from "./facade-bays.ts";
-import { ringArea } from "../../../shared/layout/index.ts";
+import { pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** What the person in an open window does: stands, looks at a phone, sits on the stool, or adjusts the curtain. */
@@ -96,8 +96,10 @@ function roomOn(map: CityMap, wall: Wall, osm: number): WindowRoom {
   const count = Math.max(1, Math.round(length / bay));
   const column = Math.min(count - 1, Math.max(0, Math.floor(t * length / bay)));
   const ax = dx / length, az = dz / length, middle = (column + 0.5) * bay;
+  // Outward, whichever way the footprint runs: the side the building is not on.
+  const cx = a[0] + ax * middle, cz = a[1] + az * middle, out = pointInRing([cx - az * 0.05, cz + ax * 0.05], ring) ? 1 : -1;
   const floor = GROUND_Y + building.base, id = "win." + building.index + "." + edge + "." + column;
-  return { id, osm, building: building.index, edge, column, bay, x: a[0] + ax * middle, z: a[1] + az * middle, nx: az, nz: -ax, ax, az,
+  return { id, osm, building: building.index, edge, column, bay, x: cx, z: cz, nx: az * out, nz: -ax * out, ax, az,
     floor, sill: floor + RED_DOOR.sill, head: floor + RED_DOOR.head, half: redDoorHalf(bay), ...roomMood(id) };
 }
 

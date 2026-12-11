@@ -59,6 +59,6 @@ export function crowdWindowPoses(figures: readonly WindowFigure[], claimed: Read
   return figures.filter((figure) => !claimed.has(figure.id)).map(({ id, at, heading, room }) => {
     const rest = REST[room.pose];
     return { id, at: [...at], heading, mode: "walk", posture: room.pose === "stool" ? "seated" : "standing", moving: false, offstage: false,
-      scale: SCALE, roomLight: 1, dressed: windowDress(id), ...(rest && { rest }) };
+      scale: SCALE, dressed: windowDress(id), ...(rest && { rest }) };
   });
 }

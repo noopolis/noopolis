@@ -1,6 +1,6 @@
 // How a backdrop wall lays out its window bays, shared by the facade shader's walls (three/city-backdrop-facades.ts)
 // and the layout that puts things in those bays (the red-light window rooms): the facade style by use and year, the
-// bay width by wall length (canal houses two or three bays), and the red window door's opening in its bay.
+// bay width by wall length (canal houses two or three bays); the red window door's opening is shared/layout/red-door.ts.
 import type { MapBuilding } from "./city-map-data.ts";
 
 // The facade shader's styles (shared/three/facade-shader.ts FacadeStyle), by the same numbers.
@@ -34,8 +34,4 @@ export function wallBay(style: WallStyleId, length: number, area: number): numbe
 /** Whether a style's ground floor can hold a red window door (houses, shops and blocks). */
 export const takesRedDoor = (style: number): boolean => style >= WallStyle.house && style <= WallStyle.block;
 
-// The red window door in its ground-floor bay, in units over the building's floor: a step up from the pavement to
-// just under the ground storey's head. The shader draws its frame and neon (facade-shader.ts); the room behind it is
-// geometry (red-room-boxes.ts, red-room-furniture.ts).
-export const RED_DOOR = { sill: 0.08, head: 1.42 } as const;
-export const redDoorHalf = (bay: number): number => Math.min(0.36, 0.42 * bay);
+export { RED_DOOR, redDoorHalf } from "../../../shared/layout/index.ts";

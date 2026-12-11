@@ -3,6 +3,7 @@ import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { closestOnSegment } from "./city-map-night-windows-geometry.ts";
 import { roomMood, windowRooms } from "./city-map-window-rooms.ts";
+import { pointInRing } from "../../../shared/layout/index.ts";
 
 describe("windowRooms", () => {
   const map = cityMap("amsterdam"), city = cityById("amsterdam"), group = city.definition.night.windows.find((g) => g.rooms)!;
@@ -36,8 +37,11 @@ describe("windowRooms", () => {
     for (const room of rooms) for (const p of trompetter) expect(Math.hypot(room.x - p[0], room.z - p[1]), room.id).toBeGreaterThan(1.5);
   });
 
-  it("opens a ground-floor door inside its wall, facing out", () => {
+  it("opens a ground-floor door inside its wall, facing out of the building", () => {
     for (const room of rooms) {
+      const ring = map.buildings[room.building]!.rings[0]!;
+      expect(pointInRing([room.x - room.nx * 0.3, room.z - room.nz * 0.3], ring), room.id).toBe(true);
+      expect(pointInRing([room.x + room.nx * 0.3, room.z + room.nz * 0.3], ring), room.id).toBe(false);
       expect(room.sill).toBeGreaterThan(room.floor);
       expect(room.head).toBeGreaterThan(room.sill + 1);
       expect(room.half).toBeLessThan(room.bay / 2);
