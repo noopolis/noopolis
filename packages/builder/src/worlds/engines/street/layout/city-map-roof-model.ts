@@ -117,15 +117,18 @@ function inside(rings: readonly (readonly Point2[])[], [x, z]: Point2): boolean 
   return hit;
 }
 
-/** The roof as seen from afar: the pieces over the whole footprint and those over at least `share` of its `area`, so
- *  dormers and small set-backs drop out and the main forms stay. */
-export function simplerRoof(model: RoofModel, area: number, share: number): RoofModel {
-  const big = (region: readonly Point2[]): boolean => {
+/** The roof as seen from afar: its largest piece over the whole footprint when that piece covers at least `main` of the
+ *  footprint's `area`, else only the pieces over at least `share` of it, so dormers and small set-backs drop out. */
+export function simplerRoof(model: RoofModel, area: number, main: number, share: number): RoofModel {
+  const size = (piece: RoofPiece): number => {
+    if (!piece.region) return area;
     let sum = 0;
-    region.forEach((p, i) => { const q = region[(i + 1) % region.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
-    return Math.abs(sum / 2) >= share * area;
+    piece.region.forEach((p, i) => { const q = piece.region![(i + 1) % piece.region!.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
+    return Math.abs(sum / 2);
   };
-  const pieces = model.pieces.filter((piece) => !piece.region || big(piece.region));
+  const sizes = model.pieces.map(size), most = Math.max(...sizes);
+  if (most >= main * area) return { base: 0, pieces: [{ planes: model.pieces[sizes.indexOf(most)]!.planes }] };
+  const pieces = model.pieces.filter((_, i) => sizes[i]! >= share * area);
   return pieces.length === model.pieces.length ? model : { ...model, pieces };
 }
 

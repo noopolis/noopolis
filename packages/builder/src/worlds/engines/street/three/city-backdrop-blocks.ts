@@ -18,8 +18,9 @@ import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-
 // How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
 // and the most of an outer ring's area inward cuts may trim away.
 const STRAY = 0.7, MAX_SHRINK = 0.2;
-// The least share of a footprint a raised or set-back part of a real roof covers to be drawn from afar.
-const FAR_PIECE = 0.2;
+// From afar a real roof is its largest part over the whole footprint when that part covers this share of it, else
+// only its parts over the least share given.
+const FAR_MAIN = 0.5, FAR_PIECE = 0.2;
 
 const area = (ring: readonly Point2[]): number => {
   let sum = 0;
@@ -125,7 +126,7 @@ export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: r
     if (outer.length < 3) continue;
     const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
     // From afar a real roof keeps only its main forms.
-    const model = shell.model && simplerRoof(shell.model, size, FAR_PIECE);
+    const model = shell.model && simplerRoof(shell.model, size, FAR_MAIN, FAR_PIECE);
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {

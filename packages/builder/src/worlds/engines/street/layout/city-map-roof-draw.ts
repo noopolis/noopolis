@@ -17,6 +17,8 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
+// How far (units) a piece's side must stand from the footprint's walls to be drawn.
+const CLEAR = 0.15;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -157,7 +159,7 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
     if (length < 1e-3) return;
     // Outward is to the right of a counter-clockwise edge.
     const ox = ez / length * 2e-3, oz = -ex / length * 2e-3;
-    for (const [p, r] of withinFootprint(a, b, rings)) {
+    for (const [p, r] of withinFootprint(a, b, rings, [ez / length, -ex / length])) {
       const points = roofBreaks(model, p, r);
       for (let k = 0; k + 1 < points.length; k++) {
         const s = points[k]!, t = points[k + 1]!;
@@ -172,8 +174,9 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
   });
 }
 
-// The stretches of the segment from a to b that lie inside the footprint.
-function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[])[]): [Point2, Point2][] {
+// The stretches of the segment from a to b that lie inside the footprint, clear of its walls on both sides (across
+// `normal`): a side along a wall would only double it.
+function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[])[], [nx, nz]: Point2): [Point2, Point2][] {
   const dx = b[0] - a[0], dz = b[1] - a[1], cuts = [0, 1];
   for (const ring of rings) ring.forEach((r, i) => {
     const s = ring[(i + 1) % ring.length]!, ex = s[0] - r[0], ez = s[1] - r[1], det = dx * ez - dz * ex;
@@ -185,8 +188,8 @@ function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[
   const at = (t: number): Point2 => [a[0] + dx * t, a[1] + dz * t], out: [Point2, Point2][] = [];
   for (let k = 0; k + 1 < cuts.length; k++) {
     if (cuts[k + 1]! - cuts[k]! < 1e-4) continue;
-    const mid = at((cuts[k]! + cuts[k + 1]!) / 2);
-    if (insideRings(rings, mid)) out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
+    const [x, z] = at((cuts[k]! + cuts[k + 1]!) / 2);
+    if (insideRings(rings, [x + nx * CLEAR, z + nz * CLEAR]) && insideRings(rings, [x - nx * CLEAR, z - nz * CLEAR])) out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
   }
   return out;
 }
