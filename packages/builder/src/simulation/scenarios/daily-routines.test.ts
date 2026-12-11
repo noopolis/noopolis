@@ -30,6 +30,15 @@ test("an office member can walk from a desk to a separate shared area in the sam
   assert.ok(must(at(ticks, -1).sample.occupancy[team]).includes("coil"));
 });
 
+test("a stationary member stays at its post and gets no daily trips", () => {
+  const project: Society = blankProject("Counter", "team", "building"), team = must(project.rootGroupId);
+  const rig: Person = { ...staff("rig", [team]), stationary: true }, coil = staff("coil", [team]);
+  project.people.push(rig, coil);
+  assert.equal(applyDailyRoutines(project), 1);
+  assert.equal(rig.trips, undefined);
+  assert.equal(tripsOf(coil)[0].to, commonArea(team));
+});
+
 test("daily journeys respect household, school, enabled modes and existing itineraries", () => {
   const project: Society = blankProject("Small village", "society", "city");
   project.teams.push({ ...teamFields("house", "House"), groupType: "Household", mapSymbol: "house" },
