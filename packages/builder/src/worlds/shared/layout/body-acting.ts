@@ -242,7 +242,7 @@ export function act(input: ActInput): Acting {
     const reach = -back - backMost(input, solved), x = Math.max(-back + .1, front === undefined ? -Infinity : front + .015 - knee,
       final.root[0] + Math.max(-.16, Math.min(.06, reach)) * lean);
     if (Math.abs(x - final.root[0]) > 1e-4) solved = solvePose(input.rest, final = { ...final, root: [x, final.root[1], final.root[2]] });
-    const left = -back - backMost(input, solved);
+    const left = backMost(input, solved) + back;
     if (left > .01) {
       const tilt = Math.min(.3, Math.asin(Math.min(1, left / .32))) * lean;
       solved = solvePose(input.rest, final = { ...final, pelvis: [final.pelvis[0] + tilt, final.pelvis[1], final.pelvis[2]],

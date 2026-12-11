@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { act, resolveHands, type ActInput } from "./body-acting.ts";
 import { bakeBones, bone, boneOf, restSkeleton, skinPoint, type RestSkeleton, type SkeletonMeasures } from "./body-skeleton.ts";
 import { restPose, skinMatrices, solvePose } from "./body-pose.ts";
-import { chairPose, pairPose, sofaPose, type PairKey, type RestPlace, type SofaKey } from "./rest-poses.ts";
+import { chairPose, pairPose, sofaMeasures, sofaPose, type PairKey, type RestPlace, type SofaKey } from "./rest-poses.ts";
 
 // An average man's frame (look-person-traits.ts) and its seated model's lift onto the seat.
 const m: SkeletonMeasures = { armZ: .1814, legZ: .0598, tune: .1434, legR: .048 };
@@ -95,6 +95,23 @@ test("hands reach their contacts: a thigh, a knee, a partner, the armrest", () =
     for (const i of [0, 1] as const) {
       const goal = resolved.feet[i].at, ankle = solved.at[bone.foot[i]!]!, miss = Math.hypot(...goal.map((v, k) => v - ankle[k]!));
       assert.ok(miss < .012, `foot ${i} misses by ${miss.toFixed(3)}`);
+    }
+  }
+});
+
+test("sat back, the back meets the backrest and the knees stay at the cushion's edge", () => {
+  const pelvisY = seated.joints[bone.pelvis]![1], floor = seated.joints[bone.foot[0]!]![1] + .03;
+  for (const base of [sofa, lone]) {
+    const place: RestPlace = { ...base, ...sofaMeasures };
+    for (let t = 0; t < 4000; t += 3.7) {
+      const { pose, solved, key } = act(input(t, place));
+      if ((pose.lean ?? 0) < 1) continue;
+      const back = Math.min(...[.5, .58, .66, .72].map((y) => posed(seated, solved, [-.095, y + pelvisY - .42, 0])[0]!));
+      const gap = back + sofaMeasures.back;
+      assert.ok(gap > -.005 && gap < .035, `${key} at ${t}: the back is ${gap.toFixed(3)} off the backrest`);
+      const down = [0, 1].every((i) => solved.at[bone.foot[i]!]![1] < floor);
+      const knee = Math.max(...[0, 1].map((i) => solved.at[bone.shin[i]!]![0]));
+      if (down) assert.ok(knee > sofaMeasures.front - .025, `${key} at ${t}: knees ${knee.toFixed(3)} behind the cushion's edge`);
     }
   }
 });
