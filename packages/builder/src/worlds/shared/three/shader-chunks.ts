@@ -231,6 +231,10 @@ void main(){
     if(noise<(1.18-leafPoint.w)*detail) discard;
     c*=1.+detail*(noise-.51)*.65;
   }
+#ifdef AUTHORED_SURFACE
+  vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  c=surfaceColour(c,N,lightPoint,direction,nightGlow);
+#endif
   fragColor=vec4(skyTint(c),opacity);
 }`;
 

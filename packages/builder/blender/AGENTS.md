@@ -61,3 +61,25 @@ Append `-- elm linden` to build just those species. Commit the script and its GL
 Each kind has three seeded scaffold arrangements with a flared base, bark, fine twigs and
 three groups of leaf sprays. The tree shader fits them to the planted width, fork and height.
 Keep near models below 2,800 triangles. Mid and far stand-ins need no file.
+
+## Vehicles
+
+Run from `packages/builder` with the workspace dependencies installed and Node on PATH:
+
+```sh
+blender -b --factory-startup --python-exit-code 1 --python blender/build_vehicles.py
+```
+
+For a pilot, append `-- --only=gvb-15g,sedan --out=/tmp/fleet-pilot`. Commit the generated pairs in
+`src/worlds/shared/three/vehicles` with the scripts. The build reads the city's existing vehicle sizes, train sets
+and bike saddles through Node. Models are in metres with +X forward, +Y up, +Z right, y=0 at the street, rail head
+or waterline. The renderer converts to model units once. A train's car origin is the centre between its couplers.
+
+- `fleet_mesh.py` triangulates Blender meshes. Each part name pairs its paint role with an atlas cell. The four
+  normalized COLOR_0 fields carry local UV, roughness and metalness. Paint comes from the part or live palette.
+- `fleet_street.py` builds cars, bikes and boats. `fleet_transit.py` builds cabs, intermediate cars, sliding leaves
+  and pantographs. The near files carry seat contacts and wheel axes in extras. Distant wheels stay in the model.
+- `fleet_heritage.py` builds carts, wagons and the hull kit. The kit is small JSON because a map tile bakes its
+  triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
+- `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
+  passenger and consist paths. See the builder guide for the shared instanced material contract.

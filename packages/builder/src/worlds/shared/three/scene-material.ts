@@ -19,12 +19,18 @@ import { sunVertexChunk } from "./sun-chunks.ts";
 import type { LayerDraw, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
+import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
+import { qualityProfile } from "./quality.ts";
 
 const vertexShader = `precision highp float;
 in vec3 position;
 in vec3 color;
 in float particleAlpha;
 in vec3 normal;
+#ifdef AUTHORED_SURFACE
+in vec4 surface;
+out vec4 finish;
+#endif
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out float coverage;
@@ -51,6 +57,9 @@ void main(){
   smoothLit=smoothed?1.:0.;
   smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;
+#ifdef AUTHORED_SURFACE
+  finish=surface;
+#endif
   gl_Position=projectionMatrix*world4;
   sceneInk(color);
 }`;
@@ -81,6 +90,9 @@ export class SceneMaterials {
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
+  private readonly surfaces = new ModelSurfaces();
+  private readonly surfaceBlends: RawShaderMaterial[] = [];
+  private usedSurfaces = 0;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
@@ -108,6 +120,7 @@ export class SceneMaterials {
     this.light.viewTilt.value = tilt;
     if (front) this.detail.viewFront.value = [...front];
     this.usedBlends = 0;
+    this.usedSurfaces = 0;
   }
 
   // Binds procedural texture arrays for the detailed look, or clears them when unused.
@@ -224,6 +237,23 @@ export class SceneMaterials {
     });
   }
 
+  surface(pass: ModelPass, alpha = 1, compressed?: boolean): RawShaderMaterial {
+    if (pass === "depth" || qualityProfile().tier === "low") return this.model(true, pass, alpha);
+    if (compressed !== undefined) this.surfaces.prepare(compressed);
+    const make = (): RawShaderMaterial => {
+      const material = this.create(pass === "blend" ? { ...GHOST_BLEND, depthFunc: EqualDepth, depthWrite: true } : {});
+      material.defines = { AUTHORED_SURFACE: 1 };
+      material.fragmentShader = "precision highp float;\n" + surfaceFragment + sceneFragmentShader;
+      Object.assign(material.uniforms, this.surfaces.uniforms);
+      this.set(material, { trafficPass: true });
+      return material;
+    };
+    if (pass === "solid") return this.cached("authored", make);
+    const material = this.surfaceBlends[this.usedSurfaces++] ??= make();
+    this.set(material, { opacity: alpha });
+    return material;
+  }
+
   // The buildings in front of an opened one: soft see-through volumes over everything drawn, writing no depth,
   // and (`lines`) subtle contours that fade away near the camera.
   ghost(lines = false, opacity?: number): RawShaderMaterial {
@@ -280,7 +310,9 @@ export class SceneMaterials {
   }
 
   dispose(): void {
-    for (const material of [...this.fixed.values(), ...this.blends]) material.dispose();
+    for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
+    this.surfaces.dispose();
+    this.surfaceBlends.length = 0;
     this.fixed.clear();
     this.blends.length = 0;
   }

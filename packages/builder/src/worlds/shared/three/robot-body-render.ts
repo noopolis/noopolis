@@ -21,7 +21,6 @@ export interface RobotBody {
   heading?: number | undefined;
   ink?: readonly number[] | undefined;
   guide?: boolean | undefined;
-  // A vehicle or mount drawn under a rider, without its own robot.
   carrierMesh?: CityMesh | undefined;
   // A body look other than the robot: its own models replace the robot's (body-look-models.ts).
   look?: LookModel | undefined;
@@ -386,14 +385,14 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
         else expanded.push({
           mesh: rider.fallbackMesh, id: rider.id, at: rider.at, scale: rider.scale,
           turn: rider.heading === undefined ? item.turn : [Math.cos(rider.heading), Math.sin(rider.heading)],
-          step: 0, ink: rider.ink, ...(rider.look && { palette: rider.look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
+          step: 0, ink: rider.ink, rig: item.riderRig, ...(rider.look && { palette: rider.look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
         });
       }
     }
     if (item.canopy) {
       const alpha = (focused ? Math.min(item.canopy.alpha, .14) : item.canopy.alpha) * (item.alpha ?? 1);
       expanded.push({ mesh: item.canopy.mesh, id: (item.id ?? "vehicle") + "/canopy", at: item.at, scale: item.scale,
-        turn: item.turn, step: 0, ink: item.ink, alpha });
+        turn: item.turn, step: 0, ink: item.ink, alpha, rig: item.rig });
     }
   }
   return { ...frame, traffic: expanded };

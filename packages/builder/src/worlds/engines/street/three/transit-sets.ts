@@ -56,6 +56,7 @@ const MAIN_LINE: Readonly<Record<string, keyof typeof TRAIN_SETS>> = {
   icng: "ns-icng", intercity: "ns-virm", "sprinter-sng": "ns-sng", "sbahn-br481": "sbahn-br481",
   "jr-e235": "jr-e235", "jr-e233": "jr-e233", "jr-e233-kt": "jr-e233-kt",
 };
+const liveSets = new Map(Object.entries(MAIN_LINE).map(([id, model]) => [id, { ...TRAIN_SETS[model], leaves: true }]));
 
 /** A set and how many world units one of its metres spans, for a live vehicle at the people's `scale`. */
 export interface TransitDraw { set: TrainSet; unit: number }
@@ -70,6 +71,6 @@ export function transitSetOf(cityId: string | undefined, vehicleModel: string | 
   if (vehicleModel === "metro-small" && city === "berlin") return { set: TRANSIT_SETS["bvg-hk"], unit: people };
   if (vehicleModel === "metro-large" && city === "berlin") return { set: TRANSIT_SETS["bvg-ik"], unit: people };
   if (vehicleModel === "metro-large" && city === "buenos-aires") return { set: TRANSIT_SETS["subte-200"], unit: people };
-  const main = MAIN_LINE[vehicleModel];
-  return main ? { set: TRAIN_SETS[main], unit: railway } : undefined;
+  const set = liveSets.get(vehicleModel);
+  return set ? { set, unit: railway } : undefined;
 }
