@@ -75,6 +75,13 @@ test("riders set down where no tram stands near end the moment as their train le
   assert.equal(chapter.step(far({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }), 3000).done, true);
 });
 
+test("a vehicle the view stops drawing ends its moment at once instead of leaving the camera on an empty platform", () => {
+  const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
+  assert.ok(moment);
+  const chapter = storyChapter(moment, { ...world, drawn: id => id !== train.id }, 0);
+  assert.equal(chapter.step(frame({ stop: "centraal-station", at: platform }, {}), 2000).done, true);
+});
+
 test("a rider id that turns up on a vehicle across town is someone else, not a change", () => {
   const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
   assert.ok(moment);

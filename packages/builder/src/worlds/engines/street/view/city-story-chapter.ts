@@ -34,7 +34,8 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
     let at: string | undefined, last: ReadonlySet<string> | undefined, off = 0, on = 0, told = false, byName = false;
     return { kind, key, step(frame, now) {
       const v = frameVehicles(frame, world).find(item => item.id === moment.subject.id);
-      if (!v) { finish(now, 0); return view(now); }
+      // Gone, or out of sight (a train the view stops drawing at its platform): nothing left to watch.
+      if (!v || v.hidden) { early = true; finish(now, 0); return view(now); }
       if (endAt !== Infinity) return view(now); // it left the stop: nothing after that belongs to this moment
       const line = vehicleSubject(world, v).name, there = v.stop === target;
       // Riders swap while it stands there; a frame may only show the swap as it leaves, so that frame counts too.
@@ -84,6 +85,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   return { kind, key, step(frame, now) {
     const vehicles = frameVehicles(frame, world), v = vehicles.find(item => item.id === leg);
     if (!rider) {
+      if (v?.hidden) { early = true; finish(now, 0); return view(now); }
       // Riders still aboard as it heads for the edge of the map leave town: it is seen off while it is in view.
       if (!firstOff && (!v || left || (v.stop ? world.edge(v.service, v.stop) : !!v.nextStop && world.edge(v.service, v.nextStop)))) {
         if (v && !left) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
