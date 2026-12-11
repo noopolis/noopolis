@@ -85,7 +85,7 @@ function sampleWayAt(pts: readonly Point2[], seg: number, t: number, delta: numb
 
 // A parked car's half length and half width, and the pitch of a row of bays: a full-size saloon (vehicle-sizes.ts)
 // with a metre between bumpers, in world units at `scale`.
-const parkedHalfSize = (scale: number): [number, number] =>
+export const parkedHalfSize = (scale: number): [number, number] =>
   [round3(metres(VEHICLE_SIZES.sedan.length) / 2 * scale), round3(metres(VEHICLE_SIZES.sedan.width) / 2 * scale)];
 const parkedPitch = (scale: number): number => round3(metres(VEHICLE_SIZES.sedan.length + 1) * scale);
 
