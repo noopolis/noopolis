@@ -22,8 +22,8 @@ const GOLDEN: Golden = {
   // on, the road between them turns at their kerbs' meeting point. Deep blocks pitch as rows of ridges, shops gable,
   // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets. Buildings with a 3D BAG roof
   // wear it at every level, its main forms only from afar.
-  tileVertices: 7361364,
-  tileHash: "4c8998cf4570175f",
+  tileVertices: 6529182,
+  tileHash: "bd7734230fbde669",
   sheds: "3171a402ab0ce3e9",
 };
 

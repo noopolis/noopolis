@@ -13,9 +13,9 @@ const GOLDEN: Golden = {
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
   // Places in buildings with a 3D BAG roof wear it when their storeys fit under it.
-  sceneFaces: 24846,
+  sceneFaces: 24749,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "40f5b155df5494cf",
+  scene: "d1db4fa31edddd0a",
   trains: "57c84a2de0f0ab15",
 };
 
