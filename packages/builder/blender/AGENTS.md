@@ -125,3 +125,22 @@ or waterline. The renderer converts to model units once. A train's car origin is
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
   passenger and consist paths. See the builder guide for the shared instanced material contract.
+
+### Emergency fleet references
+
+`fleet_rescue.py` uses the cab and wheel geometry of the street kit. Rebuild a pair with
+`-- --only=berlin-ambulance,berlin-police`. Side lettering is plain type triangulated in Blender.
+The two lens roles (`port` and `starboard`) take independent live colours. Use photographs for
+paint blocks and contrast only. Do not copy seals, logos, plates or unit identifiers.
+
+| City | Ambulance | Patrol car |
+|---|---|---|
+| Buenos Aires, Almagro | [SAME 107](https://www.ambito.com/informacion-general/caba-como-funcionan-los-servicios-el-feriado-sabado-17-agosto-n6049562) | [Policía de la Ciudad](https://commons.wikimedia.org/wiki/File:Patrullero_de_la_Polic%C3%ADa_de_la_Ciudad.jpg) |
+| Amsterdam, NDSM | [Ambulance Amsterdam](https://commons.wikimedia.org/wiki/Category:Ambulances_in_Amsterdam), with requested blue checks | [Politie](https://commons.wikimedia.org/wiki/File:Dutch_police_VW_Golf.jpg) |
+| Berlin, Zehlendorf | [Berliner Feuerwehr](https://commons.wikimedia.org/wiki/Category:Rettungswagen_of_Berliner_Feuerwehr) | [Polizei Berlin](https://commons.wikimedia.org/wiki/File:Polizei_Berlin_01.jpg) |
+| Doral | [Miami-Dade Fire Rescue](https://commons.wikimedia.org/wiki/Category:Miami-Dade_Fire_Rescue_Department) | [Doral Police](https://www.cityofdoral.com/Departments/Police-Department/Connect-Doral) |
+| Évian | [Haute-Savoie VSAV](https://up.autotitre.com/d0fad9b1cc.jpg) | [Gendarmerie](https://commons.wikimedia.org/wiki/File:Dacia_Duster_gendarmerie_nationale,_Strasbourg_2019_02.jpg) |
+| Florence | [Misericordia](https://commons.wikimedia.org/wiki/File:Ambulanza_misericordia_1.JPG) | [Polizia di Stato](https://commons.wikimedia.org/wiki/Category:Polizia_di_Stato) |
+| New York | [FDNY](https://commons.wikimedia.org/wiki/File:FDNY_Ambulance_1432_001.jpg) | [NYPD](https://commons.wikimedia.org/wiki/File:NYPD_Police_Car.jpg) |
+| Paris | [Pompiers de Paris](https://commons.wikimedia.org/wiki/File:Ambulance_de_R%C3%A9animation_AR69_des_pompiers_de_Paris.jpg) | [Police nationale](https://fr.wikipedia.org/wiki/V%C3%A9hicules_de_la_Police_nationale_%28France%29) |
+| Tokyo | [Tokyo Fire Department](https://www.english.metro.tokyo.lg.jp/documents/d/seisakukikaku/2021cmcreport_en#page=60) | [Metropolitan Police](https://commons.wikimedia.org/wiki/File:Tokyo_Metropolitan_Police_Department_Type_200_Patrol_car.jpg) |
