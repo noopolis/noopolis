@@ -136,7 +136,8 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
   const pictures: string[] = [];
   for (const frame of stageFrames(shot)) {
     const walking = frame.walk !== undefined, idle = packIdle(bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking));
-    const step = walking ? Math.sin(frame.walk ?? 0) : 0;
+    const animal = shot.look === "dog" || shot.look === "horse" || shot.look === "cat";
+    const step = walking ? animal ? 2 + frame.walk! / (2 * Math.PI) : Math.sin(frame.walk!) : 0;
     const shown = meshesOf(model, shot.level, shot.look === "person" && blinking(shot.id, frame.at));
     const skin = shown[0]?.skin;
     const pose = skin?.weights && skin.rest.kind === "standing" && model.carry ? peopleMotion(skin, step, walking ? Math.cos(frame.walk!) : 0,
