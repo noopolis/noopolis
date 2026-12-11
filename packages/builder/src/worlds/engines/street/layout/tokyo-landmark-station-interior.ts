@@ -252,8 +252,8 @@ export const TOKYO_STATION_CEILINGS: readonly number[] = [
 ];
 
 export const TOKYO_STATION_LIFTS: readonly VerticalLink[] = [
-  { id: "north-dome-lift", kind: "lift", floors: [0, 1, 2], at: [-44.0, 1.0], rideSeconds: 6, capacity: 16 },
-  { id: "south-dome-lift", kind: "lift", floors: [0, 1, 2], at: [30.0, 1.0], rideSeconds: 6, capacity: 16 },
+  { id: "north-dome-lift", kind: "lift", floors: [0, 1, 2], at: [-44.0, 1.0], rideSeconds: 6, capacity: 16, allStops: true },
+  { id: "south-dome-lift", kind: "lift", floors: [0, 1, 2], at: [30.0, 1.0], rideSeconds: 6, capacity: 16, allStops: true },
 ];
 
 /** Three-level walkable landmark interior plan for Tokyo Station. */
