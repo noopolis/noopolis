@@ -17,7 +17,8 @@ links.
 - `reading.ts`: one reading of the page and the pointer that opens it again; the preset and design hash only on Copy.
 - `restore.ts`: opening a pointer, each step waiting on what the page shows: the project (made again from its preset
   under the same id when this browser lacks it), the world, the tick (the dock's `seek-tick` event pauses and steps
-  there in full), the camera, cutaway and floor (`WorldDebug.restore`), then the selection (probed again at the same
+  there in full, `timeline/debug-seek.ts`; a pointer taken paused between ticks also holds the blend the dock marked
+  on `.live-mount[data-live-blend]`, so walkers stand where they stood), the camera, cutaway and floor (`WorldDebug.restore`), then the selection (probed again at the same
   pixel, else found by id). Whatever does not come back is listed in `data-problems`.
 - `debug-host.ts`: what the app hands the panel, and the dock and pane readers.
 
