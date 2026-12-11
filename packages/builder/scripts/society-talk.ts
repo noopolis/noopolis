@@ -3,11 +3,20 @@
 // needs no tools, only a chat model, so it works on any body (a mechanical one too). A person with inner parts holds a
 // private council first (`society-council.ts`) and says the line it settles on.
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
-import { deliberate, type Council } from "./society-council.ts";
+import { deliberate, type Council, type CouncilPush, type ModelAsk } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import { avoidRule, spokenLine } from "./society-talk-line.ts";
+import { spokenLine } from "./society-talk-line.ts";
+import { avoidRule, notAReply, talkedAbout, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
+export { repeats } from "./society-talk-repeats.ts";
+
+/** Everything behind one line said aloud, for the observer: each reply asked of the model with its prompt, the
+ * parts' pushes and whom the person followed (none for a plain voice), and the tries turned down before it. */
+export interface LineTrace {
+  agent: string; place: string; time: string; beat: number; said: string;
+  asks: ModelAsk[]; pushes: CouncilPush[]; winner: string; note?: string; turnedDown: TurnedDown[];
+}
 
 export const placeRoom = (place: string): string => "place-" + place;
 
@@ -28,22 +37,11 @@ export interface TalkOptions {
   /** One reply from the agent's model (its own for an inner mind, else the narrator's) for this system prompt and prompt;
    * null when it has none, so it stays out of the talk. */
   speak: (agent: AgentMindSpec) => ((system: string, prompt: string) => Promise<string>) | null;
-  said: (agent: string, place: string, text: string) => void;
+  /** A line was said, with everything behind it. */
+  said: (agent: string, place: string, text: string, trace: LineTrace) => void;
   /** A person's private council before its line; only the observer sees it. */
   deliberated?: (council: Council) => void;
   failed: (error: unknown) => void;
-}
-
-const plain = (line: string): string => line.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
-const wordsOf = (line: string): Set<string> => new Set(plain(line).split(" ").filter((word) => word.length > 3));
-
-/** Whether `line` only says again what `before` said: the same words, or nearly all of them. */
-export function repeats(line: string, before: string): boolean {
-  if (plain(line) === plain(before)) return true;
-  const a = wordsOf(line), b = wordsOf(before);
-  if (Math.min(a.size, b.size) < 4) return false;
-  const shared = [...a].filter((word) => b.has(word)).length;
-  return shared / Math.min(a.size, b.size) >= 0.75;
 }
 
 const textOf = (line: string): string => line.slice(line.indexOf(": ") + 2).replace(/[“”]/g, "");
@@ -59,46 +57,72 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   // Who said the last line in each place, and how often the one owing a reply has failed since.
   const lastSpeaker = new Map<string, string>();
   const misses = new Map<string, number>();
-  // Lines a speaker came up with that were turned down as repeats, so its next try says something else.
-  const turnedDown = new Map<string, string[]>();
-  let now = 0;
+  // Lines a speaker came up with that were no reply, so its next try says something else.
+  const turnedDown = new Map<string, TurnedDown[]>();
+  // Every line said in each place today, and the parts each person followed, oldest first.
+  const today = new Map<string, PlaceLine[]>();
+  const won = new Map<string, string[]>();
+  const names = agents.map((agent) => agent.name);
+  let now = 0, minute = -1;
 
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
-    const ask = options.speak(speaker);
-    if (!ask) return false;
+    const model = options.speak(speaker);
+    if (!model) return false;
+    const asks: ModelAsk[] = [];
+    const ask = async (system: string, prompt: string): Promise<string> => {
+      const reply = await model(system, prompt);
+      asks.push({ who: speaker.name, system, prompt, reply });
+      return reply;
+    };
     const heard = options.heard(speaker.id).slice(-HEARD).map((entry) => entry.replace(/[“”]/g, ""));
     const others = present.filter((agent) => agent.id !== speaker.id).map((agent) => agent.name + (agent.role ? " (" + agent.role + ")" : "")).join(", ");
+    const said = today.get(place) ?? [];
+    const avoid = turnedDown.get(speaker.id) ?? [];
+    const time = view.time;
     let text: string | null;
-    let council: Council | undefined;
+    let council: Omit<Council, "said"> | undefined;
     if (speaker.parts?.length) {
-      const where = placeName(view, place), time = view.time;
-      const result = await deliberate({ speaker, others, where, time, heard, ask, avoid: turnedDown.get(speaker.id) ?? [] });
+      const where = placeName(view, place);
+      const result = await deliberate({ speaker, others, where, time, heard, ask: model, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      asks.push(...result.asks);
       text = inWorld(result.said);
-      council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, said: text ?? "" };
+      council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
     } else {
       // Small chat models default to sounding like an assistant; the prompt casts them as a person among people they know.
-      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + view.time + " and you are at " + placeName(view, place)
+      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + time + " and you are at " + placeName(view, place)
         + " with " + others + ", people you know. You are a person, not an assistant: never offer help. Speak one casual line, under 20 words."
         + (heard.length ? " Answer the last thing said, with something of your own: a plan, a feeling, a question, news from your day. Do not greet again." : " Start a conversation about your day.")
-        + " " + IN_WORLD + avoidRule(turnedDown.get(speaker.id) ?? []) + voiceRule(speaker);
+        + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name));
     }
-    // A line that says again what was just said here, by anyone, or what the speaker said before, is not a reply.
-    const before = [...heard, ...options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": "))].map(textOf);
-    if (!text || before.some((line) => repeats(text ?? "", line))) {
-      if (text) turnedDown.set(speaker.id, [...turnedDown.get(speaker.id) ?? [], text].slice(-3));
+    // A line that says again what was said here today, or what the speaker said anywhere, is no reply; nor is one that
+    // opens like a recent line or answers a question with a question.
+    const own = options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": ")).map((entry) => ({ who: speaker.id, text: textOf(entry) }));
+    const why = text ? notAReply(text, speaker.id, [...own, ...said]) : "";
+    if (!text || why) {
+      if (text) turnedDown.set(speaker.id, [...avoid, { text, why }].slice(-3));
       return false;
     }
     turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
-    if (council) options.deliberated?.(council);
-    options.said(speaker.id, place, text);
+    today.set(place, [...said, { who: speaker.id, text }]);
+    if (council) {
+      won.set(speaker.id, [...won.get(speaker.id) ?? [], council.winner]);
+      options.deliberated?.({ ...council, said: text });
+    }
+    options.said(speaker.id, place, text, {
+      agent: speaker.id, place, time, beat: at, said: text, asks, pushes: council?.pushes ?? [], winner: council?.winner ?? "",
+      ...(council?.note && { note: council.note }), turnedDown: avoid,
+    });
     return true;
   };
 
   return (beat) => {
     now = beat;
+    // A new day starts the day's talk afresh.
+    if (view.minute < minute) today.clear();
+    minute = view.minute;
     const here = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);

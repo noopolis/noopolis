@@ -35,7 +35,3 @@ export function talkOf(me: { said: readonly Spoken[]; heard: readonly (Spoken & 
     })),
   ].sort((a, b) => a.at - b.at).map((line) => ({ from: line.from, place: line.place, text: line.text, heard: line.heard }));
 }
-
-/** The prompt rule that keeps a speaker off the lines it was just turned down for. */
-export const avoidRule = (lines: readonly string[]): string =>
-  lines.length ? " These would repeat what was said, so say something new instead: " + lines.map((line) => "\"" + line + "\"").join(", ") + "." : "";
