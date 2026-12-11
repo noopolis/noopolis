@@ -84,6 +84,11 @@ export function drawGlbAnimal(m: Pick<MeshSink, "face">, mesh: GlbMesh, coat: Co
   }
 }
 
+// Zero takes the body colour, one and two the markings, five to eight their intermediate colours.
+function edge(value: number, pigment = 1): number {
+  return value <= -.67 ? 0 : value >= .67 ? pigment : (pigment === 1 ? 5 : 7) + Number(value > 0);
+}
+
 /** UVs follow the rest skin. Corner colours interpolate between the instance and palette slots. */
 export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
   if (mesh.surfaceData || !mesh.normals || mesh.vertexCount !== source.indices.length) return;
@@ -107,20 +112,30 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
         surface[uv + 1] = (2 + 27 * Math.min(1, (y + Math.abs(z) * .25) / .86)) / 128;
       }
     }
-    if (coat.marking === "patches") {
-      if (name === "ear" || name === "tail") paint = mark;
-      if (name === "foot" || name === "leg" && y < .3) paint = tinted;
-    }
+    if (coat.marking === "patches" && (name === "ear" || name === "tail")) paint = mark;
+    if (coat.marking === "patches" && name === "foot") paint = tinted;
     if (coat.marking === "tricolor" && name === "tail" && y > .761) paint = tinted;
     if (coat.mane && name === "foot" && y > (z > 0 ? .135 : .089)) paint = tinted;
     if (coat.mane && name === "head" && Math.abs(z) < .024 && x > .508) paint = mark;
     if ((coat.marking === "saddle" || coat.marking === "mask") && name === "head" && x > .484) paint = mark;
     if ((coat.marking === "chest" || coat.marking === "tricolor") && name === "head" && x > .478 && Math.abs(z) < .028)
       paint = coat.marking === "chest" ? mark : tinted;
+    let pigment = paint === tinted ? 0 : paint === mark ? 1 : 2;
+    if (name === "body" || name === "neck" || name === "leg") {
+      if (coat.marking === "patches") {
+        const patches = fields[offset + 2]!;
+        const fade = name === "leg" ? Math.max(0, .39 - y) * 18 : 0;
+        pigment = patches > .5 ? edge((patches - .72) * 9 - fade) : edge((.26 - patches) * 9 - fade, 2);
+      }
+      if (coat.marking === "chest") pigment = edge((under - .64) * 5);
+      if (coat.marking === "saddle") pigment = edge((.41 - under) * 5);
+      if (coat.marking === "tricolor") pigment = under < .38 ? 2 : edge((.62 - under) * 6);
+      if (coat.marking === "stripes") pigment = edge((fields[offset + 1]! - .58) * 3) * Number(under < .82);
+    }
     const normal = corner * 3, at = corner * 6 + 3;
     const light = fields[offset]! * 1.3 * (.94 - .11 * normals[normal + 1]!);
-    vertices[at] = paint === tinted ? -light : paint === mark ? 1 : 2;
-    vertices[at + 1] = paint === tinted ? 0 : -light;
+    vertices[at] = pigment || -light;
+    vertices[at + 1] = pigment ? -light : 0;
     vertices[at + 2] = 0;
   }
   mesh.surfaceData = surface;

@@ -1,5 +1,5 @@
 """Anatomical profiles in the common trot frame, fitted separately for each breed."""
-from coat_detail import portrait, tail
+from coat_detail import collar, portrait, tail
 
 # loin tuck, slope to croup, chest, shoulder width, neck thickness, neck carriage, head position
 BUILDS = {
@@ -73,12 +73,7 @@ def pet(skin):
         for paw in paws:
             paw_shape(skin,*paw)
     if skin.near and skin.name != "cat":
-        section = sections[3] if skin.low else nape[3]
-        x, y, high, radius, _, shear = section
-        if not skin.low:
-            x, y, high, radius, shear = .322, hy-throat*1.56, hy+throat*.58, radius*1.136, -.045
-        skin.loft("collar", [(x+dx,y-.003+dx*.84,high+.005+dx*.84,radius+.005-dx*.27,0,shear)
-                             for dx in (-.013,-.009,.003,.007)], 24, False)
+        collar(skin, sections[3] if skin.low else nape[2])
     portrait(skin, hx, hy)
     tail(skin, low+depth*(.816-slope))
 
@@ -106,14 +101,14 @@ def legs(skin, side, fore, leg, depth, width, muscle):
                 (.177,leg+depth*.113,.077,.374), (.176,leg*.977,.059,.334),
                 (.186,leg*.812,.045,.276), (.198,leg*.57,.034,.218),
                 (.2,leg*.402,.03,.193), (.198,leg*.3,.032,.205),
-                (.202,paw*1.34,.026,.188), (x,paw*.735,.031,.216)]
+                (.202,paw*1.34,.026,.188), (x,paw*.53,.031,.216)]
     else:
         rows = [(-.287,leg+depth*.839,.058,.26), (-.271,leg+depth*.689,.097,.424),
                 (-.26,leg+depth*.48,.115,.49), (-.25,leg+depth*.285,.115,.46),
                 (-.22,leg+depth*.082,.096,.406), (-.211,leg*.92,.081,.361),
                 (-.226,leg*.756,.062,.27), (rear+.025,leg*.523,.042,.216),
                 (rear-.009,leg*.428,.034,.186), (rear-.01,leg*.316,.026,.161),
-                (rear-.006,paw*1.31,.023,.174), (x,paw*.7,.028,.204)]
+                (rear-.006,paw*1.31,.023,.174), (x,paw*.51,.028,.204)]
     if skin.name in ("corgi", "dachshund", "frenchie"):
         rows = rows[:7]+rows[-2:]
         if not fore:

@@ -37,6 +37,8 @@ def fields(skin, part, point):
         shade = .881
     if part == "head":
         under = .43
+        if skin.name in ("corgi", "husky") and not skin.low:
+            under = min(1,max(0,.63+(fit["withers"]+fit["skull"]*.31-y)*4+.08*math.cos(44*z)))
     if part == "foot":
         under = 1
     patches = .55+.24*math.sin(13*x+11*z)+.187*math.cos(14*y-7*z)

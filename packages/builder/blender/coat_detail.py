@@ -1,5 +1,7 @@
 """Breed-specific skull profiles, ear leather, muzzle, lids, tail set and carriage."""
 import math
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 # forehead height, stop depth, lip drop, eye spread, ear style, ear length
 FACES = {
@@ -18,6 +20,25 @@ FACES = {
 }
 
 
+def collar(skin, section):
+    """Fit the band to the subdivided neck, including the underside of the throat."""
+    surface = BVHTree.FromPolygons(skin.points, skin.quads)
+    x, bottom, top, radius, _, shear = section
+    up = Vector((shear, (top-bottom)/2, 0)).normalized()
+    along = Vector((up.y,-up.x,0))
+    rings = []
+    for advance, lift in [(-.015,.001),(-.012,.006),(.008,.006),(.011,.001)]:
+        centre = Vector((x,(bottom+top)*.5,0)) + advance*along
+        ring = []
+        for i in range(32):
+            angle = i*math.tau/32
+            ray = math.cos(angle)*up + Vector((0,0,math.sin(angle)))
+            hit = surface.ray_cast(centre,ray)[0]
+            ring.append(tuple((hit if hit else centre+radius*ray) + lift*ray))
+        rings.append(ring)
+    skin.sweep("collar", rings)
+
+
 def portrait(skin, x, y):
     fit = skin.fit
     name = skin.name
@@ -26,6 +47,9 @@ def portrait(skin, x, y):
     skull, half = fit["skull"]*(1.286 if feline else 1.237), fit["headW"]*.672
     if name == "frenchie":
         half *= .87
+    if name in ("retriever","husky","shepherd"):
+        skull *= 1.095
+        half *= 1.078
     muzzle = fit["muzzleW"]*.68
     nose = x+.412*skull+fit["muzzle"]*(.64 if name == "retriever" else .799)
     top = .212-stop*.475
@@ -135,9 +159,10 @@ def tail(skin, height):
                  (-.506,height+length*.743,.043,radius*.842),(-.466,height+length*.964,.062,radius*.787),
                  (-.402,height+length,.067,radius*.711),(-.38,height+length-.028,.059,.009)]
     elif kind == "curl":
-        rows += [(-.46,height+.051,0,radius*1.211),(-.484,height+.201,0,radius*1.392),
-                 (-.353,height+.308,.027,radius*1.692),(-.215,height+.283,.04,radius*1.173),
-                 (-.147,height+.22,.026,.008)]
+        rows += [(-.417,height+.04,0,radius*1.136),(-.454,height+.114,0,radius*1.312),
+                 (-.443,height+.203,.016,radius*1.39),(-.391,height+.257,.026,radius*1.481),
+                 (-.32,height+.281,.047,radius*1.54),(-.247,height+.262,.067,radius*1.339),
+                 (-.19,height+.23,.071,radius*.997),(-.146,height+.186,.062,.007)]
     elif kind in ("up","pompon"):
         rows += [(-.411,height+length*.26,0,radius),(-.44,height+length*.772,0,radius*.67),
                  (-.416,height+length,0,.006)]
