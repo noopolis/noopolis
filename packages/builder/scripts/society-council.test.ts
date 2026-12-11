@@ -64,6 +64,19 @@ describe("inner council", () => {
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");
   });
 
+  it("gives every voice the person's duties and schedule, and keeps them on the matter at hand", async () => {
+    const systems: string[] = [], prompts: string[] = [];
+    await deliberate({
+      speaker: { name: "Spike", role: "Review editor", brief: "Read the filing and its sources.", parts }, others: "Brass (Editor-in-chief)", where: "Clank & Slop", time: "09:31",
+      doing: "Your schedule has you at Clank & Slop since 09:28.", heard: [],
+      ask: async (system, prompt) => { systems.push(system); prompts.push(prompt); return "Ask Brass about the lineup."; },
+    });
+    expect(systems.every((system) => system.includes("Review editor. Read the filing and its sources."))).toBe(true);
+    expect(prompts.every((prompt) => prompt.includes("Your schedule has you at Clank & Slop since 09:28."))).toBe(true);
+    expect(systems.every((system) => system.includes("Keep mostly to the matter at hand"))).toBe(true);
+    expect(systems.some((system) => system.includes("the flat"))).toBe(false);
+  });
+
   it("reads whom the person followed, or finds the closest push when it does not say", () => {
     expect(readDecision("FOLLOW: the Self\nSAY: Let's talk.", "Mara", ["Shadow", "Self"])).toEqual({ winner: "Self", said: "Let's talk." });
     expect(readDecision("Let's just eat.", "Mara", ["Shadow"])).toEqual({ winner: "", said: "Let's just eat." });

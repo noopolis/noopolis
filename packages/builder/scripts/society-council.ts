@@ -26,6 +26,8 @@ export interface DeliberateInput {
   /** Who else is present, as "Name (role)". */
   others: string;
   cast?: string;
+  /** Where the person's day has them now and next (`society-focus.ts`). */
+  doing?: string;
   where: string;
   time: string;
   /** The conversation so far, as "Name: text", oldest first. */
@@ -89,12 +91,13 @@ const scene = (input: DeliberateInput): string => {
   const own = input.speaker.name + ": ";
   const lines = input.heard.map((line) => (line.startsWith(own) ? "You (" + input.speaker.name + "): " + line.slice(own.length) : line));
   const talked = input.talked?.length ? "\nAlready talked about today: " + input.talked.join(", ") + "." : "";
-  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + "." + (input.cast ? "\n" + input.cast : "") + talked + "\n"
+  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + "." + (input.cast ? "\n" + input.cast : "") + (input.doing ? "\n" + input.doing : "") + talked + "\n"
     + (lines.length ? "What was said so far:\n" + lines.join("\n") : "Nobody has spoken yet.");
 };
 
 /** The rule that keeps every council line plain: small models drift into poetry and into other languages. */
-const PLAIN = "Use plain everyday English about real things: the day, the flat, work, money, the two of you. No metaphors, no poetry, no stage directions."
+const PLAIN = "Use plain everyday English about real things: what you are doing now, your work and duties, the day, money, the people here."
+  + " Keep mostly to the matter at hand; a little small talk is fine. No daydreams, metaphors, poetry or stage directions."
   + " Never mention bodies, agents, models, programs, simulations or assistants.";
 
 /** What the talk asks of the person now: an answer when the last line asked it something, else to move the talk on. */
@@ -110,7 +113,7 @@ const owed = (input: DeliberateInput): string => {
 export async function deliberate(input: DeliberateInput): Promise<Deliberation> {
   const { speaker } = input;
   const parts = speaker.parts ?? [];
-  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "");
+  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "") + (speaker.brief ? " " + speaker.brief : "");
   const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
   const asks: ModelAsk[] = [];
   const ask = async (whom: string, system: string, prompt: string): Promise<string> => {
@@ -135,7 +138,7 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
   const open = allowed.length ? allowed : pushes;
   const forced = choice.held && allowed.length ? choice.held : undefined;
-  const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are at " + input.where + " with " + to + ", not an assistant."
+  const system = "You are " + who + " You are at " + input.where + " with " + to + ", not an assistant."
     + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, out loud to " + to + ", under 25 words."
       : " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words.")
     + owed(input) + " Never repeat something you already said."
