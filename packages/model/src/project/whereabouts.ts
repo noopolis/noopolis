@@ -5,7 +5,7 @@
 // hours, lunch, an evening out now and then and the night at home.
 import { isHousehold } from "../skins/renderers.ts";
 import { ageGroup, isMinor } from "./age.ts";
-import { openThrough, placeWindows } from "./opening-hours.ts";
+import { openThrough, placeWindows, type OpenWindow } from "./opening-hours.ts";
 import { resolvePlaceAffordances } from "./place-purposes.ts";
 import type { Person, Society, Team, Trip } from "./schema.ts";
 
@@ -96,15 +96,15 @@ const trip = (id: string, from: string, to: string, minute: number): Trip =>
  * when a place to eat is near, home after work, and now and then an evening out. Minutes vary by person, the same
  * every run. Empty when the person has no home and workplace apart.
  */
-export function dailyPlan(s: Society, person: Person): Trip[] {
+export function dailyPlan(s: Society, person: Person, food: Eateries = eateries(s)): Trip[] {
   const home = livesAt(s, person), work = worksAt(s, person);
   if (!home || !work || home.id === work.id) return [];
   const seed = hash(person.id);
   const { start, end } = hoursOf(person, work);
   const trips = [trip("to-work", home.id, work.id, start - 30 + (seed % 16))];
-  const places = workPlaces(s).filter((team) => team.id !== work.id && !isSchool(team));
   // A place to eat that is open from arriving (a walk after setting off) to leaving.
-  const eatingOpen = (out: number, back: number) => places.filter((team) => servesFood(s, team) && openThrough(placeWindows(s, team.id), out + 15, back));
+  const eatingOpen = (out: number, back: number) =>
+    food.filter((place) => place.team.id !== work.id && openThrough(place.windows, out + 15, back)).map((place) => place.team);
   const out = 735 + ((seed >> 4) % 4) * 5;
   const lunch = isMinor(person) || start > 720 || end < 800 ? undefined : near(s, work, eatingOpen(out, out + 40), person.id + "/lunch");
   if (lunch) trips.push(trip("lunch", work.id, lunch.id, out), trip("after-lunch", lunch.id, work.id, out + 40));
@@ -115,16 +115,21 @@ export function dailyPlan(s: Society, person: Person): Trip[] {
   return trips;
 }
 
+/** The places people go out to eat, with the hours they let visitors in; work them out once for many days. */
+export type Eateries = readonly { team: Team; windows: OpenWindow[] }[];
+export const eateries = (s: Society): Eateries => workPlaces(s).filter((team) => !isSchool(team) && servesFood(s, team))
+  .map((team) => ({ team, windows: placeWindows(s, team.id) }));
+
 /** The person's day as the world runs it: its own trips when it has a list of them (an empty list stays put), else
  * the day derived from home and work. */
-export const tripsOf = (s: Society, person: Person): Trip[] => person.trips ?? dailyPlan(s, person);
+export const tripsOf = (s: Society, person: Person, food?: Eateries): Trip[] => person.trips ?? dailyPlan(s, person, food);
 
 /** The design with every person who has no trips of its own given its derived day. */
 export function withDailyPlans(s: Society): Society {
-  let changed = false;
+  let changed = false, food: Eateries | undefined;
   const people = s.people.map((person) => {
     if (person.trips) return person;
-    const trips = dailyPlan(s, person);
+    const trips = dailyPlan(s, person, food ??= eateries(s));
     if (!trips.length) return person;
     changed = true;
     return { ...person, trips };

@@ -23,6 +23,8 @@ export interface AgentMindSpec {
   home: string;
   /** The day its home and workplace give it: each leg's minute of the day and where it goes (whereabouts.ts). */
   day?: { at: number; to: string }[];
+  /** Its household's meals at home (home-meals.ts): it is home at the kitchen table for each. */
+  meals?: { kind: string; start: number; end: number }[];
   /** What it holds when the run starts; a phone reaches the internet anywhere. */
   items?: Item[];
   /** Its body's hearing: a human when unset. */
@@ -137,6 +139,8 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
   if (spec.rules === "deterministic") return goOrWait(spec, view, undefined, "the routine says so");
   const ruled = ruledAction(spec, view);
   if (ruled) return ruled;
+  const meal = spec.home ? spec.meals?.find((each) => view.minute >= each.start && view.minute < each.end) : undefined;
+  if (meal) return goOrWait(spec, view, spec.home, "it is " + meal.kind + " at home");
   const planned = spec.day?.length;
   const to = planned ? plannedPlace(spec, view.minute, seed) : routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), shut = shutBy(view, to);
   if (shut) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is closed", reason: "the rule " + shut + " says so" };

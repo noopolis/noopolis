@@ -183,7 +183,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       poses = agents.map(agent => {
         const cohort = agent.id.includes(".");
         const previous = cohort ? undefined : stationary.get(agent.id);
-        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === currentPhase && previous) {
+        const phase = cohort ? currentPhase : lookup.housePhase(agent.place?.split("/")[0], minute);
+        if (!agent.moving && !agent.offstage && previous?.place === agent.place && previous?.phase === phase && previous) {
           walkGait.sample(agent.id, previous.pose, tick);
           return previous.pose;
         }
@@ -200,7 +201,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
           const household = pose["household"];
           const spot = typeof household === "string" ? lookup.houseSpot(household, agent.id, minute) : undefined;
           if (spot) pose = { ...pose, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside, seated: false, posture: spot.posture };
-          stationary.set(agent.id, { place: agent.place, phase: currentPhase, pose });
+          stationary.set(agent.id, { place: agent.place, phase, pose });
         }
         const step = walkGait.sample(agent.id, pose, tick);
         if (pose.mode === "walk" && !pose.offstage && pose.moving && pose["surface"] !== "lift") pose = { ...pose, step };

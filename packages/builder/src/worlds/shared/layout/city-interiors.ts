@@ -60,6 +60,8 @@ export function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x + 1.56, 0.14, z - 1.45, 0.86, 1.68, 0.93, "#c4cec0");
   m.box(x + 1.26, 0.78, z - 0.965, 0.075, 0.39, 0.06, "#798c81");
   for (const side of [-1, 1]) chair(m, x + side * 0.83, z + 0.9, "#cf9c6e");
+  // Two more chairs on the counter side of the table, so a family of four sits down together.
+  for (const side of [-1, 1]) chair(m, x + side * 0.7, z - 0.05, "#cf9c6e");
   m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");

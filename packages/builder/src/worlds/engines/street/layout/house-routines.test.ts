@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isHousehold } from "@noopolis/model";
+import { householdMeals, isHousehold } from "@noopolis/model";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { applyWorldActivities, neighborVisits, type Residents } from "../../../../simulation/world/index.ts";
 import { streetContext } from "./street-paths-context.ts";
@@ -26,14 +26,26 @@ test("housePhase maps local minutes to sleep, kitchen, living and day windows", 
   assert.equal(isBedtime(21 * 60), false);
 });
 
+test("a household's own meal times set when it is at the kitchen table", () => {
+  const meals = { breakfast: { kind: "breakfast", start: 7 * 60, end: 7 * 60 + 35 }, dinner: { kind: "dinner", start: 18 * 60, end: 18 * 60 + 45 } } as const;
+  assert.equal(housePhase(6 * 60 + 50, meals), "living", "up before breakfast");
+  assert.equal(housePhase(7 * 60 + 10, meals), "kitchen");
+  assert.equal(housePhase(7 * 60 + 40, meals), "day");
+  assert.equal(housePhase(18 * 60 + 5, meals), "kitchen", "dinner when the family is home");
+  assert.equal(housePhase(18 * 60 + 50, meals), "living");
+});
+
 test("residents sleep in assigned beds at night and gather in kitchen and living room by time of day", () => {
   const project = gridSociety(2);
   const context = streetContext(project)();
   assert.ok(context, "street context builds for Amsterdam grid");
   const { city } = context;
-  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve), meals = householdMeals(project);
 
   for (const homeId of ["home-1", "home-2"]) {
+    const own = meals.get(homeId);
+    assert.ok(own, homeId + " keeps meals");
+    const breakfast = own.breakfast.start + 5, dinner = own.dinner.start + 5;
     const site = city.places.get(homeId);
     assert.ok(site, "site exists: " + homeId);
     const floor = floorInWorld(site.building, site.floor, anchorsOnly);
@@ -61,11 +73,12 @@ test("residents sleep in assigned beds at night and gather in kitchen and living
       assert.deepEqual(nightSpot.at, bed.at);
       assert.deepEqual(locate.houseSpot(homeId, member.id, 5 * 60 + 30), nightSpot);
 
-      // Morning (07:00) and dinner (19:00): inside kitchen bounds.
-      const morningSpot = locate.houseSpot(homeId, member.id, 7 * 60);
-      const dinnerSpot = locate.houseSpot(homeId, member.id, 19 * 60);
+      // Breakfast and dinner: seated at the kitchen table.
+      const morningSpot = locate.houseSpot(homeId, member.id, breakfast);
+      const dinnerSpot = locate.houseSpot(homeId, member.id, dinner);
       assert.ok(morningSpot && dinnerSpot, member.id + " gets kitchen spots");
       assert.equal(morningSpot.room, "kitchen");
+      if (site.members.indexOf(member) < 4) assert.equal(morningSpot.posture, "seated", member.id + " sits at the table");
       assert.deepEqual(dinnerSpot, morningSpot);
       assert.ok(morningSpot.at[0] >= kitchenBounds[0] && morningSpot.at[0] <= kitchenBounds[1], "x inside kitchen");
       assert.ok(morningSpot.at[2] >= kitchenBounds[2] && morningSpot.at[2] <= kitchenBounds[3], "z inside kitchen");

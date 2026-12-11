@@ -18,6 +18,7 @@ import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, message
 import { captureMode, settledFrame, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
+import { useMealFeed } from "./meal-feed.ts";
 import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
@@ -44,7 +45,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
-  const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision);
+  const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
   const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
@@ -232,7 +233,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);
-        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time)];
+        const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
         setEntries(old => [...(resetLog ? [] : old), ...lines].slice(-80));
         setLaws(old => (resetLog ? passed : passed.length ? [...old, ...passed] : old));
         setTimelineSnap(timelineHistory.current.record(data.frame, data.localMinute, data.events, input));

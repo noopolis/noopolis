@@ -31,6 +31,15 @@ describe("society bodies", () => {
     expect(night.some((action) => action.text.includes("East Market is closed until 07:00"))).toBe(true);
   });
 
+  it("comes home for its household's meals, whatever the seeded draw", () => {
+    const eater: AgentMindSpec = { ...spec("stochastic"), meals: [{ kind: "dinner", start: 1080, end: 1125 }] };
+    const out = view({ place: "east-market", moving: false }, 1090);
+    const actions = Array.from({ length: 8 }, (_, beat) => mechanicalAction(eater, out, beat, "evening"));
+    expect(actions.every((action) => action.kind === "go" && action.to === "home-1")).toBe(true);
+    const home = Array.from({ length: 8 }, (_, beat) => mechanicalAction(eater, view({ place: "home-1", moving: false }, 1090), beat, "evening"));
+    expect(home.every((action) => action.kind === "wait")).toBe(true);
+  });
+
   it("waits while walking and never sends an agent where it already is", () => {
     const walking = mechanicalAction(spec("deterministic"), view({ to: "east-market", moving: true }), 4, "a");
     expect(walking).toMatchObject({ kind: "wait", text: "keeps walking to East Market" });

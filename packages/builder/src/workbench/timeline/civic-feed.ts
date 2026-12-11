@@ -13,7 +13,7 @@ interface FrameAgent { id: string; place?: string | undefined }
 const placeOf = (agent: FrameAgent | undefined): string | undefined => agent?.place?.split("/")[0];
 
 /** Names joined as parts: "Marco Bakker, Pieter de Vries and 3 others". */
-function joined(names: readonly FeedPart[], shown = 4): FeedPart[] {
+export function joined(names: readonly FeedPart[], shown = 4): FeedPart[] {
   const out: FeedPart[] = [];
   const listed = names.slice(0, shown), rest = names.length - listed.length;
   listed.forEach((name, index) => {
