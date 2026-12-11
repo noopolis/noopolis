@@ -1,16 +1,23 @@
 // Where a counter cafe's service happens, from the anchors its staff and guests stand at: the staff line behind the
 // counter runs from the maker to the runner (plan-furnish-cafe.ts puts them at its two ends), the pass is on the
-// counter at the maker's side away from the machine, the till near the runner's end, and each guest's table half a
-// metre past the runner's stop beside it. The runner leaves the counter by its own post, where the room's aisle starts.
+// counter at the maker's side away from the machine, the till near the runner's end. At a table for two the runner
+// stands at the table's open side, the one its aisle comes in by, clear of both chairs; beside a stool or a guest
+// standing at the counter it stops half a metre short. The runner leaves the counter by its own post, where the
+// room's aisle starts.
 import type { Placed } from "./live-anchor-types.ts";
 import type { Point3 } from "./interior-types.ts";
 import type { ServiceSetup, ServiceSpot, ServiceWalk } from "./cafe-service.ts";
 import { FLOOR } from "./furniture.ts";
-import { STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
+import { CHAIR_OUT, CHAIR_TOP, STAFF_TO_COUNTER, STOOL_TOP, TABLE_RADIUS } from "./plan-furnish-cafe.ts";
+import { robotSeatHeight } from "./robot-measures.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
 const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = STAFF_TO_COUNTER - .1, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .6;
+// Metres from a table's middle to where the runner stands at its open side: the table top and half an 80 cm aisle.
+const TABLE_SIDE = TABLE_RADIUS + .44;
+// How high above the floor's base a guest's anchor sits on a chair, not a stool, in metres.
+const CHAIR_SEAT = (CHAIR_TOP + STOOL_TOP) / 2 - robotSeatHeight;
 
 export interface CafeService extends ServiceSetup {
   /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */
@@ -62,17 +69,28 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
     along(from, (u[0] * back + f[0] * over) * m, (u[1] * back + f[1] * over) * m, up * m + y - from[1]);
   const pick = on(maker.at, PICK_ALONG, 0, 0), tillStand = on(post, -TILL_BACK, 0, 0);
   const ways = new Map<string, ServiceWalk>();
-  // The walk from the runner's post to its stop beside a guest's table, half a metre short of the guest.
+  // The walk from the runner's post to its stop beside a guest: by the room's aisles to where the last step goes in to
+  // the seat, then to the table's open side nearer there; short of a guest on a stool or at the counter.
   const toTable = (id: string): ServiceWalk => {
     let walk = ways.get(id);
     const seat = guest(id);
     if (walk || !seat) return walk ?? straight(post, post);
-    const route = indoor(runner, seat), full = route.legs?.reduce((sum, leg) => sum + leg.span, 0) ?? 0;
-    const length = Math.max(0, full - TABLE_STOP * m);
-    walk = { length, at: (d) => {
+    const route = indoor(runner, seat), spans = route.legs?.map((leg) => leg.span) ?? [], full = spans.reduce((sum, span) => sum + span, 0);
+    const byAisle = (length: number): ServiceWalk => ({ length, at: (d) => {
       const pose = route(full ? Math.min(d, length) / full : 1, m);
       return { at: [pose.at[0], y, pose.at[2]], heading: pose.heading };
-    } };
+    } });
+    const h = seat.heading ?? 0, atTable = seat.posture === "seated" && (seat.at[1] - runner.at[1]) / m < CHAIR_SEAT;
+    if (!atTable || !full) walk = byAisle(Math.max(0, full - TABLE_STOP * m));
+    else {
+      const lead = byAisle(full - spans.at(-1)!), from = lead.at(lead.length).at;
+      const mid = [seat.at[0] + Math.cos(h) * CHAIR_OUT * m, seat.at[2] + Math.sin(h) * CHAIR_OUT * m] as const;
+      const [stand] = [1, -1].map((side): Point3 => [mid[0] - Math.sin(h) * side * TABLE_SIDE * m, y, mid[1] + Math.cos(h) * side * TABLE_SIDE * m])
+        .sort((a, b) => Math.hypot(a[0] - from[0], a[2] - from[2]) - Math.hypot(b[0] - from[0], b[2] - from[2]));
+      const last = straight(from, stand!), facing = Math.atan2(mid[1] - stand![2], mid[0] - stand![0]), both = chain(lead, last);
+      // At the table it turns to face it.
+      walk = { length: both.length, at: (d) => d >= both.length ? { ...both.at(d), heading: facing } : both.at(d) };
+    }
     ways.set(id, walk);
     return walk;
   };

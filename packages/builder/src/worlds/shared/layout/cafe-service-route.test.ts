@@ -33,10 +33,14 @@ test("the service stands on the floor's top and lays its cups on the counter's r
   assert.ok(flipped.passCup[2] < 0, "a room on the other side turns the counter round");
 });
 
-test("the runner walks from its post to half a metre short of a guest and back, and turns to the counter there", () => {
+test("the runner walks from its post to the open side of a guest's table and back, and turns to the counter there", () => {
   const cafe = service(), out = cafe.route("post", { guest: "gus" }), back = cafe.route({ guest: "gus" }, "pass");
-  const stop = out.at(out.length).at, seat = guest.at;
-  assert.ok(Math.abs(Math.hypot(seat[0] - stop[0], seat[2] - stop[2]) - .5 * m) < 1e-6, "the runner stops beside the table");
+  const stop = out.at(out.length).at, seat = guest.at, mid = [seat[0], seat[2] + .6 * m] as const;
+  assert.ok(Math.abs(stop[2] - mid[1]) < 1e-9, "the runner stands level with the table's middle, between the chairs");
+  assert.ok(Math.abs(stop[0] - mid[0] - .78 * m) < 1e-9, "at the side nearer the way in, a table top and half an aisle out");
+  assert.ok(Math.abs(out.at(out.length).heading - Math.PI) < 1e-9, "facing the table");
+  const short = cafe.route("post", { guest: "dev" }), beside = short.at(short.length).at;
+  assert.ok(Math.abs(Math.hypot(stander.at[0] - beside[0], stander.at[2] - beside[2]) - .5 * m) < 1e-6, "a guest at the counter is served from half a metre");
   assert.deepEqual(back.at(0).at, stop, "the way back starts where it stopped");
   assert.ok(Math.abs(back.at(back.length).heading - cafe.front) < 1e-9, "at the pass it faces the counter");
   assert.ok(Math.abs(back.at(back.length).at[0] - .98 * m) < 1e-9, "it picks up beside the maker");
