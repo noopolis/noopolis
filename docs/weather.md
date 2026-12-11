@@ -77,3 +77,60 @@ and 602 rain hours, the same climate within sampling noise.
 
 The temperate preset is a stylised mid-latitude city, drier and more continental than Amsterdam, built from the
 Amsterdam rates; it is not calibrated to a station.
+
+## Sky and air
+
+The sky is worked out, not painted. `packages/builder/src/worlds/shared/layout/sky-radiance.ts` is a pure function
+of the sun's place, the city's air and the weather. It scatters sunlight once through an exponential atmosphere:
+
+- **Rayleigh** scattering by the air molecules makes the noon sky blue.
+- **Mie** scattering by the city's aerosol and by droplets is set by the visibility (Koschmieder, extinction
+  3.912 over the visibility), an Angstrom exponent, a scattering albedo and a mixed-layer height. It makes the
+  horizon pale and a hazy city white.
+- **Ozone** blues the twilight. The earth's shadow climbs the sky after sunset.
+- **The sky dome** lights the haze as well as the sun does, so a low sun's far haze stays blue-grey, not brown.
+
+A cloud deck greys the sky from overhead to the horizon. At night, starlight, the moon and the city's own light
+(`glow`) show, brightest on a low deck.
+
+Each city keeps its typical air in `city.json` under `air` (`packages/model/src/world/city-air.ts`):
+
+| Field | Holds |
+|---|---|
+| `visibilityKm` | Typical clear-day visibility |
+| `angstrom` | How strongly the aerosol favours blue |
+| `albedo` | How much of the light the aerosol scatters, not absorbs |
+| `mixingM` | Height of the hazy layer |
+| `glow`, `glowLevel` | Colour and strength of the city's light on its night sky |
+
+Berlin's air is drier and dustier than Amsterdam's sea air. Buenos Aires is hazier than both. A city without `air`
+gets 30 km of visibility.
+
+`sky-air.ts` turns a weather reading into the air:
+
+- Humid air swells the aerosol. Haze thickens it. Rain and drizzle add droplets.
+- A stated visibility wins.
+- A low deck has a base: the forecast's `ceiling`, else the condensation level of humid air under an overcast deck
+  (125 m per degree of dew-point spread). Fog is a deck on the ground.
+
+The renderer samples the sky into a 32 by 24 table only when it changes (`sky-light.ts` caches skies by a rounded
+key). It draws the table behind the city (`sky-backdrop.ts`). Every lit surface fades into the horizon colour with
+distance, as fast as the visibility says (aerial perspective). What stands above a low deck's base fades into the
+cloud along the length of its ray inside it, so a tower's top goes into the cloud with a soft edge. From above, the
+deck veils the city without hiding it. Water and wet stone mirror the low sky: `sunSkyTint` and the `skyMirror`
+uniform carry that colour, and `skyLookup(dir)` gives the sky in any direction.
+
+A fixed sequence takes the air states as well as sun, cloud, wind and rain: `haze`, `overcast`, `drizzle`, `fog`
+and `lowcloud`. They add `weather_haze`, `weather_deck`, `weather_fog`, `weather_drizzle` and `weather_ceiling`.
+
+## Today's weather
+
+A scene on a real city's map can run on today's weather (`Use today's weather in this city` under Weather). It is
+off by default. When it is on, saving the settings asks Open-Meteo for the current conditions
+(`packages/model/src/project/weather-today.ts`). The request carries only the city's public coordinates, rounded to
+about a kilometre, and needs no key.
+
+The observation becomes a weather state (clear, hazy, overcast, drizzle, rain, fog or low cloud), a cloud base and a
+visibility. It is saved in the design and holds still while the scene runs, so a run replays offline. The simulated
+forecast is kept beside it. Turning the option off returns to that forecast. Without a connection, the simulated
+weather runs and the settings say so.
