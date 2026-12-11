@@ -1,11 +1,11 @@
 import { cityMesh } from "./city-mesh.ts";
 import type { CityMesh, MeshOwner } from "./city-mesh.ts";
 import type {
-  AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame,
+  AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame, KitDetail,
 } from "../layout/index.ts";
 import {
   floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, wallEdges, frameBox, fromOrigin, toWorld,
-  interiorKitVersion,
+  interiorKitVersion, useKitDetail,
 } from "../layout/index.ts";
 import { placedPieces, placing } from "./city-cutaway-placing.ts";
 import { requestInteriorKit } from "./interior-kit-files.ts";
@@ -227,6 +227,11 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
   const floors = new Map<number, FullWorldFloor>(),
     models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>(),
     cutting = new Map<number, WorkSteps<Section>>();
+  let detail: KitDetail = "near";
+  const layout = <T>(build: () => T): T => {
+    const previous = useKitDetail(detail);
+    try { return build(); } finally { useKitDetail(previous); }
+  };
   const adopt = (place: CutawayPlace): void => {
     // The interior kit's models load when a building first opens; floors laid out before they came in are laid out
     // again (a slice a frame through `ready`, the floor drawn last staying on screen until then).
@@ -282,14 +287,20 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     return model;
   };
   // Builds the floors a cut is about to read and their buffers, a time slice a call; true once they are all in.
-  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false): boolean => {
+  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false, pixelsPerUnit = Infinity): boolean => {
+    // At room distance the far fixtures carry the same outline. Use their fine fittings only up close.
+    // Separate thresholds keep a small camera shift from repeatedly rebuilding the same floor.
+    const nextDetail = pixelsPerUnit >= (detail === "near" ? 30 : 36) ? "near" : "far";
+    if (detail !== nextDetail) { detail = nextDetail; building = undefined; }
+
     const facing = facingFor(place, yaw, plan), until = now() + FLOOR_SLICE_MS;
     for (const index of indices) {
       let floor = floors.get(index);
       if (!floor) {
         let steps = pending.get(index);
         if (!steps) pending.set(index, steps = floorInWorldInSteps(place, index));
-        for (let next = steps.next(); !floor; next = steps.next()) {
+        while (!floor) {
+          const next = layout(() => steps.next());
           if (next.done) { floors.set(index, floor = next.value); pending.delete(index); }
           else if (now() > until) return false;
         }
@@ -310,7 +321,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     if (!place || amount <= 0) return null;
     const facing = facingFor(place, yaw, plan);
     let floor = floors.get(index);
-    if (!floor) floors.set(index, (floor = floorInWorld(place, index)));
+    if (!floor) floors.set(index, (floor = layout(() => floorInWorld(place, index))));
     const model = modelOf(place, index, floor, facing);
     // First remove the ceiling, then let the near facades give way to their outline.
     const roofAlpha = Math.max(0, 1 - amount / 0.5),

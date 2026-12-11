@@ -18,11 +18,11 @@ export function* prepareStreetOpening(city: DrawnStreetScene, project: Society, 
   const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
   const { opens, building, floor } = streetFocus(project, ui, city.buildings);
   if (opens && building && building.kind !== "park") {
-    while (!cut.ready(building, [floor], ui.yaw, ui.cityPlan)) yield;
-    yield;
-    const overlay = cut(building, floor, 1, ui.yaw, ui.cityPlan);
     const camera = floorCamera(building, floor, placeBounds(building), building.shell.base + building.shell.height + 1.8,
       ui, space.clientWidth, space.clientHeight, null);
+    while (!cut.ready(building, [floor], ui.yaw, ui.cityPlan, camera.scale)) yield;
+    yield;
+    const overlay = cut(building, floor, 1, ui.yaw, ui.cityPlan);
     const bodies = robotBodyFrame(camera, city.mesh, overlay, undefined, qualityProfile().detailedRobots, building.id);
     for (const section of bodies.layers.values()) {
       for (const { mesh } of section.parts) while (!mesh.deriveVertices(750)) yield;

@@ -196,7 +196,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
-      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan);
+      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan, camera.scale);
     if (waiting) drawAgain();
     closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
