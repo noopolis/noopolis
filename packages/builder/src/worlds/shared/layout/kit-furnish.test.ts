@@ -5,7 +5,8 @@ import { kitchen } from "./city-interiors.ts";
 import { APRON, FRONT } from "./footprint-cells.ts";
 import { fixtureFootprint, type FixtureName } from "./interior-kit.ts";
 import type { InteriorPlace, PlanRoom } from "./interior-types.ts";
-import { runModules } from "./kit-furnish.ts";
+import { kitchenWork, runModules } from "./kit-furnish.ts";
+import type { HomePlace } from "./home-place.ts";
 import { furnishPlanRoom } from "./plan-furnish.ts";
 
 const place: InteriorPlace = { id: "home", kind: "house", use: "house", unitSites: [], plan: { floors: [] } };
@@ -20,12 +21,12 @@ const ROOMS: PlanRoom[] = [...KITCHENS, ...["bath", "bedroom", "living", "wc"].m
   { type: "bath", name: "Shower room", closet: true, people: [] }];
 
 // Every room of each kind at every size, with its door at either end of the door side or in its middle.
-function* furnished(rooms: readonly PlanRoom[]): Generator<{ m: CitySolids; w: number; d: number; doorX: number; label: string; stands: number[][] }> {
+function* furnished(rooms: readonly PlanRoom[]): Generator<{ m: CitySolids; w: number; d: number; doorX: number; label: string; stands: number[][]; places: HomePlace[] }> {
   for (const home of [place, finished]) for (const room of rooms) for (const w of WIDTHS) for (const d of DEPTHS) for (const doorX of [-w / 2 + .6, 0, w / 2 - .6]) {
     const m = citySolids(), walk = { door: [doorX, d / 2] as [number, number], apron: APRON };
     const result = furnishPlanRoom(m, home, room, { index: 0, i: 0, width: w, depth: d, front: FRONT, walk });
-    const stands = (result.homePlaces ?? []).filter((p) => p.posture !== "seated").map((p) => [p.at[0], p.at[2]]);
-    yield { m, w, d, doorX, label: `${home.finish ? "city " : ""}${room.set ?? room.type} ${w}x${d} door ${doorX.toFixed(1)}`, stands };
+    const places = result.homePlaces ?? [], stands = places.filter((p) => p.posture !== "seated").map((p) => [p.at[0], p.at[2]]);
+    yield { m, w, d, doorX, label: `${home.finish ? "city " : ""}${room.set ?? room.type} ${w}x${d} door ${doorX.toFixed(1)}`, stands, places };
   }
 }
 
@@ -36,6 +37,19 @@ test("every kitchen has a fridge, a sink and a stove, at every size and door", (
   const grid = citySolids();
   kitchen(grid, 0, 0);
   for (const need of needs) assert.ok(grid.fixtures.some((f) => f.name === need), `the grid kitchen has a ${need}`);
+});
+
+test("every kitchen has one stove spot, posed for the cook and worked at, and at most one at the fridge", () => {
+  const check = (places: readonly HomePlace[], label: string): void => {
+    const stoves = places.filter((p) => p.use === "stove" || p.rest?.kind === "stove"), [stove] = stoves;
+    assert.equal(stoves.length, 1, `${label} has one stove spot`);
+    assert.equal(stove?.use, "stove", `${label}: the stove spot is worked at`);
+    assert.equal(stove?.rest?.kind, "stove", `${label}: the stove spot poses the cook`);
+    assert.ok((stove?.rest?.top ?? 0) > .7 && (stove?.rest?.top ?? 0) < 1 && (stove?.rest?.front ?? -1) >= 0, `${label}: the hob is before the cook`);
+    assert.ok(places.filter((p) => p.use === "fridge").length <= 1, `${label} has at most one fridge spot`);
+  };
+  for (const { places, label } of furnished(KITCHENS)) check(places, label);
+  check(kitchenWork(citySolids(), (sink) => kitchen(sink, 0, 0)), "the grid kitchen");
 });
 
 test("a run with a sink and a hob always gives each its own module", () => {
