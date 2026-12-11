@@ -121,7 +121,9 @@ function societyPrisms(buildings: ReadonlyMap<string, StreetBuilding>): Building
   return [...buildings.values()].filter(b => b.kind !== "park" && b.shell.end > b.shell.first).map(b => {
     const ring = footprintOf(b), xs = ring.map(p => p[0]), zs = ring.map(p => p[1]);
     const { base, height, first, end } = b.shell, top = base + height;
-    return { key: b.id, ring, floor: base, top, ceiling: Math.min(top, b.frame?.levels[1] ?? base + 1.25),
+    return { key: b.id, ring, floor: base, top,
+      // Reading levels may plan the interior. Only a building blocking the camera needs its cut height.
+      get ceiling() { return Math.min(top, b.frame?.levels[1] ?? base + 1.25); },
       span: [first, end], box: [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)] };
   });
 }
