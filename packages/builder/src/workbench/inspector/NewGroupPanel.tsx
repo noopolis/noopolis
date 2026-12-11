@@ -43,7 +43,7 @@ function Where({ s, team, ui }: { s: Society; team: Team; ui: ViewState }): Reac
     {listing ? "Hide the list" : "Pick from a list"}</button>}>
     <ChosenBuilding s={s} team={team} want={mode.want} />
     <p className="draft-hint">Or click a highlighted {mode.want === "home" ? "home" : "building"} on the map.</p>
-    {listing && <BuildingPicker s={s} want={mode.want} value={team.mapBuilding} onChange={pick} />}
+    {listing && <BuildingPicker s={s} self={team.id} want={mode.want} value={team.mapBuilding} onChange={pick} />}
   </Section>;
 }
 

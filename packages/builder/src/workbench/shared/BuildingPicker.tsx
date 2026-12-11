@@ -18,17 +18,21 @@ function Option({ choice, checked, onPick, away }: { choice: BuildingChoice; che
   </label>;
 }
 
-// The places a building can be looked for near: the groups that stand in a building of the map.
-function landmarksOf(s: Society, ready: boolean): { name: string; index: number }[] {
+/** The places a building can be looked for near: the groups that stand in a building of the map, but never the group
+ *  choosing its own building. */
+export function landmarksOf(s: Society, ready: boolean, self?: string): { name: string; index: number }[] {
   if (!ready) return [];
   return s.teams.flatMap((team) => {
+    if (team.id === s.rootGroupId || team.id === self) return [];
     const index = team.mapBuilding ?? placedBuilding(s, team.id);
-    return index === undefined || team.id === s.rootGroupId ? [] : [{ name: team.name, index }];
+    return index === undefined ? [] : [{ name: team.name, index }];
   });
 }
 
 export interface BuildingPickerProps {
   s: Society;
+  // The group choosing its building, which is no place to look near.
+  self?: string | undefined;
   want: BuildingWant;
   // The building chosen so far, by its map index; none leaves it to the city.
   value: number | undefined;
@@ -38,7 +42,7 @@ export interface BuildingPickerProps {
 }
 
 /** A searchable list of a real city's free buildings that suit `want`, "Let the city choose" first. */
-export function BuildingPicker({ s, want, value, name, onChange }: BuildingPickerProps): React.JSX.Element {
+export function BuildingPicker({ s, self, want, value, name, onChange }: BuildingPickerProps): React.JSX.Element {
   const [ready, setReady] = React.useState(() => streetDataReady(s));
   const [query, setQuery] = React.useState("");
   const [chosen, choose] = React.useState(value);
@@ -55,7 +59,7 @@ export function BuildingPicker({ s, want, value, name, onChange }: BuildingPicke
   React.useEffect(() => onMapLaidOut(laidOut), []);
   // The place to look near keeps its name while the city lays itself out again after a pick.
   const [near, setNear] = React.useState<{ name: string; index: number } | undefined>(undefined);
-  const known = landmarksOf(s, ready), places = near && !known.some((place) => place.index === near.index) ? [near, ...known] : known;
+  const known = landmarksOf(s, ready, self), places = near && !known.some((place) => place.index === near.index) ? [near, ...known] : known;
   const choices = React.useMemo(() => ready ? mapBuildingChoices(s, want, query, 40, near?.index) : [],
     [ready, s, want, query, near, layouts]);
   const saved = React.useMemo(() => ready && value !== undefined ? mapBuildingChoice(s, value) : undefined, [ready, s, value]);
