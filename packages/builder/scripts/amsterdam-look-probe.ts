@@ -165,7 +165,7 @@ async function fly(page: Page, path: Pose[], ms: number): Promise<void> {
   }), { path, ms });
 }
 
-async function jumpTo(page: Page, minute: number): Promise<void> {
+export async function jumpTo(page: Page, minute: number): Promise<void> {
   const clock = page.getByRole("button", { name: "Show session activity" });
   if (await clock.getAttribute("aria-expanded") !== "true") await clock.click();
   await page.locator(".activity-time-chip:not([disabled])").click();
