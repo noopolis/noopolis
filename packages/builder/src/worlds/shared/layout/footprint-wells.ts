@@ -31,8 +31,10 @@ export function openWells(faces: readonly MeshFace[], frame: PlaceFrame, index: 
       if (y > top || face.points.some((p) => Math.abs((p[1] ?? 0) - y) > 1e-6)) return [face];
       const xs = face.points.map((p) => p[0] ?? 0), zs = face.points.map((p) => p[2] ?? 0);
       if (Math.max(...xs) <= rect[0] || Math.min(...xs) >= rect[1] || Math.max(...zs) <= rect[2] || Math.min(...zs) >= rect[3]) return [face];
+      // A baked light per corner (room-light.ts) no longer fits the cut parts' corners: they take its mean.
+      const shade = face.shade && face.shade.reduce((sum, v) => sum + v, 0) / face.shade.length;
       return outside(face.points.map((p): Point2 => [p[0] ?? 0, p[2] ?? 0]), rect)
-        .map((part) => ({ ...face, points: part.map(([x, z]) => [x, y, z]) }));
+        .map((part) => ({ ...face, points: part.map(([x, z]) => [x, y, z]), ...(shade !== undefined && { shade: part.map(() => shade) }) }));
     });
   }
   return out;

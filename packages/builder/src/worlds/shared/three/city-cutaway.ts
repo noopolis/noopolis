@@ -220,7 +220,7 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
       if (upper.length >= 3) front.surface(upper, face.paint, place.id);
     } else open.surface(wall, face.paint, place.id);
   }
-  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure);
+  for (const f of floor.faces) open.surface(f.points, f.paint, f.owner, f.figure, f.shade);
   open.robotBodies.push(...floor.robotBodies);
   const groundCut = frame?.underground ? undergroundGroundCut(frame) : undefined;
   return {

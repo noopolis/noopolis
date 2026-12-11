@@ -8,8 +8,9 @@ import type { RobotHardware } from "./robot-hardware.ts";
 export interface Lamp { hex: string; emissive: true; selfLit?: true }
 export type Material = string | Lamp;
 export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true }
-// One polygon: its corners, paint, the design id it belongs to and the agent figure it draws.
-export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean }
+// One polygon: its corners, paint, the design id it belongs to and the agent figure it draws. `shade`, a light per
+// corner worked out ahead of time (room-light.ts), scales the paint at each corner.
+export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean; shade?: readonly number[] }
 // The faces of one owner and their box, for picking.
 export interface MeshOwner { faces: MeshFace[]; min: number[]; max: number[] }
 export type Posture = "seated" | "working" | "standing" | "sleeping" | "riding";
@@ -45,7 +46,7 @@ export interface CitySolids extends MeshSink {
   robotBodies: SeatedBody[];
   // How many triangle corners the faces so far make: the drawn mesh's vertex index of the next face.
   readonly vertexCount: number;
-  surface(points: Point[], paint: Paint, id: string | null, figure?: string | null): void;
+  surface(points: Point[], paint: Paint, id: string | null, figure?: string | null, shade?: readonly number[]): void;
   roof(x: number, y: number, z: number, w: number, h: number, d: number, color: Material, wall: Material, hip?: number): void;
 }
 
@@ -103,7 +104,7 @@ export function projectRobotBodies<T extends { at: Point; scale: number; heading
 }
 
 export function appendFloorMesh(target: CitySolids, source: CitySolids, project: (point: Point) => Point): void {
-  for (const face of source.faces) target.surface(face.points.map(project), face.paint, face.owner, face.figure);
+  for (const face of source.faces) target.surface(face.points.map(project), face.paint, face.owner, face.figure, face.shade);
   target.robotBodies.push(...projectRobotBodies(source.robotBodies, project));
 }
 
@@ -120,9 +121,10 @@ export function citySolids(): CitySolids {
     surface(points, pigment(color, light), owner, body);
   }
   // A figure is the standing or seated body of one agent. Its triangles can be left out of a draw.
-  function surface(points: Point[], paint: Paint, id: string | null, figure?: string | null): void {
+  function surface(points: Point[], paint: Paint, id: string | null, figure?: string | null, shade?: readonly number[]): void {
     const polygon: MeshFace = { points, paint, owner: id };
     if (figure) polygon.figure = figure;
+    if (shade) polygon.shade = shade;
     faces.push(polygon);
     corners += faceCorners(points);
     if (id) {
