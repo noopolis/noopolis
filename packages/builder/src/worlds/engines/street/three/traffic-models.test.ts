@@ -267,6 +267,9 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
           read.drawImage(canvas,0,0);
           return read.getImageData(0,0,canvas.width,canvas.height).data;
         };
+        // Warm the empty night pass before counting model uploads. Its fullscreen triangle owns two static buffers.
+        const nightLight = cityLighting({ light: 0 });
+        picture([], nightLight);
         const base = picture([]);
         const changed = data => {
           let pixels = 0, x = 0;
@@ -282,7 +285,7 @@ test("moving vehicles share city depth in WebGL and the software renderer", { sk
         const parked = changed(picture([moving(2.4,2.3)]));
         const paired = changed(picture([moving(-2.4,2.3), {...moving(2.4,2.3), id:"other"}]));
         const cleared = changed(picture([]));
-        const night = picture([], cityLighting({ light: 0 }));
+        const night = picture([], nightLight);
         let amber = 0, dark = 0;
         for (let i = 0; i < night.length; i += 4) if (night[i + 3] > 250) {
           if (night[i] > 250 && Math.abs(night[i + 1] - 201) <= 2 && Math.abs(night[i + 2] - 122) <= 2) amber++;
