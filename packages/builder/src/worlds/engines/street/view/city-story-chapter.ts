@@ -27,17 +27,19 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
   const view = (now: number): ChapterView => ({ caption, subject, done: over(now) });
 
   if (kind === "board") {
-    // The vehicle comes in, stands while riders swap (counted from who leaves and joins it), then pulls away.
+    // The vehicle comes in to the stop the moment names, stands while riders swap (counted from who leaves and joins
+    // it), then pulls away. Stops on the way there pass without a word.
+    const target = key.slice(("board/" + moment.subject.id + "/").length);
     let at: string | undefined, last: ReadonlySet<string> | undefined, off = 0, on = 0;
     return { kind, key, step(frame, now) {
       const v = frameVehicles(frame).find(item => item.id === moment.subject.id);
-      if (!v || (v.stop && world.edge(v.service, v.stop))) { finish(now, 0); return view(now); }
+      if (!v) { finish(now, 0); return view(now); }
       const line = vehicleSubject(world, v).name;
-      if (v.stop) {
-        at ??= world.stop(v.service, v.stop) ?? "the stop";
+      if (v.stop === target) {
+        at ??= world.stop(v.service, target) ?? "the stop";
         if (last) for (const id of last) if (!v.riders.includes(id)) off++;
         if (last) for (const id of v.riders) if (!last.has(id)) on++;
-        const named = namedAt(v, v.stop, normalizeLiveFrame(frame)?.agents ?? [], world);
+        const named = namedAt(v, target, normalizeLiveFrame(frame)?.agents ?? [], world);
         if (off + on || named.on.length + named.off.length) caption = stopCaption(line, at, named, off, on);
       } else if (at && endAt === Infinity) {
         // Once it leaves, the camera rides along a moment longer and the caption says so.
@@ -102,7 +104,7 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         leg = "";
       }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.
-      const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.service !== offService && !!w.stop && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR &&
+      const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.service !== offService && !!w.stop && !world.edge(w.service, w.stop) && Math.hypot(w.x - offX, w.z - offZ) < CHANGE_NEAR &&
         w.riders.some(id => off.has(id))) : [];
       const next = changes.find(w => !w.underground) ?? (now - firstOff > UNDERGROUND_MS ? changes[0] : undefined);
       if (next) {

@@ -28,6 +28,15 @@ export function momentWorld(project: Society, transit: MomentTransit | undefined
   // Each stop name with the lines that call there: a stop two lines share is a place to change.
   const servedBy = new Map<string, Set<string>>();
   for (const [service, names] of transit?.names ?? []) for (const name of names.values()) servedBy.set(name, (servedBy.get(name) ?? new Set()).add(service));
+  // The next `count` stops of a vehicle heading to `nextStop`, as the frame names them ("-r" on the way back).
+  function stopsAhead(service: string, nextStop: string, count: number): string[] {
+    const names = transit?.names.get(service);
+    if (!names) return [];
+    const order = forward(names), back = nextStop.endsWith("-r"), at = order.indexOf(back ? nextStop.slice(0, -2) : nextStop);
+    if (at < 0) return [];
+    const ahead = back ? order.slice(Math.max(0, at - count + 1), at + 1).reverse() : order.slice(at, at + count);
+    return ahead.map(id => (back && names.has(id + "-r") ? id + "-r" : id));
+  }
   return {
     person: id => people.get(id),
     place: id => groups.get(id) ?? (transit?.hubs?.get(id) ? { name: transit.hubs.get(id)?.name ?? id, use: "transit" } : undefined),
@@ -37,13 +46,10 @@ export function momentWorld(project: Society, transit: MomentTransit | undefined
     },
     stop: (service, stop) => transit?.names.get(service)?.get(stop),
     edge: (service, stop) => !!transit?.edgeStops?.get(service)?.has(stop),
+    stopsAhead,
     transferAhead(service, nextStop, within = 2) {
       const names = transit?.names.get(service);
-      if (!names) return undefined;
-      const order = forward(names), back = nextStop.endsWith("-r"), at = order.indexOf(back ? nextStop.slice(0, -2) : nextStop);
-      if (at < 0) return undefined;
-      const ahead = back ? order.slice(Math.max(0, at - within + 1), at + 1).reverse() : order.slice(at, at + within);
-      return ahead.map(id => names.get(id)).find((name): name is string => !!name && (servedBy.get(name)?.size ?? 0) > 1);
+      return stopsAhead(service, nextStop, within).map(id => names?.get(id)).find((name): name is string => !!name && (servedBy.get(name)?.size ?? 0) > 1);
     },
   };
 }

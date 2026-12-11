@@ -25,6 +25,8 @@ export interface MomentWorld {
   stop(service: string, stop: string): string | undefined;
   /** A stop past the edge of the map: a train bound there leaves town. */
   edge(service: string, stop: string): boolean;
+  /** The next `count` stop ids of a vehicle heading to `nextStop`, `nextStop` first. */
+  stopsAhead(service: string, nextStop: string, count: number): string[];
   /** The first of the next `within` stops of a vehicle heading to `nextStop` that another line also calls at, by name. */
   transferAhead(service: string, nextStop: string, within?: number): string | undefined;
 }
@@ -33,8 +35,8 @@ export interface MomentWorld {
 export interface MomentVehicle {
   id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
   boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
-  /** Where it is on the ground plan (world x and z), and how far along the way to its next stop (0 to 1). */
-  x: number; z: number; progress: number;
+  /** Where it is on the ground plan (world x and z). */
+  x: number; z: number;
 }
 
 const RAIL = new Set(["train", "subway", "rail"]);
@@ -68,8 +70,7 @@ export function frameVehicles(frame: unknown): MomentVehicle[] {
     const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
     out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
       alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5,
-      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN,
-      progress: typeof v["progress"] === "number" ? v["progress"] : NaN });
+      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN });
   }
   return out;
 }
@@ -116,15 +117,17 @@ export function namedAt(v: MomentVehicle, stop: string, agents: readonly LiveAge
   return { on, off };
 }
 
-// A vehicle on its way into a stop, early enough that the camera lands before it stops: what it carries and who waits.
+// A vehicle on its way to a stop, early enough that the camera lands before it gets there: what it carries and who waits.
 function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   const out: Moment[] = [];
   for (const v of vehicles) {
-    if (v.stop || v.underground || !v.nextStop || world.edge(v.service, v.nextStop) || !(v.progress < 0.5)) continue;
-    const stop = world.stop(v.service, v.nextStop), waiting = stop ? namedAt(v, v.nextStop, agents, world).on : [];
+    // The stop after the next one: the camera lands while the vehicle is still on its way.
+    const target = v.stop || v.underground || !v.nextStop ? undefined : world.stopsAhead(v.service, v.nextStop, 2)[1];
+    if (!target || world.edge(v.service, target)) continue;
+    const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
     if (!stop || (v.riders.length < 8 && !waiting.length)) continue;
     const line = lineLabel(world, v);
-    out.push({ kind: "board", key: "board/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
+    out.push({ kind: "board", key: "board/" + v.id + "/" + target, subject: vehicleSubject(world, v),
       caption: waiting[0] ? waiting[0] + " waits for " + line + " at " + stop : capital(line) + " is coming into " + stop,
       score: v.riders.length * (RAIL.has(v.mode) ? 4 : 1) + waiting.length * 200 });
   }
