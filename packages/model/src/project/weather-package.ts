@@ -1,4 +1,4 @@
-import type { Forecast } from "./schema.ts";
+import { forecastSchema, type Forecast } from "./schema.ts";
 import type { SimDeclarations, SimGenerator, SimVariable } from "./simfile.ts";
 import { climatePreset, climatePresets } from "./weather-climate.ts";
 import { climateDeclarations } from "./weather-generator.ts";
@@ -45,6 +45,14 @@ export function normalizeForecast(input: Forecast = defaultForecast): FullForeca
   if (!Number.isInteger(interval) || interval < 1 || interval > 1440) throw Error("Choose 1 to 1440 ticks per forecast step.");
   if (!Number.isFinite(chance) || chance < 0 || chance > 100) throw Error("Rain chance must be between 0 and 100.");
   return { mode, pattern, interval, chance };
+}
+
+// The simulated forecast a scene runs on while today's weather is off: the one kept beside today's observation, or
+// the forecast itself.
+export function simulatedForecast(forecast: Forecast | undefined): Forecast | undefined {
+  if (forecast?.mode !== "today") return forecast;
+  const kept = forecastSchema.safeParse(forecast["fallback"]);
+  return kept.success ? kept.data : undefined;
 }
 
 const scalar = (initial = 0, range = "0..1"): SimVariable => ({ scope: "global", initial, range });
