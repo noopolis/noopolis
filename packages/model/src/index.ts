@@ -9,6 +9,7 @@ export * from "./project/validation.ts";
 export * from "./project/access.ts";
 export * from "./project/agent-execution.ts";
 export * from "./project/agent-body.ts";
+export * from "./project/inner-mind.ts";
 export * from "./project/run-targets.ts";
 export * from "./project/library-format.ts";
 export * from "./project/networks.ts";

@@ -3,13 +3,15 @@
 // unless one is picked), and only then does it export as a Spawnfile agent. An organization without a world has no
 // bodies to run: its members are agents.
 import { DEFAULT_RUNTIME } from "./agent-execution.ts";
+import type { MindPart } from "./inner-mind.ts";
 import type { Person, Society } from "./schema.ts";
 
 export type AgentBody = "mechanical" | "llm";
 export type AgentRules = "deterministic" | "stochastic";
 
-/** A person's mind as the project stores it. Defaults are left out: mechanical, deterministic, no narrator voice. */
-export interface AgentMindSettings { body?: AgentBody; rules?: AgentRules; voice?: boolean }
+/** A person's mind as the project stores it. Defaults are left out: mechanical, deterministic, no narrator voice,
+ * one voice with no inner parts. */
+export interface AgentMindSettings { body?: AgentBody; rules?: AgentRules; voice?: boolean; parts?: MindPart[]; model?: string }
 
 /** A project that runs people in a world. Organizations and teams are agent graphs with no world. */
 export const isSimulation = (society: Pick<Society, "projectType">): boolean =>
@@ -28,6 +30,7 @@ function setMind(person: Person, next: AgentMindSettings): void {
     ...(merged.body === "llm" ? { body: "llm" as const } : {}),
     ...(merged.rules === "stochastic" ? { rules: "stochastic" as const } : {}),
     ...(merged.voice ? { voice: true } : {}),
+    ...(merged.parts?.length ? { parts: merged.parts, ...(merged.model ? { model: merged.model } : {}) } : {}),
   };
   if (Object.keys(mind).length) person.mind = mind;
   else delete person.mind;
