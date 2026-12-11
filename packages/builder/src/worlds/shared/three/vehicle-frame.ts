@@ -28,7 +28,7 @@ function roadPart(model: string, state: FleetState): FleetPart | undefined {
     : model === "taxi" ? road?.taxi.tall ? "tall-taxi" : "taxi" : model === "bus" && road?.bus?.form === "colectivo"
       ? "colectivo" : aliases[model] ?? (direct.has(model) ? model : undefined);
   if (!name) return undefined;
-  const cab = pose.mode === "bus" || pose.mode === "tram" || pose.mode === "train" || pose.mode === "rail" || pose.mode === "subway";
+  const cab = ["bus","tram","train","rail","subway"].includes(String(pose.mode));
   return { name, section: cab ? "cab" : "body", unit: model === "ferry" ? 1/CITY_UNIT : MODEL_PER_METRE,
     open: !!pose.waiting && !!pose.stop };
 }
@@ -36,6 +36,7 @@ function roadPart(model: string, state: FleetState): FleetPart | undefined {
 const colour = (hex: string): number => parseInt(hex.slice(1),16);
 
 function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
+  if (!state || state.index !== undefined) return { ink: item.ink };
   const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
   const taxi = part.name === "taxi" || part.name === "tall-taxi";
   return {
@@ -93,7 +94,8 @@ export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: Scene
   if (!traffic?.length) return traffic;
   const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
   let changed: BodyTraffic[] | undefined;
-  for (const [index, item] of traffic.entries()) {
+  for (let index = 0; index < traffic.length; index++) {
+    const item = traffic[index]!;
     const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
     if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
     const eye = camera.perspective;

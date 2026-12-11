@@ -3,12 +3,35 @@ import { afterEach, expect, it } from "vitest";
 import { pinQuality } from "../../core/index.ts";
 import { eyeCamera, MODEL_PER_METRE, VEHICLE_SIZES } from "../layout/index.ts";
 import { BodyDraws } from "./body-draws.ts";
+import { SceneMaterials } from "./scene-material.ts";
+import { ModelSurfaces } from "./model-surfaces.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
 import { vehicleFrame } from "./vehicle-frame.ts";
 
 afterEach(() => pinQuality(null));
+
+it("keeps other meshes on the existing shader and releases both texture representations", () => {
+  pinQuality("high");
+  const scene = new SceneMaterials();
+  expect(scene.model(true,"solid").defines).not.toHaveProperty("AUTHORED_SURFACE");
+  expect(scene.surface("solid").defines).toHaveProperty("AUTHORED_SURFACE");
+  pinQuality("low");
+  expect(scene.surface("solid")).toBe(scene.model(true,"solid"));
+  scene.dispose();
+  for (const compressed of [false,true]) {
+    const resources = new ModelSurfaces();
+    resources.prepare(compressed);
+    const { surfaceAtlas, radianceMap } = resources.uniforms;
+    expect("isCompressedTexture" in surfaceAtlas.value!).toBe(compressed);
+    expect(radianceMap.value!.mipmaps).toHaveLength(8);
+    let disposed = 0;
+    for (const texture of [surfaceAtlas.value!,radianceMap.value!]) texture.addEventListener("dispose", () => { disposed++; });
+    resources.dispose();
+    expect(disposed).toBe(2);
+  }
+});
 
 it("exports matched close and distant variants with seats inside the body", async () => {
   const keys = await readdir(new URL("./vehicles/", import.meta.url));

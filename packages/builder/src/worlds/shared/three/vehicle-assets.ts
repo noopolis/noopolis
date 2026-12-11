@@ -34,6 +34,7 @@ export interface VehicleAsset {
 const sources = new WeakMap<CityMesh, FleetPart>();
 const files = new Map<string, GlbModels>(), loading = new Map<string, Promise<void>>();
 const built = new WeakMap<GlbModels, Map<string, VehicleAsset>>();
+const wheelsByShape = new Map<string, CityMesh>();
 
 export function bindFleetPart(mesh: CityMesh, part: FleetPart): CityMesh {
   sources.set(mesh, part);
@@ -97,10 +98,10 @@ class Shell {
 function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset {
   const { section, unit, pantograph, tail } = part;
   const sheet = file.extras as Partial<Sheet>;
-  const shell = new Shell(), window = new Shell();
+  const shell = new Shell(), glazing = new Shell();
   const model = file.meshes.get(section)!;
   shell.append(model, unit, false, !!tail);
-  if (near) window.append(model, unit, true, false);
+  if (near) glazing.append(model, unit, true, false);
   else shell.append(model, unit, true, false);
   const roof = pantograph && file.meshes.get(pantograph);
   if (roof) shell.append(roof, unit, false, false);
@@ -115,24 +116,25 @@ function assemble(file: GlbModels, part: FleetPart, near: boolean): VehicleAsset
     }
   }
   const body = shell.finish(near);
-  const wheels = new Map<number, CityMesh>();
-  attachVehicleWheels(body, (sheet.wheels?.[section] ?? []).map(([along, level, cross, radius, depth, open, number]) => {
-    let mesh = wheels.get(number);
+  const wheels = sheet.wheels?.[section] ?? [];
+  attachVehicleWheels(body, wheels.map(([along, level, cross, radius, depth, open, number]) => {
+    const key = [radius,depth,open,unit].join("/");
+    let mesh = wheelsByShape.get(key);
     if (!mesh) {
       const tyre = new Shell();
       tyre.append(file.meshes.get("wheel"+number)!, unit, false, false);
       mesh = tyre.finish(near);
-      wheels.set(number, mesh);
+      wheelsByShape.set(key, mesh);
     }
     return { mesh, spec: { x: along*unit, y: level*unit, z: cross*unit, radius: radius*unit, depth: depth*unit, open, wood: false, solid: false } };
   }));
-  return { body, wheels: wheels.size > 0, seats: sheet.seats?.[section] ?? [],
-    ...(window.mesh.vertices.length && { glass: window.finish(near) }) };
+  return { body, wheels: wheels.length > 0, seats: sheet.seats?.[section] ?? [],
+    ...(glazing.mesh.vertices.length && { glass: glazing.finish(near) }) };
 }
 
 export function vehicleAsset(part: FleetPart, near: boolean): VehicleAsset | undefined {
   const file = source(part.name, near);
-  if (!file) return undefined;
+  if (!file) return near && files.has(part.name + "-far") ? vehicleAsset(part, false) : undefined;
   let cache = built.get(file);
   if (!cache) built.set(file, cache = new Map());
   const key = [part.section, part.unit, part.pantograph, part.tail, part.open, part.doors?.join(",") ?? "default"].join("/");

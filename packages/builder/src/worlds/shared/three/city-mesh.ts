@@ -25,8 +25,8 @@ export interface CityMesh extends CitySolids {
   // (body-idle-pose.ts). Unset for a model in its own frame.
   idleFrame?: readonly number[];
   // Smooth normals, three floats per vertex, for a close-up body model lit as a rounded surface (look-smooth.ts).
-  surfaceData?: Float32Array;
   normals?: Float32Array;
+  surfaceData?: Float32Array;
   // How a person look's model is skinned to its skeleton (body-skeleton.ts), for a body posed at rest.
   skin?: MeshSkin;
   // The outfit a skin dresses each agent in, by person id, for the detailed bodies drawn over this scene.
