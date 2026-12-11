@@ -226,7 +226,7 @@ function render(keepWorld = false): void {
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     const selected = entity(s, ui.selected);
     const agentTab = ["memory", "memories", "talk", "routine", "live", "look"].includes(ui.tab ?? ""),
-      groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
+      groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics" || ui.tab === "chat";
     if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
     // A group's tools sit in its How they work tab.
     if (ui.tab === "tools" && selected && !isPerson(selected) && selected.id !== s.id && selected.id !== s.rootGroupId) ui.tab = "dynamics";

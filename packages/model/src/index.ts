@@ -34,6 +34,7 @@ export * from "./project/clothing-weather.ts";
 export * from "./project/clothing-worn.ts";
 export * from "./project/transit-lines.ts";
 export * from "./project/rooms.ts";
+export * from "./project/chat-rooms.ts";
 export * from "./project/routes.ts";
 export * from "./project/routine-places.ts";
 export * from "./project/age.ts";

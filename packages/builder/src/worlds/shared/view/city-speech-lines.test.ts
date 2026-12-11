@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createSpeechQueue, FADE_MS, readMs } from "./city-speech-lines.ts";
+import { bubblesShown, createSpeechQueue, FADE_MS, nearEnough, readMs } from "./city-speech-lines.ts";
 
 const texts = (lines: readonly { text: string }[]): string[] => lines.map((line) => line.text);
 
@@ -66,5 +66,26 @@ describe("speech lines", () => {
     queue.say("dev", "Too late.", 0);
     queue.say("dev", "   ", 0);
     expect(queue.shown(30000)).toEqual([]);
+  });
+
+  it("shows a bubble only for a speaker near enough to read, with some give so it does not flicker", () => {
+    // Far out, a speaker drawn a few pixels tall gets no bubble at all: talk lives only in the chat.
+    expect(nearEnough(4, false)).toBe(false);
+    expect(nearEnough(11, false)).toBe(false);
+    expect(nearEnough(12, false)).toBe(true);
+    expect(nearEnough(40, false)).toBe(true);
+    // A bubble already up stays a little longer as the camera pulls away, then goes.
+    expect(nearEnough(10, true)).toBe(true);
+    expect(nearEnough(8, true)).toBe(false);
+  });
+});
+
+describe("where talk shows", () => {
+  it("hides the bubbles only when talk shows in the chat alone", () => {
+    expect(bubblesShown("chat")).toBe(false);
+    expect(bubblesShown("both")).toBe(true);
+    expect(bubblesShown("bubbles")).toBe(true);
+    // A pane the sidebar has not told yet shows them.
+    expect(bubblesShown(undefined)).toBe(true);
   });
 });

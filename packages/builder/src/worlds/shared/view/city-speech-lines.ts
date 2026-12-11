@@ -18,6 +18,12 @@ interface Waiting { id: number; agent: string; text: string; at: number }
 
 /** Reading time: about 15 characters a second on top of a glance, never too short to catch nor long enough to linger. */
 export const readMs = (text: string): number => Math.max(3500, Math.min(12000, 1600 + text.length * 65));
+// A speaker's bubble comes up once their figure is drawn this many pixels tall, near enough that the line reads as
+// theirs, and goes when it shrinks below the lower mark, so a camera resting near the edge does not make it flicker.
+// Farther out, talk lives only in the chat.
+const NEAR_PX = 12, FAR_PX = 9;
+/** Whether a speaker drawn `px` tall is near enough for their bubble; `shown` keeps one already up a little longer. */
+export const nearEnough = (px: number, shown: boolean): boolean => px >= (shown ? FAR_PX : NEAR_PX);
 /** How long a line takes to fade once read. */
 export const FADE_MS = 450;
 // Lines said in a burst go up one after another, so a conversation reads in order.
@@ -110,3 +116,6 @@ if (typeof window !== "undefined") {
 export const shownLines = (now = clock()): readonly ShownLine[] => page.shown(now);
 /** Whether any line is up or waiting its turn. */
 export const hasSpeech = (): boolean => page.busy();
+/** Whether talk shows in bubbles over the world, given where the sidebar's choice says it shows (the pane's
+ * `data-talk-shows`: bubbles, chat or both): only in the chat, the bubbles stay away. */
+export const bubblesShown = (shows: string | undefined): boolean => shows !== "chat";
