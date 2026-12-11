@@ -27,14 +27,14 @@ dialog .app-settings-form { height: 100%; }
 .providers-check { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--text-strong); cursor: pointer; }
 .providers-check input { flex: none; accent-color: var(--brand); }
 
-dialog .providers-search, dialog .providers-form, .providers-install, .providers-key { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-1); min-width: 0; max-height: none; }
-.providers-install { justify-content: flex-end; flex-wrap: nowrap; }
-.providers-key { flex: 1 1 14rem; flex-wrap: nowrap; }
+dialog .providers-search { display: flex; flex-direction: row; flex-wrap: wrap; gap: var(--space-1); min-width: 0; max-height: none; }
+.providers-install { display: inline-flex; align-items: center; justify-content: flex-end; gap: var(--space-1); max-width: 100%; }
+.providers-install > .button { flex: none; white-space: nowrap; }
 .app-settings-form :is(input:not([type="checkbox"]), .providers-select) { min-height: 30px; min-width: 0; padding: 0 var(--space-2); border: var(--border-width) solid var(--line-control); border-radius: var(--radius-sm); background: var(--well); color: var(--ink-strong); font: inherit; font-size: var(--text-sm); }
 .ui-table-tools > input, .providers-search input, .providers-form input { flex: 1 1 8rem; }
 .providers-search .providers-select { flex: none; }
-.app-settings-form :is(.providers-search, .providers-form, .providers-key) .button { min-height: 30px; padding: 0 var(--space-3); font-size: var(--text-sm); }
-.providers-install .providers-select { width: 6.5rem; }
+.app-settings-form :is(.providers-search, .providers-form) .button { min-height: 30px; padding: 0 var(--space-3); font-size: var(--text-sm); }
+.providers-install .providers-select { width: 7.5rem; white-space: nowrap; }
 
 .providers-progress { display: grid; gap: 2px; min-width: 0; }
 .providers-progress progress { width: 100%; height: 4px; accent-color: var(--brand); }
@@ -53,3 +53,13 @@ dialog .providers-search, dialog .providers-form, .providers-install, .providers
   .providers-sources, .providers-sources .ui-tabs-list { width: 100%; }
   .providers-sources .ui-tab { flex: 1; padding: 0 var(--space-2); }
 }
+
+dialog .providers-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr)); gap: var(--space-2); }
+.providers-field { display: grid; align-content: start; gap: var(--space-1); min-width: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.providers-field :is(input, select) { width: 100%; }
+.providers-note { grid-column: 1 / -1; margin: 0; color: var(--text-muted); font-size: var(--text-sm); }
+.providers-note a { text-decoration: underline; }
+.providers-test, .providers-actions { display: flex; flex-wrap: wrap; align-items: end; gap: var(--space-2); }
+.providers-test .providers-field { flex: 1; }
+:is(.providers-actions, .providers-test) [data-chat-test] { flex-basis: 100%; overflow-wrap: anywhere; }
+.providers-search:has(.providers-field) { align-items: end; }

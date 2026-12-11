@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { corsHint, discoverModels, guessKind, normalizeBase, PRESETS } from "./endpoint-api.ts";
+import { corsHint, discoverModels, guessKind, normalizeBase, PRESETS, testChat } from "./endpoint-api.ts";
 import { HOSTED, hostedModels, testKey } from "./hosted-catalog.ts";
-import { quantizations, searchHub, sizeText } from "./hub-api.ts";
+import { quantizations, repoQuantizations, searchHub, sizeText } from "./hub-api.ts";
 
 const answer = (body: unknown, status = 200) => (async () => Response.json(body, { status })) as typeof fetch;
 const offline = (async () => { throw new TypeError("Failed to fetch"); }) as typeof fetch;
@@ -15,6 +15,11 @@ describe("Hugging Face Hub", () => {
     expect([params.get("filter"), params.get("pipeline_tag"), params.get("search")]).toEqual(["transformers.js", "text-generation", "qwen"]);
     await searchHub("", "embedding", send);
     expect(new URL(asked).searchParams.get("pipeline_tag")).toBe("feature-extraction");
+  });
+
+  it("distinguishes missing browser weights from an interrupted size lookup", async () => {
+    expect(await repoQuantizations("example/model", answer({}, 404))).toEqual([]);
+    await expect(repoQuantizations("example/model", answer({}, 503))).rejects.toThrow();
   });
 
   it("lists a repo's quantizations with their sizes, smallest-good first", () => {
@@ -35,6 +40,23 @@ describe("OpenAI-compatible endpoints", () => {
     expect(result).toEqual({ ok: true, models: [{ id: "llama3.2:1b", kind: "chat" }, { id: "nomic-embed-text", kind: "embedding" }] });
     expect(guessKind("bge-small-en")).toBe("embedding");
     expect(normalizeBase("http://h:1/v1/models")).toBe("http://h:1/v1");
+  });
+
+  it("tests one short turn on the chosen model and masks credentials in replies and errors", async () => {
+    const key = "test-credential";
+    const gateway = PRESETS.find((p) => p.id === "openrouter");
+    expect(gateway?.baseUrl).toBe("https://openrouter.ai/api/v1");
+    const result = await testChat(gateway?.baseUrl ?? "", key, "chat-one", (url, init) => {
+      expect(String(url)).toBe("https://openrouter.ai/api/v1/chat/completions");
+      expect(init?.method).toBe("POST");
+      expect(new Headers(init?.headers).get("authorization")).toBe("Bearer " + key);
+      expect(JSON.parse(String(init?.body))).toMatchObject({ model: "chat-one", messages: [{ role: "user", content: "Reply with Hello." }] });
+      return Promise.resolve(Response.json({ choices: [{ message: { content: "Hello " + key } }] }));
+    });
+    expect(result).toEqual({ ok: true, message: "chat-one replied: Hello [hidden]" });
+    expect(await testChat("http://server/v1", key, "chat-one", answer(key, 401))).toEqual({ ok: false, message: "The endpoint refused the key. Check your API key." });
+    expect(await testChat("http://server/v1", "", "chat-one", answer({}))).toMatchObject({ ok: false });
+    expect(await testChat("bad", "", "", offline)).toMatchObject({ ok: false });
   });
 
   it("explains CORS when the page cannot reach the server, and a refused key apart", async () => {

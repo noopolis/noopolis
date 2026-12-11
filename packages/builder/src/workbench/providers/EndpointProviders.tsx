@@ -3,7 +3,7 @@
 import * as React from "react";
 import { SettingsSection } from "@noopolis/ui/react";
 import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
-import { corsHint, discoverModels, normalizeBase, PRESETS, type Discovery } from "./endpoint-api.ts";
+import { corsHint, discoverModels, normalizeBase, PRESETS, testChat, type ChatTest, type Discovery } from "./endpoint-api.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";
 
 const RESERVED = new Set(["anthropic", "openai", "google", "openrouter", "groq", "mistral", "deepseek", "xai", "together", "cerebras", "fireworks", "transformers-js", "webllm", "faux"]);
@@ -25,12 +25,37 @@ function Failure({ result, baseUrl }: { result: Extract<Discovery, { ok: false }
   );
 }
 
+function TestChat({ baseUrl, apiKey, model }: { baseUrl: string; apiKey: string; model: string }): React.JSX.Element {
+  const [result, setResult] = React.useState<ChatTest | "busy" | null>(null);
+  const revision = React.useRef(0);
+  React.useEffect(() => {
+    setResult(null);
+    return () => { revision.current++; };
+  }, [baseUrl, apiKey, model]);
+  async function run(): Promise<void> {
+    const version = revision.current;
+    setResult("busy");
+    const next = await testChat(baseUrl, apiKey.trim(), model);
+    if (version === revision.current) setResult(next);
+  }
+  return <>
+    <button type="button" className="button outline" disabled={!baseUrl.trim() || result === "busy"} onClick={() => void run()}>
+      {result === "busy" ? "Testing…" : "Test"}
+    </button>
+    {result && result !== "busy" && <p role="status" data-chat-test={result.ok ? "ok" : "error"}
+      className={result.ok ? "providers-ok" : "providers-error"}>{result.message}</p>}
+  </>;
+}
+
 function Endpoint({ entry }: { entry: ProviderEntry }): React.JSX.Element {
   const [result, setResult] = React.useState<Discovery | null>(null);
   const [key, setKey] = React.useState(entry.key ?? "");
   const refresh = React.useCallback(async () => setResult(await discoverModels(entry.baseUrl ?? "", entry.key ?? "")), [entry.baseUrl, entry.key]);
   React.useEffect(() => { void refresh(); }, [refresh]);
   const models = result?.ok ? result.models : entry.models;
+  const [picked, setPicked] = React.useState("");
+  const chats = models.filter((m) => m.kind === "chat");
+  const model = chats.find((m) => m.id === picked)?.id ?? entry.models.find((m) => m.kind === "chat")?.id ?? chats[0]?.id ?? "";
   const base = { id: entry.id, type: entry.type, label: entry.label, baseUrl: entry.baseUrl, key: entry.key };
   return (
     <SettingsSection title={entry.label} attributes={{ "data-endpoint": entry.id, "data-endpoint-models": result?.ok ? result.models.length : "" }} description={<span className="t-clip">{entry.baseUrl}</span>} actions={<>
@@ -42,6 +67,14 @@ function Endpoint({ entry }: { entry: ProviderEntry }): React.JSX.Element {
         <KeyField label={entry.label + " key"} value={key} onChange={setKey} placeholder="Key (optional)" />
         <button type="submit" className="button outline">Save key</button>
       </form>
+      <div className="providers-test">
+        <label className="providers-field">Test model
+          <select className="providers-select" aria-label="Test model" value={model} onChange={(event) => setPicked(event.target.value)}>
+            {chats.map((m) => <option key={m.id}>{m.id}</option>)}
+          </select>
+        </label>
+        <TestChat baseUrl={entry.baseUrl ?? ""} apiKey={key} model={model} />
+      </div>
       {result && !result.ok && <Failure result={result} baseUrl={entry.baseUrl ?? ""} />}
       <ModelChecklist provider={base} models={models} entry={entry} />
     </SettingsSection>
@@ -54,10 +87,14 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
   const [name, setName] = React.useState(chosen?.label ?? "");
   const [baseUrl, setBaseUrl] = React.useState(chosen?.baseUrl ?? "");
   const [key, setKey] = React.useState("");
+  const [model, setModel] = React.useState("");
   const [failure, setFailure] = React.useState<Extract<Discovery, { ok: false }> | null>(null);
   const endpoints = state.providers.filter((provider) => provider.type === "endpoint");
   function pick(id: string): void {
     setPreset(id);
+    setKey("");
+    setModel(id === "openrouter" ? "openrouter/free" : "");
+    setFailure(null);
     const next = PRESETS.find((p) => p.id === id);
     setName(next?.label ?? "");
     setBaseUrl(next?.baseUrl ?? "");
@@ -76,14 +113,18 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
     <>
       <SettingsSection title="Add an OpenAI-compatible endpoint" description="The page calls the endpoint directly, so the server must allow this page's origin (CORS).">
         <form className="providers-form" onSubmit={(event) => void connect(event)}>
-          <select className="providers-select" aria-label="Server" value={preset} onChange={(event) => pick(event.target.value)}>
+          <label className="providers-field">Server<select className="providers-select" aria-label="Server" value={preset} onChange={(event) => pick(event.target.value)}>
             {PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             <option value="custom">Other</option>
-          </select>
-          <input aria-label="Name" placeholder="Name" value={name} onChange={(event) => setName(event.target.value)} />
-          <input aria-label="Base URL" type="url" placeholder="http://localhost:11434/v1" value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} required />
-          <KeyField label="Endpoint key" value={key} onChange={setKey} placeholder="Key (optional)" />
-          <button type="submit" className="button ink">Connect</button>
+          </select></label>
+          <label className="providers-field">Name<input placeholder="Name" value={name} onChange={(event) => setName(event.target.value)} /></label>
+          <label className="providers-field">Base URL<input type="url" placeholder="http://localhost:11434/v1" value={baseUrl} onChange={(event) => { setBaseUrl(event.target.value); setKey(""); setFailure(null); }} required /></label>
+          <KeyField label="Endpoint key" value={key} onChange={setKey} placeholder={preset === "openrouter" ? "Paste your gateway key" : "Key (optional)"} />
+          {preset === "openrouter" && <p className="providers-note">Create a key in your <a href="https://openrouter.ai/settings/keys" target="_blank" rel="noreferrer">OpenRouter key settings</a>.</p>}
+          <label className="providers-field">Test model<input value={model} placeholder="First available chat model" onChange={(event) => setModel(event.target.value)} /></label>
+          <div className="providers-actions"><button type="submit" className="button ink">Connect</button>
+            <TestChat baseUrl={baseUrl} apiKey={key} model={model} />
+          </div>
         </form>
         {failure && <Failure result={failure} baseUrl={baseUrl} />}
       </SettingsSection>

@@ -7,7 +7,7 @@ import { blueprintRegistry } from "@noopolis/model";
 import { placeExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { CoverPicker, Icon, LinkButton, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
 import { skins } from "../../worlds/contract/index.ts";
-import { SkinPreview, WorldCover } from "../shared/index.ts";
+import { WorldCover } from "../shared/index.ts";
 import {
   cityLine, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
 } from "./start-choices.ts";
@@ -15,9 +15,13 @@ import {
 const EMPTY_TOWN: WorldOption = { id: "", name: "Empty town", description: "A small made-up town. Add people and places as you go.", tags: [], layout: undefined };
 
 // A world previews as its skin on its layout, and a city only ever with its own picture.
-function worldCover(id: string): React.ReactNode {
+function worldCover(id: string, starts: readonly PresetOption[] = []): React.ReactNode {
   const preset = blueprintRegistry.get(id);
-  return <SkinPreview id={preset?.skin ?? id} layout={preset?.layout} findExample={placeExample} decorative />;
+  const kind = preset?.skin ?? id;
+  const example = placeExample(kind, preset?.layout);
+  if (example) return <WorldCover project={example.project} kind={kind} coverId={example.coverId} label="" />;
+  const cityStart = starts.find((start) => start.coverId && start.design);
+  return cityStart ? presetCover(cityStart) : null;
 }
 
 function presetCover(preset: PresetOption): React.ReactNode {
@@ -27,7 +31,7 @@ function presetCover(preset: PresetOption): React.ReactNode {
 function useGroups(starts: StartGroups): { id: string; label: string; options: CoverPickerItem<string>[] }[] {
   return React.useMemo(() => [
     { id: "cities", label: "Real cities", options: starts.cities.map((card) => ({
-      id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id),
+      id: card.id, label: card.name, detail: cityLine(card), cover: worldCover(card.id, card.starts),
       keywords: [card.description, card.tags.join(" "), "city map", ...card.starts.map((start) => start.name + " " + start.description)].join(" "),
     })) },
     { id: "blank", label: "Made-up worlds", options: [
