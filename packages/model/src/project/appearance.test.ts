@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appearanceOf, appearanceSchema, describedAppearance } from "./appearance.ts";
+import { appearanceOf, appearanceSchema, describedAppearance, withAppearance } from "./appearance.ts";
 
 describe("describedAppearance", () => {
   it("reads hair, skin, glasses and clothes colours from plain words", () => {
@@ -25,5 +25,18 @@ describe("appearanceOf", () => {
 
   it("rejects unknown picks", () => {
     expect(appearanceSchema.safeParse({ hair: "mohawk" }).success).toBe(false);
+  });
+});
+
+describe("withAppearance", () => {
+  it("sets a pick, clears it back to the profile and drops an empty appearance", () => {
+    const picked = withAppearance({ description: "short black hair" }, "hair", "bun");
+    expect(picked).toEqual({ description: "short black hair", hair: "bun" });
+    expect(withAppearance(picked, "hair", "")).toEqual({ description: "short black hair" });
+    expect(withAppearance({ hair: "bun" }, "hair", "")).toBeUndefined();
+    expect(withAppearance({ hair: "bun" }, "description", "  a grey hoodie ")).toEqual({ hair: "bun", description: "a grey hoodie" });
+  });
+  it("refuses a value the field does not allow", () => {
+    expect(withAppearance({ hair: "bun" }, "hair", "mohawk")).toEqual({ hair: "bun" });
   });
 });

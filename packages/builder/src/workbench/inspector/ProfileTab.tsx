@@ -1,7 +1,7 @@
 // An agent's Profile tab: who the agent is, edited in place. Identity, portrait, personality, goal and story, and the
 // places and groups it belongs to. Long text opens the focused editor. Its body is in the Look tab, its mind in Mind.
 import * as React from "react";
-import { AGE_GROUPS, AGE_GROUP_LABELS, isStandInRole, jobOf, civicRoles, isAgeGroup, setAge, setAgeGroup, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, type Person, type Society, type Team } from "@noopolis/model";
+import { AGE_GROUPS, AGE_GROUP_LABELS, isStandInRole, jobOf, civicRoles, isAgeGroup, setAge, setAgeGroup, dropNode, entity, isHousehold, isSimulation, startingCivics, workplaceRoles, type CivicRole, portraitOf, tone, traitsOf, withAppearance, type Person, type Society, type Team } from "@noopolis/model";
 import { CanvasIcon, Card, DocRow, Empty, Icon, InlineText, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { Whereabouts } from "./Whereabouts.tsx";
@@ -107,6 +107,19 @@ const prose = (person: Person, field: "story" | "instructions", title: string, h
   });
 };
 
+// How they look, in plain words ("short black hair, a beard, a grey t-shirt"); the Look tab's picks win over it.
+const describe = (person: Person): void => {
+  openTextEditor({
+    title: "Appearance", subtitle: person.name, value: person.appearance?.description ?? "",
+    hint: "Hair, skin, glasses and clothes in plain words. The world dresses them to match; the Look tab's picks win.",
+    onSave: (text) => editAgent(person.id, (p) => {
+      const appearance = withAppearance(p.appearance, "description", text);
+      if (appearance) p.appearance = appearance;
+      else delete p.appearance;
+    }, true),
+  });
+};
+
 // The catalog role a person holds. Picking one gives a project without a civic order its starting one.
 function RolePicker({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const roles = civicRoles(society);
@@ -184,6 +197,8 @@ export function ProfileTab({ society, person }: { society: Society; person: Pers
         <Card className="insp-docs">
           <DocRow title="Story" preview={person.story} missing="No story yet" hint="Their background and how they see things."
             onEdit={() => prose(person, "story", "Story", "Their background and how they see things. They read it before they act.")} />
+          <DocRow title="Appearance" preview={person.appearance?.description ?? ""} missing="Not described" hint="How they look and dress, in plain words."
+            onEdit={() => describe(person)} />
           <DocRow title="Standing instructions" preview={person.instructions} missing="No instructions" hint="What they always do or avoid."
             onEdit={() => prose(person, "instructions", "Standing instructions", "What they always do or avoid. They read it before they act.")} />
         </Card>

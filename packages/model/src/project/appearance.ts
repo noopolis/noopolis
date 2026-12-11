@@ -148,3 +148,13 @@ export function appearanceOf(person: { appearance?: Appearance | undefined }): A
   for (const [key, value] of Object.entries(chosen)) if (value !== undefined) Object.assign(picks, { [key]: value });
   return picks;
 }
+
+/** The appearance with one field set, or cleared back to the profile when `value` is empty; undefined once nothing
+ *  is left. A value the field does not allow leaves the appearance as it was. */
+export function withAppearance(appearance: Appearance | undefined, field: keyof Appearance, value: string): Appearance | undefined {
+  const next: Record<string, string | undefined> = { ...appearance, [field]: value.trim() || undefined };
+  if (!next[field]) delete next[field];
+  const parsed = appearanceSchema.safeParse(next);
+  if (!parsed.success) return appearance;
+  return Object.keys(parsed.data).length ? parsed.data : undefined;
+}
