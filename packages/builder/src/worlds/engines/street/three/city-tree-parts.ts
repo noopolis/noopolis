@@ -13,10 +13,6 @@ export const slotPaint = (slot: number, shade: number): Paint => [slot, -shade, 
 export class TreeMesh {
   private readonly data: number[] = [];
 
-  get triangles(): number {
-    return this.data.length / 18;
-  }
-
   tri(a: Point3, b: Point3, c: Point3, pa: Paint, pb: Paint = pa, pc: Paint = pa): void {
     this.data.push(a[0], a[1], a[2], pa[0], pa[1], pa[2], b[0], b[1], b[2], pb[0], pb[1], pb[2], c[0], c[1], c[2], pc[0], pc[1], pc[2]);
   }

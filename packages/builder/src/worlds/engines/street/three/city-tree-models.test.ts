@@ -40,7 +40,12 @@ test("every drawable register kind has distinct branching variants inside the ce
       }
     }
     assert.equal(outlines.size, TREE_VARIANTS, kind);
-    assert.ok(treeModel(kind, "full", "mid", 0).length <= 60 * 18);
+    const mid = treeModel(kind, "full", "mid", 0);
+    assert.ok(mid.length <= 60 * 18);
+    for (let i = 0; i < mid.length; i += 6) {
+      assert.ok(mid[i + 1]! <= 1 && mid[i + 1]! >= 0, kind);
+      assert.ok(Math.hypot(mid[i]!, mid[i + 2]!) < TREE_FORMS[kind].width * .61, kind);
+    }
     assert.ok(treeModel(kind, "full", "far", 0).length <= 8 * 18);
   }
 });

@@ -64,13 +64,14 @@ function simple(kind: DrawnKind, stage: LeafStage, far: boolean): Float32Array {
   limb(m, [0, 0, 0], [0, .84, 0], .027, .006, 4, bark);
   for (let i = 0; i < 6; i++) {
     const a = i * 2.4, h = i / 6, reach = r * (column ? .19 : .62) * (tapered ? 1 - h : 1 - h * h);
-    const y = trunk + span * (.24 + h * .62 + (high ? .15 : 0));
+    const y = trunk + span * (high ? .39 + h * .49 : .24 + h * .62);
     const at: Point3 = [Math.cos(a) * reach, y, Math.sin(a) * reach];
     if (stage === "bare") {
-      limb(m, fork, [at[0] * 1.38, y + .1, at[2] * 1.38], .013, .002, 3, bark);
+      limb(m, fork, [at[0] * 1.38, Math.min(1, y + .1), at[2] * 1.38], .013, .002, 3, bark);
     } else {
-      const radius = r * (column ? .83 : .59) * (tapered ? 1 - h * .72 : 1);
-      clump(m, { at, r: radius, ry: span * (form === "weeping" ? .42 : .29), lumps: .21, low: .57 + h * .12, high: 1 + h * .14 }, random);
+      const radius = r * (column ? .82 : .49) * (tapered ? 1 - h * .72 : 1);
+      const vertical = Math.min((1 - y) / 1.21, span * (form === "weeping" ? .42 : .29));
+      clump(m, { at, r: radius, ry: vertical, lumps: .21, low: .57 + h * .12, high: 1 + h * .14 }, random);
     }
   }
   return m.result();

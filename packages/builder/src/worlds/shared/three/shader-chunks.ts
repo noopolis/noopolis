@@ -102,7 +102,7 @@ ${trafficWorldPointShader}`;
 // Passes the unlit base albedo and lamp flag to the fragment shader for directional sun and night lighting.
 export const sceneInkShader = `
 out vec3 inkBase;
-out vec3 leafPoint;
+out vec4 leafPoint;
 flat out float lampFlag;
 flat out vec3 roomLampDir;
 vec3 paletteRgb(float slot) {
@@ -121,7 +121,7 @@ void sceneInk(vec3 color) {
   if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
   bool leaf=trafficPass && itemRoom>7.5 && color.b>.5;
-  leafPoint=leaf ? position*itemAtScale.w : vec3(0.);
+  leafPoint=leaf ? vec4(position*itemAtScale.w,itemIdle.x) : vec4(0.);
   lampFlag=leaf?-1.:view?3.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
@@ -154,7 +154,7 @@ const indoorChunk = `vec3 indoorLight(vec3 N){
 // pass 1 draws solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
-in vec3 leafPoint;
+in vec4 leafPoint;
 flat in float lampFlag;
 flat in vec3 roomLampDir;
 in vec3 lightPoint;
@@ -223,12 +223,12 @@ void main(){
   if(lampFlag<-.5){
     // Break the near sprays into leaf-sized flecks in the model's frame.
     // Fade before they become subpixel to keep a moving canopy stable.
-    vec3 q=leafPoint*vec3(16.,22.,16.);
+    vec3 q=leafPoint.xyz*vec3(16.,22.,16.);
     float detail=1.-smoothstep(.24,1.05,length(fwidth(q)));
     vec3 h=fract(floor(q)*vec3(.1031,.1030,.0973));
     h+=dot(h,h.yzx+33.33);
     float noise=fract((h.x+h.y)*h.z);
-    if(noise<.16*detail) discard;
+    if(noise<(1.18-leafPoint.w)*detail) discard;
     c*=1.+detail*(noise-.51)*.65;
   }
   fragColor=vec4(skyTint(c),opacity);
