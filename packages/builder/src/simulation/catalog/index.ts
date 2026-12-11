@@ -3,6 +3,7 @@
 export * from "./bulletin-example.ts";
 export * from "./library-assets.ts";
 export * from "./library-items.ts";
+export * from "./picks.ts";
 export * from "./presets.ts";
 export * from "./preset-summary.ts";
 export * from "./project-kinds.ts";

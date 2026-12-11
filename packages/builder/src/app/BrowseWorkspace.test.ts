@@ -65,7 +65,14 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(form, /Ready-made simulations/);
   assert.doesNotMatch(form, /<select/);
   assert.match(form, /data-action="starter" data-id="organization"[^>]*>Start an organization/);
+  // The preset chooser opens on Our picks: each pick with its own line, before the kinds.
   ui.start = "presets";
+  ui.starterType = "picks";
+  const picks = render();
+  assert.match(picks, /aria-label="Preset type"><button[^>]*data-id="picks"[^>]*aria-pressed="true"[^>]*>Our picks/);
+  assert.match(picks, /data-id="society-amsterdam"[\s\S]+data-id="society-scene-brewed-awakening"[\s\S]+data-id="society-scene-covid-couple"/);
+  assert.match(picks, /robot barista and Max run the café/);
+  assert.doesNotMatch(picks, /data-id="society-tokyo"/);
   ui.starterType = "organization";
   assert.match(render(), /data-id="preset-clank-and-slop"/);
 });

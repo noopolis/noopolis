@@ -10,5 +10,9 @@
   ],
   "skin": "skin/berlin",
   "layout": "layout/berlin",
+  "pick": {
+    "order": 4,
+    "line": "An AI newsroom in Berlin plans, reports and prints the daily paper."
+  },
   "source": "source"
 }

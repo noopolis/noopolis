@@ -90,12 +90,17 @@ const runs = {
   packages: z.array(z.enum(["clothing", "banking"])).optional(),
 };
 
+// A place among Our picks, the first tab of the preset chooser: its position and one plain line about it.
+const picked = {
+  pick: z.strictObject({ order: z.number().int(), line: z.string().min(1).max(90).regex(/^[^\n]+$/, "Keep it to one line.") }).optional(),
+};
+
 export const societyEntrySchema = z.strictObject({
-  kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, world: worldSchema,
+  kind: z.literal("society"), ...common, skin: refTo("skin"), ...runs, ...picked, world: worldSchema,
 });
 
 export const organizationEntrySchema = z.strictObject({
-  kind: z.literal("organization"), ...common, skin: refTo("skin"), ...runs,
+  kind: z.literal("organization"), ...common, skin: refTo("skin"), ...runs, ...picked,
   // A Spawnfile source folder (an exported noopolis.json or a team Spawnfile), or a default world.
   source: z.literal("source").optional(),
   world: worldSchema.optional(),

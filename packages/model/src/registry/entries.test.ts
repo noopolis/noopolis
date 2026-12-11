@@ -58,6 +58,12 @@ test("each kind's schema rejects what that kind cannot be", () => {
     settings: { groups: [{ id: "residents", label: "Residents", size: { share: 1 } }] },
   }).success, false, "population entry rejects invalid tree");
   assert.ok(organizationEntrySchema.safeParse({ ...org, source: "source", population: "population/town" }).success);
+  // A pick carries its place among Our picks and one plain line.
+  const picked = { ...org, source: "source", pick: { order: 1, line: "Twelve agents put out a daily paper." } };
+  assert.ok(organizationEntrySchema.safeParse(picked).success);
+  assert.equal(organizationEntrySchema.safeParse({ ...picked, pick: { order: 1, line: "Two\nlines" } }).success, false);
+  assert.equal(organizationEntrySchema.safeParse({ ...picked, pick: { order: 1, line: "x".repeat(91) } }).success, false);
+  assert.equal(organizationEntrySchema.safeParse({ ...picked, pick: { line: "No place" } }).success, false);
   assert.equal(organizationEntrySchema.safeParse({ ...org, source: "source", population: "behavior/slow" }).success, false);
 });
 
