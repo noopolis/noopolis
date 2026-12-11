@@ -29,8 +29,8 @@ export function useInstall(): { state: InstallState; install: (model: LocalModel
       addBrowserModel(model, bytes);
       setState({ phase: "idle", progress: null, error: "" });
       return true;
-    } catch (error) {
-      setState({ phase: "error", progress: null, error: error instanceof Error ? error.message : String(error) });
+    } catch {
+      setState({ phase: "error", progress: null, error: "Install stopped. Check your connection and free storage, then retry. Files already cached can be reused." });
       return false;
     }
   }, []);
@@ -60,7 +60,7 @@ export function RecommendedModel(): React.JSX.Element {
   return (
     <div className="providers-recommended" data-recommended-model>
       <button type="button" className="button ink" disabled={state.phase === "installing"} onClick={() => void start()}>
-        {state.phase === "installing" ? "Installing " + RECOMMENDED_MODEL.label : "Install " + RECOMMENDED_MODEL.label + " (under 1 GB)"}
+        {state.phase === "installing" ? "Installing " + RECOMMENDED_MODEL.label : (state.phase === "error" ? "Retry " : "Install ") + RECOMMENDED_MODEL.label + " (under 1 GB)"}
       </button>
       <InstallProgressBar state={state} />
     </div>

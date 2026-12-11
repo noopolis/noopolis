@@ -24,45 +24,48 @@ function KindSelect({ value, onChange }: { value: ModelKind; onChange: (kind: Mo
 
 function HubResult({ model, kind, gpu, installed }: { model: HubModel; kind: ModelKind; gpu: GpuSupport | null; installed: boolean }): React.JSX.Element {
   const [options, setOptions] = React.useState<Quantization[] | null>(null);
-  const [dtype, setDtype] = React.useState("");
+  const [chosen, setChosen] = React.useState(false);
+  const [selection, setDtype] = React.useState("");
+  const [attempt, setAttempt] = React.useState(0);
   const [error, setError] = React.useState("");
   const { state, install } = useInstall();
   // 16-bit weights need WebGPU with shader-f16; on the CPU they cannot run.
   const usable = (q: Quantization): boolean => !q.dtype.includes("f16") || !!gpu?.f16;
-  async function choose(): Promise<void> {
-    try {
-      const found = await repoQuantizations(model.id);
-      setOptions(found);
-      // q4 first: 16-bit math (q4f16, fp16) can overflow into garbage on some GPUs.
-      setDtype((found.find((q) => q.dtype === "q4") ?? found.find(usable))?.dtype ?? "");
-      if (!found.length) setError("This repo has no ONNX weights Transformers.js can load.");
-    } catch (failure) { setError(failure instanceof Error ? failure.message : String(failure)); }
-  }
+  React.useEffect(() => {
+    let current = true;
+    setError("");
+    void repoQuantizations(model.id).then((found) => {
+      if (current) setOptions(found);
+    }, () => { if (current) setError("Size unavailable."); });
+    return () => { current = false; };
+  }, [model.id, attempt]);
+  const dtype = selection || (options?.find((q) => q.dtype === "q4") ?? options?.find(usable))?.dtype || "";
   const picked = options?.find((q) => q.dtype === dtype);
   return (
     <tr data-hub-model={model.id}>
       <td>
         <span className="providers-name t-clip" title={model.id}>{model.id}</span>
         <InstallProgressBar state={state} />
-        {error && <p className="providers-error" role="alert">{error}</p>}
       </td>
-      <td className="is-end is-optional providers-num">{model.downloads.toLocaleString("en")}</td>
+      <td className="is-end is-optional providers-num">{sizeText(picked?.bytes) || error || (options ? "Unavailable" : "Checking…")}</td>
       <td className="is-end">{installed ? <span className="providers-tag">Installed</span>
-        : !options ? <button type="button" className="button quiet" onClick={() => void choose()} aria-label={"Choose " + model.id}>Choose</button>
-          : options.length > 0 && (
+        : error ? <button type="button" className="button quiet" onClick={() => setAttempt((n) => n + 1)}>Retry size</button>
+        : options?.length === 0 ? <span className="providers-meta">No browser weights</span>
+        : !chosen ? <button type="button" className="button quiet" disabled={!picked} onClick={() => setChosen(true)} aria-label={"Choose " + model.id}>Choose</button>
+          : options && (
             <span className="providers-install">
               <select className="providers-select" aria-label={"Quantization of " + model.id} value={dtype} onChange={(event) => setDtype(event.target.value)}>
                 {options.map((q) => <option key={q.dtype} value={q.dtype} disabled={!usable(q)}>{q.dtype} · {sizeText(q.bytes)}{usable(q) ? "" : " (needs WebGPU f16)"}</option>)}
               </select>
               <button type="button" className="button ink" disabled={!picked || state.phase === "installing"}
-                onClick={() => void install({ engine: "transformers", model: model.id, kind, dtype }, picked?.bytes)}>Install</button>
+                onClick={() => void install({ engine: "transformers", model: model.id, kind, dtype }, picked?.bytes)}>{state.phase === "error" ? "Retry" : "Install"}</button>
             </span>
           )}</td>
     </tr>
   );
 }
 
-const HUB_COLUMNS: readonly TableColumn[] = [{ label: "Model" }, { label: "Downloads", width: "6.5rem", align: "end", optional: true }, { label: "Install", width: "11rem", align: "end", hidden: true }];
+const HUB_COLUMNS: readonly TableColumn[] = [{ label: "Model" }, { label: "Download", width: "6.5rem", align: "end", optional: true }, { label: "Install", width: "13rem", align: "end", hidden: true }];
 
 export function HubSearch({ state, gpu, source }: { state: ProvidersState; gpu: GpuSupport | null; source: React.ReactNode }): React.JSX.Element {
   const [query, setQuery] = React.useState("");
@@ -93,12 +96,12 @@ export function HubSearch({ state, gpu, source }: { state: ProvidersState; gpu: 
 const sizes = new Map<string, Promise<number>>();
 const sizeOf = (repo: string): Promise<number> => {
   let size = sizes.get(repo);
-  if (!size) { size = repoBytes(repo).catch(() => 0); sizes.set(repo, size); }
+  if (!size) { size = repoBytes(repo).catch(() => { sizes.delete(repo); return 0; }); sizes.set(repo, size); }
   return size;
 };
 
 function CatalogRow({ entry, gpu, installed }: { entry: (typeof catalog)[number]; gpu: GpuSupport | null; installed: boolean }): React.JSX.Element {
-  const [bytes, setBytes] = React.useState(0);
+  const [bytes, setBytes] = React.useState<number | null>(null);
   const { state, install } = useInstall();
   React.useEffect(() => { void sizeOf(entry.repo).then(setBytes); }, [entry.repo]);
   const kind: ModelKind = entry.kind === "embedding" ? "embedding" : "chat";
@@ -110,10 +113,10 @@ function CatalogRow({ entry, gpu, installed }: { entry: (typeof catalog)[number]
         <InstallProgressBar state={state} />
       </td>
       <td className="is-end providers-num" title="GPU memory it needs">{sizeText(entry.vramMB * 1e6)}</td>
-      <td className="is-end is-optional providers-num">{bytes ? sizeText(bytes) + " download" : ""}</td>
+      <td className="is-end is-optional providers-num">{bytes ? sizeText(bytes) + " download" : bytes === null ? "Checking…" : "Unavailable"}</td>
       <td className="is-end">{installed ? <span className="providers-tag">Installed</span>
         : <button type="button" className="button ink" disabled={!gpu?.webgpu || state.phase === "installing"} title={gpu?.webgpu ? undefined : "WebLLM needs WebGPU"}
-          onClick={() => void install({ engine: "webllm", model: entry.id, kind }, bytes || undefined)} aria-label={"Install " + entry.id}>Install</button>}</td>
+          onClick={() => void install({ engine: "webllm", model: entry.id, kind }, bytes || undefined)} aria-label={"Install " + entry.id}>{state.phase === "error" ? "Retry" : "Install"}</button>}</td>
     </tr>
   );
 }
@@ -139,7 +142,7 @@ export function WebllmCatalog({ state, gpu, source }: { state: ProvidersState; g
   );
   return (
     <DataTable label="WebLLM catalog" columns={WEBLLM_COLUMNS} toolbar={toolbar} attributes={{ "data-webllm-count": rows.length }} empty="No WebLLM models match."
-      footer={rows.length + " " + (rows.length === 1 ? "model" : "models") + ", smallest first" + (rows.length > SHOWN ? "; search to see the other " + (rows.length - SHOWN) : "") + ". WebLLM runs on WebGPU only."}>
+      footer={rows.length + " " + (rows.length === 1 ? "model" : "models") + ", smallest first" + (rows.length > SHOWN ? "; search to see the other " + (rows.length - SHOWN) : "") + ". WebLLM needs WebGPU."}>
       {rows.slice(0, SHOWN).map((entry) => <CatalogRow key={entry.id} entry={entry} gpu={gpu} installed={isInstalled(state, BROWSER_PROVIDERS.webllm.id, entry.id)} />)}
     </DataTable>
   );

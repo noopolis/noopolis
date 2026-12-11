@@ -1,18 +1,16 @@
 // A provider key and a list of models to make available, shared by endpoints and hosted providers. The key field
-// is a password field that can be shown; it never autocompletes into another site's form.
+// stays masked; it never autocompletes into another site's form.
 import * as React from "react";
 import { DataTable, type TableColumn } from "@noopolis/ui/react";
 import type { ModelKind, ProviderEntry } from "../shared/index.ts";
 import { updateProvider } from "../shared/index.ts";
 
 export function KeyField({ label, value, onChange, placeholder }: { label: string; value: string; onChange: (key: string) => void; placeholder: string }): React.JSX.Element {
-  const [shown, setShown] = React.useState(false);
   return (
-    <span className="providers-key">
-      <input type={shown ? "text" : "password"} aria-label={label} autoComplete="off" spellCheck={false} placeholder={placeholder}
+    <label className="providers-field">{label}
+      <input type="password" autoComplete="off" spellCheck={false} placeholder={placeholder}
         value={value} onChange={(event) => onChange(event.target.value)} />
-      <button type="button" className="button quiet" onClick={() => setShown((was) => !was)} aria-pressed={shown}>{shown ? "Hide" : "Show"}</button>
-    </span>
+    </label>
   );
 }
 
@@ -32,7 +30,7 @@ export function ModelChecklist({ provider, models, entry }: { provider: Omit<Pro
   const shown = models.filter((model) => model.id.toLowerCase().includes(filter.toLowerCase()));
   const on = new Set(entry?.models.map((model) => model.id));
   const toolbar = models.length > 8
-    ? <input type="search" aria-label={"Filter " + provider.label + " models"} placeholder={"Filter " + models.length + " models"} value={filter} onChange={(event) => setFilter(event.target.value)} />
+    ? <label className="providers-field">Filter {provider.label} models<input type="search" placeholder={"Filter " + models.length + " models"} value={filter} onChange={(event) => setFilter(event.target.value)} /></label>
     : null;
   return (
     <DataTable label={provider.label + " models"} columns={CHECK_COLUMNS} toolbar={toolbar} className="providers-checklist" attributes={{ "data-model-checklist": provider.id }}

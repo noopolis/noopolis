@@ -48,7 +48,10 @@ export function quantizations(files: readonly { path: string; size?: number }[])
 }
 
 export async function repoQuantizations(repo: string, send: Fetch = fetch): Promise<Quantization[]> {
-  return quantizations(await json<{ path: string; size?: number }[]>(HUB + "/" + repo + "/tree/main/onnx", send));
+  const response = await send(HUB + "/" + repo + "/tree/main/onnx");
+  if (response.status === 404) return [];
+  if (!response.ok) throw Error("Could not read the model files.");
+  return quantizations(await response.json() as { path: string; size?: number }[]);
 }
 
 /** A WebLLM repo's download size: every file at its root. */

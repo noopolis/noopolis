@@ -16,6 +16,14 @@ const waiting = new Map<number, { resolve: (value: unknown) => void; reject: (er
 function modelsWorker(): Worker {
   if (worker) return worker;
   worker = new Worker(new URL("../../../scripts/local-models-worker.ts", import.meta.url), { type: "module", name: "local-models" });
+  const active = worker;
+  active.addEventListener("error", () => {
+    if (worker !== active) return;
+    active.terminate();
+    worker = null;
+    for (const pending of waiting.values()) pending.reject(Error("The model worker stopped."));
+    waiting.clear();
+  });
   worker.addEventListener("message", (event: MessageEvent<Reply>) => {
     const reply = event.data;
     const pending = waiting.get(reply.id);
@@ -32,8 +40,8 @@ function ask(request: object, progress?: (progress: InstallProgress) => void): P
   asked += 1;
   const id = asked;
   return new Promise((resolve, reject) => {
-    waiting.set(id, { resolve, reject, progress });
     modelsWorker().postMessage({ ...request, id });
+    waiting.set(id, { resolve, reject, progress });
   });
 }
 

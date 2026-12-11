@@ -19,6 +19,8 @@ const actsOnLoad = (id: string): boolean =>
 // The CLI's `pnpm start <folder>` adds the folder API plugin; this config knows nothing of it.
 export default defineConfig({
   base: "./",
+  // The models worker first runs on Install. Late dependency optimization would reload the page mid-download.
+  optimizeDeps: { include: ["@huggingface/transformers", "@mlc-ai/web-llm"] },
   resolve: {
     alias: [{ find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") }],
     // Transformers.js loads ONNX Runtime's 27 MB WebAssembly from its pinned CDN path when a browser model first
