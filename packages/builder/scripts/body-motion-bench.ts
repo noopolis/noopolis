@@ -50,8 +50,8 @@ async function arm(page: Page): Promise<void> {
     let gl: WebGL2RenderingContext | null = null, timer: Timer | null = null;
     const pending: [WebGLQuery, number][] = [], byFrame = new Map<number, number>(), getContext = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: Parameters<typeof getContext>) {
-      const context = getContext.apply(this, args);
-      if (args[0] === "webgl2" && this.id === "orbit" && context instanceof WebGL2RenderingContext && !gl) {
+      const context = getContext.apply(this, args), kind: string = args[0];
+      if (kind === "webgl2" && this.id === "orbit" && context instanceof WebGL2RenderingContext && !gl) {
         gl = context;
         timer = gl.getExtension("EXT_disjoint_timer_query_webgl2") as Timer | null;
       }
