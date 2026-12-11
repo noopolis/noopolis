@@ -26,6 +26,7 @@ import {
 } from "./vehicle-interiors.ts";
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
 import type { LiveLooks } from "../../core/index.ts";
+import { momentLook, type Tray } from "./worn-look.ts";
 
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
@@ -81,6 +82,7 @@ export interface TrafficPose {
   underground?: boolean | undefined; inside?: unknown; // inside: in a building, where an umbrella stays furled
   roomLight?: number | undefined;
   task?: number | undefined; // what a working body's arms do (barista-gait.ts)
+  tray?: Tray | undefined; // a tray carried in the right hand at the waist (worn-look.ts momentLook)
 }
 
 // The robot a traffic instance draws in detail: a walker, or the rider of a bicycle, cart or horse.
@@ -343,8 +345,9 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     const occupants = enclosed ? vehicleOccupants(model, pose, seats?.length || 16) : [];
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
-        ? pose.posture : "standing", look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, undefined, looks.profile?.(poseId), pose.task);
-      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }),
+        ? pose.posture : "standing", moment = momentLook(pose.tray, !!pose.inside, posture);
+      const look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, moment, looks.profile?.(poseId), pose.task);
+      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(pose.tray && { tray: pose.tray }),
         ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
       if (look) scale *= look.scale; // a body look draws its own model, size and paint

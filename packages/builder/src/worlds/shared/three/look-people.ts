@@ -10,7 +10,8 @@ import { remapped, restPlaced } from "./look-rest.ts";
 import { drawFace, drawGlasses, drawHead } from "./look-person-head.ts";
 import { drawBeard, drawHair, drawHat, type Skull } from "./look-person-hair.ts";
 import { drawFarBeard, drawFarHair, drawFarHat, farBeard, farHair } from "./look-person-hair-far.ts";
-import { drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
+import { drawApron, drawBag, drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
+import { drawPutBy, drawTray } from "./look-person-tray.ts";
 import { dressPerson } from "./look-person-dress.ts";
 import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
@@ -52,6 +53,8 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   const own = personOf(id, child, profile), p = worn ? dressPerson(own, worn) : own;
   const f = frameOf(p.build, p.age, p.presents), body = frameKey(p.build, p.age, p.presents), head = p.age === "child" ? "kid" : "adult";
   const walk: BodyGait = [gaitKinds.person, f.tune], seated = pose === "seated", kid = p.age === "child", soft = p.presents === "woman" && p.age !== "child";
+  // A tray in the right hand takes that arm (look-person-tray.ts); a seated body holds none.
+  const tray = !!p.tray && !seated;
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
@@ -66,7 +69,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     const headPart = (key: string, draw: (m: MeshSink) => void): CityMesh => lookPart(key, still, headSized(draw, headScale(kid, near)));
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
     const list = [
-      lookPart(`person/body/${body}/${p.garment}/${pose}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near)),
+      lookPart(`person/body/${body}/${p.garment}/${pose}${tray ? "/tray" : ""}/${level}`, walk, (m) => drawBody(m, f, p.garment, seated, near, tray)),
       headPart(`person/head/${head}/${p.shape}/${soft ? "f/" : ""}${level}`, (m) => drawHead(m, p.age, p.shape, near, undefined, soft)),
     ];
     if (near) list.push(headPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, (m) => drawFace(m, p.age, p)));
@@ -87,15 +90,19 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       list.push(lookPart(`person/bag/${body}/${bag}/${level}`, walk, (m) => drawBag(m, f, bag, near, seated)));
     if (p.cane && !seated) list.push(lookPart(`person/cane/${body}/${level}`, walk, (m) => drawCane(m, f, near)));
     if (p.scarf) list.push(lookPart(`person/scarf/${body}/${p.garment === "coat"}/${level}`, walk, (m) => drawScarf(m, f, p.garment === "coat", near)));
+    if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
+    if (tray) list.push(lookPart(`person/tray/${body}/${p.garment}/${p.tray}/${level}`, still, (m) => drawTray(m, f, p.garment, p.tray === "full", near)));
+    const { putBy } = p;
+    if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${level}`, still, (m) => drawPutBy(m, f, putBy.coat, putBy.bag, near)));
     const umbrella = worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
-    if (umbrella !== undefined && !seated)
+    if (umbrella !== undefined && !seated && !tray)
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
   };
   // Close up the body and the head are drawn afresh; what is worn on them is the near model's. Both levels are built
   // the first time a body comes that close, so a crowd seen from afar builds neither.
   const closeParts = (near: readonly CityMesh[]): CityMesh[] => pose === "sleeping" ? [...near] : [
-    shared(`person/close-body/${body}/${p.garment}/${pose}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age), true),
+    shared(`person/close-body/${body}/${p.garment}/${pose}${tray ? "/tray" : ""}`, walk, (m) => drawCloseBody(m, f, p.garment, seated, p.age, tray), true),
     shared(`person/close-head/${head}/${p.shape}${soft ? "/f" : ""}`, still, headSized((m) => drawHead(m, p.age, p.shape, true, 24, soft), headScale(kid, true)), true),
     // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
     ...near.slice(3),

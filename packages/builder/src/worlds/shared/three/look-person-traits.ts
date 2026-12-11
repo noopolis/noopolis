@@ -46,6 +46,12 @@ export interface Person {
   palette: Palette;
   // Height against the classic robot.
   scale: number;
+  // A waist apron over the front of the legs (the Clothing apron).
+  apron?: boolean;
+  // A tray carried at the waist in the right hand (worn-look.ts momentLook).
+  tray?: "full" | "empty";
+  // Seated indoors: the coat and bag put by on the chair behind them, in the accent colour.
+  putBy?: { coat: boolean; bag: Bag };
 }
 
 type Weighted<T> = readonly (readonly [T, number])[];

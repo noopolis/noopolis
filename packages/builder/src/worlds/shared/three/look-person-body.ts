@@ -90,11 +90,13 @@ function seatedLegs(m: MeshSink, f: Frame, garment: Garment, near: boolean): voi
   if (skirt) shell(m, "x", [[-.04, .43, 0, Math.min(f.hip + .03, f.tune - .012), .05], [.27, .42, 0, Math.min(f.hip + .045, f.tune - .012), .045]], skirt, sides, .85);
 }
 
-function arms(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean): void {
+function arms(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean, free: boolean): void {
   const r = f.armR, top = dress(garment).top, sides = near ? 10 : 6;
   for (const side of [-1, 1]) {
     const z = side * f.armZ;
     ball(m, -.006, .745, z, r * 1.12, r * 1.05, r * 1.1, top, sides);
+    // A right arm that holds something (a tray, look-person-tray.ts) is drawn with what it holds.
+    if (free && side > 0 && !seated) continue;
     if (seated) {
       limb(m, [-.006, .76, z, r], [.02, .58, z, r * .9], top, sides);
       limb(m, [.01, .57, z, r * .88], [.2, .47, z, r * .72], sleeve, sides);
@@ -110,12 +112,13 @@ function arms(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: bo
   }
 }
 
-/** A person's body below the neck, standing or seated, at one level of detail. */
-export function drawBody(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean): void {
+/** A person's body below the neck, standing or seated, at one level of detail; with `free` the right arm is left to
+ * what it holds. */
+export function drawBody(m: MeshSink, f: Frame, garment: Garment, seated: boolean, near: boolean, free = false): void {
   if (seated) seatedLegs(m, f, garment, near);
   else standingLegs(m, f, garment, near);
   torso(m, f, garment, seated, near);
-  arms(m, f, garment, seated, near);
+  arms(m, f, garment, seated, near, free);
   limb(m, [-.006, .79, 0, f.legR * .78], [-.002, f.headY - f.headR[1] * .5, 0, f.legR * .72], skin, near ? 10 : 6);
 }
 

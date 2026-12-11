@@ -14,8 +14,7 @@ interface Visit { since: number; until?: number | undefined; seat: Placed }
 interface Cafe { place: string; maker: string; runner: string; visits: Map<string, Visit>; service?: CafeService | undefined }
 
 const placed = (anchor: Anchor | undefined): Placed | undefined => anchor && !anchor.offstage ? anchor : undefined;
-// Held about at the runner's waist, a little ahead of it, in the cafe's metres.
-const CARRY_AHEAD = .32, CARRY_UP = .92, SALE_SHOWS_AFTER = 3600;
+const SALE_SHOWS_AFTER = 3600;
 
 /** The cafes of a design that keep a stationary maker at the counter and a runner who walks the room. */
 export function counterCafes(project: Society): { place: string; maker: string; runner: string }[] {
@@ -72,8 +71,9 @@ export function createCafeServices(project: Society): CafeServices {
         if (maker >= 0) poses[maker] = { ...poses[maker]!, at: [...service.maker], heading: service.front, seated: false, posture: "standing",
           moving: false, stride: 1, step: now.phase, task: taskTune(now.task), inside };
         const runner = at(cafe.runner), walk = now.runner;
+        // The runner carries each cup out and back on a tray in the right hand, at the waist (look-person-tray.ts).
         if (runner >= 0 && walk) poses[runner] = { ...poses[runner]!, at: [...walk.at], heading: walk.heading, seated: false,
-          posture: "standing", moving: walk.moving, stride: walk.moving ? walk.walked : 0, step: undefined, inside };
+          posture: "standing", moving: walk.moving, stride: walk.moving ? walk.walked : 0, step: undefined, inside, tray: walk.carrying };
         const prop = (key: string, model: string, point: Point3, heading = service.front): void => {
           props.push({ id: cafe.place + "/" + key, mode: "cart", vehicleModel: model, parked: true, at: [...point], heading, scale: m, inside });
         };
@@ -83,11 +83,6 @@ export function createCafeServices(project: Society): CafeServices {
           const model = cup.full ? "cup" : "cup-empty";
           if (cup.where === "pass") prop("cup/" + cup.guest, model, service.passCup);
           else if (cup.where === "table") { const point = service.tableCup(cup.guest); if (point) prop("cup/" + cup.guest, model, point); }
-        }
-        if (walk?.carrying) {
-          const [x, y, z] = walk.at, h = walk.heading;
-          prop("carried", walk.carrying === "full" ? "cup" : "cup-empty",
-            [x + Math.cos(h) * CARRY_AHEAD * m, y + CARRY_UP * m, z + Math.sin(h) * CARRY_AHEAD * m], h);
         }
       }
       return props;

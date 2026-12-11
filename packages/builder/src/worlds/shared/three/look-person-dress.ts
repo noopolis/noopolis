@@ -25,22 +25,26 @@ function bodyGarment(person: Person, look: WornLook): Garment {
   return person.garment;
 }
 
-/** `person` in the garments of `look`; slots the look leaves empty keep the person's own. */
+/** `person` in the garments of `look`; slots the look leaves empty keep the person's own. Seated indoors (`settled`) the
+ * coat or jacket and any bag are put by on the chair: the body wears the top beneath. */
 export function dressPerson(person: Person, look: WornLook): Person {
-  const garment = bodyGarment(person, look), palette: number[] = [...person.palette];
+  const worn = bodyGarment(person, look), coat = worn === "coat" || worn === "jacket", palette: number[] = [...person.palette];
+  const garment = look.settled && coat ? (person.ownCut && person.garment !== "coat" && person.garment !== "jacket" ? person.garment : "fitted") : worn;
   const set = (slot: number, hex: string): void => { palette[slot] = packRgb(hex); };
   const outer = look.outer && outerColors[look.outer];
   if (outer) set(ACCENT, outer);
   if (garment === "coat" || garment === "jacket") palette[SLEEVE] = palette[ACCENT]!;
-  else if (look.top === "sweater" || look.top === "tunic") palette[SLEEVE] = packRgb(person.shirt);
+  else if (look.top === "sweater" || look.top === "tunic" || garment !== worn) palette[SLEEVE] = packRgb(person.shirt);
   if (look.legs === "shorts" || garment === "dress" || garment === "skirt") palette[SHIN] = palette[SKIN]!;
   else if (look.legs === "trousers") palette[SHIN] = palette[LOWER]!;
   if (look.feet === "boots" || look.feet === "sandals") set(SHOES, shoeColors[look.feet]);
   const headscarf = look.head === "headscarf";
-  return {
+  const dressed: Person = {
     ...person, garment, palette: palette as Palette,
     ...(look.head && { hat: hats[look.head], ...(headscarf && { hair: "headscarf" as const }) }),
     ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
-    ...(look.carry === "scarf" && { scarf: true }),
+    ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),
   };
+  if (!look.settled || (!coat && dressed.bag === "none")) return dressed;
+  return { ...dressed, bag: "none", putBy: { coat, bag: dressed.bag } };
 }

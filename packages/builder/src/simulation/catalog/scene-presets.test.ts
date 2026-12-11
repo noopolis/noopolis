@@ -73,7 +73,7 @@ test("Brewed Awakening's talk knows the jobs: Crema-12 makes the drinks at the c
   assert.match(duties("crema-12"), /at the counter/);
   assert.match(duties("crema-12"), /never leaves it/);
   assert.match(duties("crema-12"), /grind, pull shots, steam milk/);
-  assert.match(duties("max-blackwood"), /Take the orders and call them to Crema-12, carry the drinks to the tables, clear the cups and take payment/);
+  assert.match(duties("max-blackwood"), /Take the orders and call them to Crema-12, carry the drinks out on your tray, clear the cups and take payment/);
 });
 
 test("Brewed Awakening ships with Payroll: its till pays Crema-12 and Max a wage at 18:00", () => {

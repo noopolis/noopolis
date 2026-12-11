@@ -62,9 +62,13 @@ test("the maker never leaves its post while it makes the drink, and the runner c
   assert.ok(frames.some(({ runner }) => runner.moving && !near(runner, 2.4, 0, .5)), "the runner walks the room");
   assert.ok(frames.some(({ runner }) => near(runner, 1, 3, .4)), "the runner reaches Gus's table");
   const where = (model: string, key: string) => frames.find(({ props }) => props.some((p) => p.vehicleModel === model && p.id === "cafe/" + key))?.t;
-  const pass = where("cup", "cup/gus"), carried = where("cup", "carried"), sale = where("sale", "sale");
+  const pass = where("cup", "cup/gus"), sale = where("sale", "sale");
+  const carried = frames.find(({ runner }) => runner.tray === "full")?.t, back = frames.find(({ runner }) => runner.tray === "empty")?.t;
   assert.ok(sale !== undefined && pass !== undefined && carried !== undefined, "a sale, a cup on the pass and a cup carried");
   assert.ok(sale < pass && pass < carried, "rung up, then made, then carried out");
+  assert.ok(back !== undefined && back > carried, "the empty cup goes back on the tray");
+  assert.ok(frames.every(({ runner, props }) => !runner.tray || props.every((p) => !p.id?.endsWith("/carried"))),
+    "a carried cup rides on the runner's tray, never as a cup floating in front of them");
   assert.ok(frames.every(({ props }) => props.some((p) => p.vehicleModel === "till")), "the till stays on the counter");
   assert.ok(frames.at(-1)!.props.every((p) => p.id !== "cafe/cup/gus"), "the cup is cleared after Gus leaves");
 });
