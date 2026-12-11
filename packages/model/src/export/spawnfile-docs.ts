@@ -1,4 +1,6 @@
 // The TEAM.md and AGENTS.md documents a Spawnfile export writes when a design has no custom prompt.
+import { weekdayName } from "../civics/civics-effects.ts";
+import { meetingWhen } from "../project/group-meetings.ts";
 import type { ExportModel, ExportPerson, ExportRelation, ExportRoot, ExportTeam } from "./spawnfile-model.ts";
 
 const label = (model: ExportModel, id: string | null) => {
@@ -45,6 +47,8 @@ export const teamDoc = (model: ExportModel, team: ExportTeam | ExportRoot, isRoo
       ...section("Purpose", team.description),
       ...section("Members", members),
       ...section("Dynamics", "dynamics" in team ? team.dynamics : ""),
+      ...section("Meetings", "meets" in team && team.meets ? "Members meet at " + (model.teams.get(team.meets.place)?.name ?? team.meets.place) + " "
+        + meetingWhen(team.meets, weekdayName) + "." : ""),
       ...section("Relations", relationLines(model, team.relations)),
       ...section("Civic order", team.id === model.civic.home ? model.civic.order : ""),
     ]

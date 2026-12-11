@@ -1,4 +1,4 @@
-import { civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock,
+import { civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -13,7 +13,7 @@ import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoal
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
-import { withCivicRoutines } from "./live-civic.ts";
+import { civicDay, withCivicRoutines } from "./live-civic.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
 import { MAX_WORLD_TICKS, sessionPassTicks } from "./live-passes.ts";
@@ -64,7 +64,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const world = (authoredSimfile
     ? parseProjectWorld({ ...projectFiles, Simfile: authoredSimfile }, "Simfile").world
     : parse(source)) as LiveWorld;
-  const project = withCivicRoutines(unruled, declared.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0);
+  // The groups that meet on the day the session plays send their members there; then the rules reshape every day.
+  const opening = declared.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0;
+  const project = withCivicRoutines(withMeetings(unruled, civicDay(declared), opening), opening);
   const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
   const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";

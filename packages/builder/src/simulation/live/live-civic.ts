@@ -1,10 +1,10 @@
 // The civic rules in the session: every routine as the rulebook allows it on the day the session plays. The page
-// names that day (`liveSession.civicDay`, 0 is a Monday) only while a rule depends on the weekday or a live edit
-// splits the day, and compiles again when the day turns, so a place closed on Sundays is empty on Sundays only.
+// names that day (`liveSession.civicDay`, 0 is a Monday) only while a rule or a weekly meeting depends on the weekday
+// or a live edit splits the day, and compiles again when the day turns, so a place closed on Sundays is empty on Sundays only.
 // A rule edited while the session plays holds from the next tick: the page keeps the rulebook it replaced, with the
 // minute it stopped holding (`liveSession.civicEpochs`), so the session it compiles next plays the same day up to
 // the edit and the new rules after it.
-import { byWeekday, civicRuleSchema, withRuledRoutines, type CivicRule, type RuleEpoch, type Society } from "@noopolis/model";
+import { byWeekday, civicRuleSchema, meetsWeekly, withRuledRoutines, type CivicRule, type RuleEpoch, type Society } from "@noopolis/model";
 
 const rulebooks = civicRuleSchema.array();
 
@@ -39,10 +39,10 @@ export function afterCivicEdit(project: Society, rules: readonly CivicRule[], un
 }
 
 /** The project to compile on `day`, the day starting at the run minute `dayStart`: the day is named only while a rule
- * depends on the weekday or an edit falls on it, and edits before the day are forgotten. */
+ * or a group's weekly meeting depends on the weekday or an edit falls on it, and edits before the day are forgotten. */
 export function onCivicDay(project: Society, day: number, dayStart = 0): Society {
   const epochs = civicEpochs(project), kept = epochs.filter((epoch) => epoch.until > dayStart);
-  const named = byWeekday(project.civics?.rulebook.rules ?? []) || kept.length > 0;
+  const named = byWeekday(project.civics?.rulebook.rules ?? []) || meetsWeekly(project) || kept.length > 0;
   if (kept.length === epochs.length && (!named || civicDay(project) === day)) return project;
   const session = { ...project.liveSession };
   delete session["civicEpochs"];

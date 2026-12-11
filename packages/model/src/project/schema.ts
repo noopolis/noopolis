@@ -11,6 +11,7 @@ import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { personClothesSchema } from "./clothing.ts";
 import { appearanceSchema } from "./appearance.ts";
+import { groupMeetingSchema } from "./group-meeting-schema.ts";
 import { personMindSchema, tripSchema } from "./person-fields.ts";
 
 export { tripSchema };
@@ -123,23 +124,14 @@ export const teamSchema = z.looseObject({
   mode: z.string(),
   leadId: z.string().nullable().optional(),
   dynamics: z.string(),
+  meets: groupMeetingSchema.optional(), // Its weekly meeting, which every member's day keeps (group-meetings.ts).
   groupType: z.string().optional(),
   mapSymbol: z.string().optional(),
   buildingUse: z.string().optional(),
-  // Street frontage. A window is staff standing in a lit street window. A terrace
-  // is outdoor seats filled from the place's visitors.
+  // Street frontage. A window is staff standing in a lit street window. A terrace is outdoor seats for visitors.
   frontage: z.object({
-    window: z.object({
-      tone: z.enum(["red-light"]),
-      from: z.string(),
-      to: z.string(),
-      slots: z.number().int().positive().max(12).optional(),
-    }).optional(),
-    terrace: z.object({
-      seats: z.number().int().positive().max(24),
-      from: z.string(),
-      to: z.string(),
-    }).optional(),
+    window: z.object({ tone: z.enum(["red-light"]), from: z.string(), to: z.string(), slots: z.number().int().positive().max(12).optional() }).optional(),
+    terrace: z.object({ seats: z.number().int().positive().max(24), from: z.string(), to: z.string() }).optional(),
   }).optional(),
   // Explicit multi-function place affordances; an explicit [] is authoritative and suppresses defaults.
   affordances: z.array(placeAffordanceSchema).optional(),

@@ -41,6 +41,17 @@ test("the page names the day only while a rule depends on the weekday", () => {
   assert.deepEqual(departures(onCivicDay(weekly, 6)), [], "Sunday: the café is shut, so the owner stays home");
 });
 
+test("a group that meets on Saturdays sends its members there on Saturdays only, as the page names the day", () => {
+  const s = town([]);
+  s.teams.push({ ...teamFields("circle", "Neighbours' Circle"), groupType: "Circle", meets: { place: "cafe", days: ["sat"], time: "10:00", minutes: 90 } });
+  s.people.push({ id: "lea", name: "Lea", role: "", story: "", goal: "", instructions: "", teamIds: ["home", "circle"], tools: [] });
+  s.people[0]!.teamIds.push("circle");
+  s.liveSession = { startMinute: 7 * 60 };
+  assert.equal(civicDay(onCivicDay(s, 5)), 5);
+  assert.deepEqual(departures(onCivicDay(s, 4)).sort(), ["15:00", "23:30"], "Friday as usual: Lea stays home");
+  assert.deepEqual(departures(onCivicDay(s, 5)).sort(), ["09:45", "09:45", "11:30", "11:30", "15:00", "23:30"], "both walk to the café and back");
+});
+
 test("a rule edited while the session plays holds from the edit: the session compiled next replays the day as it went", () => {
   // Quiet hours added at 22:30 on the first day: the owner leaves the café then, not at 22:00 as if they always held.
   const edited = afterCivicEdit(town([quiet]), [], 22 * 60 + 30);
