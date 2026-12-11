@@ -50,8 +50,9 @@ async function inspect(page: Page, name: string) {
   await dock.getByRole("button", { name: "Show full timeline" }).click();
   const drawer = page.getByRole("region", { name: "Expanded timeline" });
   const timeline = await drawer.locator(".tl-tracks-col").innerHTML();
+  const day = await drawer.getByText(/^Day [0-9,]+$/).first().innerText();
   await screenshot(page, name);
-  return { tick: await dock.getAttribute("data-live-tick"), clock: await drawer.locator(".tl-clock").innerText(),
+  return { day, tick: await dock.getAttribute("data-live-tick"), clock: await drawer.locator(".tl-clock").innerText(),
     speed: await dock.getAttribute("data-live-speed"), feed, minds, profile, history, timeline };
 }
 
@@ -131,8 +132,13 @@ test("Berlin resumes its paid household, profile, Feed and recorded timeline aft
   await page.locator('.pov-now[data-tick="' + before.tick + '"]').waitFor();
   await page.getByLabel("Holding now", { exact: true }).getByText("160", { exact: true }).waitFor();
   await screenshot(page, "live");
+  await drawer.locator(".tl-play-btn").click();
+  await page.waitForFunction(saved => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= saved + 2, Number(before.tick));
+  await drawer.locator(".tl-play-btn").click();
+  const continued = await page.locator(settled).getAttribute("data-live-tick");
+  await page.getByLabel("Holding now", { exact: true }).getByText("160", { exact: true }).waitFor();
   if (shots) await writeFile(path.join(shots, "result.json"), JSON.stringify({
-    clock: before.clock, tick: before.tick, replayTick: tick, balance: 160, replayBalance: 100, fps,
+    day: before.day, clock: before.clock, tick: before.tick, continued, replayTick: tick, balance: 160, replayBalance: 100, fps,
     matched: Object.keys(before), editTick, residents: town.people.length,
   }, null, 2));
 });
