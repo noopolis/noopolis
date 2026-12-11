@@ -82,9 +82,9 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name));
     }
-    // A line that says again what was just said here, or what the speaker said before, is not a reply.
-    const mine = options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": ")).map(textOf);
-    if (!text || heard.some((entry) => plain(textOf(entry)) === plain(text ?? "")) || mine.some((before) => repeats(text ?? "", before))) return false;
+    // A line that says again what was just said here, by anyone, or what the speaker said before, is not a reply.
+    const before = [...heard, ...options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": "))].map(textOf);
+    if (!text || before.some((line) => repeats(text ?? "", line))) return false;
     await options.say(speaker.id, text);
     if (council) options.deliberated?.(council);
     options.said(speaker.id, place, text);

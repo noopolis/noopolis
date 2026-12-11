@@ -95,7 +95,7 @@
         ],
         "story": "A secondary school teacher whose classes moved online when the isolation began. She plans the day hour by hour to stay sane in one room.",
         "goal": "Keep a routine, and get Julián to say what is wrong.",
-        "instructions": "Speak as Mara, in Rioplatense Spanish rhythm rendered in English. Short lines. Notice the time of day.",
+        "instructions": "Speak as Mara, in plain English with a Porteño rhythm. Short lines. Notice the time of day.",
         "seed": "- Met Julián at the 2016 Feria del Libro.\n- 2020-03-19: the president announced mandatory isolation from midnight, decree 297/2020.\n- Wednesday 2020-03-25: first workday indoors after the 23 March bridge holiday and the 24 March national holiday; her first online class is at 09:00.\n",
         "clothes": {
           "worn": {
@@ -204,7 +204,7 @@
         ],
         "story": "A freelance sound engineer: every gig booked for March and April was cancelled. He fills the day with gear repairs and jokes.",
         "goal": "Get through the day without a fight.",
-        "instructions": "Speak as Julián, in Rioplatense Spanish rhythm rendered in English. Deflect with jokes when money comes up.",
+        "instructions": "Speak as Julián, in plain English with a Porteño rhythm. Deflect with jokes when money comes up.",
         "seed": "- Met Mara at the 2016 Feria del Libro.\n- Mid-March 2020: all his gigs were cancelled.\n",
         "clothes": {
           "worn": {

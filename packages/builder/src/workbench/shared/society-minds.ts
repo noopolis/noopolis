@@ -284,7 +284,7 @@ export function profileRunAgents(project: Society) {
       ...(person.senses && { senses: person.senses }),
       ...(clothing && { clothes: clothesOf(project, person) }),
       knows: knownBy(project, person),
-      ...(innerParts(person).length && { parts: innerParts(person).map((part) => ({ name: part.name, voice: part.voice })) }),
+      ...(innerParts(person).length && { parts: innerParts(person).map((part) => ({ name: part.name, voice: part.voice })), ...(person.story.trim() && { story: person.story.trim() }) }),
     };
   });
 }

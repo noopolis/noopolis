@@ -47,8 +47,8 @@ describe("inner council", () => {
       pushes: [{ part: "Persona", text: "Make a joke about Nico's football team." }, { part: "Shadow", text: "Tell her about the rent before she finds out." }],
       winner: "Shadow", said: "Mara, I borrowed the rent from Nico. I should have told you.",
     });
-    expect(systems[0]).toContain("Only Julián's other inner parts hear you");
-    expect(prompts[1]).toContain("The other parts said:\nPersona: Make a joke");
+    expect(systems[0]).toContain("Nobody but Julián's other inner voices ever hears you");
+    expect(prompts[1]).toContain("The other inner voices said:\nPersona: Make a joke");
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");
   });
 

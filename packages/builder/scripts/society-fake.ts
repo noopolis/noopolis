@@ -26,7 +26,7 @@ const LINES = ["Morning, the kettle is on", "Mate please, the yerba is fresh", "
   "Lunch at one then, milanesas", "Deal, and we clap at nine tonight", "Nico called again, by the way", "Then tell me what he wanted"];
 /** An inner part's advice, or the person's FOLLOW and SAY after its council: the line is the next of LINES. */
 export function councilLine(prompt: string): string | undefined {
-  const parts = /\n\nYour inner parts:\n(\w+)/.exec(prompt);
+  const parts = /\n\nYour inner voices:\n(\w+)/.exec(prompt);
   if (parts) return "FOLLOW: " + parts[1] + "\nSAY: " + LINES[(/What was said so far:\n([\s\S]*?)\n\n/.exec(prompt)?.[1]?.split("\n").length ?? 0) % LINES.length];
   return /\n\n\w+:$/.test(prompt) && !/^Time: /m.test(prompt) ? "Keep it kind." : undefined;
 }

@@ -2,7 +2,7 @@
 // in turn, hearing the parts before it; then the person follows one of them and says one line. The council is private:
 // nothing here goes through the world's hearing, only the line the caller says afterwards.
 import { voiceRule, type AgentMindSpec } from "./society-bodies.ts";
-import { IN_WORLD, inWorld } from "./in-world.ts";
+import { inWorld } from "./in-world.ts";
 import { spokenLine } from "./society-talk-line.ts";
 
 export interface CouncilPush { part: string; text: string }
@@ -10,7 +10,7 @@ export interface CouncilPush { part: string; text: string }
 export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string }
 
 export interface DeliberateInput {
-  speaker: Pick<AgentMindSpec, "name" | "role" | "brief" | "soul" | "parts">;
+  speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "brief" | "soul" | "parts">;
   /** Who else is present, as "Name (role)". */
   others: string;
   where: string;
@@ -49,30 +49,40 @@ export function readDecision(reply: string, name: string, parts: readonly string
 export const advice = (reply: string, part: string): string =>
   spokenLine(reply, part).replace(/^(?:you (?:should )?say|say)\s*[,:]?\s*/i, "").replace(/^["\u201c']+/, "").replace(/\s*\bwhy\?$/i, "").trim();
 
-const scene = (input: DeliberateInput): string =>
-  "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + ".\n"
-  + (input.heard.length ? "What was said so far:\n" + input.heard.join("\n") : "Nobody has spoken yet.");
+// The person's own lines read as "You (Mara):", so a small model never answers itself or calls itself by name.
+const scene = (input: DeliberateInput): string => {
+  const own = input.speaker.name + ": ";
+  const lines = input.heard.map((line) => (line.startsWith(own) ? "You (" + input.speaker.name + "): " + line.slice(own.length) : line));
+  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + ".\n"
+    + (lines.length ? "What was said so far:\n" + lines.join("\n") : "Nobody has spoken yet.");
+};
+
+/** The rule that keeps every council line plain: small models drift into poetry and into other languages. */
+const PLAIN = "Use plain everyday English about real things: this morning, the flat, work, money, the two of you. No metaphors, no poetry, no stage directions."
+  + " Never mention bodies, agents, models, programs, simulations or assistants.";
 
 /** Runs one council: every part pushes once, then the person picks one and says a line. */
 export async function deliberate(input: DeliberateInput): Promise<{ pushes: CouncilPush[]; winner: string; said: string }> {
   const { speaker } = input;
   const parts = speaker.parts ?? [];
-  const who = speaker.name + (speaker.role ? ", " + speaker.role : "");
+  const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "");
+  const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
   const pushes: CouncilPush[] = [];
   for (const part of parts) {
-    const system = "You are " + part.name + ", one inner part of " + who + ". " + part.voice
-      + (speaker.brief ? " " + speaker.name + "'s aim: " + speaker.brief : "")
-      + " Only " + speaker.name + "'s other inner parts hear you; nobody else ever does. Advise " + speaker.name
-      + " in one short sentence, under 20 words: what to say next and why, from your own standpoint. Give advice, not the line itself. " + IN_WORLD;
-    const prompt = scene(input) + (pushes.length ? "\n\nThe other parts said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
+    const system = "You are " + part.name + ", one voice inside the head of " + who + " " + part.voice
+      + " Nobody but " + speaker.name + "'s other inner voices ever hears you."
+      + " Give " + speaker.name + " one piece of advice for the next thing to say to " + to + ", from what you want: under 20 words, starting with a verb"
+      + " (Ask, Tell, Admit, Hide, Joke, Change the subject...). Advice only, never the line itself."
+      + " Push for what you want, not what the other voices want: never repeat their advice; disagree with them if you want something else. " + PLAIN;
+    const prompt = scene(input) + (pushes.length ? "\n\nThe other inner voices said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
     const text = inWorld(advice(await input.ask(system, prompt), part.name));
     if (text) pushes.push({ part: part.name, text });
   }
-  const system = "You are " + who + "." + (speaker.brief ? " " + speaker.brief : "") + " You are a person, not an assistant: never offer help."
-    + " Your inner parts just argued about what you say next. Follow one of them and say one casual line out loud, under 25 words."
+  const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are a person at home with " + to + ", not an assistant."
+    + " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words."
     + (input.heard.length ? " Answer the last thing said. Never repeat something you already said." : " Start the conversation.")
-    + " " + IN_WORLD + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the part you follow>\nSAY: <your line>";
-  const prompt = scene(input) + "\n\nYour inner parts:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") + "\n\nFOLLOW:";
+    + " " + PLAIN + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
+  const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") + "\n\nFOLLOW:";
   const reply = await input.ask(system, prompt);
   const decision = readDecision(reply, speaker.name, pushes.map((push) => push.part));
   return { pushes, said: decision.said, winner: decision.winner || closestPart(decision.said, pushes) };
