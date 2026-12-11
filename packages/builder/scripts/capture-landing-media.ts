@@ -139,6 +139,7 @@ async function seekClockToTime(page: Page, targetTime: string): Promise<void> {
   await setCleanChrome(page, false);
   const activityBtn = page.getByRole("button", { name: "Show session activity" });
   await activityBtn.click();
+  await page.locator(".activity-time-chip").click();
   const timeInput = page.locator(".activity-time-input");
   await timeInput.waitFor({ timeout: 15000 });
   await timeInput.fill(targetTime);

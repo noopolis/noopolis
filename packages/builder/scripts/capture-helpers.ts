@@ -11,7 +11,7 @@ const execFileAsync = promisify(execFile);
 
 export const CAPTURE_CSS = `
 .topbar, .rail, .workspace-sidebar, .outline-panel, .inspector, .world-hud, .view-dock,
-.stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap,
+.stage-tools, .stage-bottom, .add-wrap, .orbit-nodes, .orbit-pages, .city-minimap, .map-dock, .gesture-hint,
 .map-credit, .load-progress, .city-route-warning, .street-tooltip, #toast, #dialog,
 .city-district, .city-building, .city-landmark {
   display: none !important;
@@ -102,6 +102,8 @@ export async function readCaptureStats(page: Page): Promise<LiveCaptureStats> {
 export async function jumpToClockTime(page: Page, targetTime: string): Promise<void> {
   const activityBtn = page.getByRole("button", { name: "Show session activity" });
   await activityBtn.click();
+  // The panel shows the time as a chip; the field opens when it is clicked.
+  await page.locator(".activity-time-chip").click();
   const timeInput = page.locator(".activity-time-input");
   await timeInput.waitFor({ timeout: 15000 });
   await timeInput.fill(targetTime);

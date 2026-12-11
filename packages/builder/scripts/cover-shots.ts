@@ -144,8 +144,8 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     id: "society-scene-brewed-awakening",
     ref: "society/scene-brewed-awakening",
     seed: 42,
-    targetTime: "07:40",
-    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 1.6, tilt: 0.5 },
+    targetTime: "08:50",
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
   },
   {
     id: "society-scene-office-day",
@@ -301,7 +301,7 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     id: "preset-brewed-awakening",
     ref: "team/brewed-awakening",
     seed: 42,
-    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 1.6, tilt: 0.5 },
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
   },
   {
     id: "preset-luna-mind",
