@@ -138,12 +138,18 @@ function turned(floor: WorldFloor, frame: PlaceFrame): WorldFloor {
 
 // The same floor in steps, a room a step: a view opens a big floor (a hall of eighty studios) over a few frames.
 export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSteps<FullWorldFloor> {
-  const floor = yield* floorInPlanInSteps(place, index, undefined);
-  // Turning every face of a furnished landmark into the world is a step of its own.
-  if (floor.frame) yield;
-  const world = floor.frame ? turned(floor, floor.frame) : floor;
-  return { ...world, robotBodies: world.robotBodies ?? [] };
+  const floor = yield* floorInPlanInSteps(place, index, undefined), frame = floor.frame;
+  if (!frame) return { ...floor, robotBodies: floor.robotBodies ?? [] };
+  // A furnished landmark's faces turn into the world a few thousand a step.
+  const faces: MeshFace[] = [];
+  for (const [i, face] of floor.faces.entries()) {
+    if (i % TURN_FACES === 0) yield;
+    faces.push({ ...face, points: face.points.map((p) => toWorld(frame, p)) });
+  }
+  const world = turned({ ...floor, faces: [] }, frame);
+  return { ...world, faces, robotBodies: world.robotBodies ?? [] };
 }
+const TURN_FACES = 1500;
 
 export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;
 export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;
