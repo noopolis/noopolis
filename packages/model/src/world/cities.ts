@@ -321,6 +321,8 @@ export const cityDefinitionSchema = z.strictObject({
   roofs: roofsSchema.optional(),
   streetscape: streetscapeSchema.optional(),
   terrain: cityTerrainSchema.optional(),
+  // Canals cut below the street: how far, in metres, the water lies under the quay's top.
+  canals: z.strictObject({ quayDropM: z.number().min(0).max(5) }).optional(),
   palette: cityPaletteSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
   // Cities on the same ground (a district's own map) whose landmarks, as their areas and builders, this city takes too.

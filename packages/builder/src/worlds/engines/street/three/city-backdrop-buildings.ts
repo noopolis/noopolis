@@ -1,6 +1,7 @@
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
-import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { cabinFloor, houseboatPrism } from "../layout/city-canal-level.ts";
 import { redRoomEdge } from "../layout/city-map-night-windows.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
@@ -21,8 +22,8 @@ import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
-import { FacadeStyle, type FacadeStyleId } from "../../../shared/three/index.ts";
-import type { TileSpan } from "../../../shared/three/index.ts";
+import { drawHull } from "./city-houseboat-hull.ts";
+import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
@@ -122,10 +123,8 @@ function spireOf(outer: readonly Point2[], top: number, floor: number, size: num
 // A building's shell; a part (`outline` given) wears its outline's colours and windows and its own mapped roof.
 export function shellOf(building: MapBuilding, outline: MapBuilding = building, city = "amsterdam", maxTop?: number): Shell {
   const seed = hashOf(outline.index), boat = building.use === "houseboat", part = outline !== building;
-  const floor = (boat ? WATER_Y : GROUND_Y) + (boat ? 0 : building.base);
-  const capped = maxTop !== undefined && !boat && building.top > maxTop;
-  const top = boat ? WATER_Y + Math.min(1.3, Math.max(0.7, building.top - building.base))
-    : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
+  const floor = boat ? cabinFloor(city) : GROUND_Y + building.base, capped = maxTop !== undefined && !boat && building.top > maxTop;
+  const top = boat ? houseboatPrism(building, city)[1] : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(ringArea(outer));
   const streetscape = cityStreetscape(city), classical = streetscape?.buildingDressing === "classical-masonry";
   const lower = !boat && (building.base === 0 || (classical && !part)) && ["house", "shop", "works"].includes(outline.use);
@@ -217,6 +216,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
+    else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     roof(sink, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));

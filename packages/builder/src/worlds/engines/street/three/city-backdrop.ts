@@ -12,7 +12,8 @@
 // baked once (city-backdrop-light.ts). Each tile records the vertices every building takes, so a building opened in the cutaway, and those
 // standing in front of it, can be left out of the solid city.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
-import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.ts";
+import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
@@ -28,13 +29,14 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { drawTrees } from "./city-backdrop-lines.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
+import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";
-import { groundPalette } from "./city-ground-layers.ts";
+import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -84,6 +86,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       if (tileBuildings.length) drawClassicalNearDetails(sink, map, tileBuildings, spans);
     }
     : undefined;
+  // Canals below their quays open at street level onto water drawn at its own depth (flat maps); the walls, hulls and
+  // houseboats standing in it reach down to just under it.
+  const water = waterLevel(map.city), low = Math.min(GROUND_Y, water - 0.05), sunken = !map.hasTerrain && water < WATER_Y ? { layer: Layer.water, lift: WATER_Y - water } : undefined;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
@@ -91,12 +96,12 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     idle: warmLandmarks(map),
     levels: [
       {
-        size: GROUND_TILE, from: 0, floor: GROUND_Y, ceiling: groundCeiling,
+        size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
       {
-        size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: GROUND_Y, ceiling: GROUND_Y + top,
+        size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
         box: (column, row) => index.blockBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build(column, row) {
           const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
@@ -106,7 +111,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         },
       },
       {
-        size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: GROUND_Y, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
+        size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
         build: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
       },
@@ -125,6 +130,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     land: land.result(),
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
+    ...(sunken && { sunken }),
     ...(facadeMode && { facadeMode }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
@@ -171,6 +177,8 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
+  drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
+  drawBridgeArches(sink, map, items.ways);
   return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
 }
 

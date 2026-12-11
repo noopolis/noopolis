@@ -3,7 +3,8 @@
 // raises it. Only the few dozen buildings along the track are tested, so hovering costs microseconds.
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
-import { GROUND_Y, WATER_Y } from "./city-map-levels.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { houseboatPrism, waterLevel } from "./city-canal-level.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type Vec3 = readonly [number, number, number];
@@ -12,8 +13,8 @@ export type Vec3 = readonly [number, number, number];
 const CEILING = 40, STEP = 12;
 
 /** The floor and roof a building's walls rise between, as the backdrop draws them. */
-export function prismOf(b: MapBuilding): [floor: number, top: number] {
-  if (b.use === "houseboat") return [WATER_Y, WATER_Y + Math.min(1.3, Math.max(.7, b.top - b.base))];
+export function prismOf(b: MapBuilding, city?: string): [floor: number, top: number] {
+  if (b.use === "houseboat") return houseboatPrism(b, city);
   return [GROUND_Y + b.base, GROUND_Y + Math.max(b.top, b.base + .4)];
 }
 
@@ -22,7 +23,7 @@ export function prismOf(b: MapBuilding): [floor: number, top: number] {
 export function pickMapBuilding(map: CityMap, origin: Vec3, toward: Vec3, skip: (b: MapBuilding) => boolean): MapBuilding | undefined {
   const [ox, oy, oz] = origin, [dx, dy, dz] = toward;
   // The stretch of ray between the ground and the ceiling, and its ground track.
-  const t0 = Math.abs(dy) < 1e-9 ? -1e3 : (GROUND_Y - .1 - oy) / dy, t1 = Math.abs(dy) < 1e-9 ? 1e3 : (CEILING - oy) / dy;
+  const t0 = Math.abs(dy) < 1e-9 ? -1e3 : (Math.min(GROUND_Y, waterLevel(map.city)) - .1 - oy) / dy, t1 = Math.abs(dy) < 1e-9 ? 1e3 : (CEILING - oy) / dy;
   const lo = Math.min(t0, t1), hi = Math.max(t0, t1);
   const flat = Math.hypot(dx, dz), length = (hi - lo) * flat;
   const seen = new Set<MapBuilding>();
@@ -34,15 +35,15 @@ export function pickMapBuilding(map: CityMap, origin: Vec3, toward: Vec3, skip: 
   let best: MapBuilding | undefined, nearest = -Infinity;
   for (const b of seen) {
     if (skip(b) || (b.rings[0]?.length ?? 0) < 3) continue;
-    const hit = prismHit(b, origin, toward, lo, hi);
+    const hit = prismHit(b, origin, toward, lo, hi, map.city);
     if (hit !== undefined && hit > nearest) [best, nearest] = [b, hit];
   }
   return best;
 }
 
 /** How far along the ray (from `origin` along `toward`) it last stands in a building's prism, within [lo, hi]. */
-export function prismHit(b: MapBuilding, origin: Vec3, toward: Vec3, lo = -Infinity, hi = Infinity): number | undefined {
-  const [floor, top] = prismOf(b), oy = origin[1], dy = toward[1] || 1e-9;
+export function prismHit(b: MapBuilding, origin: Vec3, toward: Vec3, lo = -Infinity, hi = Infinity, city?: string): number | undefined {
+  const [floor, top] = prismOf(b, city), oy = origin[1], dy = toward[1] || 1e-9;
   const ya = (floor - oy) / dy, yb = (top - oy) / dy;
   return lastInside(b, origin, toward, Math.max(lo, Math.min(ya, yb)), Math.min(hi, Math.max(ya, yb)));
 }
