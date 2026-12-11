@@ -19,7 +19,7 @@ import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
 const tabs: readonly string[] = ["about", "live", "look", "relations", "tools", "simulation", "routine", "memory", "memories", "talk", "place", "members",
-  "dynamics", "chat"];
+  "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);
 
@@ -120,7 +120,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         const open = !ui.liveRunOpen;
         if (open) {
           closeWorldBuilder(ui);
-          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: true });
+          Object.assign(ui, { shelf: false, sessionActivityOpen: false, inspectorOpen: false, mobileInspector: false, liveRunOpen: true, chatOpen: null });
         } else {
           ui.liveRunOpen = false;
         }
@@ -140,6 +140,18 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         render(true);
         break;
       }
+      // A place's chat window: the Chat control opens it for its group, again closes it. It shares the world's right side
+      // with the Live Run drawer, so one closes the other.
+      case "chat": {
+        ui.chatOpen = id && ui.chatOpen !== id ? id : null;
+        if (ui.chatOpen) ui.liveRunOpen = false;
+        render(true);
+        break;
+      }
+      case "close-chat":
+        ui.chatOpen = null;
+        render(true);
+        break;
       case "close-inspector": {
         closeWorldBuilder(ui);
         Object.assign(ui, { inspectorOpen: false, mobileInspector: false, liveRunOpen: false, inside: null });

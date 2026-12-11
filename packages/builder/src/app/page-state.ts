@@ -157,6 +157,7 @@ export function newState(s: Society | null | undefined, page: BuilderPage = docu
     sessionActivityOpen: false,
     worldBuilderOpen: openWorldBuilder,
     liveRunOpen: false,
+    chatOpen: null,
     mobileInspector: false,
     pendingPort: null,
     navOpen: false,

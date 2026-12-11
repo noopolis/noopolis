@@ -4,6 +4,7 @@ import type { Society } from "@noopolis/model";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { hasLocalLauncher } from "../simulation/export/index.ts";
 import { Agents } from "../workbench/agents/index.ts";
+import { LazyChatWindow } from "../workbench/chat/index.ts";
 import { LazyCivicsSection, LazyGovernmentPanel } from "../workbench/civics/index.ts";
 import { Palette } from "../workbench/editor/index.ts";
 import { Inspector } from "../workbench/inspector/index.ts";
@@ -33,6 +34,8 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
   const worldBuilder = ui.page === "map" && !palette && !activity && !!ui.worldBuilderOpen;
   const liveRun = ui.page === "map" && !!ui.folder && hasLocalLauncher() && !palette && !activity && !worldBuilder && !!ui.liveRunOpen;
   const inspector = !palette && !worldBuilder && !liveRun && !!ui.inspectorOpen;
+  // A place's chat window docks over the world's right side, where the Live Run drawer would.
+  const chat = ui.page === "map" && !liveRun && ui.chatOpen ? ui.chatOpen : null;
   const government = ui.page === "map" && !palette && !worldBuilder && !liveRun && !inspector && !!ui.governmentOpen;
   // Session activity grows up from the clock inside the world pane, so it is not an aside.
   const aside = palette || inspector || worldBuilder || government;
@@ -45,6 +48,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
         (palette ? " palette-open" : aside ? " inspect-open" : "") +
         (worldBuilder ? " world-builder-open" : "") +
         (liveRun ? " live-run-open" : "") +
+        (chat ? " chat-open" : "") +
         (outline ? " outline-open" : "") +
         (ui.mobileInspector || palette || worldBuilder ? " show-mobile-inspector" : "")
       }
@@ -72,7 +76,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
               onAgentSaved={editor.tools.syncLiveRunAgent}
               close={() => editor.tools.setLiveRun(false)}
             />
-          ) : null} />
+          ) : chat ? <LazyChatWindow key={project.id + "/" + chat} society={project} teamId={chat} /> : null} />
         )}
       </main>
       {palette ? (

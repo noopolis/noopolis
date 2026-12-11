@@ -103,6 +103,9 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   const card = <header className="map-title world-card">
     <div className="title-line">
       <h1 className="canvas-heading">{focus.name}</h1>
+      {/* The open place's chat window (WorldPane.tsx names the place and keeps it pressed while open). */}
+      {!previewTitle && <button type="button" className="icon-btn world-hud-chat-btn" data-action="chat" aria-pressed="false" hidden>
+        <CanvasIcon name="chat" /><span>Chat</span></button>}
       {!previewTitle && (
         <button
           type="button"

@@ -54,6 +54,9 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   inspectorOpen?: boolean;
   // Inside people's heads: whose are open and which inner part is drilled into. Never saved.
   inside?: InsideView | null;
+  // The chat window over the world: the group (an organization, a team, a household, a room) whose talk it lists while
+  // open; the world then shows who speaks instead of speech bubbles. Never saved.
+  chatOpen?: string | null;
   // The clock's Session activity panel, grown up from the clock in the world pane.
   sessionActivityOpen?: boolean;
   // The right-hand World Builder drawer.

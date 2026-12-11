@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, trackLayer, useTalkShowsOnPane, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { chatPlace, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -89,6 +89,26 @@ interface WorldMountProps extends WorldPaneProps {
   register(mount: Mounted | null): void;
   // The mount the pane holds now, whose focus and selection the pane keeps current.
   current(): Mounted | null;
+}
+
+// The world's Chat control names the place it opens (the chosen group, else the open place) and shows whether its chat
+// window is open; the pane carries the open window's group (`data-chat-open`), which the speech layer reads each frame
+// to hold the bubbles and mark who speaks instead.
+function useChatControl(stage: React.RefObject<HTMLDivElement | null>, project: Society, ui: ProjectView): void {
+  const place = chatPlace(project, ui.selected, ui.focus);
+  React.useEffect(() => {
+    const root = stage.current;
+    const pane = root?.querySelector<HTMLElement>(".orbit-pane");
+    if (pane) pane.dataset["chatOpen"] = ui.chatOpen ?? "";
+    const button = root?.querySelector<HTMLButtonElement>(".world-hud-chat-btn");
+    if (!button) return;
+    button.hidden = !place;
+    if (!place) return;
+    const open = ui.chatOpen === place.id;
+    button.dataset["id"] = place.id;
+    button.setAttribute("aria-pressed", String(open));
+    button.title = (open ? "Close the chat of " : "Read everything said in ") + place.name;
+  }, [stage, place, ui.chatOpen]);
 }
 
 function WorldMount({ project, ui, revision, inspect, actions, previewTitle, generation, previousOwner, register, current }: WorldMountProps): React.JSX.Element {
@@ -193,8 +213,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
   }, [ui.worldBuilderOpen]);
   useDockClearance(stage);
   useFirstViewLoading(stage);
-  // The project's choice of where talk shows reaches the world's speech bubbles.
-  useTalkShowsOnPane(stage, project.id);
+  useChatControl(stage, project, ui);
   const latest = React.useRef({ project, focus: ui.focus, actions });
   latest.current = { project, focus: ui.focus, actions };
   React.useEffect(() => {
