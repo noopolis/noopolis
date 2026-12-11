@@ -1,6 +1,6 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
-import type { UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
+import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
 import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
@@ -16,6 +16,7 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
+import { bodyCrowns } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 
 // The view state the playback reads and the map layers picker writes.
@@ -36,6 +37,8 @@ export interface PlaybackUi extends DistrictUi {
 export interface StreetPlayback {
   walkers(): readonly TrafficInstance[];
   agentPose(id: string): StreetPose | undefined;
+  // The top of a body's head as last painted, where its name stands (three/body-crown.ts).
+  crown(id: string): Point | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
@@ -78,8 +81,7 @@ function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleS
   }
 }
 
-// A moving resident needs another picture. Only a camera change or a resident
-// entering or leaving the open floor needs new label positions.
+// A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   const live = streetLive(canvas, city, project, resolve);
@@ -113,11 +115,12 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   pane.dataset.dressing = [...(city.dressed ?? [])].sort().join(" ");
   const fleet = vehicleDisplay(panel);
   fleet.inspect = inspectDriver;
+  let crowns: (id: string) => Point | undefined = () => undefined;
   let traffic: TrafficInstance[] = [], actors: StreetActor[] = [], overlay: StreetCut | undefined, notify: ((changedCamera: boolean) => void) | undefined, canInspect = false;
   let camera: SceneCamera | undefined, ratio = 1, cut: StreetCut | undefined, labels: ((reserved: Occupied[], vitalsOnly?: boolean) => void) | undefined, detail: boolean | undefined;
   let sections: readonly BuildingSection[] | undefined, lastFraming = 0;
   let activeFocus: BackdropFocus | null | undefined, activeGhostSpans: readonly Span[] | undefined;
-  let lastHidden: ReadonlySet<string> | null | undefined, lastPhase: string | undefined, lastFrame: unknown, scheduled = 0, cameraDirty = false;
+  let scheduled = 0, cameraDirty = false;
   let hoveredAgent: string | null = null, hoverRaf = 0;
   const space = canvas.parentElement;
   const hoverAbort = new AbortController();
@@ -173,6 +176,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     live.prepare(cut);
     const drawn = live.traffic(cut, camera, ui.selected);
     traffic = drawn.items;
+    // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
+    const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
+    crowns = bodyCrowns(traffic, [...floors, city.mesh], city.mesh.looks, live.motion, camera);
     const surfaceTraffic = traffic.filter(item => !item.underground);
     actors = surfaceTraffic.filter(isActor);
     if (pane.dataset.drawnWalkers !== String(drawn.drawnWalkers)) pane.dataset.drawnWalkers = String(drawn.drawnWalkers);
@@ -249,12 +255,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       warning.textContent = live.warning;
       warning.hidden = !live.warning;
     }
-    // An agent away from its seat is named where it now stands on the open floor, or not at all once it left it:
-    // each new frame can move or remove those names even when the set of absent seats stays the same.
-    const awayMoved = !!cut?.hidden?.size && live.frame !== lastFrame;
-    if (changedCamera || ((cut?.amount ?? 0) > .72 && (cut?.hidden !== lastHidden || live.housePhase !== lastPhase || awayMoved))) labels?.(districts.reserved, false);
-    else if (ui.showVitals || ui.showSentiments !== false) labels?.(districts.reserved, true);
-    lastHidden = cut?.hidden; lastPhase = live.housePhase; lastFrame = live.frame;
+    // Names stand on the heads drawn this frame: on an open floor every label is placed again with them, so a name
+    // follows its body; elsewhere only the names, badges and bubbles over the people move.
+    if (changedCamera || (cut?.amount ?? 0) > .72) labels?.(districts.reserved, false);
+    else labels?.(districts.reserved, true);
     notify?.(changedCamera);
   }
   function queue(cameraChanged = false): void {
@@ -268,6 +272,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
   const view: StreetPlayback = {
     walkers: () => traffic,
     agentPose: live.agentPose,
+    crown: (id) => crowns(id),
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
     stationOccupancy: live.stationOccupancy,

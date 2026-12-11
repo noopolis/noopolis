@@ -1,7 +1,8 @@
 import type { Society } from "@noopolis/model";
 import { drawIcons } from "@noopolis/ui";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
-import { cityLabels, citySymbols } from "./city-labels.ts";
+import { cityLabels, citySymbols, type CrownOf } from "./city-labels.ts";
+import { cityNameTags } from "./city-name-tags.ts";
 import { cityVitalsOverlay } from "./city-vitals.ts";
 import type { AgentPoseOf, AgentVitalsOf, CityLabelUi, LabelDistrict, LabelInside, LabelPlace, PositionLabels } from "./city-labels.ts";
 import { citySentimentOverlay, type AgentSentimentsOf } from "./city-sentiments.ts";
@@ -153,17 +154,20 @@ export type WorldLabels = (camera: SceneCamera, inside: LabelInside | null | und
 export function streetWorldLabels(layer: HTMLElement, project: Society, ui: CityLabelUi, city: LabelledScene,
   districts: ReadonlyMap<string, LabelDistrict>, agentPose?: AgentPoseOf,
   vitalsOf?: AgentVitalsOf, hoveredId?: () => string | null | undefined,
-  sentimentsOf?: AgentSentimentsOf): WorldLabels {
-  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div");
+  sentimentsOf?: AgentSentimentsOf, crownOf?: CrownOf): WorldLabels {
+  const cityLayer = document.createElement("div"), mapLayer = document.createElement("div"), namesLayer = document.createElement("div");
   const vitalsLayer = document.createElement("div"), sentimentsLayer = document.createElement("div"), speechLayer = document.createElement("div");
   for (const el of [cityLayer, mapLayer]) el.className = "orbit-nodes";
+  namesLayer.className = "orbit-nodes city-names-layer";
   vitalsLayer.className = "orbit-nodes city-vitals-layer";
   vitalsLayer.hidden = !ui.showVitals;
   sentimentsLayer.className = "orbit-nodes city-sentiments-layer";
   sentimentsLayer.hidden = ui.showSentiments === false;
   speechLayer.className = "orbit-nodes city-speech-layer";
   speechLayer.hidden = true;
-  layer.replaceChildren(cityLayer, mapLayer, vitalsLayer, sentimentsLayer, speechLayer);
+  layer.replaceChildren(cityLayer, mapLayer, namesLayer, vitalsLayer, sentimentsLayer, speechLayer);
+  // Names out of doors follow their bodies every frame; the city's own labels keep their places among them.
+  const updateNames = cityNameTags(namesLayer, project, ui, agentPose, crownOf);
   const updateVitals = cityVitalsOverlay(vitalsLayer, project, ui, agentPose, vitalsOf, hoveredId);
   const updateSentiments = citySentimentOverlay(sentimentsLayer, project, ui, agentPose, sentimentsOf);
   const updateSpeech = citySpeechOverlay(speechLayer, project, ui, agentPose);
@@ -195,14 +199,14 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
     const local = city.regions ? townAt(city.regions, camera) : district;
     const key = local?.id || "";
     if (vitalsOnly) {
-      updateBubbles(camera, inside, updateVitals(camera, inside, lastOccupied));
+      updateBubbles(camera, inside, updateVitals(camera, inside, updateNames(camera, lastOccupied)));
       return lastOccupied;
     }
     if (previous !== key || !position) {
       previous = key;
       const sites = [...city.buildings.values()].filter(b => !local || (city.regions ? b.cityId === key : b.district === key));
       position = cityLabels(cityLayer, project, ui, { places: city.buildings, districts, footprints: city.districtFootprints, landmarks: city.landmarks, terrainHeight: city.terrainHeight },
-        !city.regions && !local, sites, agentPose);
+        !city.regions && !local, sites, agentPose, crownOf);
     }
     cityLayer.hidden = !!city.regions && !local && !inside;
     const occupied = cityLayer.hidden ? [...(reserved || [])] : position(camera, camera.w, camera.h, inside, away, reserved);
@@ -215,7 +219,7 @@ export function streetWorldLabels(layer: HTMLElement, project: Society, ui: City
       }
     }
     lastOccupied = occupied;
-    updateBubbles(camera, inside, updateVitals(camera, inside, occupied));
+    updateBubbles(camera, inside, updateVitals(camera, inside, updateNames(camera, occupied)));
     return occupied;
   };
 }
