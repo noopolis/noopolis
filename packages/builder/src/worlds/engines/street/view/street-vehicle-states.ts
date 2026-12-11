@@ -1,5 +1,5 @@
 // The traffic bodies as the vehicle panel (vehicle-inspection.ts) reads them, each frame.
-import type { TrafficInstance } from "../../../shared/three/index.ts";
+import type { TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleState } from "../layout/vehicle-inspection.ts";
 
 const fields = ["vehicleId", "driver", "service", "parkingPlace", "from", "to", "navigation", "stop", "stopName",
@@ -8,9 +8,9 @@ const fields = ["vehicleId", "driver", "service", "parkingPlace", "from", "to", 
 // The vehicles among the traffic bodies as the vehicle panel reads them, keeping only the fields it can use. Walkers
 // are most of the traffic and the panel neither counts nor lists them, so they are passed over unread; so are still
 // props (a cafe's tables, an opened window's room and leaves), parked with no vehicle of their own.
-export function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleState> {
+export function* vehicleStates(traffic: readonly (TrafficInstance | TrafficPose)[]): Generator<VehicleState> {
   for (const item of traffic) {
-    if (item.mode === "walk" || (item.fleet?.pose.parked && !item.vehicleId && !item.driver && !item.service)) continue;
+    if (!item.mode || item.mode === "walk" || ("fleet" in item && item.fleet?.pose.parked && !item.vehicleId && !item.driver && !item.service)) continue;
     const state: VehicleState = { mode: item.mode };
     for (const key of fields) {
       const value = item[key];

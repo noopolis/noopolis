@@ -33,7 +33,7 @@ export function doorsOpen(pose: DwellPose, renderTick: number): number {
 }
 
 // The two leaves of every door of a car, each side, slid `open` of the way apart and pushed out from the body.
-function leaves(car: PlacedCar, unit: number, open: number, out: TrafficInstance[]): void {
+function leaves(car: PlacedCar, consist: TrafficPose, unit: number, open: number, out: TrafficInstance[]): void {
   const { set, index, at, heading } = car, c = Math.cos(heading), s = Math.sin(heading), mesh = doorLeafMesh(set);
   const w = set.doorWidth / 2, push = .06 * Math.min(1, open * 3);
   for (const x of doorPositions(set, carLength(set, index))) {
@@ -44,7 +44,7 @@ function leaves(car: PlacedCar, unit: number, open: number, out: TrafficInstance
         const point: Point = [at[0]! + (c * lx - s * z) * unit, at[1]! + set.floor * unit, at[2]! + (s * lx + c * z) * unit];
         // A leaf on the near side faces out along -z: it turns round with the side.
         const facing = side > 0 ? heading : heading + Math.PI;
-        out.push({ id: car.id + "/door", mode: "tram", model: "tram", at: point, heading: facing, turn: [Math.cos(facing), Math.sin(facing)],
+        out.push({ id: car.id + "/door", consist, vehicleId: consist.vehicleId, mode: "tram", model: "tram", at: point, heading: facing, turn: [Math.cos(facing), Math.sin(facing)],
           scale: unit, step: 0, ink: INK, mesh });
       }
     }
@@ -82,12 +82,12 @@ export function transitConsists(poses: readonly TrafficPose[], cityId: string | 
     if (!draw || !at || !pose.id) { rest.push(pose); continue; }
     const open = draw.set.leaves ? doorsOpen(pose, renderTick) : 0;
     for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id))) {
-      cars.push({ id: car.id, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
+      cars.push({ id: car.id, consist: pose, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
         heading: car.heading, turn: [Math.cos(car.heading), Math.sin(car.heading)], scale: draw.unit, step: 0, ink: INK,
         mesh: draw.set.leaves && open <= 0 ? shutCar(draw.set, car.index) : car.mesh,
         fleet: { pose, index: car.index, count: draw.set.cars, looks },
         ...(pose.service ? { service: pose.service, vehicleId: pose.vehicleId } : {}) });
-      if (draw.set.leaves && open > 0) leaves(car, draw.unit, open, cars);
+      if (draw.set.leaves && open > 0) leaves(car, pose, draw.unit, open, cars);
     }
   }
   return { rest, cars };

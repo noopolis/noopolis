@@ -121,6 +121,8 @@ export interface FleetState {
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.
 export interface TrafficInstance extends BodyTraffic {
   fleet?: FleetState;
+  // The live vehicle shared by the cars and doors of an articulated train.
+  consist?: TrafficPose;
   id: string;
   mode: TrafficMode;
   // The model drawn: a robot for a walker, otherwise the vehicle the skin dresses this mode as.
