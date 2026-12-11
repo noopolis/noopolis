@@ -59,7 +59,7 @@ def _legs(f, pose):
     """The four legs as lumps: shoulder, elbow, forearm, wrist and paw ahead; thigh, stifle, gaskin, hock and paw behind.
     Thickness follows the chest's width, so a sturdy breed has sturdy legs; the paw is its own size."""
     L, D, W, r = f["leg"], f["depth"], f["width"], f["paw"]
-    g = W * .13 * f["leanness"]
+    g = W * (.098 if f.get("hooves") else .13) * f["leanness"]
     out = []
     for side in (-1, 1):
         z = side * W * .3

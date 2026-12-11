@@ -47,6 +47,7 @@ function furOf(coat: Coat, part: string, pattern: number, patches: number, under
 }
 
 function paintOf(coat: Coat, part: string, fields: readonly number[]): Material {
+  if (part === "tail" && coat.mane) return coat.mane;
   if (furred.has(part)) return furOf(coat, part, fields[1] ?? 0, fields[2] ?? 0, fields[3] ?? 0);
   switch (part) {
     case "eye": return eyes;

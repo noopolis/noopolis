@@ -73,23 +73,24 @@ def attachments(f, lumps, head, nose, near, rest_shift, pose, skin):
         # An eye: a ball set into the skull, looking ahead and to the side; a pupil and a glint of light.
         spread = .45 if f["name"] == "cat" else .62 if f["name"] != "horse" else 1.2
         look = unit((math.cos(spread), .12, side * math.sin(spread)))
-        r = sk * (.17 if f["name"] == "cat" else .11 if f["name"] != "horse" else .09)
+        slit = f["name"] == "cat"
+        r = sk * (.135 if slit else .11 if f["name"] != "horse" else .09)
         start = (hx + sk * .25, hy + sk * .1, side * hw * .12)
         surface = skin(start, unit((look[0], .1, look[2] * 1.4)))
         if pose == "sleeping":
             pts, tris = ellipsoid(surface, (r*.64, r*.12, r*.91), 3, 5, side*spread)
             add("pupil", pts, tris, lambda c, o=surface: o)
             continue
-        centre = tuple(surface[k] - look[k] * r * .31 for k in range(3))
+        inset = .62 if slit else .5
+        centre = tuple(surface[k] - look[k] * r * inset for k in range(3))
         pts, tris = ellipsoid(centre, (r, r, r), 8 if near else 3, 12 if near else 4)
         tris = inward(pts, tris, lambda c, o=centre: o)
-        slit = f["name"] == "cat"
         iris, pupil = [], []
         for t in tris:
             c = unit([sum(pts[i][k] for i in t) / 3 - centre[k] for k in range(3)])
             ahead = sum(c[k] * look[k] for k in range(3))
             across = abs(c[0] * look[2] - c[2] * look[0])
-            dark = ahead > .82 and (across < .2 or not slit) if near else ahead > .3
+            dark = ahead > .72 and (across < .24 or not slit) if near else ahead > .3
             (pupil if dark else iris).append(t)
         rest = [tuple(p[k] + rest_shift[k] for k in range(3)) for p in pts]
         pieces.append(("eye", pts, iris, rest))

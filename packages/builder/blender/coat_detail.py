@@ -9,8 +9,8 @@ from body_mesh import ellipsoid
 def surface_of(points, faces):
     tree = BVHTree.FromPolygons(points, faces, all_triangles=True)
 
-    def skin(origin, direction):
-        hit = tree.ray_cast(Vector(origin), Vector(direction), .35)[0]
+    def skin(origin, direction, distance=.35):
+        hit = tree.ray_cast(Vector(origin), Vector(direction), distance)[0]
         if hit is None:
             raise ValueError(f"No skin at {origin} toward {direction}")
         return tuple(hit)
@@ -39,21 +39,19 @@ def trim(fit, pose, head, nose, skin, add):
                 root = skin(base, (.12, 0, side))
                 tip = (root[0]+skull*(.22-.08*index), root[1]+skull*(.09-.12*index), root[2]+side*skull*.68)
                 mid = ((root[0]+tip[0])/2+.008, (root[1]+tip[1])/2+.006, (root[2]+tip[2])/2)
-                for start, end in [(root, mid), (mid, tip)]:
-                    spread = .00135 if start == root else .0009
-                    points = [(start[0], start[1]-spread, start[2]), (start[0], start[1]+spread, start[2]), end]
-                    add("whisker", points, [(0, 1, 2)], lambda centre: base)
+                points = [(start[0], start[1]+sign*spread, start[2])
+                          for start, spread in ((root, .00135), (mid, .0009)) for sign in (-1, 1)]
+                add("whisker", points+[tip], [(0, 1, 2), (2, 1, 3), (2, 3, 4)], lambda centre: base)
         if horse:
             for index in range(13):
                 amount = index/12
                 xpos = .19 + (hx-.19-skull*.32)*amount
-                height = (fit["leg"] if pose == "standing" else paw*1.1)+fit["depth"]
-                crest = height+(hy+skull*.21-height)*amount
-                oval("mane", (xpos, crest-.025, side*.023), (.023, .079+.01*math.sin(index*3), .014), -.5)
+                crest = skin((xpos, 2, 0), (0, -1, 0), 2)[1]
+                oval("mane", (xpos, crest-.039, side*.04), (.023, .093+.01*math.sin(index*3), .021), -.5)
             if pose == "standing":
                 for index in range(5):
-                    oval("mane", (-.484-.008*index, .388, side*.009*index),
-                         (.019, .19+.011*index, .014), -.16+.024*index)
+                    oval("mane", (-.462-.005*index, .398, side*.009*index),
+                         (.019, .161+.012*index, .014), -.15+.024*index)
 
     muzzle = fit["muzzleW"]
     oval("nose", nose, (muzzle*.21, muzzle*.18, muzzle*.28), rows=6, cols=10)
