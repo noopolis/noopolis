@@ -12,7 +12,7 @@ import { compileProject, emptyWorkspace, validateSociety, type Society } from "@
 import { amsterdamSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../../../../simulation/live/index.ts";
 import { driver, launchChrome } from "../../../../../scripts/chrome-driver.ts";
-import { playToTick } from "../../../../../scripts/time-driver.ts";
+import { captureSimulationStep, readyTick } from "../../../../../scripts/landing-capture-page.ts";
 import { openWithWorkspace } from "../../../../../scripts/workspace-driver.ts";
 import { trackUnder } from "../layout/centraal-tracks-test-support.ts";
 import { PLATFORM_OVER_TRACK, TRACK_Y } from "../layout/city-map-levels.ts";
@@ -127,7 +127,6 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
   const browser = await launchChrome({ args: ["--use-mock-keychain", "--password-store=basic"] });
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport, reducedMotion: "reduce" });
-  await page.clock.install();
   const cdp = await page.context().newCDPSession(page);
   const project = structuredClone(amsterdamSociety());
   project.liveSession = { ...project.liveSession, startMinute, weather: false, speed: 20 };
@@ -144,8 +143,11 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
   assert.ok(box, "the world has a canvas");
   clip = { ...box, scale: 1 };
   const settle = async (tick: number): Promise<void> => {
-    await playToTick(page, tick, 1600);
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ timeout: 120_000 });
+    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 120_000 });
+    const from = Number(await readyTick(page).getAttribute("data-capture-ready-tick"));
+    assert.ok(from <= tick, "capture must not advance past the candidate train");
+    for (let at = from; at < tick; at++) await captureSimulationStep(page);
+    assert.equal(Number(await readyTick(page).getAttribute("data-capture-ready-tick")), tick);
     assert.match(await page.locator(".live-time").textContent() ?? "", new RegExp(clockAt(tick)));
     await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail })), pose);
     const minute = startMinute + Math.floor(tick / ticksPerMinute);
