@@ -26,6 +26,8 @@ const EARTH = 6.371e6;
 const SUN = 22, MIE_G = 0.76;
 // Light scattered more than once, as an even share of the phase: much for the air, little for the forward-throwing aerosol.
 const MULTIPLE_R = 0.55, MULTIPLE_M = 0.12;
+// The sky dome's light on the haze, as a share of the zenith's single scattering (its solid angle times its phase).
+const DOME = 0.15;
 const DEG = Math.PI / 180;
 // Starlight and airglow, and the moon's light on the night sky, relative colours.
 const NIGHT = [0.5, 0.7, 1.4] as const, MOON = [0.4, 0.55, 0.9] as const, GREY = [0.97, 0.99, 1.03] as const;
@@ -56,12 +58,20 @@ function scatter(dir: Vec3, s: SkySetup, out: Parts): void {
     const lambda = LAMBDA[i] ?? 550, br = RAYLEIGH[i] ?? 0, bo = OZONE[i] ?? 0;
     const aer = a.aerosol * (lambda / 550) ** -a.angstrom, bm = aer + a.water, bms = aer * a.albedo + a.water;
     // Sunlight reaches the scattering air through the column above it: the full column for the low air a level ray
-    // crosses, on average half of it for the air straight overhead.
-    const tauS = br * RAYLEIGH_H * msR + bm * a.mixing * msM + bo * OZONE_T * msO, ground = Math.exp(-tauS);
-    const column = (1 - Math.exp(-tauS)) / Math.max(tauS, 1e-9), sunT = ground + (column - ground) * Math.sqrt(Math.max(mu, 0));
+    // crosses, on average half of it for the air straight overhead. The air molecules, spread kilometres up, see the
+    // sun over most of the aerosol; the aerosol, low down, sees it through most of the air.
+    const air = br * RAYLEIGH_H * msR + bo * OZONE_T * msO, aerosol = bm * a.mixing * msM, over = a.mixing / (a.mixing + RAYLEIGH_H);
+    const tauS = air + aerosol, column = (1 - Math.exp(-tauS)) / Math.max(tauS, 1e-9);
+    const up = Math.sqrt(Math.max(mu, 0)), lit = (tau: number): number => {
+      const ground = Math.exp(-tau);
+      return ground + ((1 - ground) / Math.max(tau, 1e-9) - ground) * up;
+    };
+    const sunR = lit(air + aerosol * over), sunM = lit(air * (1 - over) + aerosol);
     const tR = br * RAYLEIGH_H * mvR, tM = bm * a.mixing * mvM, tMs = bms * a.mixing * mvM, t = tR + tM;
     const filled = 1 - Math.exp(-t);
-    out.clear[i] = SUN * sunT * (tR * pR * highLit + tMs * pM * Math.max(lowLit, 0.2 * highLit)) / Math.max(t, 1e-9) * filled;
+    // The haze is lit by the blue sky dome as well as by the sun: what keeps a low sun's far haze from going brown.
+    const dome = DOME * (sunR * br * RAYLEIGH_H * highLit + 0.5 * sunM * bms * a.mixing * lowLit);
+    out.clear[i] = SUN * (sunR * tR * pR * highLit + tMs * (sunM * pM * Math.max(lowLit, 0.2 * highLit) + dome)) / Math.max(t, 1e-9) * filled;
     // A deck lit through from above: the sun's light on its top, a share of it through, brightest overhead (CIE
     // overcast sky), warmed by a low sun as its light crosses more air.
     out.sunlit[i] = SUN * column * (Math.max(muS, 0) * sunUp + 0.04 * highLit);
@@ -74,17 +84,22 @@ export const coverSeen = (cover: number, mu: number): number => 1 - (1 - clamp(c
 
 // Tone: straight RGB 0 to 1 from linear radiance with an exposure, compressed on its luminance so the hue holds and
 // saturated as a camera or an eye sees the sky (the scattering alone, through a city's aerosol, reads paler).
-const SATURATION = 1.45;
-function tone(v: Rgb, exposure: number, out: Rgb): Rgb {
+// Blues take more of it than the warm tones of a low sun, which a camera keeps pale, and less in thick haze.
+const SAT_WARM = 1.2, SAT_COOL = 0.8;
+const blueSaturation = (a: AirLevels): number => 1 + SAT_COOL / (1 + 3 * Math.max(0, a.aerosol * a.mixing - 0.2));
+function tone(v: Rgb, exposure: number, cool: number, out: Rgb): Rgb {
   const y = Math.max(1e-9, 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]), k = (1 - Math.exp(-y * exposure)) / y;
-  for (let i = 0; i < 3; i++) out[i] = Math.pow(clamp((y + ((v[i] ?? 0) - y) * SATURATION) * k), 1 / 2.2);
+  const saturation = SAT_WARM + (cool - SAT_WARM) * smooth(-0.1, 0.1, (v[2] - v[0]) / y);
+  for (let i = 0; i < 3; i++) out[i] = Math.pow(clamp((y + ((v[i] ?? 0) - y) * saturation) * k), 1 / 2.2);
   return out;
 }
 
 // The exposure an eye adapted to this sky would see it with: twilight and night are lifted, never to day's level.
 function exposureFor(s: SkySetup): number {
   scatter([0, 1, 0], s, parts);
-  const zenith = 0.2 * parts.clear[0] + 0.7 * parts.clear[1] + 0.1 * parts.clear[2] + 1e-6;
+  const lum = (c: Rgb): number => 0.2 * c[0] + 0.7 * c[1] + 0.1 * c[2];
+  const deck = lum(parts.sunlit) * 0.12 * (0.72 - 0.34 * s.air.dark), clear = lum(parts.clear);
+  const zenith = clear + s.air.cover * (deck - clear) + 1e-6;
   return 0.8 * Math.min(24, Math.max(1, (0.35 / zenith) ** 0.5));
 }
 
@@ -109,7 +124,7 @@ export function skyRadiance(dir: Vec3, s: SkySetup, exposure = exposureFor(s), o
     c += night * (0.0003 * (NIGHT[i] ?? 0) + s.moon * 0.004 * (MOON[i] ?? 0) + 0.0035 * glow);
     v[i] = c;
   }
-  return tone(v, exposure, out);
+  return tone(v, exposure, blueSaturation(a), out);
 }
 
 // The renderer's table: COLS bearings from the sun (0 to 180 degrees) by ROWS elevations (0 to 90 degrees, squeezed

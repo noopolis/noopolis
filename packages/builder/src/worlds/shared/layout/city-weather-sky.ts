@@ -49,6 +49,8 @@ export interface SkyFrame {
   haze: Float32Array;
   hazeDensity: number;
   wet: number;
+  // Metres per world unit, for the air's distances and a low deck's height.
+  unit: number;
 }
 
 // Where the sun stands for every cloud shadow and crown: high, a little to the east and south.
@@ -107,7 +109,7 @@ export function createSky(scene: WeatherScene, unit: number, from?: SkyClock): S
     lit: new Float32Array(3), shade: new Float32Array(3), glow: 0, fadeNear: Math.max(altitude * 1.6, radius * 8), fadeFar: 0, veil: 1,
     shadowSize: 128, shadowFrame: new Float32Array([bounds[0], bounds[2], width, depth]),
     shadowSlope: new Float32Array([sunDirection[0] / sunDirection[1], sunDirection[2] / sunDirection[1]]), shadowStrength: 0, ground,
-    haze: new Float32Array(4), hazeDensity: 0, wet: 0,
+    haze: new Float32Array(4), hazeDensity: 0, wet: 0, unit,
   };
   frame.fadeFar = frame.fadeNear * 2.2;
   const dioramaScale = Math.min(1, (radius * unit) / FULL_CITY_CLOUD_RADIUS_M);

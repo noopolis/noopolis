@@ -1,7 +1,7 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3, MoonLight, SunLight } from "../layout/index.ts";
+import type { Point, SceneCamera, Vec3, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
@@ -90,6 +90,10 @@ function isMoonLight(value: unknown): value is MoonLight {
   return !!value && typeof value === "object" && "direction" in value && "visible" in value && "illuminated" in value;
 }
 
+function isSkyLight(value: unknown): value is SkyLight {
+  return !!value && typeof value === "object" && "key" in value && "setup" in value && "tones" in value;
+}
+
 function lightingOf(value: unknown): SceneLighting {
   if (!value || typeof value !== "object" || !("gain" in value) || !("glow" in value)) return neutral;
   const { gain, glow } = value;
@@ -97,12 +101,14 @@ function lightingOf(value: unknown): SceneLighting {
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
   const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
+  const sky = "sky" in value && isSkyLight(value.sky) ? value.sky : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
     glow,
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
     ...(day !== undefined ? { day } : {}),
+    ...(sky ? { sky } : {}),
   };
 }
 

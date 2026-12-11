@@ -253,7 +253,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
-      sky.prepare(frame.atmosphere?.sky, frame.view);
+      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
       bodies.begin();
       sections.begin();
       drawn.clear();
@@ -304,6 +304,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       sky.emit(emit);
       moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
         camera.setHorizon(activeView, Math.max(frame.reach, horizon.reach));
