@@ -23,6 +23,10 @@ export function localMetres([lat0, lon0]: readonly [number, number]): { to: (lon
 const STOREY_M = 2.9;
 // A volume smaller than this is a shed, a stair head or a sliver between surveys, not a building to draw.
 const MIN_AREA_M2 = 8;
+// A piece narrower than this on average (twice its area over its perimeter) is a party wall's width of survey, which
+// the map's tenth-of-a-unit grid would fold into a ring that crosses itself.
+const MIN_WIDTH_M = 1.6;
+const perimeter = (ring: Ring): number => ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + Math.hypot(q[0] - p[0], q[1] - p[1]); }, 0);
 /** The storey band a volume joins its lot's neighbours in: one and two storeys apart (a casa chorizo's rooms and its
  *  upper room), then 3-4, 5-7, 8-11 and 12 up, so a tower keeps its step back but not every survey sliver. */
 export const storeyBand = (storeys: number): number => storeys <= 2 ? storeys : storeys <= 4 ? 3 : storeys <= 7 ? 5 : storeys <= 11 ? 8 : 12;
@@ -47,7 +51,8 @@ export function importBuildings(records: readonly ShapeRecord[], spec: Extract<C
   const closedRing = (ring: Ring): LatLon[] => [...ring, ring[0]!].map(frame.from);
   for (const [, group] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
     for (const piece of unionTouching(group.rings, 0.05)) {
-      if (ringArea(piece.outer) < MIN_AREA_M2 || skip(centreOf(piece.outer))) continue;
+      const area = ringArea(piece.outer);
+      if (area < MIN_AREA_M2 || 2 * area / perimeter(piece.outer) < MIN_WIDTH_M || skip(centreOf(piece.outer))) continue;
       const tags = { building: "yes", height: group.height.toFixed(1), "building:levels": String(Math.max(1, Math.round(group.height / STOREY_M))), source: spec.attribution };
       if (piece.holes.length) {
         out.push({ type: "relation", id: id--, tags: { ...tags, type: "multipolygon" }, members: [

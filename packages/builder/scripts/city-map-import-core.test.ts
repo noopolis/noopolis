@@ -16,6 +16,7 @@ test("joins a lot's touching volumes of one storey band and keeps a taller volum
     volume(0, 30, 8.66, 40, "2.8"), // the back room: one storey
     volume(0, 40, 8.66, 41, "2.8"), // a sliver: under 8 m², left out
     volume(8.66, 0, 17.3, 20, "30.1", "1-1-2"), // the next lot's tower
+    volume(20, 0, 21, 25, "5.6", "1-1-3"), // 25 m² but a metre wide: a party wall's strip, left out
   ], spec, frame, () => false, -1);
   const heights = out.map((e) => e.tags["height"]).sort();
   expect(heights).toEqual(["11.2", "2.8", "30.1"]);
