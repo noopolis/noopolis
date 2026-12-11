@@ -29,6 +29,9 @@ export interface StreetFollow {
   pick(actor: StreetActor | null, inspect: (id: string) => void, show: () => void): boolean;
   position(): readonly number[] | undefined;
   agentPoint(): readonly [number, number, number] | undefined;
+  /** The body followed now, and the building and floor it is in. */
+  entry(): FollowEntry | undefined;
+  place(): { id: string; floor: number } | undefined;
   readonly active: boolean;
 }
 
@@ -144,6 +147,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     if (shouldClose) ui.cityTarget = null;
     cancel();
     delete pane.dataset["following"];
+    delete pane.dataset["followAt"];
     describe();
     if (shouldClose) draw?.();
   }
@@ -179,6 +183,8 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     const [x = 0, y = 0, z = 0] = pose.at ?? [], anchor: [number, number, number] = [x, y + .55 * scale, z];
     lastAt = pose.at ?? anchor;
     lastAgentPoint = anchor;
+    const where = anchor.map(n => n.toFixed(1)).join(" "); // for tests and captures: where the followed body is
+    if (pane.dataset["followAt"] !== where) pane.dataset["followAt"] = where;
     const inside = pose.inside;
     insidePlace = inside;
     if (!inside || dismissedTarget !== inside.id) dismissedTarget = null;
@@ -289,6 +295,8 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     follow,
     pick,
     position: () => (active && !waiting ? lastAt : undefined),
+    entry: () => (active ? followed : undefined),
+    place: () => (active && !waiting ? insidePlace : undefined),
     agentPoint: () => (active && !waiting && (!insidePlace || ui.cityTarget === insidePlace.id) ? lastAgentPoint : undefined),
     get active() { return active; },
   };

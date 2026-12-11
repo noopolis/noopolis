@@ -181,3 +181,7 @@ button.city-room:hover, button.city-room:focus-visible { outline: 2px solid var(
 .street-follow :is(button):focus-visible,
 .street-follow-hint:focus-visible,
 .street-interior-close:focus-visible { outline:2px solid var(--city-floor-stepper-ring); outline-offset:2px; }
+
+/* A street eye (street-camera-modes.ts) stands among the buildings: names of places, rooms and stops would float
+   through the walls in front of it, so only the people keep theirs. */
+.city-pane[data-camera-low] .physical-place-names > :not(.city-resident) { display: none; }

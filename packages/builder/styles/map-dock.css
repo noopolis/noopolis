@@ -57,6 +57,21 @@
 .map-dock .orbit-tools button:hover { color: var(--ink-strong); background: var(--soft-hover); }
 .map-dock .orbit-tools button[aria-pressed="true"] { color: var(--ink-strong); background: var(--world-hud-orbit-tools-fill); }
 
+/* The camera shots while following someone: one icon each, the chosen one named. */
+.map-dock-shots { display: flex; gap: 2px; height: 30px; }
+.map-dock-shots > button {
+  flex: 0 0 30px; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-width: 30px; height: 30px; padding: 0; border: 0; border-radius: var(--radius-sm);
+  color: var(--ink-soft); background: transparent; cursor: pointer; transition: background .15s, color .15s, flex-basis .2s;
+  font: var(--weight-medium) var(--text-sm) / 1 var(--sans, sans-serif); white-space: nowrap; overflow: hidden;
+}
+.map-dock-shots > button .icon { width: 15px; height: 15px; flex: none; }
+.map-dock-shots > button > span { display: none; }
+.map-dock-shots > button:hover { color: var(--ink-strong); background: var(--soft-hover); }
+.map-dock-shots > button[aria-checked="true"] { flex: 1 1 auto; padding: 0 8px; color: var(--ink-on-soft); background: var(--soft-on); }
+.map-dock-shots > button[aria-checked="true"] > span { display: inline; overflow: hidden; text-overflow: ellipsis; }
+.map-dock-shots > button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+
 /* The map data credit (OpenStreetMap's licence asks for it) as small print, last in the card. */
 .map-dock .map-credit {
   order: 2; margin: -1px 0 -2px; color: var(--text-faint); font: var(--weight-medium) var(--text-sm) / 1.3 var(--sans, sans-serif);

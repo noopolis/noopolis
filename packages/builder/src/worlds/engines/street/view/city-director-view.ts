@@ -3,10 +3,12 @@
 import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
+import type { ShotMode } from "../layout/street-shot.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { cityDirector, type CityDirector } from "./city-director.ts";
 import type { MomentSubject } from "./city-moments.ts";
 import type { StoryTeller } from "./city-story-voice.ts";
+import type { StreetCamera } from "./street-camera-modes.ts";
 import { frameStreetLandmark } from "./street-station-view.ts";
 import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
 
@@ -22,6 +24,7 @@ export interface CityDirectorViewDeps {
   city: DrawnStreetScene;
   follow: { follow(entry: FollowEntry): void; stop(): void };
   flight: CameraFlight;
+  shots: Pick<StreetCamera, "shot" | "place" | "gliding" | "mode">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
   vehicles(): ReadonlyMap<string, unknown>;
   camera(): SceneCamera | undefined;
@@ -40,17 +43,22 @@ type Spot = readonly [number, number, number];
 
 export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDirector; focus(): Spot | undefined } {
   const { city, ui, space, flight, draw } = d, scale = city.residentScale ?? 1;
-  let spot: Spot | undefined;
+  let spot: Spot | undefined, want: ShotMode = "sky";
   const director = cityDirector({
     pane: d.pane, ui, project: d.project, transit: city.transit, offer: d.offer, tell: d.tell, signal: d.signal,
     follow: { follow(entry) { spot = undefined; d.follow.follow(entry); }, stop: d.follow.stop },
+    shot(mode) { want = mode; if (mode !== "platform") d.shots.shot(mode); },
     look(subject) {
       if (!subject.at) return;
       spot = [subject.at[0], 0, subject.at[1]];
+      // A placed camera on the stop's platform when it has one; else the eye in the sky frames the stop.
+      const platform = want === "platform" ? nearestStation(spot) : undefined;
+      if (platform) return d.shots.place(platform);
+      d.shots.place(null);
       frameStreetLandmark({ at: [...spot], span: FOLLOW_SPAN * scale * (subject.span ?? 1) }, city, space, ui, d.camera(), flight, draw);
     },
     visible,
-    flying: () => flight.active,
+    flying: () => flight.active || d.shots.gliding,
     drawn: id => d.vehicles().has(id),
   });
   function visible(subject: MomentSubject, covered: number): boolean {
@@ -58,7 +66,18 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
     const pose = d.trackingPose({ id: subject.id, name: subject.name, type: subject.type, ...(subject.vehicleId && { vehicleId: subject.vehicleId }) });
     const camera = d.camera();
     if (!pose?.at || pose.offstage || !camera || (subject.vehicleId && !d.vehicles().has(subject.vehicleId))) return false;
-    return inShot(camera.project(pose.at), camera.w, camera.h, covered);
+    // The body's middle: a street eye's feet may stand below the frame while the body fills it.
+    const [x = 0, y = 0, z = 0] = pose.at;
+    return inShot(camera.project([x, y + .5 * scale, z]), camera.w, camera.h, covered);
+  }
+  // The stop's platform: its waiting edge and the track beside it, within a short walk of the spot.
+  function nearestStation([x, , z]: Spot): { walk: Spot; ride: Spot } | undefined {
+    let best: { walk: Spot; ride: Spot } | undefined, near = 14;
+    for (const s of city.transit?.stations.values() ?? []) {
+      const far = Math.hypot(s.at[0] - x, s.at[2] - z);
+      if (far < near) { near = far; best = { walk: s.walk, ride: s.ride }; }
+    }
+    return best;
   }
   return { director, focus: () => (director.active ? spot : undefined) };
 }

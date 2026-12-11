@@ -3,10 +3,12 @@
 // the follow's own flights, tells it on the story card (city-story-card.ts), and moves on, for a set number of chapters.
 // A chapter is told only once the camera has landed on its subject and the subject is in the shot, clear of the card; a
 // moment whose subject the camera cannot see is skipped. Its narration is asked of the storyteller (city-story-voice.ts)
-// when the chapter is chosen, before the last one ends where it can, so the camera never waits for words. Only a
-// deliberate act hands the camera back where it is (Stop, Escape, a drag, the wheel); a stray click on the world does
-// nothing. "Resume tour" picks up again from there.
+// when the chapter is chosen, before the last one ends where it can, so the camera never waits for words. Each chapter
+// asks for the shot that tells it best (city-tour-shots.ts). The viewer may orbit, zoom or switch shots while it plays:
+// the tour keeps telling and takes the camera again at the next chapter. Only Stop or Escape ends it and hands the camera
+// back where it is; a stray click on the world does nothing. "Resume tour" picks up again from there.
 import type { Society } from "@noopolis/model";
+import type { ShotMode } from "../layout/street-shot.ts";
 import { momentWorld, type MomentTransit } from "./city-moment-world.ts";
 import { findMoments, type Moment, type MomentKind, type MomentSubject } from "./city-moments.ts";
 import { storyCard, type StoryChapterBlock } from "./city-story-card.ts";
@@ -14,6 +16,7 @@ import { storyChapter, type Chapter } from "./city-story-chapter.ts";
 import { storyClock, storyFacts, type StoryFacts } from "./city-story-facts.ts";
 import { narrate, type Narration, type StoryTeller } from "./city-story-voice.ts";
 import { bindTourInput } from "./city-tour-input.ts";
+import { chapterShot } from "./city-tour-shots.ts";
 import type { FollowEntry, StreetUi } from "./street-view-types.ts";
 
 export interface CityDirectorOptions {
@@ -35,10 +38,14 @@ export interface CityDirectorOptions {
   drawn(vehicleId: string): boolean;
   /** The storyteller model; without one every chapter keeps its authored narration. */
   tell?: StoryTeller | undefined;
+  /** Asks the camera for a shot of the next subject (before `follow` or `look` takes it there). */
+  shot?(mode: ShotMode): void;
   signal: AbortSignal;
 }
 export interface CityDirector {
   frame(raw: unknown): void; stop(): void; readonly active: boolean;
+  /** The viewer took the camera (a shot, an orbit, a zoom): the tour leaves it to them until its next chapter. */
+  viewerShot(): void;
   /** True while the tour itself moves the camera, so the view can tell its own follow from the viewer's. */
   readonly steering: boolean;
 }
@@ -71,7 +78,7 @@ interface Plan { moment: Moment; lead: string; facts: StoryFacts; told: Narratio
 // The chapter playing: once landed, its block on the card and the caption it opened with.
 interface Playing { chapter: Chapter; plan: Plan; block?: StoryChapterBlock; opening?: string; last?: string }
 
-export function cityDirector({ pane, ui, project, transit, offer, follow, look, visible, flying, drawn, tell, signal }: CityDirectorOptions): CityDirector {
+export function cityDirector({ pane, ui, project, transit, offer, follow, look, visible, flying, drawn, tell, shot, signal }: CityDirectorOptions): CityDirector {
   const world = { ...momentWorld(project, transit), drawn }, title = project.name;
   const card = el("div", "city-story-card");
   card.setAttribute("role", "dialog");
@@ -91,7 +98,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   let editing = !!ui.worldBuilderOpen;
   // Chapter time runs only while the camera is on its subject: a flight to it does not eat the moment, and the story
   // goes on when the camera lands, so every line is read over what it tells.
-  let clock = 0, lastNow = 0, aimedAt = 0, airborne = false;
+  let clock = 0, lastNow = 0, aimedAt = 0, airborne = false, taken = false, walks = 0;
   const used = new Set<string>(), recent: string[] = [], spoke = new Map<string, number>(), scenes: string[] = [];
   const state = (name: string): void => { pane.dataset["tour"] = name; };
 
@@ -103,6 +110,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     steering = true;
     try {
       if (subject) { aimedAt = now; airborne = true; unseen = 0; pane.dataset["tourSubject"] = subject.id; }
+      if (subject && current && !taken) shot?.(chapterShot(current.plan.moment.kind, subject, walks));
       if (subject?.type === "spot") { follow.stop(); look(subject); }
       else if (subject) follow.follow(entryOf(subject));
       else follow.stop();
@@ -137,6 +145,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   function begin(plan: Plan): void {
     current = { chapter: storyChapter(plan.moment, world, clock, plan.lead), plan };
     pane.dataset["tourChapter"] = plan.moment.kind;
+    taken = false;
+    if (plan.moment.kind === "commute") walks++;
   }
   // What a landed chapter showed, from its first line to its last.
   const sceneOf = ({ plan, opening, last }: Playing): string =>
@@ -170,7 +180,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     }
     const view = current.chapter.step(raw, clock);
     aim(view.subject, now);
-    const seen = !airborne && (!view.subject || visible(view.subject, story.covers()));
+    // A camera the viewer moves shows what they chose: the moment plays on whether its subject is in their shot or not.
+    const seen = !airborne && (!view.subject || taken || visible(view.subject, story.covers()));
     // Landed, and the subject is not in the shot (indoors, behind the edge of the drawn city, gone): skip the moment.
     unseen = seen || airborne ? 0 : unseen || now;
     pane.dataset["tourFraming"] = airborne ? "flying" : seen ? "framed" : "searching";
@@ -273,7 +284,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   story.replay.addEventListener("click", start, { signal });
   story.explore.addEventListener("click", () => { story.hide(); state("exploring"); }, { signal });
   story.stop.addEventListener("click", stop, { signal });
-  bindTourInput(pane, () => active, stop, signal);
+  bindTourInput(pane, () => active, stop, () => { taken = true; }, signal);
   window.addEventListener("noopolis-mind-voice", (event) => {
     const agent = event instanceof CustomEvent && typeof event.detail?.agent === "string" ? event.detail.agent : undefined;
     if (agent) spoke.set(agent, performance.now());
@@ -295,6 +306,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
       if (ui.cityTourPlaying && !active && !editing) start();
     },
     stop,
+    viewerShot() { if (active) taken = true; },
     get active() { return active; },
     get steering() { return steering; },
   };
