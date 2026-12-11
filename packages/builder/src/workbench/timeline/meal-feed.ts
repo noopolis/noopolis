@@ -9,22 +9,25 @@ import type { FrameReply, LogLine } from "./live-log.ts";
 
 interface FrameAgent { id: string; place?: string | undefined; moving?: boolean | undefined }
 
-/** Remembers the last minute seen and answers each frame's meal lines: every meal that started since. */
+/** Answers each frame's meal lines: each meal on now that the Feed has not told yet, once, whether the session played
+ *  into it or jumped there. */
 export function createMealFeed() {
   let last: number | null = null, design: Society | null = null, meals = new Map<string, HouseholdMeals>();
+  const told = new Set<string>();
   return function lines(project: Society, agents: readonly FrameAgent[], absoluteMinute: number, tick: number, time: string | undefined): LogLine[] {
     if (design !== project) { design = project; meals = householdMeals(project); }
-    const from = last;
+    // A jump back tells the meals again.
+    if (last !== null && absoluteMinute < last) told.clear();
     last = absoluteMinute;
-    // The first frame, or a jump back, starts the count again.
-    if (from === null || absoluteMinute < from || absoluteMinute - from > 720) return [];
     const resolver = createMentionResolver(project), out: FeedPart[][] = [];
+    const day = Math.floor(absoluteMinute / 1440), minute = absoluteMinute - day * 1440;
     for (const [home, { breakfast, dinner }] of meals) {
       for (const meal of [breakfast, dinner]) {
-        const day = Math.floor(absoluteMinute / 1440) * 1440, starts = [day + meal.start, day - 1440 + meal.start];
-        if (!starts.some((start) => start > from && start <= absoluteMinute)) continue;
+        const key = day + "/" + home + "/" + meal.kind;
+        if (minute < meal.start || minute >= meal.end || told.has(key)) continue;
         const atHome = agents.filter((agent) => !agent.moving && agent.place?.split("/")[0] === home);
         if (!atHome.length) continue;
+        told.add(key);
         const names = atHome.map((agent) => resolver.resolveActor(agent.id) ?? agent.id);
         out.push([...joined(names), atHome.length === 1 ? " has " + meal.kind : " have " + meal.kind + " together", " in the kitchen at home (",
           resolver.resolvePlace(home) ?? home, ")."]);
