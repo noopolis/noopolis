@@ -50,6 +50,14 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
+// The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
+const enamels = new Map<string, [number, number, number]>();
+const enamelOf = (id: string): readonly [number, number, number] => {
+  const hex = robotEnamel(robotHardware(id));
+  let rgb = enamels.get(hex);
+  if (!rgb) enamels.set(hex, rgb = materialRgb(hex));
+  return rgb;
+};
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
 const spotPose = new Float64Array(5);
 const spot = (x: number, y: number, z: number, heading: number, stride: number): Float64Array => {
@@ -219,7 +227,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const at = dotCount * DOT_INSTANCE_FLOATS, marked = named || guide || id === selectedId;
           // Seen by a real eye, someone in the crowd too small for a body is a figure of its body's size and colour, so the
           // crowd shrinks down the street as the bodies it stands in for do; the people a map marks keep their marks.
-          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, materialRgb(robotEnamel(robotHardware(id))), dotAlpha, tall);
+          if (perspective && !marked) writeFigureInstance(dotBuffer, at, x, y + dotLift, z, enamelOf(id), dotAlpha, tall);
           else writeDotInstance(dotBuffer, at, x, y + dotLift, z, group, dotAlpha, named, id === selectedId, groupSize, guide, true);
           dotCount++;
         }
