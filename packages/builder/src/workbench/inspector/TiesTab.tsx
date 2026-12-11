@@ -1,7 +1,10 @@
 // The Ties tab: one compact row per relationship with the other end's face, its kind, strength and context edited in
 // place, and a docked footer that adds a tie to another agent or group with one press on its kind.
 import * as React from "react";
-import { COMMON_RELATIONS, RELATIONS, entities, entity, isPerson, tone, uid, type GraphNode, type Relation, type Society } from "@noopolis/model";
+import {
+  COMMON_RELATIONS, RELATIONS, addTie, entities, entity, isMutualTie, isPerson, staffHomeOf, tieSentence, tone, type GraphNode, type Relation,
+  type Society,
+} from "@noopolis/model";
 import { AddRow, CanvasIcon, ChipButton, Empty, Icon, PanelBody, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openTextEditor } from "../shared/index.ts";
 
@@ -46,7 +49,7 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
   if (!other) return null;
   const context = (): void => {
     openTextEditor({
-      title: "Context", subtitle: (outgoing ? n.name : other.name) + " " + tie.type.toLowerCase() + " " + (outgoing ? other.name : n.name),
+      title: "Context", subtitle: tieSentence(outgoing ? n.name : other.name, tie.type, outgoing ? other.name : n.name),
       value: tie.note, hint: "Written into both agents' AGENTS.md and the team's TEAM.md under Relations.",
       onSave: (text) => editTie(tie.id, (r) => { r.note = text.trim(); }),
     });
@@ -60,7 +63,8 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
           <Strength tie={tie} name={other.name} />
         </div>
         <div className="tie-line tie-sub">
-          <span className="tie-dir" title={outgoing ? n.name + " to " + other.name : other.name + " to " + n.name}>{outgoing ? "→" : "←"}</span>
+          <span className="tie-dir" title={isMutualTie(tie.type) ? "Both ways" : outgoing ? n.name + " to " + other.name : other.name + " to " + n.name}>
+            {isMutualTie(tie.type) ? "↔" : outgoing ? "→" : "←"}</span>
           <KindSelect label={"Kind of tie with " + other.name} value={tie.type} onChange={(kind) => editTie(tie.id, (r) => { r.type = kind; })} />
         </div>
         {tie.note && <p className="tie-note">{tie.note}</p>}
@@ -82,15 +86,17 @@ function TieRow({ s, n, tie }: { s: Society; n: GraphNode; tie: Relation }): Rea
 function AddTie({ s, n, relations, target }: { s: Society; n: GraphNode; relations: Relation[]; target?: string | undefined }): React.JSX.Element {
   const linked = new Set(relations.flatMap((r) => [r.from, r.to]));
   const others = entities(s).filter((other) => other.id !== s.id && other.id !== n.id);
-  const people = others.filter(isPerson), groups = others.filter((other) => !isPerson(other));
+  // The homes made for a workplace's staff are no one's to tie to: they stay out of the list.
+  const staffHomes = new Set(s.teams.filter((team) => staffHomeOf(s, team)).map((team) => team.id));
+  const people = others.filter(isPerson), groups = others.filter((other) => !isPerson(other) && !staffHomes.has(other.id));
   const [to, setTo] = React.useState(others.some((other) => other.id === target) ? target ?? "" : "");
   const [custom, setCustom] = React.useState("");
   const toName = others.find((other) => other.id === to)?.name;
   const add = (kind: string): void => {
     if (!to || !kind.trim()) return;
     editProject((project) => {
-      project.relations.push({ id: uid("tie"), from: n.id, to, type: kind.trim(), note: "" });
-      return n.name + " " + kind.trim().toLowerCase() + " " + (toName ?? "") + ".";
+      const sentence = tieSentence(n.name, kind, toName ?? "");
+      return addTie(project, n.id, to, kind).added ? sentence : "Already tied: " + sentence;
     }, { redraw: true });
     setTo("");
     setCustom("");
