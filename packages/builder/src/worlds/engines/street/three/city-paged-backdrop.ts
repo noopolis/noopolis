@@ -89,7 +89,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
     pages.set(key, { state: "loading" });
     loading++;
     options.loadPage(key).then((map) => {
-      pages.set(key, map ? { state: "indexing", backdrop: cityBackdrop(map, new Set()), used: frame } : { state: "failed" });
+      pages.set(key, map ? { state: "indexing", backdrop: cityBackdrop(map, new Set(), { streamed: true }), used: frame } : { state: "failed" });
     }, () => { pages.set(key, { state: "failed" }); }).finally(() => { loading--; });
   };
   const evict = (): void => {

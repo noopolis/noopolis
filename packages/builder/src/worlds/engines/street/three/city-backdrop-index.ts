@@ -78,7 +78,7 @@ export class BackdropIndex {
   private readonly steps: Generator<void, void>;
   private done = false;
 
-  constructor(map: CityMap, skip: ReadonlySet<number>) {
+  constructor(map: CityMap, skip: ReadonlySet<number>, streamed = false) {
     this.map = map;
     this.blockSkip = skip;
     this.skip = skip;
@@ -87,7 +87,7 @@ export class BackdropIndex {
     const streetscape = cityStreetscape(map.city);
     // A landmark's model may rise over its mapped parts (a spire's vane), and dressed rooftops carry tanks/billboards.
     this.top = Math.max(cityLandmarkTop(map.city) + map.maxGroundOffset, map.buildings.reduce((high, b) => Math.max(high, b.top), 0)) + (streetscape?.rooftopHeadroom ?? 0);
-    this.steps = this.work();
+    this.steps = this.work(streamed);
   }
 
   // One step of indexing; true once the index is whole.
@@ -150,7 +150,7 @@ export class BackdropIndex {
   // The land cover lying under a point.
   readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
 
-  private *work(): Generator<void, void> {
+  private *work(streamed: boolean): Generator<void, void> {
     const { map } = this, overhangPad = cityStreetscape(map.city)?.overhangPad ?? 0;
     const expanded = new Set(this.skip);
     for (const b of map.buildings) {
@@ -263,7 +263,7 @@ export class BackdropIndex {
     yield;
     yield* detail.quaySteps();
     yield;
-    this.light = yield* bakeLightInSteps(map, this.red);
+    if (!streamed) this.light = yield* bakeLightInSteps(map, this.red);
   }
 }
 

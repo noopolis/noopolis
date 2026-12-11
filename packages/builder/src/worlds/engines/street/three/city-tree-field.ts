@@ -54,11 +54,11 @@ export function cityTreeField(map: CityMap): TreeSource | null {
     }
     cells.push({ box: [x0, x1, z0, z1], floor, ceiling, trees });
   }
-  let day = NaN, stages = new Uint8Array(count), instances = new Float32Array(count * trafficInstanceFloats);
+  const stages = new Uint8Array(count);
+  let day = NaN, instances: Float32Array;
   const settle = (on: number): void => {
     if (on === day) return;
     day = on;
-    stages = new Uint8Array(count);
     instances = new Float32Array(count * trafficInstanceFloats);
     const season = south ? (on + 181) % 365 + 1 : on;
     planted.forEach((tree, i) => { stages[i] = STAGES.indexOf(treeInstance(tree, season, instances, i * trafficInstanceFloats)); });
