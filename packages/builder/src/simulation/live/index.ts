@@ -22,3 +22,4 @@ export * from "./world-population-presence.ts";
 export * from "./session-recorder.ts";
 export { readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
 export { boardingLines, type BoardingLines } from "./live-steered.ts";
+export { civicDay, onCivicDay } from "./live-civic.ts";

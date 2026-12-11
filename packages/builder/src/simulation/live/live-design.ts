@@ -13,6 +13,7 @@ import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoal
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
+import { withCivicRoutines } from "./live-civic.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
 import { MAX_WORLD_TICKS, sessionPassTicks } from "./live-passes.ts";
@@ -55,13 +56,15 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 // The preview session files (the world, browser-agents.json and live-session.json) for a project; without `crowd`,
 // the same files with no crowd placed, which play while the whole session compiles.
 export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
-  // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts).
-  const project = withoutSteeredTrips(sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared));
+  // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
+  // in force then reshape those days below.
+  const unruled = withoutSteeredTrips(sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared));
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
-  const source = authoredSimfile || simulationSource(project);
+  const source = authoredSimfile || simulationSource(unruled);
   const world = (authoredSimfile
     ? parseProjectWorld({ ...projectFiles, Simfile: authoredSimfile }, "Simfile").world
     : parse(source)) as LiveWorld;
+  const project = withCivicRoutines(unruled, declared.liveSession?.startMinute ?? world.variables?.local_minute?.initial ?? 0);
   const worldOnly = !project.people.length;
   const authored = Boolean(world.places || world.presence || world.routes);
   const path = worldOnly || (authored && authoredSimfile) ? "Simfile" : "preview/Simfile";

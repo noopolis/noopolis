@@ -90,3 +90,16 @@ test("a rule with an effect reads as a plain sentence, validates, and must name 
   s.civics!.rulebook.rules.push({ ...quiet, id: "bad", effect: { kind: "home", from: "25:00", to: "07:00" } });
   assert.throws(() => validateSociety(s), /24-hour clock/);
 });
+
+test("a park that closes at 18:00 turns away a resident due at 18:05 and sends home one inside at 18:00", () => {
+  const s = town();
+  s.outdoorPlaces = [{ id: "plaza", name: "Plaza Almagro", kind: "park", district: s.id }];
+  const resident = s.people.find((p) => p.id === "marco")!;
+  resident.trips = [trip("in", "home-bakker", "plaza", "18:05"), trip("back", "plaza", "home-bakker", "22:25")];
+  const evenings = rule("park-hours", { kind: "closed", place: "plaza", days: [], from: "18:00", to: "08:00" });
+  assert.deepEqual(routine(s, "marco", [evenings], 0), [], "never enters after closing, so never walks back either");
+  resident.trips = [trip("in", "home-bakker", "plaza", "16:00"), trip("back", "plaza", "home-bakker", "22:25")];
+  assert.deepEqual(routine(s, "marco", [evenings], 0), ["16:00 home-bakker>plaza", "18:00 plaza>home-bakker"]);
+  s.civics!.rulebook.rules.push(evenings);
+  validateSociety(s);
+});
