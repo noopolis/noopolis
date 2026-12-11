@@ -4,7 +4,8 @@ import type { Person } from "@noopolis/model";
 import { loadModelFile } from "#body-models";
 import { citySolids, fixtureSheet, furnishCafe, useKitDetail } from "../layout/index.ts";
 import { readGlb } from "./body-glb.ts";
-import { preloadInteriorKit } from "./interior-kit-files.ts";
+import { preloadInteriorKit, preloadStreetKit } from "./interior-kit-files.ts";
+import { trafficInstances } from "./traffic-models.ts";
 import { readFile } from "node:fs/promises";
 
 test("every indoor and street fixture has both authored meshes with valid parts and triangle counts", async () => {
@@ -40,6 +41,25 @@ test("original seats, mattress and kitchen work points retain their local coordi
   assert.deepEqual(fixtureSheet("cooker-60").contacts.stove, [0, .92, 0]);
   assert.deepEqual(fixtureSheet("fridge").contacts.use, [0, 0, .78]);
   assert.deepEqual(fixtureSheet("fridge").hinge, [.3, .64, .28]);
+});
+
+test("signal phase meshes replace cached posts and share the same mount and instance buffers", async () => {
+  const draw = () => trafficInstances(["red", "amber", "green", "red"].map((phase, index) => ({
+    id: String(index), mode: "signal", vehicleModel: "signal-" + phase, at: [3, .1, 5], scale: .4, heading: .31,
+  })));
+  const before = draw();
+  await preloadStreetKit();
+  const after = draw();
+  assert.equal(after.length, 4);
+  assert.equal(after[0]!.mesh, after[3]!.mesh);
+  for (const [index, item] of after.entries()) {
+    const old = before[index]!;
+    assert.notEqual(item.mesh, old.mesh);
+    assert.ok(item.mesh.faces.length > old.mesh.faces.length);
+    assert.deepEqual(item.at, old.at);
+    assert.equal(item.heading, old.heading);
+    assert.equal(item.scale, old.scale);
+  }
 });
 
 test("the cafe kit keeps the same staff, seated guests, counter aisle and offset as the stand-ins", async () => {

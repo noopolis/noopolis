@@ -29,7 +29,7 @@ BUDGET = {"near": 2600, "far": 180}
 PALETTE = {
     "iron": "#303e39", "accent": "#376480", "stop": "#ff4526", "go": "#43db82", "muted": "#393731",
     "grain": "#96683f", "sky": "#a7bfd2", "sun": "#ffc278", "hills": "#72899a", "forest": "#365957",
-    "bread": "#c97f39",
+    "bread": "#c97f39", "amber": "#ffb018",
     "porcelain": "#f2f1ec", "seat": "#f7f6f1", "water": "#a8cad0", "chrome": "#c9cfd2", "carcass": "#e9e5db",
     "door": "#efece4", "plinth": "#6b6862", "mirror-frame": "#d8d2c4", "mirror": "#b8ccd2", "glass": "#d9e9eb",
     "cup": "#e8d8b0", "panel": "#eeeae2", "inner": "#f6f4ee", "rail": "#ecebe8", "towel": "#e3a98c", "handle": "#aeb5b8",

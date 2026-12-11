@@ -1,6 +1,7 @@
 {
  "colors": {
   "accent": "#376480",
+  "amber": "#ffb018",
   "back": "#c07f63",
   "bed-frame": "#8a6a50",
   "book-a": "#8c3b32",
@@ -354,6 +355,39 @@
     2,
     2.132,
     1
+   ],
+   "wall": false
+  },
+  "signal-amber": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
+   ],
+   "wall": false
+  },
+  "signal-green": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
+   ],
+   "wall": false
+  },
+  "signal-red": {
+   "contacts": {},
+   "far": 108,
+   "near": 586,
+   "size": [
+    0.354,
+    2.7,
+    1.08
    ],
    "wall": false
   }

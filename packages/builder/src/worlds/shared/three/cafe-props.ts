@@ -1,10 +1,18 @@
 // The small things a cafe's service moves about, drawn as parked traffic bodies in the model's metres: a terrace
 // table, a cup of coffee on its saucer (full or drunk), the till on the counter and the receipt a sale prints.
 import { illuminated, type MeshSink } from "./city-mesh.ts";
+import { fitFixture, placeFixture } from "../layout/index.ts";
 
 const CHINA = "#f6f1e7", COFFEE = "#5a3420", CREMA = "#c58a52", DREGS = "#9c7454";
 
 export function cafeTable(m: MeshSink): void {
+  if (fitFixture(m, "cafe-table", 0, 0, 0, .7, .5, .7)) {
+    for (const sign of [-1, 1]) {
+      fitFixture(m, "cafe-chair", 0, 0, sign * .5, .36, .9 * .36 / .48, .36, -sign * Math.PI / 2);
+      fitFixture(m, "cup", sign * .14, .5, sign * .1, .1, .07, .06);
+    }
+    return;
+  }
   m.box(0, 0.46, 0, 0.7, 0.04, 0.7, "#d7b48a");
   for (const x of [-0.28, 0.28]) for (const z of [-0.28, 0.28]) m.box(x, 0.22, z, 0.04, 0.42, 0.04, "#a67c52");
   for (const side of [-1, 1]) {
@@ -17,6 +25,7 @@ export function cafeTable(m: MeshSink): void {
 
 /** A cup on its saucer, a little larger than life so it reads across the room; `full` shows the coffee and its crema. */
 export function coffeeCup(m: MeshSink, full: boolean): void {
+  if (placeFixture(m, full ? "coffee" : "saucer", [0, 0, 0], Math.PI / 2)) return;
   m.oval(0, 0.004, 0, 0.09, 0.09, CHINA, 12);
   m.box(0, 0.008, 0, 0.1, 0.1, 0.1, CHINA);
   m.box(0.07, 0.04, 0, 0.04, 0.05, 0.025, CHINA);
@@ -26,6 +35,7 @@ export function coffeeCup(m: MeshSink, full: boolean): void {
 
 /** The till: a dark register with a lit screen toward the staff and a card reader beside it. */
 export function cafeTill(m: MeshSink): void {
+  if (fitFixture(m, "till", 0, 0, 0, .26, .24, .3, Math.PI)) return;
   m.box(0, 0, 0, 0.3, 0.08, 0.26, "#2e3133");
   m.box(-0.06, 0.08, 0, 0.04, 0.16, 0.2, "#2e3133");
   m.box(-0.035, 0.12, 0, 0.012, 0.11, 0.17, illuminated("#9fe0c4"));

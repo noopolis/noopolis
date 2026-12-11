@@ -240,7 +240,21 @@ def trays(shape):
     return sheet((.6, 1.6, .6), {}, False)
 
 
-BUILDERS = {"treadmill": treadmill, "couch": couch, "bread-rack": trays,
+def serving(shape, full):
+    lathe(shape, "porcelain", [(.058, 0), (.09, .009), (.089, .014), (.05, .008)], seg(shape, 16, 6))
+    lathe(shape, "porcelain", [(.037, .008), (.048, .026), (.053, .108), (.046, .108), (.04, .026)],
+          seg(shape, 14, 6), cap_top=False)
+    tube(shape, "porcelain", [(.049, .039, 0), (.079, .044, 0), (.083, .08, 0), (.046, .089, 0)], .008, seg(shape, 7, 4))
+    cylinder(shape, "wood-dark", (0, .097 if full else .026, 0), .046 if full else .038, .002, seg(shape, 12, 5))
+    if full and shape.near:
+        cylinder(shape, "bread", (0, .099, 0), .029, .001, 12)
+        for z in (-.014, 0, .014):
+            lathe(shape, "lampshade", [(.005, 0), (.005, .002)], 7, (0, .1, z), scale_xz=(3, 1))
+    return sheet((.184, .108, .18), {}, False)
+
+
+BUILDERS = {"coffee": lambda shape: serving(shape, True), "saucer": lambda shape: serving(shape, False),
+            "treadmill": treadmill, "couch": couch, "bread-rack": trays,
             "piano": piano, "rack": rack, "trunk": trunk,
             "counter": counter, "cup": cup, "espresso": espresso, "grinder": grinder, "pastry-case": pastry,
             "deck-oven": oven, "stock-shelves": shelves, "till": till}

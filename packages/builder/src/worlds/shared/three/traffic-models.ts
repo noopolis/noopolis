@@ -1,5 +1,5 @@
 import { cityMesh, illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { restTagOf, type Point } from "../layout/index.ts";
+import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
   robotSeatHeight, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
@@ -286,14 +286,18 @@ function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware,
     : bare ? model + "/carrier" : hasRider
       ? [model, hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0, (model === "cart" || model === "bicycle") && !!parked, model === "robot" && guide ? "guide" : ""].join("/")
       : model + length + roadTag;
-  let mesh = templates.get(key);
+  const isSignal = model === "signal-red" || model === "signal-amber" || model === "signal-green";
+  const cafe = model === "table" || model === "till" || model === "cup" || model === "cup-empty";
+  const templateKey = isSignal && hasStreetKit("near") ? key + "/kit" : cafe ? key + "/" + interiorKitVersion() : key;
+  let mesh = templates.get(templateKey);
   if (!mesh) {
     const style: Style = { mode, hardware, enamel: instanceEnamel, body: instanceEnamel, parked, bare, roadVehicles, braking, signal };
     mesh = riggedModel((sink) => {
+      if (isSignal && hasStreetKit("near") && placeFixture(sink, model, [0, 0, 0], Math.PI / 2)) return;
       if (open && isEnclosedVehicle(model)) buildOpenVehicle(model, sink, mode, style.body, roadVehicles);
       else { build[model](sink, style); if (model === "robot" && guide) drawTourGuideFlag(sink); }
     }, (sink) => finishTintedMesh(sink, .22 + sink.faces.reduce((r, f) => Math.max(r, ...f.points.map(p => Math.hypot(...p))), 0)));
-    templates.set(key, mesh);
+    templates.set(templateKey, mesh);
   }
   return mesh;
 }

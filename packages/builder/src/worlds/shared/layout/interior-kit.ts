@@ -79,7 +79,7 @@ function meshOf(name: string, detail: KitDetail): KitMesh | undefined {
 
 // Parts that give light: a hob's rings and an oven's window glow in their own colour, a lampshade glows after dusk.
 const material = (part: string, hex: string): Material =>
-  ["glow", "oven-light", "stop", "go"].includes(part) ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
+  ["glow", "oven-light", "stop", "go", "amber"].includes(part) ? selfLit(hex) : part === "lampshade" ? illuminated(hex) : hex;
 
 export interface FixtureOptions {
   detail?: KitDetail;

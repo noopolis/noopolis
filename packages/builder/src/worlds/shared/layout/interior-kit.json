@@ -1,6 +1,7 @@
 {
  "colors": {
   "accent": "#376480",
+  "amber": "#ffb018",
   "back": "#c07f63",
   "bed-frame": "#8a6a50",
   "book-a": "#8c3b32",
@@ -334,6 +335,17 @@
     0.28
    ],
    "wall": true
+  },
+  "coffee": {
+   "contacts": {},
+   "far": 140,
+   "near": 460,
+   "size": [
+    0.184,
+    0.108,
+    0.18
+   ],
+   "wall": false
   },
   "coffee-table": {
    "contacts": {},
@@ -872,6 +884,17 @@
     2,
     0.019,
     1.5
+   ],
+   "wall": false
+  },
+  "saucer": {
+   "contacts": {},
+   "far": 140,
+   "near": 344,
+   "size": [
+    0.184,
+    0.108,
+    0.18
    ],
    "wall": false
   },

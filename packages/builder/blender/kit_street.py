@@ -100,6 +100,27 @@ def signal(shape, red):
     return sheet((.274, 3.576, .67), {}, False)
 
 
+def cantilever(shape, phase):
+    cylinder(shape, "iron", (0, 0, 0), .053, 2.45, seg(shape, 9, 4))
+    cylinder(shape, "iron", (0, 2.422, -.42), .044, .44, seg(shape, 9, 4), "z")
+    rbox(shape, "dark", (-.11, 2.02, -.54), (.11, 2.7, -.3), .034)
+    if shape.near:
+        lathe(shape, "iron", [(.091, 0), (.081, .1), (.061, .31)], 9)
+        cylinder(shape, "steel", (0, 2.45, 0), .057, .013, 8)
+    for sign in (-1, 1):
+        for index, name in enumerate(("go", "amber", "stop")):
+            level = 2.2 + index * .18
+            start = .11 if sign == 1 else -.135
+            cylinder(shape, name if name == phase else "muted", (start, level, -.42), .068, .025, seg(shape, 12, 4), "x")
+            if shape.near:
+                for step in range(6):
+                    def rim(angle, depth):
+                        return (sign * depth, level + .081 * math.sin(angle), -.42 + .081 * math.cos(angle))
+                    a, b = step * math.pi / 6, (step + 1) * math.pi / 6
+                    shape.add("dark", [rim(a, .11), rim(b, .11), rim(b, .177), rim(a, .177)])
+    return sheet((.354, 2.7, 1.08), {}, False)
+
+
 def rail(shape, fence):
     height = 1.2 if fence else .96
     for level in (.23, height - .058):
@@ -162,6 +183,8 @@ def planter(shape):
 BUILDERS = {"bike-rack": rack, "red-signal": lambda shape: signal(shape, True), "green-signal": lambda shape: signal(shape, False),
             "fence": lambda shape: rail(shape, True), "railing": lambda shape: rail(shape, False),
             "shelter": shelter, "kiosk": kiosk, "planter": planter}
+for color, phase in (("red", "stop"), ("amber", "amber"), ("green", "go")):
+    BUILDERS["signal-" + color] = lambda shape, phase=phase: cantilever(shape, phase)
 for city in ("amsterdam", "berlin", "almagro"):
     for name, builder in (("lamp", lamp), ("bin", bin_model), ("bollard", bollard), ("bench", bench)):
         BUILDERS[city + "-" + name] = lambda shape, builder=builder, city=city: builder(shape, city)
