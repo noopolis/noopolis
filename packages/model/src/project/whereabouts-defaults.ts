@@ -4,7 +4,7 @@ import { isSimulation } from "./agent-body.ts";
 import { isMinor } from "./age.ts";
 import { teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
-import { isPlace, isSchool, livesAt, workPlaces, worksAt } from "./whereabouts.ts";
+import { isPlace, isSchool, isStationary, livesAt, workPlaces, worksAt } from "./whereabouts.ts";
 import { isHousehold } from "../skins/renderers.ts";
 
 const hash = (text: string): number => {
@@ -86,7 +86,8 @@ export function settleWhereabouts(s: Society, people: readonly Person[]): Settle
   const result: Settled = { people: 0, homes: [], jobs: [] };
   if (!isSimulation(s)) return result;
   for (const person of people) {
-    if (person.trips?.length) continue;
+    // A stationary body lives at its post: it gets no home to walk back to.
+    if (person.trips?.length || isStationary(person)) continue;
     let home = livesAt(s, person);
     const work = worksAt(s, person);
     if (!home && !work && person.home === undefined && !person.teamIds.some((id) => s.teams.some((team) => team.id === id && isPlace(team)))) {

@@ -11,6 +11,9 @@ import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { personClothesSchema } from "./clothing.ts";
 import { appearanceSchema } from "./appearance.ts";
+import { personMindSchema, tripSchema } from "./person-fields.ts";
+
+export { tripSchema };
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
@@ -61,17 +64,6 @@ export const networkSchema = z.looseObject({
       tokens: z.array(tokenSchema).optional(),
     }).optional(),
   }).optional(),
-});
-
-export const tripSchema = z.looseObject({
-  id: z.string(),
-  from: z.string(),
-  to: z.string(),
-  departure: z.string(),
-  minutes: z.number(),
-  mode: z.string(),
-  channels: z.array(z.string()),
-  party: z.string().optional(),
 });
 
 export const runtimeSchema = z.union([
@@ -209,15 +201,9 @@ export const personSchema = z.looseObject({
   // How a person body looks: hair, skin, glasses and clothes colours, picked or described (appearance.ts). Looks only.
   appearance: appearanceSchema.optional(),
   // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
-  mind: z.object({
-    body: z.enum(["mechanical", "llm"]).optional(),
-    rules: z.enum(["deterministic", "stochastic"]).optional(),
-    voice: z.boolean().optional(),
-    // Inner parts that argue privately before the person speaks (project/inner-mind.ts); bodiless, never in the world.
-    parts: z.array(z.object({ id: z.string().min(1), name: z.string(), voice: z.string() }).strict()).optional(),
-    // The model a mechanical body's parts think on, as "provider/model".
-    model: z.string().optional(),
-  }).strict().optional(),
+  mind: personMindSchema.optional(),
+  // Stays at its post: a body fixed where it works (a counter machine, a kiosk, a desk) that never walks (stationary.ts).
+  stationary: z.boolean().optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
   schedule: z.unknown().optional(),
