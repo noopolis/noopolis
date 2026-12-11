@@ -8,8 +8,7 @@
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
-import type { TileProp } from "./tile-props.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, viewFootprint, type TileBox, type TileProp } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 
 export type { TileBox } from "./map-tiles-view.ts";

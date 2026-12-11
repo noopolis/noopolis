@@ -3,14 +3,6 @@ import type { TileDraw, Vertices } from "./scene-frame.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import { TreeDraws, type InstanceFrame } from "./tree-draws.ts";
 
-export interface TileProp {
-  near: Vertices;
-  far: Vertices;
-  at: readonly [number, number, number];
-  scale: number;
-  yaw: number;
-}
-
 const NEAR_SCALE = 28;
 const source = { stride: trafficInstanceFloats };
 

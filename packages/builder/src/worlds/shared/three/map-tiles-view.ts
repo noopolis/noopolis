@@ -6,6 +6,14 @@ import type { AxisView } from "../layout/index.ts";
 /** A tile's ground box: left, right, near and far. */
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
 
+export interface TileProp {
+  near: Float32Array;
+  far: Float32Array;
+  at: readonly [number, number, number];
+  scale: number;
+  yaw: number;
+}
+
 /** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view.
  * Plain numbers throughout: every tile in reach is asked each frame. */
 export function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {

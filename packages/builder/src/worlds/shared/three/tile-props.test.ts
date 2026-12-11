@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { MapTile } from "./map-tiles.ts";
-import { TileProps, type TileProp } from "./tile-props.ts";
+import { TileProps } from "./tile-props.ts";
+import type { TileProp } from "./map-tiles-view.ts";
 import type { AxisView } from "../layout/index.ts";
 
 test("a repeated prop uses one instanced draw, changes detail and releases the previous geometry", () => {
