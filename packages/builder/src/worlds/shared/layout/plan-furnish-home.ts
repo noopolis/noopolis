@@ -9,7 +9,7 @@ import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
-import { books, diningChair, floorLamp, legs, picture, table, tableLamp } from "./furniture-detail.ts";
+import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
@@ -91,7 +91,6 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
   m.box(x, .29, z - 1.13, frame - .1, .62, .1, "#ac835e");
   m.box(x, .91, z - 1.13, frame + .04, .06, .16, "#8f6a4c");
-  picture(m, x, 1.75, back, Math.min(1.1, frame * .6), .62, "#8f6a4c", n);
   // Toward the door: the bed's open side.
   const open = s * x + frame / 2;
   if (w / 2 - open >= .8) {
@@ -134,7 +133,6 @@ function sitting({ m, w, back, front }: Area): HomePlace[] {
   }
   if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
   if (w - length >= 1.2) floorLamp(m, -.2 - length / 2 - .35, back + .35);
-  picture(m, -.2, 1.85, back, Math.min(1.2, length * .55), .7, "#6b4a32", 0);
   return places;
 }
 
