@@ -33,7 +33,8 @@ function turn(a: number, b: number, angle: number): [number, number] {
 
 /** A counter-bot model point moved by its task at work phase sine `s` (JavaScript twin of baristaGaitShader). */
 export function baristaPoint(point: Point, s: number, task: number): Point {
-  let x = point[0] ?? 0, y = point[1] ?? 0, z = point[2] ?? 0;
+  let x = point[0] ?? 0, y = point[1] ?? 0;
+  const z = point[2] ?? 0;
   const pose = baristaPoses[Math.max(0, Math.min(baristaPoses.length - 1, Math.round(task)))] ?? baristaPoses[0]!;
   if (Math.abs(z) >= ARM_Z && y >= ARM_Y) {
     const side = Math.sign(z), limb = side > 0 ? pose.right : pose.left;

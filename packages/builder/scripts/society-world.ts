@@ -4,7 +4,7 @@
 // same seed and the same calls hears and holds the same.
 import {
   actionChoices, addItem, bankingPackage, bodyHearing, crowdQuiet, defaultBundles, hear, heldEntry, heldItemBundles, madeItem, mergedGist, openAccount, placeSetup, spotDistance,
-  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type Clothes, type DressRules, type Earshot, type Heard, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
+  thingEntry, tillOf, type Account, type ActionSetup, type AttachedBundle, type DressRules, type Earshot, type Item, type PlaceSetup, type Volume, type WakeInput, type WakePerson,
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
