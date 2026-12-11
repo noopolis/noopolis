@@ -34,13 +34,24 @@ const lowest = (planes: readonly RoofPlane[], x: number, z: number): number => {
   return h;
 };
 
+// Each region's edges as start point and unit direction, worked out once.
+const edgesOf = new WeakMap<readonly Point2[], Float64Array>();
+function regionEdges(region: readonly Point2[]): Float64Array {
+  let edges = edgesOf.get(region);
+  if (edges) return edges;
+  edges = new Float64Array(region.length * 4);
+  region.forEach((a, i) => {
+    const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez) || 1;
+    edges!.set([a[0], a[1], ex / length, ez / length], i * 4);
+  });
+  edgesOf.set(region, edges);
+  return edges;
+}
+
 /** Whether (x, z) lies in a convex region counter-clockwise in x/z (a positive shoelace, the inside left of each edge). */
 export function inRegion(region: readonly Point2[], x: number, z: number, slack = EDGE): boolean {
-  for (let i = 0; i < region.length; i++) {
-    const a = region[i]!, b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1];
-    const length = Math.hypot(ex, ez) || 1;
-    if ((ex * (z - a[1]) - ez * (x - a[0])) / length < -slack) return false;
-  }
+  const edges = regionEdges(region);
+  for (let i = 0; i < edges.length; i += 4) if (edges[i + 2]! * (z - edges[i + 1]!) - edges[i + 3]! * (x - edges[i]!) < -slack) return false;
   return true;
 }
 
@@ -57,6 +68,15 @@ export function roofHeight(model: RoofModel, x: number, z: number): number {
 
 /** The highest and lowest the roof stands over a footprint's corners and folds. */
 export function roofRange(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
+  const kept = rangeOf.get(model);
+  if (kept?.rings === rings) return kept.range;
+  const range = rangeOver(model, rings);
+  rangeOf.set(model, { rings, range });
+  return range;
+}
+const rangeOf = new WeakMap<RoofModel, { rings: readonly (readonly Point2[])[]; range: [number, number] }>();
+
+function rangeOver(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
   let low = Infinity, high = -Infinity;
   for (const ring of rings) ring.forEach((a, i) => {
     for (const p of roofBreaks(model, a, ring[(i + 1) % ring.length]!)) {
@@ -97,11 +117,23 @@ function inside(rings: readonly (readonly Point2[])[], [x, z]: Point2): boolean 
   return hit;
 }
 
+/** The roof as seen from afar: the pieces over the whole footprint and those over at least `share` of its `area`, so
+ *  dormers and small set-backs drop out and the main forms stay. */
+export function simplerRoof(model: RoofModel, area: number, share: number): RoofModel {
+  const big = (region: readonly Point2[]): boolean => {
+    let sum = 0;
+    region.forEach((p, i) => { const q = region[(i + 1) % region.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
+    return Math.abs(sum / 2) >= share * area;
+  };
+  const pieces = model.pieces.filter((piece) => !piece.region || big(piece.region));
+  return pieces.length === model.pieces.length ? model : { ...model, pieces };
+}
+
 /** The segment from a to b split wherever the roof over it may fold or step: where two planes cross over it and where
  *  it crosses a region's edge. Each piece between two neighbours is one straight run of the roof (or a step's side). */
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
-  const dx = b[0] - a[0], dz = b[1] - a[1], cuts: number[] = [];
-  const planes = model.pieces.flatMap((piece) => piece.planes);
+  const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
+  const planes = planesOf(model);
   for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
     const p = planes[i]!, q = planes[j]!;
     const d0 = planeAt(p, a[0], a[1]) - planeAt(q, a[0], a[1]), d1 = planeAt(p, b[0], b[1]) - planeAt(q, b[0], b[1]);
@@ -113,24 +145,34 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
     const t = ((r[0] - a[0]) * ez - (r[1] - a[1]) * ex) / det, u = ((r[0] - a[0]) * dz - (r[1] - a[1]) * dx) / det;
     if (u >= 0 && u <= 1) cuts.push(t);
   });
-  const points: Point2[] = [a];
-  let last = 0;
-  for (const t of cuts.filter((t) => t > 1e-4 && t < 1 - 1e-4).sort((p, q) => p - q)) {
-    if (t - last < 1e-4) continue;
-    points.push([a[0] + dx * t, a[1] + dz * t]);
-    last = t;
-  }
-  points.push(b);
-  // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there.
+  cuts.sort((p, q) => p - q);
+  const ts = [0];
+  for (const t of cuts) if (t > 1e-4 && t < 1 - 1e-4 && t - ts[ts.length - 1]! >= 1e-4) ts.push(t);
+  ts.push(1);
+  // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there. Each
+  // run is read a hair inside its ends, as runHeights reads it, and the run before is carried on to compare.
+  const height = (t: number): number => roofHeight(model, a[0] + dx * t, a[1] + dz * t), nudge = 3 * EDGE / length;
   const out: Point2[] = [a];
-  for (let k = 1; k + 1 < points.length; k++) {
-    const p = out[out.length - 1]!, q = points[k]!, r = points[k + 1]!;
-    const [hp, left] = runHeights(model, p, q), [right, hr] = runHeights(model, q, r);
-    const before = Math.hypot(q[0] - p[0], q[1] - p[1]), after = Math.hypot(r[0] - q[0], r[1] - q[1]);
-    if (Math.abs(left - right) > STRAIGHT || Math.abs((left - hp) / before - (hr - right) / after) > STRAIGHT) out.push(q);
+  let slope = NaN, end = NaN, inset = 0;
+  for (let k = 0; k + 1 < ts.length; k++) {
+    const t0 = ts[k]!, t1 = ts[k + 1]!, s = Math.min(nudge, (t1 - t0) / 2), run = (t1 - t0 - 2 * s) * length;
+    const h0 = height(t0 + s), h1 = height(t1 - s), next = run > 1e-6 ? (h1 - h0) / run : NaN;
+    const straight = k > 0 && Math.abs(next - slope) <= STRAIGHT && Math.abs(end + slope * (inset + s) * length - h0) <= STRAIGHT;
+    if (k > 0 && !straight) out.push([a[0] + dx * t0, a[1] + dz * t0]);
+    if (!straight) slope = next;
+    end = h1;
+    inset = s;
   }
   out.push(b);
   return out;
+}
+
+// Every plane of a model, gathered once.
+const planesOfModel = new WeakMap<RoofModel, RoofPlane[]>();
+function planesOf(model: RoofModel): RoofPlane[] {
+  let planes = planesOfModel.get(model);
+  if (!planes) planesOfModel.set(model, planes = model.pieces.flatMap((piece) => piece.planes));
+  return planes;
 }
 
 // How far (units, or rise over run) a roof line may bend at a break and still run straight on.
