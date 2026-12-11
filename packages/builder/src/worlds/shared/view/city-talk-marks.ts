@@ -1,8 +1,8 @@
 // Who is talking now, marked in the world: the speaker's name lights up in their colour with a small sound wave, and the
 // names of the people in view who are not speaking step back while someone talks. While a place's chat window is open
 // (no bubbles), a speaker whose name does not show (names off, or no room for it) gets a pulsing dot over the head.
-import { personColor, type Society } from "@noopolis/model";
-import { normalizeGroupColor, type SceneCamera } from "../layout/index.ts";
+import { speakerColor, type Society } from "@noopolis/model";
+import type { SceneCamera } from "../layout/index.ts";
 import type { AgentPoseOf, LabelInside } from "./city-labels.ts";
 
 // The name tags of people, in and out of doors (city-labels.ts, city-name-tags.ts).
@@ -10,10 +10,10 @@ const NAMES = ".city-resident[data-orbit-id]";
 // Robot head top, in body heights (robot-body-head.ts), and the dot's gap above it in pixels.
 const HEAD_TOP = 1.18, DOT_GAP_PX = 8;
 
-/** The colour a person is marked in: their first group's, as their face shows in the chat and their walker on the map. */
+/** The colour a person is marked in when they talk: their own speaker colour, the one their name and face carry in
+ * the chat window, so two people of one group never share it. */
 export function speakerTone(society: Society, id: string): string {
-  const person = society.people.find((p) => p.id === id);
-  return "var(--group-" + normalizeGroupColor(person ? personColor(society, person) : undefined) + ")";
+  return "var(--" + speakerColor(society, id) + ")";
 }
 
 /** Lights up the names of `talking` and dims every other name in `roots` while anyone talks; returns who has a name

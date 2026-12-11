@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { compileProject } from "../export/project-export.ts";
 import type { ProjectFiles, Society } from "./schema.ts";
-import { demo, teamSnapshot, useSnapshot } from "./model.ts";
+import { demo, speakerColor, teamSnapshot, useSnapshot } from "./model.ts";
 import { validateSociety } from "./validation.ts";
 import { setAgentMind } from "./agent-body.ts";
 
@@ -83,4 +83,14 @@ test("a relationship's strength is a whole number from 1 to 5, kept through vali
     s.relations = [{ id: "tie-strength", from: a.id, to: b.id, type: "Trusts", note: "", strength }];
     assert.throws(() => validateSociety(structuredClone(s)));
   }
+});
+
+test("people of one group each talk in a speaker colour of their own, kept across copies of the design", () => {
+  const person = (id: string) => ({ id, name: id, role: "", teamIds: ["cafe"], tools: [], story: "", goal: "", instructions: "" });
+  const s = { ...demo(), people: ["crema", "max", "dev", "gus"].map(person) };
+  const colours = s.people.map((p) => speakerColor(s, p.id));
+  assert.equal(new Set(colours).size, 4, colours.join(" "));
+  for (const colour of colours) assert.match(colour, /^speaker-[1-6]$/);
+  assert.deepEqual(structuredClone(s).people.map((p) => speakerColor(s, p.id)), colours);
+  assert.match(speakerColor(s, "a-stranger"), /^speaker-[1-6]$/);
 });
