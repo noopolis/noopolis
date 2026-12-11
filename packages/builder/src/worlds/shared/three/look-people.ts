@@ -26,7 +26,8 @@ export interface PersonModel {
   readonly near: readonly CityMesh[];
   // The parts drawn closest, with the face apart: one model per expression (look-person-face.ts), none asleep.
   readonly close: readonly CityMesh[];
-  face(expression: FaceExpression): CityMesh | undefined;
+  // `shut`: the eyes closed mid-blink.
+  face(expression: FaceExpression, shut?: boolean): CityMesh | undefined;
   shirt: string;
   palette: Palette;
   scale: number;
@@ -48,8 +49,12 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   // Asleep under a blanket a person is drawn at the robot's size, which the bed is made for.
   const scale = pose === "sleeping" ? 1 : seated ? seatedScale(p.scale) : p.scale;
   const lift = seated ? robotSeatHeight - seatContact(f) * scale : 0;
-  const shared = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth: boolean): CityMesh =>
-    sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw, smooth);
+  const shared = (key: string, gait: BodyGait, draw: (m: MeshSink) => void, smooth: boolean): CityMesh => {
+    const mesh = sharedPart(seated ? key + "@" + body + "/" + scale : key, gait, seated ? restPlaced(draw, { scale, dx: 0, dy: lift }) : draw, smooth);
+    // Seated, the model sits lifted onto the seat; its idle signals bend it in the standing frame (body-idle-pose.ts).
+    if (seated) mesh.idleFrame = [1, 0, lift / scale, 0];
+    return mesh;
+  };
   const parts = (near: boolean): CityMesh[] => {
     const level = near ? "near" : "mid", lookPart = (key: string, gait: BodyGait, draw: (m: MeshSink) => void): CityMesh => shared(key, gait, draw, near);
     if (pose === "sleeping") return [lookPart(`person/sleep/${body}/${level}`, still, (m) => drawSleeper(m, f, near))];
@@ -88,18 +93,20 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     // Past the near body, head and face: hair, hat, beard, glasses and what they carry.
     ...near.slice(3),
   ];
-  const face = (expression: FaceExpression): CityMesh => shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}`,
-    still, (m) => drawCloseFace(m, p.age, p, expression), true);
+  const face = (expression: FaceExpression, shut: boolean): CityMesh =>
+    shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
+      still, (m) => drawCloseFace(m, p.age, p, expression, shut), true);
   let near: CityMesh[] | undefined, close: CityMesh[] | undefined;
-  const faces = new Map<FaceExpression, CityMesh>();
+  const faces = new Map<string, CityMesh>();
   return {
     mid: parts(false), shirt: p.shirt, palette: p.palette, scale,
     get near() { return near ??= parts(true); },
     get close() { return close ??= closeParts(this.near); },
-    face: (expression) => {
+    face: (expression, shut = false) => {
       if (pose === "sleeping") return undefined;
-      let mesh = faces.get(expression);
-      if (!mesh) faces.set(expression, mesh = face(expression));
+      const key = shut ? expression + "/shut" : expression;
+      let mesh = faces.get(key);
+      if (!mesh) faces.set(key, mesh = face(expression, shut));
       return mesh;
     },
   };

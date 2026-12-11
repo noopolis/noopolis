@@ -182,6 +182,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     let looked = 0;
     for (const item of traffic) if (item.body?.look) looked++;
     if (pane.dataset.drawnBodyLooks !== String(looked)) pane.dataset.drawnBodyLooks = String(looked);
+    // The idle bodies' clock in whole seconds (body-idle.ts), so a capture can find a habit ahead of time.
+    const idleSecond = String(Math.floor(live.motion?.idle ?? 0));
+    if (pane.dataset.idleSecond !== idleSecond) pane.dataset.idleSecond = idleSecond;
     const { vehicles, parked, driving, waiting } = fleet.update(vehicleStates(traffic)) ?? noVehicles;
     if (pane.dataset.liveVehicles !== String(vehicles)) pane.dataset.liveVehicles = String(vehicles);
     if (pane.dataset.liveCarsParked !== String(parked)) pane.dataset.liveCarsParked = String(parked);

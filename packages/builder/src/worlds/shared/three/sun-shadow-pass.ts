@@ -12,7 +12,7 @@ import {
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
-import { robotMotionShader } from "./shader-chunks.ts";
+import { bodyMotionShader } from "./shader-chunks.ts";
 
 export interface ShadowCaster {
   geometry: BufferGeometry;
@@ -33,11 +33,12 @@ in vec4 itemAtScale;
 in vec3 itemTurnStep;
 in vec3 itemDeformation;
 in vec2 itemGait;
+in vec4 itemIdle;
 uniform mat4 sunLightMatrix;
-${robotMotionShader}
+${bodyMotionShader}
 ${bodyGaitShader}
 vec3 worldPoint(vec3 p){
-  p=robotMotionPoint(p,itemDeformation);
+  p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
   p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);

@@ -35,16 +35,21 @@ const across = (h: Head, z0: number, z1: number, y: (t: number) => number, r: (t
     return [front(h, z) + lift, y(t), z, r(t)];
   });
 
-function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose, her: boolean): void {
+function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose, her: boolean, shut: boolean): void {
   const [w, t] = eyeSize[kind], z = side * h.rz * .4, y = h.y + .002, x = front(h, z) - .0026;
-  // A shallow white, almost flush with the face, the iris and pupil flat on it, a glint; the lids frame the opening.
-  ball(m, x, y, z, .0034, t * 1.1, w * 1.02, white, 14);
-  const iris = Math.min(t * 1.02, .0084);
-  ball(m, x + .0024, y - .0003, z, .0012, iris, iris, trim, 14);
-  ball(m, x + .0031, y - .0003, z, .0008, iris * .5, iris * .5, ink, 10);
-  ball(m, x + .0037, y + iris * .35, z - side * iris * .3, .0005, iris * .22, iris * .22, white, 6);
-  // Lids: the upper drops to the opening's top (or lifts, worried), the lower rises with a smile.
-  const top = (u: number): number => y + t * (1 - u * u * .8) * (1 - .08 + pose.upper) + .0004;
+  if (shut) {
+    // A blink: the upper lid closed over the eye, its lashes along the bottom of the opening.
+    ball(m, x + .0008, y, z, .0036, t * 1.12, w * 1.04, skin, 14);
+  } else {
+    // A shallow white, almost flush with the face, the iris and pupil flat on it, a glint; the lids frame the opening.
+    ball(m, x, y, z, .0034, t * 1.1, w * 1.02, white, 14);
+    const iris = Math.min(t * 1.02, .0084);
+    ball(m, x + .0024, y - .0003, z, .0012, iris, iris, trim, 14);
+    ball(m, x + .0031, y - .0003, z, .0008, iris * .5, iris * .5, ink, 10);
+    ball(m, x + .0037, y + iris * .35, z - side * iris * .3, .0005, iris * .22, iris * .22, white, 6);
+  }
+  // Lids: the upper drops to the opening's top (or lifts, worried), the lower rises with a smile; shut, to the bottom.
+  const top = (u: number): number => shut ? y - t * (1 - u * u * .8) * .7 : y + t * (1 - u * u * .8) * (1 - .08 + pose.upper) + .0004;
   const bottom = (u: number): number => y - t * (1 - u * u * .8) * (1 - pose.lower);
   const inner = -side, span = (k: number): [number, number] => [z + inner * w * k, z - inner * w * k];
   const [a, b] = span(1.15), [c, d] = span(1.02);
@@ -105,11 +110,11 @@ function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose, her: boolean): voi
     ball(m, front(h, side * h.rz * .5) - .011, h.y - .024, side * h.rz * .5, .011, .011 * (1 + pose.cheeks * .15), .013, skin, 12);
 }
 
-/** The close-up face of a person in an expression. */
-export function drawCloseFace(m: MeshSink, age: Age, kind: Kind, expression: FaceExpression): void {
+/** The close-up face of a person in an expression, its eyes `shut` mid-blink. */
+export function drawCloseFace(m: MeshSink, age: Age, kind: Kind, expression: FaceExpression, shut = false): void {
   const h = headOf(age, true), pose = poses[expression], her = kind.presents === "woman" && age !== "child";
   for (const side of [-1, 1]) {
-    eye(m, h, side, kind.eyes, pose, her);
+    eye(m, h, side, kind.eyes, pose, her, shut);
     brow(m, h, side, kind.brows, pose);
   }
   nose(m, h, kind.nose);

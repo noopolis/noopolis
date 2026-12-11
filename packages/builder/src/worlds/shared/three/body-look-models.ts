@@ -12,7 +12,7 @@ import { coffeeBot, deliveryBot, drone, robotDog, vacuumBot } from "./look-robot
 import { android, androidSeat, hexapod, patrolBot, tinBot, tinSeat } from "./look-robots-2.ts";
 import { counterBot } from "./look-counter-bot.ts";
 import { duck, gull, horse, pigeon } from "./look-animals.ts";
-import { catCoat, catCoats, dogBreeds, dogCoat, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
+import { catCoat, catCoats, catLegs, dogBreeds, dogCoat, dogLegs, dogScale, drawCat, drawDog, type PetPose } from "./look-pets.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
 export type { BodyLookOf };
@@ -30,7 +30,7 @@ export interface LookModel {
   readonly near: readonly CityMesh[];
   // The parts drawn closest (a person's rounded body, hands and head), and the face it shows there in an expression.
   readonly close: readonly CityMesh[];
-  face(expression: FaceExpression): CityMesh | undefined;
+  face(expression: FaceExpression, shut?: boolean): CityMesh | undefined;
   ink: readonly [number, number, number];
   // The body's own colours (look-palette.ts): a person's skin, hair, clothes and shoes; a pet's markings.
   palette: Palette;
@@ -42,16 +42,21 @@ export interface LookModel {
 
 interface Built {
   mid: readonly CityMesh[]; readonly near: readonly CityMesh[]; readonly close?: readonly CityMesh[];
-  face?(expression: FaceExpression): CityMesh | undefined; paint: string; palette: Palette; scale: number;
+  face?(expression: FaceExpression, shut?: boolean): CityMesh | undefined; paint: string; palette: Palette; scale: number;
 }
 
 const g = gaitKinds, none = paletteOf([]);
 // The counter barista stands about 1.5 m, so its arms work just over a 1.08 m counter top.
 const COUNTER_BOT_SIZE = 1.5;
-// The near model is built the first time a body comes near.
-function single(key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none): Built {
+// The near model is built the first time a body comes near. `frame` is how its idle signals find its parts
+// (body-idle-pose.ts): offsets of a model fitted to furniture, and the height of a four-legged body's legs.
+function single(key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none, frame?: readonly number[]): Built {
+  const framed = (mesh: CityMesh): CityMesh => {
+    if (frame) mesh.idleFrame = frame;
+    return mesh;
+  };
   let near: CityMesh[] | undefined;
-  return { mid: [lookMesh(key, false, gait, draw)], get near() { return near ??= [lookMesh(key, true, gait, draw)]; }, paint, palette, scale };
+  return { mid: [framed(lookMesh(key, false, gait, draw))], get near() { return near ??= [framed(lookMesh(key, true, gait, draw))]; }, paint, palette, scale };
 }
 
 // A machine lies on its back like the classic robot: its top toward the pillow, its front looking up.
@@ -73,7 +78,8 @@ function rested(key: string, gait: BodyGait, draw: LookDraw, rest: Rest, how: Re
     places.set(id, place);
   }
   const fitted = place;
-  return single(id, gait, (m, near) => restPlaced((s) => posed(s, near), fitted)(m), paint, fitted.scale, palette);
+  return single(id, gait, (m, near) => restPlaced((s) => posed(s, near), fitted)(m), paint, fitted.scale, palette,
+    [1, fitted.dx / fitted.scale, fitted.dy / fitted.scale, .02]);
 }
 
 const asIs: Resting = {}, machine: Resting = { pose: (draw, rest) => rest === "sleeping" ? onBack(draw) : draw };
@@ -83,11 +89,11 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
   const rest = pose === "standing" ? null : pose;
   const robot = (draw: LookDraw, gait: BodyGait, scale = 1, how: Resting = asIs): Built => {
     const paint = pickOf(robotPaints, id, 1);
-    return rest ? rested(look, gait, draw, rest, how, paint, scale) : single(look, gait, draw, paint, scale);
+    return rest ? rested(look, gait, draw, rest, how, paint, scale) : single(look, gait, draw, paint, scale, none, [1, 0, 0, .3]);
   };
   const animal = (key: string, gait: BodyGait, draw: (m: MeshSink, rest: boolean, near: boolean) => void, paint: string, scale: number,
-    palette = none): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
-    : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette);
+    palette = none, legs = .3): Built => rest ? rested(key, gait, (m, near) => draw(m, true, near), rest, creature, paint, scale, palette)
+    : single(key, gait, (m, near) => draw(m, false, near), paint, scale, palette, [1, 0, 0, legs]);
   switch (look) {
     case "person": {
       const p = personModel(id, child, pose, worn, profile);
@@ -106,12 +112,13 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     case "patrol-bot": return robot(patrolBot, [g.glide, 0], 1, machine);
     case "dog": {
       const breed = pickOf(dogBreeds, id, 3), { coat, palette } = dogCoat(breed, id), key = "dog/" + breed;
-      return animal(key, [g.trot, 1], (m, r, near) => drawDog(m, breed, r ? petPose(rest) : "standing", near), coat, dogScale[breed], palette);
+      return animal(key, [g.trot, 1], (m, r, near) => drawDog(m, breed, r ? petPose(rest) : "standing", near), coat, dogScale[breed], palette,
+        dogLegs(breed));
     }
     case "cat": {
       const kind = pickOf(catCoats, id, 4), { coat, palette } = catCoat(kind, id);
       return animal("cat/" + kind, [g.trot, .25], (m, r, near) => drawCat(m, kind, r ? petPose(rest) : "standing", near), coat,
-        kind === "longhair" ? .4 : .36, palette);
+        kind === "longhair" ? .4 : .36, palette, catLegs);
     }
     case "horse": return animal("horse", [g.trot, .2], horse, pickOf(horseCoats, id, 1), 1.8);
     case "pigeon": return animal("pigeon", [g.hop, 0], pigeon, pickOf(pigeonGreys, id, 1), .55);
@@ -149,7 +156,7 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;
     model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; },
-      face: (expression) => b.face?.(expression), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
+      face: (expression, shut) => b.face?.(expression, shut), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) bodies.clear();
     bodies.set(key, model);
   }

@@ -1,7 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookResolver } from "@noopolis/model";
-import type { SceneCamera } from "../layout/index.ts";
+import { bodyIdle, isIdlePacked, packIdle, type SceneCamera } from "../layout/index.ts";
 import { cityMesh, type CityMesh } from "./city-mesh.ts";
 import { lookModel } from "./body-look-models.ts";
 import { folded } from "./look-tube.ts";
@@ -81,4 +81,28 @@ test("a walker draws near past 24 px, closest past 64 px with the face its motio
   const crowd = robotBodyFrame(camera(closeScale), look.mid, null, walkers, Infinity).traffic ?? [];
   const closest = new Set(crowd.filter((part) => walkers.some((w) => w.body?.look?.face("neutral") === part.mesh)).map((part) => "id" in part ? part.id : ""));
   assert.equal(closest.size, closeBodies);
+});
+
+test("an idle look comes alive only at detail size, every part on one pose of its clock, and still under reduced motion", () => {
+  const looks = bodyLookResolver({ id: "w", people: [{ id: "a", bodyLook: "person" }] });
+  const [one] = trafficInstances([{ id: "a", mode: "walk", at: [0, 0, 0], moving: false }], "modern", {}, undefined, looks);
+  const look = one?.body?.look;
+  assert.ok(one && look);
+  const camera = (scale: number): Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> => ({ w: 4000, h: 4000, scale, down: [0, -1, 0],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }) });
+  const parts = (pixels: number, motion: unknown) =>
+    robotBodyFrame(camera(pixels / (1.2 * one.scale)), look.mid, null, [one], Infinity, null, motion).traffic ?? [];
+  const alive = { tick: 40, idle: 31.5, reducedMotion: false };
+  // Far away the body stays its plain figure, with no detail and no pose of its own.
+  const far = parts(20, alive), detail = new Set([...look.near, ...look.close]);
+  assert.ok(far.length > 0 && far.every((part) => !detail.has(part.mesh) && !isIdlePacked(part.deformation)));
+  // Near and close, every part carries the same pose: the one its id and clock give.
+  const pose = packIdle(bodyIdle("person", "a", "standing", 31.5));
+  for (const pixels of [40, closeHeight + 10]) {
+    const drawn = parts(pixels, alive);
+    assert.ok(drawn.length > 1);
+    for (const part of drawn) assert.deepEqual([...part.deformation ?? []], pose, `${pixels} px`);
+  }
+  // Held still, nothing breathes.
+  assert.ok(parts(40, { ...alive, reducedMotion: true }).every((part) => !isIdlePacked(part.deformation)));
 });

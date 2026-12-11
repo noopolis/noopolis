@@ -2,7 +2,7 @@ import { detailedRobotParts } from "./robot-body.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
-import { robotBodyMotion, type BodyActivity } from "../layout/index.ts";
+import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
 import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
 
@@ -192,7 +192,13 @@ function motionTick(motion: unknown): number | undefined {
   return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
 }
 
-function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
+// The idle bodies' clock in seconds (body-idle.ts), when the viewer allows movement.
+function idleTime(motion: unknown, tick: number | undefined): number | undefined {
+  if (tick === undefined) return undefined;
+  return motion && typeof motion === "object" && "idle" in motion && typeof motion.idle === "number" ? motion.idle : tick * idleTickSeconds;
+}
+
+function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
   dress: WornLook | undefined, face: FaceExpression | undefined): BodyPart[] {
   const { body, item, idle, id, at, scale } = candidate;
   const heading = body.heading ?? item.heading ?? 0;
@@ -205,9 +211,12 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, outfits
   const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, profile) ?? own : own;
   if (look) {
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
-    const shown = face && look.face(face), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
+    // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
+    const live = idleAt !== undefined && Number.isFinite(idleAt);
+    const deformation = live ? packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle)) : undefined;
+    const shown = face && look.face(face, live && blinking(id, idleAt)), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
     return meshes.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
-      ...(item.roomLight ? { roomLight: item.roomLight } : {}) }));
+      ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }) }));
   }
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
@@ -280,7 +289,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const close = closest(candidates), face = faceOf(motion);
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
-    const parts = bodyParts(candidate, motionTick(motion), mesh.outfits, mesh.looks, dressOf(candidate, worn),
+    const tick = motionTick(motion);
+    const parts = bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn),
       close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined);
     idleVisible ||= candidate.idle;
     if (rider) {

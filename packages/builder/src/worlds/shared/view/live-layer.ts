@@ -5,6 +5,7 @@ import {
 } from "../layout/index.ts";
 import type { FaceExpression, LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
 import type { AgentPose, Located, Point3 } from "../layout/index.ts";
+import { idleSeconds } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
 import { shownLines } from "./city-speech-lines.ts";
@@ -43,7 +44,8 @@ export interface LiveLayer {
   // The daylight the session opens with, which lights the world until its first frame.
   readonly opening: LiveDaylight | undefined;
   // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
-  readonly motion: { tick: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
+  // `idle` is the idle bodies' clock in seconds (body-idle.ts idleSeconds).
+  readonly motion: { tick: number; idle: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
     face(id: string): FaceExpression } | null;
   dispose(): void;
 }
@@ -263,7 +265,8 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       // A speaker's mouth moves while their line is up (still, with reduced motion); otherwise the face shows the mood.
       const talking = new Set(reduced.matches ? [] : shownLines(now).filter((line) => line.until > now).map((line) => line.agent));
       const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, talking.has(id), now);
-      return { tick: frame.renderTick, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face };
+      const idle = idleSeconds(frame.renderTick, frame.tickSeconds, frame.playbackSecondsPerTick);
+      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face };
     },
     dispose() {
       clear();

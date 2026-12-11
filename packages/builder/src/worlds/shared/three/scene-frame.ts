@@ -27,6 +27,8 @@ export interface BodyInstance {
   gait?: BodyGait | undefined;
   // The look's own colours, eight packed 24-bit integers (look-kit.ts); unset for robots and vehicles.
   palette?: Palette | undefined;
+  // An idle look model's own frame (scale, dx, dy, leg height; body-idle-pose.ts); the model's own when unset.
+  frame?: readonly number[] | undefined;
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
   normals?: Float32Array | undefined;
 }

@@ -62,6 +62,8 @@ export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";
 export * from "./body-gait.ts";
+export * from "./body-idle.ts";
+export * from "./body-idle-pose.ts";
 export * from "./barista-gait.ts";
 export * from "./cafe-service.ts";
 export * from "./look-palette.ts";

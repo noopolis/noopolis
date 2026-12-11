@@ -1,7 +1,7 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { bodyGaitShader, lamplight, solidAlpha } from "../layout/index.ts";
+import { bodyGaitShader, bodyIdleShader, lamplight, solidAlpha } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 
@@ -32,11 +32,20 @@ vec3 robotMotionPoint(vec3 p, vec3 motion) {
   return p;
 }`;
 
-// Per-instance attributes of a moving body (24 floats) and the transform from its model to the world: place and
-// size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing, the look's gait (body-gait.ts) and its own palette
-// (eight colours packed as 24-bit integers: a person's skin, hair, clothes and shoes; look-kit.ts).
+// Model-space motion of any body: an idle look's packed signals (body-idle-pose.ts) or the robot's own breath and
+// gestures, before its walk. `f` is the idle look model's own frame.
+export const bodyMotionShader = `${robotMotionShader}
+${bodyIdleShader}
+vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){
+  return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d);
+}`;
+
+// Per-instance attributes of a moving body (28 floats) and the transform from its model to the world: place and
+// size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing or idle signals,
+// the look's gait (body-gait.ts), its own palette (eight colours packed as 24-bit integers: a person's skin, hair,
+// clothes and shoes; look-kit.ts) and its model's idle frame (body-idle-pose.ts).
 // The identity transforms are also used for the street and building assets.
-export const trafficInstanceFloats = 24;
+export const trafficInstanceFloats = 28;
 export const trafficAttributes = `
 in vec4 itemAtScale;
 in vec3 itemTurnStep;
@@ -46,11 +55,12 @@ in vec3 itemDeformation;
 in vec2 itemGait;
 in vec4 itemPaletteA;
 in vec4 itemPaletteB;
+in vec4 itemIdle;
 uniform bool trafficPass;
-${robotMotionShader}
+${bodyMotionShader}
 ${bodyGaitShader}
 vec3 worldPoint(vec3 p) {
-  p=robotMotionPoint(p,itemDeformation);
+  p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
   p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
@@ -73,6 +83,8 @@ void sceneInk(vec3 color) {
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
   vec3 base=trafficPass && color.r<0.?itemInk*(-color.r):trafficPass && color.g<0.?paletteRgb(color.r)*(-color.g):vec3(color.rg,blue);
+  // An idle look's own lights burn brighter and dimmer with its light signal.
+  if(trafficPass && ownGlow && itemDeformation.x<-.5) base*=bodyIdleLight(itemDeformation);
   inkBase=base;
   lampFlag=ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
