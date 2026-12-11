@@ -51,6 +51,8 @@ async function download(url: string, file: string): Promise<URL> {
 let nextId = -1;
 for (const spec of city.map.imports ?? []) {
   const file = await download(spec.url, spec.file);
+  // A city's blocks are read as they are by the overview (city-map-overview.ts).
+  if (spec.kind === "blocks") continue;
   let elements: ImportedElement[];
   if (spec.kind === "buildings") {
     const shp = await readFile(file), dbf = await readFile(new URL(spec.file.replace(/\.shp$/, ".dbf"), data));
@@ -62,5 +64,21 @@ for (const spec of city.map.imports ?? []) {
     console.log(`trees: ${elements.length} not mapped by OpenStreetMap`);
   }
   nextId -= 10_000_000;
-  await writeFile(new URL(`import-${spec.kind}.json`, raw), JSON.stringify({ elements }));
+  if (!city.map.pages) await writeFile(new URL(`import-${spec.kind}.json`, raw), JSON.stringify({ elements }));
+  // A paged city's imports are too large for one file: each goes with the download box holding its first point, as
+  // import-<kind>-<box>.json, which the paged bake reads beside that box's tile.
+  else for (const [box, part] of byBox(elements)) await writeFile(new URL(`import-${spec.kind}-${box}.json`, raw), JSON.stringify({ elements: part }));
+}
+
+function byBox(elements: readonly ImportedElement[]): Map<number, ImportedElement[]> {
+  const out = new Map<number, ImportedElement[]>();
+  for (const element of elements) {
+    const at = element.type === "node" ? element : element.type === "way" ? element.geometry[0] : element.members[0]?.geometry[0];
+    const box = at ? boxes.findIndex(([s, w, n, e]) => at.lat >= s && at.lat <= n && at.lon >= w && at.lon <= e) : -1;
+    if (box < 0) continue;
+    const list = out.get(box);
+    if (list) list.push(element);
+    else out.set(box, [element]);
+  }
+  return out;
 }
