@@ -13,6 +13,7 @@ test("Evian G7 summit opens, plays at 60x, opens hotel-royal and pans with no lo
   const browser = await launchChrome(), site = await serveDist();
   t.onTestFinished(async () => { await browser.close(); await site.close(); });
   const project = evianG7Summit();
+  project.liveSession = { ...project.liveSession, speed: 60 };
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
