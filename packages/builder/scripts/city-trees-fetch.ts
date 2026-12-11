@@ -4,7 +4,7 @@
 //   node --conditions=noopolis-source packages/builder/scripts/city-trees-fetch.ts <id>
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { parseCityDefinition } from "@noopolis/model";
-import { registerPage, type RegisterFormat } from "./city-trees-format.ts";
+import { registerPage, type RegisterFormat } from "./city-map-bake-trees-format.ts";
 import type { RegisterTree } from "./city-map-bake-trees-core.ts";
 
 const id = process.argv[2] ?? "";

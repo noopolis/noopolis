@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TREE_KINDS } from "../src/worlds/engines/street/layout/city-tree-species.ts";
 import { bakeTrees } from "./city-map-bake-trees-core.ts";
-import { registerPage } from "./city-trees-format.ts";
+import { registerPage } from "./city-map-bake-trees-format.ts";
 
 const wfs = {
   features: [
