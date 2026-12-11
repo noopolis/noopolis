@@ -255,18 +255,18 @@ void main(){
     c*=1.-.22*edgeShade;
     c=mix(c,vec3(.56,.52,.45),groove*.68);
   }else if(code>20.5){
-    vec2 sett=u.yx/vec2(.115,.073);
+    vec2 sett=u.yx/vec2(.115,.073)+vec2(.12*noise(p*2.7),.15*n);
     sett.x+=.5*mod(floor(sett.y),2.)+.19*hash(vec2(floor(sett.y),17.));
     vec2 local=fract(sett)-.5,edge=abs(local)*vec2(.115,.073)-vec2(.048,.027);
     float rim=.008-length(max(edge,0.))-min(0.,max(edge.x,edge.y));
-    float tone=hash(floor(sett)),close=sharp(.086,px);
-    c*=mix(vec3(.48,.5,.53),vec3(.86,.82,.77),mix(.5,tone,close));
-    c*=.89+.14*n+.11*fine+close*(.16*local.y-.13*local.x);
-    c*=1.-close*(.37*joint(rim,.003,px)+.16*joint(rim,.008,px));
+    float tone=hash(floor(sett)),close=sharp(.115,px);
+    c*=mix(vec3(.52,.52,.56),vec3(.93,.88,.79),mix(.5,tone,close));
+    c*=.69+.22*n+.17*fine+.15*noise(p*.49)+close*(.13*local.y-.12*local.x);
+    c*=1.-mix(.12,.26*joint(rim,.003,px)+.14*joint(rim,.008,px),close);
   }else if(code>19.5){
     vec2 slab=u/.166667,edge=abs(fract(slab)-.5);
     float groove=abs(fract(slab.y*6.)-.5),tint=hash(floor(slab)+9.);
-    c*=.85+.17*tint*sharp(.18,px)+.10*n+.06*fine;
+    c*=.67+.17*mix(.5,tint,sharp(.18,px))+.16*n+.12*fine+.12*noise(p*.35);
     c*=1.-.38*joint((.5-max(edge.x,edge.y))*.166667,.003,px)*sharp(.15,px);
     c*=1.-.34*joint((.5-groove)*.02778,.0018,px)*sharp(.037,px);
     c*=1.+.065*sin(slab.y*37.6991)*sharp(.028,px);

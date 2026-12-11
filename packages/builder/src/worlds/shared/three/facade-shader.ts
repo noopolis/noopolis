@@ -269,7 +269,8 @@ void main(){
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
-  vec3 base=color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
+  vec3 spill=lampLight(lightAt(point))*nightGlow;
+  vec3 base=color+wallAlbedo*spill;
   if(classical){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
@@ -299,17 +300,24 @@ void main(){
     if(zinc){
       bool horizontal=seed>=384.&&rand(seed,12.,1.)<.81;
       float fold=horizontal?up*165.:width*182.;
-      vec3 paint=sunShadeWith(albedo,sunFace,shadowVis);
+      // Adjoining rooms can use different paint tins. Keep sheets continuous
+      // across floors and vary the length of each run, as on the conventillos.
+      float room=floor(col/(1.6+rand(seed,17.,9.)*1.7)+.5);
+      float patch=rand(seed,room,32.);
+      vec3 panel=patch<.16?vec3(.85,.51,.099):patch<.32?vec3(.31,.69,.65):albedo;
+      if(seed<384.)panel=albedo;
+      vec3 paint=sunShadeWith(panel*1.29,sunFace,shadowVis)+panel*spill;
+      paint+=panel*vec3(.11,.093,.069)*(1.-nightGlow);
       detail=mix(detail,paint,.91);
       detail*=1.+(.19*cos(fold)+.052*sin(fold*2.))*(1.-smoothstep(.006,.036,horizontal?wy:wx));
       detail*=1.-.19*span(mod(width,.4),0.,.007,wx)*fine;
       detail=mix(detail,wood,span(y,0.,.049,wy)*fine);
       float framePaint=rand(seed,6.,10.);
       vec3 enamel=framePaint<.3?vec3(.69,.12,.08):framePaint<.58?vec3(.08,.33,.51):framePaint<.8?vec3(.12,.48,.31):vec3(.89,.73,.47);
-      trim=mix(wood,sunShadeWith(enamel,sunFace,shadowVis),.91);
+      trim=mix(wood,sunShadeWith(enamel*1.14,sunFace,shadowVis)+enamel*spill,.91);
       if(up<.21)detail=mix(detail,wood,.63);
     }else if(stucco){
-      detail=mix(detail,sunShadeWith(albedo,sunFace,shadowVis),.68);
+      detail=mix(detail,sunShadeWith(albedo*1.1,sunFace,shadowVis)+albedo*spill,.68);
     }
     detail*=1.-dirt-.12*exp(-max(roof-up,0.)*4.)+.11*(grit-.5)*fine;
     detail*=1.-.17*leak*(1.-smoothstep(0.,.33,abs(y-lo)))*span(abs(x),hw-.05,hw+.06,wx)*fine;

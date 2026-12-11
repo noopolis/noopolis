@@ -37,10 +37,13 @@ function laneLines(map: CityMap) {
   return lines;
 }
 
+export function byCaminito(map: CityMap, point: Point2): boolean {
+  return laneLines(map).some(line => distance(point,line) < 3.5);
+}
+
 export function caminitoLamp(sink: BackdropSink, index: DetailIndex, point: Point2): boolean {
   const [east, south] = point;
-  const near = laneLines(index.map).some(line => distance(point,line) < 3.5);
-  if (!near) return false;
+  if (!byCaminito(index.map, point)) return false;
   const iron = rgb("#26302d");
   block(sink,east,WALK_Y,south,.13,.32,.13,iron);
   block(sink,east,WALK_Y+.32,south,.066,1.5,.066,iron);
@@ -117,7 +120,7 @@ function mural(sink: BackdropSink, {at}: Front, centre: number, base: number) {
   const point = (x: number,y: number,depth = .055) => at(centre + x,depth,base + y);
   sink.quad(point(-.52,0),point(.52,0),point(.52,.98),point(-.52,.98),gold);
   const shape = (paint: Rgb, depth: number, ...pairs: Point2[]) => {
-    const points = pairs.map(([x,y]) => point(x,y,depth));
+    const points = pairs.map(([x,y]) => point(x,y,.055 + (depth - .055) * 5));
     for (let index = 2; index < points.length; index++)
       sink.triangle(points[0]!, points[index - 1]!, points[index]!, paint);
   };
@@ -132,6 +135,24 @@ function mural(sink: BackdropSink, {at}: Front, centre: number, base: number) {
 }
 
 function easel(sink: BackdropSink, {at,yaw}: Front, run: number, seed: number) {
+  if (seed % 2) {
+    // Sloping display racks of small mounted prints.
+    const spot = (x: number,y: number,depth: number) => at(run+x,.8-y*.33+depth,WALK_Y+y);
+    for (const x of [-.235,.235]) {
+      beam(sink,spot(x,0,0),spot(x,.9,0),.03,timber);
+      beam(sink,spot(x,0,-.55),spot(x,.9,0),.03,timber);
+    }
+    const print = (x: number, y: number, w: number, h: number, d: number, paint: Rgb) =>
+      sink.quad(spot(x,y,d),spot(x+w,y,d),spot(x+w,y+h,d),spot(x,y+h,d),paint);
+    print(-.23,.09,.46,.81,0,chalk);
+    for (let row = 0; row < 5; row++) for (let col = 0; col < 3; col++) {
+      const x = -.214 + col * .15, y = .117 + row * .155, sample = seedAt(run + col,row,seed);
+      print(x,y,.13,.13,.008,sample % 2 ? sky : indigo);
+      print(x,y,.13,.083,.012,colors[sample % 4]!);
+      print(x+.06,y,.056,.052,.016,colors[(sample + 1) % 4]!);
+    }
+    return;
+  }
   for (const side of [-1,1]) {
     beam(sink,at(run + side * .17,.72,WALK_Y),at(run + side * .09,.55,WALK_Y+.64),.024,timber);
   }
@@ -146,7 +167,7 @@ function easel(sink: BackdropSink, {at,yaw}: Front, run: number, seed: number) {
 }
 
 export function drawCaminito(sink: BackdropSink, index: DetailIndex, building: MapBuilding, eave: number) {
-  for (const edge of galleryEdges(index,building).slice(0,2)) {
+  for (const [part,edge] of galleryEdges(index,building).slice(0,2).entries()) {
     const front = frontFrame(edge), {at,yaw,length} = front;
     const seed = seedAt(...edge.a), top = eave - .045;
     if (top < WALK_Y + .5) continue;
@@ -155,11 +176,11 @@ export function drawCaminito(sink: BackdropSink, index: DetailIndex, building: M
     if (storey) balcony(sink,front,seed,stair,top);
     block(sink,...at(length / 2,.055,top),length,.049,.12,tar,yaw);
     block(sink,...at(.07,.041,WALK_Y),.067,top - WALK_Y,.067,moss,yaw);
-    if (length > 2.5) {
+    if (!part && length > 2.5) {
       const out = storey ? .603 : .11, height = Math.min(WALK_Y + .81,top - .32);
-      const text = building.name?.includes("Cachafaz") ? "CACHAFAZ" : ["TANGO","LA BOCA","ARTE","CAMINITO"][seed % 4]!;
+      const text = building.name?.includes("Cachafaz") ? "CACHAFAZ" : ["TANGO","LA BOCA","ARTE","CAMINITO"][(seed >>> 4) % 4]!;
       const width = Math.min(length - (stair ? 2 : 0),2.48);
-      fileteado(sink,front,text,height,width,seed % 2 ? moss : red,(length - (stair ? 2 : 0)) / 2,out);
+      fileteado(sink,front,text,height,width,[moss,indigo,red][seed % 3],(length - (stair ? 2 : 0)) / 2,out);
       if (edge.gap > 1.68) {
         easel(sink,front,.66,seed);
         if (length > 3.2) easel(sink,front,1.21,seed + 1);

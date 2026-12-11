@@ -12,6 +12,7 @@ import type { LightMap } from "../../../shared/three/index.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { splatCityStreetLight } from "./city-street-light.ts";
 import { sodiumLamp } from "./city-detail-parts.ts";
+import { byCaminito } from "./city-caminito.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { quayEdges } from "./city-quay-walls.ts";
 
@@ -51,7 +52,7 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const mixedLamps = cityStreetscape(map.city)?.portenoPavement;
   for (const item of map.furniture) {
     if (item.kind !== "lamp") continue;
-    const led = mixedLamps && !sodiumLamp(...item.at);
+    const led = mixedLamps && !sodiumLamp(...item.at) && !byCaminito(map, item.at);
     splat(item.at[0], item.at[1], led ? 4.1 : LAMP_REACH, LAMP_PEAK, led ? 1 : 0);
     splat(item.at[0], item.at[1], SOURCE_REACH, LAMP_SOURCE, 2);
     if (++ops % 80 === 0) yield;
