@@ -98,6 +98,21 @@ const defaultAffordances: Readonly<Record<string, readonly PlaceAffordance[]>> =
   grocery: Object.freeze([
     { kind: "shopping", satisfies: ["shopping", "errands", "hunger"], hours: span("07:30", "21:30"), apparatus: "economic" },
   ]),
+  bakery: Object.freeze([
+    { kind: "shopping", satisfies: ["shopping", "hunger", "eating"], hours: span("06:30", "18:00"), apparatus: "economic" },
+    { kind: "work", satisfies: ["work"], hours: span("05:00", "18:00"), apparatus: "economic" },
+  ]),
+  bar: Object.freeze([
+    { kind: "leisure", satisfies: ["leisure", "social", "eating"], hours: span("16:00", "02:00"), apparatus: "economic" },
+  ]),
+  pharmacy: Object.freeze([
+    { kind: "care", satisfies: ["care", "errands", "shopping"], hours: span("08:00", "20:00"), apparatus: "economic" },
+    { kind: "work", satisfies: ["work"], hours: span("08:00", "20:00"), apparatus: "economic" },
+  ]),
+  "community-centre": Object.freeze([
+    { kind: "social", satisfies: ["social", "leisure", "teach"], hours: span("09:00", "22:00"), apparatus: "governance" },
+    { kind: "work", satisfies: ["work"], hours: span("09:00", "22:00"), apparatus: "governance" },
+  ]),
   market: Object.freeze([
     { kind: "work", satisfies: ["work"], hours: span("07:00", "19:00"), apparatus: "economic" },
     { kind: "shopping", satisfies: ["shopping", "hunger", "social"], hours: span("07:00", "19:00"), apparatus: "economic" },

@@ -27,6 +27,13 @@ const lots: readonly ChoiceTile<string>[] = [
   { id: "workshop", label: "Workshop", icon: "cog" },
   { id: "clinic", label: "Clinic", icon: "vitals" },
   { id: "grocery", label: "Grocery", icon: "bag" },
+  { id: "bakery", label: "Bakery", icon: "meal" },
+  { id: "restaurant", label: "Restaurant", icon: "meal" },
+  { id: "bar", label: "Bar", icon: "moon" },
+  { id: "pharmacy", label: "Pharmacy", icon: "vitals" },
+  { id: "library", label: "Library", icon: "library" },
+  { id: "gym", label: "Gym", icon: "footsteps" },
+  { id: "community-centre", label: "Community centre", icon: "people" },
 ];
 
 /** What kind of building a workplace's lot gets; a household gets a house. */

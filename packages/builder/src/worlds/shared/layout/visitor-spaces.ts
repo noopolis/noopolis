@@ -22,8 +22,9 @@ export interface VisitorArea<S extends object> {
   ready?(): WorkSteps<void>;
   outside?(id: string): S | undefined;
 }
-// A standing place in a furnished room and the walk from the door to it.
-export interface RoomSpot { at: Point3; guestPath: Point3[] }
+// A standing place in a furnished room and the walk from the door to it; at a venue's guest place, the way the guest
+// faces and whether they sit there.
+export interface RoomSpot { at: Point3; guestPath: Point3[]; heading?: number; sits?: true }
 // A standing place off the public footway.
 export interface OutsideSpot { at: Point3; parkPath: StreetEdge[]; outside: true }
 // A city with stops, parks and footways to stand beside.
@@ -224,8 +225,9 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         const s = seats[i]!.at;
         if (gap2(s[0], s[2], x, z) < seatR2) return false;
       }
+      // Anything up to a storey high stands in the way: ovens, wardrobes and shelving as much as tables.
       for (const dx of [-radius, 0, radius]) for (const dz of [-radius, 0, radius]) {
-        const y = surface.sample(x + dx, z + dz, false, base + 1.5 * sy);
+        const y = surface.sample(x + dx, z + dz, false, base + 2.2 * sy);
         if (y < base - .08 * sy || y > base + .23 * sy) return false;
       }
       return true;
@@ -247,6 +249,29 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         queue.push({ x, z, at, depth: node.depth + 1, branches: 0, prev: node });
       }
     }
+    // The walk from the door to a node, along the lanes, its straight runs merged.
+    const lane = (node: GridNode): Point3[] => {
+      const path: Point3[] = [];
+      for (let n: GridNode | undefined = node; n; n = n.prev) path.push(n.at);
+      const waypoints: Point3[] = [passage.door];
+      for (const p of path.reverse()) {
+        const a = waypoints.at(-2), b = waypoints.at(-1);
+        if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
+        waypoints.push(p);
+      }
+      return waypoints;
+    };
+    // A venue lays out where its guests go: each is reached from the lane node nearest it.
+    if (passage.guests?.length) return passage.guests.flatMap((guest): RoomSpot[] => {
+      let best: GridNode | undefined, gap = (1.1 * sy) ** 2;
+      for (const node of queue) {
+        const d = gap2(node.at[0], node.at[2], guest.at[0], guest.at[2]);
+        if (d < gap) { gap = d; best = node; }
+      }
+      if (!best) return [];
+      return [{ at: guest.at, guestPath: [...lane(best), [guest.at[0], base, guest.at[2]]], heading: guest.heading,
+        ...(guest.seated && { sits: true as const }) }];
+    });
     const spots: RoomSpot[] = [];
     const clearance = .8 * sy, clearance2 = clearance * clearance, invClear = 1 / clearance;
     const laneGrid = new Map<number, Point3[]>(), spotGrid = new Map<number, Point3[]>();
@@ -278,20 +303,10 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         const t = Math.max(0, Math.min(1, ((node.at[0] - a[0]) * dx + (node.at[2] - a[2]) * dz) / (dx * dx + dz * dz || 1)));
         if (gap2(node.at[0], node.at[2], a[0] + t * dx, a[2] + t * dz) < clearance2) return;
       }
-      const path: Point3[] = [];
-      for (let n: GridNode | undefined = node; n; n = n.prev) {
-        if (nearGrid(spotGrid, n.at)) return;
-        path.push(n.at);
-      }
-      for (let i = 1; i < path.length; i++) addToGrid(laneGrid, path[i]!);
-      const waypoints: Point3[] = [passage.door];
-      for (const p of path.reverse()) {
-        const a = waypoints.at(-2), b = waypoints.at(-1);
-        if (a && b && ((a[0] === b[0] && b[0] === p[0]) || (a[2] === b[2] && b[2] === p[2]))) waypoints.pop();
-        waypoints.push(p);
-      }
+      for (let n: GridNode | undefined = node; n; n = n.prev) if (nearGrid(spotGrid, n.at)) return;
+      for (let n = node.prev; n; n = n.prev) addToGrid(laneGrid, n.at);
       addToGrid(spotGrid, node.at);
-      spots.push({ at: node.at, guestPath: waypoints });
+      spots.push({ at: node.at, guestPath: lane(node) });
     };
     if (passage.gather) {
       const [gx, gz, r] = passage.gather;

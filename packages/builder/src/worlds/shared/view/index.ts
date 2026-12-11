@@ -2,6 +2,7 @@
 export * from "./avatar.ts";
 export * from "./camera-flight.ts";
 export * from "./city-labels.ts";
+export * from "./city-vitals.ts";
 export * from "./city-software-painter.ts";
 export * from "./city-software-support.ts";
 export * from "./city-wall-contours.ts";

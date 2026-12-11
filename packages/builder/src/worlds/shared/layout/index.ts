@@ -57,6 +57,7 @@ export * from "./street-waiting-space.ts";
 export * from "./street-walk-routes.ts";
 export * from "./sun-position.ts";
 export * from "./traffic-render.ts";
+export * from "./venue-programs.ts";
 export * from "./vertical-links.ts";
 export * from "./visitor-spaces.ts";
 export * from "./walk-gait.ts";

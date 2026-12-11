@@ -16,11 +16,11 @@ const GOLDEN: Golden = {
   // Main's NS rail corridors and portal places, and walk links with their walkable width, change the packed layout.
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
-  // the kerb again.
-  layoutParts: "085735997ac8a8b1",
+  // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
+  layoutParts: "3ed59e5c8908cea7",
   finishes: "0caa326b3abbdc02",
-  // Interiors are seeded from each resident's record: they moved when residents became mechanical NPCs with no runtime.
-  floors: "6cec5c70460a778d",
+  // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
+  floors: "c2dcb52d591e6c6a",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
 };

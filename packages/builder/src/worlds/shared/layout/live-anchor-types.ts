@@ -5,6 +5,8 @@ import type { IndoorRouter, Pose4, WalkFloor, WalkPassage, WalkPoint, WalkPose }
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { OutsideSpot, RoomSpot, VisitorArea, VisitorCity } from "./visitor-spaces.ts";
 import type { CutawayPlace, PlacedBed, Point3 } from "./interior-types.ts";
+import { headingToWorld } from "./place-frame.ts";
+import type { PlaceFrame } from "./place-frame.ts";
 
 // A standing place in a park: a gravel tip and the walk to it.
 export interface ParkSpot { at: Point3; parkPath: StreetEdge[] }
@@ -14,6 +16,11 @@ export type GuestSpot = RoomSpot | OutsideSpot | ParkSpot | PlazaSpot;
 export type StandingSpot = OutsideSpot | PlazaSpot;
 export const isStanding = (spot: GuestSpot): spot is StandingSpot => "outside" in spot;
 export const guestPathOf = (spot: GuestSpot): Point3[] | undefined => "guestPath" in spot ? spot.guestPath : undefined;
+// The way a guest at a venue's place faces and sits, turned into the world where its floor has a plan frame.
+export function guestPose(spot: GuestSpot, frame: PlaceFrame | undefined): { heading: number; posture?: "seated" } | undefined {
+  if (!("heading" in spot) || spot.heading === undefined) return undefined;
+  return { heading: frame ? headingToWorld(frame, spot.heading) : spot.heading, ...("sits" in spot && spot.sits && { posture: "seated" as const }) };
+}
 export type GuestArea = VisitorArea<GuestSpot>;
 export type GuestSpots = (area: GuestArea, id: string) => GuestSpot | undefined;
 
@@ -42,6 +49,8 @@ export interface Placed {
   guestPath?: Point3[] | undefined;
   parkPath?: StreetEdge[];
   seated?: boolean;
+  // A guest seated at a venue's table, bar or desk sits there as a walker (`seated` is a furnished seat).
+  posture?: "seated" | undefined;
   outside?: boolean;
 }
 export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?: undefined }

@@ -1,6 +1,6 @@
 import { cityLayout, floorPlan } from "./city-layout.ts";
 import type { CityPlace, FloorRoom } from "./city-layout.ts";
-import { isVisitorVenueUse } from "./city-venues.ts";
+import { isVisitorVenueUse } from "./venue-programs.ts";
 import { isOrgRoomType } from "./org-interiors.ts";
 import { sceneArchitecture } from "@noopolis/model";
 import type { Society } from "@noopolis/model";
