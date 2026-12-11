@@ -1,0 +1,107 @@
+import { CITY_UNIT } from "@noopolis/model";
+import { MODEL_PER_METRE, robotHardware, robotEnamel, trafficVisible, type SceneCamera } from "../layout/index.ts";
+import { lookModel, lookWhole, restingSize } from "./body-look-models.ts";
+import { materialRgb } from "./city-mesh.ts";
+import { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
+import { qualityProfile } from "./quality.ts";
+import type { BodyTraffic, SeatedRider } from "./robot-body-render.ts";
+import { seatedRobotMesh, type FleetState } from "./traffic-models.ts";
+import { personalSaddles } from "./personal-vehicle-models.ts";
+import { fleetPart, vehicleAsset, type FleetPart, type VehicleAsset } from "./vehicle-assets.ts";
+import { vehicleSeatWorld } from "./vehicle-interiors.ts";
+import { vehicleOccupants } from "./vehicle-occupants.ts";
+
+const aliases: Record<string, string> = {
+  "yellow-tram": "bvg-flexity", tram: "gvb-15g", train: "ns-sng", "metro-small": "bvg-hk", "metro-large": "bvg-ik",
+  boat: "sloep",
+};
+const direct = new Set(["bus", "at-bus", "at-minibus", "double-decker-bus", "ratp-bus", "sirio-tram", "sbahn-br481",
+  "ratp-metro", "jr-e235", "jr-e233", "jr-e233-kt", "jr-e231-sobu", "ferry", "sailboat", "bicycle", ...Object.keys(personalSaddles)]);
+
+function roadPart(model: string, state: FleetState): FleetPart | undefined {
+  const { road, pose } = state;
+  if (model === "cart" || model === "carriage" || model === "ox-wagon") {
+    const long = model === "ox-wagon" && (pose.mode === "rail" || pose.mode === "train");
+    return { name: long ? "ox-long" : model, section: "body", unit: MODEL_PER_METRE };
+  }
+  const name = model === "car" ? road?.carForm ?? "sedan" : model === "van" ? road?.van.cabOver ? "cab-over" : "van"
+    : model === "taxi" ? road?.taxi.tall ? "tall-taxi" : "taxi" : model === "bus" && road?.bus?.form === "colectivo"
+      ? "colectivo" : aliases[model] ?? (direct.has(model) ? model : undefined);
+  if (!name) return undefined;
+  const cab = pose.mode === "bus" || pose.mode === "tram" || pose.mode === "train" || pose.mode === "rail" || pose.mode === "subway";
+  return { name, section: cab ? "cab" : "body", unit: model === "ferry" ? 1/CITY_UNIT : MODEL_PER_METRE,
+    open: !!pose.waiting && !!pose.stop };
+}
+
+const colour = (hex: string): number => parseInt(hex.slice(1),16);
+
+function finish(item: BodyTraffic, part: FleetPart, state?: FleetState): Pick<BodyTraffic, "ink" | "palette"> {
+  const road = state?.road ?? DEFAULT_ROAD_VEHICLE_STYLE, van = part.name === "van" || part.name === "cab-over";
+  const taxi = part.name === "taxi" || part.name === "tall-taxi";
+  return {
+    ink: taxi ? materialRgb(road.taxi.body) : van ? materialRgb(road.van.main) : item.ink,
+    palette: [state?.braking ? 0xff3218 : 0x932321, state?.signal === -1 ? 0xffae19 : 0x8c5621,
+      state?.signal === 1 ? 0xffae19 : 0x8c5621, colour(van ? road.van.stripe : road.taxi.stripe ?? road.taxi.body),
+      colour(road.taxi.sign), 0, 0, 0],
+  };
+}
+
+function passengers(item: BodyTraffic, state: FleetState, part: FleetPart, asset: VehicleAsset): SeatedRider[] {
+  const { index = 0, count = 1, pose, looks } = state;
+  const seats = asset.seats, driven = ["drive","taxi","van","car"].includes(String(pose.mode));
+  const occupants = vehicleOccupants(driven ? "car" : "bus", pose, seats.length * count);
+  const scale = item.scale * part.unit, size = 1/MODEL_PER_METRE, heading = item.heading ?? 0;
+  const riders: SeatedRider[] = [];
+  for (let slot = 0; slot < seats.length; slot++) {
+    const id = occupants[slot*count+index];
+    if (!id) break;
+    const [along, level, cross] = seats[slot]!;
+    const hardware = robotHardware(id), look = lookModel(looks?.(id) ?? "person", id, "seated", false, undefined, looks?.profile?.(id));
+    const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1,item.turn[1] ?? 0], scale,
+      { x: along, y: level, z: cross, scale: size, posture: "seated" });
+    riders.push({ id, hardware, at, heading, posture: "seated", idle: true,
+      scale: look ? restingSize(look, scale*size) : scale*size,
+      ink: look?.ink ?? materialRgb(robotEnamel(hardware)), fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware),
+      ...(look && { look }) });
+  }
+  return riders;
+}
+
+interface Draw extends BodyTraffic { fleet?: FleetState; model?: string }
+
+function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
+  const asset = vehicleAsset(part, near);
+  if (!asset) return item;
+  const state = item.fleet;
+  const drawn: BodyTraffic = { ...item, ...finish(item, part, state), mesh: asset.body,
+    canopy: asset.glass ? { mesh: asset.glass, alpha: .39 } : undefined,
+    riders: state && asset.seats.length ? passengers(item, state, part, asset) : undefined };
+  if (asset.wheels) {
+    drawn.travel ??= 0;
+    drawn.rig ??= [0,0,0,0,0];
+  }
+  if (item.body?.carrierMesh && item.body.at) {
+    const { look, hardware, at } = item.body;
+    drawn.body = undefined;
+    drawn.riders = [{ ...item.body, at, id: item.body.id ?? item.id ?? "", scale: item.scale*(look?.scale ?? 1),
+      ink: look?.ink ?? item.ink, fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware) }];
+  }
+  return drawn;
+}
+
+export function vehicleFrame(traffic: readonly Draw[] | undefined, camera: SceneCamera): readonly BodyTraffic[] | undefined {
+  if (!traffic?.length) return traffic;
+  const tier = qualityProfile().tier, threshold = tier === "high" ? 18 : 32;
+  let changed: BodyTraffic[] | undefined;
+  for (const [index, item] of traffic.entries()) {
+    const part = fleetPart(item.mesh) ?? (item.fleet && item.model ? roadPart(item.model, item.fleet) : undefined);
+    if (!part || item.alpha === 0 || !trafficVisible(item, camera)) continue;
+    const eye = camera.perspective;
+    const pixels = (eye ? eye.focal / Math.max(eye.near, -camera.project(item.at).depth) : camera.scale) * part.unit * item.scale;
+    const drawn = replace(item, part, tier !== "low" && pixels >= threshold);
+    if (drawn === item) continue;
+    changed ??= traffic.slice();
+    changed[index] = drawn;
+  }
+  return changed ?? traffic;
+}

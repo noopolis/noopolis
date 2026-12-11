@@ -2,6 +2,7 @@
 // the drawn rails from its pose, so a 30 m tram bends through a curve on its bogies instead of cutting across it. At a
 // stop its door leaves slide open, timed from the tick it stopped on, so the same moment always looks the same.
 import type { Point } from "../../../shared/layout/index.ts";
+import type { LiveLooks } from "../../../core/index.ts";
 import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
@@ -71,7 +72,7 @@ const shutCar = (set: TrainSet, index: number): ReturnType<typeof setCarMesh> =>
 };
 
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */
-export function transitConsists(poses: readonly TrafficPose[], cityId: string | undefined, map: CityMap | undefined, renderTick = 0):
+export function transitConsists(poses: readonly TrafficPose[], cityId: string | undefined, map: CityMap | undefined, renderTick = 0, looks?: LiveLooks):
   { rest: TrafficPose[]; cars: TrafficInstance[] } {
   if (!map || !cityId) return { rest: poses as TrafficPose[], cars: [] };
   const rest: TrafficPose[] = [], cars: TrafficInstance[] = [];
@@ -84,6 +85,7 @@ export function transitConsists(poses: readonly TrafficPose[], cityId: string | 
       cars.push({ id: car.id, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
         heading: car.heading, turn: [Math.cos(car.heading), Math.sin(car.heading)], scale: draw.unit, step: 0, ink: INK,
         mesh: draw.set.leaves && open <= 0 ? shutCar(draw.set, car.index) : car.mesh,
+        fleet: { pose, index: car.index, count: draw.set.cars, looks },
         ...(pose.service ? { service: pose.service, vehicleId: pose.vehicleId } : {}) });
       if (draw.set.leaves && open > 0) leaves(car, draw.unit, open, cars);
     }

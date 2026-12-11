@@ -87,7 +87,7 @@ export class BodyDraws {
     let entry = list[slot];
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
-      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones);
+      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones, items[0]?.surface);
       list[slot] = entry;
     }
     const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
@@ -122,10 +122,11 @@ export class BodyDraws {
 
 // A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them;
 // a skinned one its bones.
-function create(shape: Vertices, capacity: number, normals: Float32Array | undefined, bones: Float32Array | undefined): Entry {
+function create(shape: Vertices, capacity: number, normals?: Float32Array, bones?: Float32Array, surface?: Float32Array): Entry {
   const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(shape, 6);
   geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
+  if (surface) geometry.setAttribute("surface", new BufferAttribute(surface, 4));
   const smooth = !!normals && normals.length * 2 === shape.length;
   if (smooth) geometry.setAttribute("normal", new BufferAttribute(normals, 3));
   if (bones && bones.length * 3 === shape.length) geometry.setAttribute("bones", new BufferAttribute(bones, 2));

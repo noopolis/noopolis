@@ -58,7 +58,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   if (!surface) return null;
   const { renderer } = surface;
   renderer.sortObjects = false;
-  const bodies = new BodyDraws();
+  const bodies = new BodyDraws(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
@@ -239,7 +239,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (instanced.length) {
         const material = materials.model(true, pass, alpha);
-        for (const part of instanced) emit(part, material);
+        let authored: Material | undefined;
+        for (const part of instanced) emit(part, part.hasAttribute("surface") ? authored ??= materials.surface(pass, alpha, compressed) : material);
       }
     }
     if (alpha >= 1) {
@@ -342,7 +343,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       programs.clear();
       pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"),
+      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
@@ -352,8 +353,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         pendingUse.push(probe);
       }
       const dotProbe = dots.warmMesh();
-      programs.add(dotProbe);
-      pendingUse.push(dotProbe);
+      programs.add(dotProbe); pendingUse.push(dotProbe);
       return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
     },
     use() {

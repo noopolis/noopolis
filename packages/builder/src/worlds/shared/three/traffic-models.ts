@@ -96,8 +96,19 @@ export interface TrafficBody extends RobotBody {
   id: string;
 }
 
+export interface FleetState {
+  pose: TrafficPose;
+  looks?: LiveLooks | undefined;
+  road?: RoadVehicleStyle | undefined;
+  braking?: boolean;
+  signal?: number;
+  index?: number;
+  count?: number;
+}
+
 // A traffic pose placed in the world: its shared model, size, heading, stride and paint.
 export interface TrafficInstance extends BodyTraffic {
+  fleet?: FleetState;
   id: string;
   mode: TrafficMode;
   // The model drawn: a robot for a walker, otherwise the vehicle the skin dresses this mode as.
@@ -265,7 +276,7 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
 
 const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
-function seatedRobotMesh(hardware: RobotHardware): CityMesh {
+export function seatedRobotMesh(hardware: RobotHardware): CityMesh {
   const key = ["robot/seated", hardware.chassis, hardware.head === 1, hardware.display, hardware.aerial % 3 === 0].join("/");
   let mesh = templates.get(key);
   if (!mesh) {
@@ -317,7 +328,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     let scale = (typeof pose.scale === "number" && pose.scale > 0 ? pose.scale : 1) * (pose.child && pose.posture !== "sleeping" && (mode === "walk" || mode === "cycle") ? .77 : 1);
     const poseArch = pose.architecture || architecture;
     const road = mode === "drive" || mode === "van" || mode === "taxi", motion = pose.parked ? undefined : pose.motion?.();
-    const braking = road && (motion ? motion.braking : isBrakingState(pose)), signal = road && motion ? motion.signal : 0;
+    const motor = road || mode === "bus";
+    const braking = motor && (motion ? motion.braking : isBrakingState(pose)), signal = motor && motion ? motion.signal : 0;
     const model = isDrawnModel(pose.vehicleModel) ? pose.vehicleModel : drawnModel(mode, poseArch, vehicles);
     let body: TrafficBody | undefined;
     let riders: SeatedRider[] | undefined;
@@ -360,6 +372,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
         : body?.posture === "seated" ? seatedRobotMesh(hardware)
           : template(model, mode, hardware, pose.parked, false, open, Boolean(pose.guide), roadVehicles, braking, signal) };
     if (body) instance.body = body;
+    if (mode !== "walk" && mode !== "signal") instance.fleet = { pose, road: roadVehicles, looks, braking, signal };
     if (mode !== "walk" && !pose.parked) Object.assign(instance, trafficRig(mode, motion, pose, scale, saddle?.[1]));
     if (open && isEnclosedVehicle(model)) {
       if (riders?.length) instance.riders = riders;

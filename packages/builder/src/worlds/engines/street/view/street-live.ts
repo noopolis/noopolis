@@ -369,7 +369,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...prepared.vehicles, ...interior, ...props, ...stationRiders]
         : prepared.vehicles;
-      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined, transit = transitConsists(combined, city.mapCity, map, renderTick);
+      const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined, transit = transitConsists(combined, city.mapCity, map, renderTick, looks);
       return {
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
           boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots)),

@@ -190,7 +190,7 @@ export const TRAIN_SETS: Readonly<Record<TrainModel, TrainSet>> = {
   // S-Bahn Berlin BR 481/482 Halbzug: 73.6 m in four cars, 3.00 m wide, 3.59 m tall, ochre upper body, ruby-red lower
   // band, dark charcoal cab mask and third-rail pickup (no pantographs).
   "sbahn-br481": {
-    model: "sbahn-br481", name: "S-Bahn Berlin BR 481", cars: 4, cab: 18.4, middle: 18.4, width: 3.0, height: 3.59,
+    model: "sbahn-br481", name: "S-Bahn Berlin BR 481", cars: 4, cab: 18.4, middle: 18.4, width: 3.0, height: 3.59, leaves: true,
     underside: .46, floor: 1.0, rows: [[1.52, 2.58]], pitch: 1.85, pillar: .22,
     doors: 2, doorInset: 3.2, doorWidth: 1.3, doorHeight: 1.95, nose: 1.4, form: "blunt", articulated: false, pivot: 2.4, wheelbase: 2.1, wheel: .41,
     pantographs: [],

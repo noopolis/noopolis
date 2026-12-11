@@ -31,6 +31,7 @@ export interface BodyInstance {
   // An idle look model's own frame (scale, dx, dy, leg height; body-idle-pose.ts); the model's own when unset.
   frame?: readonly number[] | undefined;
   // The model's smooth normals, three floats per vertex, for a close-up body (look-smooth.ts); lit flat when unset.
+  surface?: Float32Array;
   normals?: Float32Array | undefined;
   // A posed person: the model's two bones a vertex (body-skeleton.ts bakeBones) and this body's bone matrices.
   bones?: Float32Array | undefined;

@@ -8,7 +8,8 @@ sys.path.insert(0, str(HERE))
 sys.dont_write_bytecode = True
 
 from body_glb import write_glb
-from fleet_mesh import Model, wheel_model
+from fleet_mesh import wheel_model
+from fleet_heritage import houseboat, wagon
 from fleet_street import bike, boat, car
 from fleet_transit import coach, door, pantograph
 
@@ -51,6 +52,8 @@ def build():
         elif option.startswith("--only="):
             only = option[7:].split(",")
     output.mkdir(parents=True,exist_ok=True)
+    if not only or "houseboat" in only:
+        houseboat(output/"houseboat.json")
     for name, config in {
         "bus": ("ink","#202c3c","#18539d",8),
         "colectivo": ("ink","#f6edce","#303942",9),
@@ -104,10 +107,12 @@ def build():
             save(name,near,parts,dict(floor=spec["floor"],width=spec["width"],doorWidth=spec["doorWidth"],
                  doors=spec.get("doorways",[])))
         for name in ["sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over",*saddles,
-                     "sloep","sloep-wood","tour-boat","tour-boat-green","ferry","sailboat"]:
+                     "sloep","sloep-wood","tour-boat","tour-boat-green","ferry","sailboat","cart","carriage","ox-wagon","ox-long"]:
             if only and name not in only:
                 continue
-            if name in saddles:
+            if name in ("cart","carriage","ox-wagon","ox-long"):
+                piece = wagon(name,near)
+            elif name in saddles:
                 piece = bike(name,[component/unit for component in saddles[name]],near)
             elif name in sizes:
                 piece = car(name,sizes[name],near)

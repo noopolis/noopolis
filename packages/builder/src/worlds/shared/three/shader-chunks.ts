@@ -208,6 +208,10 @@ void main(){
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
+#ifdef AUTHORED_SURFACE
+  vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  c=surfaceColour(c,N,lightPoint,direction,nightGlow);
+#endif
   fragColor=vec4(skyTint(c),opacity);
 }`;
 
