@@ -84,15 +84,15 @@ function band(m: MeshSink, at: readonly [number, number, number], r: number, pai
 export function closeArm(m: MeshSink, f: Frame, side: number, top: Material, seated: boolean, shortSleeve: boolean): void {
   const r = f.armR, z = side * f.armZ;
   // The deltoid reaches in over the shoulder, so the arm grows out of the trunk instead of hanging beside it.
-  ball(m, -.006, .728, z - side * r * .3, r * 1.04, r * .86, r * 1.16, top, armSides);
+  ball(m, -.006, .716, z - side * r * .4, r * .98, r * .84, r * 1.06, top, armSides);
   if (seated) {
-    tube(m, [[-.006, .745, z, r * .96], [0, .68, z, r * .98], [.012, .6, z, r * .9], [.02, .58, z, r * .86]], top, armSides);
+    tube(m, [[-.006, .735, z, r * .96], [0, .68, z, r * .98], [.012, .6, z, r * .9], [.02, .58, z, r * .86]], top, armSides);
     tube(m, [[.012, .575, z, r * .86], [.07, .54, z, r * .84], [.15, .5, z, r * .74], [.205, .472, z, r * .64]], sleeve, armSides);
     band(m, [.2, .474, z], r * .7, sleeve, [.9, -.43, 0]);
     closeHand(m, f, side, true);
     return;
   }
-  tube(m, [[-.006, .745, z, r * .96], [-.004, .7, z, r * 1.0], [0, .645, z, r * .93], [.004, .605, z, r * .86]], top, armSides);
+  tube(m, [[-.006, .735, z, r * .96], [-.004, .7, z, r * 1.0], [0, .645, z, r * .93], [.004, .605, z, r * .86]], top, armSides);
   if (shortSleeve) band(m, [.004, .61, z], r * .95, top, [0, 1, 0]);
   tube(m, [[.004, .615, z, r * .86], [.01, .56, z, r * .84], [.016, .5, z, r * .74], [.02, .468, z, r * .66]], sleeve, armSides);
   if (!shortSleeve) {

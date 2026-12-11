@@ -52,8 +52,9 @@ export function closeTorso(m: MeshSink, f: Frame, garment: Garment, seated: bool
     [f.belly * .4, .56, 0, f.depth + f.belly + grow, f.waist * 1.0 + f.belly * .3 + grow],
     [f.belly * .2 + .003, .62, 0, f.depth * 1.04 + f.belly * .7 + grow, f.waist * 1.06 + (f.chest - f.waist) * .4 + grow],
     [.006, .67, 0, front, f.chest + grow], [.002, .71, 0, f.depth * 1.06 + grow, f.shoulder * .99 + grow],
-    [-.004, .745, 0, f.depth * .98 + grow, f.shoulder + grow * .5], [-.007, .772, 0, f.depth * .8, f.shoulder * .82],
-    [-.008, .79, 0, f.depth * .58, f.shoulder * .52], [-.008, .8, 0, f.depth * .44, f.shoulder * .36],
+    // Sloped shoulders: the trapezius falls from the neck to the arms instead of a flat yoke.
+    [-.004, .735, 0, f.depth * .98 + grow, f.shoulder * .96 + grow * .5], [-.006, .758, 0, f.depth * .86, f.shoulder * .8],
+    [-.007, .776, 0, f.depth * .66, f.shoulder * .58], [-.008, .792, 0, f.depth * .5, f.shoulder * .42], [-.008, .8, 0, f.depth * .42, f.shoulder * .33],
   ];
   shell(m, "y", trunk, top, sides, .8);
   if (skirt && !seated) hangs(m, f, skirt, garment === "dress" ? .25 : .29, false);
