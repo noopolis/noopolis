@@ -1,4 +1,5 @@
 from creature_mesh import Part
+from body_mesh import refined
 
 BAR = "#303745"
 TINT = "enamel"
@@ -23,7 +24,7 @@ def head(part, origin, gull, peck):
         shape = [ring(-.039, -.005, .012, .013), ring(-.032, -.003, .024, .026),
                  ring(-.015, 0, .031, .034), ring(.003, 0, .032, .034),
                  ring(.021, -.003, .027, .028), ring(.033, -.006, .016, .016)]
-    part.shell(WHITE if gull else CROWN, shape, 22 if part.near else 5, 1)
+    part.shell(WHITE if gull else CROWN, list(refined(shape)) if part.near else shape, 22 if part.near else 5, 1)
     tip = .071 if gull else .062
     drop = -.032 if peck else -.014
     bill = [ring(.024, -.007, .012, .011), ring(tip, drop, .002, .003)]
@@ -70,9 +71,9 @@ def mantle(part, side, gull):
     if not part.near:
         part.shell(paint, [section(-.119, .117, .01, .012), section(.049, .123, .02, .039)], 4)
         return
-    part.shell(paint, [section(-.148, .112, .004, .006), section(-.09, .12, .012, .022),
+    part.shell(paint, list(refined([section(-.148, .112, .004, .006), section(-.09, .12, .012, .022),
                        section(-.025, .121, .021, .042), section(.021, .12, .019, .042),
-                       section(.059, .118, .009, .019)], 12, 1)
+                       section(.059, .118, .009, .019)])), 16, 1)
     for index in range(7):
         ypos = .096+index*.007
         lateral = side*(.063+(.012 if gull else 0)-abs(index-3)*.0015)
@@ -127,6 +128,7 @@ def bird(lod, pose, gull):
         rings.insert(1, (-.084, .115, .75, .043))
         rings.insert(3, (.006, .11, 1.04, .065))
         rings.insert(-1, (.082, .114, .77, .05))
+        rings = list(refined(rings))
     part.shell(shade, [(ahead*length, height, 0, radius*width, depth) for ahead, height, radius, depth in rings], 24 if part.near else 6, 1)
     centre = (.246, .166, 0) if gull else (.139, .037, 0) if peck else (.131, .165, 0) if flying else (.091, .203, 0)
     if pose == "rest":
