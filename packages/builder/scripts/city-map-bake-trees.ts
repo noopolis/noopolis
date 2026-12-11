@@ -5,7 +5,7 @@
 import { existsSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityDefinition } from "@noopolis/model";
-import { decodeRuns, encodeRun, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { decodeRuns, encodeRun, treeCode, type CityMapFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { TREE_KINDS } from "../src/worlds/engines/street/layout/city-tree-species.ts";
 import { bakeTrees, type RegisterTree } from "./city-map-bake-trees-core.ts";
 
@@ -31,7 +31,7 @@ export async function bakeCityTrees(id: string): Promise<boolean> {
   const baked = bakeTrees(register, decodeRuns(file.trees)[0] ?? [], cityProjection(city.map.origin).project, (p) => pointInRing(p, outline));
   file.trees = [];
   encodeRun(baked.trees, file.trees);
-  file.treeSpecies = { names: [...TREE_KINDS], kind: baked.kind, height: baked.height };
+  file.treeSpecies = { names: [...TREE_KINDS], kind: treeCode(baked.kind), height: treeCode(baked.height) };
   const credit = city.map.treeRegister.attribution;
   if (!file.attribution.includes(credit)) file.attribution += "; " + credit;
   await writeFile(target, JSON.stringify(file) + "\n");

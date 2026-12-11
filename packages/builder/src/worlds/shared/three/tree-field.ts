@@ -66,9 +66,17 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
 
 /** Picks the trees a frame draws; `last` is the previous frame's pick, returned as it is when nothing changed. */
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null): TreeFrame | null {
+  // A still camera on the same day with the same trees hidden picks what it picked: skip the cells altogether.
+  const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
+  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") +
+    "|" + day + "|" + hide;
+  if (last && last.source === source && looks.get(last) === look) return last;
   const bands = source.cells.map((cell) => cellBand(view, cell));
-  const key = bands.join("") + "|" + day + "|" + [...hidden].sort((a, b) => a - b).join(",");
-  if (last && last.source === source && keys.get(last) === key) return last;
+  const key = bands.join("") + "|" + day + "|" + hide;
+  if (last && last.source === source && keys.get(last) === key) {
+    looks.set(last, look);
+    return last;
+  }
   const byModel = new Map<Vertices, number[]>();
   source.cells.forEach((cell, c) => {
     const band = bands[c]!;
@@ -82,7 +90,8 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   });
   const frame: TreeFrame = { source, day, instances: source.instances(day), groups: [...byModel].map(([model, trees]) => ({ model, trees: Int32Array.from(trees) })) };
   keys.set(frame, key);
+  looks.set(frame, look);
   return frame;
 }
 
-const keys = new WeakMap<TreeFrame, string>();
+const keys = new WeakMap<TreeFrame, string>(), looks = new WeakMap<TreeFrame, string>();

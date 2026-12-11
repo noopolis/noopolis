@@ -70,9 +70,10 @@ export interface CityMapFile {
   rails: { kind: number[]; flags: number[]; points: number[] };
   // Quantised x, z per tree, delta-coded as one run.
   trees: number[];
-  // From the city's open tree register (scripts/city-map-bake-trees.ts), per tree in the order of `trees`: its kind as an
-  // index into `names` (city-tree-species.ts TREE_KINDS) and its height in whole metres (0 when unknown).
-  treeSpecies?: { names: string[]; kind: number[]; height: number[] };
+  // From the city's open tree register (scripts/city-map-bake-trees.ts), one character per tree in the order of `trees`:
+  // its kind, an index into `names` (city-tree-species.ts TREE_KINDS), and its height in whole metres (0 when unknown),
+  // each written as one character (treeCode, treeCodes).
+  treeSpecies?: { names: string[]; kind: string; height: string };
   stops: { kind: number[]; name: number[]; points: number[] };
   // Quantised x, z per item, one run.
   furniture: { kind: number[]; points: number[] };
@@ -180,6 +181,13 @@ export function decodeHorizon(file: CityHorizonFile): { heights: Float32Array; b
 }
 
 /** Delta-codes points (in units) into quantised integers, appending to `out`. */
+// The first character of a tree column (treeSpecies): numbers up to 40 stay plain ASCII digits and letters.
+const TREE_CODE = 48;
+/** A tree column written one character per number. */
+export const treeCode = (values: readonly number[]): string => String.fromCharCode(...values.map((v) => TREE_CODE + v));
+/** A tree column read back. */
+export const treeCodes = (column: string): number[] => Array.from(column, (c) => c.charCodeAt(0) - TREE_CODE);
+
 export function encodeRun(points: readonly (readonly [number, number])[], out: number[]): void {
   let px = 0, pz = 0;
   out.push(points.length);

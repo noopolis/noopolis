@@ -2,7 +2,7 @@
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
 import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
-  CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns,
+  CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
   type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
@@ -368,5 +368,5 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
 /** A baked map's tree kinds by name (an unknown name is an unknown tree) and heights. */
 function treeColumns({ names, kind, height }: NonNullable<CityMapFile["treeSpecies"]>): PropertyDescriptorMap {
   const known = names.map((name): TreeKind => TREE_KINDS.find((k) => k === name) ?? "unknown");
-  return { treeKinds: { value: kind.map((k) => known[k] ?? "unknown"), enumerable: false }, treeHeights: { value: [...height], enumerable: false } };
+  return { treeKinds: { value: treeCodes(kind).map((k) => known[k] ?? "unknown"), enumerable: false }, treeHeights: { value: treeCodes(height), enumerable: false } };
 }

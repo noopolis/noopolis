@@ -2,7 +2,8 @@
 // buildings left out of it, which are the one the cutaway opens and those standing in front of its open floor. Those
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
 // the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
-// (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows.
+// (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
+// planted once its tiles in view are built, and count as pending until then.
 import type { AxisView } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { MapTiles, pickTrees, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
@@ -35,12 +36,13 @@ export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
   const released: MapTile[] = [];
-  let trees: TreeSource | null = null, picked: TreeFrame | null = null;
+  // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
+  let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
     frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY) {
       if (source !== backdrop) {
-        trees = backdrop?.trees?.() ?? null;
-        picked = null;
+        trees = picked = null;
+        plant = backdrop?.trees ? backdrop : null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
         tiles = backdrop && new MapTiles(backdrop.tiles);
@@ -83,6 +85,10 @@ export function backdropPainter(): BackdropPainter {
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
+      if (plant === backdrop && tiles && !tiles.pending) {
+        trees = backdrop.trees?.() ?? null;
+        plant = null;
+      }
       if (trees) {
         // A tree's span in the tiles is keyed -(index + 1).
         const hiddenTrees = new Set<number>();
@@ -104,10 +110,10 @@ export function backdropPainter(): BackdropPainter {
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
-    stats: () => tiles && (shown ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();
-      tiles = source = trees = picked = null;
+      tiles = source = trees = picked = plant = null;
     },
   };
 }
