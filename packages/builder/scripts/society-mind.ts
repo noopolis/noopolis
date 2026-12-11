@@ -10,13 +10,14 @@ import { browserMarks, plantSeed, type SeedMarks } from "./society-seed.ts";
 import type { RunModel } from "../src/workbench/shared/index.ts";
 import { NETWORK, roomOf } from "./society-fake.ts";
 import { modelSource, type LocalAsk, type ModelSource } from "./society-models.ts";
-import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
+import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule, type StreamFn } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { networkRoom, networkRooms } from "./society-networks.ts";
-import { HEARD, placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { HEARD, placeRoom, roomTalk, spokenLine, type InnerStep } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
 import { lineRecords } from "./society-lines.ts";
+import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -34,6 +35,8 @@ export type SocietyEvent =
   | { kind: "state"; phase: "running" | "idle"; note: string }
   // A person's private inner council before its line: for the observer only, never heard in the world.
   | { kind: "council"; agent: string; council: Council }
+  // One step of that council as it happens, on the beat it began.
+  | { kind: "inner"; agent: string; beat: number; step: InnerStep }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
 
@@ -60,10 +63,6 @@ export interface SocietyOptions {
   post: (event: SocietyEvent) => void;
 }
 
-/**
- * One line an agent said or heard: dir says which, to names who it was said to (or who heard it), time is the clock
- * time, room the chat room or "said:"/"heard:" and the place where it was spoken aloud.
- */
 /** Where the world record lands in the run's export. */
 export const WORLD_RECORD = "organization/raw/noopolis/world.jsonl";
 export interface AgentHistory { messages: HistoryMessage[]; contacts: string[]; decisions: Decision[] }
@@ -155,13 +154,20 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     if (!run) throw Error(spec.name + " has no model. Add one in Settings > Providers.");
     const source = await sourceOf(run);
     const wake = { current: spec.id + "-wake-0" };
+    // The context of the model's last step and its reply, so a line it says keeps what was behind it.
+    const step: { context?: Parameters<StreamFn>[1]; reply: string } = { reply: "" };
+    const stream = source.stream(spec) ?? mind.streamSimple;
     const verbs = verbTools({
       mind, world, transport, networks, phoneRoom: roomOf,
       goPlace: (id, to) => { decided.set(id, { kind: "go", to, text: "walks to " + placeName(view, to), reason: "its own decision" }); },
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
-      said: (id, place, text) => { transcript(id, place, text); if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat }); },
+      said: (id, place, text) => {
+        transcript(id, place, text);
+        records.trace({ agent: id, place, time: view.time, beat, said: text, asks: [{ who: spec.name, ...turnSeen(step.context), reply: step.reply }], pushes: [], winner: "", turnedDown: [] });
+        if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat });
+      },
       wake: (id) => { wakeNext.add(id); },
     }, spec.id);
     const contacts = agents.filter((agent) => agent.id !== spec.id).map((agent) => agent.name + " @" + (world.handles.get(agent.id) ?? agent.id)).join(", ");
@@ -170,11 +176,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const session = new mind.Session({
       getApiKey: () => source.key || "none",
       model: source.model,
-      streamFn: source.stream(spec),
+      streamFn: ((model, context, settings) => { step.context = context; return stream(model, context, settings); }) satisfies StreamFn,
       systemPrompt: bodyPrompt(spec, contacts),
       tools: base,
       cwd: "browser:/workspaces/" + spec.id,
     });
+    session.subscribe((event) => { if (event.type === "message_end" && event.message?.role === "assistant") step.reply = replyText(event.message.content); });
     open = { wake, base, session, loop: capture.agent(spec.id, session, bank) };
     sessions.set(spec.id, open);
     return open;
@@ -271,6 +278,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       records.council(council);
       if (!stopped) post({ kind: "council", agent: council.agent, council });
     },
+    inner: (agent, beat, step) => { if (!stopped) post({ kind: "inner", agent, beat, step }); },
     failed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.

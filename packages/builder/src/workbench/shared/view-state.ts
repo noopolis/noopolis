@@ -4,6 +4,7 @@ import type { Position, SkinCamera } from "@noopolis/model";
 import type { MemoryNotes, WorkspaceFolder } from "../../simulation/export/index.ts";
 import type { WorldUi } from "../../worlds/contract/index.ts";
 import type { Draft, InspectorTab, Placing } from "./drafts.ts";
+import type { InsideView } from "./inside-view.ts";
 import type { BuilderPage } from "./routes.ts";
 
 export type CanvasView = "map" | "3d" | "split";
@@ -51,6 +52,8 @@ export interface ProjectView extends WorldUi, Partial<SkinCamera> {
   showVitals?: boolean;
   showSentiments?: boolean;
   inspectorOpen?: boolean;
+  // Inside people's heads: whose are open and which inner part is drilled into. Never saved.
+  inside?: InsideView | null;
   // The clock's Session activity panel, grown up from the clock in the world pane.
   sessionActivityOpen?: boolean;
   // The right-hand World Builder drawer.

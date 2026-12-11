@@ -58,7 +58,15 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   stopButton.className = "street-follow-stop";
   stopButton.append(iconNode("x"));
   stopButton.hidden = true;
-  root.append(mainButton, stopButton);
+  // A person with inner parts: one click goes inside their head (the sidebar's inner view, the app's "inside" action).
+  const insideButton = document.createElement("button");
+  insideButton.type = "button";
+  insideButton.className = "street-follow-main street-follow-inside";
+  insideButton.dataset["action"] = "inside";
+  insideButton.hidden = true;
+  const insideLabel = document.createElement("span");
+  insideButton.append(iconNode("people"), insideLabel);
+  root.append(mainButton, stopButton, insideButton);
   const card = typeof pane.querySelector === "function" ? pane.querySelector(".world-hud > .world-card") : null;
   if (card) card.after(root);
   else finderButton.after(root);
@@ -93,6 +101,14 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     root.dataset["active"] = active ? "true" : "false";
     window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? followed?.id ?? null : null } }));
     if (!entry) { syncHint(); return; }
+    const minded = entry.type === "agent" && !!project.people.find((person) => person.id === entry.id)?.mind?.parts?.length;
+    insideButton.hidden = !minded;
+    if (minded) {
+      insideButton.dataset["id"] = "enter:" + entry.id;
+      insideLabel.textContent = "Inside " + entry.name + "'s head";
+      insideButton.setAttribute("aria-label", "Go inside " + entry.name + "'s head");
+      insideButton.title = "Watch " + entry.name + "'s inner parts talk";
+    }
     dot.hidden = !active;
     targetIcon.hidden = active;
     stopButton.hidden = !active;

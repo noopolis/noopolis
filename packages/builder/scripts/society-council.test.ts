@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts } from "./society-bodies.ts";
-import { closestPart, deliberate, readDecision, type Council } from "./society-council.ts";
-import { HEARD, repeats, roomTalk, PATIENCE } from "./society-talk.ts";
+import { closestPart, deliberate, readDecision, type Council, type CouncilStep } from "./society-council.ts";
+import { HEARD, repeats, roomTalk, PATIENCE, type TalkOptions } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); };
@@ -11,7 +11,7 @@ const person = (id: string, name: string, withParts = true): AgentMindSpec =>
 
 /** Mara and Julián in one flat for `beats` beats; every line said reaches both, and each hears the last HEARD lines, as in
  * the mind run. */
-async function flat(reply: (speaker: string, system: string, prompt: string) => string, beats = 9, models = true) {
+async function flat(reply: (speaker: string, system: string, prompt: string) => string, beats = 9, models = true, inner?: TalkOptions["inner"]) {
   const agents = [person("mara", "Mara"), person("julian", "Julián")];
   const where: Record<string, Whereabouts> = { mara: { place: "flat", moving: false }, julian: { place: "flat", moving: false } };
   const room: { who: string; text: string }[] = [];
@@ -25,6 +25,7 @@ async function flat(reply: (speaker: string, system: string, prompt: string) => 
     speak: (agent) => (models ? async (system, prompt) => { asked.push(agent.id); return reply(agent.name, system, prompt); } : null),
     said: () => undefined,
     deliberated: (council) => councils.push(council),
+    ...(inner && { inner }),
     failed: (error) => { throw error; },
   });
   for (let beat = 0; beat < beats; beat += 1) { talk(beat); await settle(); }
@@ -33,8 +34,9 @@ async function flat(reply: (speaker: string, system: string, prompt: string) => 
 
 describe("inner council", () => {
   it("lets each part push, hearing the parts before it, then says the line the person settles on", async () => {
-    const systems: string[] = [], prompts: string[] = [];
+    const systems: string[] = [], prompts: string[] = [], steps: CouncilStep[] = [];
     const result = await deliberate({
+      step: (step) => steps.push(step),
       speaker: { name: "Julián", role: "Sound engineer", parts }, others: "Mara (Teacher)", where: "The flat", time: "10:00",
       heard: ["Mara: “Why did Nico call twice?”"],
       ask: async (system, prompt) => {
@@ -51,6 +53,11 @@ describe("inner council", () => {
     // Every reply asked of the model is kept with its prompt, for the observer.
     expect(result.asks.map((entry) => entry.who)).toEqual(["Persona", "Shadow", "Julián"]);
     expect(result.asks[2]).toEqual({ who: "Julián", system: systems[2], prompt: prompts[2], reply: "Shadow\nSAY: \"Mara, I borrowed the rent from Nico. I should have told you.\"" });
+    // The observer sees the council as it happens: who thinks now, then what it said, then the person deciding.
+    expect(steps).toEqual([
+      { part: "Persona" }, { part: "Persona", text: "Make a joke about Nico's football team." },
+      { part: "Shadow" }, { part: "Shadow", text: "Tell her about the rent before she finds out." }, { part: "Julián", decide: true },
+    ]);
     expect(systems[0]).toContain("Nobody but Julián's other inner voices ever hears you");
     expect(prompts[1]).toContain("The other inner voices said:\nPersona: Make a joke");
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");
@@ -108,6 +115,18 @@ describe("talk between two inner minds", () => {
     }, 12);
     expect(room.map((line) => line.who + ": " + line.text)).toEqual(["mara: Did you hide the phone from me again this morning?", "julian: Fine. Nico lent me the rent."]);
     expect(finals[2]).toContain("none was a reply: \"Did you hide the phone from me again this morning, Mara?\" (it says again what was already said today). Say something new instead.");
+  });
+
+  it("tells the observer of each council step on its beat, and of a line turned down", async () => {
+    const inner: string[] = [];
+    let n = 0;
+    await flat((name, system) => {
+      if (!system.includes("FOLLOW")) return "Push.";
+      n += 1;
+      return n === 2 ? "SAY: As an assistant I stay put." : "SAY: Line " + n + " from " + name + " about the mixer.";
+    }, 4, true, (agent, beat, step) => inner.push(agent + "@" + beat + " " + ("dropped" in step ? "dropped: " + step.why : step.part + (step.text ? ": " + step.text : step.decide ? " decides" : " thinks"))));
+    expect(inner.slice(0, 6)).toEqual(["mara@0 Persona thinks", "mara@0 Persona: Push.", "mara@0 Shadow thinks", "mara@0 Shadow: Push.", "mara@0 Mara decides", "julian@2 Persona thinks"]);
+    expect(inner).toContain("julian@2 dropped: it breaks the scene");
   });
 
   it("gives the floor to the other after PATIENCE failed tries, so a broken model does not stall the room", async () => {

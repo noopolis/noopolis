@@ -11,6 +11,9 @@ export interface CouncilPush { part: string; text: string }
 export interface ModelAsk { who: string; system: string; prompt: string; reply: string }
 /** One council as the observer reads it: who pushed for what, whom the person followed, what it said. `note` says why
  * the person followed that part when the model did not choose it freely. */
+/** One step of a council as it happens, for the observer: a part thinking (no text yet), what it said, or the
+ * person deciding. */
+export interface CouncilStep { part: string; text?: string; decide?: true }
 export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string; note?: string }
 
 /** Councils in a row one part may lead before the person turns to another. */
@@ -32,6 +35,8 @@ export interface DeliberateInput {
   avoid?: readonly TurnedDown[];
   /** The parts the person followed in its past councils, oldest first. */
   won?: readonly string[];
+  /** Each step as it happens. */
+  step?: (step: CouncilStep) => void;
   /** One reply from the person's model. */
   ask: (system: string, prompt: string) => Promise<string>;
 }
@@ -120,8 +125,10 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
       + " (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Change the subject...). Advice only, never the line itself."
       + " Push for what you want, not what the other voices want: never repeat their advice; disagree with them if you want something else. " + PLAIN;
     const prompt = scene(input) + (pushes.length ? "\n\nThe other inner voices said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
+    input.step?.({ part: part.name });
     const text = inWorld(advice(await ask(part.name, system, prompt), part.name));
     if (text) pushes.push({ part: part.name, text });
+    input.step?.({ part: part.name, ...(text && { text }) });
   }
   const choice = voiceChoice(pushes.map((push) => push.part), input.won ?? []);
   const allowed = pushes.filter((push) => choice.open.includes(push.part));
@@ -135,6 +142,7 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
     + " " + PLAIN + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
   const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n")
     + (forced ? "\n\nFOLLOW: " + forced + "\nSAY:" : "\n\nFOLLOW:");
+  input.step?.({ part: speaker.name, decide: true });
   const reply = await ask(speaker.name, system, prompt);
   const decision = readDecision(reply, speaker.name, open.map((push) => push.part));
   const winner = forced ?? (decision.winner || closestPart(decision.said, open));

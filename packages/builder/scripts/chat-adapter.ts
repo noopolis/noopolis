@@ -18,7 +18,7 @@ export type Complete = (request: ChatRequest, signal?: AbortSignal, hooks?: Prov
 
 interface PiPart { type?: string; text?: string; id?: string; name?: string; arguments?: unknown }
 interface PiMessage { role: string; content?: unknown; toolCallId?: string }
-interface PiContext { systemPrompt?: string; messages?: PiMessage[]; tools?: { name: string; description?: string; parameters?: unknown }[] }
+export interface PiContext { systemPrompt?: string; messages?: PiMessage[]; tools?: { name: string; description?: string; parameters?: unknown }[] }
 
 // After this many tool rounds in one wake, a model is asked for its closing line with no tools offered,
 // so a model that keeps calling tools cannot hold a turn open forever.

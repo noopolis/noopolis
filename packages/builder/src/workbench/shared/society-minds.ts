@@ -6,6 +6,7 @@ import {
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
+import { noteInnerCouncil, noteInnerStep, type InnerStepEvent } from "./inner-talk.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
 import { localModelsPort } from "./local-models.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
@@ -32,8 +33,10 @@ export interface MindLineTrace {
 }
 
 export interface MindEvent {
-  kind: "act" | "voice" | "say" | "state" | "council";
+  kind: "act" | "voice" | "say" | "state" | "council" | "inner";
   council?: MindCouncil;
+  /** One step of a council as it happens, on its beat. */
+  step?: InnerStepEvent;
   /** A body act for the live world: walk to a place, board a line, or get off at a stop. */
   go?: { act_id: string; to?: string; action?: "go" | "board" | "leave"; line?: string };
   time?: string;
@@ -145,8 +148,10 @@ export function mindWorker(projectId: string): Worker {
         return;
       }
       if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
-      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council") return;
-      const event = data as MindEvent;
+      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council" && data.kind !== "inner") return;
+      const event = data as MindEvent, tick = frames.get(projectId)?.tick;
+      if (event.kind === "inner" && event.agent && event.step && event.beat !== undefined) noteInnerStep(projectId, event.agent, event.beat, event.step, tick);
+      if (event.kind === "council" && event.council) noteInnerCouncil(projectId, event.council, tick);
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));

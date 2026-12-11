@@ -110,6 +110,7 @@ function select(id: string, reveal = false, showInspector = true, keepScene = fa
   ui.inspectorOpen = showInspector;
   ui.selected = id === s.id ? s.rootGroupId || id : id;
   ui.tab = "about";
+  ui.inside = null;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
   render(keepScene);
