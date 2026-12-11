@@ -5,7 +5,7 @@
 import { ROOM_LIGHTS } from "./room-light.ts";
 
 // How far a light reaches, in world units: a lamp's pool, then the daylight off the glazing.
-const LAMP_REACH = .9, WINDOW_REACH = 1.6;
+const LAMP_REACH = .9, WINDOW_REACH = 2.1;
 
 export const roomLightChunk = `uniform vec4 roomLights[${ROOM_LIGHTS}];
 uniform int roomCount;
@@ -16,8 +16,8 @@ vec3 outdoorLight(){
 vec3 roomLight(vec3 P,vec3 N){
   vec3 outdoor=outdoorLight();
   float lampsOn=mix(.45,.6,clamp(nightGlow,0.,1.));
-  vec3 lamp=vec3(1.,.7,.42)*lampsOn*.8, day=outdoor*vec3(1.02,.98,.92)*1.1;
-  vec3 sum=vec3(.07,.06,.055)+outdoor*.05;
+  vec3 lamp=vec3(1.,.7,.42)*lampsOn*.8, day=outdoor*vec3(1.02,.98,.92)*mix(1.,.2,clamp(nightGlow,0.,1.));
+  vec3 sum=vec3(.07,.06,.055)+outdoor*.05, pool=vec3(0.);
   for(int i=0;i<${ROOM_LIGHTS};i++){
     if(i>=roomCount) break;
     vec4 L=roomLights[i];
@@ -26,14 +26,15 @@ vec3 roomLight(vec3 P,vec3 N){
     vec3 l=d/max(r,1e-3);
     if(L.w>0.){
       float wrap=clamp(dot(N,l)*.65+.35,0.,1.);
-      sum+=lamp*wrap/(1.+r2/${(LAMP_REACH * LAMP_REACH).toFixed(3)});
+      pool+=lamp*wrap/(1.+r2/${(LAMP_REACH * LAMP_REACH).toFixed(3)});
     }else{
       float wrap=clamp(dot(N,l)*.5+.5,0.,1.);
       sum+=day*(-L.w)*wrap*exp(-r/${WINDOW_REACH.toFixed(3)});
     }
   }
-  // Bright pools roll off softly instead of burning a table top white under the night's brighter exposure.
-  return sum*1.45/(1.+.8*max(sum.r,max(sum.g,sum.b)));
+  // Daylight rolls off gently; lamp pools roll off hard, so a table top under its pendant never burns white under the
+  // night's brighter exposure.
+  return sum*1.15/(1.+.3*max(sum.r,max(sum.g,sum.b)))+pool*1.3/(1.+1.2*max(pool.r,max(pool.g,pool.b)));
 }
 // The view out through the glazing: the city in the light of the hour.
 vec3 outlookLight(){
