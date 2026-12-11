@@ -107,3 +107,5 @@ export { insideTrail, moveInside, type InsideView } from "./inside-view.ts";
 export { innerTalks, momentOf, onInnerTalk, type InnerMoment, type InnerStep, type InnerTalk } from "./inner-talk.ts";
 
 export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";
+export { announceTalkShows, setTalkShows, talkShows, useTalkShows, TALK_SHOWS, type TalkShows } from "./talk-shows.ts";
+export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";

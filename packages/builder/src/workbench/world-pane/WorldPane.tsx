@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { loadedWorlds, loadWorlds, placeChoice, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { announceTalkShows, loadedWorlds, loadWorlds, placeChoice, runInSlices, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -192,6 +192,8 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
   }, [ui.worldBuilderOpen]);
   useDockClearance(stage);
   useFirstViewLoading(stage);
+  // The project's choice of where talk shows reaches the world's speech bubbles as the project opens.
+  React.useEffect(() => announceTalkShows(project.id), [project.id]);
   const latest = React.useRef({ project, focus: ui.focus, actions });
   latest.current = { project, focus: ui.focus, actions };
   React.useEffect(() => {
