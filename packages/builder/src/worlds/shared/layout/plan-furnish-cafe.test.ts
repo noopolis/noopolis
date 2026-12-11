@@ -62,3 +62,15 @@ test("every bar stool puts the guest's pelvis on its leather top", () => {
     assert.ok(Math.abs(top.points[0]![1]! - (y + robotSeatHeight)) < 1e-8);
   }
 });
+
+test("a barista built into the counter works beside the espresso machine, where the room sees it", () => {
+  const m = citySolids(), w = 7, d = 7, counter = 4.6;
+  const room: PlanRoom = { type: "cafe", name: "Brewed Awakening", people: [{ ...barista("crema"), stationary: true }, barista("max")] };
+  const [maker, runner] = furnishCafe({ m, w, back: -d / 2, front: d / 2 - 1.2 }, room).seats;
+  // The machine stands .43 m either side of .7 m in from the counter's left end; the maker's body is about .5 m wide.
+  assert.ok(maker!.x - .25 > -counter / 2 + .7 + .43, `the maker stands clear of the machine (${maker!.x})`);
+  assert.ok(Math.abs(runner!.x - counter / 2 + .6) < 1e-9, "the walking staff keep their place at the far end");
+  const grinder = m.faces.filter((face) => face.paint.css === "rgb(46,49,51)" && face.points.every((p) => p[1]! > 1.2 && p[1]! < 1.8));
+  assert.ok(grinder.length, "the grinder and the machine's dark top stand on the counter");
+  for (const face of grinder) for (const [x] of face.points) assert.ok(Math.abs(x! - maker!.x) > .3, `nothing dark stands before the maker (${x})`);
+});

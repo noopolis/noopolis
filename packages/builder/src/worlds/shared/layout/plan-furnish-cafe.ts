@@ -18,7 +18,7 @@ const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .74;
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
 // The espresso machine's middle from the counter's left end, and where a maker built into the counter stands from it.
-const MACHINE_X = .7, BESIDE_MACHINE = .68;
+const MACHINE_X = .7, BESIDE_MACHINE = .72;
 const TABLE_STEP = 1.95;
 
 /** The counter, bar and tables of one cafe room; its people (the staff) stand behind the counter. */
