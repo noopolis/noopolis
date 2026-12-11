@@ -35,7 +35,7 @@ import type { StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
-import { canalBoatTraffic } from "./street-canal-boats.ts";
+import { boatsAndBirds } from "./street-birds.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
 import { createIdlePreparer } from "./street-idle-prepare.ts";
@@ -372,7 +372,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const map = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined, transit = transitConsists(combined, city.mapCity, map, renderTick);
       return {
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          canalBoatTraffic(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera)),
+          boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots)),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,
         drawnDots: prepared.drawnDots,
