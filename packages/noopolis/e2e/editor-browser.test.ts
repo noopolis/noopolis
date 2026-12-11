@@ -42,8 +42,12 @@ test("two views share selection and exports while keeping separate cameras on de
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   await page.goto(url);
-  await page.locator(".start-art").first().waitFor();
-  assert.equal(await page.locator(".start-art:visible").count(), 1);
+  const start = page.getByRole("group", { name: "Start a project" }).getByRole("button", { name: "New simulation", exact: true });
+  await start.waitFor();
+  assert.equal(await start.count(), 1);
+  const scene = page.locator(".home-video video:visible");
+  assert.match(await scene.getAttribute("poster") ?? "", /scenes-loop\.avif$/);
+  assert.equal(await scene.getAttribute("src"), null, "reduced motion keeps the scene poster still");
   assert.equal(await page.locator(".our-picks-grid .pick-card:visible img").count(), 4);
   assert.equal(await page.getByRole("link", { name: "Canvas", exact: true }).count(), 0);
   await page.goto(new URL("canvas", url).href);
