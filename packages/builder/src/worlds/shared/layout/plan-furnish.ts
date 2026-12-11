@@ -142,6 +142,7 @@ function breakroom({ m, w, back, front }: Area): void {
   const run = Math.min(w - 1.4, 4.2), left = -w / 2 + .5;
   if (fitFixture(m, "counter", left + run / 2, FLOOR, back + .45, run + .1, .93, .88)) {
     fitFixture(m, "espresso", left + run - .6, 1.07, back + .4, .56, .42, .42);
+    fitFixture(m, "grinder", left + run - .18, 1.07, back + .4, .16, .38, .17);
   } else {
     m.box(left + run / 2, FLOOR, back + .45, run, .84, .82, "#7f9b93");
     m.box(left + run / 2, .98, back + .45, run + .1, .09, .88, "#ede0c5");

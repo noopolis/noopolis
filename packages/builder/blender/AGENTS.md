@@ -48,6 +48,7 @@ fixture's sheet (size, wall, contacts, hinge, moving parts) with the part colour
 | `kit_sofa.py` | Subdivided upholstery, welt cords and turned legs. Seat heights vary. The back keeps its height above the seat. |
 | `kit_devices.py` | TV stand, console, controller and phone. The TV and phone take RGBA image data through `placeFixture`'s `image` option. |
 | `kit_trade.py` | Shop and bakery fittings, coffee equipment and counters. |
+| `kit_coffee.py` | Two espresso groups, portafilters, pressure gauges, steam wands, drip tray, cup warmer and grinder. |
 | `kit_street.py` | City variants, street furniture, railings, stops and kiosks. |
 | `build_interiors.py` | The entry: near and far models within their triangle budgets, baked ambient occlusion, the sheets. |
 

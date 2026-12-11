@@ -1,5 +1,6 @@
 from kit_mesh import bar_handle, box, cylinder, lathe, panel, rbox, tube
 from kit_wet import seg, sheet
+from kit_coffee import espresso, grinder
 
 
 def counter(shape):
@@ -26,44 +27,6 @@ def cup(shape):
         tube(shape, "porcelain", [(.037, .025, 0), (.061, .031, 0), (.067, .055, 0), (.059, .071, 0), (.04, .07, 0)], .006)
         cylinder(shape, "wood-dark", (0, .062, 0), .036, .002, 10)
     return sheet((.15, .09, .09), {}, False)
-
-
-def espresso(shape):
-    rbox(shape, "dark", (-.42, 0, -.24), (.42, .075, .245), .022)
-    rbox(shape, "steel", (-.425, .06, -.25), (.425, .48, -.04), .032)
-    rbox(shape, "enamel", (-.43, .315, -.23), (.43, .49, .19), .034, 3)
-    rbox(shape, "metal-dark", (-.406, .49, -.21), (.406, .51, .16), .008)
-    for side in (-1, 1):
-        centre = .18 * side
-        cylinder(shape, "chrome", (centre, .24, .085), .062, .08, seg(shape, 10, 4))
-        if shape.near:
-            cylinder(shape, "dark", (centre, .231, .085), .056, .016, 10)
-            cylinder(shape, "chrome", (centre, .205, .085), .014, .03, 8)
-            tube(shape, "dark", [(centre, .26, .12), (centre + .05 * side, .27, .267)], .016, 8)
-            tube(shape, "chrome", [(.37 * side, .325, .095), (.39 * side, .25, .1), (.39 * side, .101, .19)], .009)
-            for index in range(4):
-                cylinder(shape, "metal-dark", (centre + (index - 1.5) * .045, .405, .186), .017, .012, 8, "z")
-            for offset in (-.06, .06):
-                lathe(shape, "porcelain", [(.05, .51), (.043, .575), (.03, .585)], 10, (centre + offset, 0, 0))
-    if shape.near:
-        cylinder(shape, "brass", (0, .403, .186), .055, .013, 16, "z")
-        cylinder(shape, "porcelain", (0, .403, .198), .045, .004, 16, "z")
-        tube(shape, "dark", [(0, .403, .204), (.023, .428, .204)], .003)
-        for index in range(21):
-            centre = (index - 10) * .037
-            box(shape, "chrome", (centre - .011, .075, -.04), (centre + .011, .082, .22))
-    return sheet((.86, .585, .56), {}, False, colors={"enamel": "#ad3930"})
-
-
-def grinder(shape):
-    rbox(shape, "dark", (-.11, 0, -.11), (.11, .04, .11), .017)
-    lathe(shape, "metal-dark", [(.09, .04), (.065, .18), (.098, .23), (.098, .32)], seg(shape, 14, 6))
-    lathe(shape, "wood-dark", [(.045, .32), (.105, .39), (.105, .5)], seg(shape, 14, 6))
-    cylinder(shape, "dark", (0, .5, 0), .108, .02, seg(shape, 14, 6))
-    if shape.near:
-        cylinder(shape, "chrome", (0, .25, .07), .035, .045, 10, "z")
-        cylinder(shape, "brass", (0, .32, 0), .085, .014, 12)
-    return sheet((.22, .52, .23), {}, False)
 
 
 def pastry(shape):

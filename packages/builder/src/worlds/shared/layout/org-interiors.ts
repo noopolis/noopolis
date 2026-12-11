@@ -120,6 +120,7 @@ function breakRoom(m: MeshSink, x: number, z: number, far: number): void {
   if (fitFixture(m, "base-60", x - 1.415, .14, far + .78, 1.83, .93, .88)) {
     fitFixture(m, "base-60", x + .445, .14, far + .78, .37, .93, .88);
     fitFixture(m, "espresso", x - 1.62, 1.07, far + .72, .56, .42, .42);
+    fitFixture(m, "grinder", x - 2.03, 1.07, far + .72, .16, .38, .17);
     kitAt(m, "cup", x - 1.12, far + .78, Math.PI / 2, {}, .93);
     fitFixture(m, "sink-60", x - .12, .14, far + .78, .76, .93 * 1.18 / .9, .88);
   } else {

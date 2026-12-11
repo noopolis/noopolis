@@ -529,16 +529,30 @@
   },
   "espresso": {
    "colors": {
-    "enamel": "#ad3930"
+    "chrome": "#e0e6ea",
+    "enamel": "#ba372c",
+    "metal-dark": "#30353a"
    },
-   "contacts": {},
-   "far": 72,
-   "near": 1672,
+   "contacts": {
+    "left": [
+     -0.178,
+     0.17,
+     0.114
+    ],
+    "right": [
+     0.178,
+     0.17,
+     0.114
+    ]
+   },
+   "far": 180,
+   "near": 2442,
    "size": [
     0.86,
     0.585,
     0.56
    ],
+   "smooth": true,
    "wall": false
   },
   "floor-lamp": {
@@ -642,9 +656,14 @@
    "wall": false
   },
   "grinder": {
+   "colors": {
+    "beans": "#422417",
+    "enamel": "#bc3b2b",
+    "grain": "#80482a"
+   },
    "contacts": {},
-   "far": 108,
-   "near": 428,
+   "far": 106,
+   "near": 2108,
    "size": [
     0.22,
     0.52,
