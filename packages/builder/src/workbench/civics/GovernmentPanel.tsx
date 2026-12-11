@@ -46,9 +46,9 @@ function Rules({ project, apply, start }: { project: Society; apply(change: () =
       const id = old?.id ?? civicIdFrom(draft.title, civics.rulebook.rules.map((rule) => rule.id));
       const text = ruleText(draft, id, placeName);
       if (later) {
-        // A lawmaker brings it in at that tick; the agenda plays it and the Laws panel shows it.
+        // A lawmaker brings it in at that day and time; the agenda plays it and the Laws panel shows it.
         const kind = old ? "amend" : "enact";
-        civics.agenda.push({ kind, id: civicIdFrom(kind + "-" + id, civics.agenda.map((c) => c.id)), tick: later.tick, by: later.by, rule: text });
+        civics.agenda.push({ kind, id: civicIdFrom(kind + "-" + id, civics.agenda.map((c) => c.id)), day: later.day, time: later.time, by: later.by, rule: text });
         saveCivics(project, civics);
         return;
       }

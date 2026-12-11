@@ -2,7 +2,7 @@
 // preview shows the sentence everyone reads and whose day it changes, while you type.
 import * as React from "react";
 import { civicRoles, holders, populationWeekdays, ruleSentence, weekdayName, type PopulationWeekday, type Society } from "@noopolis/model";
-import { Checks, NumberField, Pick, Text } from "./controls.tsx";
+import { Checks, Pick, Text, WhenFields, type When } from "./controls.tsx";
 import { closablePlaces, namesText, ready, ruleText, touched, type RuleDraft } from "./rule-drafts.ts";
 
 export interface RuleEditorProps {
@@ -10,12 +10,12 @@ export interface RuleEditorProps {
   draft: RuleDraft;
   // Saving an existing rule makes its next version.
   editing: boolean;
-  // `later` schedules the rule for a lawmaker to bring in at a tick of the session instead of now.
+  // `later` schedules the rule for a lawmaker to bring in at a day and clock time of the run instead of now.
   onSave(draft: RuleDraft, later?: Later): void;
   onCancel(): void;
 }
 
-export interface Later { tick: number; by: string }
+export interface Later extends When { by: string }
 
 const deontics = [["must", "must"], ["may", "may"], ["must-not", "must not"]] as const;
 
@@ -72,11 +72,11 @@ export function RuleEditor({ project, draft: start, editing, onSave, onCancel }:
     </output>
     {lawmakers.length > 0 && <fieldset className="civic-when"><legend>When it starts</legend>
       <label className="choice"><input type="radio" name="civic-when" checked={!later} onChange={() => setLater(null)} />Now</label>
-      <label className="choice"><input type="radio" name="civic-when" checked={!!later} onChange={() => setLater({ tick: 1, by: lawmakers[0]?.id ?? "" })} />Later in the session</label>
-      {later && <div className="civic-row">
-        <NumberField title="At tick" value={later.tick} min={0} max={100000} onChange={(tick) => setLater({ ...later, tick })} />
+      <label className="choice"><input type="radio" name="civic-when" checked={!!later} onChange={() => setLater({ day: 0, time: "12:00", by: lawmakers[0]?.id ?? "" })} />Later in the session</label>
+      {later && <>
+        <WhenFields value={later} onChange={({ day, time }) => setLater({ ...later, day, time })} />
         <Pick title="Made by" value={later.by} choices={lawmakers.map((p) => [p.id, p.name] as const)} onChange={(by) => setLater({ ...later, by })} />
-      </div>}
+      </>}
     </fieldset>}
     <div className="civic-row">
       <button type="button" className="button ink" disabled={!ok} onClick={() => onSave(draft, later ?? undefined)}>

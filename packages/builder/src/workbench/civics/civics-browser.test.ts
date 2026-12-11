@@ -103,9 +103,10 @@ test("the government panel beside the city edits roles, ranks, permissions and h
   assert.match(await section.innerText(), /5 rules/);
 });
 
-test("a senator enacts a scheduled law: it shows in the history, the rulebook in force and the replay", options, async (t) => {
+test("a senator enacts a law scheduled by day and clock time: it shows in the history, the rulebook in force and the replay", options, async (t) => {
   const rome = registryDocument("society/rome");
-  // Cities open at 1x, 30 s a tick in Rome; at 60x each tick is the half second playToTick steps the clock by.
+  // Rome opens on Monday at 06:15, 30 s a tick: 06:16 is tick 2. Cities open at 1x; at 60x each tick is the half second
+  // playToTick steps the clock by.
   rome.liveSession = { ...rome.liveSession, ticks: 24, speed: 60 };
   if (rome.civics) rome.civics.agenda = [];
   const page = await open(t, rome, true);
@@ -118,13 +119,14 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   await editor.getByLabel("Do what").fill("draw water from the aqueducts for private baths");
   await editor.getByLabel("Or else (optional)").fill("a fine of a hundred denarii");
   await editor.getByLabel("Later in the session").check();
-  await editor.getByLabel("At tick").fill("2");
+  await editor.getByLabel("On").selectOption({ label: "Monday" });
+  await editor.getByLabel("At").fill("06:16");
   await editor.getByLabel("Made by").selectOption({ label: "Quintus Valerius Proculus" });
   await editor.getByRole("button", { name: "Schedule it" }).click();
   await region.getByText("Scheduled changes").click();
-  await region.getByText("Tick 2 · Quintus Valerius Proculus enacts Water for the fountains (version 1)").waitFor();
-  assert.deepEqual((await saved(page)).civics?.agenda.map((c) => [c.kind, c.id, c.tick, c.by]),
-    [["enact", "enact-water-for-the-fountains", 2, "toga-08"]]);
+  await region.getByText("Monday 06:16 · Quintus Valerius Proculus enacts Water for the fountains (version 1)").waitFor();
+  assert.deepEqual((await saved(page)).civics?.agenda.map((c) => [c.kind, c.id, c.day, c.time, c.by]),
+    [["enact", "enact-water-for-the-fountains", 0, "06:16", "toga-08"]]);
   await page.getByRole("button", { name: "Close government and rules" }).click();
 
   await page.locator('.live-dock[data-live-tick="0"]').waitFor();
@@ -134,7 +136,7 @@ test("a senator enacts a scheduled law: it shows in the history, the rulebook in
   const panel = page.getByRole("region", { name: "Law history" });
   const history = panel.getByRole("list", { name: "Law history" });
   await history.locator('[data-change="enact-water-for-the-fountains"]').waitFor();
-  assert.match(await history.innerText(), /^2\s*Quintus Valerius Proculus enacted Water for the fountains \(v1\)$/);
+  assert.match(await history.innerText(), /^Monday 06:16\s*Quintus Valerius Proculus enacted Water for the fountains \(v1\)$/);
   const inForce = panel.getByRole("list", { name: "Rulebook in force" });
   assert.match(await inForce.locator('[data-rule="water-for-the-fountains"]').innerText(),
     /Everyone must not draw water from the aqueducts for private baths, or else a fine of a hundred denarii\./);

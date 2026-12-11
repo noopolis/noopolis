@@ -185,7 +185,7 @@ test("an event on one date appears only on that date alongside meetings, laws an
       rulebook: { name: "City Code", rules: [] },
       agenda: [
         {
-          kind: "enact", id: "curfew-1", tick: 60, by: "ada",
+          kind: "enact", id: "curfew-1", day: 0, time: "08:30", by: "ada",
           rule: { id: "curfew", title: "Evening curfew", attributes: ["civilian"], deontic: "must", aim: "stay indoors after 22:00", conditions: "", orElse: "" },
         },
       ],

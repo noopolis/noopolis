@@ -349,7 +349,7 @@ export function extractRoutineSources(
     const rules = society.civics.rulebook.rules;
     for (const change of society.civics.agenda) {
       if (!lawAffectsPerson(change, rules, person)) continue;
-      const { dayIndex, minute } = tickToDayMinute(change.tick, startMinute, minutesPerTick);
+      const dayIndex = change.day, minute = minuteOf(change.time);
       const { title, detail } = describeLawChange(change, rules, society);
       const seat = society.civics.government ? resolvePlace(society.civics.government.seat) : undefined;
       specialEvents.push({ id: `law-${change.id}`, kind: "law", title, detail, dayIndex, startMinute: minute, placeId: seat?.placeId, placeName: seat?.placeName, placeTargetId: seat?.placeTargetId, source: "civics" });

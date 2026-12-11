@@ -132,7 +132,9 @@ test("clicking an agent mention in law history works during recorded session rep
   city.civics.agenda = [{
     kind: "enact",
     id: "enact-water-fountains",
-    tick: 2,
+    // The grid opens at 07:29:45 with 5-second ticks: 07:30 is tick 3.
+    day: 0,
+    time: "07:30",
     by: "nora-lin",
     rule: {
       id: "water-fountains",
@@ -146,7 +148,7 @@ test("clicking an agent mention in law history works during recorded session rep
   }];
   const page = await openWorld(t, city);
 
-  await stepToTick(page, 3);
+  await stepToTick(page, 4);
 
   const dir = await mkdtemp(path.join(tmpdir(), "noopolis-feed-replay-"));
   t.onTestFinished(() => rm(dir, { recursive: true, force: true }));
@@ -162,7 +164,7 @@ test("clicking an agent mention in law history works during recorded session rep
   await page.getByRole("button", { name: "Show law history" }).click();
   const lawRegion = page.getByRole("region", { name: "Law history" });
   await lawRegion.getByLabel("Recorded session file").setInputFiles(file);
-  await lawRegion.getByLabel("Replay tick").fill("2");
+  await lawRegion.getByLabel("Replay tick").fill("3");
   const lawHistory = lawRegion.getByRole("list", { name: "Law history" });
   assert.deepEqual(await axeViolations(page, ".law-history"), [], "law history replay mentions pass axe");
   await lawHistory.getByRole("button", { name: "Follow Nora Lin" }).click();

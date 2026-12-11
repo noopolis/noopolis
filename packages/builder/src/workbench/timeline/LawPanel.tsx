@@ -3,7 +3,7 @@
 // live session, or replays a recorded session file with a tick slider.
 import * as React from "react";
 import { Card, Note, Section, Stack } from "@noopolis/ui/react";
-import { civicRecording, civicRoles, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
+import { civicRecording, civicRoles, lawWhen, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
 import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
 import { sessionPlayback, type LogLine } from "./live-log.ts";
 
@@ -85,7 +85,7 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
       <Card>
         <ol className="law-history" aria-label="Law history">
           {shown.length ? shown.map((entry) => <li key={entry.event.change.id} data-change={entry.event.change.id}>
-            <span>{entry.tick}</span><p><FeedText parts={lawParts(project, entry)} /></p>
+            <span>{lawWhen(entry.event.change)}</span><p><FeedText parts={lawParts(project, entry)} /></p>
           </li>) : <li className="law-empty">No changes yet{replay ? " at this tick" : ""}.</li>}
         </ol>
       </Card>

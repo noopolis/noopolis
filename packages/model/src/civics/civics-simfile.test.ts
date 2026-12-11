@@ -20,12 +20,12 @@ test("two agents changing one law is the Simfile single-writer gap, named in the
   s.civics?.roles.push({ id: "clerk", name: "Clerk", rank: 2, reportsTo: "mayor", dress: "government", permissions: ["enact"] });
   const cy = s.people[2];
   if (cy) cy.civicRole = "clerk";
-  s.civics?.agenda.push({ kind: "repeal", id: "end-quiet", tick: 8, by: "cy", ruleId: "quiet-hours" });
+  s.civics?.agenda.push({ kind: "repeal", id: "end-quiet", day: 0, time: "00:08", by: "cy", ruleId: "quiet-hours" });
   assert.throws(() => civicVariables(s), /one agent write each law \(fed_by\).*rule quiet-hours/);
 });
 
-test("the agenda becomes browser agent decisions that set the variables at their ticks", () => {
-  assert.deepEqual(civicDecisions(ward()), [
+test("the agenda becomes browser agent decisions that set the variables at the ticks of their clock times", () => {
+  assert.deepEqual(civicDecisions(ward(), { startMinute: 0, minutesPerTick: 1 }), [
     { id: "civic.bike-lanes", agent: "ada", tick: 2, choices: [{ weight: 100, action: { type: "set", variable: "law_bike_lanes", value: 1 } }] },
     { id: "civic.noise-report", agent: "bo", tick: 4, choices: [{ weight: 100, action: { type: "set", variable: "civic_reports_bo", value: 1 } }] },
     { id: "civic.quiet-later", agent: "ada", tick: 6, choices: [{ weight: 100, action: { type: "set", variable: "law_quiet_hours", value: 2 } }] },

@@ -176,7 +176,8 @@ test("lawParts and lawLogLine resolve structured actor and reported subject ment
       change: {
         kind: "enact",
         id: "night-press",
-        tick: 2,
+        day: 0,
+        time: "00:02",
         by: "mara",
         rule: {
           id: "night-press",
@@ -205,7 +206,8 @@ test("lawParts and lawLogLine resolve structured actor and reported subject ment
       change: {
         kind: "report",
         id: "rep-1",
-        tick: 5,
+        day: 0,
+        time: "00:05",
         by: "mara",
         ruleId: "night-press",
         subject: "kit",

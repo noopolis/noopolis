@@ -164,9 +164,9 @@ function addMidtownCouncil(project: Society, districtSpec: DistrictSpec): void {
       ],
     },
     agenda: [
-      { kind: "enact", id: "park-care", tick: 24, by: mayor, rule: { id: "park-care", title: "Keep Bryant Park clean", attributes: [],
+      { kind: "enact", id: "park-care", day: 0, time: "07:32", by: mayor, rule: { id: "park-care", title: "Keep Bryant Park clean", attributes: [],
         deontic: "must-not", aim: "leave litter in public parks", conditions: "at any time", orElse: "a fine" } },
-      { kind: "report", id: "bike-lane-report", tick: 48, by: officer, ruleId: "bike-lane-clearance",
+      { kind: "report", id: "bike-lane-report", day: 0, time: "07:34", by: officer, ruleId: "bike-lane-clearance",
         ...(subject ? { subject } : {}), note: "A delivery van blocked the Eighth Avenue bike lane." },
     ],
   };
