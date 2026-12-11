@@ -33,7 +33,7 @@ export function AgentOutfit({ s, person }: { s: Society; person: Person }): Reac
       <Equipment label="Outfit" slots={slots} onPick={wear} onClear={(slot) => wear(slot, undefined)}
         summary={{ icon: "shirt", title: summary.title, note: summary.note }} />
       <Card>
-        <Row label="Preset" hint="Residents start from the population's mix. Pick a preset, or set each slot by hand.">
+        <Row stack label="Preset" hint="Residents start from the population's mix. Pick a preset, or set each slot by hand.">
           <select className="ds-inline" aria-label="Outfit preset" value={source.kind === "preset" ? source.preset.id : source.kind === "custom" ? "custom" : ""}
             onChange={(event) => { if (event.target.value !== "custom") dress(person.id, (agent) => setClothesPreset(agent, event.target.value)); }}>
             <option value="">{"Population" + (source.kind === "population" ? " (" + source.preset.name + ")" : "")}</option>

@@ -39,7 +39,7 @@ function Body({ society, person }: { society: Society; person: Person }): React.
   return (
     <Card>
       {isSimulation(society) && (
-        <Row label="Body" htmlFor="agent-body-look" hint="How they look in the world. World mix follows the world's own mix of bodies.">
+        <Row stack label="Body" htmlFor="agent-body-look" hint="How they look in the world. World mix follows the world's own mix of bodies.">
           <span className="insp-body-look">
             <ModelPortrait art={{ kind: "look", look: person.bodyLook ?? mixed }} />
             <BodyLookPicker id="agent-body-look" value={person.bodyLook} onChange={wear} mix={bodyLook(mixed).name} />

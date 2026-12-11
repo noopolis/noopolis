@@ -43,8 +43,9 @@
 }
 .ds-inventory-detail-icon .icon { width: 20px; height: 20px; }
 .ds-inventory-detail-text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
-.ds-inventory-detail-text strong { overflow: hidden; color: var(--text-strong); font-weight: var(--weight-strong); text-overflow: ellipsis; white-space: nowrap; }
-.ds-inventory-detail-text span { overflow: hidden; color: var(--text-muted); font-size: var(--text-sm); text-overflow: ellipsis; white-space: nowrap; }
+/* The words wrap rather than cut off: a narrow panel still shows the whole name. */
+.ds-inventory-detail-text strong { color: var(--text-strong); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.ds-inventory-detail-text span { color: var(--text-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
 .ds-inventory-stepper {
   display: inline-flex; flex: none; align-items: center; height: var(--control-sm);
   border: var(--border-width) solid var(--line-control); border-radius: var(--radius-sm); background: var(--surface-base);
