@@ -58,8 +58,8 @@ test("zooming to the closest level on a place keeps data-cutaway empty; click, E
     assert.equal(await pane.getAttribute("data-cut-depth"), "0");
     assert.equal(await closeControl.isVisible(), false);
 
-    // Inspector panel "Show interior" opens it again, and the close control closes it.
-    await page.locator("#inspector").getByRole("button", { name: "Show interior", exact: true }).click();
+    // Inspector panel "Show inside" opens it again, and the close control closes it.
+    await page.locator("#inspector").getByRole("button", { name: "Show inside", exact: true }).click();
     await page.locator('.city-pane[data-cutaway="quill-household"]').waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
     // Escape closes only the top thing: an open dropdown in the panel closes, and the interior stays open.
