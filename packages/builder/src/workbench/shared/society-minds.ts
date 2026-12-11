@@ -279,7 +279,8 @@ export function agentModels(project: Society): { models: Record<string, RunModel
 function dayBrief(project: Society, person: Person, day: readonly Trip[]): string {
   const home = livesAt(project, person), work = worksAt(project, person);
   if (!home) return "";
-  const name = (id: string): string => project.teams.find((team) => team.id === id)?.name ?? id;
+  // A room ("org/common") goes by its place's name.
+  const name = (id: string): string => project.teams.find((team) => team.id === id || team.id === id.split("/")[0])?.name ?? id;
   const legs = day.map((trip) => trip.departure + " to " + name(trip.to)).join(", ");
   return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + "." : "");
 }

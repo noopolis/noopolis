@@ -5,6 +5,7 @@
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { deliberate, type Council, type CouncilPush, type CouncilStep, type ModelAsk } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
+import { FOCUS, nowDoing } from "./society-focus.ts";
 import { spokenLine } from "./society-talk-line.ts";
 import { avoidRule, notAReply, talkedAbout, type PlaceLine, type TurnedDown } from "./society-talk-repeats.ts";
 
@@ -89,15 +90,18 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (speaker.parts?.length) {
       const where = placeName(view, place);
       const step = (inner: CouncilStep): void => options.inner?.(speaker.id, at, inner);
-      const result = await deliberate({ speaker, others, where, cast, time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
+      const result = await deliberate({ speaker, others, where, cast, doing: nowDoing(speaker, view), time, heard, ask: model, step, avoid, won: won.get(speaker.id) ?? [], talked: talkedAbout(said, names) });
       asks.push(...result.asks);
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, ...(result.note && { note: result.note }) };
     } else {
-      // Small chat models default to sounding like an assistant; the prompt casts them as a person among people they know.
-      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + time + " and you are at " + placeName(view, place)
-        + " with " + others + ". " + cast + " Speak as yourself in one casual line, under 20 words."
-        + (heard.length ? " Answer the last thing said, with something of your own: a plan, a feeling, a question, news from your day. Do not greet again." : " Start a conversation about your day.")
+      // Small chat models default to sounding like an assistant, and left with a name and a room they free-associate; the
+      // prompt casts them as a person at work among people they know: job and duties, the schedule, the room, then the talk.
+      const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.brief ? " " + speaker.brief : "")
+        + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
+        + " " + FOCUS + " Speak as yourself in one line, under 20 words."
+        + (heard.length ? " Answer the last thing said, then carry the work on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
+          + " bring it back to the job. Do not greet again." : " Open with the work in front of you right now.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name));
