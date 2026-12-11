@@ -63,7 +63,7 @@ export interface CityMap {
 // decoded. Callers share one decoding: a page or worker that asks twice (the preview and the layout, the layout and
 // the session) decodes once.
 export function loadCityMap(id: string): Promise<void> {
-  if (decoded.has(id)) return Promise.resolve();
+  if (decoded.has(id) && decoded.get(id)?.file === cityMapFiles(id)?.map) return Promise.resolve();
   let pending = decoding.get(id);
   if (!pending) {
     pending = decodeSliced(id).finally(() => { decoding.delete(id); });
@@ -77,27 +77,31 @@ async function decodeSliced(id: string): Promise<void> {
   await loadCityMapFiles(id);
   const files = cityMapFiles(id);
   if (!files) return;
+  const map = await decodeCityMapSliced(id, files, () => decoded.get(id)?.file === files.map);
+  if (map) decoded.set(id, { file: files.map, map });
+}
+
+/** Some baked files of a city decoded a few milliseconds a task on a browser's main thread (at once in a worker or Node),
+ *  or undefined when `done` says another decoding got there first. */
+export async function decodeCityMapSliced(id: string, files: CityMapFiles, done: () => boolean = () => false): Promise<CityMap | undefined> {
   // In a worker or Node (no browser main thread), decode directly without 4 ms setTimeout timer clamps between slices.
-  if ("importScripts" in globalThis || !("addEventListener" in globalThis)) {
-    decoded.set(id, { file: files.map, map: decodeCityMap(id, files, "kept") });
-    return;
-  }
+  if ("importScripts" in globalThis || !("addEventListener" in globalThis)) return decodeCityMap(id, files, "kept");
   const steps = decodeInSteps(id, files.map, "kept", files.settled);
   for (;;) {
-    await new Promise((done) => setTimeout(done));
-    if (decoded.get(id)?.file === files.map) return; // decoded at once meanwhile
+    await new Promise((resolve) => setTimeout(resolve));
+    if (done()) return undefined;
     const started = performance.now();
     let next = steps.next();
     while (!next.done && performance.now() - started < SLICE_MS) next = steps.next();
-    if (next.done) {
-      decoded.set(id, { file: files.map, map: next.value });
-      return;
-    }
+    if (next.done) return next.value;
   }
 }
 // How long a decoding task runs before the page gets the thread back.
 const SLICE_MS = 8;
-export const cityMapLoaded = (id: string): boolean => decoded.has(id) || (!!cityMapFiles(id) && !decoding.has(id));
+export const cityMapLoaded = (id: string): boolean => {
+  const files = cityMapFiles(id);
+  return (!!files && decoded.get(id)?.file === files.map) || (!!files && !decoding.has(id));
+};
 
 const decoded = new Map<string, { file: CityMapFile; map: CityMap }>();
 

@@ -22,6 +22,17 @@ test("each real city shows once, with the ready-made simulations on its map as w
   assert.equal(startLabel(amsterdam.starts[1]), "society-amsterdam-pilot · 1 person");
 });
 
+test("a map that is part of a city has no card: what runs on it starts the whole city", () => {
+  const { cities, rest } = groupStarts([city("buenos-aires"), city("buenos-aires-almagro")],
+    [preset("couple", "buenos-aires-almagro", 2), preset("porteños", "buenos-aires")], (layout) => layout === "buenos-aires-almagro" ? "buenos-aires" : undefined);
+  assert.deepEqual(cities.map((card) => card.id), ["buenos-aires"]);
+  assert.deepEqual(cities[0]?.starts.map((start) => start.id), ["couple", "porteños"]);
+  assert.deepEqual(rest, []);
+  const registry = startGroups({ ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] });
+  assert.ok(registry.cities.some((card) => card.id === "buenos-aires"));
+  assert.ok(!registry.cities.some((card) => card.id === "buenos-aires-almagro"));
+});
+
 test("the registry's other ready-made Amsterdams start the Amsterdam card instead of repeating it, and card lines stay short", () => {
   const { cities, blank, rest } = startGroups({ ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] });
   const amsterdam = cities.find((card) => card.id === "amsterdam");

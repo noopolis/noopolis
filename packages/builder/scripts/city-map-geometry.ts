@@ -82,6 +82,23 @@ export function clipPolygon(subject: readonly P[], clip: readonly P[]): P[] {
 /** A counter-clockwise polygon clipped to any simple counter-clockwise outline (convex or concave). */
 export function clipPolygonPieces(subject: readonly P[], clip: readonly P[]): P[][] {
   if (subject.length < 3 || clip.length < 3) return [];
+  return clipPieces(subject, clip).filter((piece) => withinClip(piece, clip));
+}
+
+// A piece of an intersection lies in the clip's box and covers no more than the clip or its own box. A subject ring
+// that crosses itself (a multipolygon assembled from a partial download) can break that; such a piece is dropped.
+function withinClip(piece: readonly P[], clip: readonly P[]): boolean {
+  const box = (ring: readonly P[]): [number, number, number, number] => {
+    const xs = ring.map((p) => p[0]), zs = ring.map((p) => p[1]);
+    return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+  };
+  const [l, r, n, f] = box(clip), [pl, pr, pn, pf] = box(piece), slack = 1e-3;
+  const area = Math.abs(signedArea(piece));
+  return pl >= l - slack && pr <= r + slack && pn >= n - slack && pf <= f + slack
+    && area <= Math.abs(signedArea(clip)) + slack && area <= (pr - pl) * (pf - pn) + slack;
+}
+
+function clipPieces(subject: readonly P[], clip: readonly P[]): P[][] {
   if (isConvex(clip)) {
     const one = clipPolygon(subject, clip);
     return one.length >= 3 ? [one] : [];

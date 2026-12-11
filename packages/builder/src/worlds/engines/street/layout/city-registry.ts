@@ -33,6 +33,8 @@ import amsterdamNdsmCity from "@noopolis/registry/cities/amsterdam-ndsm/city.jso
 import amsterdamNdsmAreas from "@noopolis/registry/cities/amsterdam-ndsm/areas.geo.json" with { type: "json" };
 import buenosAiresAlmagroCity from "@noopolis/registry/cities/buenos-aires-almagro/city.json" with { type: "json" };
 import buenosAiresAlmagroAreas from "@noopolis/registry/cities/buenos-aires-almagro/areas.geo.json" with { type: "json" };
+import buenosAiresCity from "@noopolis/registry/cities/buenos-aires/city.json" with { type: "json" };
+import buenosAiresAreas from "@noopolis/registry/cities/buenos-aires/areas.geo.json" with { type: "json" };
 import type { Point2 } from "./street-path-types.ts";
 
 const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown]>> = {
@@ -50,6 +52,7 @@ const sources: Readonly<Record<string, readonly [config: unknown, areas: unknown
   "berlin-zehlendorf": [berlinZehlendorfCity, berlinZehlendorfAreas],
   "amsterdam-ndsm": [amsterdamNdsmCity, amsterdamNdsmAreas],
   "buenos-aires-almagro": [buenosAiresAlmagroCity, buenosAiresAlmagroAreas],
+  "buenos-aires": [buenosAiresCity, buenosAiresAreas],
 };
 
 /** A city ready for laying out: its configuration, projection, areas and configured points in scene units. */
@@ -80,9 +83,19 @@ function load(id: string): City | undefined {
   const source = sources[id];
   if (!source) return undefined;
   const [config, areas] = source;
-  const definition = parseCityDefinition(config, id), projection = cityProjection(definition.map.origin);
+  const own = parseCityDefinition(config, id), projection = cityProjection(own.map.origin);
+  // A city on the same ground as another (Buenos Aires around Almagro) takes that one's landmarks too: their areas,
+  // where none of its own has the id, and their builders, so a landmark built for one shows in both.
+  const lenders = (own.landmarksFrom ?? []).flatMap((other) => sources[other] ? [other] : []);
+  const borrowed = lenders.map((other) => {
+    const [otherConfig, otherAreas] = sources[other]!;
+    return { definition: parseCityDefinition(otherConfig, other), areas: parseCityAreas(otherAreas) };
+  });
+  const definition = { ...own, landmarks: Object.assign({}, ...borrowed.map((each) => each.definition.landmarks), own.landmarks) };
+  const parsedAreas = parseCityAreas(areas), ids = new Set(parsedAreas.features.map((f) => f.id));
+  const extra = borrowed.flatMap((each) => each.areas.features.filter((f) => f.properties.role === "landmark" && !ids.has(f.id)));
   const city: City = {
-    id, definition, projection, areas: projectAreas(parseCityAreas(areas), projection),
+    id, definition, projection, areas: projectAreas({ ...parsedAreas, features: [...parsedAreas.features, ...extra] }, projection),
     arrival: projection.point(definition.arrival), numbering: projection.point(definition.numbering),
     quarters: definition.quarters.map((point) => projection.point(point)),
     skipLabel: new RegExp(definition.labels.skip, "i"),

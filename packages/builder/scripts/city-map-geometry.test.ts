@@ -29,6 +29,13 @@ describe("city-map-geometry concave clipping", () => {
     expect(clipPolygonPieces(notch, uShape)).toHaveLength(0);
   });
 
+  it("drops a piece a self-crossing ring leaves larger than its own box, in convex and concave outlines", () => {
+    const square = rect(0.5, 0.5, 1.5, 1.5), twice = [...square, ...square];
+    expect(clipPolygonPieces(square, uShape)).toHaveLength(1);
+    expect(clipPolygonPieces(twice, uShape)).toHaveLength(0);
+    expect(clipPolygonPieces(twice, rect(0, 0, 10, 10))).toHaveLength(0);
+  });
+
   it("clips a polyline across a U-shaped outline into two separate runs", () => {
     const runs = clipLine([[-1, 6], [11, 6]], uShape);
     expect(runs).toHaveLength(2);

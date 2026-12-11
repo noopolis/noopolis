@@ -1,12 +1,14 @@
 // The one way to start a simulation: a name and where it starts, picked from pictures. Our picks come first, as large
 // cards, then real cities, one card each; a city with ready-made simulations on its map offers them as ways to start it, beside Empty. Then the
 // empty town and the other made-up worlds, then the ready-made simulations on no city's map. The bar above Create
-// always says what is chosen, even while a search hides its card. Teams and organizations are a quiet link below.
+// always says what is chosen, even while a search hides its card. A city too large for one world (Buenos Aires) starts
+// empty in the area picked under it, the whole city round its centre by default. Teams and organizations are a quiet
+// link below.
 import * as React from "react";
 import { blueprintRegistry } from "@noopolis/model";
 import { placeExample, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { CoverPicker, Icon, LinkButton, Segmented, type CoverPickerItem } from "@noopolis/ui/react";
-import { skins } from "../../worlds/contract/index.ts";
+import { skins, startAreas } from "../../worlds/contract/index.ts";
 import { WorldCover } from "../shared/index.ts";
 import {
   cityLine, defaultName, peopleWord, startGroups, startLabel, TEMPLATE, worldLine, type PresetOption, type StartGroups, type WorldOption,
@@ -48,7 +50,7 @@ function useGroups(starts: StartGroups): { id: string; label: string; large?: bo
 }
 
 /** Makes the project: its name, kind, world and, for a ready-made one, its template. */
-export type CreateProject = (name: string, type: string, world: string, template?: string) => void;
+export type CreateProject = (name: string, type: string, world: string, template?: string, area?: string) => void;
 
 export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCreate: CreateProject }): React.JSX.Element {
   const starts = React.useMemo(() => startGroups(data), [data]);
@@ -56,16 +58,21 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
   const [choice, setChoice] = React.useState("");
   // How a city starts: "" empty, else a ready-made simulation on its map.
   const [start, setStart] = React.useState("");
+  // Where an empty paged city starts: "" its centre, else one of its areas.
+  const [area, setArea] = React.useState("");
   const name = React.useRef<HTMLInputElement>(null);
   const city = starts.cities.find((card) => card.id === choice);
   const world: WorldOption | PresetOption | undefined = city ?? starts.blank.find((each) => each.id === choice)
     ?? [...starts.picks, ...starts.rest].find((each) => each.id === choice) ?? (choice ? undefined : EMPTY_TOWN);
   const preset = choice.startsWith(TEMPLATE) ? choice : city?.starts.some((each) => each.id === start) ? start : "";
   const presetName = [...starts.picks, ...starts.rest, ...(city?.starts ?? [])].find((each) => each.id === preset)?.name;
-  const placeholder = defaultName(choice ? world?.name : undefined, presetName);
+  const areas = React.useMemo(() => city ? startAreas(city.layout) : [], [city]);
+  const areaName = areas.find((each) => each.id === area)?.name;
+  const placeholder = defaultName(choice ? areaName ?? world?.name : undefined, presetName);
   function choose(next: string): void {
     setChoice(next);
     setStart("");
+    setArea("");
   }
   function create(value = choice): void {
     const typed = name.current?.value.trim() || "";
@@ -73,7 +80,7 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
     const label = value === choice ? placeholder : defaultName(groups.flatMap((group) => group.options).find((option) => option.id === value)?.label, undefined);
     const title = typed || label;
     if (template) onCreate(title, "society", "", template.slice(TEMPLATE.length));
-    else onCreate(title, "society", value);
+    else onCreate(title, "society", value, undefined, value === choice && area ? area : undefined);
   }
   return (
     <form id="blank-project" className="new-simulation" data-kind="society"
@@ -99,7 +106,16 @@ export function NewSimulation({ data, onCreate }: { data: LibraryWorkspace; onCr
           {city?.starts.length ? (
             <Segmented label={"How " + city.name + " starts"} value={preset} onChange={setStart} className="new-simulation-start"
               options={[{ id: "", label: "Empty" }, ...city.starts.map((each) => ({ id: each.id, label: startLabel(each) }))]} />
-          ) : <p className="new-simulation-about">{world?.description}</p>}
+          ) : areas.length ? null : <p className="new-simulation-about">{world?.description}</p>}
+          {areas.length && !preset ? (
+            <label className="new-simulation-area">
+              <span>Area</span>
+              <select aria-label={"Where in " + (city?.name ?? "the city")} value={area} onChange={(event) => { setArea(event.currentTarget.value); }}>
+                <option value="">Whole city, from the centre</option>
+                {areas.map((each) => <option key={each.id} value={each.id}>{each.name}</option>)}
+              </select>
+            </label>
+          ) : null}
         </div>
         <button type="submit" className="button coral-action">
           <Icon name="plus" />

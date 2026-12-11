@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { parse } from "yaml";
+import { sceneLayout } from "@noopolis/model";
 import { kindOfProject } from "./project-kinds.ts";
 import {
   blankProject,
@@ -160,4 +161,11 @@ test("society starts keep world and media settings while group placement remaps 
   assert.equal(at(at(newsDesk.networks, 0).rooms, 0).members?.[0], "kit");
   assert.equal(kindOfProject(demo()), "society");
   assert.ok(projectFiles(demo()).Simfile);
+});
+
+test("a new simulation on a city's map may start in one of its areas", () => {
+  const palermo = blankProject("Palermo society", "society", "buenos-aires", "palermo");
+  assert.equal(sceneLayout(palermo), "buenos-aires");
+  assert.deepEqual(palermo.mapArea, { area: "palermo" });
+  assert.equal(blankProject("Whole", "society", "buenos-aires").mapArea, undefined);
 });

@@ -3,7 +3,9 @@
 // repeat the engine and add the name and description the editor shows.
 import { entryRef, parseRegistryIndex, type EngineId, type LayoutEntry } from "../registry/entries.ts";
 
-export interface LayoutRule { id: string; engine: EngineId; family?: "modern" | "amsterdam" | "roman" }
+// `partOf`: the layout of the larger map this one is a part of (Almagro of Buenos Aires): New simulation offers the
+// whole city, with what runs on the part among its ways to start.
+export interface LayoutRule { id: string; engine: EngineId; family?: "modern" | "amsterdam" | "roman"; partOf?: string }
 
 export const layoutRules: readonly LayoutRule[] = Object.freeze([
   { id: "city", engine: "street", family: "modern" },
@@ -15,7 +17,8 @@ export const layoutRules: readonly LayoutRule[] = Object.freeze([
   { id: "new-york", engine: "street" },
   { id: "berlin-zehlendorf", engine: "street" },
   { id: "amsterdam-ndsm", engine: "street" },
-  { id: "buenos-aires-almagro", engine: "street" },
+  { id: "buenos-aires", engine: "street" },
+  { id: "buenos-aires-almagro", engine: "street", partOf: "buenos-aires" },
   { id: "rome", engine: "street", family: "roman" },
   { id: "athens", engine: "street" },
   { id: "pompeii", engine: "street", family: "roman" },

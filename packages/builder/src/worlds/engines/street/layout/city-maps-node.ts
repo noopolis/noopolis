@@ -16,7 +16,9 @@ import { files as amsterdamNdsm } from "./city-map-files-amsterdam-ndsm.ts";
 import { files as buenosAiresAlmagro } from "./city-map-files-buenos-aires-almagro.ts";
 import type { CityMapFiles } from "./city-map-settled.ts";
 
-const files: Readonly<Record<string, CityMapFiles>> = {
+export { loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText } from "./city-page-files-node.ts";
+
+const files: Record<string, CityMapFiles> = {
   amsterdam, florence, paris, berlin, tokyo, rome, athens, pompeii, evian, doral,
   "new-york": newYork, "berlin-zehlendorf": berlinZehlendorf, "amsterdam-ndsm": amsterdamNdsm,
   "buenos-aires-almagro": buenosAiresAlmagro,
@@ -28,4 +30,9 @@ export const provideCityMapFiles: (id: string, text: string) => void = () => {};
 export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
   const found = files[id];
   return found ? Promise.resolve(found) : Promise.reject(Error("No baked map for " + id + "."));
+}
+
+/** Sets a city's files to a working map joined from its pages (city-paged.ts). */
+export function setCityMapFiles(id: string, joined: CityMapFiles): void {
+  files[id] = joined;
 }

@@ -8,6 +8,8 @@ import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
+import { cityOverview, loadCityPage, workingPageKeys } from "../layout/city-paged.ts";
+import { pagedBackdrop } from "./city-paged-backdrop.ts";
 import { hasLandmarkNightEffects } from "../layout/city-map-landmarks.ts";
 import { mapVisits, type MapVisits } from "../layout/city-map-visit.ts";
 import { streetMesh } from "../layout/city-blocks.ts";
@@ -42,7 +44,11 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   if (drawn.mapSkip && drawn.mapCity) {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
-    drawn.mesh.backdrop = cityBackdrop(map, drawn.mapSkip);
+    const city = drawn.mapCity, overview = cityOverview(city), backdrop = cityBackdrop(map, drawn.mapSkip);
+    // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
+    drawn.mesh.backdrop = overview
+      ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
+      : backdrop;
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);

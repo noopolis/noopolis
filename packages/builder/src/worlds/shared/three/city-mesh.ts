@@ -50,6 +50,8 @@ export interface Backdrop {
   readonly tiles: TileSource;
   // The L1 radius around the origin that holds all of it.
   readonly reach: number;
+  // The ground (left, right, near, far) it draws past the world, when the view may zoom out to all of it (a paged city).
+  readonly extent?: readonly [number, number, number, number];
   // The ground it covers, as six-float triangles (where the weather falls).
   readonly land: Float32Array;
   // The map buildings (by index) a view building takes, left out of the tiles while the view opens it.

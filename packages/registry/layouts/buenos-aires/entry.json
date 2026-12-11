@@ -1,0 +1,14 @@
+{
+  "kind": "layout",
+  "slug": "buenos-aires",
+  "name": "Buenos Aires",
+  "description": "The real map of the whole Ciudad Autónoma de Buenos Aires from OpenStreetMap and the city's own surveys: all 48 barrios, the river front and Puerto Madero, the avenues, parks, railways and Subte lines. Start anywhere in the city or in one barrio.",
+  "version": "0.1.0",
+  "order": 32,
+  "tags": [
+    "street",
+    "south-american",
+    "map"
+  ],
+  "engine": "street"
+}

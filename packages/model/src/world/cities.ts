@@ -276,6 +276,8 @@ const mapImportSchema = z.discriminatedUnion("kind", [
     kind: z.literal("trees"), url: z.url(), file: z.string().regex(/\.csv$/), lon: z.string().min(1), lat: z.string().min(1),
     species: z.string().min(1).optional(), attribution: z.string().min(1),
   }),
+  // The city's blocks (a cadastral GeoJSON of block outlines): a paged city's overview draws one mass per block.
+  z.strictObject({ kind: z.literal("blocks"), url: z.url(), file: z.string().regex(/\.geojson$/), attribution: z.string().min(1) }),
 ]);
 export type CityMapImport = z.infer<typeof mapImportSchema>;
 
@@ -301,6 +303,13 @@ export const cityDefinitionSchema = z.strictObject({
     // Open data the bake takes beside OpenStreetMap where it maps little: building volumes from a cadastral
     // shapefile (height in metres per volume, volumes of one lot joined by storey) and street trees from a CSV.
     imports: z.array(mapImportSchema).optional(),
+    // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
+    // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
+    pages: z.strictObject({
+      size: z.number().int().positive().multipleOf(192),
+      maxBytes: z.number().int().positive(),
+      overviewBytes: z.number().int().positive(),
+    }).optional(),
   }),
   arrival: latLon,
   numbering: latLon,
@@ -314,6 +323,8 @@ export const cityDefinitionSchema = z.strictObject({
   terrain: cityTerrainSchema.optional(),
   palette: cityPaletteSchema.optional(),
   landmarks: z.record(slug, z.string().regex(/^[a-z0-9-]+\/[a-z0-9-]+$/, "Name a builder as city/name.")),
+  // Cities on the same ground (a district's own map) whose landmarks, as their areas and builders, this city takes too.
+  landmarksFrom: z.array(slug).optional(),
   transport: z.strictObject({
     tram: z.boolean(),
     bus: z.boolean(),
