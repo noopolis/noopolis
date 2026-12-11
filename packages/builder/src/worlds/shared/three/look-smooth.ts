@@ -17,31 +17,49 @@ const unit = (v: Vec): Vec => {
   return [v[0] / l, v[1] / l, v[2] / l];
 };
 
+// Each vertex's place: vertices within 1e-4 of each other share one. Rounded coordinates pack into one number while
+// they fit (within 6.5 units of the origin, as every body does); a place beyond that falls back to a string key.
+function placesOf(v: Float32Array | number[], count: number): { place: Int32Array; places: number } {
+  const place = new Int32Array(count), ids = new Map<number | string, number>();
+  for (let i = 0; i < count; i++) {
+    const x = Math.round(v[i * 6]! * 1e4), y = Math.round(v[i * 6 + 1]! * 1e4), z = Math.round(v[i * 6 + 2]! * 1e4);
+    const key = Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) < 65536
+      ? ((x + 65536) * 131072 + y + 65536) * 131072 + z + 65536 : x + "," + y + "," + z;
+    let id = ids.get(key);
+    if (id === undefined) ids.set(key, id = ids.size);
+    place[i] = id;
+  }
+  return { place, places: ids.size };
+}
+
 /** Gives a finished look model smooth normals and per-vertex light; returns the same model. */
 export function smoothLookMesh(mesh: CityMesh): CityMesh {
   const v = mesh.vertices, count = v.length / 6, triangles = count / 3;
-  const faceNormals: Vec[] = [], byPlace = new Map<string, number[]>();
-  const key = (i: number): string => Math.round(v[i * 6]! * 1e4) + "," + Math.round(v[i * 6 + 1]! * 1e4) + "," + Math.round(v[i * 6 + 2]! * 1e4);
+  // Area-weighted face normals (a sliver adds little to its neighbours') and their unit lengths.
+  const weighted = new Float64Array(triangles * 3), units = new Float64Array(triangles * 3);
   for (let t = 0; t < triangles; t++) {
     const a = t * 18, ux = v[a + 6]! - v[a]!, uy = v[a + 7]! - v[a + 1]!, uz = v[a + 8]! - v[a + 2]!;
     const wx = v[a + 12]! - v[a]!, wy = v[a + 13]! - v[a + 1]!, wz = v[a + 14]! - v[a + 2]!;
-    // Area-weighted: a sliver adds little to its neighbours' normal.
-    faceNormals.push([uy * wz - uz * wy, uz * wx - ux * wz, ux * wy - uy * wx]);
-    for (let c = 0; c < 3; c++) {
-      const k = key(t * 3 + c), list = byPlace.get(k);
-      if (list) list.push(t);
-      else byPlace.set(k, [t]);
-    }
+    const nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx, l = Math.hypot(nx, ny, nz) || 1;
+    weighted.set([nx, ny, nz], t * 3);
+    units.set([nx / l, ny / l, nz / l], t * 3);
   }
-  const units = faceNormals.map(unit), normals = new Float32Array(count * 3);
+  // The triangles meeting at each place, in triangle order, as one list cut by place.
+  const { place, places } = placesOf(v, count), start = new Int32Array(places + 1);
+  for (let i = 0; i < count; i++) start[place[i]! + 1]!++;
+  for (let p = 0; p < places; p++) start[p + 1]! += start[p]!;
+  const fill = start.slice(0, places), around = new Int32Array(count);
+  for (let i = 0; i < count; i++) around[fill[place[i]!]!++] = Math.floor(i / 3);
+  const normals = new Float32Array(count * 3);
   for (let i = 0; i < count; i++) {
-    const t = Math.floor(i / 3), own = units[t]!, sum: Vec = [0, 0, 0];
-    for (const other of byPlace.get(key(i)) ?? [t]) {
-      const n = units[other]!, w = faceNormals[other]!;
-      if (n[0] * own[0] + n[1] * own[1] + n[2] * own[2] < creaseCos) continue;
-      sum[0] += w[0]; sum[1] += w[1]; sum[2] += w[2];
+    const t = Math.floor(i / 3), ox = units[t * 3]!, oy = units[t * 3 + 1]!, oz = units[t * 3 + 2]!;
+    let sx = 0, sy = 0, sz = 0;
+    for (let at = start[place[i]!]!, end = start[place[i]! + 1]!; at < end; at++) {
+      const other = around[at]! * 3;
+      if (units[other]! * ox + units[other + 1]! * oy + units[other + 2]! * oz < creaseCos) continue;
+      sx += weighted[other]!; sy += weighted[other + 1]!; sz += weighted[other + 2]!;
     }
-    const n = Math.hypot(...sum) > 0 ? unit(sum) : own;
+    const own: Vec = [ox, oy, oz], n = Math.hypot(sx, sy, sz) > 0 ? unit([sx, sy, sz]) : own;
     normals.set(n, i * 3);
     // The vertex colour carries its face's light (a palette slot's in green, an instance paint's in red, a plain
     // colour in all three); scale it to the light of the smooth normal. Lamps keep their own.
