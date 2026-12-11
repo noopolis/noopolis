@@ -18,7 +18,7 @@ describe("Brewed Awakening's counter", () => {
     const crew = (id: string, name: string, stationary = false): AgentMindSpec =>
       ({ id, name, body: "mechanical", rules: "deterministic", voice: false, home: "brewed-awakening", ...(stationary && { stationary }) });
     const agents: AgentMindSpec[] = [crew("crema-12", "Crema-12", true), crew("max-blackwood", "Max Blackwood"),
-      { id: "gus-ledger", name: "Gus Ledger", body: "mechanical", rules: "deterministic", voice: false, home: "home-ledger", items: gus!.items, bank: { balance: gus!.bank?.balance ?? 0, creditLimit: 0 } }];
+      { id: "gus-ledger", name: "Gus Ledger", body: "mechanical", rules: "deterministic", voice: false, home: "home-ledger", items: gus!.items ?? [], bank: { balance: gus!.bank?.balance ?? 0, creditLimit: 0 } }];
     const place = worldPlace({ id: cafe!.id, name: cafe!.name, kind: "shop", members: ["crema-12", "max-blackwood"], bundles: cafe!.bundles ?? [] }, packages);
     const world = createWorld({ seed: "run-1", agents, places: [place], view, packages, wake: () => {} });
     world.settle(new Map([["gus-ledger", "home-ledger"]]));
