@@ -66,9 +66,18 @@ export function momentLook(tray: Tray | undefined, indoors: boolean, posture: Po
   return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && { settled: posture === "seated" ? "chair" as const : "hook" as const }) };
 }
 
+const wornSlots = ["head", "top", "legs", "feet", "outer", "carry", "tray", "settled"] as const;
+
 /** The shared parts a look draws, one name per worn garment, in slot order: the keys garment meshes are cached by. */
 export const wornParts = (look: WornLook): string[] =>
-  (["head", "top", "legs", "feet", "outer", "carry", "tray", "settled"] as const).flatMap((slot) => (look[slot] ? [slot + ":" + look[slot]] : []));
+  wornSlots.flatMap((slot) => (look[slot] ? [slot + ":" + look[slot]] : []));
 
-/** A look as one cache key; empty for no garment at all. */
-export const wornKey = (look: WornLook | undefined): string => (look ? wornParts(look).join(",") : "");
+/** A look as one cache key, wornParts joined; empty for no garment at all, as most bodies wear each frame. */
+export function wornKey(look: WornLook | undefined): string {
+  let key = "";
+  if (look) for (const slot of wornSlots) {
+    const part = look[slot];
+    if (part) key += (key ? "," : "") + slot + ":" + part;
+  }
+  return key;
+}

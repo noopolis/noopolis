@@ -162,6 +162,8 @@ function ink(hex: string): readonly [number, number, number] {
 const bodies = new Map<string, LookModel>();
 const maxBodies = 60000;
 let seen = 0;
+// What each body asked for last, and the model it got.
+const lastAsked = new Map<string, { look: BodyLookId; pose: LookPose; child: boolean; dressed: string; shown: string; task: number; model: LookModel }>();
 
 /** The model of a body wearing a look, or undefined for today's robot. A worn look (Clothing) dresses a person in its
  * garments; other looks wear none. `task` is what a working body's arms do (a counter barista's, barista-gait.ts). */
@@ -169,17 +171,23 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   profile?: ProfileLook, task = 0): LookModel | undefined {
   if (look === "robot") return undefined;
   const dressed = look === "person" ? wornKey(worn) : "", shown = look === "person" && profile ? profile.key : "";
-  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "") + (task ? "|t" + task : "");
   // An authored model that has come in since replaces the stand-ins the cached looks were built with.
-  if (seen !== bodyModelsVersion()) { seen = bodyModelsVersion(); bodies.clear(); }
+  if (seen !== bodyModelsVersion()) { seen = bodyModelsVersion(); bodies.clear(); lastAsked.clear(); }
+  // Most bodies ask again for what they asked last frame: found by their id, without building the whole key.
+  const last = lastAsked.get(id);
+  if (last && last.look === look && last.pose === pose && last.child === child && last.dressed === dressed && last.shown === shown && last.task === task)
+    return last.model;
+  const key = look + "|" + pose + (child ? "|c|" : "||") + id + (dressed ? "|" + dressed : "") + (shown ? "|" + shown : "") + (task ? "|t" + task : "");
   let model = bodies.get(key);
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;
     model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; },
       face: (expression, shut) => b.face?.(expression, shut), prop: (prop) => b.prop?.(prop), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
-    if (bodies.size >= maxBodies) bodies.clear();
+    if (bodies.size >= maxBodies) { bodies.clear(); lastAsked.clear(); }
     bodies.set(key, model);
   }
+  if (lastAsked.size >= maxBodies) lastAsked.clear();
+  lastAsked.set(id, { look, pose, child, dressed, shown, task, model });
   return model;
 }
 
