@@ -2,8 +2,12 @@
 // transfer hubs, the edge of the map). Works for any real city whose transit the layout lowered.
 import type { Society } from "@noopolis/model";
 import type { StreetTransit } from "../layout/street-scene.ts";
-import type { MomentWorld } from "./city-moments.ts";
+import type { MomentPerson, MomentWorld } from "./city-moments.ts";
 import { isMinor } from "@noopolis/model";
+
+// The words a tie between two people is told in, by its type in the design.
+const TIES: readonly (readonly [RegExp, string])[] = [[/partner/i, "partner"], [/works with|colleague/i, "colleague"],
+  [/cares for|family|parent|child|sibling/i, "family"], [/friend/i, "friend"], [/neighbo/i, "neighbour"]];
 
 const MODE_WORD: Readonly<Record<string, string>> = { tram: "tram", bus: "bus", subway: "metro", ferry: "ferry", train: "train" };
 
@@ -23,8 +27,17 @@ export type MomentTransit = Pick<StreetTransit, "names" | "lines" | "hubs" | "ed
 export function momentWorld(project: Society, transit: MomentTransit | undefined): MomentWorld {
   // Where someone works: their work place, else the first group they belong to that is not a household.
   const households = new Set(project.teams.filter(t => t.groupType === "Household").map(t => t.id));
-  const people = new Map(project.people.map(p => [p.id,
-    { name: p.name, work: p.work ?? p.teamIds.find(id => !households.has(id)), child: isMinor(p) }]));
+  const people = new Map<string, MomentPerson>(project.people.map(p => [p.id,
+    { name: p.name, work: p.work ?? p.teamIds.find(id => !households.has(id)), child: isMinor(p), role: p.role, story: p.story,
+      home: p.teamIds.find(id => households.has(id)), trips: p.trips }]));
+  // Each tie both ways, in a word.
+  const ties = new Map<string, string>();
+  for (const r of project.relations ?? []) {
+    const word = TIES.find(([pattern]) => pattern.test(r.type))?.[1];
+    if (!word) continue;
+    ties.set(r.from + ">" + r.to, word);
+    ties.set(r.to + ">" + r.from, word);
+  }
   const groups = new Map(project.teams.map(t => [t.id, { name: t.name, use: t.buildingUse }]));
   // Each stop name with the lines that call there: a stop two lines share is a place to change.
   const servedBy = new Map<string, Set<string>>();
@@ -50,6 +63,11 @@ export function momentWorld(project: Society, transit: MomentTransit | undefined
       const poses = transit?.stopPoses?.get(service), pose = poses?.get(stop) ?? poses?.get(stop.replace(/-r$/, ""));
       return pose && [pose[0], pose[2]];
     },
+    hubAt(place) {
+      const at = transit?.hubs?.get(place)?.at;
+      return at && [at[0], at[2]];
+    },
+    tie: (a, b) => ties.get(a + ">" + b),
     edge: (service, stop) => !!transit?.edgeStops?.get(service)?.has(stop),
     stopsAhead,
     transferAhead(service, nextStop, within = 2) {

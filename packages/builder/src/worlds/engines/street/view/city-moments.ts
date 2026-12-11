@@ -3,7 +3,10 @@
 // they can change. Nothing here keeps time, draws chance or places anyone: each moment names a body the frame carries.
 import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
 
-export type MomentKind = "board" | "chat" | "ride" | "commute" | "journey";
+/** A moment of the city, or a step of one person's day the tour follows (city-tour-cast.ts): at home before they leave,
+ * on foot, waiting at a stop, at work once they arrive. A followed person's ride and cafe talk keep the city's kinds. */
+export type MomentKind = "board" | "chat" | "ride" | "commute" | "journey" | LifeKind;
+export type LifeKind = "home" | "walk" | "wait" | "arrive" | "work";
 
 /** What the camera shows: a named person or a vehicle it follows, or a still spot on the ground (a stop) it holds on.
  * `span` widens the shot past the follow's own, so the crowd round the subject shows too. */
@@ -27,11 +30,21 @@ export interface Moment {
   place?: string;
   people?: readonly string[];
   talking?: boolean;
+  /** The person whose day this step belongs to, when the tour follows someone. */
+  who?: string;
+}
+
+/** A person as the tour names them: where they work and live, their role, the story the design tells of them and the trips
+ * of their day (`departure` "HH:MM"). */
+export interface MomentPerson {
+  name: string; work?: string | null | undefined; child?: boolean;
+  role?: string | undefined; story?: string | undefined; home?: string | undefined;
+  trips?: readonly { departure: string; from: string; to: string; mode: string; minutes?: number | undefined }[] | undefined;
 }
 
 /** What the finder knows of the city besides the frame: names for people, places, lines and stops. */
 export interface MomentWorld {
-  person(id: string): { name: string; work?: string | null | undefined; child?: boolean } | undefined;
+  person(id: string): MomentPerson | undefined;
   place(id: string): { name: string; use?: string | undefined } | undefined;
   line(service: string): { label: string; mode: string } | undefined;
   stop(service: string, stop: string): string | undefined;
@@ -45,6 +58,10 @@ export interface MomentWorld {
   drawn?(vehicleId: string): boolean;
   /** Where a line's stop stands on the ground plan (world x and z). */
   stopAt?(service: string, stop: string): readonly [number, number] | undefined;
+  /** Where a transfer hub (a place people wait at) stands on the ground plan. */
+  hubAt?(place: string): readonly [number, number] | undefined;
+  /** What `b` is to `a` in a word ("partner", "family", "colleague"), when the design ties them. */
+  tie?(a: string, b: string): string | undefined;
 }
 
 /** A vehicle as the live frame reports it. */

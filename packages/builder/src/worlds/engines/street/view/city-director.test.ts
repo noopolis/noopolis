@@ -71,17 +71,18 @@ beforeEach(() => {
 afterEach(() => { vi.useRealTimers(); Object.assign(globalThis, saved); });
 
 interface Setup { visible?: (subject: MomentSubject) => boolean; ui?: StreetUi; offer?: boolean; focused?: boolean; tell?: StoryTeller;
-  shot?: (mode: ShotMode) => void }
-function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false, tell, shot }: Setup = {}) {
+  shot?: (mode: ShotMode) => void; people?: string[]; first?: unknown }
+function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetUi, offer = false, focused = false, tell, shot, people, first = fixture }: Setup = {}) {
   const pane = new StubElement("div", "orbit-pane"), space = new StubElement("div", "orbit-space"), canvas = new StubElement("canvas", "world-canvas");
   space.append(canvas);
   pane.append(space);
   const aims: string[] = [], controller = new AbortController();
-  const society = focused ? { ...project, worldFocus: { place: project.teams[0]?.id ?? "", lock: false } } : project;
+  const cast = people ? { ...project, people: project.people.filter(p => people.includes(p.id)) } : project;
+  const society = focused ? { ...cast, worldFocus: { place: project.teams[0]?.id ?? "", lock: false } } : cast;
   const director = cityDirector({ pane: pane as unknown as HTMLElement, ui, project: society, transit, offer, signal: controller.signal,
     follow: { follow: entry => aims.push(entry.id), stop: () => {} }, look: subject => aims.push(subject.id), visible,
     flying: () => false, drawn: () => true, tell, ...(shot && { shot }) });
-  director.frame(fixture);
+  director.frame(first);
   const story = pane.querySelector(".city-story"), end = pane.querySelector(".city-story-stop"), card = pane.querySelector(".city-story-card");
   assert.ok(story && card);
   const blocks = (): StubElement[] => pane.querySelectorAll(".city-story-block");
@@ -282,6 +283,46 @@ test("the tour ends after its chapters with the choice to watch again, and start
   vi.advanceTimersByTime(1000);
   assert.equal(pane.querySelector(".city-story-step")?.textContent, "Chapter 1 of " + TOUR_CHAPTERS);
   fire("keydown", { key: "Escape" });
+  dispose();
+});
+
+// Someone with a trip from home, and frames of them a minute before it at home and a minute after on their way.
+function homeLeaver() {
+  const households = new Set(project.teams.filter(t => t.groupType === "Household").map(t => t.id));
+  const home = (p: (typeof project.people)[number]) => p.teamIds.find(id => households.has(id));
+  const person = project.people.find(p => p.trips?.some(t => t.from === home(p)));
+  const trip = person?.trips?.find(t => t.from === home(person));
+  assert.ok(person && trip);
+  const [h = 0, m = 0] = trip.departure.split(":").map(Number), base = fixture as { agents: { id: string }[]; daylight: object };
+  const frameAt = (minute: number, agent: object) => ({ ...base, daylight: { ...base.daylight, minute },
+    agents: [...base.agents.filter(a => a.id !== person.id), { id: person.id, ...agent }] });
+  return { person, home: frameAt(h * 60 + m - 1, { place: trip.from }), away: frameAt(h * 60 + m + 1, { from: trip.from, to: trip.to, progress: .1, at: [0, 0, 0, 0] }) };
+}
+
+test("the camera changes shot when the same person's next step begins: from the close-up at home to the walk", () => {
+  const { person, home, away } = homeLeaver(), shots: ShotMode[] = [];
+  const { director, pane, aims, dispose } = setup({ people: [person.id], first: home, shot: mode => shots.push(mode) });
+  vi.advanceTimersByTime(1000);
+  assert.equal(pane.dataset["tourChapter"], "home");
+  assert.deepEqual(shots, ["closeup"]);
+  director.frame(away);
+  playUntil(() => pane.dataset["tourChapter"] === "walk", 60000);
+  vi.advanceTimersByTime(400);
+  assert.equal(pane.dataset["tourChapter"], "walk");
+  assert.equal(shots.at(-1), "shoulder", "a new shot for the new step: " + shots.join(", "));
+  assert.equal(aims.filter(id => id === person.id).length, 1, "the camera stays on them: one follow, no new flight");
+  dispose();
+});
+
+test("while the person followed stays put, the tour waits for them between the city's other moments", () => {
+  const { person, home } = homeLeaver();
+  const { pane, dispose } = setup({ people: [person.id], first: home });
+  vi.advanceTimersByTime(1000);
+  assert.equal(pane.dataset["tourChapter"], "home");
+  // Their chapter ends, the tour waits, a moment of the city fills the wait, and then it waits for them again.
+  const seen = new Set<string>();
+  playUntil(() => { seen.add(pane.dataset["tourChapters"] + "/" + pane.dataset["tourFraming"]); return pane.dataset["tourChapters"] === "3"; }, 400000);
+  assert.ok(seen.has("1/waiting") && seen.has("2/waiting"), "a wait after each chapter: " + [...seen].join(" "));
   dispose();
 });
 

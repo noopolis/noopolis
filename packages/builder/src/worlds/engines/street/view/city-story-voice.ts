@@ -38,7 +38,10 @@ const EXAMPLE = ["Earlier scenes, over now (do not retell them):\n- Lena cycles 
   "Facts:\n- Bus 7 is on its way to Market Square with several riders aboard.\n- Tom waits at Market Square.\n" +
   "- We wait for it at the Market Square stop to see who gets on and off.",
 "Meanwhile, back on the street, bus 7 rolls toward Market Square with several riders aboard. Tom is waiting at the stop. Let's stay here " +
-  "and see who gets on and who gets off."];
+  "and see who gets on and who gets off.",
+"Earlier scenes, over now (do not retell them):\n- Tom waits at Market Square\n\nNow we see: Lena rides tram 3 toward Harbour Gate.\n" +
+  "Facts:\n- Lena is a baker at Harbour Bakery.\n- Lena rides tram 3 toward Harbour Gate.",
+"Back with Lena now: Lena rides tram 3 toward Harbour Gate, on the way to Harbour Bakery, where Lena is a baker. Let's ride along."];
 
 /** The ask for a chapter's facts, after the scenes the tour showed before, oldest first. */
 export function storyAsk(facts: StoryFacts, city: string, earlier: readonly string[]): StoryAsk {
@@ -65,8 +68,12 @@ const wordsOf = (text: string): Set<string> =>
 /** A model reply as the card shows it: no thinking, markup or quotes, at most four sentences; null when it is empty, too
  * long, or names a person, place or number the facts and the earlier scenes do not. */
 export function groundedStory(reply: string, facts: StoryFacts, city: string, earlier: readonly string[]): string | null {
+  // A chapter about one person (a title of capital words, the first of them in the facts) calls them by name: a small
+  // model's He or She is that name, not someone new.
+  const name = /^\p{Lu}\S*( \p{Lu}\S*)+$/u.test(facts.title) ? facts.title.split(" ")[0] ?? "" : "";
+  const named = name && facts.facts.some(fact => fact.includes(name)) ? name : "";
   const text = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>]+/g, "").replace(/\s+/g, " ").trim()
-    .replace(/^["“']+|["”']+$/g, "");
+    .replace(/^["“']+|["”']+$/g, "").replace(/\b(?:She|He)(?=\b)/g, word => named || word);
   const sentences = text.match(/[^.!?]+[.!?]+["”']?/g)?.map(s => s.trim()) ?? [];
   // Too short to tell anything, or the guide talks about the camera instead of the city.
   if (!sentences.length || sentences.join(" ").length < 20 || /\bcamera\b/i.test(text)) return null;

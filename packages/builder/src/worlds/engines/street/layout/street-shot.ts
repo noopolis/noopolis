@@ -19,8 +19,10 @@ export interface ShotSubject {
   heading: number;
   height: number;
   length?: number | undefined;
-  /** Someone the body talks with: a close-up looks at the body over their shoulder. */
+  /** Someone the body talks with: a close-up frames both from the side their faces turn to. */
   partner?: Vec3 | undefined;
+  /** The way the partner faces, as `heading` is told. */
+  partnerHeading?: number | undefined;
   /** A platform's edge and the track beside it: a placed shot looks along them. */
   platform?: { walk: Vec3; ride: Vec3 } | undefined;
   /** The ceiling over a body indoors: the eye rises toward it to see over counters, tables and chairs. */
@@ -28,8 +30,9 @@ export interface ShotSubject {
 }
 /** The viewer's own turn, tilt and distance on top of the shot. */
 export interface ShotOffset { yaw: number; tilt: number; zoom: number }
-/** Where an eye may stand: false inside a wall, a roof or a body, or outside the room the subject is in. */
-export interface ShotWorld { open(x: number, y: number, z: number): boolean }
+/** Where an eye may stand: false inside a wall, a roof or a body, or outside the room the subject is in; and whether a
+ *  line of sight runs into furniture (a counter, a shelter) on its way. */
+export interface ShotWorld { open(x: number, y: number, z: number): boolean; blocks?(from: Vec3, to: Vec3): boolean }
 
 export const NO_OFFSET: ShotOffset = { yaw: 0, tilt: 0, zoom: 1 };
 const add = (a: Vec3, b: Vec3, k = 1): Vec3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
@@ -46,29 +49,33 @@ export function poseAngles({ eye, look }: ShotPose): { yaw: number; tilt: number
 // A flat direction turned a quarter round, `n` times.
 const quarterTurn = (v: Vec3, n: number): Vec3 => n % 4 === 0 ? v : quarterTurn([v[2], 0, -v[0]], n - 1);
 
-// The shot itself, before walls and the viewer's offset: the eye, the look and the point the eye turns round. A platform
-// shot looks along the platform, `quarter` quarter turns round from the way its edge faces the track.
-function framing(mode: ShotMode, s: ShotSubject, quarter = 0): ShotPose & { pivot: Vec3 } {
+// The shot itself, before walls and the viewer's offset: the eye, the look, the point the eye turns round and what it
+// must see (the faces of a close-up, the waiting edge and the track of a platform). A platform shot stands on the edge,
+// in front of the shelter, and looks back along it one way (`side` 1) or the other (-1).
+function framing(mode: ShotMode, s: ShotSubject, way = 1): ShotPose & { pivot: Vec3; sees?: Vec3[] } {
   const h = s.height, fwd = flat(Math.sin(s.heading), Math.cos(s.heading)), side: Vec3 = [fwd[2], 0, -fwd[0]];
   const up = (k: number): Vec3 => [0, k, 0], length = s.length ?? 0, vehicle = length > 0;
   const pivot = add(s.at, up(vehicle ? h * .55 : h * .8));
   if (mode === "platform" && s.platform) {
-    const { walk, ride } = s.platform, across = quarterTurn(flat(ride[0] - walk[0], ride[2] - walk[2]), quarter);
-    const along = quarterTurn(across, 1);
-    const middle = mix(walk, ride, .5);
-    return { eye: add(add(add(walk, along, 7 * h), across, -.5 * h), up(1.05 * h)), look: add(add(middle, along, -5 * h), up(.7 * h)), fov: 64, pivot: middle };
+    const { walk, ride } = s.platform, across = flat(ride[0] - walk[0], ride[2] - walk[2]), gap = Math.hypot(ride[0] - walk[0], ride[2] - walk[2]);
+    const along = quarterTurn(across, way > 0 ? 1 : 3), middle = mix(walk, ride, .5), edge = add(walk, across, Math.min(.4 * gap, .45 * h));
+    return { eye: add(add(edge, along, 6.5 * h), up(1.45 * h)), look: add(add(middle, along, -1.5 * h), up(.7 * h)), fov: 62, pivot: middle,
+      sees: [add(walk, up(.8 * h)), add(ride, up(.6 * h))] };
   }
   if (mode === "closeup" && !vehicle) {
     if (s.partner) {
-      // Two people talking: side on to the line between them, both in the frame, the body followed a little nearer.
-      const toward = flat(s.partner[0] - s.at[0], s.partner[2] - s.at[2]), aside: Vec3 = [toward[2], 0, -toward[0]];
+      // Two people talking: side on to the line between them, on the side their faces turn to, both in the frame, the
+      // body followed a little nearer.
+      const toward = flat(s.partner[0] - s.at[0], s.partner[2] - s.at[2]), across: Vec3 = [toward[2], 0, -toward[0]];
+      const facing = add(fwd, s.partnerHeading === undefined ? [0, 0, 0] : [Math.sin(s.partnerHeading), 0, Math.cos(s.partnerHeading)]);
+      const aside = facing[0] * across[0] + facing[2] * across[2] < 0 ? add([0, 0, 0], across, -1) : across;
       // Indoors it looks down from high in the room, steep enough to see over the counter or table between them.
       const apart = Math.hypot(s.partner[0] - s.at[0], s.partner[2] - s.at[2]), middle = add(mix(s.at, s.partner, .42), up(.75 * h));
       const lift = s.ceiling === undefined ? .3 * h : s.at[1] + .85 * (s.ceiling - s.at[1]) - middle[1];
       const eye = add(add(middle, aside, Math.max(1.6 * h, 1.15 * apart, 1.1 * lift)), up(lift));
-      return { eye, look: middle, fov: 44, pivot: middle };
+      return { eye, look: middle, fov: 44, pivot: middle, sees: [add(s.at, up(.88 * h)), add(s.partner, up(.88 * h))] };
     }
-    return { eye: add(add(add(s.at, fwd, 1.7 * h), side, .75 * h), up(.9 * h)), look: add(s.at, up(.72 * h)), fov: 40, pivot };
+    return { eye: add(add(add(s.at, fwd, 1.7 * h), side, .75 * h), up(.9 * h)), look: add(s.at, up(.72 * h)), fov: 40, pivot, sees: [add(s.at, up(.88 * h))] };
   }
   if (mode === "street" || mode === "closeup" || mode === "platform") {
     if (vehicle) return { eye: add(add(add(s.at, fwd, length * 1.3), side, 2.4 * h), up(.42 * h)), look: add(s.at, up(.5 * h)), fov: 56, pivot };
@@ -98,8 +105,9 @@ function raised(eye: Vec3, { at, ceiling }: ShotSubject): Vec3 {
   return [eye[0], Math.min(ceiling - .15 * room, Math.max(eye[1], at[1] + .7 * room)), eye[2]];
 }
 
-/** Whether the eye stands in the open and sees the pivot without a wall between them. */
-export function clearView(world: ShotWorld, eye: Vec3, pivot: Vec3, margin: number): boolean {
+/** Whether the eye stands in the open and sees the pivot without a wall between them, and each of `sees` (a face, the
+ *  waiting edge) without furniture in the way. */
+export function clearView(world: ShotWorld, eye: Vec3, pivot: Vec3, margin: number, sees: readonly Vec3[] = []): boolean {
   if (!world.open(eye[0], eye[1], eye[2])) return false;
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const)
     if (!world.open(eye[0] + dx * margin, eye[1], eye[2] + dz * margin)) return false;
@@ -111,6 +119,11 @@ export function clearView(world: ShotWorld, eye: Vec3, pivot: Vec3, margin: numb
     const p = mix(eye, pivot, t);
     if (!world.open(p[0], p[1], p[2])) return false;
   }
+  // The last stretch next to what it must see is that body's own (the chair it sits on, the edge it stands at).
+  for (const target of world.blocks ? sees : []) {
+    const span = Math.hypot(target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]);
+    if (world.blocks?.(eye, mix(eye, target, Math.max(0, 1 - margin * 1.5 / Math.max(span, 1e-6))))) return false;
+  }
   return true;
 }
 
@@ -121,13 +134,15 @@ function sight(world: ShotWorld, { eye, look }: ShotPose, reach: number): number
   return reach;
 }
 
-// A platform's edge may face the track along the street or across it: the shot looks the way that sees furthest.
-function openQuarter(subject: ShotSubject, world: ShotWorld): number {
-  let best = 0, far = -1;
-  for (let quarter = 0; quarter < 4; quarter++) {
-    const pose = framing("platform", subject, quarter);
-    const seen = world.open(...pose.eye) ? sight(world, pose, 30 * subject.height) : -1;
-    if (seen > far + 1e-9) { far = seen; best = quarter; }
+// A platform shot looks back along the edge one way or the other: the way whose eye sees the waiting edge and the track
+// past every shelter and pole, and of those the one that sees furthest.
+function openSide(subject: ShotSubject, world: ShotWorld): number {
+  let best = 1, far = -1;
+  for (const side of [1, -1]) {
+    const pose = framing("platform", subject, side), margin = Math.max(.12, subject.height * .22);
+    const seen = clearView(world, pose.eye, pose.pivot, margin, pose.sees) ? 1e3 + sight(world, pose, 30 * subject.height)
+      : world.open(...pose.eye) ? sight(world, pose, 30 * subject.height) : -1;
+    if (seen > far + 1e-9) { far = seen; best = side; }
   }
   return best;
 }
@@ -136,30 +151,50 @@ function openQuarter(subject: ShotSubject, world: ShotWorld): number {
 const TURNS = [0, .4, -.4, .8, -.8, 1.25, -1.25, 1.75, -1.75, Math.PI];
 const REACHES = [1, .72, .5, .34];
 
+/** The turn and reach of a shot's eye round its subject, and whether it stays at the shot's own height indoors. */
+export interface ShotPick { turn: number; reach: number; level?: boolean }
+
 /** A shot's pose for a subject: the shot's own eye unless a wall is in the way, then the nearest clear one turned
  *  round the subject or brought closer; `prefer` (the last pick) wins while it stays clear, so the eye does not hop. */
 export function shotPose(mode: ShotMode, subject: ShotSubject, world: ShotWorld, offset: ShotOffset = NO_OFFSET,
-  prefer?: { turn: number; reach: number }): ShotPose & { turn: number; reach: number } {
+  prefer?: ShotPick): ShotPose & ShotPick {
   // The axis camera's zoom spans orders of magnitude; the eye takes its fourth root, within a third and three times.
-  const base = framing(mode, subject, mode === "platform" ? openQuarter(subject, world) : 0), zoom = Math.max(1 / 3, Math.min(3, offset.zoom ** .25));
+  const base = framing(mode, subject, mode === "platform" ? openSide(subject, world) : 1), zoom = Math.max(1 / 3, Math.min(3, offset.zoom ** .25));
   const margin = Math.max(.12, subject.height * .22);
-  const placed = (turn: number, reach: number): ShotPose => ({
-    eye: raised(reached(turned(base.eye, base.pivot, offset.yaw + turn), base.pivot, reach / zoom, offset.tilt), subject),
+  const placed = (turn: number, reach: number, level: boolean): ShotPose => {
+    const eye = reached(turned(base.eye, base.pivot, offset.yaw + turn), base.pivot, reach / zoom, offset.tilt);
     // The look turns with the eye, so a turned shot still has its subject where the shot puts it.
-    look: turned(base.look, base.pivot, offset.yaw + turn), fov: base.fov,
-  });
+    return { eye: level ? eye : raised(eye, subject), look: turned(base.look, base.pivot, offset.yaw + turn), fov: base.fov };
+  };
+  const clear = (pose: ShotPose): boolean => clearView(world, pose.eye, base.pivot, margin, base.sees);
   if (prefer) {
-    const pose = placed(prefer.turn, prefer.reach);
-    if (clearView(world, pose.eye, base.pivot, margin)) return { ...pose, ...prefer };
+    const pose = placed(prefer.turn, prefer.reach, !!prefer.level);
+    if (clear(pose)) return { ...pose, ...prefer };
   }
-  for (const reach of REACHES) for (const turn of TURNS) {
-    const pose = placed(turn, reach);
-    if (clearView(world, pose.eye, base.pivot, margin)) return { ...pose, turn, reach };
+  // Where the furniture is known, a face is first sought at its own height; the eye rises only over what hides it.
+  const levels = world.blocks && subject.ceiling !== undefined && base.sees?.length ? [true, false] : [false];
+  for (const reach of REACHES) for (const turn of TURNS) for (const level of levels) {
+    const pose = placed(turn, reach, level);
+    if (clear(pose)) return { ...pose, turn, reach, ...(level && { level }) };
   }
+  // Furniture hides them from every side: the nearest eye clear of walls, as before.
+  if (world.blocks) return shotPose(mode, subject, { open: world.open }, offset, prefer);
   // Boxed in all round (a narrow alley, a tiny room): look down on the subject from just above it, under any ceiling.
   const lifted = add(base.pivot, [0, subject.height * 1.6, 0]);
   return { eye: raised(add(lifted, flat(Math.sin(subject.heading), Math.cos(subject.heading)), -.3 * subject.height), subject), look: base.pivot,
     fov: base.fov, turn: 0, reach: 0 };
+}
+
+/** The pose turned down so what it centres shows `inset / 2` pixels higher on a screen `h` pixels tall: the middle of
+ *  what the bottom `inset` pixels (a card over the view) leave in sight. */
+export function liftedPose(pose: ShotPose, h: number, inset: number): ShotPose {
+  if (!(inset > 0) || !(h > 0)) return pose;
+  const { eye, look, fov } = pose, dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2];
+  const across = Math.hypot(dx, dz), reach = Math.hypot(across, dy);
+  if (across < 1e-9) return pose;
+  const focal = h / (2 * Math.tan(fov * Math.PI / 360)), pitch = Math.atan2(dy, across) - Math.atan(inset / 2 / focal);
+  const level = Math.cos(pitch) * reach / across;
+  return { eye, look: [eye[0] + dx * level, eye[1] + Math.sin(pitch) * reach, eye[2] + dz * level], fov };
 }
 
 /** A pose part way (0 to 1) from one to another: the eye and the look on straight lines, the field of view in steps. */

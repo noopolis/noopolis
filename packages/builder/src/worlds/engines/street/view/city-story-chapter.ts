@@ -12,12 +12,14 @@ import {
 /** What a chapter shows now: `subject` null holds the camera where it is. */
 export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean;
   /** The chapter is about to end: its last lines show, and the tour may choose what comes next. */
-  closing: boolean }
+  closing: boolean;
+  /** Done only because its time is up while the moment goes on: the tour may keep it until it has something else. */
+  ongoing?: boolean }
 export interface Chapter { readonly kind: MomentKind; readonly key: string; step(frame: unknown, now: number): ChapterView }
 
 const MIN_MS = 10000;
 // Bounds in wall-clock time at the tour's pace (city-director.ts): a boarding rides along to the stop after next first.
-const MAX_MS: Readonly<Record<MomentKind, number>> = { board: 30000, chat: 15000, ride: 20000, commute: 18000, journey: 50000 };
+const MAX_MS: Readonly<Partial<Record<MomentKind, number>>> = { board: 30000, chat: 15000, ride: 20000, commute: 18000, journey: 50000 };
 // How long a finished moment stays on screen, and how long a journey waits at the stop for a rider to turn up on another
 // vehicle: about as long as the one they left takes to pull out of the shot and the caption to be read.
 const LINGER_MS = 3500, CHANGE_MS = 5000, UNDERGROUND_MS = 4000, HELD_MS = 8000;
@@ -34,12 +36,12 @@ const firstName = (name: string): string => name.split(/\s+/)[0] || name;
 const holdOn = (spot: MomentSubject, otherwise: MomentSubject | null): MomentSubject | null => (spot.at ? spot : otherwise);
 
 export function storyChapter(moment: Moment, world: MomentWorld, start: number, prefix = ""): Chapter {
-  const { kind, key } = moment;
+  const { kind, key } = moment, max = start + (MAX_MS[kind] ?? MAX_MS.ride ?? 0);
   let caption = prefix + moment.caption, subject: MomentSubject | null = moment.subject, endAt = Infinity, early = false;
   // A vehicle leaving the drawn city ends its moment at once (`early`): past the edge there is only empty track.
-  const over = (now: number): boolean => now >= start + MAX_MS[kind] || (now >= endAt && (early || now >= start + MIN_MS));
+  const over = (now: number): boolean => now >= max || (now >= endAt && (early || now >= start + MIN_MS));
   const finish = (now: number, linger = LINGER_MS): void => { endAt = Math.min(endAt, now + linger); };
-  const view = (now: number): ChapterView => ({ caption, subject, done: over(now), closing: endAt !== Infinity || now >= start + MAX_MS[kind] - LINGER_MS });
+  const view = (now: number): ChapterView => ({ caption, subject, done: over(now), closing: endAt !== Infinity || now >= max - LINGER_MS });
 
   if (kind === "board") {
     // The vehicle comes in to the stop the moment names, stands while riders swap (counted from who leaves and joins

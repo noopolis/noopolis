@@ -88,11 +88,15 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
   let autoTarget: string | null = null;
   let dismissedTarget: string | null = null;
 
+  // A person's name as the design gives it: whoever asks to follow may hand over only their id.
+  function nameOf(entry: FollowEntry): string {
+    return entry.type === "agent" ? project.people.find((person) => person.id === entry.id)?.name ?? entry.name : entry.name;
+  }
   function syncHint(): void {
     const show = active && !!followed && !!insidePlace && ui.cityTarget !== insidePlace.id;
     hintButton.hidden = !show;
     if (!show || !followed) return;
-    const text = followed.name + " is inside: show interior";
+    const text = nameOf(followed) + " is inside: show interior";
     hintButton.textContent = text;
     hintButton.setAttribute("aria-label", text);
     hintButton.title = text;
@@ -104,29 +108,30 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     root.dataset["active"] = active ? "true" : "false";
     window.dispatchEvent(new CustomEvent("noopolis:follow-state", { detail: { id: active ? followed?.id ?? null : null } }));
     if (!entry) { syncHint(); return; }
+    const name = nameOf(entry);
     const minded = entry.type === "agent" && !!project.people.find((person) => person.id === entry.id)?.mind?.parts?.length;
     insideButton.hidden = !minded;
     if (minded) {
       insideButton.dataset["id"] = "enter:" + entry.id;
-      insideLabel.textContent = "Inside " + entry.name + "'s head";
-      insideButton.setAttribute("aria-label", "Go inside " + entry.name + "'s head");
-      insideButton.title = "Watch " + entry.name + "'s inner parts talk";
+      insideLabel.textContent = "Inside " + name + "'s head";
+      insideButton.setAttribute("aria-label", "Go inside " + name + "'s head");
+      insideButton.title = "Watch " + name + "'s inner parts talk";
     }
     dot.hidden = !active;
     targetIcon.hidden = active;
     stopButton.hidden = !active;
     if (active) {
-      const text = (waiting ? "Waiting for " : "Following ") + entry.name;
+      const text = (waiting ? "Waiting for " : "Following ") + name;
       label.textContent = text;
       mainButton.setAttribute("aria-label", text);
       mainButton.setAttribute("aria-pressed", "true");
       mainButton.title = entry.type === "agent"
-        ? "Show " + entry.name + " in Inspector" + (waiting ? " · Waiting for location" : "")
+        ? "Show " + name + " in Inspector" + (waiting ? " · Waiting for location" : "")
         : text + (waiting ? " · Waiting for location" : "");
-      stopButton.setAttribute("aria-label", "Stop following " + entry.name);
-      stopButton.title = "Stop following " + entry.name;
+      stopButton.setAttribute("aria-label", "Stop following " + name);
+      stopButton.title = "Stop following " + name;
     } else {
-      const text = "Follow " + entry.name;
+      const text = "Follow " + name;
       label.textContent = text;
       mainButton.setAttribute("aria-label", text);
       mainButton.setAttribute("aria-pressed", "false");

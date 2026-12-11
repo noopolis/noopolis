@@ -5,6 +5,7 @@ import { pointInRing, toPlan } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 import type { ShotWorld } from "./street-shot.ts";
+import type { ShotSolids } from "./street-shot-solids.ts";
 
 /** A body the eye keeps out of: a disc on the ground up to a height (a tram is a row of them). */
 export interface ShotObstacle { x: number; z: number; r: number; top: number }
@@ -24,8 +25,10 @@ export function roomLevels({ building, floor }: ShotRoom): { base: number; ceili
   return { base: building.shell.base + storey * i, ceiling: building.shell.base + storey * (i + 1) };
 }
 
-/** The open space round a subject: the street between the map's buildings, or the floor of the building it is in. */
-export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: readonly ShotObstacle[] = []): ShotWorld {
+/** The open space round a subject: the street between the map's buildings, or the floor of the building it is in; and the
+ *  furniture there (`solids`) a line of sight may run into. */
+export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: readonly ShotObstacle[] = [], solids?: ShotSolids): ShotWorld {
+  const blocks = solids?.count ? { blocks: solids.blocks } : {};
   const blocked = (x: number, y: number, z: number): boolean => {
     for (const o of obstacles) if (y < o.top && Math.hypot(x - o.x, z - o.z) < o.r) return true;
     return false;
@@ -41,9 +44,10 @@ export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: 
       const [px, , pz] = toPlan(frame, [x, 0, z]), outer = frame.rings[0];
       return !!outer && pointInRing([px - frame.x, pz - frame.z], outer);
     };
-    return { open: (x, y, z) => y > base + .05 && y < ceiling - .08 && inFloor(x, z) && !blocked(x, y, z) };
+    return { open: (x, y, z) => y > base + .05 && y < ceiling - .08 && inFloor(x, z) && !blocked(x, y, z), ...blocks };
   }
   return {
+    ...blocks,
     open(x, y, z) {
       if (blocked(x, y, z)) return false;
       if (!map) return y > .05;

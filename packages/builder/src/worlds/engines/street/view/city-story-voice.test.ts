@@ -96,3 +96,12 @@ test("a name is checked as a whole word, so a cut-off one is not taken for the s
   assert.equal(groundedStory("Bus 22 heads for Centraal Station. At Centra riders change.", at, "Amsterdam", []), null);
   assert.ok(groundedStory("Bus 22 heads for Centraal Station. They’re almost there.", at, "Amsterdam", []), "a contraction at the head of a sentence is plain");
 });
+
+test("a small model's He or She in a chapter about one person is that person, so the story keeps them by name", () => {
+  const ingrid: StoryFacts = { ...facts, kind: "ride", title: "Ingrid Visser", scene: "Ingrid rides tram 14",
+    facts: ["Ingrid rides tram 14 toward Plantage Lepellaan."], authored: "Ingrid rides tram 14 toward Plantage Lepellaan." };
+  assert.equal(groundedStory("Ingrid rides tram 14 toward Plantage Lepellaan. She left home just now. Let's watch.", ingrid, "Amsterdam", []),
+    "Ingrid rides tram 14 toward Plantage Lepellaan. Ingrid left home just now. Let's watch.");
+  const tram: StoryFacts = { ...ingrid, title: "Tram 14", facts: ["Tram 14 heads toward Plantage Lepellaan."] };
+  assert.equal(groundedStory("Tram 14 heads toward Plantage Lepellaan. She is full today.", tram, "Amsterdam", []), null, "no person to stand for");
+});
