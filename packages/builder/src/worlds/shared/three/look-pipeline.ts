@@ -1,6 +1,7 @@
 // Coordinates optional render looks ("current", "detailed", "pixel") inside SceneRenderer.
-// All GPU resources for detailed and pixel looks are allocated lazily on first use, so the default "current" look
-// allocates nothing extra, compiles no extra shaders, and renders directly to the canvas.
+// All GPU resources for detailed and pixel looks are allocated lazily on first use. The default "current" look renders
+// directly to the canvas; by night it adds a soft glow round lit windows and lamps (night-glow.ts), whose shaders warm
+// with the rest and whose small targets are allocated on the first night frame.
 import { Vector2, type Material, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
 import type { AxisView } from "./axis-camera.ts";
