@@ -52,6 +52,16 @@ test("quiet hours send a late worker home when they begin, and the late walk hom
   assert.deepEqual(routine(night, "marco", [quiet], 0, 150), ["02:30 cafe>home-bakker", "11:00 home-bakker>cafe", "22:00 cafe>home-bakker"]);
 });
 
+test("a couple out together is sent home together, by their own way back", () => {
+  const s = town();
+  const party = (id: string, from: string, to: string, departure: string): Trip => ({ ...trip(id, from, to, departure), mode: "Bicycle", party: "bakker-evening" });
+  for (const id of ["marco", "lotte"]) s.people.find((p) => p.id === id)!.trips = [trip("out", "home-bakker", "market", "09:00"), trip("back", "market", "home-bakker", "17:00"),
+    party("evening-out", "home-bakker", "cafe", "20:00"), party("evening-home", "cafe", "home-bakker", "22:45")];
+  const home = (id: string) => ruledTrips(s, s.people.find((p) => p.id === id)!, [quiet], 0).find((t) => t.id.startsWith("rule-home"));
+  assert.deepEqual(home("marco"), { ...party("rule-home-1", "cafe", "home-bakker", "22:00") });
+  assert.deepEqual(home("lotte"), home("marco"));
+});
+
 test("quiet hours for one role leave everyone else's routine alone", () => {
   const s = town();
   const councilOnly = rule("council-quiet", { kind: "home", from: "16:00", to: "07:00" }, ["legislator"]);

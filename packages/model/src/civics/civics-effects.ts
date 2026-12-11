@@ -116,7 +116,9 @@ export function ruledTrips(project: Society, person: Person, rules: readonly Civ
     const now = moment(event.at);
     if (event.check) {
       if (here === home || mayBeAt(binding, person, home, here, now)) continue;
-      out.push({ ...homeward, id: "rule-home-" + ++sent, from: here, to: home, departure: clockTime(now.minute) });
+      // The way back from here when the routine has one, so a party that went out together comes home together.
+      const back = trips.find((trip) => place(trip.from) === here && place(trip.to) === home) ?? homeward;
+      out.push({ ...back, id: "rule-home-" + ++sent, from: here, to: home, departure: clockTime(now.minute) });
       here = home;
       changed = true;
     } else if (!mayBeAt(binding, person, home, event.to, now)) changed = true;
