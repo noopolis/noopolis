@@ -168,7 +168,12 @@
       "tactile": "#e3bf2b"
     }
   },
-  "landmarks": {},
+  "landmarks": {
+    "palacio-raggio": "buenos-aires-almagro/palacio-raggio",
+    "basilica-maria-auxiliadora": "buenos-aires-almagro/san-carlos",
+    "jesus-sacramentado": "buenos-aires-almagro/jesus-sacramentado",
+    "las-violetas": "buenos-aires-almagro/las-violetas"
+  },
   "transport": {
     "tram": false,
     "bus": true,

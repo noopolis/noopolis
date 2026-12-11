@@ -274,6 +274,51 @@
           -34.61783
         ]
       }
+    },
+    {
+      "type": "Feature",
+      "id": "palacio-raggio",
+      "properties": {
+        "role": "landmark",
+        "name": "Palacio Raggio"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.428263,
+          -34.614854
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "jesus-sacramentado",
+      "properties": {
+        "role": "landmark",
+        "name": "Iglesia Jesús Sacramentado"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.427568,
+          -34.60203
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "las-violetas",
+      "properties": {
+        "role": "landmark",
+        "name": "Las Violetas"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          -58.420842,
+          -34.611159
+        ]
+      }
     }
   ]
 }
