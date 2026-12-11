@@ -5,23 +5,22 @@
 // (the first map draws at once). A fade is a screen-door dither (lodDiscard in shader-chunks.ts): a tile drawn at a
 // share s keeps s of every 4 by 4 pixels, one fading in the first ones and one fading out the last, so two tiles
 // trading places over the same ground (their shares adding to one) never draw the same pixel and never blend.
-import type { MapTile } from "./map-tiles.ts";
-
 // The dither's steps: a share is drawn as a whole number of the 16 pixels of a 4 by 4 block.
 export const FADE_STEPS = 16;
 
-interface Fading { tile: MapTile; shown: number; rising: boolean }
+interface Fading<T> { tile: T; shown: number; rising: boolean }
 
 // What one frame of tiles knows: what it draws and what was in view of each level it looked at, by key.
-export interface FadeInput {
-  drawn: ReadonlyMap<number, MapTile>;
+export interface FadeInput<T> {
+  drawn: ReadonlyMap<number, T>;
   seen: ReadonlySet<number>;
   levels: ReadonlySet<number>;
 }
 
-export class TileFades {
-  private readonly fading = new Map<number, Fading>();
-  private last: FadeInput | null = null;
+// Generic over the tile, so it needs nothing of map-tiles.ts.
+export class TileFades<T> {
+  private readonly fading = new Map<number, Fading<T>>();
+  private last: FadeInput<T> | null = null;
   private time: number | undefined;
 
   private readonly ms: number;
@@ -41,11 +40,11 @@ export class TileFades {
   // Steps the fades to `now`. `keep` marks a held tile used and gives it (undefined once dropped). Returns each fading
   // tile's share for lodFade: s in (0, 1] fading in, -s fading out, and 0 for a tile to leave out this frame. The tiles
   // fading out are added to `tiles`.
-  frame(now: number, input: FadeInput, tiles: Set<MapTile>, keep: (key: number) => MapTile | undefined): Map<MapTile, number> {
+  frame(now: number, input: FadeInput<T>, tiles: Set<T>, keep: (key: number) => T | undefined): Map<T, number> {
     const last = this.last, step = this.time === undefined ? 0 : Math.min(100, now - this.time) / this.ms;
     this.last = input;
     this.time = now;
-    const shares = new Map<MapTile, number>();
+    const shares = new Map<T, number>();
     // The first frame (or the first after a clear) shows what it has at once.
     if (!last) return shares;
     for (const [key, tile] of last.drawn) {

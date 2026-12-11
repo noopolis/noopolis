@@ -168,7 +168,7 @@ export class MapTiles {
   private readonly grids: { columns: number; rows: number }[];
   // Levels another stands in for are never dropped: they are what the map falls back on.
   private readonly pinned: Set<number>;
-  private readonly fades: TileFades | null;
+  private readonly fades: TileFades<MapTile> | null;
   private ready: boolean;
   private warmed = false;
   private boxGeneration = 0;
@@ -191,7 +191,7 @@ export class MapTiles {
     this.pinned = new Set(source.levels.flatMap((level) => level.standIn === undefined ? [] : [level.standIn]));
     // A level drawn from the first zoom with no stand-in is the first map: its tiles built late show at once.
     const late = (index: number): boolean => source.levels[index]!.from <= 0 && source.levels[index]!.standIn === undefined;
-    this.fades = fade > 0 ? new TileFades(fade, (key) => Math.floor(key / LEVEL), late) : null;
+    this.fades = fade > 0 ? new TileFades<MapTile>(fade, (key) => Math.floor(key / LEVEL), late) : null;
   }
 
   get pending(): number {
