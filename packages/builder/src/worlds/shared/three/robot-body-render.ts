@@ -141,6 +141,9 @@ interface Candidate<K> {
 // for at most `closeBodies` of them, the largest first. The near and close models share their outline and joints, so
 // the swap at that size changes only what is a few pixels across.
 const detailHeight = 24;
+// A real eye down a long street sees hundreds of people a few pixels tall, each its own model and so its own draw: under
+// `standInHeight` they share one stand-in body of their look in their own colours, drawn together.
+const standInHeight = 16;
 export const closeHeight = 64, closeBodies = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
@@ -230,6 +233,11 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
   let idleVisible = false;
   const worn = wornOf(motion);
+  // How tall a body stands on the screen to a real eye, from its depth.
+  const tiny = (at: Point, scale: number): boolean => {
+    const eye = camera.perspective;
+    return !!eye && eye.focal * scale * 1.44 < standInHeight * Math.max(eye.near, -camera.project(at).depth);
+  };
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
     const at = body.at ?? item.at, p = camera.project(at);
@@ -315,7 +323,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const look = item.body?.look;
     if (look) {
       // A body look draws its plain model and its parts at the same place, in its own colours.
-      const dressed = { ...item, palette: look.palette };
+      const far = !!camera.perspective && !item.body?.carrierMesh && tiny(item.at, item.scale);
+      const dressed = { ...item, palette: look.palette, ...(far && { mesh: lookModel(look.look, "", look.pose, look.child)?.mid ?? item.mesh }) };
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
     } else expanded.push(item);

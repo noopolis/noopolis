@@ -1,12 +1,12 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookIds, bodyLookResolver } from "@noopolis/model";
-import type { SceneCamera } from "../layout/index.ts";
+import { eyeCamera, type SceneCamera } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { personOf } from "./look-person-traits.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import { cityMesh, type CityMesh } from "./city-mesh.ts";
 
 const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
 const top = (meshes: readonly CityMesh[]): number => Math.max(...meshes.flatMap((mesh) => mesh.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0))));
@@ -119,4 +119,19 @@ test("a person rides a bike in the robot's place, and a dog leaves the robot on 
   assert.equal(person?.body?.look?.look, "person");
   assert.notEqual(person?.mesh, robot?.mesh);
   assert.equal(dog?.mesh, robot?.mesh);
+});
+
+test("to a real eye, people a few pixels tall share one stand-in body in their own colours; near ones keep their own", () => {
+  const looks = bodyLookResolver({ id: "w", people: ["a", "b", "c"].map(id => ({ id, bodyLook: "person" as const })) });
+  // At the origin looking along -z, 100 pixels of focal length: a person stands under 16 pixels some 6 units off.
+  const people = trafficInstances([["a", -3], ["b", -40], ["c", -60]].map(([id, z]) =>
+    ({ id: String(id), mode: "walk", at: [0, 0, Number(z)] as [number, number, number], moving: true, stride: .4 })), "modern", {}, undefined, looks);
+  const [near, far, farther] = people;
+  assert.ok(near?.body?.look && far?.body?.look && farther?.body?.look);
+  const drawn = robotBodyFrame(eyeCamera([0, .5, 0], 0, 0, 90, 200, 200), cityMesh(), null, people, Infinity).traffic ?? [];
+  const body = (id: string) => drawn.find(item => item.id === id && item.palette)?.mesh;
+  assert.equal(body("b"), body("c"), "the two far ones draw as one shape");
+  assert.notEqual(body("b"), far.body.look.mid);
+  assert.ok(drawn.filter(item => item.id === "b").every(item => item.palette === far.body?.look?.palette), "each in its own colours");
+  assert.notEqual(body("a"), body("b"), "the near one keeps its own body");
 });
