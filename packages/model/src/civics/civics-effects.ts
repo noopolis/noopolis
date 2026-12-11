@@ -6,6 +6,7 @@ import { populationWeekdays, type PopulationWeekday } from "../population/schema
 import { tripPlace } from "../project/project-config.ts";
 import { tripSites } from "../project/routine-places.ts";
 import type { Person, Society, Trip } from "../project/schema.ts";
+import { withDailyPlans } from "../project/whereabouts.ts";
 import type { CivicRule, LawChange, RuleEffect, RuleText } from "./civics-schema.ts";
 
 const dayNames: Readonly<Record<PopulationWeekday, string>> = {
@@ -166,6 +167,16 @@ export function withRuledRoutines(project: Society, rules: readonly CivicRule[],
     const trips = ruledTrips(project, person, rules, day, start, before);
     return trips === person.trips ? person : { ...person, trips };
   }) };
+}
+
+/** The people whose day a rule changes on the first day it holds (a Monday unless it names days), each day as the
+ * world plays it: their own trips, else the day their home and work give them. */
+export function touchedBy(project: Society, rule: RuleText): Person[] {
+  const effect = rule.effect;
+  if (!effect) return [];
+  const first = effect.kind === "closed" && effect.days.length ? populationWeekdays.indexOf(effect.days[0] ?? "mon") : 0;
+  const ruled: CivicRule = { ...rule, version: 1 }, planned = withDailyPlans(project);
+  return planned.people.filter((person) => (person.trips ?? []).length > 0 && ruledTrips(planned, person, [ruled], first) !== person.trips);
 }
 
 /** Whether any rule shuts a place on some days only, so a routine differs from one weekday to the next. */

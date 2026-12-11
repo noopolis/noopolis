@@ -9,7 +9,7 @@ import { AgendaEditor } from "./AgendaEditor.tsx";
 import { RoleEditor } from "./RoleEditor.tsx";
 import { RuleEditor, type Later } from "./RuleEditor.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
-import { closablePlaces, draftOf, newDraft, ruleText, touched, namesText, type RuleDraft, type RuleKind } from "./rule-drafts.ts";
+import { closablePlaces, draftOf, effectPreview, newDraft, ruleText, touched, type RuleDraft, type RuleKind } from "./rule-drafts.ts";
 
 export interface GovernmentPanelProps {
   project: Society;
@@ -69,18 +69,15 @@ function Rules({ project, apply, start }: { project: Society; apply(change: () =
     <h3>Rules</h3>
     {moment && <p className="civic-hint">In the city now: {weekdayName(weekdayOf(moment.day))} {clockTime(moment.minute)}.</p>}
     {!rules.length && <p className="civic-hint">No rules yet. Start with one of these:</p>}
-    <ol className="civic-rules" aria-label="Rulebook">{rules.map((rule, index) => {
-      const people = touched(project, rule);
-      return <li key={rule.id} aria-label={"Rule " + rule.title}>
+    <ol className="civic-rules" aria-label="Rulebook">{rules.map((rule, index) => <li key={rule.id} aria-label={"Rule " + rule.title}>
         <div className="civic-rule-head"><b>{rule.title}</b> <small className="civic-version">version {rule.version}</small></div>
         <p>{ruleSentence(rule, roles)}</p>
-        {rule.effect && <p className="civic-hint">{people.length ? "Changes the day of " + namesText(people) + "." : "Nobody's day changes yet."}</p>}
+        {rule.effect && <p className="civic-hint">{effectPreview(rule, touched(project, rule))}</p>}
         <div className="civic-row">
           <button type="button" className="button quiet" onClick={() => setEditing({ index, draft: draftOf(rule) })}>Change</button>
           <button type="button" className="button quiet" aria-label={"Remove rule " + rule.title} onClick={() => remove(index)}>Remove</button>
         </div>
-      </li>;
-    })}</ol>
+      </li>)}</ol>
     {editing ? <RuleEditor key={editing.index ?? "new-" + editing.draft.kind} project={project} draft={editing.draft} editing={editing.index !== null}
       onSave={save} onCancel={() => setEditing(null)} />
       : <div className="civic-row civic-templates" role="group" aria-label="Add a rule">

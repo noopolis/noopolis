@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import type { Person, Society, Trip } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import {
-  between, civicMoment, civicNow, civicView, effectWords, lawTick, lawWhen, mayBeAt, ruledTrips, weekdayOf, withRuledRoutines, type RuleEpoch,
+  between, civicMoment, civicNow, civicView, effectWords, lawTick, lawWhen, mayBeAt, ruledTrips, touchedBy, weekdayOf, withRuledRoutines, type RuleEpoch,
 } from "./civics-effects.ts";
 import { ruleSentence } from "./civics-rules.ts";
 import { defaultCivicRoles, lawChangeSchema, type CivicRule, type RuleEffect } from "./civics-schema.ts";
@@ -52,6 +52,15 @@ test("quiet hours send a late worker home when they begin, and the late walk hom
   const night = town();
   night.people.find((p) => p.id === "marco")!.trips = [trip("out", "home-bakker", "cafe", "11:00"), trip("back", "cafe", "home-bakker", "02:30")];
   assert.deepEqual(routine(night, "marco", [quiet], 0, 150), ["02:30 cafe>home-bakker", "11:00 home-bakker>cafe", "22:00 cafe>home-bakker"]);
+});
+
+test("a rule's preview names whose day it changes, including people on the day their home and work give them", () => {
+  const s = town();
+  // Tobias keeps office hours at the hall and has no trips of his own: his day is derived when the world plays.
+  s.people.push({ id: "tobias", name: "Tobias", role: "", story: "", goal: "", instructions: "", teamIds: ["home-bakker", "hall"], tools: [] });
+  const early = rule("early", { kind: "home", from: "16:00", to: "07:00" });
+  assert.deepEqual(touchedBy(s, early).map((p) => p.id), ["marco", "lotte", "tobias"]);
+  assert.deepEqual(touchedBy(s, quiet).map((p) => p.id), ["marco"], "only the late worker is out after 22:00");
 });
 
 test("a rule edited while the run plays holds from that moment: the day before it keeps the old rulebook", () => {
