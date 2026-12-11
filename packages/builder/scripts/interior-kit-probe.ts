@@ -50,6 +50,11 @@ async function open(page: Page, origin: string, scene: Scene, given: CaptureCame
   return Date.now() - started;
 }
 
+// The capture styles hide the dock, so press its play button from the page (a running session shows Pause instead).
+const play = (page: Page): Promise<void> => page.evaluate(() => {
+  document.querySelector<HTMLButtonElement>('button[aria-label="Play live simulation"]')?.click();
+});
+
 const measure = async (page: Page, run: () => Promise<unknown>): Promise<ReturnType<typeof summary>> => {
   await page.evaluate(() => (window as unknown as { __probeBegin(): void }).__probeBegin());
   await run();
@@ -77,8 +82,7 @@ async function frames(origin: string, out: string): Promise<void> {
       page.on("response", (r) => { void r.body().then((b) => { bytes += b.length; }, () => {}); });
       await page.addInitScript(arm);
       const openMs = await open(page, origin, scene);
-      const play = page.getByRole("button", { name: "Play live simulation" });
-      if (await play.count()) await play.click();
+      await play(page);
       const rest = await measure(page, () => page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), PROBE_MS));
       const turning = await measure(page, () => turn(page, PROBE_MS, scene.camera));
       result[name] = { openMs, bytes, rest, turning };
@@ -152,8 +156,7 @@ async function strip(origin: string, out: string, name: string, [time = "08:00",
       return;
     }
     const page = await openAt(time);
-    // The capture styles hide the dock, so press its play button from the page.
-    await page.evaluate(() => document.querySelector<HTMLButtonElement>('button[aria-label="Play live simulation"]')?.click());
+    await play(page);
     // Shoot from the clock's next minute on, when what `time` leads up to starts.
     const minute = (text: string): number => { const [h = 0, m = 0] = text.split(":").map(Number); return h * 60 + m; };
     const opened = minute(await page.locator(".live-time").first().textContent() ?? time);
