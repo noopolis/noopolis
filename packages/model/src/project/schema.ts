@@ -10,6 +10,7 @@ import { civicsSchema } from "../civics/civics-schema.ts";
 import { bodyLookIdSchema, bodyLooksSchema } from "../skins/body-looks.ts";
 import { populationRefSchema, populationSettingsSchema } from "../population/schema.ts";
 import { personClothesSchema } from "./clothing.ts";
+import { appearanceSchema } from "./appearance.ts";
 import { placeAffordanceSchema } from "./place-kinds.ts";
 import { transitLineSpecSchema } from "./transit-lines.ts";
 
@@ -205,6 +206,8 @@ export const personSchema = z.looseObject({
   civicRole: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).optional(),
   // The body this person wears in the world, over the world's mix (skins/body-looks.ts). Looks only.
   bodyLook: bodyLookIdSchema.optional(),
+  // How a person body looks: hair, skin, glasses and clothes colours, picked or described (appearance.ts). Looks only.
+  appearance: appearanceSchema.optional(),
   // Who decides: a mechanical body by default; an LLM agent only when promoted (project/agent-body.ts).
   mind: z.object({
     body: z.enum(["mechanical", "llm"]).optional(),
