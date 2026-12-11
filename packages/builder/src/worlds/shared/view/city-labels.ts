@@ -255,7 +255,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       focusOnly.length = 0;
       // A place with no name in the mesh steps around the district titles, and shows even when crowded.
       const unlettered = !!n.place?.unlettered;
-      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered, head: n.head };
+      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82,
+        landing: unlettered, head: n.head, focusedSeat: n.type === "person" && !!inside };
       const quiet = n.type === "room" && hush && n.id !== u.selected;
       if (n.type === "room") n.el.classList.toggle("is-hushed", quiet);
       // A hushed room name keeps clear of the others but takes no room from them.
