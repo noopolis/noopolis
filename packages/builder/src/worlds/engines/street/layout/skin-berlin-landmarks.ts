@@ -134,6 +134,8 @@ export interface FernsehturmLook {
   readonly concreteSeam: string;
   readonly uplight: string;
   readonly windowGlass: string;
+  // The Sphere's window panes: bronze-tinted glass by day, warm lit rooms behind them after dusk.
+  readonly paneGlow: string;
   readonly mastRed: string;
   readonly mastWhite: string;
   readonly beaconRed: string;
@@ -157,6 +159,7 @@ export const FERNSEHTURM_LOOK: FernsehturmLook = {
   concreteSeam: "#a8a69f",
   uplight: "#cfc9bb",
   windowGlass: "#243340",
+  paneGlow: "#7d5430",
   mastRed: "#cc2622",
   mastWhite: "#ecebe6",
   beaconRed: "#ff2929",

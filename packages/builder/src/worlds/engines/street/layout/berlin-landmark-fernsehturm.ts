@@ -125,6 +125,9 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   const podium = polygon(x, z, metres(15.2), 16, Math.PI / 16);
   const pavilion = polygon(x, z, metres(13.8), 16, Math.PI / 16);
   const glass = illuminated(LOOK.windowGlass, true);
+  // The ball's window rings: tinted glass by day, after dusk the warm light of the rooms behind it, kept below the
+  // lamplight's white so the panes read as lit windows round the dark steel rather than one glowing ring.
+  const panes = selfLit(LOOK.paneGlow, true);
 
   // 1. Base pavilion: stepped granite plinth, dark-glazed curtain wall (warmly lit at night), piers, folded roof.
   prism(m, podium, 0, metres(1.4), P.plinth, P.concrete);
@@ -164,11 +167,11 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   }
   // Lower window sill rim and 203 m Observation Deck (Aussichtsetage) panoramic windows.
   lathe(m, x, z, [[sphereR * .992, metres(201.9)], [sphereR * .994, metres(202.3)]], sphereSides, P.steelDark);
-  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, panes);
   // Equatorial stainless-steel structural ring separating deck (203 m) and rotating restaurant (207 m).
   lathe(m, x, z, [[sphereR * 1.016, metres(205.5)], [sphereR * 1.016, metres(206.7)]], sphereSides, LOOK.steelBelt);
   // Upper panoramic window band (207 m Sphere Restaurant / Telecafe) and brow rim.
-  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, panes);
   lathe(m, x, z, [[sphereR * .976, metres(209.7)], [sphereR * .972, metres(210.1)]], sphereSides, P.steelDark);
   // Upper diamond-faceted stainless-steel dome cap (210.1 m to 223 m).
   const upperBands: [number, number][] = [
