@@ -25,6 +25,8 @@ export interface HomePlan {
   floors: StreetRoom[][];
   spare(floor: number, slot: number): StreetRoom;
   storeys?: number;
+  // The floor the household lives on, when a flat up the stair holds it.
+  storey?: number;
   what: string;
 }
 
@@ -75,8 +77,24 @@ const showerRoom = (): StreetRoom => dressed(room("bath", "Shower room"), { clos
 const isBedroom = (r: StreetRoom): boolean => r.type === "bedroom" && r.people.length > 0;
 
 /** The floors of a home on the map: its type's rooms, with the household's own bedrooms (rooms with people) where a
- * home of its type keeps them. Undefined where the building keeps the plain flats. */
-export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[] = []): HomePlan | undefined {
+ * home of its type keeps them, from the storey it lives on up. Undefined where the building keeps the plain flats. */
+export function homePlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[] = [], storey = 0): HomePlan | undefined {
+  const plan = typologyPlan(city, b, grid, household);
+  return plan && storey > 0 ? raised(plan, storey) : plan;
+}
+
+// A household up the stair: its floors (the first, and those above holding its bedrooms) move up to its storey and the
+// neighbours' flats fill the floors below, as far as the building stands.
+function raised(plan: HomePlan, storey: number): HomePlan {
+  const floors = plan.floors;
+  let own = 1;
+  while (own < floors.length && floors[own]!.some(isBedroom)) own++;
+  const at = Math.min(storey, floors.length - own);
+  if (at <= 0) return plan;
+  return { ...plan, storey: at, floors: [...floors.slice(own, own + at), ...floors.slice(0, own), ...floors.slice(own + at)] };
+}
+
+function typologyPlan(city: City, b: MapBuilding, grid: FootprintGrid, household: readonly StreetRoom[]): HomePlan | undefined {
   const typology = homeTypology(city, b, grid);
   if (!typology) return undefined;
   const bedrooms = household.filter(isBedroom);

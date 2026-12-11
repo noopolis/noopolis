@@ -13,7 +13,7 @@ import type { HouseholdMeals, Society, Team } from "@noopolis/model";
 import { floorVisitorSpaces, outsideVisitorSpaces, visitorReservations } from "./visitor-spaces.ts";
 import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
-import { homeActivity, houseRoutineSpot } from "./house-routines.ts";
+import { homeActivity, homeFloors, houseRoutineSpot } from "./house-routines.ts";
 import type { HomeActivity, HouseRoutineSpot } from "./house-routines.ts";
 import { guestPathOf, guestPose, isStanding } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
@@ -83,9 +83,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     if (room) return room.floor;
     if (common && site.building.unitSites.length === 1) {
       const target = site.kind === "house"
-        ? site.building.plan.floors.findIndex((_, i) => planRooms(site.building, i).some((r) => r.type === "living"))
+        ? homeFloors(site.building).find((i) => planRooms(site.building, i).some((r) => r.type === "living"))
         : site.building.plan.floors.findIndex((_, i) => planRooms(site.building, i).some((r) => r.type === "council" || r.type === "meeting"));
-      if (target !== -1) return target;
+      if (target !== undefined && target !== -1) return target;
     }
     return residentFloor(site, id);
   }

@@ -7,7 +7,7 @@ import type { CityPlace } from "../../../shared/layout/index.ts";
 import { homely, streetNumbers } from "./city-map-addresses.ts";
 import { areaRing, districtShares, holdsRooms, insideArea, openGround, suits } from "./city-map-area.ts";
 import type { CityMap, MapBuilding, MapCover } from "./city-map-data.ts";
-import { ringArea, ringCentre } from "./city-map-plane.ts";
+import { pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
 import type { City } from "./city-registry.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -50,6 +50,11 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
       }
     return undefined;
   }
+  // The whole building standing on a point of the map (an unnamed block of flats picked by its coordinates).
+  function standingOn(p: Point2): MapBuilding | undefined {
+    const b = map.buildings.find((b) => !b.hidden && b.partOf === undefined && !b.outline && pointInRing(p, b.rings[0] ?? []));
+    return b && !taken.has(b.index) ? b : undefined;
+  }
   // "Singel 140", "Oudezijds Voorburgwal 57" or "Unter den Linden 40" anywhere in a description.
   function addressIn(text: string): MapBuilding | undefined {
     for (const match of text.matchAll(/((?:\p{Lu}[\p{L}\p{N}'’.-]*\s(?:(?:den|der|des|de|van|von|am|an|auf|im|in|zu|zum|zur)\s)*)+?)(\d+)/gu)) {
@@ -77,7 +82,8 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
       if (cover && within(ringCentre(cover.rings[0] ?? []))) sites.set(place.id, { place, cover, ring: cover.rings[0] ?? [] });
       continue;
     }
-    const building = !anchor ? named.get(place.name) : "building" in anchor ? named.get(anchor.building) : byAddress(anchor.street, anchor.number);
+    const building = !anchor ? named.get(place.name) : "building" in anchor ? named.get(anchor.building)
+      : "at" in anchor ? standingOn(city.projection.point(anchor.at)) : byAddress(anchor.street, anchor.number);
     if (building && !taken.has(building.index)) claim(place, building);
   }
   for (const place of list) {

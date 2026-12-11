@@ -1,0 +1,117 @@
+// Palacio Raggio (Avenida Rivadavia and Avenida Hipólito Yrigoyen, Gino Aloisi for José Raggio, finished 1924): an
+// academic apartment house on the wedge where the two avenues meet, facing the narrow triangular plaza at its tip.
+// Ground floor and seven storeys of French windows on iron balconies over a rusticated base, a cornice and a stone
+// balustrade, and over the rounded tip a drum, a slate dome and a lantern: for years the tallest house of the quarter.
+import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { band, cap, edgesOf, lathe, opening, pilaster, polygon, walls, landmarkFrame } from "./city-landmark-kit.ts";
+import type { MapLandmark } from "./city-landmark-types.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { room } from "./city-map-rooms.ts";
+import { FLOOR_Y, frenchRows, metres } from "./buenos-aires-landmark-kit.ts";
+import { spareProgram } from "./landmark-program.ts";
+import { ALMAGRO_PALETTE as P, RAGGIO_FINISH } from "./skin-buenos-aires-landmarks.ts";
+import type { Point2 } from "./street-path-types.ts";
+
+const BASE = metres(5.2), STEP = metres(3), STOREYS = 7;
+export const RAGGIO_CORNICE = BASE + STOREYS * STEP;
+const PARAPET = RAGGIO_CORNICE + metres(1.1);
+const DRUM_TOP = RAGGIO_CORNICE + metres(4.4), DOME_TOP = DRUM_TOP + metres(5), LANTERN_TOP = DOME_TOP + metres(2.4);
+export const RAGGIO_TOP = LANTERN_TOP + metres(1.6);
+
+/** The rounded tip of a wedge: the end of its long axis where it is narrowest, and its width there. */
+export function wedgeTip(ring: readonly Point2[]): { at: Point2; out: Point2; width: number } {
+  const f = landmarkFrame(ring);
+  const across = (su: number): { width: number; mid: number } => {
+    let n = 0, sum = 0;
+    for (let sv = -f.halfV; sv <= f.halfV; sv += 0.1) if (inFootprint(f.at(su, sv), [ring as Point2[]])) { n++; sum += sv; }
+    return { width: n * 0.1, mid: n ? sum / n : 0 };
+  };
+  const near = Math.min(1.6, f.halfU * 0.3);
+  const ends = [1, -1].map((side) => ({ side, ...across(side * (f.halfU - near)) }));
+  const tip = ends[0]!.width <= ends[1]!.width ? ends[0]! : ends[1]!;
+  const r = Math.max(1, Math.min(metres(5), tip.width * 0.55));
+  return { at: f.at(tip.side * (f.halfU - r * 0.9), tip.mid), out: [f.u[0] * tip.side, f.u[1] * tip.side], width: tip.width };
+}
+
+export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number {
+  const outer = b.rings[0] ?? [];
+  if (outer.length < 3) return b.top;
+  // 1. Rusticated base: courses of stone, tall round-headed arches of the bar and the hall.
+  walls(m, outer, 0, BASE, P.rustic);
+  walls(m, outer, BASE, RAGGIO_CORNICE, P.stone);
+  cap(m, outer, PARAPET, P.slate, 0.9);
+  const edges = edgesOf(outer, 1.2);
+  for (const e of edgesOf(outer, 0.3)) {
+    for (let y = metres(0.9); y < BASE - 0.2; y += metres(0.9)) band(m, e, y, 0.04, 0.03, P.stoneShade);
+    band(m, e, BASE - 0.12, 0.16, 0.12, P.cornice);
+    band(m, e, BASE + STEP - 0.08, 0.08, 0.06, P.cornice);
+    band(m, e, BASE + 5 * STEP - 0.08, 0.08, 0.06, P.cornice);
+    // The cornice on its brackets, the balustrade over it.
+    band(m, e, RAGGIO_CORNICE - 0.3, 0.3, 0.32, P.cornice);
+  }
+  walls(m, outer, RAGGIO_CORNICE, PARAPET, P.stoneShade);
+  for (const e of edges) {
+    const arches = Math.max(1, Math.floor(e.length / 2.2));
+    for (let i = 0; i < arches; i++)
+      opening(m, e, { at: ((i + 0.5) * e.length) / arches, y: 0.1, width: Math.min(1.3, e.length / arches - 0.4), height: BASE - 0.55,
+        head: "round", glass: illuminated(P.warmGlass, i % 2 === 0), frame: P.cornice, mullions: 1, transoms: 1 });
+    // Pilasters between the bays of the two grand storeys.
+    if (e.length > 4) for (let at = 1.1; at < e.length - 0.9; at += 2.2) pilaster(m, e, at, BASE + 5 * STEP, 2 * STEP - 0.3, 0.22, 0.08, P.stoneShade);
+  }
+  // 2. Seven storeys of French windows: a running balcony on the first, fifth and seventh, one a window elsewhere.
+  frenchRows(m, outer, { from: BASE + 0.25, storeys: STOREYS, step: STEP, bay: 1.35, frame: P.cornice, slab: P.stoneShade,
+    balconies: (s) => (s === 0 || s === 4 || s === 6 ? "run" : "each") }, edges);
+  // 3. Over the rounded tip: a drum of pilasters and round windows, the slate dome, its lantern and finial.
+  const tip = wedgeTip(outer), [cx, cz] = tip.at, r = Math.max(1, Math.min(metres(5), tip.width * 0.55));
+  walls(m, polygon(cx, cz, r, 16), RAGGIO_CORNICE, DRUM_TOP, P.stone);
+  walls(m, polygon(cx, cz, r + 0.08, 16), DRUM_TOP - 0.3, DRUM_TOP, P.cornice);
+  for (const e of edgesOf(polygon(cx, cz, r, 16))) {
+    opening(m, e, { at: e.length / 2, y: RAGGIO_CORNICE + 0.35, width: e.length * 0.42, height: DRUM_TOP - RAGGIO_CORNICE - 0.9,
+      head: "round", glass: illuminated(P.glass, true), frame: P.cornice });
+  }
+  lathe(m, cx, cz, [[r + 0.08, DRUM_TOP], [r * 0.96, DRUM_TOP + metres(1.6)], [r * 0.78, DRUM_TOP + metres(3.2)],
+    [r * 0.42, DOME_TOP - metres(0.6)], [r * 0.22, DOME_TOP]], 16, P.slate);
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4, p: Point2 = [cx + Math.cos(a) * r * 0.86, cz + Math.sin(a) * r * 0.86];
+    m.box(p[0], DRUM_TOP, p[1], 0.1, metres(3.4), 0.1, P.zinc, a);
+  }
+  walls(m, polygon(cx, cz, r * 0.24, 8), DOME_TOP, LANTERN_TOP - metres(0.6), P.cornice);
+  lathe(m, cx, cz, [[r * 0.3, LANTERN_TOP - metres(0.6)], [r * 0.16, LANTERN_TOP], [0, LANTERN_TOP + metres(0.3)]], 8, P.slateDark);
+  m.box(cx, LANTERN_TOP + metres(0.3), cz, 0.06, metres(1.3), 0.06, P.iron);
+  return RAGGIO_TOP;
+}
+
+// The marble hall with its stair and the bar behind the arches; upstairs, a flat's front room onto the balcony.
+function raggioFixtures(frame: PlaceFrame): FloorFixtures[] {
+  const { layout } = frame, k = layout.scale, [z0, z1] = layout.hall, [x0, x1] = layout.hallRun, mid = (z0 + z1) / 2;
+  const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
+  const hall = citySolids();
+  if (inside(x0 + 1.2 * k, mid)) hall.box(x0 + 1.2 * k, FLOOR_Y, mid, 1.6 * k, 1.05 * k, 0.6 * k, P.brickDark);
+  for (let i = 0; i < 5; i++) if (inside(x1 - (1 + i * 0.3) * k, mid)) hall.box(x1 - (1 + i * 0.3) * k, FLOOR_Y, mid, 0.3 * k, (0.18 + i * 0.18) * k, 1.2 * k, P.cornice);
+  const flat = citySolids();
+  if (inside((x0 + x1) / 2, z0 + 0.3 * k)) flat.box((x0 + x1) / 2, FLOOR_Y, z0 + 0.3 * k, 2 * k, 0.9 * k, 0.5 * k, P.warmGlass);
+  return [
+    { faces: hall.faces, labels: [{ name: "Marble hall", at: [x1 - 1.4 * k, 0.8, mid] }] },
+    { faces: flat.faces, labels: [{ name: "Landing", at: [(x0 + x1) / 2, 0.8, mid] }] },
+  ];
+}
+
+const RAGGIO_SPARE = spareProgram([
+  [["storage", "Porter's lodge"], ["cafe", "Bar"]],
+  [["living", "Front room"], ["bedroom", "Bedroom"], ["kitchen", "Kitchen"]],
+]);
+
+export const PALACIO_RAGGIO: MapLandmark = {
+  top: RAGGIO_TOP,
+  noRoofName: true,
+  draw: drawRaggio,
+  plan(_map, b, own) {
+    const f = landmarkFrame(b.rings[0] ?? []);
+    return {
+      floors: [[room("lobby", "Marble hall", 2), room("cafe", "Bar", 2)], own.flat().length ? own.flat() : [room("living", "Front room", 2)]],
+      spare: RAGGIO_SPARE, storeys: 2, eave: metres(8.4), axis: f.u, hall: { width: 3, through: b.centre },
+      finish: RAGGIO_FINISH, what: "Palacio Raggio, Gino Aloisi's academic apartment house on the Rivadavia wedge (1924)",
+      fixtures: raggioFixtures,
+    };
+  },
+};
