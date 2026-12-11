@@ -21,7 +21,7 @@ The design system is its own package, `@noopolis/ui` (`packages/ui/`): import `@
 |---|---|
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
 | `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `cities/` (each built-in city's society, places and households, and the grid sample), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
-| `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
+| `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`, `debug/` (the debug pointer, loaded only behind `?debug`). Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
 | `app/` | The shell: boot (`entry.ts`, `main.ts`), the on-demand workbench chunk, the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |
 
@@ -214,6 +214,27 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
 - Display tiers (`worlds/core/quality.ts`, `shared/three/quality.ts`) are looks only. `?quality=low|medium|high`
   pins one; automated browsers default to high, and golden renders pin it. The tier is chosen once per page;
   dynamic resolution steps one size at a time, at most once per 4 s, and back up only after 8 s.
+
+## Debug pointer
+
+`?debug` (or `?debug=1`) docks a panel over the world so the owner can point an engineer at an exact spot or object
+(`workbench/debug/`, its own guide). Without the flag `app/main.ts` loads none of it. The panel shows the project,
+camera, cutaway and floor, tick and clock, and the ground under the cursor (latitude and longitude on a real map).
+Alt+click (or Pick) selects anything the engine can probe: person, robot, animal, vehicle, building, fixture, tree,
+street piece. Copy (Alt+Shift+C) puts a text block and a link on the clipboard; the link's `dbg` value opens the same
+project, camera, cutaway, floor, tick (and the blend between ticks when paused) and selection. The engine side is
+the optional `WorldView.debug()` (`worlds/core/world-debug.ts`; the street engine's is `street-debug.ts`); the dock
+side is `workbench/timeline/debug-seek.ts`.
+
+To see a pointer someone pasted, open it headless against a dev server:
+
+```sh
+node scripts/open-debug-pointer.ts @pointer.txt --server http://127.0.0.1:5199 --out .local/debug-pointer
+```
+
+The pointer may be the copied block, its link, a bare `dbg` value, `-` for stdin or `@file`. It writes `page.png`,
+`world.png` (the world without the panel) and `selection.json`, prints the panel's rows and exits 1 unless the
+pointer opened in full.
 
 ## Rules
 

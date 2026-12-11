@@ -58,9 +58,10 @@ describe("MapTiles", () => {
     const view = plan(10, 55, 55);
     expect(tiles.frame(view).tiles).toEqual([]);
     expect(log[0]).toBe("near:5,5");
-    expect(log.length).toBe(3);
+    // Two builds of 5 fit the 12 ms slice; a third would carry the frame past it, so it waits.
+    expect(log.length).toBe(2);
     expect(tiles.pending).toBeGreaterThan(0);
-    expect(tiles.frame(view).tiles.length).toBe(3);
+    expect(tiles.frame(view).tiles.length).toBe(2);
     settle(tiles, view);
     expect(tiles.frame(view).tiles.length).toBe(9);
     expect(new Set(log).size).toBe(log.length);
@@ -69,7 +70,7 @@ describe("MapTiles", () => {
   it("draws a coarse tile in place of its children until every child in view is built, never both", () => {
     const log: string[] = [], clock = { now: 0, cost: 5 };
     const source = square([level("block", 20, 0, log, 10, { until: 4 }, clock), level("house", 10, 4, log, 100, { standIn: 0 }, clock)]);
-    const tiles = new MapTiles(source, { slice: 6, now: () => clock.now }), view = plan(10, 55, 55);
+    const tiles = new MapTiles(source, { slice: 11, now: () => clock.now }), view = plan(10, 55, 55);
     // The first frame builds the four coarse tiles round the middle before any child.
     tiles.frame(view);
     expect(log.every((name) => name.startsWith("block:"))).toBe(true);

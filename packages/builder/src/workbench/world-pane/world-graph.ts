@@ -1,5 +1,5 @@
 // The mounted world as the pane drives it: the engine view's members, each optional one narrowed once.
-import type { PlaceChoice } from "../../worlds/contract/index.ts";
+import type { PlaceChoice, WorldDebug } from "../../worlds/contract/index.ts";
 import type { MountedScene } from "../../worlds/manifest.ts";
 
 export interface WorldGraph {
@@ -22,6 +22,8 @@ export interface WorldGraph {
   visitPlace(id: string): boolean;
   // Starts or stops choosing a new group's building on a real city's map.
   choosePlace(choice: PlaceChoice | null): void;
+  // The debug pointer's view of the world (`?debug`), or null when the engine offers none.
+  debug(): WorldDebug | null;
   dispose(): void;
 }
 
@@ -46,6 +48,7 @@ export function worldGraph(scene: MountedScene): WorldGraph {
     followAgent: (id, name) => !!call("followAgent", id, name),
     visitPlace: (id) => !!call("visitPlace", id),
     choosePlace: (choice) => void call("choosePlace", choice),
+    debug: () => scene.debug?.() ?? null,
     dispose: () => void call("dispose"),
   };
 }
@@ -55,5 +58,5 @@ export function worldGraph(scene: MountedScene): WorldGraph {
 export function pendingGraph(owner: string): WorldGraph {
   const idle = (): void => {};
   return { owner, canFocus: false, draw: idle, resize: idle, zoom: idle, fit: idle, focus: idle, select: idle, setLiveFrame: idle,
-    follow: () => false, followAgent: () => false, visitPlace: () => false, choosePlace: idle, dispose: idle };
+    follow: () => false, followAgent: () => false, visitPlace: () => false, choosePlace: idle, debug: () => null, dispose: idle };
 }

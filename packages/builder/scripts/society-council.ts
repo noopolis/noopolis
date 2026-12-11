@@ -41,7 +41,7 @@ export interface DeliberateInput {
   /** Each step as it happens. */
   step?: (step: CouncilStep) => void;
   /** One reply from the person's model. */
-  ask: (system: string, prompt: string) => Promise<string>;
+  ask: (system: string, prompt: string, part?: string) => Promise<string>;
 }
 
 export interface Deliberation { pushes: CouncilPush[]; winner: string; said: string; asks: ModelAsk[]; note?: string }
@@ -117,7 +117,7 @@ export async function deliberate(input: DeliberateInput): Promise<Deliberation> 
   const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
   const asks: ModelAsk[] = [];
   const ask = async (whom: string, system: string, prompt: string): Promise<string> => {
-    const reply = await input.ask(system, prompt);
+    const reply = await input.ask(system, prompt, whom === speaker.name ? speaker.name + " decides" : whom);
     asks.push({ who: whom, system, prompt, reply });
     return reply;
   };

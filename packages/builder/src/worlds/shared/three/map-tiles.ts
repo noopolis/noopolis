@@ -140,7 +140,7 @@ export interface TileStats {
 export interface TileOptions {
   // Most vertices kept at once.
   budget?: number;
-  // Milliseconds of building per frame; one tile is always built when any is missing.
+  // Milliseconds of building per frame: one tile always, no other a typical build would carry past it.
   slice?: number;
   // Frames a tile may go undrawn before it is dropped even under the budget.
   idle?: number;
@@ -175,9 +175,10 @@ export class MapTiles {
   private total = 0;
   private waiting = 0;
   private builds = 0;
-  private worst = 0;
+  // The longest and the typical (running average) tile build, in milliseconds.
+  private worst = 0; private typical = 0;
 
-  constructor(source: TileSource, { budget = 3_500_000, slice = 6, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
+  constructor(source: TileSource, { budget = 3_500_000, slice = 4, idle = 300, fade = 0, now = () => globalThis.performance.now() }: TileOptions = {}) {
     this.source = source;
     this.budget = budget;
     this.slice = slice;
@@ -271,14 +272,15 @@ export class MapTiles {
     const standIns = new Set(first);
     for (const key of new Set([...first, ...later])) {
       if (this.resident.has(key)) continue;
-      if ((full && !standIns.has(key)) || (made && this.now() - start >= this.slice)) {
+      if ((full && !standIns.has(key)) || (made && this.now() - start + this.typical > this.slice)) {
         this.waiting += full ? 0 : 1;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
       const column = place % columns, row = Math.floor(place / columns);
       const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row), 10, this.source.groundFloats ?? 7);
-      this.worst = Math.max(this.worst, this.now() - began);
+      const took = this.now() - began; this.worst = Math.max(this.worst, took);
+      this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
       this.resident.set(key, { tile, used: frame });

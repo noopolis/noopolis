@@ -1,5 +1,6 @@
 // Heights of the flat layers of the real Amsterdam map, in units. The view's backdrop draws each layer at its
 // height and the walk paths follow the same ones, so a walker stands on what is drawn.
+import { MODEL_PER_METRE } from "../../../shared/layout/index.ts";
 import { CITY_UNIT, COVER_KINDS, type CoverKind } from "./city-map-format.ts";
 
 export const GROUND_Y = 0.30;
@@ -29,6 +30,10 @@ export const VIADUCT_DECK_THICK = 1.2 / CITY_UNIT;
 // A cover polygon's height: later kinds lie over earlier ones.
 export const coverY = (kind: CoverKind): number => COVER_Y + COVER_STEP * COVER_KINDS.indexOf(kind);
 
-// Units per robot metre: people at their size on the map, inside a building as in the street. Rooms are furnished at
-// the same scale, so people, furniture and storeys keep one proportion.
+// Units per robot metre for the street's life: walking and riding speeds, lanes, queues and stops. The simulation
+// keeps it, so trips take the time they always took.
 export const RESIDENT_SCALE = .7;
+// Units per model unit for what is drawn at a person's size: people and their pets, robots, furniture, rooms and
+// vehicles. A model metre (vehicle-sizes.ts) then spans one map metre, so a person 1.72 m tall stands 1.72 m against
+// the mapped streets and buildings, inside a building as in the street.
+export const PEOPLE_SCALE = 1 / (CITY_UNIT * MODEL_PER_METRE);

@@ -12,8 +12,11 @@ export interface FloorFixtures { faces: MeshFace[]; labels: { name: string; at: 
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
 export interface FootprintLayout {
-  // World units per interior metre: the size of furniture and people inside, the same in every room.
+  // World units per interior metre the floor is planned at: its rooms, hall and walls, the same in every room.
   scale: number;
+  // World units per interior metre of what stands in the rooms when it differs from the plan's: furniture, stairs and
+  // people (a real map's true metre), so the rooms keep their plan while the bodies in them keep their size.
+  body?: number;
   // The width and depth a room is cut to, in interior metres.
   room: [number, number];
   // How many columns of rooms each band (behind the hall, then before it) is cut into; without them each room is one
@@ -130,3 +133,6 @@ export function frameBox(frame: PlaceFrame): [number, number, number, number] {
   }
   return box;
 }
+
+/** World units per interior metre of a floor's furniture, stairs and people. */
+export const bodyScale = (layout: Pick<FootprintLayout, "scale" | "body">): number => layout.body ?? layout.scale;
