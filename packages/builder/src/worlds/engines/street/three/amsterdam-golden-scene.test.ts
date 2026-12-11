@@ -9,11 +9,12 @@ import { passingTrains } from "../layout/city-map-trains.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
-  sceneFaces: 23774,
+  sceneFaces: 24738,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "923cb5177cfe59ce",
+  scene: "77af7e275dce0283",
   trains: "57c84a2de0f0ab15",
 };
 

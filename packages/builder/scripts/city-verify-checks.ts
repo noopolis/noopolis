@@ -15,7 +15,7 @@ import { skippedBuilding } from "../src/worlds/engines/street/three/city-backdro
 import { BackdropIndex } from "../src/worlds/engines/street/three/city-backdrop-index.ts";
 import { homeFinish } from "../src/worlds/engines/street/layout/city-home-finishes.ts";
 import { landmarkBuilders } from "../src/worlds/engines/street/layout/city-landmark-builders.ts";
-import { cityMap, type CityMap, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
+import { cityMap, type CityMap, type MapBuilding, type MapRings } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_MAP_VERSION } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { typologyOf } from "../src/worlds/engines/street/layout/city-map-homes.ts";
 import { mapLandmark } from "../src/worlds/engines/street/layout/city-map-landmarks.ts";
@@ -234,8 +234,10 @@ function look(city: City, check: Add, human: Human): void {
 function landmarks(city: City, map: CityMap, check: Add, human: Human): void {
   for (const [area, builder] of Object.entries(city.definition.landmarks)) {
     const feature = city.areas.find((a) => a.id === area && a.role === "landmark");
-    const building = feature && map.buildings.find((b) => (b.name ?? feature.name) === feature.name && mapLandmark(map, b));
-    const near = building && Math.hypot(building.centre[0] - feature.at[0], building.centre[1] - feature.at[1]) < 40;
+    // A landmark mapped without its name is the unnamed one by its area's point, never another city's unnamed landmark.
+    const from = (b: MapBuilding): number => feature ? Math.hypot(b.centre[0] - feature.at[0], b.centre[1] - feature.at[1]) : Infinity;
+    const building = feature && map.buildings.find((b) => (b.name === feature.name || !b.name && from(b) < 40) && mapLandmark(map, b));
+    const near = building && from(building) < 40;
     check("Landmarks", area + " resolves to its builder and its mapped building", !!landmarkBuilders[builder] && !!near,
       builder + (feature ? " on " + feature.name : ", no area"));
   }

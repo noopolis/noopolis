@@ -47,7 +47,7 @@ export interface MoonLight {
 
 // One lighting palette drives the streets, interiors, shadows and sky in both painters.
 // `center` and `edge` are the sky's CSS colours; the neutral light has none.
-export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight; moon?: MoonLight }
+export interface CityLight { gain: Vec3; glow: number; center?: string; edge?: string; sun?: SunLight; moon?: MoonLight; day?: number }
 export interface DaylightLevel { light?: number | undefined; minute?: number | undefined }
 export interface CloudCover { cloud: number; sun: number; rain?: number | undefined; fog?: number | undefined }
 
@@ -253,5 +253,5 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
     visible: true,
   } : undefined;
 
-  return { gain: gainWithMoon, glow, center: rgbCss(skyCenter), edge: rgbCss(skyEdge), sun, ...(moon ? { moon } : {}) };
+  return { gain: gainWithMoon, glow, center: rgbCss(skyCenter), edge: rgbCss(skyEdge), sun, ...(moon ? { moon } : {}), day: sunContext.dayOfYear };
 }

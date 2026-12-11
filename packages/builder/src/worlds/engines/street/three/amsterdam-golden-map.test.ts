@@ -8,12 +8,13 @@ const MAP_FILE = new URL("../../../../../../registry/cities/amsterdam/map.json",
 const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settled.json", import.meta.url);
 
 const GOLDEN: Golden = {
-  mapFile: "8a60d0478373efb3",
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
+  mapFile: "39734d99eb8a50c3",
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   hidden: 47,
   // Squares keep off the water (cut along the banks, a fountain's basin left open).
-  decoded: "0e29b9e595af1513",
+  decoded: "7f865608ed5ff9fa",
 };
 
 describe("Amsterdam golden: map", () => {

@@ -40,6 +40,16 @@ vec3 bodyMotionPoint(vec3 p, vec3 d, vec2 g, vec4 f){
   return d.x<-.5 ? bodyIdlePoint(p,d,g,f) : robotMotionPoint(p,d);
 }`;
 
+// A tree (itemRoom 8, engines/street/three/city-tree-field.ts): its unit-tall model widened by the deformation's x,
+// its trunk stretched by y from the model's fork at z (the crown keeps the rest of the height), its top leaning by the
+// gait's two floats, units across per unit up.
+export const treePointShader = `vec3 treePoint(vec3 p,vec3 d,vec2 lean){
+  float ty=d.z*d.y;
+  p.y=p.y<d.z ? p.y*d.y : ty+(p.y-d.z)*(1.-ty)/max(1.-d.z,.001);
+  p.xz=p.xz*d.x+lean*p.y;
+  return p;
+}`;
+
 // Per-instance attributes of a moving body (28 floats) and the transform from its model to the world: place and
 // size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing or idle signals,
 // the look's gait (body-gait.ts), its own palette (eight colours packed as 24-bit integers: a person's skin, hair,
@@ -59,9 +69,13 @@ in vec4 itemIdle;
 uniform bool trafficPass;
 ${bodyMotionShader}
 ${bodyGaitShader}
+${treePointShader}
 vec3 worldPoint(vec3 p) {
-  p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
-  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
+  if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
+  else {
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
+  }
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }`;

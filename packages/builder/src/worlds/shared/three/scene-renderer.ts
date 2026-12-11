@@ -1,14 +1,12 @@
 // Draws a SceneFrame with three.js, in the frame's order: the backdrop's ground, layer by layer across all its tiles
 // (each layer over the last whatever its depth: drawn top layer first, each pixel shaded once by the first surface
-// that takes it), the backdrop's tiles (their walls through the facade shader), the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
+// that takes it), the backdrop's tiles (their walls through the facade shader) and its instanced trees, the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
 // in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
 // uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
-import {
-  BufferGeometry, ClampToEdgeWrapping, DataTexture, LinearFilter, LineSegments, Matrix4, Mesh, RGBAFormat, Scene, UnsignedByteType,
-  type Material, type Object3D,
-} from "three";
+import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type DataTexture, type Material, type Object3D } from "three";
+import { fresh, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
@@ -16,6 +14,7 @@ import { SkyDraws } from "./sky-draws.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
+import { TreeDraws } from "./tree-draws.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
@@ -62,7 +61,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms });
-  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc();
+  const bodies = new BodyDraws(), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
   const sections = new StoreySections();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
@@ -274,6 +273,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
+        for (const geometry of trees.draw(frame.backdrop.trees ?? null)) { emit(geometry, materials.model(true, "solid")); casters.push({ geometry, instanced: true, still: true }); }
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);
           if (!id) tileIds.set(draw.tile, (id = nextTileId++));
@@ -288,7 +288,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (dotMesh) (isPixel ? sharp : list).push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
-      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}`;
+      const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
       const ghosts = frame.backdrop?.ghosts;
@@ -384,27 +384,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },
   };
-}
-
-// Texels of the night light uploaded a frame (about 1 MB).
-const LIGHT_BAND = 1 << 18;
-
-function lightTexture({ data, width, height }: LightMap): DataTexture {
-  const texture = new DataTexture(data, width, height, RGBAFormat, UnsignedByteType);
-  texture.magFilter = texture.minFilter = LinearFilter;
-  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
-  texture.generateMipmaps = false;
-  texture.unpackAlignment = 4;
-  return texture;
-}
-
-function fresh<T extends Object3D>(object: T): T {
-  object.frustumCulled = false;
-  object.matrixAutoUpdate = false;
-  return object;
 }

@@ -187,14 +187,22 @@ describe("SunShadowPass", () => {
     pass.render(sun, view, 200, [b1, robot], "sig-inst", false);
     assert.equal(stub.renders, 4);
 
+    // Still instanced casters (trees) take the instanced material but are cached like static ones.
+    const trees = { ...makeCaster(true), still: true };
+    pass.render(sun, view, 200, [b1, trees], "sig-trees", false);
+    assert.equal(stub.renders, 5);
+    assert.equal((stub.lastScene?.children[1] as Mesh).material, instancedMat);
+    pass.render(sun, view, 200, [b1, trees], "sig-trees", false);
+    assert.equal(stub.renders, 5);
+
     // Legacy mode (no sun) and dark night (shadowStrength 0) disable shadow sampling without rendering.
     pass.render(undefined, view, 200, [b1], "sig-1");
     assert.equal(pass.uniforms.sunShadowParams.value[0], -1);
-    assert.equal(stub.renders, 4);
+    assert.equal(stub.renders, 5);
 
     pass.render({ ...sun, shadowStrength: 0 }, view, 200, [b1], "sig-1");
     assert.equal(pass.uniforms.sunShadowParams.value[0], 0);
-    assert.equal(stub.renders, 4);
+    assert.equal(stub.renders, 5);
 
     pass.dispose();
   });

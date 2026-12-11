@@ -22,6 +22,8 @@ export * from "./scene-renderer.ts";
 export * from "./strokes.ts";
 export * from "./surface.ts";
 export * from "./traffic-models.ts";
+export * from "./tree-field.ts";
+export { trafficInstanceFloats } from "./shader-chunks.ts";
 export { DEFAULT_ROAD_VEHICLE_STYLE } from "./city-road-vehicles.ts";
 export * from "./vehicle-interiors.ts";
 export * from "./vehicle-parts.ts";

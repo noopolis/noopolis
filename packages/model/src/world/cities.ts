@@ -303,6 +303,9 @@ export const cityDefinitionSchema = z.strictObject({
     // Open data the bake takes beside OpenStreetMap where it maps little: building volumes from a cadastral
     // shapefile (height in metres per volume, volumes of one lot joined by storey) and street trees from a CSV.
     imports: z.array(mapImportSchema).optional(),
+    // An open tree register (a DSO-style GeoJSON API with species, height class and planting year per tree) that
+    // gives each baked tree its species, height and age (scripts/city-trees-fetch.ts, city-trees-bake.ts).
+    treeRegister: z.strictObject({ url: z.url(), attribution: z.string().min(1) }).optional(),
     // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
     // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
     pages: z.strictObject({

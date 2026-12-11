@@ -63,7 +63,11 @@
         "grow": 18
       }
     },
-    "maxBytes": 3000000
+    "maxBytes": 3000000,
+    "treeRegister": {
+      "url": "https://api.data.amsterdam.nl/v1/bomen/stamgegevens/",
+      "attribution": "Trees: Bomen, Gemeente Amsterdam (open data)"
+    }
   },
   "arrival": [
     52.377888,
@@ -271,6 +275,8 @@
     "paleis": "amsterdam/paleis",
     "westerkerk": "amsterdam/westerkerk",
     "westertoren": "amsterdam/westertoren",
+    "nieuwe-kerk": "amsterdam/nieuwe-kerk",
+    "zuiderkerk": "amsterdam/zuiderkerk",
     "stopera": "amsterdam/stopera",
     "nrc-gebouw": "amsterdam/nrc-gebouw"
   },

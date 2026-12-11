@@ -12,11 +12,13 @@ import {
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
-import { bodyMotionShader } from "./shader-chunks.ts";
+import { bodyMotionShader, treePointShader } from "./shader-chunks.ts";
 
 export interface ShadowCaster {
   geometry: BufferGeometry;
   instanced: boolean;
+  // An instanced caster that stays where it is (a tree): the frame's caster key tells when it changes.
+  still?: boolean;
 }
 
 const staticShadowVertex = `precision highp float;
@@ -34,12 +36,17 @@ in vec3 itemTurnStep;
 in vec3 itemDeformation;
 in vec2 itemGait;
 in vec4 itemIdle;
+in float itemRoom;
 uniform mat4 sunLightMatrix;
 ${bodyMotionShader}
 ${bodyGaitShader}
+${treePointShader}
 vec3 worldPoint(vec3 p){
-  p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
-  p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
+  if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
+  else {
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodyGaitPoint(p,itemTurnStep.z,itemGait);
+  }
   vec2 t=itemTurnStep.xy;
   return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
 }
@@ -208,7 +215,7 @@ export class SunShadowPass {
     u.sunShadowParams.value[3] = bias;
     u.sunShadowMap.value = this.depthTexture!;
 
-    const hasInstanced = casters.some((c) => c.instanced);
+    const hasInstanced = casters.some((c) => c.instanced && !c.still);
     const fullKey = `${size}|${viewKey}|${casterSig}`;
     if (!hasInstanced && fullKey === this.lastKey) return;
     this.lastKey = hasInstanced ? "" : fullKey;

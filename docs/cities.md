@@ -73,6 +73,9 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   takes the convex hull of the named waterways and the extra points, grown by `grow` units (Amsterdam's
   Singelgracht ring closed along the IJ).
 - `map.maxBytes`: the bake's size budget, checked by the verifier.
+- `map.treeRegister` (optional): the city's open tree register (`url`, a DSO REST endpoint, and the `attribution` its
+  licence asks for). The bake then takes every register tree inside the outline with its species and height class,
+  keeps the mapped trees the register lacks, and the view draws each tree as its species (`city-tree-*.ts`).
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
@@ -128,6 +131,8 @@ settles in the area of its id, and a transplanted society is laid out inside one
 node packages/builder/scripts/city-map-fetch.ts <id>     # Overpass into .local/osm/<id>/ (once)
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>     # writes map.json, settled.json
 node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
+node --conditions=noopolis-source packages/builder/scripts/city-trees-fetch.ts <id>      # the tree register into .local/trees/<id>/ (once)
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake-trees.ts <id>  # its trees into map.json (city-map-bake.ts runs it too)
 node packages/builder/scripts/city-transit-fetch.ts <id> # Overpass OSM route relations into .local/osm/<id>/transit.json
 node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id> # writes transit.json and syncs transport.lines
 pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
@@ -138,7 +143,8 @@ with references) or `[run]` (the city's `<id>-load-budget-browser.test.ts` and `
 which `--browser` runs against the static build). It exits 1 on any failure; `city-verify.test.ts` holds Amsterdam
 to it.
 
-The app never calls OpenStreetMap. Keep the ODbL credit (`attribution` in the baked file) shown over the view.
+The app never calls OpenStreetMap or a tree register. Keep the ODbL credit and the register's credit (`attribution` in
+the baked file) shown over the view.
 
 ## General rules
 

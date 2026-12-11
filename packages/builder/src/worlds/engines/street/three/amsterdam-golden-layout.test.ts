@@ -10,6 +10,7 @@ import { cityById } from "../layout/city-registry.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for two-sided sidewalks, OSM crossing links, shared-street lanes,
   // 0.12 walk-way simplification tolerance, and corrected OSM left/right kerb sign.
   // The packed layout also includes an empty station entrance map for Amsterdam, and open places their standing spots.
@@ -17,10 +18,10 @@ const GOLDEN: Golden = {
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
-  layoutParts: "3ed59e5c8908cea7",
+  layoutParts: "d23caf8cafb4370d",
   finishes: "0caa326b3abbdc02",
   // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
-  floors: "c2dcb52d591e6c6a",
+  floors: "c1f07a70009692a9",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
 };

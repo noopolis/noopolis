@@ -50,4 +50,5 @@ const json = JSON.stringify(file);
 await writeFile(target, json + "\n");
 console.log(`buildings ${counts.buildings}, water ${file.water.rings.length}, cover ${file.cover.kind.length}, ways ${file.ways.kind.length}, ` +
   `rails ${file.rails.kind.length}, trees ${counts.trees}, stops ${counts.stops}, furniture ${counts.furniture}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
+if (city.map.treeRegister) await (await import("./city-map-bake-trees.ts")).bakeCityTrees(id);
 await (await import("./city-map-settle.ts")).settle(id);

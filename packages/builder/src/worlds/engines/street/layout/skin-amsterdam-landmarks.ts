@@ -6,6 +6,7 @@
 //   under a gilded cog ship; white Italian marble in the Burgerzaal.
 // - The Westerkerk: red brick banded in sandstone, slate roofs, the tower's stone stages and the blue and gold
 //   imperial crown; whitewashed walls, oak benches and a white and gold organ case inside.
+// - The Nieuwe Kerk and the Zuiderkerk: brick and sandstone under slate, their turret and tower in lead grey.
 import type { InteriorFinish } from "../../../shared/layout/index.ts";
 
 export interface LandmarkLook {
@@ -58,6 +59,19 @@ export const WESTERKERK_LOOK: LandmarkLook = {
   slabs: ["#b5aea0", "#c2bcae"], oak, vault: "#8b6a4a", plaster: "#f1ede4", marble: "#e5e0d4",
   inlay: "#8e8778", pipes: "#d7dadc", paint: ["#9a3d2c", "#2c5a7a", "#c8a24a", "#5b7a3c"], bench: "#6a4a32",
   finish: { floors: { chapel: "#c8c1b2", storage: "#bdb5a5" } },
+};
+
+// The Nieuwe Kerk on the Dam: late Gothic, brown-red brick with sandstone tracery and string courses, dark slate roofs
+// and the lead-grey crossing turret; whitewashed walls and an oak pulpit inside.
+export const NIEUWE_KERK_LOOK: LandmarkLook = {
+  ...OUDE_KERK_LOOK, brick: "#74402f", stone: "#c4baa6", trim: "#9d9584", lead: "#5b6266", slate: "#434b51",
+  vault: "#8a6a4a", plaster: "#f0ebe1", slabs: ["#9e998e", "#aaa598", "#938f86"],
+};
+
+// The Zuiderkerk (Hendrick de Keyser, 1611): red brick banded in sandstone, a slate roof with its row of dormers, the
+// tower's stone octagon with its clocks under a lantern and spire clad dark grey again since the 2017 restoration.
+export const ZUIDERKERK_LOOK: LandmarkLook = {
+  ...WESTERKERK_LOOK, brick: "#82402f", stone: "#d2c7b0", trim: "#bcb19a", lead: "#4a4f53", slate: "#454c52", dial: "#e9dfc2",
 };
 
 // The imperial crown of Maximilian on the Westertoren: blue enamel banded in gold.

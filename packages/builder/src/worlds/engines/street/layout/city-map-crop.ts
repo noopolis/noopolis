@@ -177,7 +177,9 @@ export function cropCityMap(fullMap: CityMap, clipRing: readonly Point2[]): City
     }
   }
 
-  const trees: Point2[] = fullMap.trees.filter((p) => pointInBox(p, bounds) && pointInRing(p, outline));
+  const kept = fullMap.trees.flatMap((p, i) => pointInBox(p, bounds) && pointInRing(p, outline) ? [i] : []);
+  const trees: Point2[] = kept.map((i) => fullMap.trees[i]!);
+  const { treeKinds, treeHeights } = fullMap;
   const stops: MapStop[] = fullMap.stops.filter((s) => pointInBox(s.at, bounds) && pointInRing(s.at, outline));
   const furniture: MapFurniture[] = fullMap.furniture.filter((f) => pointInBox(f.at, bounds) && pointInRing(f.at, outline));
 
@@ -206,6 +208,9 @@ export function cropCityMap(fullMap: CityMap, clipRing: readonly Point2[]): City
     groundOffset: { value: fullMap.groundOffset, enumerable: false },
     groundNormal: { value: fullMap.groundNormal, enumerable: false },
     terrainPlateaus: { value: plateaus, enumerable: false },
+    ...(treeKinds && treeHeights && {
+      treeKinds: { value: kept.map((i) => treeKinds[i]!), enumerable: false }, treeHeights: { value: kept.map((i) => treeHeights[i]!), enumerable: false },
+    }),
   });
 
   const fullArea = Math.max(1, Math.abs(signedArea(fullMap.outline)));
