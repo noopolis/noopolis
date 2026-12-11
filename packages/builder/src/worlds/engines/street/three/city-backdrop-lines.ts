@@ -123,7 +123,7 @@ export function drawTrees(
 const ELM_RINGS: readonly (readonly [number, number])[] = [[0.15, 0.66], [1.25, 1.06], [2.55, 0.74]];
 const ELM_SIDES = 5;
 // Summer elm leaves: olive greens with a warm cast, not the cool mint of a flat colour in shade.
-const ELM_LEAVES = ["#56702f", "#4b6a2d", "#62793a", "#45602c", "#5b7536", "#506b33"].map(rgb);
+const ELM_LEAVES = ["#4c6430", "#435d2b", "#566d36", "#3e5729", "#506734", "#48602f"].map(rgb);
 
 // An Amsterdam elm: a tall bare trunk under a broad, rounded crown, its outline uneven from tree to tree, lit from above and
 // darker underneath, as the rows along the canals stand. About as many triangles as the plain crown (34 to 30).
