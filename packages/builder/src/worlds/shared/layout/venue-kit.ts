@@ -42,11 +42,13 @@ export function offset(m: MeshSink, dx: number): MeshSink {
 }
 
 // Where pieces `half` wide go across the room, `step` apart, packed out from either side of the door's lane to the
-// walls, left to right.
+// walls, left to right; in a narrow room, one by the far wall, narrowing the lane.
 export function beside(a: Pick<VenueArea, "x" | "w" | "door">, half: number, step: number): number[] {
   const left = a.x - a.w / 2 + half + .1, right = a.x + a.w / 2 - half - .1, xs: number[] = [];
   for (let x = a.door - LANE - half; x >= left - 1e-9; x -= step) xs.unshift(x);
   for (let x = a.door + LANE + half; x <= right + 1e-9; x += step) xs.push(x);
+  // A room too narrow for any beside the lane takes one against the wall farther from the door.
+  if (!xs.length && left <= right + 1e-9) xs.push(a.door <= a.x ? right : left);
   return xs;
 }
 

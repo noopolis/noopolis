@@ -114,7 +114,7 @@ export function readingRoom(a: VenueArea, people: readonly Person[]): VenueFurni
   const desk = a.door <= x ? x + w / 2 - 1.8 : x - w / 2 + 1.8;
   counter(m, desk, back + 1.5, 1.6, "#8a684e", "#ece1c8", .9);
   const guests: GuestPlace[] = [];
-  for (const tz of along(back + 2.9, front - 1, 2.2)) for (const tx of beside(a, 1.5, 3.4)) {
+  for (const tz of along(back + 2.9, front - 1, 2.2)) for (const tx of beside(a, 1.15, 3.4)) {
     guests.push(...longTable(m, tx, tz, 2.2, "#b88a5a", "#6f8a6a"));
     m.box(tx, .84, tz, .5, .16, .05, "#e4c46a");
   }
@@ -126,7 +126,7 @@ export function readingRoom(a: VenueArea, people: readonly Person[]): VenueFurni
 export function communityRoom(a: VenueArea, people: readonly Person[], hall: boolean): VenueFurnished {
   const { m, x, w, back, front } = a, guests: GuestPlace[] = [];
   if (!hall) {
-    for (const tz of along(back + 2.2, front - 1, 2.4)) for (const tx of beside(a, 1.4, 3.4)) {
+    for (const tz of along(back + 2.2, front - 1, 2.4)) for (const tx of beside(a, 1.05, 3.4)) {
       guests.push(...longTable(m, tx, tz, 2, "#c7b08a", "#c27b5c"));
     }
     m.box(x, FLOOR, back + .3, 1.6, 1.5, .5, "#a98a62");
