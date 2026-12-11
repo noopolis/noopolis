@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
+import { Ray, Vector3 } from "three";
 import { beforeAll, test } from "vitest";
-import { act, bone, robotSeatHeight, skinMatrices, skinPoint, trafficPoint, type MeshSkin, type Point } from "../layout/index.ts";
+import { act, bone, markedSlot, robotSeatHeight, skinMatrices, skinPoint, trafficPoint, type MeshSkin, type Point } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
@@ -39,6 +40,26 @@ test("both Blender levels bind all four frames, hands, knees and shoes to the po
       assert.equal(mesh.skin?.buffer?.length, mesh.vertexCount * 2);
       assert.equal(mesh.normals?.length, mesh.vertexCount * 3);
     }
+  }
+});
+
+test("open eyes clear the Blender sockets and sleeping faces have no exposed irises", () => {
+  for (const id of ["walk-29", "walk-186", "walk-3", "walk-0"]) {
+    const person = lookModel("person", id, "standing", id === "walk-0")!;
+    const head = person.close[3]!, face = person.face("neutral")!;
+    const irises = face.faces.filter((triangle) => markedSlot(...triangle.paint.rgb)?.slot === 8).flatMap((triangle) => triangle.points);
+    for (const side of [-1, 1]) {
+      const eye = irises.filter((point) => point[2]! * side > 0);
+      assert.ok(eye.length > 0);
+      const front = eye.reduce((best, point) => point[0]! > best[0]! ? point : best);
+      const ray = new Ray(new Vector3(...front), new Vector3(1, 0, 0));
+      for (const triangle of head.faces) {
+        const [a, b, c] = triangle.points.map((point) => new Vector3(...point));
+        assert.equal(ray.intersectTriangle(a!, b!, c!, false, new Vector3()), null, id + " buried iris");
+      }
+    }
+    const sleeping = lookModel("person", id, "sleeping", id === "walk-0")!;
+    assert.ok(!sleeping.near[1]!.faces.some((triangle) => markedSlot(...triangle.paint.rgb)?.slot === 8));
   }
 });
 

@@ -118,11 +118,17 @@ def legs(model):
 
 
 def head(model):
+    def socket(height, across):
+        radius = ((height - .92) / .025) ** 2 + ((abs(across) - .03) / .028) ** 2
+        return -.008 * max(0, 1 - radius)
+
     model.select("head")
     rings = [(0, .42, .46), (.1, .7, .66), (.28, .9, .86), (.5, 1, .98),
              (.7, 1, 1), (.86, .9, .9), (.96, .6, .6), (1, .22, .22)]
+    if model.fine:
+        rings[3:4] = [(.39, .96, .92), (.47, .991, .966), (.54, 1, .984), (.62, 1, .992)]
     model.loft("skin", [(.83 + .176 * level, .012 + (.5 - level) * .02, 0, .083 * depth, .074 * width, 3)
-                        for level, depth, width in rings], 24 if model.fine else 10, .87)
+                        for level, depth, width in rings], 32 if model.fine else 10, .87, contour=socket if model.fine else None)
     for side in (-1, 1):
         model.oval("skin", (0, .912, side * .071), (.015, .024, .012), 3)
         if model.fine:

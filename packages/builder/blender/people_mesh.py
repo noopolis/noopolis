@@ -77,7 +77,7 @@ class Model:
         self.meshes[self.name].append((paint, [tuple(vertex.co) for vertex in mesh.vertices],
                                        part, [tuple(face.vertices) for face in mesh.loop_triangles]))
 
-    def loft(self, paint, rings, sides=None, exponent=1, shade=1, axis="y"):
+    def loft(self, paint, rings, sides=None, exponent=1, shade=1, axis="y", contour=None):
         count = sides or (16 if self.fine else 8)
         points, weights, triangles = [], [], []
 
@@ -89,6 +89,8 @@ class Model:
                 angle = math.tau * index / count
                 front = ahead + depth * power(math.cos(angle))
                 lateral = across + width * power(math.sin(angle))
+                if contour and front > ahead:
+                    front += contour(height, lateral)
                 points.append((front, height, lateral) if axis == "y" else (height, front, -lateral))
                 weights.append(influence(lateral) if callable(influence) else influence)
                 if row:

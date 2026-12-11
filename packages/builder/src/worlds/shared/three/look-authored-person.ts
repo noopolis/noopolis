@@ -118,6 +118,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     });
     for (let index = 0; index < indices.length; index += 3) {
       const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
+      if (lying && paint === "eye") continue;
       const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
       sink.face(triangle, palette[paint]!, fields[vertex * 4]! * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
     }

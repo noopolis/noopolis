@@ -12,8 +12,7 @@ import { catCoats, dogBreeds } from "./look-pets.ts";
 import { pickOf } from "./look-kit.ts";
 import { personOf } from "./look-person-traits.ts";
 import { peopleMotion } from "./people-motion.ts";
-import { trafficPoint } from "../layout/index.ts";
-import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
+import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, trafficPoint, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
 
 export interface StageFrame { at: number; walk?: number }
 type Channel = keyof typeof idleChannels;
