@@ -1,6 +1,6 @@
 // The starter bundles (TOOLS_DESIGN.md section 2), and the wardrobe the Clothing package adds to homes. Data only:
 // the eight verbs and the hearing rule are the only code, and every action here is carried out by the one generic `use`.
-import { bundleSchema, type Bundle } from "./bundle-schema.ts";
+import type { Bundle } from "./bundle-schema.ts";
 import { bankingBundles, byCard, inCash } from "./banking-bundles.ts";
 
 const starters: Bundle[] = [
@@ -88,8 +88,8 @@ const starters: Bundle[] = [
   },
 ];
 
-/** The starter bundles by id, each checked against the format. */
-export const starterBundles: ReadonlyMap<string, Bundle> = new Map([...starters, ...bankingBundles].map((bundle) => [bundle.id, bundleSchema.parse(bundle)]));
+/** The built-in bundles, checked against the format in place-setup.test.ts. */
+export const starterBundles: ReadonlyMap<string, Bundle> = new Map([...starters, ...bankingBundles].map((bundle) => [bundle.id, bundle]));
 
 export const bundleById = (id: string): Bundle | undefined => starterBundles.get(id);
 
