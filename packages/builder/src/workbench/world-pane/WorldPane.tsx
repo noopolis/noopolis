@@ -211,7 +211,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     if (liveBtn) liveBtn.setAttribute("aria-pressed", String(!editing));
     if (editBtn) editBtn.setAttribute("aria-pressed", String(editing));
   }, [ui.worldBuilderOpen]);
-  useDockClearance(stage);
+  useDockClearance(stage, !!ui.shelf);
   useFirstViewLoading(stage);
   useChatControl(stage, project, ui);
   const latest = React.useRef({ project, focus: ui.focus, actions });
