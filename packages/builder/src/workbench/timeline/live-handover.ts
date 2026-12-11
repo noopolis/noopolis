@@ -30,7 +30,8 @@ export interface Handover {
   keep(engine: Worker): void;
   /** Opens `input` on its own worker and catches it up behind the clock; `ready` gets that worker and its first frame,
    * and ends the one it takes over from. */
-  open(input: NonNullable<PreparedInput["input"]>, clock: () => { tick: number; running: boolean }, ready: (worker: Worker, frame: MessageEvent) => void): Worker;
+  open(input: NonNullable<PreparedInput["input"]>, clock: () => { tick: number; running: boolean }, ready: (worker: Worker, frame: MessageEvent) => void,
+    spare?: Worker | null): Worker;
   /** At a step of the clock from `tick`: whether the session caught up took over instead of the step. */
   step(tick: number): boolean;
 }
@@ -52,8 +53,8 @@ export function useHandover(): Handover {
       kept.current = engine;
       setTimeout(() => { if (kept.current === engine) { engine.terminate(); kept.current = null; } });
     },
-    open(input, clock, ready) {
-      const next = openWorldWorker();
+    open(input, clock, ready, spare) {
+      const next = spare ?? openWorldWorker();
       // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
       let waiting: MessageEvent | null = null, waitsAt: number | null = null, legFrom = 0, legClock = clock().tick;
       const aim = (pace: number, distance: number): void => {

@@ -119,8 +119,8 @@ test("a senator enacts a law scheduled by day and clock time: it shows in the hi
   await editor.getByLabel("Do what").fill("draw water from the aqueducts for private baths");
   await editor.getByLabel("Or else (optional)").fill("a fine of a hundred denarii");
   await editor.getByLabel("Later in the session").check();
-  await editor.getByLabel("On").selectOption({ label: "Monday" });
-  await editor.getByLabel("At").fill("06:16");
+  await editor.getByLabel("Day", { exact: true }).selectOption({ label: "Monday" });
+  await editor.getByLabel("Time", { exact: true }).fill("06:16");
   await editor.getByLabel("Made by").selectOption({ label: "Quintus Valerius Proculus" });
   await editor.getByRole("button", { name: "Schedule it" }).click();
   await region.getByText("Scheduled changes").click();

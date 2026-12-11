@@ -46,7 +46,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
   const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision);
   const worker = React.useRef<Worker | null>(null), busy = React.useRef(false);
-  const warm = useWarmWorker(project, worker);
+  const handover = useHandover(), warm = useWarmWorker(project, worker, compiling || handover.busy ? null : prepared?.key ?? null);
   const [stepping, setStepping] = React.useState(false), [seekingLabel, setSeekingLabel] = React.useState(""), [seeking, setSeeking] = React.useState(false);
   const seekTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null), pendingSeek = React.useRef<number | null>(null), seekTargetText = React.useRef("");
   const clearSeekTimer = (): void => { if (seekTimer.current) { clearTimeout(seekTimer.current); seekTimer.current = null; } };
@@ -73,7 +73,6 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({}), sessionOf = React.useRef("");
-  const handover = useHandover();
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
@@ -255,7 +254,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       // The new session takes over once caught up, the same state as if it had played from the start.
       engine = worker.current = upgrade;
       next = handover.open(input, () => ({ tick: frameRef.current?.tick ?? 0, running: runningRef.current }),
-        (opened, frame) => { upgrade.terminate(); next = null; start(opened, frame); });
+        (opened, frame) => { upgrade.terminate(); next = null; start(opened, frame); }, warm.current);
+      warm.current = null;
     } else loadEngine().then(() => {
       if (!open) return;
       try {

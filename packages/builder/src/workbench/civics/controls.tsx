@@ -53,9 +53,9 @@ const dayChoices = (day: number): [string, string][] => [...new Set([...Array.fr
 
 export function WhenFields({ value, onChange }: { value: When; onChange(value: When): void }): React.JSX.Element {
   return <div className="civic-row">
-    <Pick title="On" value={String(value.day)} choices={dayChoices(value.day)} onChange={(day) => onChange({ ...value, day: Number(day) })} />
-    <label className="field civic-clock"><span>At</span>
-      <input type="time" aria-label="At" value={value.time} step={60} required onChange={(e) => e.currentTarget.value && onChange({ ...value, time: e.currentTarget.value })} />
+    <Pick title="Day" value={String(value.day)} choices={dayChoices(value.day)} onChange={(day) => onChange({ ...value, day: Number(day) })} />
+    <label className="field civic-clock"><span>Time</span>
+      <input type="time" aria-label="Time" value={value.time} step={60} required onChange={(e) => e.currentTarget.value && onChange({ ...value, time: e.currentTarget.value })} />
     </label>
   </div>;
 }

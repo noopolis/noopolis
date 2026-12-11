@@ -37,8 +37,9 @@ export function usePreparedSession(world: Society, revision: number): { prepared
 }
 
 // The engines download once the world's own chunk is in, and a worker starts reading them while the main
-// thread compiles the input; the session then opens on that worker.
-export function useWarmWorker(project: Society, worker: React.RefObject<Worker | null>): React.MutableRefObject<Worker | null> {
+// thread compiles the input; the session then opens on that worker. Once a session (`spare`, its key) plays with
+// nothing catching up, a worker warms for the next one to catch up on, so an edit starts no engine beside the clock.
+export function useWarmWorker(project: Society, worker: React.RefObject<Worker | null>, spare: string | null): React.MutableRefObject<Worker | null> {
   const warm = React.useRef<Worker | null>(null);
   React.useEffect(() => {
     let open = true;
@@ -48,6 +49,11 @@ export function useWarmWorker(project: Society, worker: React.RefObject<Worker |
     }, () => {});
     return () => { open = false; warm.current?.terminate(); warm.current = null; };
   }, []);
+  React.useEffect(() => {
+    if (spare === null) return;
+    const later = setTimeout(() => { warm.current ??= openWorldWorker(); }, 2000);
+    return () => clearTimeout(later);
+  }, [spare]);
   return warm;
 }
 
