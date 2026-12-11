@@ -1,5 +1,5 @@
 // Between the live clock and a mind run: passes moves to the world worker and tells the minds where everyone is and what time it is after each frame.
-import type { Society } from "@noopolis/model";
+import { civicMoment, civicRoles, civicView, ruleSentence, type Society } from "@noopolis/model";
 import * as React from "react";
 import { withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
@@ -10,7 +10,8 @@ export interface LiveRiding { line: string; vehicle: string; board?: string; sto
 export interface LiveWhereabouts { id: string; place?: string; from?: string; to?: string; moving: boolean; progress?: number; riding?: LiveRiding }
 
 /** Passes the minds' moves to the world worker and tells them where everyone is after each frame. */
-export function useMindBridge(worker: React.RefObject<Worker | null>, projectId: string, output: FrameReply | null, input: SessionInput | undefined): void {
+export function useMindBridge(worker: React.RefObject<Worker | null>, project: Society, output: FrameReply | null, input: SessionInput | undefined): void {
+  const projectId = project.id;
   React.useEffect(() => {
     const onGo = (event: Event): void => {
       if (event instanceof CustomEvent && isBodyAct(event.detail)) worker.current?.postMessage({ type: "act", acts: [event.detail] });
@@ -34,7 +35,10 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, projectId:
     // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.
     const sky = output.frame.weather;
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
-    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, ...(weather && { weather }) } }));
+    // The rulebook now: every rule in force, who must be home and which places are shut, from the session's clock.
+    const civic = project.civics && civicView(project, civicMoment(input.settings.startMinute + output.frame.tick * (input.minutesPerTick ?? 1 / 60)),
+      (rule) => ruleSentence(rule, civicRoles(project)));
+    window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, ...(weather && { weather }), ...(civic && { civic }) } }));
   }, [output, input, projectId, transit]);
 }
 

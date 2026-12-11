@@ -82,7 +82,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   const roads = React.useRef<{ edits: FrameRoadEdits; preview: { closedRoads: string[]; roadsNextPass: boolean } | null }>({ edits: [], preview: null });
   const panelRef = React.useRef<HTMLElement | null>(null);
   const [output, setOutput] = React.useState<FrameReply | null>(null), [error, setError] = React.useState("");
-  useMindBridge(worker, project.id, output, prepared?.input);
+  useMindBridge(worker, project, output, prepared?.input);
   const [running, setRunning] = useRememberedRunning(project.id, () => !captureMode() && !reducedMotion());
   const runningRef = React.useRef(running), autoPausedByEdit = React.useRef(false);
   runningRef.current = running;

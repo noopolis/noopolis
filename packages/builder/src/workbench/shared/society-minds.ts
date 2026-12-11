@@ -3,7 +3,7 @@
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
   CREDIT_CARD, DEBIT_CARD, agentBody, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
-  type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
+  type AgentBody, type AgentRules, type AttachedBundle, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
 import { clearWorn, isWornChange, noteWorn } from "./live-worn.ts";
@@ -53,7 +53,7 @@ export interface Whereabouts {
 }
 /** The city's lines as a mind run sees them: those that board at each place, and every stop's name. */
 interface Transit { lines: Record<string, { line: string; name: string }[]>; stops: Record<string, Record<string, string>> }
-interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined }
+interface LiveFrameNote { projectId: string; tick: number; time: string; agents: Whereabouts[]; transit?: Transit | undefined; weather?: WeatherNow | undefined; civic?: CivicView | undefined }
 
 const frames = new Map<string, LiveFrameNote>();
 const running = new Set<string>();
@@ -79,7 +79,7 @@ const onFrame = (event: Event): void => {
     workers.get(note.projectId)?.postMessage({ type: "society-world", observation: observationOf(note) });
   }
 };
-const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }) });
+const observationOf = (note: LiveFrameNote) => ({ time: note.time, minute: minuteOf(note.time), tick: note.tick, agents: note.agents, ...(note.transit && { transit: note.transit }), ...(note.weather && { weather: note.weather }), ...(note.civic && { civic: note.civic }) });
 
 /** Where an agent was on the last live frame, and at which tick. */
 export function liveWhereabouts(projectId: string, agentId: string): { tick: number; time: string; where: Whereabouts | undefined } | undefined {

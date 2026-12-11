@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import type { Person, Society, Trip } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
-import { between, civicNow, effectWords, mayBeAt, ruledTrips, weekdayOf, withRuledRoutines } from "./civics-effects.ts";
+import { between, civicMoment, civicNow, civicView, effectWords, mayBeAt, ruledTrips, weekdayOf, withRuledRoutines } from "./civics-effects.ts";
 import { ruleSentence } from "./civics-rules.ts";
 import { defaultCivicRoles, type CivicRule, type RuleEffect } from "./civics-schema.ts";
 import { ward } from "./civics-test-support.ts";
@@ -29,7 +29,7 @@ const rule = (id: string, effect: RuleEffect, attributes: string[] = []): CivicR
   ({ id, title: id, attributes, ...effectWords(effect, "Kalverstraat Market"), orElse: "", effect, version: 1 });
 const quiet = rule("quiet", { kind: "home", from: "22:00", to: "07:00" });
 const sundays = rule("sundays", { kind: "closed", place: "market", days: ["sun"], from: "00:00", to: "00:00" });
-const routine = (s: Society, id: string, rules: CivicRule[], day: number, start = 0): string[] =>
+const routine = (s: Society, id: string, rules: CivicRule[], day = 0, start = 0): string[] =>
   ruledTrips(s, s.people.find((p) => p.id === id)!, rules, day, start).map((t) => t.departure + " " + t.from + ">" + t.to);
 
 test("clock windows run past midnight, match all day when both ends meet, and day 0 is a Monday", () => {
@@ -102,4 +102,16 @@ test("a park that closes at 18:00 turns away a resident due at 18:05 and sends h
   assert.deepEqual(routine(s, "marco", [evenings], 0), ["16:00 home-bakker>plaza", "18:00 plaza>home-bakker"]);
   s.civics!.rulebook.rules.push(evenings);
   validateSociety(s);
+});
+
+test("a mind run's view of the rules: every rule as a sentence, who must be home and what is shut, by rule title", () => {
+  const s = town();
+  s.civics!.rulebook.rules.push(quiet, sundays);
+  const sentence = (r: CivicRule): string => ruleSentence(r, defaultCivicRoles);
+  const view = civicView(s, civicMoment(6 * 1440 + 23 * 60), sentence);
+  assert.equal(view.home["marco"], "quiet");
+  assert.equal(view.closed["market"], "sundays");
+  assert.match(view.rules.join("\n"), /quiet \(v1\): Everyone must be home from 22:00 to 07:00\./);
+  const morning = civicView(s, civicMoment(10 * 60), sentence);
+  assert.deepEqual([morning.home, morning.closed], [{}, {}]);
 });

@@ -165,6 +165,8 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       if (dest) {
         if (place === dest) return "You are already at " + dest.name + ". Pick a spot here, or another place.";
+        const refused = world.refusal(agentId, dest.id);
+        if (refused) return refused;
         options.goPlace(agentId, dest.id);
         world.log("go", { agent: agentId, place: dest.id });
         return "On the way to " + dest.name + ".";

@@ -110,6 +110,21 @@ export function createWorld(options: WorldOptions) {
   };
   const nameOf = (id: string): string => specs.get(id)?.name ?? id;
   const transit = () => view.transit ?? NO_TRANSIT;
+  /** Why the rulebook keeps an agent from a place now, or nothing: home is always open to its own people. */
+  const refusal = (id: string, place: string): string | undefined => {
+    const home = specs.get(id)?.home;
+    if (place === home) return undefined;
+    const keep = view.civic?.home[id], shut = view.civic?.closed[place];
+    if (keep) return "The rule " + keep + " keeps you home now. Go to " + (places.get(home ?? "")?.name ?? "your home") + ".";
+    return shut ? (places.get(place)?.name ?? place) + " is closed now by the rule " + shut + "." : undefined;
+  };
+  /** The city's rules for the wake: each one in force, then what they ask of this agent now. */
+  const cityRules = (id: string, here: string | undefined): string => {
+    const civic = view.civic;
+    if (!civic?.rules.length) return "";
+    const now = civic.home[id] ? "You must be home now (" + civic.home[id] + ")." : here && refusal(id, here);
+    return "City rules: " + civic.rules.join(" ") + (now ? " Now: " + now : "");
+  };
   // Every bus and train is a room while riders are aboard: the vehicle bundle, named after its line.
   const vehicles = new Map<string, WorldPlace>();
   const vehicleOf = (riding: Riding): WorldPlace => {
@@ -251,7 +266,7 @@ export function createWorld(options: WorldOptions) {
     if (aboard(view.where(id).riding)) return { spots: [], places: [], lines: [] };
     return {
       spots: here ? here.setup.spots.map((spot) => spot.name).filter((name) => name !== of(id).spot) : [],
-      places: options.places.filter((place) => place !== here).map((place) => place.name),
+      places: options.places.filter((place) => place !== here && !refusal(id, place.id)).map((place) => place.name),
       lines: linesAt(id).map((entry) => entry.name),
     };
   };
@@ -272,7 +287,7 @@ export function createWorld(options: WorldOptions) {
       walkingTo: where.riding && !aboard(where.riding) ? "the stop for the " + lineNameOf(transit(), where.riding.line)
         : where.moving ? options.places.find((entry) => entry.id === where.to)?.name : undefined,
       spot: agent.spot ?? (agent.outside ? "door, outside" : undefined),
-      rules: place?.setup.rules ?? "",
+      rules: [place?.setup.rules ?? "", cityRules(id, place?.id)].filter(Boolean).join("\n"),
       people: people(id),
       things: [
         ...(place?.setup.things.map((thing) => thingEntry(thing, isStaff(id, place))) ?? []),
@@ -318,7 +333,7 @@ export function createWorld(options: WorldOptions) {
   }
 
   return {
-    state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo,
+    state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo, refusal,
     /** The stop a rider's vehicle stands at that it may get off at now, by name. */
     stopNow: (id: string): string | undefined => {
       const riding = view.where(id).riding;

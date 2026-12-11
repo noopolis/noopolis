@@ -141,3 +141,23 @@ export function withRuledRoutines(project: Society, rules: readonly CivicRule[],
 /** Whether any rule shuts a place on some days only, so a routine differs from one weekday to the next. */
 export const byWeekday = (rules: readonly CivicRule[]): boolean =>
   rules.some((rule) => rule.effect?.kind === "closed" && rule.effect.days.length > 0 && rule.effect.days.length < 7);
+
+/** What a mind run is told of the rules each frame: every rule in force as a sentence, who must be home now and
+ * which places are shut now, each with the title of the rule doing it. */
+export interface CivicView { rules: string[]; home: Record<string, string>; closed: Record<string, string> }
+
+export function civicView(project: Pick<Society, "teams" | "people" | "civics">, at: CivicMoment, sentence: (rule: CivicRule) => string): CivicView {
+  const rules = project.civics?.rulebook.rules ?? [];
+  const now = civicNow(project, rules, at);
+  const title = (match: (rule: CivicRule) => boolean): string => now.holding.find(match)?.title ?? "";
+  const people = new Map(project.people.map((person) => [person.id, person]));
+  return {
+    rules: rules.map((rule) => rule.title + " (v" + rule.version + "): " + sentence(rule)),
+    home: Object.fromEntries(now.home.map((id) => [id, title((rule) => rule.effect?.kind === "home" && appliesTo(rule, people.get(id) ?? {}))])),
+    closed: Object.fromEntries(now.closed.map((id) => [id, title((rule) => rule.effect?.kind === "closed" && rule.effect.place === id)])),
+  };
+}
+
+/** A run's moment from its absolute clock minute (the opening minute plus the minutes played). */
+export const civicMoment = (absoluteMinute: number): CivicMoment =>
+  ({ day: Math.max(0, Math.floor(absoluteMinute / 1440)), minute: ((absoluteMinute % 1440) + 1440) % 1440 });
