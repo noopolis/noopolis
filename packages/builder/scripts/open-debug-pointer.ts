@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { launchChrome } from "./chrome-driver.ts";
-import { findPointer, pointerUrl } from "../src/workbench/debug/pointer.ts";
+import { findPointer, pointerUrl } from "../src/workbench/debug/index.ts";
 
 interface Options { pointer: string; server: string; out: string; timeoutMs: number }
 
