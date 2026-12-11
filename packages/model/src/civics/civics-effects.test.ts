@@ -14,7 +14,8 @@ const trip = (id: string, from: string, to: string, departure: string): Trip =>
 function town(): Society {
   const s = ward();
   const hall = s.teams[0]!;
-  const { buildingUse: _hall, ...base } = hall;
+  const base = { ...hall };
+  delete base.buildingUse;
   s.teams.push({ ...base, id: "home-bakker", name: "Bakker household", groupType: "Household" },
     { ...hall, id: "cafe", name: "Café 't Mandje", buildingUse: "cafe" }, { ...hall, id: "market", name: "Kalverstraat Market", buildingUse: "market" });
   const person = (id: string, name: string, trips: Trip[], civicRole?: string): Person => ({
