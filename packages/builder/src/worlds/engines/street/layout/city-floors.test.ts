@@ -28,6 +28,7 @@ test("grid floors retain their original layout and record the authored fixtures 
   // home seats got furniture measures for posed bodies and the kitchen a place to cook at the hob, and when rooms were
   // furnished from the interior kit (each floor lists its fixtures; the living room's plant steps off the wall; a
   // kitchen has places at its stove and fridge, the stove's keeping its measures for the cook's pose).
-  assert.equal(createHash("sha1").update(layout).digest("hex").slice(0, 12), "6fb7c7093c38");
-  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "72aa6020a566");
+  // Homes also have places to use the screen, stand by the window and work at the sink.
+  assert.equal(createHash("sha1").update(layout).digest("hex").slice(0, 12), "5b0010e2bd06");
+  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "2a49e9edd3b2");
 });
