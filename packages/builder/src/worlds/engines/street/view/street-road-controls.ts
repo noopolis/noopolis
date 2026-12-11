@@ -4,12 +4,12 @@ import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CityMesh } from "../../../shared/three/index.ts";
-import type { StreetNetwork } from "../layout/street-path-types.ts";
+import type { RoadSection, StreetNetwork } from "../layout/street-path-types.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
 interface RoadTool { kind: string; collection: "roads" | "walkways"; icon: string; hint: string }
 // A tool with its button, every section it can close and the ones the live run lets it close now.
-interface ToolState extends RoadTool { button: HTMLButtonElement; sections: RoadShape[]; allowed: RoadShape[] }
+interface ToolState extends RoadTool { button: HTMLButtonElement; sections: RoadSection[]; allowed: RoadSection[] }
 
 const tools: RoadTool[] = [
   { kind: "road", collection: "roads", icon: "road", hint: "Traffic reroutes around it" },
@@ -65,8 +65,8 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
     hint.textContent = def.hint;
     text.append(title, hint);
     button.append(iconNode(def.icon), text);
-    const sections = (network?.[def.collection] || []).filter(s => s.points.length > 1 && s.halfWidth > 0)
-      .map(s => roadShape({ ...s, kind: def.kind })).filter(s => s.length > 0);
+    const sections = (network?.[def.collection] || []).filter(s => s.halfWidth > 0 && s.points.some((point, i, points) =>
+      i > 0 && (point[0] !== points[i - 1]![0] || point[2] !== points[i - 1]![2]))).map(s => ({ ...s, kind: def.kind }));
     const tool: ToolState = { ...def, button, sections, allowed: [] };
     button.onclick = () => activate(tool === active ? null : tool);
     return tool;
@@ -74,7 +74,14 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
   const pending = new Map<string, boolean>(), errors = new Map<string, string>(), inertLayers = new Set<HTMLElement>();
   const abort = new AbortController(), { signal } = abort;
   let active: ToolState | null | undefined, selected: RoadShape | null | undefined, cursor: [number, number] | null | undefined;
-  let pointerDirty = false, sections: RoadShape[] = [], ids: string[] | undefined, closures: string[] | undefined, tick: number | undefined, nextPass = false;
+  const shapes = new WeakMap<RoadSection, RoadShape>();
+  const shape = (section: RoadSection): RoadShape => {
+    let ready = shapes.get(section);
+    if (!ready) shapes.set(section, ready = roadShape(section));
+    return ready;
+  };
+  let selectable: RoadShape[] = [];
+  let pointerDirty = false, sections: RoadSection[] = [], ids: string[] | undefined, closures: string[] | undefined, tick: number | undefined, nextPass = false;
   let closed = new Set<string>(), barriers: CityMesh | null | undefined, preview: SectionPreview | null | undefined;
   let lastBase: StreetCut | undefined, composite: StreetCut | null | undefined;
 
@@ -105,7 +112,7 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
     if (before === tool) return;
     cursor = null; pointerDirty = false;
     before?.button.setAttribute("aria-pressed", "false");
-    active = tool; select(null, false);
+    active = tool; selectable = tool?.allowed.map(shape) ?? []; select(null, false);
     if (tool) {
       pane.dataset["streetTool"] = tool.kind;
       space.setAttribute("aria-describedby", [description, status.id].filter(Boolean).join(" "));
@@ -154,7 +161,7 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
     if (key < 0 && event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault(); event.stopPropagation();
     cursor = null; pointerDirty = false;
-    const options = active.allowed;
+    const options = selectable;
     if (!options.length) return;
     if (key >= 0) {
       const i = selected ? options.indexOf(selected) : -1, step = key < 2 ? 1 : -1;
@@ -179,6 +186,7 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
       else def.button.remove();
     }
     sections = definitions.flatMap(def => def.allowed);
+    if (active) selectable = active.allowed.map(shape);
     if (active && !active.allowed.length) activate(null, false);
     else if (selected && !allowed.has(selected.id)) select(null, false);
     for (const id of pending.keys()) if (!allowed.has(id)) pending.delete(id);
@@ -208,7 +216,7 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
         if (def.allowed.length) pane.dataset[key] = String(def.allowed.filter(s => closed.has(s.id)).length);
         else delete pane.dataset[key];
       }
-      barriers = roadFurniture(sections, closed);
+      barriers = roadFurniture(closed.size ? sections.filter(s => closed.has(s.id)).map(shape) : [], closed);
       preview = sectionPreview(selected, !!selected && closed.has(selected.id)); composite = null;
       report();
     },
@@ -219,11 +227,11 @@ export function streetRoadControls(canvas: HTMLCanvasElement, toolbar: HTMLEleme
       const r = space.getBoundingClientRect(), x = cursor[0] - r.left, y = cursor[1] - r.top;
       const under = document.elementFromPoint(cursor[0], cursor[1]);
       select(under && space.contains(under) && x >= 0 && y >= 0 && x <= r.width && y <= r.height
-        ? roadAt(active.allowed, barriers, scene, camera, x, y, base) : null, false);
+        ? roadAt(selectable, barriers, scene, camera, x, y, base) : null, false);
     },
     tap(scene, camera, x, y, base) {
       if (!active) return false;
-      const section = camera && roadAt(active.allowed, barriers, scene, camera, x, y, base);
+      const section = camera && roadAt(selectable, barriers, scene, camera, x, y, base);
       select(section); request(section);
       return true;
     },

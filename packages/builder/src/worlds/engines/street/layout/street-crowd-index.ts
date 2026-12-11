@@ -1,5 +1,6 @@
 // Pure walk-graph polyline indexing and nearest-corridor lookup for deterministic crowd placement
 // and group-formation containment. No simulation, runtime, ledger, DOM or three.js imports.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 
@@ -111,11 +112,22 @@ export function buildCrowdWalkIndex(
   groupBands?: readonly CrowdGroupBand[],
   activity: readonly (readonly number[])[] = [],
 ): CrowdWalkIndex {
+  return finishSteps(crowdWalkIndexSteps(edges, outdoorPlaces, groupCycle, groupBands, activity));
+}
+
+export function* crowdWalkIndexSteps(
+  edges: readonly StreetEdge[],
+  outdoorPlaces: readonly CrowdPlaceArea[],
+  groupCycle: readonly GroupColorKey[] = DEFAULT_GROUP_CYCLE,
+  groupBands?: readonly CrowdGroupBand[],
+  activity: readonly (readonly number[])[] = [],
+): WorkSteps<CrowdWalkIndex> {
   const seen = new Set<string>();
   const unique: ChainEdge[] = [];
   const adj = new Map<string, number[]>();
 
-  for (const edge of edges) {
+  for (const [i, edge] of edges.entries()) {
+    if (i && i % 256 === 0) yield;
     if (edge.length < 1e-4 || edge.transfer || (edge.surface && SKIP_CROWD_SURFACES.has(edge.surface))) continue;
     const ak = ptKey(edge.from), bk = ptKey(edge.to);
     if (ak === bk) continue;
@@ -200,6 +212,7 @@ export function buildCrowdWalkIndex(
 
   // Trace open chains from junctions (degree != 2) first, then remaining closed loops.
   for (let i = 0; i < unique.length; i++) {
+    if (i && i % 256 === 0) yield;
     const edge = unique[i]!;
     if (edge.used) continue;
     const degA = adj.get(edge.aKey)?.length ?? 0;
@@ -208,6 +221,7 @@ export function buildCrowdWalkIndex(
     else if (degB !== 2) traceFrom(i, false);
   }
   for (let i = 0; i < unique.length; i++) {
+    if (i && i % 256 === 0) yield;
     if (!unique[i]!.used) traceFrom(i, true);
   }
 

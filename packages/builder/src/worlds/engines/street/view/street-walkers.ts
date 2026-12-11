@@ -9,10 +9,12 @@ import {
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
 import {
-  buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
+  nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
 import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { crowdWalkIndexSteps } from "../layout/street-crowd-index.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -50,6 +52,7 @@ export interface WalkerFrameInput {
 }
 
 export interface StreetWalkers {
+  prepareCrowd(): WorkSteps<void>;
   prepare(input: WalkerFrameInput): PreparedWalkers;
 }
 
@@ -109,17 +112,17 @@ function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPl
   };
 }
 
-function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): CrowdWalkIndex {
+function sceneCrowdIndex(city: StreetScene, outdoor: readonly CrowdPlaceArea[], groupCycle: readonly GroupColorKey[], groupBands?: readonly CrowdGroupBand[]): WorkSteps<CrowdWalkIndex> {
   const activity = city.mapCity
     ? [...outdoor.map(area => [area.x, area.y, area.z]), ...Array.from(city.transit?.hubs?.values() ?? [], hub => hub.at)]
     : [];
-  return buildCrowdWalkIndex(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
+  return crowdWalkIndexSteps(city.streetPaths?.walk.edges ?? [], outdoor, groupCycle, groupBands, activity);
 }
 
 /** The crowd walk index this view draws street crowds from, for audits that must match what is drawn. */
 export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalkIndex {
   const { groupCycle, groupBands } = populationVisuals(project);
-  return sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands);
+  return finishSteps(sceneCrowdIndex(city, outdoorAreas(city), groupCycle, groupBands));
 }
 
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
@@ -151,7 +154,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     if (!needStreets) {
       return { polylines: [], totalWeight: 0, outdoorPlaces: outdoor, groupCycle, ...(groupBands ? { groupBands } : {}) };
     }
-    crowdIndex = sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
+    crowdIndex = finishSteps(sceneCrowdIndex(city, outdoor, groupCycle, groupBands));
     return crowdIndex;
   };
 
@@ -171,6 +174,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   return {
+    *prepareCrowd() {
+      if (!crowdIndex && city.mapCity && (project.population || project.populationSettings))
+        crowdIndex = yield* sceneCrowdIndex(city, outdoor, groupCycle, groupBands);
+    },
     prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.

@@ -103,9 +103,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     lastSessionTraffic = traffic;
     roadView = buildSessionRoadTraffic(traffic as SessionTrafficInput);
   };
+  const walkers = createStreetWalkers(city, project);
   const z = [0, 0, 0];
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
+    yield* walkers.prepareCrowd();
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
     if (canHaveRoadTraffic) {
       yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
@@ -125,7 +127,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const responses = emergencyTraffic(project.id, scale, sirens);
   const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
-  const walkers = createStreetWalkers(city, project), platformFlows = createPlatformFlows(city);
+  const platformFlows = createPlatformFlows(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
     const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);

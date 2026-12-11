@@ -1,5 +1,5 @@
 import type { Person, Society } from "@noopolis/model";
-import { drawIcons } from "@noopolis/ui";
+import { paintIcon } from "@noopolis/ui";
 import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
@@ -93,6 +93,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
   const people = new Map(s.people.map(p => [p.id, p]));
   const places = [...city.places.values()],
     symbols = citySymbols;
+  const unpainted = new WeakMap<HTMLElement, HTMLCanvasElement>();
   let labels: Label[] = [],
     mode = "";
   // Everyone on the open floor who has no seat there: guests, named where they stand like the people at their seats.
@@ -173,7 +174,11 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
           p.anchor,
           style,
           "Open " + p.name,
-          el => el.append(iconNode(String(symbols[p.kind])), text("span", p.name)),
+          el => {
+            const icon = iconNode(String(symbols[p.kind]));
+            unpainted.set(el, icon);
+            el.append(icon, text("span", p.name));
+          },
           p.kind,
           priority,
         );
@@ -200,7 +205,6 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       n.fill(el);
     }
     layer.replaceChildren(...labels.map(n => n.el));
-    drawIcons(layer);
   }
   function positionLabels(camera: SceneCamera, w: number, h: number, inside: LabelInside | null | undefined,
     away?: ReadonlySet<string> | null, reserved?: readonly Occupied[] | null): Occupied[] {
@@ -248,6 +252,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     measureLabels(shown.map((n) => n.el), camera);
     // Near enough to read people, the room names give way to them, all but the chosen room's.
     const hush = 1.2 * camera.scale >= ROOMS_HUSH_PX, hushed: HushedRoom[] = [];
+    const icons: [HTMLCanvasElement, string][] = [];
     for (const n of shown) {
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
@@ -263,6 +268,14 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }
     hushRooms(layer, hushed);
+    for (const { el } of shown) {
+      const icon = unpainted.get(el);
+      if (!el.hidden && icon) {
+        icons.push([icon, getComputedStyle(icon).color]);
+        unpainted.delete(el);
+      }
+    }
+    for (const [icon, color] of icons) paintIcon(icon, color);
     return accepted;
   }
   return positionLabels;

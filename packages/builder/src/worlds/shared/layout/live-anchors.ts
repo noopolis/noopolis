@@ -208,11 +208,18 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   locate.housePhase = (household: string | undefined, minute: number | undefined, id: string): HomeActivity =>
     homeActivity(household ? city.places.get(household) : undefined, id, minute, mealsOf(household), momentsOf(household));
   locate.prepare = function* () {
-    for (const building of new Set([...city.places.values()].map((site) => site.building))) {
+    const buildings = new Map<LocatedBuilding, LocatedSite[]>();
+    for (const site of city.places.values()) {
+      const sites = buildings.get(site.building);
+      if (sites) sites.push(site);
+      else buildings.set(site.building, [site]);
+    }
+    for (const [building, sites] of buildings) {
       if (building.kind === "park") continue;
       if (building.planning) yield* building.planning();
       for (let floor = 0; floor < building.plan.floors.length; floor++) {
-        if (!planRooms(building, floor).some((room) => room.people.length)) continue;
+        const household = sites.some(site => site.kind === "house" && site.members.length && (building.unitSites.length === 1 || site.floor === floor));
+        if (!household && !planRooms(building, floor).some((room) => room.people.length)) continue;
         yield* interiorSteps(building, floor);
         yield;
       }
