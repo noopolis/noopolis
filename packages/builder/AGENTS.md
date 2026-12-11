@@ -154,6 +154,11 @@ what the other folders use; when a new caller needs a file the facade does not l
 - Vehicles use paired Blender assets (`blender/build_vehicles.py`). The WebGL painter calls `vehicleFrame` before
   expanding body parts. It requests only the visible model and detail level. The original mesh remains the software
   and loading fallback. `bindFleetPart` ties a train section, door or boat to the mesh the simulation already places.
+- Emergency patrols are scenery on the session's directed traffic graph. A home-only world can use the map's
+  baked roads. Named hospitals and police stations take priority over projected approaches. The render tick
+  drives the patrol, dispatch cycle, yielding, wheels and flashes. The optional fifth argument to `streetLive`
+  is a siren mixer callback `(seconds, activeVehicles)`. Use each pose's stable id, at and response.model for
+  spatial sound. Replace all sources every call and clear on an empty list. No audio backend is installed.
 - To texture another instanced model, set `CityMesh.surfaceData` once before its first draw. Supply four floats for
   each vertex, in the same order as `vertices`: atlas u, v, roughness, metalness. Reuse the mesh across instances.
   The shared atlas in `model-surfaces.ts` has 4 by 4 cells, numbered from zero at the bottom left. Cell 0 is white.
