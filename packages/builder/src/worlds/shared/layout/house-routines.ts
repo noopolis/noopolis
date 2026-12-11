@@ -1,5 +1,5 @@
 import type { Posture } from "./city-solids.ts";
-import { scaleRest, type RestTag } from "./home-place.ts";
+import { scaleRest, type KitchenWork, type RestTag } from "./home-place.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -100,13 +100,13 @@ function findRoom(site: LocatedSite, type: HouseRoomType, personId: string): { f
 }
 
 // Place a household member at a furniture-aligned spot inside the house's kitchen or living room: a seat by member, or
-// for `use` the stove, or their kitchen seat made a desk.
+// for `task` the stove or the fridge (a seat where the kitchen has neither), or their kitchen seat made a desk.
 export function houseRoomSpot(
   site: LocatedSite,
   personId: string,
   roomType: HouseRoomType,
   readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
-  use?: "cook" | "work",
+  task?: KitchenWork | "work",
 ): HouseRoutineSpot | undefined {
   if (site.kind !== "house") return undefined;
   const memberIndex = site.members.findIndex(member => member.id === personId);
@@ -117,11 +117,12 @@ export function houseRoomSpot(
   const passage = passageOf(floor, target.roomIndex);
   if (!passage) return undefined;
   const member = site.members[memberIndex]!;
-  const places = passage.homePlaces, seats = places?.filter(p => p.rest?.kind !== "stove");
+  const places = passage.homePlaces, seats = places?.filter(p => !p.use);
+  const work = task === "stove" || task === "fridge" ? places?.find(p => p.use === task) : undefined;
   const found = roomType === "bedroom" ? places?.find(p => p.resident === personId)
-    : use === "cook" ? places?.find(p => p.rest?.kind === "stove") : seats?.[roomType === "bath" ? 0 : memberIndex];
+    : work ?? seats?.[roomType === "bath" ? 0 : memberIndex];
   if (!found) return undefined;
-  const slot = use === "work" && found.rest ? { ...found, rest: { ...found.rest, kind: "desk" as const } } : found;
+  const slot = task === "work" && found.rest ? { ...found, rest: { ...found.rest, kind: "desk" as const } } : found;
   const at: Point3 = [...slot.at];
   const size = bodyScaleOf(member);
   if (slot.posture === "seated") at[1] -= robotSeatHeight * size * floor.sy;
@@ -163,6 +164,16 @@ export function houseRoutineSpot(
       rest: { kind: "bed" },
     };
   }
-  if (phase === "cook" || phase === "work") return houseRoomSpot(site, personId, "kitchen", readFloor, phase) ?? houseRoomSpot(site, personId, "living", readFloor);
-  return houseRoomSpot(site, personId, phase, readFloor);
+  if (phase === "cook" || phase === "work")
+    return houseRoomSpot(site, personId, "kitchen", readFloor, phase === "cook" ? "stove" : "work") ?? houseRoomSpot(site, personId, "living", readFloor);
+  return houseRoomSpot(site, personId, phase, readFloor, phase === "kitchen" ? kitchenWorkAt(site, personId, minute, meals) : undefined);
+}
+
+/** Who cooks as a meal starts: the first of the household at the stove for its first twelve minutes, the second at the
+ * fridge for its first three. */
+export function kitchenWorkAt(site: LocatedSite, personId: string, minute: number | undefined, meals = USUAL_MEALS): KitchenWork | undefined {
+  const meal = minute === undefined ? undefined : mealAt(meals, minute), index = site.members.findIndex((member) => member.id === personId);
+  if (!meal || minute === undefined) return undefined;
+  const into = normalizeMinute(minute) - meal.start;
+  return index === 0 && into < 12 ? "stove" : index === 1 && into < 3 ? "fridge" : undefined;
 }

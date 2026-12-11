@@ -10,11 +10,12 @@ import { partsIn } from "./footprint-parts.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import type { FloorFixtures, FootprintLayout, OpenWell, PlaceFrame } from "./place-frame.ts";
 import type { VerticalLink } from "./vertical-links.ts";
+import { STAIR_RUN } from "./stairwell.ts";
 
 // About 1.45 units a storey (3.5 m), the ground floor a quarter taller: room over the heads of people at the street's
 // scale and over the tallest furniture. A hall wide enough for the stairs and a passer-by, in interior metres.
 export const STOREY = 1.45, GROUND = 1.25;
-const HALL = 1.5, STAIR_SCALE = .88, DOOR_CLEAR = .3;
+const HALL = 1.5, DOOR_CLEAR = .3;
 
 export interface FootprintInput<R> {
   // The footprint in the world (outer ring counter-clockwise, then courtyards) and where its street door is.
@@ -236,7 +237,9 @@ function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Fo
   // The hall may stand in from the side; the rooms beside it must still be a room deep.
   const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
   const k = Math.min(scale, deepest / (NARROW + .05));
-  return { scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX: hallRun[1] - 1.1 * STAIR_SCALE * k };
+  // The stairwell's foot line: its flights and half landing take the hall's far end, or what a short hall leaves.
+  const stairX = Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
+  return { scale: k, room: [rw, rd], rows, hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
 }
 
 export interface FootprintGrid { storeys: number; rows: 1 | 2; cells: number }

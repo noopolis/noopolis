@@ -1,0 +1,855 @@
+{
+ "colors": {
+  "back": "#c07f63",
+  "bed-frame": "#8a6a50",
+  "book-a": "#8c3b32",
+  "book-b": "#34506b",
+  "book-c": "#c9a24a",
+  "book-d": "#4f6e4a",
+  "bottle": "#6f9a6a",
+  "brass": "#c59a46",
+  "burner": "#55575b",
+  "carcass": "#e9e5db",
+  "carton": "#e9e2cf",
+  "ceramic": "#c7b79c",
+  "chrome": "#c9cfd2",
+  "cup": "#e8d8b0",
+  "cushion": "#c98a6e",
+  "dark": "#2e2f31",
+  "door": "#efece4",
+  "door-frame": "#ece6da",
+  "door-shelf": "#e3eaec",
+  "duvet": "#d9c9b0",
+  "enamel": "#f3f2ee",
+  "fabric": "#3c4a55",
+  "glass": "#d9e9eb",
+  "glow": "#ff5a1f",
+  "grout": "#e8e2d6",
+  "handle": "#aeb5b8",
+  "headboard": "#b49b80",
+  "hob": "#1d1f22",
+  "inner": "#f6f4ee",
+  "inside": "#f4f7f7",
+  "jar": "#c89a5a",
+  "keys": "#2f3134",
+  "keys-light": "#d9d9d6",
+  "lampshade": "#efe0bd",
+  "leaf": "#4f7a44",
+  "leaf-door": "#f1ede4",
+  "leaf-light": "#6f9b55",
+  "leaf-panel": "#f1ede4",
+  "marble": "#ece7df",
+  "mattress": "#f2ecdf",
+  "metal-dark": "#3a3b3d",
+  "mirror": "#b8ccd2",
+  "mirror-frame": "#d8d2c4",
+  "oven-door": "#2c2e31",
+  "oven-glass": "#141619",
+  "oven-light": "#f6b54a",
+  "panel": "#eeeae2",
+  "paper": "#efe9dc",
+  "pillow": "#fbf7ef",
+  "plate": "#f4f1ea",
+  "plinth": "#6b6862",
+  "porcelain": "#f2f1ec",
+  "pot": "#b8765a",
+  "rail": "#ecebe8",
+  "riser": "#efe9dd",
+  "running-water": "#bfe0e8",
+  "screen": "#1c2a33",
+  "seat": "#f7f6f1",
+  "sheet": "#f7f4ec",
+  "soil": "#4a3a2c",
+  "steel": "#b4bcbf",
+  "stone": "#8c8378",
+  "tile": "#2f6a63",
+  "top": "#d8c3a0",
+  "towel": "#e3a98c",
+  "tread": "#a97b52",
+  "upholstery": "#a8705c",
+  "water": "#a8cad0",
+  "wood": "#b08860",
+  "wood-dark": "#6e4f37",
+  "worktop": "#c7b08c"
+ },
+ "fixtures": {
+  "armchair": {
+   "contacts": {
+    "armrest": [
+     0.48,
+     0.63,
+     0
+    ],
+    "seat": [
+     0,
+     0.44,
+     0.1
+    ],
+    "stand": [
+     0,
+     0,
+     0.75
+    ]
+   },
+   "far": 72,
+   "near": 952,
+   "size": [
+    1.12,
+    0.84,
+    0.86
+   ],
+   "wall": true
+  },
+  "baluster": {
+   "contacts": {},
+   "far": 60,
+   "near": 124,
+   "size": [
+    0.05,
+    0.84,
+    0.05
+   ],
+   "wall": false
+  },
+  "base-60": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.62
+    ]
+   },
+   "far": 60,
+   "module": true,
+   "near": 332,
+   "size": [
+    0.6,
+    0.9,
+    0.62
+   ],
+   "wall": true
+  },
+  "basin": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.62
+    ],
+    "tap": [
+     0,
+     0.96,
+     -0.06
+    ],
+    "use": [
+     0,
+     0,
+     0.62
+    ]
+   },
+   "far": 115,
+   "near": 748,
+   "size": [
+    0.62,
+    1.82,
+    0.48
+   ],
+   "wall": true
+  },
+  "basin-water": {
+   "contacts": {},
+   "far": 20,
+   "moving": true,
+   "near": 20,
+   "size": [
+    0.02,
+    0.1,
+    0.02
+   ],
+   "wall": false
+  },
+  "bath-water": {
+   "contacts": {},
+   "far": 20,
+   "moving": true,
+   "near": 20,
+   "size": [
+    0.02,
+    0.4,
+    0.02
+   ],
+   "wall": false
+  },
+  "bathtub": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.825
+    ],
+    "tap": [
+     -0.66,
+     0.68,
+     -0.25
+    ],
+    "use": [
+     -0.3,
+     0,
+     0.775
+    ]
+   },
+   "far": 118,
+   "near": 866,
+   "size": [
+    1.7,
+    1.95,
+    0.75
+   ],
+   "wall": true
+  },
+  "bed": {
+   "contacts": {
+    "edge": [
+     0.8,
+     0.52,
+     0
+    ],
+    "pillow": [
+     0,
+     0.62,
+     -0.75
+    ]
+   },
+   "far": 132,
+   "near": 1044,
+   "size": [
+    1.68,
+    1.05,
+    2.12
+   ],
+   "wall": true
+  },
+  "bidet": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.5
+    ],
+    "use": [
+     0,
+     0,
+     0.5
+    ]
+   },
+   "far": 56,
+   "near": 232,
+   "size": [
+    0.38,
+    0.48,
+    0.56
+   ],
+   "wall": true
+  },
+  "bookcase": {
+   "contacts": {},
+   "far": 168,
+   "near": 1116,
+   "size": [
+    0.8,
+    1.8,
+    0.32
+   ],
+   "wall": true
+  },
+  "cafe-chair": {
+   "contacts": {
+    "seat": [
+     0,
+     0.48,
+     0.02
+    ]
+   },
+   "far": 144,
+   "near": 388,
+   "size": [
+    0.44,
+    0.9,
+    0.44
+   ],
+   "wall": false
+  },
+  "cafe-table": {
+   "contacts": {},
+   "far": 88,
+   "near": 224,
+   "size": [
+    0.64,
+    0.75,
+    0.64
+   ],
+   "wall": false
+  },
+  "calefon": {
+   "contacts": {},
+   "far": 24,
+   "near": 212,
+   "size": [
+    0.36,
+    2.1,
+    0.28
+   ],
+   "wall": true
+  },
+  "coffee-table": {
+   "contacts": {},
+   "far": 72,
+   "near": 192,
+   "size": [
+    0.9,
+    0.45,
+    0.5
+   ],
+   "wall": false
+  },
+  "cooker-60": {
+   "contacts": {
+    "knob": [
+     0,
+     0.82,
+     0.31
+    ],
+    "stand": [
+     0,
+     0,
+     0.62
+    ],
+    "stove": [
+     0,
+     0.92,
+     0
+    ],
+    "use": [
+     0,
+     0,
+     0.62
+    ]
+   },
+   "far": 100,
+   "module": true,
+   "near": 596,
+   "size": [
+    0.6,
+    0.9,
+    0.62
+   ],
+   "wall": true
+  },
+  "cooker-glow": {
+   "contacts": {},
+   "far": 60,
+   "moving": true,
+   "near": 156,
+   "size": [
+    0.6,
+    0.91,
+    0.62
+   ],
+   "wall": false
+  },
+  "desk": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.8500000000000001
+    ]
+   },
+   "far": 120,
+   "near": 216,
+   "size": [
+    1.6,
+    0.75,
+    0.8
+   ],
+   "wall": true
+  },
+  "dining-chair": {
+   "contacts": {
+    "seat": [
+     0,
+     0.5,
+     0.02
+    ],
+    "stand": [
+     0,
+     0,
+     0.45
+    ]
+   },
+   "far": 120,
+   "near": 504,
+   "size": [
+    0.44,
+    0.96,
+    0.44
+   ],
+   "wall": false
+  },
+  "dining-table": {
+   "contacts": {},
+   "far": 72,
+   "near": 200,
+   "size": [
+    1.4,
+    0.76,
+    0.85
+   ],
+   "wall": false
+  },
+  "door": {
+   "contacts": {
+    "handle": [
+     0.31999999999999995,
+     1.0,
+     0.72
+    ]
+   },
+   "far": 48,
+   "near": 412,
+   "size": [
+    0.98,
+    2.12,
+    0.96
+   ],
+   "wall": false
+  },
+  "floor-lamp": {
+   "contacts": {
+    "switch": [
+     0,
+     1.2,
+     0
+    ]
+   },
+   "far": 56,
+   "near": 132,
+   "size": [
+    0.4,
+    1.58,
+    0.4
+   ],
+   "wall": false
+  },
+  "fridge": {
+   "contacts": {
+    "handle": [
+     -0.25,
+     1.1,
+     0.36
+    ],
+    "stand": [
+     0,
+     0,
+     0.78
+    ],
+    "use": [
+     0,
+     0,
+     0.78
+    ]
+   },
+   "far": 96,
+   "hinge": [
+    0.3,
+    0.64,
+    0.28
+   ],
+   "near": 952,
+   "size": [
+    0.6,
+    1.86,
+    0.66
+   ],
+   "wall": true
+  },
+  "fridge-door": {
+   "contacts": {},
+   "far": 12,
+   "moving": true,
+   "near": 408,
+   "size": [
+    0.6,
+    1.22,
+    0.05
+   ],
+   "wall": false
+  },
+  "hood-60": {
+   "contacts": {},
+   "far": 72,
+   "near": 276,
+   "size": [
+    0.6,
+    2.3,
+    0.5
+   ],
+   "wall": true
+  },
+  "kachelofen": {
+   "contacts": {},
+   "far": 60,
+   "near": 648,
+   "size": [
+    0.88,
+    2.2,
+    0.64
+   ],
+   "wall": true
+  },
+  "kettle": {
+   "contacts": {
+    "handle": [
+     -0.13,
+     0.16,
+     0
+    ]
+   },
+   "far": 76,
+   "near": 240,
+   "size": [
+    0.3,
+    0.21,
+    0.2
+   ],
+   "wall": false
+  },
+  "monitor": {
+   "colors": {
+    "screen": "#9ec6bd"
+   },
+   "contacts": {
+    "keys": [
+     0,
+     0.02,
+     0.25
+    ],
+    "screen": [
+     0,
+     0.28,
+     0.01
+    ]
+   },
+   "far": 60,
+   "near": 292,
+   "size": [
+    0.66,
+    0.46,
+    0.5
+   ],
+   "wall": false
+  },
+  "newel": {
+   "contacts": {},
+   "far": 42,
+   "near": 264,
+   "size": [
+    0.13,
+    1.11,
+    0.13
+   ],
+   "wall": false
+  },
+  "nightstand": {
+   "contacts": {},
+   "far": 72,
+   "near": 272,
+   "size": [
+    0.44,
+    0.52,
+    0.42
+   ],
+   "wall": true
+  },
+  "office-chair": {
+   "contacts": {
+    "armrest": [
+     0.27,
+     0.69,
+     0
+    ],
+    "seat": [
+     0,
+     0.5,
+     0.02
+    ],
+    "stand": [
+     0,
+     0,
+     0.5
+    ]
+   },
+   "far": 156,
+   "near": 736,
+   "size": [
+    0.6,
+    1.08,
+    0.6
+   ],
+   "wall": false
+  },
+  "plant": {
+   "contacts": {},
+   "far": 63,
+   "near": 162,
+   "size": [
+    0.8,
+    1.1,
+    0.8
+   ],
+   "wall": false
+  },
+  "plates": {
+   "contacts": {},
+   "far": 32,
+   "near": 472,
+   "size": [
+    0.5,
+    0.1,
+    0.26
+   ],
+   "wall": false
+  },
+  "shower": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0
+    ],
+    "tap": [
+     0.2,
+     1.1,
+     -0.42000000000000004
+    ],
+    "use": [
+     -0.15,
+     0,
+     0.8
+    ]
+   },
+   "far": 72,
+   "near": 304,
+   "size": [
+    0.9,
+    2.06,
+    0.9
+   ],
+   "wall": true
+  },
+  "sink-60": {
+   "contacts": {
+    "stand": [
+     0,
+     0,
+     0.62
+    ],
+    "tap": [
+     0,
+     1.12,
+     -0.08
+    ],
+    "use": [
+     0,
+     0,
+     0.62
+    ]
+   },
+   "far": 134,
+   "module": true,
+   "near": 642,
+   "size": [
+    0.6,
+    1.18,
+    0.62
+   ],
+   "wall": true
+  },
+  "sink-water": {
+   "contacts": {},
+   "far": 20,
+   "moving": true,
+   "near": 20,
+   "size": [
+    0.02,
+    0.4,
+    0.02
+   ],
+   "wall": false
+  },
+  "sofa-arm": {
+   "contacts": {
+    "armrest": [
+     0,
+     0.63,
+     0
+    ]
+   },
+   "far": 12,
+   "near": 296,
+   "size": [
+    0.16,
+    0.64,
+    0.86
+   ],
+   "wall": true
+  },
+  "sofa-seat": {
+   "contacts": {
+    "seat": [
+     0,
+     0.44,
+     0.1
+    ],
+    "stand": [
+     0,
+     0,
+     0.7
+    ]
+   },
+   "far": 48,
+   "near": 576,
+   "size": [
+    0.8,
+    0.84,
+    0.86
+   ],
+   "wall": true
+  },
+  "table-lamp": {
+   "contacts": {},
+   "far": 48,
+   "near": 120,
+   "size": [
+    0.26,
+    0.4,
+    0.26
+   ],
+   "wall": false
+  },
+  "toilet": {
+   "contacts": {
+    "seat": [
+     0,
+     0.42,
+     0.06
+    ],
+    "stand": [
+     0,
+     0,
+     0.62
+    ],
+    "use": [
+     0,
+     0,
+     0.62
+    ]
+   },
+   "far": 96,
+   "near": 528,
+   "size": [
+    0.4,
+    0.79,
+    0.7
+   ],
+   "wall": true
+  },
+  "towel-rail": {
+   "contacts": {
+    "towel": [
+     0,
+     1.3,
+     0.02
+    ]
+   },
+   "far": 60,
+   "near": 272,
+   "size": [
+    0.5,
+    1.42,
+    0.1
+   ],
+   "wall": true
+  },
+  "tread": {
+   "contacts": {
+    "tread": [
+     0,
+     0,
+     0
+    ]
+   },
+   "far": 24,
+   "near": 56,
+   "size": [
+    1.0,
+    0.2,
+    0.3
+   ],
+   "wall": false
+  },
+  "tv-unit": {
+   "contacts": {
+    "screen": [
+     0,
+     0.9,
+     -0.01
+    ]
+   },
+   "far": 108,
+   "near": 528,
+   "size": [
+    1.4,
+    1.22,
+    0.4
+   ],
+   "wall": true
+  },
+  "wall-60": {
+   "contacts": {},
+   "far": 24,
+   "module": true,
+   "near": 176,
+   "size": [
+    0.6,
+    2.15,
+    0.34
+   ],
+   "wall": true
+  },
+  "wardrobe": {
+   "contacts": {
+    "handle": [
+     -0.04,
+     1.05,
+     0.32999999999999996
+    ],
+    "stand": [
+     0,
+     0,
+     0.8
+    ]
+   },
+   "far": 60,
+   "near": 492,
+   "size": [
+    1.04,
+    2.0,
+    0.61
+   ],
+   "wall": true
+  }
+ },
+ "format": "noopolis.interior-kit.v1",
+ "reach": 2.4
+}

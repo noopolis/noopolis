@@ -3,6 +3,7 @@ import { projectHomePlace, type HomePlace } from "./home-place.ts";
 import { headingToWorld, toPlan, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 import { liftStep, type WalkLift } from "./vertical-links.ts";
+import { stepped, type StairStep } from "./stair-steps.ts";
 
 // Clearance between two adult robot bodies, scaled with the drawn world.
 export const pedestrianDiameter = .65;
@@ -23,7 +24,8 @@ export interface LocalPassage {
   door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined;
   homePlaces?: readonly HomePlace[] | undefined; guests?: readonly GuestPlace[] | undefined; room?: number | undefined; staffOnly?: boolean | undefined;
 }
-export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
+// `path`: a stairwell's climb from `foot` to the floor above (stairwell.ts), y from this floor's walk level.
+export interface LocalStairs { at: Point3; foot: Point3; top: Point3; path?: readonly StairStep[] | undefined }
 export interface LocalFloor {
   hallZ: number;
   aisle?: Bounds4 | undefined;
@@ -63,7 +65,8 @@ export interface WalkPoint {
   aisleX?: number | undefined;
   guestPath?: Point3[] | undefined;
 }
-export interface WalkNode { at: Point3; floor: number; scale: number; surface: string; facadeOpening?: Point3; opening?: Point3 }
+// `riser`: on a flight, the height of its risers, so a walk between two such nodes goes up tread by tread.
+export interface WalkNode { at: Point3; floor: number; scale: number; surface: string; facadeOpening?: Point3; opening?: Point3; riser?: number }
 export interface WalkLeg {
   a: WalkNode;
   b: WalkNode;
@@ -123,7 +126,8 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
         ...(room !== undefined && { room }), ...(staffOnly && { staffOnly }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
-      foot: project(local.stairs.foot), top: project(local.stairs.top) },
+      foot: project(local.stairs.foot), top: project(local.stairs.top),
+      ...(local.stairs.path && { path: local.stairs.path.map((step) => ({ ...step, at: project(step.at) })) }) },
     ...(local.lifts?.length && { lifts: local.lifts.map((lift) => ({ ...lift, at: project(lift.at) })) }),
   };
 }
@@ -318,13 +322,14 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
         const upper = readFloor(lower.index + 1);
         const base = (p: Point3, floor: WalkFloor): Point3 => [p[0], floor.base, p[2]];
         // The displayed treads mark the stair footprint. The actual rise is the distance between decks.
-        const up: [WalkNode, WalkNode] = [
-          { at: base(lower.stairs!.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
-          { at: base(upper.stairs!.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" },
-        ];
-        const [enter, leave] = (first < last ? up : up.reverse()) as [WalkNode, WalkNode];
-        connect(enter);
-        nodes.push(leave);
+        // A stairwell's flights climb tread by tread; the last of them reaches the floor above.
+        const flight = (lower.stairs!.path ?? []).map((step, i, all): WalkNode => ({ at: step.at, riser: step.riser, surface: "flight",
+          ...(i === all.length - 1 ? { floor: upper.index, scale: upper.sy } : { floor: lower.index, scale: lower.sy }) }));
+        const up: WalkNode[] = [{ at: base(lower.stairs!.foot, lower), floor: lower.index, scale: lower.sy, surface: "stairs" },
+          ...flight, { at: base(upper.stairs!.top, upper), floor: upper.index, scale: upper.sy, surface: "landing" }];
+        const [enter, ...onward] = first < last ? up : up.reverse();
+        connect(enter!);
+        nodes.push(...onward);
         f += direction;
       }
       const [entrance, ...room] = arrive.nodes.reverse();
@@ -353,7 +358,10 @@ function planWalk(building: { id: string; entrance: Point3 }, readFloor: (index:
       const t = clamp((stride - leg.start) / span, 0, 1), near = t < .5 ? a : b;
       const inLift = a.surface === "lift" && b.surface === "lift";
       const fromScale = Math.min(streetScale, a.scale), toScale = Math.min(streetScale, b.scale);
-      return { at: lerp(a.at, b.at, t), mode: "walk", heading, stride,
+      const at = lerp(a.at, b.at, t), rise = b.at[1] - a.at[1];
+      // Up or down a flight the walker stands on each tread in turn and steps over each riser.
+      if (a.riser && b.riser && Math.abs(rise) > a.riser / 2) at[1] = a.at[1] + Math.sign(rise) * a.riser * stepped(t * Math.round(Math.abs(rise) / a.riser));
+      return { at, mode: "walk", heading, stride,
         scale: fromScale + (toScale - fromScale) * t, surface: near.surface,
         inside: { id: building.id, floor: inLift ? Math.max(a.floor, b.floor) : near.floor } };
     };

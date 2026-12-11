@@ -8,6 +8,7 @@ import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
+import { kitAt, kitChair, kitTable } from "./kit-furnish.ts";
 import { FACE_BACK, FACE_DOOR, FACE_LEFT, offset, sitAt, standAt } from "./venue-kit.ts";
 import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
 
@@ -117,11 +118,16 @@ function tables(m: MeshSink, left: number, right: number, near: number, far: num
  * pendant hanging over it, for a place that sets its own tables (along a window ring, round a hall). */
 export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  m.box(x, FLOOR, z, .1, .7, .1, DARK);
-  m.oval(x, FLOOR + .7, z, .34, .34, MARBLE, 14);
-  for (const side of [-1, 1]) {
-    m.box(x + side * .6 * c, FLOOR, z + side * .6 * s, .38, .44, .38, LEATHER, yaw);
-    m.box(x + side * .78 * c, FLOOR + .44, z + side * .78 * s, .06, .42, .36, LEATHER, yaw);
+  if (kitTable(m, "cafe-table", x, z, .68, .68, FLOOR + .7)) {
+    // Each chair faces the table across it.
+    for (const side of [-1, 1]) kitChair(m, "cafe-chair", x + side * .6 * c, z + side * .6 * s, side < 0 ? yaw : yaw + Math.PI, CHAIR_TOP);
+  } else {
+    m.box(x, FLOOR, z, .1, .7, .1, DARK);
+    m.oval(x, FLOOR + .7, z, .34, .34, MARBLE, 14);
+    for (const side of [-1, 1]) {
+      m.box(x + side * .6 * c, FLOOR, z + side * .6 * s, .38, .44, .38, LEATHER, yaw);
+      m.box(x + side * .78 * c, FLOOR + .44, z + side * .78 * s, .06, .42, .36, LEATHER, yaw);
+    }
   }
   if (!lamp) return;
   m.box(x, FLOOR + 2.3, z, .02, .6, .02, DARK);
@@ -129,6 +135,7 @@ export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = fal
 }
 
 function plant(m: MeshSink, x: number, z: number): void {
+  if (kitAt(m, "plant", x, z, Math.PI / 2, { scale: [.8, .95, .8] })) return;
   m.box(x, FLOOR, z, .34, .36, .34, "#7a5a43");
   m.crown(x, FLOOR + .36, z, .32, .7, "#4f7d4c");
 }

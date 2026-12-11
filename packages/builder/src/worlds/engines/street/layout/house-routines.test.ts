@@ -45,7 +45,8 @@ test("residents sleep in assigned beds at night and gather in kitchen and living
   for (const homeId of ["home-1", "home-2"]) {
     const own = meals.get(homeId);
     assert.ok(own, homeId + " keeps meals");
-    const breakfast = own.breakfast.start + 5, dinner = own.dinner.start + 5;
+    // Past the first twelve minutes of each meal, when the cook has left the stove and sat down with the rest.
+    const breakfast = own.breakfast.start + 15, dinner = own.dinner.start + 15;
     const site = city.places.get(homeId);
     assert.ok(site, "site exists: " + homeId);
     const floor = floorInWorld(site.building, site.floor, anchorsOnly);

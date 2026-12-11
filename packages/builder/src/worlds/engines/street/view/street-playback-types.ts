@@ -1,5 +1,5 @@
 import type { PaintOverlay } from "../../../shared/view/index.ts";
-import type { UndergroundCutSpec } from "../../../shared/layout/index.ts";
+import type { PlacedFixture, UndergroundCutSpec } from "../../../shared/layout/index.ts";
 import type { MeshLayer } from "../../../shared/three/index.ts";
 
 // A cutaway layer: one floor's model, or the facade and roof fading out around it.
@@ -9,7 +9,8 @@ export interface StreetCutLayer extends MeshLayer { floor?: number }
 // or only the walkways and road closures a street edit adds.
 export interface StreetCut extends PaintOverlay {
   amount?: number;
-  inside?: { index: number; base?: number };
+  // The open floor: its index, its walk level and the kit fixtures people use on it.
+  inside?: { index: number; base?: number; fixtures?: readonly PlacedFixture[] | undefined };
   underground?: UndergroundCutSpec | undefined;
   layers: StreetCutLayer[];
 }

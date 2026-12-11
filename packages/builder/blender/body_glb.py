@@ -14,7 +14,7 @@ def _pad(data, fill=b"\x00"):
     return data + fill * ((4 - len(data) % 4) % 4)
 
 
-def write_glb(path, meshes, extras):
+def write_glb(path, meshes, extras, reach=REACH, generator="noopolis blender/build_bodies.py"):
     """meshes: list of (name, parts) where parts is a list of (part, positions, fields, triangles): positions
     [(x, y, z)], fields [(r, g, b, a)] in 0..1 and triangles [(i, j, k)] indexing them."""
     blob = bytearray()
@@ -39,7 +39,7 @@ def write_glb(path, meshes, extras):
             fields += fld
             part_of += [names.index(part)] * len(pos)
             triangles += [(a + base, b + base, c + base) for a, b, c in tris]
-        q = [max(-32767, min(32767, round(c / REACH * 32767))) for p in positions for c in p]
+        q = [max(-32767, min(32767, round(c / reach * 32767))) for p in positions for c in p]
         # Each vertex padded to 8 and 4 bytes, as glTF wants 4-byte aligned vertex attributes.
         pos = b"".join(struct.pack("<3hxx", *q[i * 3:i * 3 + 3]) for i in range(len(positions)))
         col = bytes(max(0, min(255, round(c * 255))) for f in fields for c in f)
@@ -48,8 +48,8 @@ def write_glb(path, meshes, extras):
         lo = [min(p[k] for p in positions) for k in range(3)]
         hi = [max(p[k] for p in positions) for k in range(3)]
         accessors.append({"bufferView": view(pos, 34962), "componentType": 5122, "normalized": True, "count": len(positions),
-                          "type": "VEC3", "min": [round(v / REACH * 32767) / 32767 for v in lo],
-                          "max": [round(v / REACH * 32767) / 32767 for v in hi]})
+                          "type": "VEC3", "min": [round(v / reach * 32767) / 32767 for v in lo],
+                          "max": [round(v / reach * 32767) / 32767 for v in hi]})
         views[-1]["byteStride"] = 8
         accessors.append({"bufferView": view(col, 34962), "componentType": 5121, "normalized": True,
                           "count": len(positions), "type": "VEC4"})
@@ -60,9 +60,9 @@ def write_glb(path, meshes, extras):
         n = len(accessors)
         gltf_meshes.append({"name": name, "extras": {"parts": names},
                             "primitives": [{"attributes": {"POSITION": n - 4, "COLOR_0": n - 3, "_PART": n - 2}, "indices": n - 1}]})
-        nodes.append({"name": name, "mesh": len(gltf_meshes) - 1, "scale": [REACH, REACH, REACH]})
+        nodes.append({"name": name, "mesh": len(gltf_meshes) - 1, "scale": [reach, reach, reach]})
     doc = {
-        "asset": {"version": "2.0", "generator": "noopolis blender/build_bodies.py"},
+        "asset": {"version": "2.0", "generator": generator},
         "extensionsUsed": ["KHR_mesh_quantization"], "extensionsRequired": ["KHR_mesh_quantization"],
         "scene": 0, "scenes": [{"nodes": list(range(len(nodes)))}], "nodes": nodes, "meshes": gltf_meshes,
         "accessors": accessors, "bufferViews": views,

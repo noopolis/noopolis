@@ -81,8 +81,11 @@ export interface InteriorFinish {
   // Wall tiles behind a kitchen's counter and in wet rooms, and the timber of beams and trusses.
   tiles?: string | undefined;
   beams?: string | undefined;
-  // The glazed tiles of a tall tiled stove in the living room (a Berlin Altbau's Kachelofen), and the veneer of a wall
-  // unit along its side wall (a Plattenbau's Schrankwand): pieces a typology stands where its flats have them.
+  // What a city's homes keep that others do not: a bidet by the toilet, a gas water heater (calefón) in the kitchen,
+  // the glazed tiles of a tall tiled stove in the front room (a Berlin Altbau's Kachelofen) and the veneer of a wall
+  // unit along the living room's side wall (a Plattenbau's Schrankwand).
+  bidet?: boolean | undefined;
+  calefon?: boolean | undefined;
   stove?: string | undefined;
   wallUnit?: string | undefined;
 }

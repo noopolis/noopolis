@@ -50,7 +50,7 @@ export function bandsOf(frame: PlaceFrame): Band[] {
 /** Where doors can open along the hall: short of its ends and of the stairs. */
 export function hallDoors({ layout }: PlaceFrame): [number, number] {
   const k = layout.scale;
-  return [layout.hallRun[0] + .3 * k, Math.min(layout.hallRun[1] - .3 * k, layout.stairX - .98 * .88 * k - .35 * k)];
+  return [layout.hallRun[0] + .3 * k, Math.min(layout.hallRun[1] - .3 * k, layout.stairX - .35 * k)];
 }
 
 const hallZ = ({ layout }: PlaceFrame): number => (layout.hall[0] + layout.hall[1]) / 2;
