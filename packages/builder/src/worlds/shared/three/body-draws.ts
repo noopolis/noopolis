@@ -29,6 +29,7 @@ export class BodyDraws {
   private readonly entries = new Map<Vertices, Entry[]>();
   private readonly used = new Map<Vertices, number>();
   private rows = 0;
+  private readonly poseRows = new Map<Float32Array, number>();
   private poses = new Float32Array(poseFloats * 8);
   // The frame's bone matrices, shared by the scene and shadow materials.
   readonly uniforms = { bodyPoses: { value: poseTexture(this.poses) } };
@@ -36,6 +37,7 @@ export class BodyDraws {
   begin(): void {
     this.used.clear();
     this.rows = 0;
+    this.poseRows.clear();
   }
 
   // One geometry per shape, in the order shapes first appear, holding that shape's instances.
@@ -66,7 +68,10 @@ export class BodyDraws {
 
   // The texture row a pose goes in this frame, plus one; the texture grows by doubling.
   private posed(pose: Float32Array): number {
+    const shared = this.poseRows.get(pose);
+    if (shared) return shared;
     const row = this.rows++;
+    this.poseRows.set(pose, row + 1);
     if ((row + 1) * poseFloats > this.poses.length) {
       const grown = new Float32Array(this.poses.length * 2);
       grown.set(this.poses);

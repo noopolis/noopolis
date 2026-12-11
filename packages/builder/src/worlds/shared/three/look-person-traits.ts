@@ -7,6 +7,7 @@ import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
 import type { Presentation, ProfileLook } from "../../core/index.ts";
 
 export type Age = "child" | "adult" | "elder";
+export type PersonPose = "standing" | "seated" | "sleeping";
 export type Build = "slim" | "average" | "broad" | "heavy" | "tall" | "short";
 export type Garment = "fitted" | "tee" | "hoodie" | "jacket" | "coat" | "dress" | "skirt";
 export type HeadShape = "round" | "oval" | "square" | "long";

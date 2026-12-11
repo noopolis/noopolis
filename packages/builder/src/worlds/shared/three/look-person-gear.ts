@@ -25,16 +25,18 @@ export function drawBag(m: MeshSink, f: Frame, bag: Exclude<Bag, "none">, near: 
   if (bag === "briefcase") {
     const z = f.armZ + .004, y = seated ? seatContact(f) : .2;
     m.box(.03, y, z, .2, .16, .045, leather);
-    if (near) m.box(.03, y + .16, z, .07, .025, .016, metal);
+    m.box(.03, y + .16, z, .07, .047, .016, metal);
     return;
   }
   // A shoulder bag or tote hangs from the left shoulder at the hip, outside the arm.
   const z = -(f.armZ + f.armR + .03), tote = bag === "tote";
   m.box(-.01, tote ? Math.max(.34, seated ? seatContact(f) : 0) : .4, z, tote ? .16 : .13, tote ? .19 : .12, .045, tote ? accent : leather);
-  if (near) {
-    m.box(-.01, tote ? .53 : .52, z, .012, tote ? .22 : .24, .012, tote ? accent : strap);
-    if (!tote) m.box(-.01, .74, -f.shoulder * .6, .012, .02, f.shoulder * .9 + f.armR, strap);
+  const paint = tote ? accent : strap, grip = -f.armZ;
+  for (const side of [-1, 1]) {
+    const start = -.01 + side * .054, end = -.01 + side * .022;
+    m.face([[start, .51, z], [start + .014, .51, z], [end + .014, .758, grip], [end, .758, grip]], paint);
   }
+  if (near) m.box(-.003, .751, grip, .063, .011, .015, paint);
 }
 
 /** A walking cane in the right hand, its tip on the ground ahead of the foot. */

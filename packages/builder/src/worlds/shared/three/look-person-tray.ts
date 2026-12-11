@@ -17,6 +17,11 @@ export function drawTray(m: MeshSink, f: Frame, garment: Garment, full: boolean,
   limb(m, [-.006, .76, z, r], [elbow[0], elbow[1], elbow[2], r * .9], top, sides);
   limb(m, [elbow[0], elbow[1], elbow[2], r * .86], [hx - .02, hy, z - .01, r * .72], sleeve, sides);
   ball(m, hx, hy + .005, z - .015, r * .95, r * .55, r * .9, skin, sides);
+  drawTrayOnly(m, z, full, near);
+}
+
+export function drawTrayOnly(m: MeshSink, z: number, full: boolean, near: boolean): void {
+  const { x: hx, y: hy } = TRAY_HAND;
   // The tray rests on the palm, its middle a little inside the hand so it balances over the forearm.
   const tx = hx + .03, ty = hy + .02, tz = z - .05, radius = .14, round = near ? 18 : 10;
   m.oval(tx, ty, tz, radius, radius, tray, round);
