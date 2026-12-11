@@ -47,6 +47,18 @@ test("people vary in every trait from their seed, and the same id is always the 
   assert.ok(people.some((p) => p.cane) && people.some((p) => p.glasses !== "none") && people.some((p) => p.bag === "backpack"));
 });
 
+test("women and men read apart: no beards or men's cuts on women, no dresses on men, the profile overrides the seed", () => {
+  const women = Array.from({ length: 2000 }, (_, i) => personOf("w" + i, false, "woman"));
+  const men = Array.from({ length: 2000 }, (_, i) => personOf("m" + i, false, "man"));
+  assert.ok(women.every((p) => p.presents === "woman" && p.beard === "none" && !["buzz", "bald", "spiky", "sidepart"].includes(p.hair)));
+  assert.ok(men.every((p) => p.presents === "man" && p.garment !== "dress" && p.garment !== "skirt"));
+  assert.ok(men.some((p) => p.beard !== "none"));
+  const crowd = Array.from({ length: 2000 }, (_, i) => personOf("c" + i, false).presents);
+  const share = crowd.filter((p) => p === "woman").length / crowd.length;
+  assert.ok(share > .45 && share < .55, "the crowd is about half women: " + share);
+  assert.notEqual(lookModel("person", "x", "standing", false, undefined, "woman"), lookModel("person", "x", "standing", false, undefined, "man"));
+});
+
 test("a crowd of different people draws from a bounded set of shared parts", () => {
   const meshes = new Set<CityMesh>();
   for (let i = 0; i < 5000; i++) {
@@ -54,7 +66,8 @@ test("a crowd of different people draws from a bounded set of shared parts", () 
     assert.ok(model);
     for (const mesh of [model.mid, ...model.parts]) meshes.add(mesh);
   }
-  assert.ok(meshes.size < 160, "shared plain parts: " + meshes.size);
+  // Women and men each have their own body frames, so the bound covers both sets.
+  assert.ok(meshes.size < 200, "shared plain parts: " + meshes.size);
 });
 
 test("adults stand at least as tall as the classic robot, children smaller", () => {

@@ -26,12 +26,15 @@ export function headOf(age: Age, fine = false): Head {
 export const level = (h: Head, t: number): number => h.y - h.ry + 2 * h.ry * t;
 export const front = (h: Head, z: number, at = 1): number => h.x + h.rx * at * Math.sqrt(Math.max(0, 1 - (z / (h.rz * at)) ** 2)) * .97;
 
-/** The bare head (skin) of a shape, with ears close up and a simple face from afar; `sides` rounds it further. */
-export function drawHead(m: MeshSink, age: Age, shape: HeadShape, near: boolean, sides = near ? 14 : 7): void {
-  const h = headOf(age, near), [ax, ay, az, exponent] = shapeOf[shape], square = shape === "square";
+/** The bare head (skin) of a shape, with ears close up and a simple face from afar; `sides` rounds it further. A
+ * woman's (`soft`) jaw and chin are narrower and her face a little shorter. */
+export function drawHead(m: MeshSink, age: Age, shape: HeadShape, near: boolean, sides = near ? 14 : 7, soft = false): void {
+  const h = headOf(age, near), [ax, ay0, az, exponent] = shapeOf[shape], square = shape === "square" && !soft, ay = soft ? ay0 * .97 : ay0;
+  const jaw = (t: number): number => soft ? 1 - .16 * Math.max(0, 1 - t / .5) : 1;
   const rings = (near ? profile : plain.map((i) => profile[i]!)).map(([t, dx, dz], i): Section =>
-    [h.x + (.5 - t) * .02, h.y - h.ry * ay + 2 * h.ry * ay * t, 0,
-      h.rx * ax * (square && i < 2 ? dx + .12 : dx), h.rz * az * (square && i < 2 ? dz + .14 : dz)]);
+    // Every shape shares the crown, so hair and hats fit all of them; a longer or shorter head moves the chin.
+    [h.x + (.5 - t) * .02, h.y + h.ry - 2 * h.ry * ay * (1 - t), 0,
+      h.rx * ax * (square && i < 2 ? dx + .12 : dx) * (soft ? 1 - (1 - jaw(t)) * .5 : 1), h.rz * az * (square && i < 2 ? dz + .14 : dz) * jaw(t)]);
   shell(m, "y", rings, skin, sides, exponent);
   if (near) for (const side of [-1, 1]) ball(m, h.x - .012, h.y - .006, side * h.rz * az * .98, .016, .026, .014, skin, sides > 14 ? 10 : 6);
   if (near) return;

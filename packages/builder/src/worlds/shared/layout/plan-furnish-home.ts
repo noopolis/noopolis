@@ -5,10 +5,12 @@ import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
-import { chair, furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
+import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
+import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
+import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
@@ -81,19 +83,30 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
       bw = narrow; frame = narrowFrame; x = narrowX; ideal = narrowIdeal; spots = narrowSpots;
     }
   }
-  m.box(x, .14, z, frame, .29, 2.29, "#9a7258");
+  legs(m, x, z, frame, 2.29, .14, .12, .07, "#7d5a44", .02);
+  m.box(x, .26, z, frame, .17, 2.29, "#9a7258");
   m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
   bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   const beds = bedPillows(m, room, x, z, bw, modernBedding);
-  m.box(x, .29, z - 1.13, frame + .04, .68, .14, "#ac835e");
+  for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
+  m.box(x, .29, z - 1.13, frame - .1, .62, .1, "#ac835e");
+  m.box(x, .91, z - 1.13, frame + .04, .06, .16, "#8f6a4c");
   // Toward the door: the bed's open side.
   const open = s * x + frame / 2;
   if (w / 2 - open >= .8) {
     m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
-    m.box(s * (open + .4), .63, back + .45, .34, .27, .3, "#f1cf85");
+    m.box(s * (open + .4), .4, back + .725, .5, .008, .004, "#8a6a48");
+    m.box(s * (open + .4), .48, back + .73, .1, .02, .02, "#a8894f");
+    tableLamp(m, s * (open + .4) + .1, .63, back + .4);
+    books(m, s * (open + .4) - .25, s * (open + .4) - .08, .63, back + .5, .2, .22, n);
   }
   if (w / 2 - open >= 1.9)
-    m.box(s * (w / 2 - .45), .14, back + .75, .67, 1.17, 1.18, "#b18c68");
+  {
+    const wx = s * (w / 2 - .45);
+    m.box(wx, .14, back + .75, .67, 1.97, 1.18, "#b18c68");
+    m.box(wx - s * .336, .2, back + .75, .004, 1.85, .012, "#8a6a48");
+    for (const dz of [-.06, .06]) m.box(wx - s * .345, 1.1, back + .75 + dz, .02, .22, .02, "#a8894f");
+  }
   if (front - (z + 1.15) > 1.2) rug(m, x, z + 1.75, Math.min(frame, w - .6), 1, TEXTILES[(n + 2) % TEXTILES.length]!);
   const chosen = spots || ideal;
   const seats = room.people.map((p, k): InteriorSeat => {
@@ -110,7 +123,8 @@ function sitting({ m, w, back, front }: Area): HomePlace[] {
   const places = sofa(m, -.2, z, length, .52, Math.PI / 2);
   if (front - z > 2.2) {
     rug(m, -.2, z + 1.35, Math.min(2.6, w - .8), 1.6, "#91aaa0");
-    m.box(-.2, FLOOR, z + 1.3, .9, .3, .55, "#aa855f");
+    table(m, -.2, z + 1.3, .9, .55, .44, "#aa855f");
+    books(m, -.42, -.12, .44, z + 1.3, .2, .05, 2);
   }
   if (w >= 3.6 && front - z > 2) {
     places.push(homeSeat(w / 2 - .6, .56, z + 1.1, Math.PI, .4));
@@ -118,22 +132,22 @@ function sitting({ m, w, back, front }: Area): HomePlace[] {
     m.box(w / 2 - .3, .56, z + 1.1, .2, .45, .8, "#a26c59");
   }
   if (w - length >= 1.6) plant(m, w / 2 - .4, back + .4, 0, .9);
+  if (w - length >= 1.2) floorLamp(m, -.2 - length / 2 - .35, back + .35);
   return places;
 }
 
 // A counter along the back wall with the fridge at its end, and a small table with two chairs where there is room.
 function cooking({ m, w, back, front }: Area): HomePlace[] {
   const run = Math.max(1, w - 1.6), left = -w / 2 + .3;
-  m.box(left + run / 2, FLOOR, back + .45, run, .82, .82, "#85a39a");
-  m.box(left + run / 2, .96, back + .45, run + .08, .1, .9, "#eddfc5");
-  m.box(left + run + .55, FLOOR, back + .45, .8, 1.5, .8, "#c4cec0");
+  kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: run >= 1.6 });
+  fridge(m, left + run + .55, back + .05, .8, 1.5, .8, "#c4cec0");
   if (front - back < 3) return [homeStand(left + run / 2, back + 1.25, -Math.PI / 2, true)];
   const z = Math.min(back + 2.1, front - .8);
-  m.box(0, FLOOR, z, .4, .6, .4, "#9a7c5c");
-  m.box(0, .74, z, 1.4, .12, .9, "#d7b47f");
+  table(m, 0, z, 1.4, .9, .78, "#d7b47f", "#9a7c5c");
+  tableThings(m, 0, z, .78);
   return [-1, 1].map(side => {
     const facing = side > 0 ? Math.PI : 0;
-    chair(m, side * .95, z, "#cf9c6e", facing);
+    diningChair(m, side * .95, z, facing, "#9a7c5c", "#cf9c6e");
     return homeSeat(side * .95, .65, z, facing, .31);
   });
 }
@@ -156,10 +170,13 @@ function bathroom({ m, w, d, back, front }: Area): void {
 function counter(m: MeshSink, x: number, z: number, length: number, fridge: boolean): void {
   m.box(x, FLOOR, z + length / 2, .82, .82, length, "#85a39a");
   m.box(x, .96, z + length / 2, .9, .1, length + .08, "#eddfc5");
+  for (let i = 1; i < Math.round(length / .6); i++) m.box(x - .412, FLOOR + .08, z + i * length / Math.round(length / .6), .004, .66, .012, "#6d8a82");
   if (fridge) m.box(x, FLOOR, z + length + .5, .8, 1.5, .8, "#c4cec0");
 }
 
 function shelf(m: MeshSink, x: number, z: number, length: number): void {
-  m.box(x, FLOOR, z, length, 1.4, .4, "#8d6e52");
-  for (const [i, y] of [.45, .9].entries()) m.box(x, FLOOR + y, z + .02, length - .15, .28, .32, i ? "#b5735a" : "#7d9a84");
+  m.box(x, FLOOR, z - .17, length, 1.4, .04, "#8d6e52");
+  for (const y of [0, .45, .9, 1.36]) m.box(x, FLOOR + y, z, length, .04, .4, "#8d6e52");
+  for (const sx of [-1, 1]) m.box(x + sx * (length / 2 - .02), FLOOR, z, .04, 1.4, .4, "#8d6e52");
+  for (const [i, y] of [.04, .49, .94].entries()) books(m, x - length / 2 + .05, x + length / 2 - .05, FLOOR + y, z + .02, .3, .36, i * 4);
 }

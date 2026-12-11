@@ -8,6 +8,8 @@ import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { plant, rug } from "./city-interiors.ts";
+import { books, diningChair, floorLamp, picture, roundTable, table as woodTable, tableLamp } from "./furniture-detail.ts";
+import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
 import type { Block, RoomWalk } from "./plan-standing.ts";
 
@@ -135,10 +137,14 @@ function front({ m, w, back, front: limit }: PeriodArea, plan: Floorplan, piano:
   const far = -side;
   const bx = far * (w / 2 - .25);
   plan.place(bx, back + .95, .36, 1.5, () => {
-    m.box(bx, FLOOR, back + .95, .36, 1.9, 1.5, DARK);
-    for (const [i, y] of [.5, 1, 1.5].entries()) m.box(bx - far * .02, FLOOR + y, back + .95, .3, .3, 1.36, i % 2 ? "#8f5f4b" : "#6d7d6a");
+    m.box(bx - far * .16, FLOOR, back + .95, .04, 1.9, 1.5, DARK);
+    for (const y of [0, .48, .96, 1.44, 1.86]) m.box(bx, FLOOR + y, back + .95, .36, .04, 1.5, DARK);
+    for (const z of [-1, 1]) m.box(bx, FLOOR, back + .95 + z * .73, .36, 1.9, .04, DARK);
+    for (const [i, y] of [.04, .52, 1, 1.48].entries()) shelfBooks(m, bx, back + .95, FLOOR + y, far, i);
   });
   plan.place(side * (w / 2 - .4), back + .4, .5, .5, () => plant(m, side * (w / 2 - .4), back + .4, 0, .9));
+  const lx = side * 1.95, lz = back + Math.min(1, deep - .4) - .3;
+  plan.place(lx, lz, .34, .34, () => floorLamp(m, lx, lz));
   if (piano) {
     // The body with its lid down, the keyboard toward the room and the bench before it.
     const px = far * (w / 2 - 1.35), pz = back + 1, body = pz - .25;
@@ -160,13 +166,18 @@ function dining(area: PeriodArea, plan: Floorplan, side: number): void {
   const { m, w, back, front: limit } = area;
   const length = Math.min(2.6, w - 2.2), z = back + Math.max(1.15, (limit - back) / 2);
   const free = plan.place(0, z, length + 1, 2, () => {
-    m.box(0, .74, z, length, .08, .95, WOOD);
-    for (const dx of [-1, 1]) for (const dz of [-1, 1]) m.box(dx * (length / 2 - .1), FLOOR, z + dz * .38, .08, .6, .08, DARK);
+    woodTable(m, 0, z, length, .95, .78, WOOD, DARK);
+    tableThings(m, 0, z, .78);
     for (const x of chairs(length)) for (const s of [-1, 1]) seat(plan, m, x, z + s * .72, s, s < 0 ? (Math.sign(x) || 1) * (length / 2 + .35) : x);
   });
   if (!free) table(area, plan, -side, 1.8);
   const sx = side * (w / 2 - 1.3);
-  plan.place(sx, back + .28, 1.6, .5, () => m.box(sx, FLOOR, back + .28, 1.6, .9, .5, DARK));
+  plan.place(sx, back + .28, 1.6, .5, () => {
+    m.box(sx, FLOOR, back + .28, 1.6, .9, .5, DARK);
+    for (const dx of [-.4, .4]) m.box(sx + dx, FLOOR + .45, back + .535, .02, .1, .02, "#a8894f");
+    tableLamp(m, sx + .5, FLOOR + .9, back + .28);
+    picture(m, sx - .1, 1.75, back, 1, .7, "#6b4a32", 1);
+  });
   const cx = -side * (w / 2 - .45);
   plan.place(cx, back + .35, .8, .6, () => {
     m.box(cx, FLOOR, back + .35, .8, 2, .6, "#5b3b2a");
@@ -182,23 +193,19 @@ const chairs = (length: number): number[] => {
 // A dining chair whose back is on the side `s` (+1 toward +z).
 function seat(plan: Floorplan, m: MeshSink, x: number, z: number, s: number, aisleX = x): void {
   plan.homePlaces.push(homeSeat(x, .52, z, -s * Math.PI / 2, .22, aisleX));
-  m.box(x, FLOOR, z, .44, .32, .44, "#7a5236");
-  m.box(x, .46, z, .44, .06, .44, "#b5875b");
-  m.box(x, .52, z + s * .19, .44, .48, .06, "#7a5236");
+  diningChair(m, x, z, -s * Math.PI / 2, "#7a5236", "#b5875b");
 }
 
 // A kitchen counter along the back wall from the door's end, the fridge at that end, the hob and sink on it and tiles
 // above it.
 function counter({ m, w, back }: PeriodArea, plan: Floorplan, side: number, tiles: string, run: number): void {
   const fx = side * (w / 2 - .4);
-  plan.place(fx, back + .4, .7, .7, () => m.box(fx, FLOOR, back + .4, .7, 1.7, .7, "#dfe3dc"));
+  plan.place(fx, back + .4, .7, .7, () => fridge(m, fx, back + .05, .7, 1.7, .7));
   const length = Math.max(.9, Math.min(run, w - 1.9)), cx = side * (w / 2 - .85 - length / 2);
   plan.place(cx, back + .35, length, .64, () => {
-    m.box(cx, FLOOR, back + .33, length, .76, .62, "#3f5a66");
-    m.box(cx, .9, back + .33, length + .04, .06, .66, "#c49a66");
-    m.box(cx - side * length * .25, .96, back + .3, .56, .02, .5, "#3b3b3b");
-    m.box(cx + side * length * .2, .94, back + .3, .45, .03, .38, STEEL);
+    kitchenRun(m, { x: cx, back: back + .02, length, carcass: "#3f5a66", worktop: "#c49a66", sink: true, hob: true, side: -side });
     tileWall(m, cx - length / 2, cx + length / 2, back, .96, .62, tiles);
+    groutLines(m, cx - length / 2, cx + length / 2, back, .96, .62);
   });
 }
 
@@ -223,13 +230,13 @@ function table(area: PeriodArea, plan: Floorplan, s: number, length: number): vo
   const x = s * (w / 2 - .1 - (size + 1.1) / 2), z = deep >= 2.5 ? back + deep / 2 + .2 : back + .55, against = deep < 2.5;
   if (!plan.fits(x, against ? z + .25 : z, size + 1.1, against ? 1.5 : 2.1)) { bistro(area, plan, s); return; }
   plan.place(x, against ? z + .25 : z, size + 1.1, against ? 1.5 : 2.1, () => {
-    m.box(x, .74, z, size, .07, .85, "#c69d6d");
-    for (const dx of [-1, 1]) m.box(x + dx * (size / 2 - .1), FLOOR, z, .08, .6, .6, "#8a6a48");
+    woodTable(m, x, z, size, .85, .78, "#c69d6d", "#8a6a48");
+    tableThings(m, x, z, .78, Math.round(size * 10));
     for (const cx of chairs(size)) {
       seat(plan, m, x + cx, z + .7, 1);
       if (!against) seat(plan, m, x + cx, z - .7, -1, x - s * (size / 2 + .6));
     }
-    for (const dx of [-1, 1]) m.box(x + dx * (size / 2 + .3), FLOOR, z, .44, .78, .44, "#b5875b");
+    for (const dx of [-1, 1]) diningChair(m, x + dx * (size / 2 + .3), z, dx > 0 ? Math.PI : 0, "#8a6a48", "#b5875b");
   });
 }
 
@@ -238,13 +245,11 @@ function table(area: PeriodArea, plan: Floorplan, s: number, length: number): vo
 function bistro({ m, w, front: limit }: PeriodArea, plan: Floorplan, s: number): void {
   const z = limit - .5;
   for (const x of [s * (w / 4), 0]) if (plan.place(x, z, 2, .9, () => {
-    m.box(x, FLOOR, z, .12, .62, .12, "#8a6a48");
-    m.oval(x, .74, z, .42, .42, "#c69d6d", 14);
+    roundTable(m, x, z, .42, .78, "#c69d6d", "#8a6a48");
+    tableThings(m, x, z, .78, 1);
     for (const dx of [-1, 1]) {
       plan.homePlaces.push(homeSeat(x + dx * .72, .52, z, dx > 0 ? Math.PI : 0));
-      m.box(x + dx * .72, FLOOR, z, .44, .32, .44, "#7a5236");
-      m.box(x + dx * .72, .46, z, .44, .06, .44, "#b5875b");
-      m.box(x + dx * .91, .52, z, .06, .48, .44, "#7a5236");
+      diningChair(m, x + dx * .72, z, dx > 0 ? Math.PI : 0, "#7a5236", "#b5875b");
     }
   })) return;
 }
@@ -256,11 +261,14 @@ function study({ m, w, back }: PeriodArea, plan: Floorplan, side: number): void 
     m.box(dx, .74, back + .45, 1.3, .06, .7, WOOD);
     for (const s of [-1, 1]) m.box(dx + s * .5, FLOOR, back + .45, .22, .6, .62, DARK);
     m.box(dx, .8, back + .3, .4, .04, .3, "#e8e0c8");
+    tableLamp(m, dx - .45, .8, back + .2);
   });
   plan.place(dx, back + 1.25, .5, .5, () => seat(plan, m, dx, back + 1.2, 1));
   for (const x of [0, side * 1.1]) plan.place(x, back + .22, 1, .36, () => {
-    m.box(x, FLOOR, back + .2, 1, 1.9, .34, DARK);
-    for (const y of [.55, 1.05, 1.55]) m.box(x, FLOOR + y, back + .22, .9, .28, .26, y > 1 ? "#6d7d6a" : "#8f5f4b");
+    m.box(x, FLOOR, back + .04, 1, 1.9, .04, DARK);
+    for (const y of [0, .5, 1, 1.5, 1.86]) m.box(x, FLOOR + y, back + .2, 1, .04, .34, DARK);
+    for (const s of [-1, 1]) m.box(x + s * .48, FLOOR, back + .2, .04, 1.9, .34, DARK);
+    for (const [i, y] of [.04, .54, 1.04, 1.54].entries()) books(m, x - .44, x + .44, FLOOR + y, back + .21, .26, .36, i * 3 + Math.round(x * 7));
   });
   plan.place(side * (w / 2 - .4), back + .4, .5, .5, () => plant(m, side * (w / 2 - .4), back + .4, 0, .9));
 }
@@ -294,4 +302,21 @@ function attic({ m, w, back }: PeriodArea, plan: Floorplan, beams: string, studi
     m.box(x, FLOOR, back + .35, width, height, depth, color);
     m.box(x, FLOOR + height, back + .35, width + .03, .04, depth + .03, "#3e2c20");
   });
+}
+
+// Books along a bookcase standing on an end wall (its spines toward the room, across x), on the shelf at y.
+function shelfBooks(m: MeshSink, x: number, z: number, y: number, far: number, seed: number): void {
+  for (let i = 0, at = z - .68; at < z + .66; i++) {
+    const w = .028 + (i * 7 + seed) % 5 * .007, h = .3 + (i * 5 + seed) % 4 * .03;
+    if (at + w > z + .68) break;
+    m.box(x + far * .01, y, at + w / 2, .26, h, w * .94, ["#8f5f4b", "#6d7d6a", "#b8935f", "#3f5a66", "#a34e3c", "#d8c9a3"][(i * 3 + seed) % 6]!);
+    at += w + ((i + seed) % 9 === 4 ? .06 : .002);
+  }
+}
+
+// The grout between wall tiles over a counter, every 15 cm each way.
+function groutLines(m: MeshSink, x0: number, x1: number, back: number, y: number, h: number): void {
+  const grout = "#c9c6bc";
+  for (let x = x0 + .15; x < x1 - .05; x += .15) m.box(x, y, back + .037, .006, h, .002, grout);
+  for (let yy = y + .15; yy < y + h - .05; yy += .15) m.box((x0 + x1) / 2, yy, back + .037, x1 - x0, .006, .002, grout);
 }

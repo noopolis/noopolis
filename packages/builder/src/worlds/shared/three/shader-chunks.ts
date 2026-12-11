@@ -127,16 +127,17 @@ void main(){
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*nightGlow);
   if(lampFlag<0.5 && lightOn>0.) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && roomLampDir.y>0.1){
+    // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
+    float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
+    vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
+    c=shaded*warm+vec3(.28,.05,.06)*ndl;
+  }
   // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
   if(smoothLit>0.5 && lampFlag<0.5){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
     vec3 ambient=sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
-    c+=inkBase*ambient*.75*max(dot(N,V),0.);
-  }
-  if(lampFlag<0.5 && roomLampDir.y>0.1){
-    float ndl=clamp(dot(N,roomLampDir),0.,1.);
-    vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
-    c=shaded*warm+vec3(.28,.05,.06)*ndl;
+    c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
   fragColor=vec4(skyTint(c),opacity);
 }`;

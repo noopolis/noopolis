@@ -6,15 +6,16 @@ import { ball, hair, skin, trim, type MeshSink } from "./look-kit.ts";
 import { tube, type TubePoint } from "./look-tube.ts";
 import { front, headOf, type Head } from "./look-person-head.ts";
 import type { Age, Brows, Eyes, Mouth, Nose } from "./look-person-traits.ts";
-import type { FaceExpression } from "../../core/index.ts";
+import type { FaceExpression, Presentation } from "../../core/index.ts";
 
-const ink = "#1b1412", white = "#f3efe8", inside = "#3a1714", teeth = "#efe9dc";
+const ink = "#1b1412", white = "#f7f3ec", inside = "#3a1714", teeth = "#efe9dc", rouge = "#9a3f4a";
 
-interface Kind { eyes: Eyes; brows: Brows; nose: Nose; mouth: Mouth }
+interface Kind { eyes: Eyes; brows: Brows; nose: Nose; mouth: Mouth; presents: Presentation }
 
-// Half the width and half the height of an eye's opening, by kind.
+// Half the width and half the height of an eye's opening, by kind: a touch larger than life, so the eyes still read
+// when the whole face is a few dozen pixels tall.
 const eyeSize: Readonly<Record<Eyes, readonly [number, number]>> = {
-  dot: [.0125, .0088], round: [.0135, .0102], almond: [.0148, .0086], narrow: [.015, .007], wide: [.0155, .011],
+  dot: [.0145, .0102], round: [.0155, .0118], almond: [.017, .0099], narrow: [.0172, .0082], wide: [.0178, .0126],
 };
 
 // How an expression moves the face: lids (upper raised, lower raised), brows (inner end, whole), mouth corners,
@@ -34,7 +35,7 @@ const across = (h: Head, z0: number, z1: number, y: (t: number) => number, r: (t
     return [front(h, z) + lift, y(t), z, r(t)];
   });
 
-function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose): void {
+function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose, her: boolean): void {
   const [w, t] = eyeSize[kind], z = side * h.rz * .4, y = h.y + .002, x = front(h, z) - .0026;
   // A shallow white, almost flush with the face, the iris and pupil flat on it, a glint; the lids frame the opening.
   ball(m, x, y, z, .0034, t * 1.1, w * 1.02, white, 14);
@@ -48,7 +49,10 @@ function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose): void {
   const inner = -side, span = (k: number): [number, number] => [z + inner * w * k, z - inner * w * k];
   const [a, b] = span(1.15), [c, d] = span(1.02);
   tube(m, across(h, a, b, (u) => top(u * inner) + .0026, (u) => .0036 * (1 - .3 * u * u), -.001), skin, 8, .6, .94);
-  tube(m, across(h, c, d, (u) => top(u * inner), (u) => .0026 * (1 - .4 * u * u), .0008), ink, 6, .55);
+  const lash = her ? .0038 : .003;
+  tube(m, across(h, c, d, (u) => top(u * inner), (u) => lash * (1 - .4 * u * u), .0008), ink, 6, .55);
+  // Her lashes sweep out past the outer corner.
+  if (her) tube(m, [[front(h, d) + .0008, top(1) - .0004, d, lash * .7], [front(h, d - inner * w * .35) - .0004, top(1) + .0034, d - inner * w * .35, .0012]], ink, 5, .55);
   tube(m, across(h, a, b, (u) => bottom(u) - .0016, (u) => (.0026 + pose.lower * .0016) * (1 - .3 * u * u), -.0008), skin, 8, .6, 1.02);
   // The fold above the lid and a hint of the socket's shade under the brow.
   tube(m, across(h, c, d, (u) => top(u * inner) + .0074, () => .0016, -.0012), skin, 6, .6, .84);
@@ -56,7 +60,7 @@ function eye(m: MeshSink, h: Head, side: number, kind: Eyes, pose: Pose): void {
 
 function brow(m: MeshSink, h: Head, side: number, kind: Brows, pose: Pose): void {
   const z0 = side * h.rz * .14, z1 = side * h.rz * .66, base = h.y + .018 + pose.brow;
-  const arch = kind === "arched" ? .006 : kind === "straight" ? .0015 : .0035, thick = kind === "thick" ? .0044 : kind === "thin" ? .0026 : .0034;
+  const arch = kind === "arched" ? .006 : kind === "straight" ? .0015 : .0035, thick = kind === "thick" ? .0058 : kind === "thin" ? .0034 : .0045;
   // t runs from the inner end (-1) to the outer (1); the inner end lifts when worried.
   tube(m, across(h, z0, z1, (t) => base + arch * (1 - t * t) + pose.browInner * (1 - t) / 2 - .002 * Math.max(0, t), (t) => thick * (1 - .35 * Math.max(0, t)), .0012, 6),
     hair, 6, .5, 1);
@@ -73,7 +77,7 @@ function nose(m: MeshSink, h: Head, kind: Nose): void {
   }
 }
 
-function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose): void {
+function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose, her: boolean): void {
   const half = (kind === "small" ? .0135 : kind === "grin" ? .021 : kind === "full" ? .019 : .0175) * pose.wide;
   const full = kind === "full" ? 1.3 : kind === "small" ? .85 : 1, y = h.y - .051, smile = kind === "smile" || kind === "grin" ? .0012 : 0;
   // Corners lift or drop along a curve that is flat in the middle.
@@ -83,7 +87,7 @@ function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose): void {
     tube(m, Array.from({ length: 9 }, (_, i): TubePoint => {
       const t = -1 + i / 4, z = half * t;
       return [surface(z) + lift, curve(t) + dy + gap(t), z, r * (1 - .55 * t * t)];
-    }), skin, 8, .55, shade);
+    }), her ? rouge : skin, 8, .55, her ? shade + .3 : shade);
   if (pose.open > 0) {
     // Parted lips: a dark mouth between them and the upper teeth.
     ball(m, surface(0) - .003, y - pose.open * .45, 0, .004, pose.open * .62, half * .78, inside, 12);
@@ -94,7 +98,7 @@ function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose): void {
   // The line between the lips, and a shadow under the lower lip.
   if (pose.open <= 0) tube(m, Array.from({ length: 9 }, (_, i): TubePoint => {
     const t = -1 + i / 4;
-    return [surface(half * t) + .0014, curve(t), half * t * 1.04, .0021];
+    return [surface(half * t) + .0014, curve(t), half * t * 1.04, .0027];
   }), inside, 5, .6);
   tube(m, across(h, -half * .6, half * .6, () => y - .0135 - pose.open, () => .0022, -.0016, 4), skin, 6, .6, .82);
   if (pose.cheeks > 0) for (const side of [-1, 1])
@@ -103,11 +107,11 @@ function mouth(m: MeshSink, h: Head, kind: Mouth, pose: Pose): void {
 
 /** The close-up face of a person in an expression. */
 export function drawCloseFace(m: MeshSink, age: Age, kind: Kind, expression: FaceExpression): void {
-  const h = headOf(age, true), pose = poses[expression];
+  const h = headOf(age, true), pose = poses[expression], her = kind.presents === "woman" && age !== "child";
   for (const side of [-1, 1]) {
-    eye(m, h, side, kind.eyes, pose);
+    eye(m, h, side, kind.eyes, pose, her);
     brow(m, h, side, kind.brows, pose);
   }
   nose(m, h, kind.nose);
-  mouth(m, h, kind.mouth, pose);
+  mouth(m, h, kind.mouth, pose, her);
 }
