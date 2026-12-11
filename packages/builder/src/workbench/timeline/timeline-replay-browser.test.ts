@@ -71,8 +71,8 @@ async function dropBack(page: Page, back: number): Promise<void> {
 }
 
 const bannerTick = async (page: Page): Promise<number> => Number(await page.locator(".live-replay-banner").getAttribute("data-replay-tick"));
-const replayPast = (page: Page, n: number): Promise<unknown> => page.waitForFunction((at) =>
-  Number(document.querySelector(".live-replay-banner")?.getAttribute("data-replay-tick")) > at, n, { timeout: 30_000 });
+const replayPast = (page: Page, n: number, timeout = 30_000): Promise<unknown> => page.waitForFunction((at) =>
+  Number(document.querySelector(".live-replay-banner")?.getAttribute("data-replay-tick")) > at, n, { timeout });
 const paneTick = async (page: Page): Promise<number> => Number(await page.locator(".orbit-pane").getAttribute("data-live-tick"));
 const dockTick = async (page: Page): Promise<number> => Number(await page.locator(".live-dock").getAttribute("data-live-tick"));
 
@@ -141,11 +141,11 @@ test("dropping the timeline in the past replays the recorded city, and Back to l
   if (SHOT_DIR) await page.screenshot({ path: path.join(SHOT_DIR, "replay-after-drop.png") });
 
   // Play moves the replay on at once at the chosen speed: at 1x a tick lasts 15 s, and the next lands within a read
-  // (under a second here), as the live run's first step does.
+  // (under a second here, 4x throttled included), as the live run's first step does, not a whole tick later.
   const speeds = page.getByRole("radiogroup", { name: "Playback speed" });
   await speeds.getByText("1×", { exact: true }).click();
   await banner.getByRole("button", { name: "Play replay" }).click();
-  await replayPast(page, tick);
+  await replayPast(page, tick, 5_000);
   assert.equal(await bannerTick(page), tick + 1);
   await banner.getByRole("button", { name: "Pause replay" }).click();
   await speeds.getByText("60×", { exact: true }).click();
