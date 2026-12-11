@@ -37,7 +37,7 @@ describe("a couple whose minds are inner councils", () => {
     for (const id of ["mara", "julian"]) {
       const history = await started.history(id);
       expect(history.messages.map((message) => message.from + ": " + message.text)).toEqual(said.map((line) => line.agent + ": " + line.text));
-      expect(history.messages.every((message) => message.room === "aloud:The flat")).toBe(true);
+      expect(history.messages.map((message) => message.room)).toEqual(said.map((line) => (line.agent === id ? "said:" : "heard:") + "flat"));
     }
     expect(started.councils("julian").map((council) => council.said)).toEqual(said.filter((line) => line.agent === "julian").map((line) => line.text));
     // The parts' advice never reaches the world: nobody heard "Keep it kind."
