@@ -1,10 +1,11 @@
 import { detailedRobotParts } from "./robot-body.ts";
+import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
 import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
+import type { Palette, Point, RestTag, SceneCamera, RobotHardware } from "../layout/index.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
@@ -23,6 +24,8 @@ export interface RobotBody {
   carrierMesh?: CityMesh | undefined;
   // A body look other than the robot: its own models replace the robot's (body-look-models.ts).
   look?: LookModel | undefined;
+  // What it rests on at home (home-place.ts), which its acting poses it for.
+  rest?: RestTag | undefined;
 }
 
 // A seated agent rendered inside an open-cabin vehicle, with a lightweight mesh when distant.
@@ -75,6 +78,8 @@ export interface BodyPart {
   roomLight?: number | undefined;
   deformation?: readonly number[] | undefined;
   alpha?: number | undefined;
+  // Its bone matrices, when the body is posed at rest (body-acting.ts).
+  pose?: Float32Array | undefined;
 }
 
 // The detailed bodies of one model (the base floor, or a cutaway layer) and the figures they replace.
@@ -198,11 +203,16 @@ function idleTime(motion: unknown, tick: number | undefined): number | undefined
   return motion && typeof motion === "object" && "idle" in motion && typeof motion.idle === "number" ? motion.idle : tick * idleTickSeconds;
 }
 
-function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
-  dress: WornLook | undefined, face: FaceExpression | undefined): BodyPart[] {
-  const { body, item, idle, id, at, scale } = candidate;
+// Which way a body faces, as cos and sin.
+function turnOf({ body, item }: { body: RobotBody; item: ItemFields }): readonly number[] {
   const heading = body.heading ?? item.heading ?? 0;
-  const turn = body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
+  return body.heading === undefined && item.turn ? item.turn : [Math.cos(heading), Math.sin(heading)];
+}
+
+function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt: number | undefined, outfits: CityMesh["outfits"], looks: CityMesh["looks"],
+  dress: WornLook | undefined, face: FaceExpression | undefined, acting: FrameActing): BodyPart[] {
+  const { body, item, idle, id, at, scale } = candidate;
+  const heading = body.heading ?? item.heading ?? 0, turn = turnOf(candidate);
   const step = body.posture === "standing" ? item.step || 0 : 0;
   // A seated furnishing carries no look of its own; the scene's looks dress it by id.
   const profile = looks?.profile?.(id);
@@ -213,10 +223,14 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
     const live = idleAt !== undefined && Number.isFinite(idleAt);
-    const deformation = live ? packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle)) : undefined;
     const shown = face && look.face(face, live && blinking(id, idleAt)), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
-    return meshes.map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
-      ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }) }));
+    // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
+    const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
+    const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face);
+    const deformation = live && !resting ? packIdle(bodyIdle(look.look, id, look.pose, idleAt, !idle)) : undefined, pose = resting?.pose;
+    const things = resting?.props.flatMap((prop) => look.prop(prop) ?? []) ?? [];
+    return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step, ink, palette: look.palette,
+      ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }) }));
   }
   const ink = body.ink ?? item.ink ?? [];
   const motion = idle && tick !== undefined && Number.isFinite(tick) ? robotBodyMotion(id, body.posture, tick, body.activity) : null;
@@ -287,11 +301,13 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     candidates.length = limit;
   }
   const close = closest(candidates), face = faceOf(motion);
+  const acting: FrameActing = { talking: (id) => face?.(id) === "talking",
+    mates: matesOf(candidates.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const tick = motionTick(motion);
     const parts = bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn),
-      close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined);
+      close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined, acting);
     idleVisible ||= candidate.idle;
     if (rider) {
       detailedRiders ??= new Map();

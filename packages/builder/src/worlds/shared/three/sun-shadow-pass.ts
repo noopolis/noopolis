@@ -8,7 +8,7 @@ import {
 } from "three";
 import type { ShadowQuality } from "../../core/index.ts";
 import {
-  bodyGaitShader, screenToPlane, type AxisView, type Vec3,
+  bodyGaitShader, bodySkinShader, screenToPlane, type AxisView, type Vec3,
 } from "../layout/index.ts";
 import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
@@ -39,12 +39,13 @@ in vec4 itemIdle;
 in float itemRoom;
 uniform mat4 sunLightMatrix;
 ${bodyMotionShader}
+${bodySkinShader}
 ${bodyGaitShader}
 ${treePointShader}
 vec3 worldPoint(vec3 p){
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else {
-    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodySkinPoint(bodyMotionPoint(p,itemDeformation,itemGait,itemIdle));
     p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
   }
   vec2 t=itemTurnStep.xy;
@@ -67,12 +68,12 @@ function shadowSize(tier: ShadowQuality): number {
   return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
 }
 
-function makeDepthMaterial(vertexShader: string, lightMatrix: { value: Matrix4 }): RawShaderMaterial {
+function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture } }): RawShaderMaterial {
   return new RawShaderMaterial({
     vertexShader,
     fragmentShader: shadowFragment,
     glslVersion: GLSL3,
-    uniforms: { sunLightMatrix: lightMatrix },
+    uniforms,
     side: DoubleSide,
     colorWrite: false,
     depthWrite: true,
@@ -126,12 +127,13 @@ export class SunShadowPass {
   private hasRendered = false;
   private deferred = false;
 
-  constructor(renderer: WebGLRenderer) {
+  // `bodies`: the posed bodies' bone matrices (body-draws.ts), so a posed person casts its pose.
+  constructor(renderer: WebGLRenderer, bodies?: { bodyPoses: { value: Texture } }) {
     this.renderer = renderer;
     this.empty.minFilter = NearestFilter;
     this.empty.magFilter = NearestFilter;
-    this.staticMaterial = makeDepthMaterial(staticShadowVertex, this.uniforms.sunLightMatrix);
-    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, this.uniforms.sunLightMatrix);
+    this.staticMaterial = makeDepthMaterial(staticShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix });
+    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, ...bodies });
   }
 
   /** Depth caster materials so `warm()` can compile them asynchronously during mount. */

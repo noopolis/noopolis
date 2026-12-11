@@ -1,4 +1,5 @@
 import type { Posture } from "./city-solids.ts";
+import { scaleRest, type RestTag } from "./home-place.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
@@ -20,6 +21,8 @@ export interface HouseRoutineSpot {
   floorY: number;
   posture: Posture;
   room: HouseRoomType;
+  // What the body rests on there, when the furniture says (home-place.ts).
+  rest?: RestTag | undefined;
 }
 
 const SLEEP_START = 22 * 60 + 30;
@@ -119,6 +122,7 @@ export function houseRoomSpot(
     inside: { id: site.building.id, floor: target.floor },
     posture: slot.posture,
     room: roomType,
+    ...(slot.rest && { rest: scaleRest(slot.rest, floor.sy) }),
   };
 }
 
@@ -144,6 +148,7 @@ export function houseRoutineSpot(
       inside: berth.inside,
       posture: "sleeping",
       room: "bedroom",
+      rest: { kind: "bed" },
     };
   }
   return houseRoomSpot(site, personId, phase, readFloor);

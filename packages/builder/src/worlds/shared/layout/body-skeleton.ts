@@ -9,15 +9,21 @@ type Vec3 = Triple;
 export type Mat3 = [number, number, number, number, number, number, number, number, number];
 export type SkeletonShape = "standing" | "seated" | "lying";
 
-export const bone = Object.freeze({ pelvis: 1, chest: 2, head: 3, upperArm: [4, 7], forearm: [5, 8], hand: [6, 9], thigh: [10, 13], shin: [11, 14], foot: [12, 15] });
-export const boneCount = 16;
+// `prop` is no part of the body: it carries what the body uses where it lies (a laptop on the table, a pot on the stove).
+export const bone = Object.freeze({ pelvis: 1, chest: 2, head: 3, upperArm: [4, 7], forearm: [5, 8], hand: [6, 9], thigh: [10, 13], shin: [11, 14], foot: [12, 15],
+  prop: 16 });
+export const boneCount = 17;
 // Each bone's parent (0 for the root and for "no bone").
-export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14];
+export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14, 0];
 // Twelve floats a bone: three rows of a 3x4 matrix taking a rest point to its posed place.
 export const poseFloats = boneCount * 12;
 
 /** What the skeleton needs to know of a body's frame (look-person-traits.ts Frame). */
 export interface SkeletonMeasures { armZ: number; legZ: number; tune: number; legR: number }
+
+/** How a shared model is skinned: its body's rest skeleton and measures, and the one bone that carries all of it when
+ * one does (a head part, a phone in a hand; 0 leaves a thing on a table where it lies in the body's frame). */
+export interface MeshSkin { rest: RestSkeleton; measures: SkeletonMeasures; bone?: number | undefined }
 
 /** Where each bone turns at rest (its pivot), and the far end of each limb's last bone, in the model frame. */
 export interface RestSkeleton {
@@ -99,9 +105,10 @@ function onChain(p: Vec3, chain: readonly Vec3[], bones: readonly number[], pare
   return [own, own, 0];
 }
 
-/** Which bones move a model point at rest, and how much the second one does: [first, second, weight of the second]. */
-export function boneOf(point: readonly number[], rest: RestSkeleton, m: SkeletonMeasures, head = false): [number, number, number] {
-  if (head) return [bone.head, bone.head, 0];
+/** Which bones move a model point at rest, and how much the second one does: [first, second, weight of the second].
+ * `fixed` names the one bone of a part that moves whole. */
+export function boneOf(point: readonly number[], rest: RestSkeleton, m: SkeletonMeasures, fixed?: number): [number, number, number] {
+  if (fixed !== undefined) return [fixed, fixed, 0];
   const j = rest.joints, dy = j[bone.pelvis]![1] - (rest.kind === "seated" ? .42 : rest.kind === "lying" ? .1 : .45);
   const p: Vec3 = [point[0] ?? 0, (point[1] ?? 0) - dy, point[2] ?? 0], at: Vec3 = [p[0], p[1] + dy, p[2]];
   const side = p[2] < 0 ? 0 : 1;
@@ -133,10 +140,10 @@ export function boneOf(point: readonly number[], rest: RestSkeleton, m: Skeleton
 }
 
 /** Two floats a vertex for a six-float vertex buffer: the first bone, and the second bone plus its weight (under 1). */
-export function bakeBones(vertices: ArrayLike<number>, rest: RestSkeleton, m: SkeletonMeasures, head = false): Float32Array {
+export function bakeBones(vertices: ArrayLike<number>, rest: RestSkeleton, m: SkeletonMeasures, fixed?: number): Float32Array {
   const count = Math.floor(vertices.length / 6), out = new Float32Array(count * 2);
   for (let i = 0; i < count; i++) {
-    const [a, b, w] = boneOf([vertices[i * 6]!, vertices[i * 6 + 1]!, vertices[i * 6 + 2]!], rest, m, head);
+    const [a, b, w] = boneOf([vertices[i * 6]!, vertices[i * 6 + 1]!, vertices[i * 6 + 2]!], rest, m, fixed);
     out[i * 2] = a;
     out[i * 2 + 1] = b + Math.min(.995, Math.max(0, w));
   }

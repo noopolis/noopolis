@@ -32,6 +32,8 @@ export interface TrafficItem {
   roomLight?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
+  // A posed person's bone matrices (body-pose.ts skinMatrices), for a model that has a skin.
+  pose?: Float32Array | undefined;
 }
 
 // The cutaway over a scene: its layers, the figures hidden in them, the building it opens (`id`), that building's

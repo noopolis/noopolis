@@ -60,7 +60,7 @@ function meshesOf(model: LookModel, level: StageShot["level"], shut: boolean): C
   return face ? [...model.close, face] : [...model.close];
 }
 
-function geometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point, mesh: CityMesh) => Point): BufferGeometry {
+export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point, mesh: CityMesh) => Point): BufferGeometry {
   const position: number[] = [], tint: number[] = [], normal: number[] = [];
   const own = [...model.ink] as const;
   let smooth = true;
@@ -93,7 +93,7 @@ function geometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point
 }
 
 // Every authored model file, so a stage shows the models the world draws once they have loaded.
-const bodyFiles = ["far", "cat", "horse", ...new Set(dogBreeds)];
+export const bodyFiles = ["far", "cat", "horse", ...new Set(dogBreeds)];
 
 /** An id that draws a look's variant (a dog's breed, a cat's coat), for portraits of each. */
 export function stageId(look: BodyLookId, variant: string): string {
@@ -127,7 +127,7 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
     const walking = frame.walk !== undefined, idle = packIdle(bodyIdle(shot.look, shot.id, shot.posture, frame.at, walking));
     const step = walking ? Math.sin(frame.walk ?? 0) : 0;
     const shown = meshesOf(model, shot.level, shot.look === "person" && blinking(shot.id, frame.at));
-    const built = geometry(model, shown, (p, mesh) => gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait, mesh.idleFrame?.[3]));
+    const built = stageGeometry(model, shown, (p, mesh) => gaitPoint(idlePoint(p, idle, mesh.gait, mesh.idleFrame), step, mesh.gait, mesh.idleFrame?.[3]));
     const body = new Mesh(built, material);
     scene.add(body);
     gl.render(scene, camera);

@@ -20,6 +20,10 @@ export interface BodyPose {
   head: Vec3;
   hands: [LimbGoal, LimbGoal];
   feet: [LimbGoal, LimbGoal];
+  // How much the back seeks a backrest behind it (0 to 1), which the acting slides the hips for (body-acting.ts).
+  lean?: number | undefined;
+  // Where the things it uses lie (the prop bone's place): a laptop or a plate on the table, a pot on the stove.
+  place?: Vec3 | undefined;
 }
 
 const identity = (): Mat3 => [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -118,6 +122,7 @@ export function solvePose(rest: RestSkeleton, pose: BodyPose): SolvedPose {
     const extra = goal.turn ? euler(goal.turn) : identity();
     set(c, tip, absolute ? extra : mul(turn[b]!, extra));
   };
+  set(bone.prop, pose.place ? [...pose.place] : [0, 0, 0], identity());
   for (const i of [0, 1]) {
     limb([bone.upperArm[i]!, bone.forearm[i]!, bone.hand[i]!], bone.chest, pose.hands[i]!, [-1, 0, 0], false, [-.3, -.3, i ? 1 : -1]);
     limb([bone.thigh[i]!, bone.shin[i]!, bone.foot[i]!], bone.pelvis, pose.feet[i]!, [1, 0, 0], true, [1, .3, 0]);

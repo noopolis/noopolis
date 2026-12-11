@@ -49,7 +49,7 @@ export class HomeWalks {
     const previous = this.stops.get(base.id);
     const home = !anchor.offstage && anchor.inside ? anchor : undefined;
     const pose = spot ? { ...base, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside,
-      seated: false, posture: spot.posture } : base;
+      seated: false, posture: spot.posture, rest: spot.rest } : base;
     const point = home && this.walkPoint(home, spot);
     const stop: Stop = { place, phase, pose, point };
     const start = previous?.point ?? this.arrivals.get(base.id);

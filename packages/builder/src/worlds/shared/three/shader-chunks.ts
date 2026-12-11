@@ -1,7 +1,7 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { bodyGaitShader, bodyIdleShader, lamplight, solidAlpha } from "../layout/index.ts";
+import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, solidAlpha } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 
@@ -68,12 +68,13 @@ in vec4 itemPaletteB;
 in vec4 itemIdle;
 uniform bool trafficPass;
 ${bodyMotionShader}
+${bodySkinShader}
 ${bodyGaitShader}
 ${treePointShader}
 vec3 worldPoint(vec3 p) {
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else {
-    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodySkinPoint(bodyMotionPoint(p,itemDeformation,itemGait,itemIdle));
     p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
   }
   vec2 t=itemTurnStep.xy;

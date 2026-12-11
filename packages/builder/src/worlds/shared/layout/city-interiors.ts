@@ -61,7 +61,7 @@ export function kitchen(m: MeshSink, x: number, z: number): HomePlace[] {
   for (const row of [1, -1]) for (const side of [-1, 1]) {
     const sx = x + side * .83, sz = z + .48 + row * .87, facing = -row * deskHeading;
     chair(m, sx, sz, "#cf9c6e", facing);
-    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37));
+    spots.push(homeSeat(sx, chairTop, sz, facing, .31, x + side * 1.37, { kind: "table" }));
   }
   m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");

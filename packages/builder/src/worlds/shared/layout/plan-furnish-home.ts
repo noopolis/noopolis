@@ -141,14 +141,14 @@ function cooking({ m, w, back, front }: Area): HomePlace[] {
   const run = Math.max(1, w - 1.6), left = -w / 2 + .3;
   kitchenRun(m, { x: left + run / 2, back: back + .04, length: run, depth: .8, carcass: "#85a39a", worktop: "#eddfc5", sink: true, hob: run >= 1.6 });
   fridge(m, left + run + .55, back + .05, .8, 1.5, .8, "#c4cec0");
-  if (front - back < 3) return [homeStand(left + run / 2, back + 1.25, -Math.PI / 2, true)];
+  if (front - back < 3) return [homeStand(left + run / 2, back + 1.25, -Math.PI / 2, true, { kind: "stove" })];
   const z = Math.min(back + 2.1, front - .8);
   table(m, 0, z, 1.4, .9, .78, "#d7b47f", "#9a7c5c");
   tableThings(m, 0, z, .78);
   return [-1, 1].map(side => {
     const facing = side > 0 ? Math.PI : 0;
     diningChair(m, side * .95, z, facing, "#9a7c5c", "#cf9c6e");
-    return homeSeat(side * .95, .65, z, facing, .31);
+    return homeSeat(side * .95, .65, z, facing, .31, side * .95, { kind: "table" });
   });
 }
 

@@ -18,6 +18,8 @@ export function sofa(m: MeshSink, x: number, z: number, width: number, top: numb
     const along = side * lane / 2, forward = .10;
     box(along, forward, top - pad, lane - .025, pad, .46, "#e4a586");
     const [cx, cz] = centre(along, forward);
-    return { at: [cx, top, cz], heading, aisleX: centre(side * (width / 2 - .13), .61)[0], posture: "seated" };
+    return { at: [cx, top, cz], heading, aisleX: centre(side * (width / 2 - .13), .61)[0], posture: "seated",
+      // The arm is on the cushion's outer side: the sitter's left (-Z) on the +along cushion.
+      rest: { kind: "sofa", armrest: side > 0 ? -1 : 1, back: forward + .14, backTop: .49, front: .23, arm: lane / 2, armTop: .13 } };
   });
 }

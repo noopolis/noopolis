@@ -1,7 +1,8 @@
 // Headless close-ups of Mara and Julián in their Almagro flat (society/scene-covid-couple) at a few times of day,
 // frame strips through what they do there, and the frame times of the close-up. Run against a dev server:
 //   node --conditions=noopolis-source scripts/couple-shots.ts --origin=http://localhost:56700/ --out=<dir>
-//   [--times=07:10,10:30,19:10,21:00,23:30] [--frames=8] [--span=20] [--measure=10] [--zoom=1.6]
+//   [--times=07:10,10:30,19:10,21:00,23:30] [--frames=8] [--span=20] [--measure=10] [--zoom=1.6] [--tilt=.5] [--yaw=]
+//   [--pan=x,y] (an orbit pan to another room) [--tag=] (added to the file names) [--crop=w:h:x:y]
 import { execFile } from "node:child_process";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -56,12 +57,14 @@ async function shoot(browser: Browser, origin: string, time: string, out: string
   page.on("pageerror", (e) => console.error(`[${time}] ${e.message}`));
   page.on("console", (m) => { if (m.type() === "error") console.error(`[${time}] ${m.text().slice(0, 300)}`); });
   await page.addInitScript(arm);
-  const name = time.replace(":", "");
+  const name = time.replace(":", "") + arg("tag", "");
   try {
     const scene = registryDocument("society/scene-covid-couple") as Society;
     const project: Society = { ...scene, liveWeather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 } };
     await openWorldForCapture(page, origin, project, { targetTime: time, settleTicks: 2, waitRenderFrames: 40,
-      camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: Number(arg("zoom", "1.6")), tilt: .5 }, readyTimeoutMs: 180_000 });
+      camera: { floor: { place: "home-mara-julian", index: 3 }, zoom: Number(arg("zoom", "1.6")), tilt: Number(arg("tilt", ".5")),
+        ...(arg("yaw", "") && { yaw: Number(arg("yaw", "0")) }),
+        ...(arg("pan", "") && { orbitPan: { x: Number(arg("pan", "0,0").split(",")[0]), y: Number(arg("pan", "0,0").split(",")[1]) } }) }, readyTimeoutMs: 180_000 });
     await painted(page);
     const close = path.join(out, `${name}-close.png`);
     await page.screenshot({ path: close });

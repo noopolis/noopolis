@@ -43,7 +43,8 @@ const pick = <K extends string>(weights: readonly (readonly [K, number])[], u: n
 const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [["settled", 3], ["back", 3], ["slouch", 2], ["cross", 3], ["figure", 1.5],
   ["phone", 2.5], ["tuck", 1.5], ["curl", 1], ...(place.armrest ? [["armrest", 3] as const] : []), ...(place.mate ? [] : [["lie", 2] as const])];
 const pairWeights: readonly (readonly [PairKey, number])[] = [["lean", 3], ["hold", 2], ["feet", 2], ["lap", 1]];
-const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2], ["elbows", 1]];
+const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2]];
+const tableWeights: readonly (readonly [ChairKey, number])[] = [...chairWeights, ["elbows", 2]];
 
 interface Key { name: string; start: number; build(): HeldPose }
 
@@ -51,11 +52,11 @@ interface Key { name: string; start: number; build(): HeldPose }
 function keyAt(input: ActInput, t: number): Key {
   const { id, rest, place, mateId } = input, seed = liveNoise(id, "body-acting"), v = liveNoise(id, "body-acting-side");
   if (place.kind === "bed") return { name: "bed", start: -Infinity, build: () => bedPose(0, rest) };
-  if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v) };
+  if (place.kind === "stove") return { name: "counter", start: -Infinity, build: () => counterPose(rest, v, place.top) };
   if (place.kind === "table" || place.kind === "desk") {
     const work = place.kind === "desk" ? "type" : "eat", s = segment(t, 25, 70, seed);
-    const name = slotUnit(seed + .3, s.n) < .7 ? work : pick(chairWeights, slotUnit(seed + .4, s.n));
-    return { name, start: s.start, build: () => chairPose(name as ChairKey, rest, v) };
+    const name = slotUnit(seed + .3, s.n) < .7 ? work : pick(tableWeights, slotUnit(seed + .4, s.n));
+    return { name, start: s.start, build: () => chairPose(name as ChairKey, rest, v, place.top) };
   }
   if (place.kind === "chair") {
     const s = segment(t, 40, 100, seed), name = pick(chairWeights, slotUnit(seed + .4, s.n));
@@ -101,7 +102,8 @@ export function resolveHands(rest: RestSkeleton, held: HeldPose): BodyPose {
 function blend(a: BodyPose, b: BodyPose, k: number): BodyPose {
   return { root: lerp(a.root, b.root, k), pelvis: lerp(a.pelvis, b.pelvis, k), chest: lerp(a.chest, b.chest, k), head: lerp(a.head, b.head, k),
     hands: [lerpGoal(a.hands[0], b.hands[0], k), lerpGoal(a.hands[1], b.hands[1], k)],
-    feet: [lerpGoal(a.feet[0], b.feet[0], k), lerpGoal(a.feet[1], b.feet[1], k)] };
+    feet: [lerpGoal(a.feet[0], b.feet[0], k), lerpGoal(a.feet[1], b.feet[1], k)], lean: (a.lean ?? 0) + ((b.lean ?? 0) - (a.lean ?? 0)) * k,
+    ...((a.place ?? b.place) && { place: lerp(a.place ?? b.place!, b.place ?? a.place!, k) }) };
 }
 
 // From one hand goal to another along an arc bowed by `bow`, so a hand on its way up passes in front of the body, never
@@ -193,8 +195,8 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
     const g = out.hands[1], a = t * 2 * Math.PI * .55;
     g.at = [g.at[0] + .03 * Math.cos(a), g.at[1] + .01 * Math.sin(a * 2), g.at[2] + .03 * Math.sin(a)];
   } else if (key === "eat") {
-    const lead = (s2 < .5 ? 1 : 0) as 0 | 1, bite = pulse(t, [5, 11], 2.4, s2 + 10);
-    const g = out.hands[lead], s = lead ? 1 : -1;
+    // Bites with the fork hand.
+    const bite = pulse(t, [5, 11], 2.4, s2 + 10), g = out.hands[1], s = 1;
     g.at = lerp(g.at, chest([.12, .3, s * .03]), bite); g.pole = lerp(g.pole, along([-.2, -1, s]), bite);
     out.head[0] -= .12 * bite;
   } else if (key === "type") {
@@ -203,12 +205,17 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   return out;
 }
 
-// The lowest of the points a seated model sits on, posed.
-function hipsLow({ rest, measures }: ActInput, solved: SolvedPose): number {
-  if (!rest.sitsOn.length) return Infinity;
+// Rest points posed through the skin.
+function posed({ rest, measures }: ActInput, solved: SolvedPose, points: readonly Vec3[]): Vec3[] {
   const matrices = skinMatrices(rest, solved);
-  return Math.min(...rest.sitsOn.map((p) => { const [a, b, w] = boneOf(p, rest, measures); return skinPoint(p, a, b + Math.min(.995, w), matrices)[1]; }));
+  return points.map((p) => { const [a, b, w] = boneOf(p, rest, measures); return skinPoint(p, a, b + Math.min(.995, w), matrices); });
 }
+// The lowest of the points a seated model sits on, posed.
+const hipsLow = (input: ActInput, solved: SolvedPose): number =>
+  input.rest.sitsOn.length ? Math.min(...posed(input, solved, input.rest.sitsOn).map((p) => p[1])) : Infinity;
+// How far back the back reaches, from the low back to the shoulder blades.
+const backPoints = (rest: RestSkeleton): Vec3[] => [.5, .58, .66, .72].map((y): Vec3 => [-.095, y + rest.joints[bone.pelvis]![1] - .42, 0]);
+const backMost = (input: ActInput, solved: SolvedPose): number => Math.min(...posed(input, solved, backPoints(input.rest)).map((p) => p[0]));
 
 /** The pose of a person at rest at idle second `t`, solved: the held pose and its change springing in, the fine motion
  * on top, every joint placed. */
@@ -225,8 +232,23 @@ export function act(input: ActInput): Acting {
       pose = blend(from, here, springStep(since, 2.6 * Math.min(1, .3 / Math.max(far, 1e-3)), .72));
     }
   }
-  const final = layer(input, pose, key.name.split("/")[0]!);
+  let final = layer(input, pose, key.name.split("/")[0]!);
   let solved = solvePose(input.rest, final);
+  // Settled back, the back meets the backrest: the hips slide back (or forward) until it touches, never into it, and
+  // never so far that the knees sink behind the cushion's edge; on a seat too deep for that, the back reclines the rest.
+  const { back, front } = input.place, lean = final.lean ?? 0;
+  if (back !== undefined && lean > 0) {
+    const j = input.rest.joints, knee = j[bone.shin[0]!]![0] - j[bone.pelvis]![0];
+    const reach = -back - backMost(input, solved), x = Math.max(-back + .1, front === undefined ? -Infinity : front - .04 - knee,
+      final.root[0] + Math.max(-.16, Math.min(.06, reach)) * lean);
+    if (Math.abs(x - final.root[0]) > 1e-4) solved = solvePose(input.rest, final = { ...final, root: [x, final.root[1], final.root[2]] });
+    const left = -back - backMost(input, solved);
+    if (left > .01) {
+      const tilt = Math.min(.3, Math.asin(Math.min(1, left / .32))) * lean;
+      solved = solvePose(input.rest, final = { ...final, pelvis: [final.pelvis[0] + tilt, final.pelvis[1], final.pelvis[2]],
+        head: [final.head[0] - tilt * .7, final.head[1], final.head[2]] });
+    }
+  }
   // The hips never sink into the seat, not even halfway from lying down to sitting up: what would sink lifts.
   const sunk = input.rest.seat - .02 - hipsLow(input, solved);
   if (sunk > 0) solved = solvePose(input.rest, { ...final, root: [final.root[0], final.root[1] + sunk, final.root[2]] });

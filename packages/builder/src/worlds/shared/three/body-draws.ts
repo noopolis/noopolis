@@ -2,19 +2,40 @@
 // shape's vertices plus a stream of 28 floats per instance (place and size, heading and stride, paint,
 // room light, breathing or idle signals, the look's gait, its palette and its model's idle frame), and the shape's smooth normals when it has them.
 // Nothing is shared between geometries, so any of them can be disposed alone.
-import { BufferAttribute, DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
+// A posed person (body-acting.ts) also brings its model's bones and its bone matrices: the matrices go in a row of one
+// float texture the frame shares (`bodyPoses`), and the instance names its row (`itemPose`, row + 1; 0 unposed).
+import {
+  BufferAttribute, ClampToEdgeWrapping, DataTexture, DynamicDrawUsage, FloatType, InstancedBufferAttribute, InstancedBufferGeometry,
+  InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute, NearestFilter, RGBAFormat,
+} from "three";
+import { poseFloats } from "../layout/index.ts";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; smooth: boolean }
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; poses: InstancedBufferAttribute; capacity: number; smooth: boolean }
+const poseTexels = poseFloats / 4;
+
+function poseTexture(data: Float32Array): DataTexture {
+  const texture = new DataTexture(data, poseTexels, data.length / poseFloats, RGBAFormat, FloatType);
+  texture.magFilter = texture.minFilter = NearestFilter;
+  texture.wrapS = texture.wrapT = ClampToEdgeWrapping;
+  texture.generateMipmaps = false;
+  texture.needsUpdate = true;
+  return texture;
+}
 const still = [0, 0, 0] as const, robotWalk = [0, 0] as const, noPalette = [0, 0, 0, 0, 0, 0, 0, 0] as const, ownFrame = [1, 0, 0, 0] as const;
 
 export class BodyDraws {
   private readonly entries = new Map<Vertices, Entry[]>();
   private readonly used = new Map<Vertices, number>();
+  private rows = 0;
+  private poses = new Float32Array(poseFloats * 8);
+  // The frame's bone matrices, shared by the scene and shadow materials.
+  readonly uniforms = { bodyPoses: { value: poseTexture(this.poses) } };
 
   begin(): void {
     this.used.clear();
+    this.rows = 0;
   }
 
   // One geometry per shape, in the order shapes first appear, holding that shape's instances.
@@ -40,6 +61,22 @@ export class BodyDraws {
   dispose(): void {
     for (const list of this.entries.values()) for (const entry of list) entry.geometry.dispose();
     this.entries.clear();
+    this.uniforms.bodyPoses.value.dispose();
+  }
+
+  // The texture row a pose goes in this frame, plus one; the texture grows by doubling.
+  private posed(pose: Float32Array): number {
+    const row = this.rows++;
+    if ((row + 1) * poseFloats > this.poses.length) {
+      const grown = new Float32Array(this.poses.length * 2);
+      grown.set(this.poses);
+      this.poses = grown;
+      this.uniforms.bodyPoses.value.dispose();
+      this.uniforms.bodyPoses.value = poseTexture(grown);
+    }
+    this.poses.set(pose.subarray(0, poseFloats), row * poseFloats);
+    this.uniforms.bodyPoses.value.needsUpdate = true;
+    return row + 1;
   }
 
   private fill(shape: Vertices, items: readonly BodyInstance[]): InstancedBufferGeometry {
@@ -50,12 +87,14 @@ export class BodyDraws {
     let entry = list[slot];
     if (!entry || entry.capacity < items.length) {
       entry?.geometry.dispose();
-      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals);
+      entry = create(shape, 2 ** Math.ceil(Math.log2(Math.max(4, items.length))), items[0]?.normals, items.find((item) => item.bones)?.bones);
       list[slot] = entry;
     }
-    const data = entry.stream.array, smooth = entry.smooth ? 2 : 0;
-    let i = 0;
-    for (const item of items) {
+    const data = entry.stream.array, smooth = entry.smooth ? 2 : 0, rows = entry.poses.array;
+    let i = 0, posed = false;
+    for (const [n, item] of items.entries()) {
+      const row = item.pose && item.bones ? this.posed(item.pose) : 0;
+      if (row || rows[n]) { rows[n] = row; posed = true; }
       data.set(item.at, i);
       data[i + 3] = item.scale;
       data.set(item.turn, i + 4);
@@ -71,22 +110,32 @@ export class BodyDraws {
     entry.stream.clearUpdateRanges();
     entry.stream.addUpdateRange(0, i);
     entry.stream.needsUpdate = true;
+    if (posed) {
+      entry.poses.clearUpdateRanges();
+      entry.poses.addUpdateRange(0, items.length);
+      entry.poses.needsUpdate = true;
+    }
     entry.geometry.instanceCount = items.length;
     return entry.geometry;
   }
 }
 
-// A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them.
-function create(shape: Vertices, capacity: number, normals: Float32Array | undefined): Entry {
+// A model with smooth normals (a close-up body) carries them as a third attribute and flags its instances to use them;
+// a skinned one its bones.
+function create(shape: Vertices, capacity: number, normals: Float32Array | undefined, bones: Float32Array | undefined): Entry {
   const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(shape, 6);
   geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
   const smooth = !!normals && normals.length * 2 === shape.length;
   if (smooth) geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  if (bones && bones.length * 3 === shape.length) geometry.setAttribute("bones", new BufferAttribute(bones, 2));
+  const poses = new InstancedBufferAttribute(new Float32Array(capacity), 1);
+  poses.setUsage(DynamicDrawUsage);
+  geometry.setAttribute("itemPose", poses);
   const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
   stream.setUsage(DynamicDrawUsage);
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11], ["itemGait", 2, 14],
     ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
-  return { geometry, stream, capacity, smooth };
+  return { geometry, stream, poses, capacity, smooth };
 }
