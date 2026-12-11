@@ -13,7 +13,9 @@ import { modelSource, type LocalAsk, type ModelSource } from "./society-models.t
 import { assistantText, type AgentLoop, type AgentTool, type PiSession, type SocietyModule } from "./society-payload.ts";
 import { inWorld } from "./in-world.ts";
 import { networkRoom, networkRooms } from "./society-networks.ts";
-import { placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { HEARD, placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
+import { talkOf } from "./society-talk-line.ts";
+import type { Council } from "./society-council.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -28,6 +30,8 @@ export type SocietyEvent =
   | { kind: "voice"; agent: string; text: string; beat: number }
   | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
   | { kind: "state"; phase: "running" | "idle"; note: string }
+  // A person's private inner council before its line: for the observer only, never heard in the world.
+  | { kind: "council"; agent: string; council: Council }
   // A change of clothes in the world record, so the world view dresses the figure from that tick on.
   | { kind: "worn"; agent: string; tick: number; clothes: Clothes };
 
@@ -42,7 +46,7 @@ export interface SocietyOptions {
   packages?: string[];
   /** The society's networks; an agent reads and writes those it reaches with read and say {on}. */
   networks?: NetworkSpec[];
-  /** Each LLM body's model, by agent id; the narrator speaks on `narrator`. */
+  /** Each LLM body's model, and the model each inner mind's parts think on, by agent id; the narrator speaks on `narrator`. */
   models: Record<string, RunModel>;
   narrator: RunModel | null;
   local: LocalAsk | null;
@@ -168,13 +172,19 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     sessions.set(spec.id, open);
     return open;
   };
-  // Narration and room talk: one line from the narrator's model, a fresh session for every line.
-  const narratorLine = async (systemPrompt: string, prompt: string): Promise<string> => {
-    const run = options.narrator;
-    if (!run) throw Error("The narrator voice needs a model. Add one in Settings > Providers.");
+  // Narration, room talk and inner councils: one reply from a model, a fresh session for every line.
+  const lineOn = async (run: RunModel, systemPrompt: string, prompt: string): Promise<string> => {
     const source = await sourceOf(run);
     return promptFor(new mind.Session({ getApiKey: () => source.key || "none", model: source.model, streamFn: source.stream(null), tools: [], systemPrompt }), prompt);
   };
+  const narratorLine = async (systemPrompt: string, prompt: string): Promise<string> => {
+    if (!options.narrator) throw Error("The narrator voice needs a model. Add one in Settings > Providers.");
+    return lineOn(options.narrator, systemPrompt, prompt);
+  };
+  // A person with inner parts talks and deliberates on its own model, else on the narrator's; a voice on the narrator's.
+  const talkModel = (spec: AgentMindSpec): RunModel | null =>
+    spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
+  const councils = new Map<string, Council[]>();
 
   let beat = 0;
   let stopped = false;
@@ -236,12 +246,18 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     }
   };
   // Voiced agents in one place talk to each other on the narrator's model.
-  const talk = options.narrator && roomTalk({
+  const nameOf = (id: string): string => agents.find((agent) => agent.id === id)?.name ?? id;
+  const talk = !agents.some(talkModel) ? undefined : roomTalk({
     agents, view,
-    speak: narratorLine,
-    heard: (agent) => world.digest(world.of(agent).heard.slice(-6)),
+    speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt) => lineOn(run, system, prompt)); },
+    heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
     said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
+    deliberated: (council) => {
+      const kept = [...councils.get(council.agent) ?? [], council].slice(-20);
+      councils.set(council.agent, kept);
+      if (!stopped) post({ kind: "council", agent: council.agent, council });
+    },
     failed: (error) => state(scrub(error)),
   });
   // A body without a model dresses for the weather through the wear and take off actions where it stands.
@@ -325,6 +341,8 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       return holding;
     },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
+    /** A person's last private councils, oldest first. */
+    councils: (agentId: string): Council[] => councils.get(agentId) ?? [],
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
     async history(agentId: string): Promise<AgentHistory> {

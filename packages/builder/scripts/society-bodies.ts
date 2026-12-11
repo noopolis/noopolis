@@ -35,6 +35,8 @@ export interface AgentMindSpec {
   brief?: string;
   /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
   soul?: string;
+  /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */
+  parts?: { name: string; voice: string }[];
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }

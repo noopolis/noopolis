@@ -25,6 +25,8 @@ export interface HeldThing { label: string; item: Item; actions: ActionSetup[] }
 
 /** A line one agent heard, kept until it reads. */
 export interface HeardLine extends Heard { line: string; minute: number; place: string; spot?: string; called: boolean; read: boolean }
+/** A line an agent said aloud. */
+export interface SaidLine { line: string; minute: number; place: string; text: string }
 export interface Offer { from: string; to: string; item: Item; minute: number; place: string; spot?: string | undefined }
 export interface Left { place: string; spot?: string | undefined; item: Item }
 export interface Making { agent: string; place: string; spot?: string | undefined; item: Item; ready: number; action: string }
@@ -38,6 +40,8 @@ export interface AgentState {
   /** What it wears, while the Clothing package is installed. */
   clothes: Clothes;
   heard: HeardLine[];
+  /** The lines it said aloud itself, kept so its talk and history hold both sides. */
+  said: SaidLine[];
   /** What happened to its money since it last woke ("Brewed paid your wage of 60."), for its next wake. */
   notes: string[];
   seenSigns: Set<string>;
@@ -84,7 +88,7 @@ export function createWorld(options: WorldOptions) {
   const specs = new Map(options.agents.map((agent) => [agent.id, agent]));
   const places = new Map(options.places.map((place) => [place.id, place]));
   const handles = atNames(options.agents);
-  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], notes: [], seenSigns: new Set() }]));
+  const state = new Map<string, AgentState>(options.agents.map((agent) => [agent.id, { outside: false, sitting: false, items: [...agent.items ?? []], clothes: { ...agent.clothes }, heard: [], said: [], notes: [], seenSigns: new Set() }]));
   const record: WorldEntry[] = [];
   const packages = options.packages ?? [];
   // Every agent's bank account while Banking is installed, and each place's till ("place:<id>"): a payroll's opens with
@@ -188,6 +192,9 @@ export function createWorld(options: WorldOptions) {
     while (voices[0] && voices[0].minute < view.minute - 2) voices.shift();
     voices.push({ speaker, place: place.id, at, minute: view.minute });
     log("say", { agent: speaker, line: id, place: place.id, spot: at.spot, volume, text, ...(to && { to }) });
+    const own = of(speaker).said;
+    own.push({ line: id, minute: view.minute, place: place.id, text });
+    if (own.length > 120) own.splice(0, own.length - 120);
     const heardBy: string[] = [];
     for (const [listenerId, listener] of state) {
       if (listenerId === speaker || placeOf(listenerId) !== place) continue;

@@ -12,7 +12,7 @@ export type SocietyRequest =
   | { type: "society-stop" }
   | { type: "society-pause"; paused: boolean }
   | { type: "society-world"; observation: WorldObservation }
-  | { type: "ask"; id: number; op: "history" | "memories"; agent: string }
+  | { type: "ask"; id: number; op: "history" | "memories" | "councils"; agent: string }
   | { type: "ask"; id: number; op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { type: "ask"; id: number; op: "add-memory"; agent: string; text: string }
   | { type: "ask"; id: number; op: "export" }
@@ -40,6 +40,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
   switch (request.op) {
     case "history": return society ? society.history(request.agent) : { messages: [], contacts: [] };
     case "memories": return listMemories(loaded, request.agent);
+    case "councils": return (society ?? stopped)?.councils(request.agent) ?? [];
     case "edit-memory": return editMemory(loaded, request.agent, request.memoryId, request.text);
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];

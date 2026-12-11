@@ -18,7 +18,7 @@ async function office(speak: (system: string, prompt: string) => Promise<string>
     // Everyone in the office hears every line: the hearing rule itself is covered in @noopolis/model.
     heard: () => room.map((message) => (agents.find((a) => a.id === message.from?.id)?.name ?? "") + ": \u201c" + message.parts.map((part) => part.text).join("") + "\u201d"),
     say: (who, text) => { room.push({ from: { id: who }, parts: [{ text }] }); },
-    speak,
+    speak: () => speak,
     said: (who, place, text) => said.push(who + "@" + place + ": " + text),
     failed: (error) => { throw error; },
   });
