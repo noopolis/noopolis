@@ -8,7 +8,7 @@ import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, type ShotObstacle, type ShotRoom } from "../layout/street-shot-world.ts";
 import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
-  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
+  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
@@ -17,6 +17,10 @@ import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
 
 // The eye in the sky as a real eye sees it: far up and narrow, so the glide from it starts on the very same picture.
 const SKY_FOV = 14, GLIDE_MS = 1100, FAR = 420, SETTLED = 1e-3;
+// How long an inset holds after it was last asked for: the tour asks while its card shows, and the view lets go after.
+const INSET_MS = 1000;
+// How long a tour's shot may stay walled in before it gives way to the sky.
+const BOXED_MS = 500;
 // Length, half width and height of each kind of vehicle, in units, for shots of it and for keeping the eye out of it.
 const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
   tram: [10, .55, 1.5], bus: [5.2, .55, 1.45], train: [26, .6, 1.8], rail: [26, .6, 1.8], subway: [22, .6, 1.7], ferry: [9, 1.2, 1.4],
@@ -63,12 +67,15 @@ export interface StreetCamera {
   /** True while an eye stands in the street (or glides to or from it): the axis camera's tools do not apply. */
   readonly low: boolean;
   readonly gliding: boolean;
+  /** Keep the subject above the bottom `px` pixels of the view (the tour's story card); asked again while it shows. */
+  inset(px: number): void;
 }
 
 export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   const { ui, city, signal } = d, scale = city.residentScale ?? 1;
   const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
+  let inset = 0, insetAt = -Infinity, lift = 0, boxedAt: number | undefined;
   let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: ShotPick | undefined;
   let glide: { from: ShotPose; start: number; ms: number } | null = null;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
@@ -218,6 +225,10 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       }
       const world = shotWorld(map, target.room, obstacles(target.shot.at, target.vehicle), solidsFor(target));
       const shot = shotPose(mode, target.shot, world, offset(), prefer);
+      // Walled in all round (a stoop, a narrow passage), a tour's shot would look straight down on a head: it goes back
+      // up to the sky until the next chapter asks again.
+      boxedAt = shot.reach || mode === "platform" || !d.touring?.() ? undefined : boxedAt ?? now;
+      if (boxedAt !== undefined && now - boxedAt > BOXED_MS) { boxedAt = undefined; set("sky"); return view(w, h, makeSky); }
       prefer = shot.reach ? { turn: shot.turn, reach: shot.reach, ...(shot.level && { level: true }) } : undefined;
       const at = target.shot.at, aim: ShotPose = { eye: minus(shot.eye, at), look: minus(shot.look, at), fov: shot.fov };
       rel = rel ? dampPose(rel, aim, dt, .35) : aim;
@@ -235,8 +246,13 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     }
     d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
     shown();
-    const { yaw, tilt } = poseAngles(pose!), reach = Math.hypot(...minus(pose!.eye, pose!.look));
-    return eyeCamera(pose!.eye, yaw, tilt, pose!.fov, w, h, Math.max(FAR, reach + FAR));
+    // Over the story card the subject rises into what the card leaves in sight, easing there and back.
+    const want = now - insetAt < INSET_MS ? inset : 0;
+    lift += (want - lift) * (1 - Math.exp(-dt / .35));
+    if (Math.abs(want - lift) > .5) tick();
+    const drawn = liftedPose(pose!, h, lift);
+    const { yaw, tilt } = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
+    return eyeCamera(drawn.eye, yaw, tilt, drawn.fov, w, h, Math.max(FAR, reach + FAR));
   }
   // Escape glides back up to the sky before it does anything else (stop following, close a building); during a tour
   // the same press also ends the tour.
@@ -260,6 +276,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       set("platform");
     },
     escape,
+    inset(px) { inset = Math.max(0, px); insetAt = performance.now(); },
     get mode() { return mode; },
     get low() { return mode !== "sky" || !!glide; },
     get gliding() { return !!glide; },

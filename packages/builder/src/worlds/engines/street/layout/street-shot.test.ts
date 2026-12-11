@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blendPose, clearView, dampPose, nextShot, NO_OFFSET, poseAngles, shotPose, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
+import { blendPose, clearView, dampPose, liftedPose, nextShot, NO_OFFSET, poseAngles, shotPose, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
 
 const open: ShotWorld = { open: (_x, y) => y > 0 };
 // A walker at the origin heading along +z, one unit tall.
@@ -124,4 +124,14 @@ test("a close-up sees the faces: at their own height when nothing is in the way,
   const counter: ShotWorld = { open: (_x, y) => y > 0 && y < 2.4, blocks: box([-3, 0, .5], [3, 2.2, .8]) };
   const pose = shotPose("closeup", pair, counter);
   for (const face of [[-.4, .62, 0], [.4, .62, 0]] as Vec3[]) assert.ok(!counter.blocks?.(pose.eye, face), "the counter hides no face");
+});
+
+test("over a card along the bottom, a shot turns down so its subject shows in the middle of what stays in sight", () => {
+  const level = { eye: [0, 1, 0] as Vec3, look: [0, 1, -10] as Vec3, fov: 60 }, h = 900, inset = 300;
+  const lifted = liftedPose(level, h, inset), focal = h / (2 * Math.tan(Math.PI / 6));
+  // The old look point now shows inset / 2 pixels above the middle of the screen.
+  const { tilt } = poseAngles(lifted);
+  assert.ok(Math.abs(Math.tan(tilt) * focal - inset / 2) < 1e-6, "turned down by the angle of half the card");
+  assert.ok(Math.abs(dist(lifted.look, lifted.eye) - 10) < 1e-9, "the look keeps its distance");
+  assert.deepEqual(liftedPose(level, h, 0), level, "no card, no turn");
 });

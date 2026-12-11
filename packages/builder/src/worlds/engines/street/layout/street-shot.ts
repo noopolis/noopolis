@@ -185,6 +185,18 @@ export function shotPose(mode: ShotMode, subject: ShotSubject, world: ShotWorld,
     fov: base.fov, turn: 0, reach: 0 };
 }
 
+/** The pose turned down so what it centres shows `inset / 2` pixels higher on a screen `h` pixels tall: the middle of
+ *  what the bottom `inset` pixels (a card over the view) leave in sight. */
+export function liftedPose(pose: ShotPose, h: number, inset: number): ShotPose {
+  if (!(inset > 0) || !(h > 0)) return pose;
+  const { eye, look, fov } = pose, dx = look[0] - eye[0], dy = look[1] - eye[1], dz = look[2] - eye[2];
+  const across = Math.hypot(dx, dz), reach = Math.hypot(across, dy);
+  if (across < 1e-9) return pose;
+  const focal = h / (2 * Math.tan(fov * Math.PI / 360)), pitch = Math.atan2(dy, across) - Math.atan(inset / 2 / focal);
+  const level = Math.cos(pitch) * reach / across;
+  return { eye, look: [eye[0] + dx * level, eye[1] + Math.sin(pitch) * reach, eye[2] + dz * level], fov };
+}
+
 /** A pose part way (0 to 1) from one to another: the eye and the look on straight lines, the field of view in steps. */
 export function blendPose(from: ShotPose, to: ShotPose, t: number): ShotPose {
   const k = Math.max(0, Math.min(1, t));

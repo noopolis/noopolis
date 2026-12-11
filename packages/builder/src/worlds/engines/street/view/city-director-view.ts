@@ -27,7 +27,7 @@ export interface CityDirectorViewDeps {
   city: DrawnStreetScene;
   follow: { follow(entry: FollowEntry): void; stop(): void };
   flight: CameraFlight;
-  shots: Pick<StreetCamera, "shot" | "place" | "gliding" | "mode">;
+  shots: Pick<StreetCamera, "shot" | "place" | "gliding" | "mode" | "inset">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
   vehicles(): ReadonlyMap<string, unknown>;
   camera(): SceneCamera | undefined;
@@ -69,9 +69,12 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
     const pose = d.trackingPose({ id: subject.id, name: subject.name, type: subject.type, ...(subject.vehicleId && { vehicleId: subject.vehicleId }) });
     const camera = d.camera();
     if (!pose?.at || pose.offstage || !camera || (subject.vehicleId && !d.vehicles().has(subject.vehicleId))) return false;
-    // The body's middle: a street eye's feet may stand below the frame while the body fills it.
+    // The shot keeps its subject above the story card.
+    d.shots.inset(covered);
+    // The body's middle, at its own size (people stand smaller indoors): a street eye's feet may stand below the frame
+    // while the body fills it.
     const [x = 0, y = 0, z = 0] = pose.at;
-    return inShot(camera.project([x, y + .5 * scale, z]), camera.w, camera.h, covered);
+    return inShot(camera.project([x, y + .5 * (pose.scale ?? scale), z]), camera.w, camera.h, covered);
   }
   // The stop's platform: its waiting edge and the track beside it, within a short walk of the spot.
   // The platform nearest a stop: its own when it has one, else any within reach. Terminals of trains and ferries and
