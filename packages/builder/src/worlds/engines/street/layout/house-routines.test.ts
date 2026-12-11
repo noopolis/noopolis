@@ -60,8 +60,10 @@ test("residents sleep in assigned beds at night and gather in kitchen and living
     const livingPoints: [number, number][] = [];
 
     for (const member of site.members) {
-      // Daytime: no routine override.
-      assert.equal(locate.houseSpot(homeId, member.id, 10 * 60), undefined);
+      // Daytime: no routine override, but the first member works from home.
+      const day = locate.houseSpot(homeId, member.id, 10 * 60);
+      if (site.members.indexOf(member) === 0) assert.equal(day?.rest?.kind, "desk");
+      else assert.equal(day, undefined);
 
       // Night (23:00 and 05:30): assigned bed with sleeping posture.
       const bed = locate.bed(homeId, member.id);
@@ -152,7 +154,7 @@ test("neighborVisits schedules extended-family and neighbor visits that walk bac
   assert.ok(sliceVisits.length >= 1, "neighborVisits honors extended-family ties in Amsterdam grid");
 });
 
-test("one member cooks at the stove before dinner and works at the kitchen table when home all day", () => {
+test("one member cooks at the stove before dinner and works at the kitchen table while home", () => {
   const project = gridSociety(2);
   const context = streetContext(project)();
   assert.ok(context, "street context builds for Amsterdam grid");
@@ -173,11 +175,10 @@ test("one member cooks at the stove before dinner and works at the kitchen table
   assert.equal(stove.posture, "working");
   assert.equal(stove.rest?.kind, "stove");
 
-  const athome = { ...site, members: site.members.map((person, i) => (i === 0 ? { ...person, trips: [] } : person)) };
-  assert.equal(homeActivity(athome, cook.id, 10 * 60 + 30, own), "work");
-  assert.equal(homeActivity(athome, cook.id, 12 * 60 + 15, own), "kitchen", "lunch breaks the working day");
-  assert.equal(homeActivity(athome, cook.id, 20 * 60 + 30, own), "living", "work ends in the evening");
-  const desk = houseRoutineSpot(athome, cook.id, 10 * 60 + 30, (building, floor) => floorInWorld(building, floor, anchorsOnly), locate.bed, own);
+  assert.equal(homeActivity(site, cook.id, 10 * 60 + 30, own), "work");
+  assert.equal(homeActivity(site, cook.id, 12 * 60 + 15, own), "kitchen", "lunch breaks the working day");
+  assert.equal(homeActivity(site, cook.id, 20 * 60 + 30, own), "living", "work ends in the evening");
+  const desk = houseRoutineSpot(site, cook.id, 10 * 60 + 30, (building, floor) => floorInWorld(building, floor, anchorsOnly), locate.bed, own);
   assert.ok(desk, "the worker gets a spot");
   assert.equal(desk.posture, "seated");
   assert.equal(desk.rest?.kind, "desk");

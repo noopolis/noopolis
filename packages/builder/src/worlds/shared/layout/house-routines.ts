@@ -58,20 +58,20 @@ export function isBedtime(minute: number | undefined): boolean {
 
 // The half hour before dinner one member cooks, the household taking turns by member.
 const COOK_LEAD = 35;
-// Working hours at home, for the first member with no trips: a morning and an afternoon at the kitchen table.
+// Working hours at home for the first member, while home: a morning and an afternoon at the kitchen table.
 const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 60], [13 * 60 + 30, 17 * 60 + 30]];
 
 // A short wash after breakfast, a rest on the bed before sleep, and time in the living room
 // between meals for residents with no scheduled trips. Members use the bathroom in turn; one cooks before dinner and
-// the first who stays home works at the kitchen table through the day.
+// works at the kitchen table through the day whenever home.
 export function homeActivity(site: LocatedSite | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS): HomeActivity {
   const phase = housePhase(minute, meals);
   if (site?.kind !== "house" || minute === undefined || phase === "sleep" || phase === "kitchen") return phase;
   const index = site.members.findIndex(person => person.id === id);
   if (index < 0) return phase;
-  const m = normalizeMinute(minute), wash = meals.breakfast.end + index * 8, home = !site.members[index]?.trips?.length;
+  const m = normalizeMinute(minute), wash = meals.breakfast.end + index * 8;
   if (m >= meals.dinner.start - COOK_LEAD && m < meals.dinner.start && index === 0) return "cook";
-  if (home && index === 0 && WORK_HOURS.some(([from, to]) => m >= from && m < to) && !(m >= wash && m < wash + 16)) return "work";
+  if (index === 0 && WORK_HOURS.some(([from, to]) => m >= from && m < to) && !(m >= wash && m < wash + 16)) return "work";
   if (m >= wash && m < wash + 8) return "bath";
   if (m >= SLEEP_START - 12 || (m >= wash + 8 && m < wash + 16)) return "bedroom";
   if (phase === "day") {
