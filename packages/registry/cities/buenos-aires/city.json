@@ -812,6 +812,7 @@
       "tactile": "#e3bf2b"
     }
   },
+  "air": {"visibilityKm": 14, "angstrom": 1.1, "albedo": 0.88, "mixingM": 1000, "glow": "#e3904c", "glowLevel": 0.7},
   "landmarks": {
     "obelisco": "buenos-aires/obelisco",
     "casa-rosada": "buenos-aires/casa-rosada",

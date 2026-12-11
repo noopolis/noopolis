@@ -15,7 +15,7 @@ import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
 import { homeActivity, homeFloors, houseRoutineSpot } from "./house-routines.ts";
 import type { HomeActivity, HouseRoutineSpot } from "./house-routines.ts";
-import { guestPathOf, guestPose, isStanding } from "./live-anchor-types.ts";
+import { guestPathOf, guestPose, isStanding, serveOf } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
   LocatedSite, Placed, PlacedBedSite, PlanRoomShape, ResolveSite, StreetCity } from "./live-anchor-types.ts";
 
@@ -157,7 +157,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       inside: { id: building.id, floor },
       indoor: walk,
       interiorScale: inside.sy, aisleX: seat ? seat.aisleX : undefined, ...(visit && { guestPath: guestPathOf(visit) }),
-      seated: !!seat, ...(visit && guestPose(visit, inside.frame)),
+      seated: !!seat, ...(visit && guestPose(visit, inside.frame)), ...(visit && serveOf(visit, inside.frame, { id: building.id, floor })),
     };
   }
   function locate(key: string | undefined, agentId: string): Anchor {
@@ -301,7 +301,7 @@ export function buildingLocator(b: BuildingLayout, project: Society,
     const at: Point3 | undefined = seat ? [seat.x, floor.base, seat.z] : visit?.at;
     if (!at) return { offstage: true };
     return { at, door: entrance, inside: { id: b.root.id, floor: room.floor }, seated: !!seat, aisleX: seat?.aisleX,
-      ...(visit && { guestPath: guestPathOf(visit), ...guestPose(visit, undefined) }), indoor };
+      ...(visit && { guestPath: guestPathOf(visit), ...guestPose(visit, undefined), ...serveOf(visit, undefined, { id: b.root.id, floor: room.floor }) }), indoor };
   }
   return function locate(key: string | undefined, agentId: string): Anchor {
     let places = anchors.get(agentId);

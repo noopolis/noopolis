@@ -5,8 +5,7 @@
 //   and the bridges' parapets in six-float vertices (x, y, z, r, g, b);
 // - blocks, 192-unit tiles from afar: each building as a plain block with a flat roof (city-backdrop-blocks.ts);
 // - houses, 96-unit tiles nearer, each block tile standing in for its four until they are built: every building the
-//   scene does not draw itself as a place, with gables, spires and party walls cut down, and the street trees, unless
-//   the map knows each tree's kind from its city's register: those draw as instances (city-tree-field.ts);
+//   scene does not draw itself as a place, with gables, spires and party walls cut down, with trees drawn separately as instances (city-tree-field.ts);
 // - detail, 48-unit tiles zoomed in: street-level detail (city-detail.ts).
 // Walls go apart as ten-float facade vertices whose windows the shader draws, the red-light streets' ground floors
 // glowing red. After dusk the street lamps and red windows light the ground and walls round them from a light map
@@ -30,7 +29,6 @@ import { drawPortenoBuildingDetails, streetFronts } from "./city-backdrop-porten
 import { drawBlocks } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
-import { drawTrees } from "./city-backdrop-lines.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
@@ -149,7 +147,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(sunken && { sunken }),
     ...(facadeMode && { facadeMode }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
-    ...(map.treeKinds && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
+    ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
       if (known) return known;
@@ -208,7 +206,5 @@ function houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bui
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     drawBuildings(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
-  // Each tree keeps its span, so a station opened under it or a body followed behind it can leave it out.
-  if (!map.treeKinds) drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city, map, spans);
   return { flats: sink.result(), facades: facades.result(), spans };
 }

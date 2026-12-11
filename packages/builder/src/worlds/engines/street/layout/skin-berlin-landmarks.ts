@@ -134,6 +134,8 @@ export interface FernsehturmLook {
   readonly concreteSeam: string;
   readonly uplight: string;
   readonly windowGlass: string;
+  // The Sphere's window panes: bronze-tinted glass by day, warm lit rooms behind them after dusk.
+  readonly paneGlow: string;
   readonly mastRed: string;
   readonly mastWhite: string;
   readonly beaconRed: string;
@@ -157,6 +159,7 @@ export const FERNSEHTURM_LOOK: FernsehturmLook = {
   concreteSeam: "#a8a69f",
   uplight: "#cfc9bb",
   windowGlass: "#243340",
+  paneGlow: "#7d5430",
   mastRed: "#cc2622",
   mastWhite: "#ecebe6",
   beaconRed: "#ff2929",
@@ -179,6 +182,10 @@ export const SPHERE_CAFE_LOOK = {
   oak: "#8a603f", drehring: "#6e4a32", drehJoint: "#a7abad", terrazzo: "#b9b1a3",
   sill: "#5d6266", ledge: "#a77a52", mullion: "#30363b",
   view: ["#5b6a76", "#6f7f8b", "#8fa2b2", "#b7cbdc"], skyline: "#4f5c67",
+  // The middle floor round the core: a rug, standing tables, plants and the pastry case by the counter.
+  rug: "#7c3a2e", standTop: "#ddd6ca", standFoot: "#2b2725", pot: "#8f5b43",
+  caseBody: "#4e3527", casePanel: "#3a2820", caseSteel: "#a3a9ad", caseGlass: "#d4e4ea", caseShelf: "#e9e2d6", caseLamp: "#ffe2b0",
+  pastries: ["#c98a4b", "#e3b86e", "#8b4f2b", "#f0dcb4", "#b5562f"],
 } as const;
 
 export const FERNSEHTURM_FINISH: InteriorFinish = {

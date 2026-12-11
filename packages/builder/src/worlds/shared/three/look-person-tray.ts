@@ -1,8 +1,8 @@
 // What a person holds or puts by in a room, in the people look's standing frame (x ahead, y up, +z the right side):
 // a tray carried at the waist on the right hand, the arm bent under it, and the coat and bag left on the chair behind a
 // seated guest. The tray part does not swing with the walk (its arm stays bent under it); both are shared parts.
-import { accent, ball, limb, skin, sleeve, tinted, type MeshSink } from "./look-kit.ts";
-import { seatContact, type Bag, type Frame, type Garment } from "./look-person-traits.ts";
+import { accent, ball, limb, skin, sleeve, tinted, trim, type MeshSink } from "./look-kit.ts";
+import { seatContact, type Bag, type Frame, type Garment, type Hat } from "./look-person-traits.ts";
 
 const tray = "#3b3634", rim = "#8d857c", china = "#f4efe6", coffee = "#5a3622", water = "#cfe2ea", leather = "#4a3324";
 
@@ -30,10 +30,17 @@ export function drawTray(m: MeshSink, f: Frame, garment: Garment, full: boolean,
   m.box(tx - .06, ty + .01, tz + .05, .035, full ? .075 : .06, .035, water);
 }
 
-/** A seated guest's coat hung over the chair back behind them and their bag hanging from it, or a backpack leaning on
- * the chair leg; the coat in the accent colour it is worn in. */
-export function drawPutBy(m: MeshSink, f: Frame, coat: boolean, bag: Bag, near: boolean): void {
-  const seat = seatContact(f), back = -f.depth - f.belly * .3 - .075, width = f.shoulder * 2.1;
+/** A seated guest's coat hung over the chair back behind them, their hat on the chair back's post and their bag
+ * hanging from it, or a backpack leaning on the chair leg; coat and hat in the accent colour they are worn in. */
+export function drawPutBy(m: MeshSink, f: Frame, put: { coat: boolean; bag: Bag; hat?: Hat }, near: boolean): void {
+  const { coat, bag, hat } = put, seat = seatContact(f), back = -f.depth - f.belly * .3 - .075, width = f.shoulder * 2.1;
+  if (hat === "brim" || hat === "flatcap") {
+    // Set crown up on the post at the chair back's top corner, opposite the bag.
+    const x = back - .02, y = seat + .3, z = width * .5, brim = hat === "brim", sides = near ? 12 : 6;
+    m.oval(x, y, z, brim ? .1 : .075, brim ? .11 : .075, accent, sides);
+    m.box(x - (brim ? 0 : .01), y, z, brim ? .12 : .13, brim ? .08 : .045, brim ? .13 : .12, accent);
+    if (near && brim) m.box(x, y + .008, z, .122, .018, .132, trim);
+  }
   if (coat) {
     // Folded over the top rail, down the back of the chair to below the seat, the sleeves hanging at its sides.
     m.box(back - .02, seat + .27, 0, .09, .03, width, accent);

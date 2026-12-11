@@ -198,6 +198,7 @@
       "tactile": "#d4a442"
     }
   },
+  "air": {"visibilityKm": 40, "angstrom": 0.9, "albedo": 0.95, "mixingM": 1400, "glow": "#b47c48", "glowLevel": 0.06},
   "landmarks": {
     "acropolis-rock": "athens/acropolis-rock",
     "parthenon": "athens/parthenon",

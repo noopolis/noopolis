@@ -1,10 +1,11 @@
 // A map's trees drawn as instances (tree-draws.ts) rather than inside its tiles: the source gives them in square cells
 // and, for any tree, the model it takes at each distance on a day and its instance floats. Each frame picks the cells
 // in view and, by how many canvas pixels a unit spans at each (the same measure the tiles use, map-tiles-view.ts), the
-// distance it is drawn at: the full model near, a simple crown in the middle distance, a blob far off, nothing beyond.
+// distance it is drawn at: the full model near, a simple crown in the middle distance, crossed cards far off, nothing beyond.
 // Trees the view leaves out (under an opened station, in front of a followed body) are left out. A frame that picks
 // what the last one did returns the same groups, so the renderer uploads nothing. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
+import { treeAssetVersion } from "./tree-assets.ts";
 import { eyeScale, eyeTileDistance, type TileBox } from "./map-tiles-view.ts";
 // One model's vertices (scene-frame.ts Vertices).
 type Vertices = Float32Array;
@@ -68,11 +69,11 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null): TreeFrame | null {
   // A still camera on the same day with the same trees hidden picks what it picked: skip the cells altogether.
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
-  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") +
-    "|" + day + "|" + hide;
+  const state = "|" + day + "|" + hide + "|" + treeAssetVersion();
+  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") + state;
   if (last && last.source === source && looks.get(last) === look) return last;
   const bands = source.cells.map((cell) => cellBand(view, cell));
-  const key = bands.join("") + "|" + day + "|" + hide;
+  const key = bands.join("") + state;
   if (last && last.source === source && keys.get(last) === key) {
     looks.set(last, look);
     return last;

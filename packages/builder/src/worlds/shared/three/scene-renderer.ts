@@ -75,7 +75,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
-
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -260,11 +259,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
       materials.roomWith(frame.layers);
       materials.waterWith(frame.water);
-      sky.prepare(frame.atmosphere?.sky, frame.view);
+      sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
+      sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
       bodies.begin();
       sections.begin();
-      drawn.clear();
-      tilesDrawn.clear();
+      drawn.clear(); tilesDrawn.clear();
       list.length = sharp.length = usedMeshes = usedLines = 0;
       casters.length = 0;
       uploadedTiles = false;
@@ -311,6 +310,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       sky.emit(emit);
       moon.sync(frame, list, canvas);
       const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
         camera.setHorizon(activeView, Math.max(frame.reach, horizon.reach));

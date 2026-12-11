@@ -56,7 +56,7 @@ function shadowSize(tier: ShadowQuality): number {
   return tier === "full" ? 2048 : tier === "medium" ? 1024 : 0;
 }
 
-function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture } }): RawShaderMaterial {
+function makeDepthMaterial(vertexShader: string, uniforms: { sunLightMatrix: { value: Matrix4 }; bodyPoses?: { value: Texture }; treeClock?: { value: number } }): RawShaderMaterial {
   return new RawShaderMaterial({
     vertexShader,
     fragmentShader: shadowFragment,
@@ -87,6 +87,7 @@ export class SunShadowPass {
   private readonly lightMatrix = new Matrix4();
   // Shared with all lit scene materials by reference.
   readonly uniforms = {
+    treeClock: { value: 0 },
     sunShadowMap: { value: this.empty as Texture },
     sunLightMatrix: { value: this.lightMatrix },
     // x: mode (-1 legacy, 0 sun no shadow map, 1 sun + shadow map), y: 1/size, z: pcf (0/1), w: depthBias
@@ -121,7 +122,7 @@ export class SunShadowPass {
     this.empty.minFilter = NearestFilter;
     this.empty.magFilter = NearestFilter;
     this.staticMaterial = makeDepthMaterial(staticShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix });
-    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, ...bodies });
+    this.instancedMaterial = makeDepthMaterial(instancedShadowVertex, { sunLightMatrix: this.uniforms.sunLightMatrix, treeClock: this.uniforms.treeClock, ...bodies });
   }
 
   /** Depth caster materials so `warm()` can compile them asynchronously during mount. */

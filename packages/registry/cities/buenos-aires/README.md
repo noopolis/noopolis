@@ -22,8 +22,8 @@ Buenos Aires Ciudad supplies the following layers under
 The map projects, simplifies, combines and tiles these inputs. Each page carries
 the attribution for display over the map. The tree join keeps the baked positions.
 It matches the census at map precision, using a generic tree when no name is
-available or records disagree. The register covers street trees. Garden and park
-trees can use fallback shapes. Species groups share models. Flowering follows
+available or records disagree. The register covers street trees. Unmatched trees
+use a seeded local mix. Species groups share models. Flowering follows
 the southern seasons, including the [jacaranda in November](https://buenosaires.gob.ar/gobierno-y-vinculo-ciudadano/gestion-comunal/arbopedia/especies-mas-frecuentes/jacaranda).
 
 ## Rebuilding

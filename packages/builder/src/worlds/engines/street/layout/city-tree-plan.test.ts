@@ -53,3 +53,26 @@ test("register names and height classes read as kinds and metres", () => {
   assert.equal(registerHeightM("d. 12 tot 15 m."), 13.5);
   assert.equal(registerHeightM("Onbekend"), 0);
 });
+
+test("southern spring flowers and density follow the tree through a page change", () => {
+  const spot: Spot = [-32.7, -341.4, "jacaranda", 8];
+  const tree = plantTree({ ...mapOf([spot]), city: "buenos-aires" }, 0);
+  assert.deepEqual(tree, plantTree({ ...mapOf([[0, 0, "pine", 0], spot]), city: "buenos-aires-almagro" }, 1));
+  assert.ok(tree.density >= .84 && tree.density <= 1.12);
+  assert.equal(leafState(tree, 318).blossom, true);
+  assert.equal(leafState(tree, 200).stage, "bare");
+  assert.equal(leafState(tree, 25).stage, "full");
+  assert.equal(treeKindOf("Jacaranda mimosifolia"), "jacaranda");
+  assert.equal(treeKindOf("Ceiba speciosa"), "silk-floss");
+  assert.equal(treeKindOf("Handroanthus impetiginosus"), "lapacho");
+  assert.equal(treeKindOf("Pinus pinea"), "umbrella");
+});
+
+test("unsurveyed trees draw local kinds, measured trees always win", () => {
+  const map = { ...mapOf(Array.from({ length: 60 }, (_, i) => [i, 0, "unknown", 0])), city: "rome" };
+  const planted = map.trees.map((_, i) => plantTree(map, i));
+  assert.ok(planted.some((tree) => tree.kind === "umbrella"));
+  assert.ok(planted.some((tree) => tree.kind === "cypress"));
+  assert.ok(new Set(planted.map((tree) => tree.density)).size > 55);
+  assert.equal(plantTree({ ...map, treeKinds: ["birch"] }, 0).kind, "birch");
+});

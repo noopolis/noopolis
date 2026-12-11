@@ -4,7 +4,7 @@ import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "
 import { berlinSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
-import { citySolids, floorInPlan, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
+import { citySolids, floorInPlan, lamplight, streetLocator, streetNavigation } from "../../../shared/layout/index.ts";
 import {
   FERNSEHTURM, FERNSEHTURM_CAFE_Y, FERNSEHTURM_DECK_Y, FERNSEHTURM_LIFT_CAPACITY, FERNSEHTURM_LIFT_SECONDS,
   FERNSEHTURM_TOP,
@@ -22,7 +22,7 @@ const { createSession }: { createSession(input: SessionInput): Session<LiveFrame
 const map = cityMap("berlin");
 const towerBuilding = map.buildings.find((b) => b.name === "Berliner Fernsehturm" && !b.hidden && b.partOf === undefined)!;
 
-test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower with lit sphere and red beacons", () => {
+test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower with a dark steel ball, lit windows and red beacons", () => {
   assert.ok(towerBuilding, "Berliner Fernsehturm exists in baked Berlin map");
   const resolved = mapLandmark(map, towerBuilding);
   assert.equal(resolved, FERNSEHTURM, "mapLandmark resolves Berliner Fernsehturm by name");
@@ -32,7 +32,7 @@ test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower 
   assert.ok(Math.abs(FERNSEHTURM_TOP * CITY_UNIT - 368) < 1);
   let maxY = 0;
   let selfLitBeacons = 0;
-  let litSphereFacets = 0;
+  let litSphereFacets = 0, steelSphereFacets = 0;
   let litSphereWindows = 0;
   for (const face of m.faces) {
     let fMaxY = 0;
@@ -41,12 +41,21 @@ test("Fernsehturm is found from the Berlin map by name and builds a 368 m tower 
       fMaxY = Math.max(fMaxY, p[1] ?? 0);
     }
     if (face.paint.selfLit && fMaxY > 255 / CITY_UNIT && face.paint.rgb[0] > .8 && face.paint.rgb[1] < .3) selfLitBeacons++;
-    if (face.paint.selfLit && fMaxY > 191 / CITY_UNIT && fMaxY < 224 / CITY_UNIT) litSphereFacets++;
-    if (face.paint.emissive && !face.paint.selfLit && fMaxY > 202 / CITY_UNIT && fMaxY < 211 / CITY_UNIT) litSphereWindows++;
+    const shell = fMaxY > 192 / CITY_UNIT && fMaxY < 223.5 / CITY_UNIT && !(fMaxY > 202 / CITY_UNIT && fMaxY < 210.2 / CITY_UNIT);
+    if (shell && face.paint.emissive) litSphereFacets++;
+    if (shell && !face.paint.emissive) steelSphereFacets++;
+    if (face.paint.emissive && fMaxY > 202 / CITY_UNIT && fMaxY < 211 / CITY_UNIT && face.points.length === 4) {
+      litSphereWindows++;
+      // What the pane gives off after dusk (shader-chunks.ts): a self-lit colour 1.15 times its own, else the lamplight.
+      const [r, g, b] = face.paint.selfLit ? face.paint.rgb.map((v) => Math.min(1, v * 1.15)) : [...lamplight];
+      assert.ok(r! > g! && g! > b! && b! < .4, "a pane glows warm amber: " + [r, g, b]);
+      assert.ok(Math.max(r!, g!, b!) < .9 && .2126 * r! + .7152 * g! + .0722 * b! < .7, "a pane's light stays below white and the bloom: " + [r, g, b]);
+    }
   }
   assert.ok(Math.abs(maxY * CITY_UNIT - 368) < 2, "drawn height near 368 m (" + (maxY * CITY_UNIT).toFixed(1) + " m)");
   assert.ok(selfLitBeacons >= 20, "self-lit red aviation beacons on antenna (" + selfLitBeacons + ")");
-  assert.ok(litSphereFacets >= 200, "self-lit faceted steel panels on sphere (" + litSphereFacets + ")");
+  assert.ok(steelSphereFacets >= 200, "faceted steel panels on the sphere (" + steelSphereFacets + ")");
+  assert.equal(litSphereFacets, 0, "the ball's steel gives no light of its own after dusk, only its windows do");
   assert.ok(litSphereWindows >= 40, "emissive panoramic window facets on sphere (" + litSphereWindows + ")");
 });
 

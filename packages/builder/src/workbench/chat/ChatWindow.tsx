@@ -3,7 +3,7 @@
 // bottom, at the moment the timeline shows. It keeps to the newest message while the reader stays at the bottom and
 // holds still once they scroll up, with a way back. While it is open the world shows who speaks, not what they say.
 import * as React from "react";
-import { orgChat, type ChatMessage, type ChatRoomKind, type OrgChatRoom, type Society } from "@noopolis/model";
+import { orgChat, speakerColor, type ChatMessage, type ChatRoomKind, type OrgChatRoom, type Society } from "@noopolis/model";
 import type { IconName } from "@noopolis/ui";
 import { Action, ChipButton, Empty, Icon, Panel, PanelHeader } from "@noopolis/ui/react";
 import { Avatar, chatMessages, onChat, onReplayTick, quietTalkers, replayTick, useConfiguredModels } from "../shared/index.ts";
@@ -36,11 +36,14 @@ const follow = (id: string, name: string): void => {
   window.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id, name } }));
 };
 
-function Message({ society, message }: { society: Society; message: ChatMessage }): React.JSX.Element {
+/** One message, its speaker's name and face ringed in their speaker colour, the one their name tag and speaking dot
+ * light up in over the world (city-talk-marks.ts). */
+export function ChatLine({ society, message }: { society: Society; message: ChatMessage }): React.JSX.Element {
   const person = society.people.find((p) => p.id === message.agent);
   const name = person?.name ?? message.agent;
+  const speaker = speakerColor(society, message.agent);
   return (
-    <li className="chat-message" data-chat-message={message.id} data-chat-agent={message.agent}>
+    <li className="chat-message" data-chat-message={message.id} data-chat-agent={message.agent} data-speaker={speaker}>
       {person ? <Avatar society={society} agent={person} /> : <span className="avatar insp-initial">{name.slice(0, 1).toUpperCase()}</span>}
       <div className="chat-message-body">
         <div className="chat-message-head">
@@ -137,7 +140,7 @@ export function ChatWindow({ society, teamId }: ChatWindowProps): React.JSX.Elem
           ? <ol className="chat-window-list" aria-label={(room?.name ?? "All rooms") + " messages"} aria-live="polite">
             {rows.map((row) => row.kind === "room"
               ? <RoomHeading key={row.key} room={byId.get(row.room)} />
-              : <Message key={row.key} society={society} message={row.message} />)}
+              : <ChatLine key={row.key} society={society} message={row.message} />)}
           </ol>
           : <Empty icon="chat">Nothing said here yet. Play the session: what {team.name}'s people say and post shows here as it happens.</Empty>}
       </div>

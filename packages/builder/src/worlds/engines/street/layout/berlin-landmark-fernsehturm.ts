@@ -60,7 +60,8 @@ function drawFoldedPavilionRoof(m: CitySolids, cx: number, cz: number, rIn: numb
   }
 }
 
-// Draws one watertight diamond-faceted stainless-steel cladding band on the sphere, softly uplighted after dusk.
+// Draws one watertight diamond-faceted stainless-steel cladding band on the sphere. The steel gives no light of its own:
+// after dusk it reads as dark metal round the lit window rings, as the real ball does at night.
 function drawFacetedBand(
   m: CitySolids, cx: number, cz: number, r0: number, y0: number, r1: number, y1: number,
   sides: number, bandIndex: number, uplightBias: number,
@@ -82,11 +83,11 @@ function drawFacetedBand(
     const l1 = Math.min(.88, Math.max(.48, base - .06));
     // Alternate diagonal per cell so adjacent triangles form a seamless diamond facet lattice with zero gaps.
     if ((i + bandIndex) % 2 === 0) {
-      m.face([a, b, c], selfLit(s0, true), l0);
-      m.face([a, c, d], selfLit(s1, true), l1);
+      m.face([a, b, c], s0, l0);
+      m.face([a, c, d], s1, l1);
     } else {
-      m.face([a, b, d], selfLit(s0, true), l0);
-      m.face([b, c, d], selfLit(s1, true), l1);
+      m.face([a, b, d], s0, l0);
+      m.face([b, c, d], s1, l1);
     }
   }
 }
@@ -103,15 +104,18 @@ function drawSphereWindows(
     const a = low[i]!, b = low[j]!, c = high[j]!, d = high[i]!;
     const ang = (i + .5) * TAU / sides;
     m.face([[a[0], yBot, a[1]], [b[0], yBot, b[1]], [c[0], yTop, c[1]], [d[0], yTop, d[1]]], glass, facing([Math.cos(ang), Math.sin(ang)]));
-    // Slim sloped steel mullion fin following the exact sphere incline at each facet seam.
-    const ma = i * TAU / sides, tx = -Math.sin(ma) * ribW, tz = Math.cos(ma) * ribW;
-    const rb = rBot + .04, rt = rTop + .04;
-    const bx = cx + rb * Math.cos(ma), bz = cz + rb * Math.sin(ma);
-    const ux = cx + rt * Math.cos(ma), uz = cz + rt * Math.sin(ma);
-    m.face([
-      [bx - tx, yBot, bz - tz], [bx + tx, yBot, bz + tz],
-      [ux + tx, yTop, uz + tz], [ux - tx, yTop, uz - tz],
-    ], P.steelDark, facing([Math.cos(ma), Math.sin(ma)]));
+    // Slim sloped steel mullion fins following the exact sphere incline, at each facet seam and between its two panes,
+    // so after dusk the band reads as a ring of lit windows rather than one glowing strip.
+    for (const half of [0, .5]) {
+      const ma = (i + half) * TAU / sides, w = half ? ribW * .7 : ribW, tx = -Math.sin(ma) * w, tz = Math.cos(ma) * w;
+      const inset = half ? Math.cos(Math.PI / sides) : 1, rb = rBot * inset + .04, rt = rTop * inset + .04;
+      const bx = cx + rb * Math.cos(ma), bz = cz + rb * Math.sin(ma);
+      const ux = cx + rt * Math.cos(ma), uz = cz + rt * Math.sin(ma);
+      m.face([
+        [bx - tx, yBot, bz - tz], [bx + tx, yBot, bz + tz],
+        [ux + tx, yTop, uz + tz], [ux - tx, yTop, uz - tz],
+      ], P.steelDark, facing([Math.cos(ma), Math.sin(ma)]));
+    }
   }
 }
 
@@ -121,6 +125,9 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   const podium = polygon(x, z, metres(15.2), 16, Math.PI / 16);
   const pavilion = polygon(x, z, metres(13.8), 16, Math.PI / 16);
   const glass = illuminated(LOOK.windowGlass, true);
+  // The ball's window rings: tinted glass by day, after dusk the warm light of the rooms behind it, kept below the
+  // lamplight's white so the panes read as lit windows round the dark steel rather than one glowing ring.
+  const panes = selfLit(LOOK.paneGlow, true);
 
   // 1. Base pavilion: stepped granite plinth, dark-glazed curtain wall (warmly lit at night), piers, folded roof.
   prism(m, podium, 0, metres(1.4), P.plinth, P.concrete);
@@ -149,7 +156,7 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   lathe(m, x, z, [[metres(7.85), metres(10.4)], [metres(7.78), metres(12.2)]], 24, selfLit(LOOK.uplight, true));
   lathe(m, x, z, [[metres(4.9), metres(188.8)], [metres(5.35), metres(191.2)]], 24, selfLit(LOOK.uplight, true));
 
-  // 3. 32 m diamond-faceted stainless-steel sphere centred at 207 m (191 m to 223 m), illuminated at night.
+  // 3. 32 m diamond-faceted stainless-steel sphere centred at 207 m (191 m to 223 m), its window rings lit at night.
   const sphereR = metres(16.0), sphereSides = 24;
   const lowerBands: [number, number][] = [
     [metres(5.2), metres(191.2)], [sphereR * .54, metres(193.0)], [sphereR * .78, metres(195.8)],
@@ -160,11 +167,11 @@ export function drawFernsehturm(m: CitySolids, _map: CityMap, b: MapBuilding): n
   }
   // Lower window sill rim and 203 m Observation Deck (Aussichtsetage) panoramic windows.
   lathe(m, x, z, [[sphereR * .992, metres(201.9)], [sphereR * .994, metres(202.3)]], sphereSides, P.steelDark);
-  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * .986, metres(202.3), sphereR * 1.004, metres(205.5), sphereSides, panes);
   // Equatorial stainless-steel structural ring separating deck (203 m) and rotating restaurant (207 m).
-  lathe(m, x, z, [[sphereR * 1.016, metres(205.5)], [sphereR * 1.016, metres(206.7)]], sphereSides, selfLit(LOOK.steelBelt, true));
+  lathe(m, x, z, [[sphereR * 1.016, metres(205.5)], [sphereR * 1.016, metres(206.7)]], sphereSides, LOOK.steelBelt);
   // Upper panoramic window band (207 m Sphere Restaurant / Telecafe) and brow rim.
-  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, glass);
+  drawSphereWindows(m, x, z, sphereR * 1.003, metres(206.7), sphereR * .97, metres(209.8), sphereSides, panes);
   lathe(m, x, z, [[sphereR * .976, metres(209.7)], [sphereR * .972, metres(210.1)]], sphereSides, P.steelDark);
   // Upper diamond-faceted stainless-steel dome cap (210.1 m to 223 m).
   const upperBands: [number, number][] = [
