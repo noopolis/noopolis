@@ -170,6 +170,16 @@ export const FERNSEHTURM_LOOK: FernsehturmLook = {
   cafeCore: "#c9c4bc",
 };
 
+/** The Sphere café inside the Fernsehturm's ball: its lift core, panorama glazing and floors. `view` is what the
+ * windows show of the city far below and the sky over it, from the bottom of a pane to its top. */
+export const SPHERE_CAFE_LOOK = {
+  coreWood: ["#4b3326", "#553a2b"], coreReveal: "#8d8a83", coreCut: "#2a2521", shaft: "#1b1a19", liftSteel: "#b9bdbf",
+  liftSeam: "#3a3d40", liftFrame: "#6b7075", liftLamp: "#ffc27a", plinth: "#2f2c29",
+  oak: "#8a603f", drehring: "#6e4a32", drehJoint: "#a7abad", terrazzo: "#b9b1a3",
+  sill: "#5d6266", ledge: "#a77a52", mullion: "#30363b",
+  view: ["#5b6a76", "#6f7f8b", "#8fa2b2", "#b7cbdc"], skyline: "#4f5c67",
+} as const;
+
 export const FERNSEHTURM_FINISH: InteriorFinish = {
   floors: { gallery: "#c6cbd0", dining: "#c2b6a6", lobby: "#b8b6af" },
   hall: ["#c8cdd2", "#8e949a"],

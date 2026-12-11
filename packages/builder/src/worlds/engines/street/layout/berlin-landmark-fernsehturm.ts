@@ -3,14 +3,16 @@
 // 32 m faceted stainless-steel sphere (203 m observation deck and 207 m rotating Sphere cafe/restaurant),
 // 118 m red-and-white banded antenna mast, night illumination, and 40 s high-speed passenger lifts.
 import {
-  cafeTable, citySolids, illuminated, selfLit, type CitySolids, type Material, type MeshFace, inFootprint, orientedBox, type PlanRoom, roomPieces,
+  citySolids, illuminated, selfLit, type CitySolids, type Material, inFootprint, orientedBox,
 } from "../../../shared/layout/index.ts";
 import type { FloorFixtures, PlaceFrame, VerticalLink } from "../../../shared/layout/index.ts";
 import { centreOf, edgesOf, facing, lathe, opening, polygon, prism } from "./amsterdam-landmark-kit.ts";
+import { coreHalf, sphereCafe } from "./berlin-landmark-fernsehturm-sphere.ts";
 import { metres } from "./berlin-landmark-civic.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { RESIDENT_SCALE } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, FERNSEHTURM_FINISH, FERNSEHTURM_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -234,27 +236,10 @@ function perimeterWindows(m: CitySolids, frame: PlaceFrame, cx: number, cz: numb
   }
 }
 
-// The cafe's counter room comes from the furnishing kit (plan-furnish-cafe.ts); round the rest of the floor the kit's
-// tables for two stand along the panoramic glass, each under a warm pendant, with an inner ring beside the walk.
-function windowTables(frame: PlaceFrame, rooms: readonly PlanRoom[], cx: number, cz: number, r: number, k: number): MeshFace[] {
-  const local = citySolids(), clear = roomPieces(frame, rooms).map(({ strip }) => strip);
-  const [h0, h1] = frame.layout.hall;
-  const free = (x: number, z: number): boolean => inside(frame, x, z, .55)
-    && !clear.some(([l, rr, n, f]) => x > l - .7 && x < rr + .7 && z > n - .7 && z < f + .7);
-  for (const [ring, off, walk] of [[r * .8, 0, true], [r * .52, .5, false]] as const) {
-    const count = Math.floor(TAU * ring / (2.2 * k));
-    for (let i = 0; i < count; i++) {
-      const a = (i + off) * TAU / count, x = cx + ring * Math.cos(a), z = cz + ring * Math.sin(a);
-      if ((walk || z < h0 - .4 || z > h1 + .4) && free(x, z)) cafeTable(local, x / k, z / k, a + Math.PI / 2, true);
-    }
-  }
-  return local.faces.map((face) => ({ ...face, points: face.points.map(([x, y, z]) => [(x ?? 0) * k, (y ?? 0) * k, (z ?? 0) * k]) }));
-}
-
 /** Three-level interior fixtures for the Berliner Fernsehturm: base pavilion, 203 m observation deck, and 207 m Sphere cafe. */
-export function fernsehturmFixtures(frame: PlaceFrame, floors: readonly (readonly PlanRoom[])[] = []): FloorFixtures[] {
+export function fernsehturmFixtures(frame: PlaceFrame): FloorFixtures[] {
   const [z0, z1] = frame.layout.hall, [x0, x1] = frame.layout.hallRun;
-  const midX = 0, midZ = (z0 + z1) / 2, k = frame.layout.scale;
+  const midX = 0, midZ = (z0 + z1) / 2;
   const outerR = Math.min(Math.abs(x0), Math.abs(x1), 6.0) - .28;
   const glass = illuminated(LOOK.windowGlass, true);
 
@@ -303,12 +288,8 @@ export function fernsehturmFixtures(frame: PlaceFrame, floors: readonly (readonl
   }
   perimeterWindows(deck, frame, midX, midZ, outerR, glass, true);
 
-  // Floor 2: Rotating Sphere Restaurant / Cafe at 207 m (Drehring, panoramic cafe tables, service bar, windows).
-  const cafe = citySolids();
-  safeRing(cafe, frame, midX, midZ, 1.0, 1.7, FLOOR, LOOK.cafeCore, 30);
-  safeRing(cafe, frame, midX, midZ, 1.7, outerR * .98, FLOOR + .006, LOOK.woodRing, 30);
-  if (inside(frame, 0, midZ - 1.25, .6)) lathe(cafe, 0, midZ - 1.25, [[.9, FLOOR], [.9, 1.9]], 16, P.oak);
-  perimeterWindows(cafe, frame, midX, midZ, outerR, glass, false);
+  // Floor 2: the Sphere café at 207 m, one open room round the lift core (berlin-landmark-fernsehturm-sphere.ts).
+  const [l, r, n, f] = frame.wells?.[0]?.rect ?? [-1, 1, midZ - 1, midZ + 1];
 
   return [
     {
@@ -325,9 +306,9 @@ export function fernsehturmFixtures(frame: PlaceFrame, floors: readonly (readonl
       ],
     },
     {
-      faces: [...cafe.faces, ...windowTables(frame, floors[2] ?? [], midX, midZ, outerR, k)],
+      faces: sphereCafe(frame, (l + r) / 2, (n + f) / 2, outerR),
       labels: [
-        { name: "Drehring", at: [-outerR * .72, 1.1, midZ] },
+        { name: "Drehring", at: [-outerR * .82, 1.1, midZ] },
       ],
     },
   ];
@@ -370,6 +351,9 @@ export const FERNSEHTURM: MapLandmark = {
       ceilings: [metres(10), FERNSEHTURM_CAFE_Y, metres(211.5)],
       lifts: FERNSEHTURM_LIFTS,
       guestFloor: 2,
+      // The Sphere is one open room round the lift core, walked round on a clear aisle.
+      openFloors: [2],
+      wells: [{ centre: b.centre, half: [coreHalf(RESIDENT_SCALE), coreHalf(RESIDENT_SCALE)], from: 2, to: 2 }],
       axis: u,
       hall: { width: 3.6, through: b.centre },
       finish: FERNSEHTURM_FINISH,
