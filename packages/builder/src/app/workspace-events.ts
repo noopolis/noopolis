@@ -15,8 +15,23 @@ const pane = (el: Element): "world" | "canvas" | undefined => {
   return value === "world" || value === "canvas" ? value : undefined;
 };
 
+/** True while `target` sits in a dropdown whose list is open: Escape then belongs to that list alone. */
+export function inOpenPicker(target: EventTarget | null): boolean {
+  const select = target instanceof Element ? target.closest("select") : null;
+  try {
+    return !!select?.matches(":open");
+  } catch {
+    return false; // A browser without :open draws its pickers outside the page, where Escape never reaches us.
+  }
+}
+
 export function bindWorkspace(app: HTMLElement, dialog: HTMLDialogElement, ui: ViewState, { action, render, clear, toast }: WorkspaceEvents): void {
   bindPresetPanel(app, ui);
+  // Escape closes only the top thing: an open dropdown closes itself (the browser's own default) and nothing behind it
+  // hears the key, so the interior, the panel and the selection stay.
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && inOpenPicker(event.target)) event.stopPropagation();
+  }, { capture: true });
   let lastNodeClick: { id: string | undefined; at: number } | null = null;
   const run = (name: string, id?: string, from?: Element): Promise<void> => {
     const label = from instanceof HTMLElement ? from.dataset["mentionLabel"] : undefined;
