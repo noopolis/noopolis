@@ -6,7 +6,7 @@ import { populationWeekdays, type PopulationWeekday } from "../population/schema
 import { tripPlace } from "../project/project-config.ts";
 import { tripSites } from "../project/routine-places.ts";
 import type { Person, Society, Trip } from "../project/schema.ts";
-import type { CivicRule, RuleEffect, RuleText } from "./civics-schema.ts";
+import type { CivicRule, LawChange, RuleEffect, RuleText } from "./civics-schema.ts";
 
 const dayNames: Readonly<Record<PopulationWeekday, string>> = {
   mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday",
@@ -27,6 +27,23 @@ export const clockTime = (minute: number): string => {
 /** The weekday of a run's day: day 0 is a Monday. */
 export const weekdayOf = (day: number): PopulationWeekday => populationWeekdays[((Math.floor(day) % 7) + 7) % 7] ?? "mon";
 export const weekdayName = (day: PopulationWeekday): string => dayNames[day];
+
+/** When a scheduled change happens, in minutes from midnight before the run's first day. */
+export const lawMinute = (change: Pick<LawChange, "day" | "time">): number => change.day * 1440 + clockMinute(change.time);
+
+const weekOf = (day: number): string => (day >= 7 ? ", week " + (Math.floor(day / 7) + 1) : "");
+
+/** A day of the run by name: "Tuesday", and after the first week "Tuesday, week 2". */
+export const runDayName = (day: number): string => weekdayName(weekdayOf(day)) + weekOf(day);
+
+/** "Tuesday 08:00", and after the first week "Tuesday 08:00, week 2". */
+export const lawWhen = (change: Pick<LawChange, "day" | "time">): string =>
+  weekdayName(weekdayOf(change.day)) + " " + change.time + weekOf(change.day);
+
+/** The first tick at or after a change's moment, in a session opening at `startMinute` on the first day; changes
+ * set before the session opens happen at its first tick. */
+export const lawTick = (change: Pick<LawChange, "day" | "time">, startMinute: number, minutesPerTick: number): number =>
+  Math.max(0, Math.ceil((lawMinute(change) - startMinute) / minutesPerTick - 1e-9));
 
 /** Whether a clock minute falls between two times; past midnight when `to` comes first, all day when they match. */
 export function between(minute: number, from: string, to: string): boolean {
@@ -89,21 +106,32 @@ export function mayBeAt(rules: readonly CivicRule[], person: Pick<Person, "civic
 // The minutes a rule's effect starts within a day, when the person must check where they are.
 const starts = (rules: readonly CivicRule[]): number[] => rules.flatMap((rule) => (rule.effect ? [clockMinute(rule.effect.from)] : []));
 
+/** Rules that held until a moment of the run (minutes from midnight before its first day): the rulebook a live edit
+ * replaced. The run keeps them until then and follows the newer rulebook after. */
+export interface RuleEpoch { until: number; rules: readonly CivicRule[] }
+
 /**
  * A routine as the rules allow it on one day: a trip that would leave for a place the person may not be at then is
  * dropped, and when a rule starts while the person is somewhere they may not be, they go home. Returns the trips
  * unchanged when no rule touches them. `start` is the minute the run's day begins (the session's opening minute).
+ * `before` lists earlier rulebooks by the moment each stopped holding, oldest first: a trip follows the rulebook of its
+ * moment, and the person checks where they are when one gives way to the next.
  */
-export function ruledTrips(project: Society, person: Person, rules: readonly CivicRule[], day: number, start = 0): Trip[] {
+export function ruledTrips(project: Society, person: Person, rules: readonly CivicRule[], day: number, start = 0,
+  before: readonly RuleEpoch[] = []): Trip[] {
   const trips = person.trips ?? [], home = homeOf(project, person);
-  const binding = rules.filter((rule) => rule.effect);
-  if (!home || !binding.length) return trips;
+  const dayStart = day * 1440 + start;
+  const binding = (rulebook: readonly CivicRule[]): CivicRule[] => rulebook.filter((rule) => rule.effect);
+  const bindingAt = (at: number): CivicRule[] => binding(before.find((epoch) => epoch.until > dayStart + at)?.rules ?? rules);
+  const every = [rules, ...before.map((epoch) => epoch.rules)].flatMap(binding);
+  if (!home || !every.length) return trips;
   const sites = tripSites(project), place = (label: string): string => tripPlace(label, person, sites) ?? label;
   const offset = (minute: number): number => (minute - start + 1440) % 1440;
   const timed = trips.map((trip) => ({ trip, at: offset(clockMinute(trip.departure)), to: place(trip.to) })).sort((a, b) => a.at - b.at);
   const homeward = trips.find((trip) => place(trip.to) === home) ?? trips[0];
   if (!homeward) return trips;
-  const checks = [0, ...starts(binding).map(offset)];
+  const turns = before.map((epoch) => epoch.until - dayStart).filter((at) => at > 0 && at < 1440);
+  const checks = [0, ...starts(every).map(offset), ...turns];
   const moment = (at: number): CivicMoment => {
     const minute = start + at;
     return { day: day + Math.floor(minute / 1440), minute: minute % 1440 };
@@ -113,15 +141,15 @@ export function ruledTrips(project: Society, person: Person, rules: readonly Civ
   const events = [...checks.map((at) => ({ at, check: true as const })), ...timed.map((entry) => ({ ...entry, check: false as const }))]
     .sort((a, b) => a.at - b.at || Number(b.check) - Number(a.check));
   for (const event of events) {
-    const now = moment(event.at);
+    const now = moment(event.at), held = bindingAt(event.at);
     if (event.check) {
-      if (here === home || mayBeAt(binding, person, home, here, now)) continue;
+      if (here === home || mayBeAt(held, person, home, here, now)) continue;
       // The way back from here when the routine has one, so a party that went out together comes home together.
       const back = trips.find((trip) => place(trip.from) === here && place(trip.to) === home) ?? homeward;
-      out.push({ ...back, id: "rule-home-" + ++sent, from: here, to: home, departure: clockTime(now.minute) });
+      out.push({ ...back, id: "rule-home-" + ++sent, from: here, to: home, departure: clockTime(Math.ceil(now.minute)) });
       here = home;
       changed = true;
-    } else if (!mayBeAt(binding, person, home, event.to, now)) changed = true;
+    } else if (!mayBeAt(held, person, home, event.to, now)) changed = true;
     else {
       if (place(event.trip.from) !== here) changed = true;
       out.push(place(event.trip.from) === here ? event.trip : { ...event.trip, from: here });
@@ -131,11 +159,11 @@ export function ruledTrips(project: Society, person: Person, rules: readonly Civ
   return changed ? out.filter((trip) => place(trip.from) !== place(trip.to)) : trips;
 }
 
-/** The project with every routine as the rules in force allow it on `day`. */
-export function withRuledRoutines(project: Society, rules: readonly CivicRule[], day: number, start = 0): Society {
-  if (!rules.some((rule) => rule.effect)) return project;
+/** The project with every routine as the rules in force allow it on `day`, after the earlier rulebooks `before`. */
+export function withRuledRoutines(project: Society, rules: readonly CivicRule[], day: number, start = 0, before: readonly RuleEpoch[] = []): Society {
+  if (![rules, ...before.map((epoch) => epoch.rules)].some((rulebook) => rulebook.some((rule) => rule.effect))) return project;
   return { ...project, people: project.people.map((person) => {
-    const trips = ruledTrips(project, person, rules, day, start);
+    const trips = ruledTrips(project, person, rules, day, start, before);
     return trips === person.trips ? person : { ...person, trips };
   }) };
 }

@@ -1,13 +1,15 @@
 // The civic order as Simfile world state and events. Simfile holds numbers, not text, and records one
 // generic agent act, `world.act` (variable:set on a variable fed by exactly one agent). So each rule is a global
 // variable holding the version in force (0 when not in force), each officer who reports violations has a counter,
-// and every agenda item is a browser agent decision that sets one of them. The ledger then records the change as
-// a `world.act` event whose act id ends in `civic.<agenda id>`, and the history reads the text from the agenda.
+// and every agenda item is a browser agent decision that sets one of them at the tick of its clock time. The ledger
+// then records the change as a `world.act` event whose act id ends in `civic.<agenda id>`, and the history reads the
+// text from the agenda.
 import type { Society } from "../project/schema.ts";
 import { upgradeSimfileWorld, type SimVariable, type SimWorld } from "../project/simfile.ts";
 import { yamlText } from "../project/project-config.ts";
 import { parse } from "yaml";
 import { civicRuleIds, holders, lawHistory, type LawEvent } from "./civics-rules.ts";
+import { lawTick } from "./civics-effects.ts";
 import type { LawChange } from "./civics-schema.ts";
 
 const simfileId = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/;
@@ -80,8 +82,9 @@ export function civicSimfile(source: string, project: Society): string {
   return installCivicVariables(world, project) ? yamlText(upgradeSimfileWorld(world)) : source;
 }
 
-/** The browser agent decisions that play the agenda, one per change, in agenda order. */
-export function civicDecisions(project: Society): CivicDecision[] {
+/** The browser agent decisions that play the agenda, one per change, in agenda order, each at the first tick of its
+ * clock time in a session opening at `startMinute` with ticks of `minutesPerTick`. */
+export function civicDecisions(project: Society, clock: { startMinute: number; minutesPerTick: number }): CivicDecision[] {
   const civics = project.civics;
   if (!civics) return [];
   const reports = new Map<string, number>();
@@ -91,7 +94,7 @@ export function civicDecisions(project: Society): CivicDecision[] {
     const count = (reports.get(change.by) ?? 0) + 1;
     if (change.kind === "report") reports.set(change.by, count);
     const choices = change.kind === "report" ? set(reportVariable(change.by), count) : set(lawVariable(ruleOf(change)), version);
-    decisions.set(change.id, { id: civicDecisionId(change.id), agent: change.by, tick: change.tick, choices });
+    decisions.set(change.id, { id: civicDecisionId(change.id), agent: change.by, tick: lawTick(change, clock.startMinute, clock.minutesPerTick), choices });
   }
   return civics.agenda.flatMap((change) => {
     const decision = decisions.get(change.id);

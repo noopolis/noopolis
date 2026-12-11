@@ -248,13 +248,13 @@ export function romeSociety(): Society {
       ],
     },
     agenda: [
-      { kind: "enact", id: "grain-dole", tick: 2, by: "toga-08", rule: {
+      { kind: "enact", id: "grain-dole", day: 0, time: "06:16", by: "toga-08", rule: {
         id: "grain-dole", title: "The grain dole", attributes: ["civis"], deontic: "may",
         aim: "collect a monthly ration of grain at the Horrea Portus Tiberini", conditions: "on the first day of each month", orElse: "",
       } },
-      { kind: "report", id: "light-scale", tick: 5, by: "curator-07", ruleId: "true-measures",
+      { kind: "report", id: "light-scale", day: 0, time: "06:18", by: "curator-07", ruleId: "true-measures",
         subject: "octavia-secunda", note: "A provision stall scale in the Subura weighed light." },
-      { kind: "amend", id: "carts-at-night", tick: 8, by: "toga-08", rule: {
+      { kind: "amend", id: "carts-at-night", day: 0, time: "06:19", by: "toga-08", rule: {
         id: "no-carts-by-day", title: "Carts off the streets by day", attributes: [], deontic: "must-not",
         aim: "drive a cart through the streets of Rome",
         conditions: "between sunrise and the tenth hour, except carts for temples, public works and the grain dole",

@@ -2,7 +2,7 @@
 // the government and the house it sits in, and the rulebook, a versioned civic code written in the ADICO grammar
 // of institutions (Crawford and Ostrom): Attributes (who), Deontic (must, may, must not), aIm (the action),
 // Conditions (when and where) and Or else (the sanction). The agenda lists the changes and violation reports the
-// browser run plays, each made by one agent at one tick.
+// browser run plays, each made by one agent at a clock time on a day of the run.
 import { z } from "zod";
 import { characterRoleIds } from "../skins/character-dressing.ts";
 import { populationClockSchema, weekdaySchema } from "../population/schema.ts";
@@ -11,7 +11,6 @@ import { populationClockSchema, weekdaySchema } from "../population/schema.ts";
 export const civicIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 const civicId = z.string().regex(civicIdPattern, "Use lowercase letters, digits and single hyphens, starting with a letter.").max(48);
 const label = (max: number) => z.string().trim().min(1).max(max);
-const tick = z.int().min(0).max(100000);
 
 // read: read the rulebook. enact: add, amend and repeal rules (a direct government; proposals come later).
 // enforce: report violations. judge: read the reports and rule on them.
@@ -60,13 +59,23 @@ export type RuleText = z.infer<typeof ruleTextSchema>;
 export const civicRuleSchema = ruleTextSchema.extend({ version: z.int().min(1).max(999) });
 export type CivicRule = z.infer<typeof civicRuleSchema>;
 
-const change = { id: civicId, tick, by: z.string().min(1) };
-export const lawChangeSchema = z.discriminatedUnion("kind", [
+// When a change happens: the day of the run (0 is the first day, a Monday) and a 24-hour clock time on it.
+const change = { id: civicId, day: z.int().min(0).max(999), time: populationClockSchema, by: z.string().min(1) };
+
+// An item saved before changes had clock times named a tick; it reads as that many minutes into the first day.
+const fromTick = (value: unknown): unknown => {
+  if (!value || typeof value !== "object" || !("tick" in value) || typeof value.tick !== "number" || "day" in value) return value;
+  const { tick, ...rest } = value, minute = Math.max(0, Math.floor(tick));
+  return { ...rest, day: Math.floor(minute / 1440),
+    time: String(Math.floor((minute % 1440) / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0") };
+};
+
+export const lawChangeSchema = z.preprocess(fromTick, z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("enact"), ...change, rule: ruleTextSchema }),
   z.strictObject({ kind: z.literal("amend"), ...change, rule: ruleTextSchema }),
   z.strictObject({ kind: z.literal("repeal"), ...change, ruleId: civicId }),
   z.strictObject({ kind: z.literal("report"), ...change, ruleId: civicId, subject: z.string().min(1).optional(), note: z.string().trim().max(240) }),
-]);
+]));
 export type LawChange = z.infer<typeof lawChangeSchema>;
 export type LawChangeKind = LawChange["kind"];
 

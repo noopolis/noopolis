@@ -111,8 +111,9 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   weighDecisions(decisions, chance);
   // The agenda's law changes and reports always happen: the action chance does not weigh them.
   const civicChanged = !worldOnly && installCivicVariables(world, project);
-  for (const decision of worldOnly ? [] : civicDecisions(project)) {
-    if (limited && decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " at tick " + decision.tick + " comes after the session ends.");
+  const clock = { startMinute: settings.startMinute ?? timing.startMinute, minutesPerTick: tickMinutes(world.clock) };
+  for (const decision of worldOnly ? [] : civicDecisions(project, clock)) {
+    if (limited && decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " comes after the session ends.");
     decisions.push({ ...decision });
   }
   const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
@@ -124,7 +125,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     ticks,
     ...(!limited && { passTicks: sessionPassTicks(ticks, tickMinutes(world.clock)) }),
     ...(explicitSpeed !== undefined ? { speed: explicitSpeed } : {}),
-    startMinute: settings.startMinute ?? timing.startMinute,
+    startMinute: clock.startMinute,
     warnings,
   };
   const transport = readPublicTransport(project);

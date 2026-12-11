@@ -6,6 +6,7 @@ import {
   civicsSchema, governmentPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule, type Civics,
   type LawChange, type RuleText,
 } from "./civics-schema.ts";
+import { lawMinute, lawWhen } from "./civics-effects.ts";
 
 type CivicProject = Pick<Society, "teams" | "people" | "civics"> & Partial<Pick<Society, "outdoorPlaces">>;
 
@@ -64,15 +65,15 @@ export interface LawEvent {
 }
 
 const agendaOrder = (agenda: readonly LawChange[]): LawChange[] =>
-  agenda.map((change, index) => ({ change, index })).sort((a, b) => a.change.tick - b.change.tick || a.index - b.index).map(({ change }) => change);
+  agenda.map((change, index) => ({ change, index })).sort((a, b) => lawMinute(a.change) - lawMinute(b.change) || a.index - b.index).map(({ change }) => change);
 
-/** Plays the agenda over the opening rulebook in tick order. Throws on a change the code at that moment refuses. */
+/** Plays the agenda over the opening rulebook in time order. Throws on a change the code at that moment refuses. */
 export function lawHistory(civics: Civics): LawEvent[] {
   const inForce = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule]));
   const latest = new Map(civics.rulebook.rules.map((rule) => [rule.id, rule.version]));
   const events: LawEvent[] = [];
   for (const change of agendaOrder(civics.agenda)) {
-    const at = "At tick " + change.tick + ", ";
+    const at = "On " + lawWhen(change) + ", ";
     if (change.kind === "enact" || change.kind === "amend") {
       const current = inForce.get(change.rule.id);
       if (change.kind === "enact" && current) throw Error(at + "rule " + change.rule.id + " is already in force; amend it instead.");

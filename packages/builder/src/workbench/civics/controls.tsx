@@ -1,5 +1,6 @@
 // Controlled fields for the civic editors: they edit a draft in React state and the dialog saves the draft.
 import * as React from "react";
+import { runDayName } from "@noopolis/model";
 import { NumberInput } from "@noopolis/ui/react";
 
 export interface TextProps { title: string; value: string; onChange(value: string): void; area?: boolean; placeholder?: string; maxLength?: number }
@@ -41,6 +42,22 @@ export function Checks({ legend, values, choices, onChange }: ChecksProps): Reac
       <input type="checkbox" checked={values.includes(id)} onChange={(e) => toggle(id, e.currentTarget.checked)} />{label}
     </label>)}
   </fieldset>;
+}
+
+/** A moment of the run as people say it: a day (0 is the first, a Monday) and a 24-hour clock time. */
+export interface When { day: number; time: string }
+
+// The first two weeks of the run, and the day already chosen when it comes later.
+const dayChoices = (day: number): [string, string][] => [...new Set([...Array.from({ length: 14 }, (_, n) => n), day])]
+  .map((n) => [String(n), runDayName(n)]);
+
+export function WhenFields({ value, onChange }: { value: When; onChange(value: When): void }): React.JSX.Element {
+  return <div className="civic-row">
+    <Pick title="Day" value={String(value.day)} choices={dayChoices(value.day)} onChange={(day) => onChange({ ...value, day: Number(day) })} />
+    <label className="field civic-clock"><span>Time</span>
+      <input type="time" aria-label="Time" value={value.time} step={60} required onChange={(e) => e.currentTarget.value && onChange({ ...value, time: e.currentTarget.value })} />
+    </label>
+  </div>;
 }
 
 // A draft the dialog body edits and the save reads.

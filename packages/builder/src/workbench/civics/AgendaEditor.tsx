@@ -1,13 +1,13 @@
 // The changes the run plays on its own: a lawmaker repealing a rule, or an officer reporting a violation, at a set
-// tick of the session. Each one saves at once; the list is the law history the agenda plays.
+// day and clock time of the run. Each one saves at once; the list is the law history the agenda plays.
 import * as React from "react";
-import { civicIdFrom, civicRoles, civicRuleIds, holders, lawHistory, ruleSentence, saveCivics, startingCivics, type LawChange, type Society } from "@noopolis/model";
-import { NumberField, Pick, Text } from "./controls.tsx";
+import { civicIdFrom, civicRoles, civicRuleIds, holders, lawHistory, lawWhen, ruleSentence, saveCivics, startingCivics, type LawChange, type Society } from "@noopolis/model";
+import { Pick, Text, WhenFields } from "./controls.tsx";
 
 const verbs: Readonly<Record<LawChange["kind"], string>> = { enact: "enacts", amend: "amends", repeal: "repeals", report: "reports a violation of" };
 
 export function AgendaEditor({ project, apply }: { project: Society; apply(change: () => void): void }): React.JSX.Element {
-  const [item, setItem] = React.useState({ kind: "repeal", ruleId: "", tick: 1, by: "", note: "" });
+  const [item, setItem] = React.useState({ kind: "repeal", ruleId: "", day: 0, time: "12:00", by: "", note: "" });
   const civics = project.civics ?? startingCivics(project);
   const roles = civicRoles(project);
   const lawmakers = holders(project, "enact"), officers = holders(project, "enforce");
@@ -18,7 +18,7 @@ export function AgendaEditor({ project, apply }: { project: Society; apply(chang
   function add(): void {
     const by = item.by || (item.kind === "report" ? officers[0]?.id : lawmakers[0]?.id) || "";
     const ruleId = item.ruleId || ruleIds[0] || "";
-    const base = { id: civicIdFrom(item.kind + "-" + ruleId, civics.agenda.map((c) => c.id)), tick: item.tick, by, ruleId };
+    const base = { id: civicIdFrom(item.kind + "-" + ruleId, civics.agenda.map((c) => c.id)), day: item.day, time: item.time, by, ruleId };
     save([...civics.agenda, item.kind === "report" ? { kind: "report", ...base, note: item.note } : { kind: "repeal", ...base }]);
   }
   let played: ReturnType<typeof lawHistory> = [], problem = "";
@@ -27,7 +27,7 @@ export function AgendaEditor({ project, apply }: { project: Society; apply(chang
     {problem && <p className="form-error" role="alert">{problem}</p>}
     {!played.length && <p className="civic-hint">Nothing scheduled. Changes you make while the city plays take effect at once.</p>}
     <ol className="civic-agenda">{played.map(({ change, version, rule }) => <li key={change.id}>
-      <span>Tick {change.tick} · {name(change.by)} {verbs[change.kind]} {change.kind === "enact" || change.kind === "amend" ? change.rule.title : title(change.ruleId)}
+      <span>{lawWhen(change)} · {name(change.by)} {verbs[change.kind]} {change.kind === "enact" || change.kind === "amend" ? change.rule.title : title(change.ruleId)}
         {change.kind !== "report" && version ? " (version " + version + ")" : ""}</span>
       {rule && change.kind !== "report" && <p>{ruleSentence(rule, roles)}</p>}
       <button type="button" className="button quiet" aria-label={"Remove scheduled change " + change.id}
@@ -36,7 +36,7 @@ export function AgendaEditor({ project, apply }: { project: Society; apply(chang
     {ruleIds.length > 0 && <fieldset className="civic-schedule"><legend>Schedule a repeal or a violation report</legend>
       <Pick title="Kind" value={item.kind} choices={[["repeal", "Repeal"], ["report", "Report a violation"]]} onChange={(kind) => setItem({ ...item, kind, by: "" })} />
       <Pick title="Rule" value={item.ruleId || ruleIds[0] || ""} choices={ruleIds.map((id) => [id, title(id)] as const)} onChange={(ruleId) => setItem({ ...item, ruleId })} />
-      <NumberField title="At tick" value={item.tick} min={0} max={100000} onChange={(tick) => setItem({ ...item, tick })} />
+      <WhenFields value={item} onChange={({ day, time }) => setItem({ ...item, day, time })} />
       <Pick title="Made by" value={item.by} onChange={(by) => setItem({ ...item, by })}
         choices={[["", "First who may"], ...(item.kind === "report" ? officers : lawmakers).map((p) => [p.id, p.name] as const)]} />
       {item.kind === "report" && <Text title="Note" value={item.note} onChange={(note) => setItem({ ...item, note })} />}

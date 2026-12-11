@@ -1,0 +1,103 @@
+// A session that takes over from the one playing, after an edit or once the crowd is in, never stops the clock. It
+// opens on a worker of its own and catches up behind the live session, which keeps playing: it steps every tick in
+// full (a coarse jump skips departures, so anyone due to leave before the edit would stay home) to a tick a little
+// ahead of the clock, waits there, and takes over when the clock reaches the tick before. Known practice: a hot
+// standby that replays the log in the background before the switchover.
+import * as React from "react";
+import { openWorldWorker } from "../../simulation/live/index.ts";
+import { replyOf, type PreparedInput } from "./live-log.ts";
+
+/** What the live clock does as it steps from `live` while the session catching up waits at `ready` (null while it
+ * still steps): step on its own world, take over the one caught up, or send it further ahead when it fell behind. */
+export function chaseMove(live: number, ready: number | null): "step" | "take" | "behind" {
+  if (ready === null || ready > live + 1) return "step";
+  return ready === live + 1 ? "take" : "behind";
+}
+
+/** The tick to catch up to from where the clock stands: the tick itself while paused, else the next tick and twice
+ * as many again as the clock plays while the catching-up session steps the `distance` it is behind and that lead, at
+ * `pace` clock ticks to each of its own. */
+export function chaseTarget(live: number, running: boolean, pace = 0, distance = 0): number {
+  return running ? live + 1 + Math.ceil((2 * pace * distance) / Math.max(0.1, 1 - pace)) : live;
+}
+
+export interface Handover {
+  /** Whether a session is catching up to take over. */
+  busy: boolean;
+  /** The worker playing before this prepared session, to hand over from, or null; call once per prepared session. */
+  take(sameProject: boolean): Worker | null;
+  /** Keeps the worker playing for the next prepared session to take over, ending it when none does by the next task. */
+  keep(engine: Worker): void;
+  /** Opens `input` on its own worker and catches it up behind the clock; `ready` gets that worker and its first frame,
+   * and ends the one it takes over from. */
+  open(input: NonNullable<PreparedInput["input"]>, clock: () => { tick: number; running: boolean }, ready: (worker: Worker, frame: MessageEvent) => void,
+    spare?: Worker | null): Worker;
+  /** At a step of the clock from `tick`: whether the session caught up took over instead of the step. */
+  step(tick: number): boolean;
+}
+
+export function useHandover(): Handover {
+  const kept = React.useRef<Worker | null>(null), chase = React.useRef<((tick: number) => boolean) | null>(null);
+  const [busy, setBusy] = React.useState(false);
+  return {
+    busy,
+    take(sameProject) {
+      const early = kept.current;
+      kept.current = null;
+      chase.current = null;
+      setBusy(false);
+      if (!sameProject) early?.terminate();
+      return sameProject ? early : null;
+    },
+    keep(engine) {
+      kept.current = engine;
+      setTimeout(() => { if (kept.current === engine) { engine.terminate(); kept.current = null; } });
+    },
+    open(input, clock, ready, spare) {
+      const next = spare ?? openWorldWorker();
+      // The frame it waits with and its tick; where its last leg set off, and where the clock stood then.
+      let waiting: MessageEvent | null = null, waitsAt: number | null = null, legFrom = 0, legClock = clock().tick;
+      const aim = (pace: number, distance: number): void => {
+        const { tick, running } = clock();
+        legClock = tick;
+        next.postMessage({ type: "seek", tick: chaseTarget(tick, running, pace, distance), fidelity: "full" });
+      };
+      const handOver = (event: MessageEvent): void => {
+        chase.current = null;
+        setBusy(false);
+        ready(next, event);
+      };
+      const behind = (at: number): void => {
+        const now = clock().tick, pace = (now - legClock) / Math.max(1, at - legFrom);
+        waitsAt = null; waiting = null; legFrom = at;
+        aim(pace, now - at);
+      };
+      next.onmessage = (event: MessageEvent) => {
+        const data = replyOf(event);
+        if (data.type === "error") { next.terminate(); chase.current = null; setBusy(false); return; }
+        if (data.type !== "frame" || !data.sought) return;
+        const at = data.frame.tick, now = clock().tick;
+        // Caught up with a clock that stands still: it shows this tick in place of its own.
+        if (at === now) handOver(event);
+        else if (at < now) behind(at);
+        else { waitsAt = at; waiting = event; }
+      };
+      next.onerror = (event) => { event.preventDefault(); next.terminate(); chase.current = null; setBusy(false); };
+      chase.current = (tick) => {
+        const move = chaseMove(tick, waitsAt);
+        if (move === "behind") behind(waitsAt ?? tick);
+        if (move !== "take" || !waiting) return false;
+        // The next frame, blended from the clock's last one as any step is.
+        handOver(new MessageEvent("message", { data: { ...replyOf(waiting), sought: false } }));
+        return true;
+      };
+      setBusy(true);
+      next.postMessage({ type: "open", input });
+      aim(0, 1);
+      return next;
+    },
+    step(tick) {
+      return chase.current?.(tick) ?? false;
+    },
+  };
+}
