@@ -6,7 +6,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import type { Bounds4 } from "../../../shared/layout/index.ts";
 import {
-  cameraFlight, framingPose, keepPanOver, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels,
+  cameraFlight, framingPose, panKeeper, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels,
 } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
@@ -74,7 +74,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
-  const director = city.mapCity ? cityDirector({ pane, ui, project, transit: city.transit, follow, flying: () => flight.active, signal, offer: ui.focus === project.id && !ui.shelf }) : undefined;
+  const director = city.mapCity ? cityDirector({ pane, ui, project, transit: city.transit, follow, flying: () => flight.active, drawn: id => live.vehicles().has(id), signal, offer: ui.focus === project.id && !ui.shelf }) : undefined;
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     tour?.stop(); follow.stop(); tip.hide();
     const from = camera;
@@ -114,7 +114,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   });
   signal.addEventListener("abort", () => tourEvents?.abort(), { once: true });
   // The home view frames the neighborhoods; a transit hub widens the ground beyond them.
-  const homeBounds: Bounds4 = city.frame || city.bounds;
+  const homeBounds: Bounds4 = city.frame || city.bounds, keepPan = panKeeper(); // a stopped flight leaves the view still
   let scopeBounds: Bounds4 = homeBounds, scopeHeight = city.height, destinations: StreetSite[] = [], landmark: Landmark | undefined;
 
   let lastSelection: string | null | undefined;
@@ -192,7 +192,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
-    const view = keepPanOver(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
+    const view = keepPan(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit

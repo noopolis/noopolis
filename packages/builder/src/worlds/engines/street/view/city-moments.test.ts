@@ -8,7 +8,7 @@ import { test } from "vitest";
 import { findMoments, frameVehicles, type Moment, type MomentKind } from "./city-moments.ts";
 import { amsterdamMoments } from "./city-moments-test-support.ts";
 
-interface FixtureAgent { id: string; place?: string; from?: string; to?: string; mode?: string; stage?: string }
+interface FixtureAgent { id: string; place?: string; from?: string; to?: string; mode?: string; stage?: string; board?: string }
 const frame: { tick: number; agents: FixtureAgent[]; vehicles: unknown[] } =
   JSON.parse(readFileSync(new URL("./city-moments.fixture.json", import.meta.url), "utf8"));
 const { project, world } = await amsterdamMoments();
@@ -24,17 +24,30 @@ const agentOf = (id: string): FixtureAgent => {
   return agent;
 };
 
-test("a boarding is a vehicle the frame has stopped at a stop, with the riders it counts getting off and on", () => {
+test("a boarding is a vehicle on its way to the stop after its next, so the camera lands before it gets there", () => {
   const board = first("board"), vehicle = frameVehicles(frame).find(v => v.id === board.subject.id);
-  assert.ok(vehicle?.stop, "the vehicle stands at a stop");
+  assert.ok(vehicle && !vehicle.stop && vehicle.nextStop, "the vehicle is between stops");
+  const target = world.stopsAhead(vehicle.service, vehicle.nextStop, 2)[1];
+  assert.equal(board.key, "board/" + vehicle.id + "/" + target);
   assert.equal(board.subject.type, "vehicle");
-  assert.equal(vehicle.mode, "train", "a train stop beats a tram stop");
-  assert.equal(board.caption, vehicle.alighting + " people step off the IC Schiphol train at Amsterdam Centraal");
-  // Every boarding names a stopped vehicle with at least two riders moving.
-  for (const m of moments.filter(item => item.kind === "board")) {
-    const v = frameVehicles(frame).find(item => item.id === m.subject.id);
-    assert.ok(v?.stop && v.boarding + v.alighting >= 2, m.key);
-  }
+  assert.equal(board.caption, "Yara waits for tram 2 at Nieuwezijds Kolk", "someone the frame shows waiting there comes first");
+  const yara = agentOf("yara-bakker");
+  assert.equal(yara.stage, "waiting");
+  assert.equal(yara.board, target);
+  for (const m of moments.filter(item => item.kind === "board")) assert.doesNotMatch(m.caption, /\d+ (people|person)/, "never a crowd count");
+});
+
+test("a boarding names whoever the frame shows waiting at the stop the vehicle comes into", () => {
+  const tram = frameVehicles(frame).find(v => v.id === "line-tram-17/1");
+  assert.ok(tram?.nextStop && !tram.stop);
+  const target = world.stopsAhead(tram.service, tram.nextStop, 2)[1];
+  const waiting = { ...agentOf("haruto-nakamura"), moving: true, stage: "waiting", service: tram.service, board: target };
+  const plain = moments.find(m => m.kind === "board" && m.subject.id === tram.id);
+  const named = findMoments({ ...frame, agents: [...frame.agents.filter(a => a.id !== waiting.id), waiting] }, world)
+    .find(m => m.kind === "board" && m.subject.id === tram.id);
+  assert.equal(plain?.caption, "Tram 17 is coming into Prinsengracht");
+  assert.equal(named?.caption, "Haruto waits for tram 17 at Prinsengracht");
+  assert.ok(named.score > plain.score + 100, "a named person waiting comes before any crowd");
 });
 
 test("a chat is two named people staying at the same cafe", () => {
@@ -71,4 +84,14 @@ test("a frame where nothing moves and nobody shares a cafe shows no moment", () 
   const still = { ...frame, agents: frame.agents.map(a => ({ id: a.id, place: a.place ?? a.from ?? "home" })).filter(a => a.place !== "reestraat-bakery"),
     vehicles: frame.vehicles.map(v => ({ ...(v as object), boarding: 0, alighting: 0, passengers: [] })) };
   assert.deepEqual(findMoments(still, world), []);
+});
+
+test("a vehicle the view does not draw (a live train behind the timetable trains) is never a moment's subject", () => {
+  // The IC Direct on its way in to Amsterdam Centraal, as the journey tests move it.
+  const inbound = { ...frame, vehicles: frame.vehicles.map(v => v && typeof v === "object" && (v as { id?: unknown }).id === "line-ic-direct/1" ? { ...v, stop: undefined, nextStop: "centraal-station" } : v) };
+  const trains = new Set(frameVehicles(inbound).filter(v => v.mode === "train").map(v => v.id));
+  assert.ok(findMoments(inbound, world).some(m => m.subject.type === "vehicle" && trains.has(m.subject.id)), "the frame has train moments to drop");
+  const unseen = findMoments(inbound, { ...world, drawn: id => !trains.has(id) });
+  assert.ok(unseen.length > 0);
+  assert.ok(unseen.every(m => !(m.subject.type === "vehicle" && trains.has(m.subject.id))));
 });

@@ -25,16 +25,22 @@ export interface MomentWorld {
   stop(service: string, stop: string): string | undefined;
   /** A stop past the edge of the map: a train bound there leaves town. */
   edge(service: string, stop: string): boolean;
+  /** The next `count` stop ids of a vehicle heading to `nextStop`, `nextStop` first. */
+  stopsAhead(service: string, nextStop: string, count: number): string[];
   /** The first of the next `within` stops of a vehicle heading to `nextStop` that another line also calls at, by name. */
   transferAhead(service: string, nextStop: string, within?: number): string | undefined;
+  /** Whether the view draws this vehicle now; one it does not (a live train behind the timetable trains) is never seen. */
+  drawn?(vehicleId: string): boolean;
 }
 
 /** A vehicle as the live frame reports it. */
 export interface MomentVehicle {
   id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
   boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
-  /** Where it is on the ground plan (world x and z). */
-  x: number; z: number;
+  /** Out of sight: underground, or not drawn by the view. */
+  hidden: boolean;
+  /** Where it is on the ground plan (world x and z), and how far along the way to its next stop (0 to 1). */
+  x: number; z: number; progress: number;
 }
 
 const RAIL = new Set(["train", "subway", "rail"]);
@@ -44,12 +50,20 @@ const HOW: Readonly<Record<string, string>> = { walk: "walks", bicycle: "cycles"
 const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
 const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
 const firstName = (name: string): string => name.split(/\s+/)[0] || name;
+export const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** The public vehicles of a frame with their stop, counts and riders. */
-/** "1 person", "12 people". */
-export const people = (count: number): string => count === 1 ? "1 person" : count + " people";
+/** A number of riders as a person would say it, and the verb that agrees with it: "A crowd gets", "A few people get". */
+export function crowd(count: number, plural: string, single: string): string {
+  if (count >= 50) return "A crowd " + single;
+  if (count >= 15) return "Dozens of people " + plural;
+  if (count >= 6) return "Several people " + plural;
+  if (count >= 3) return "A few people " + plural;
+  return count === 2 ? "Two people " + plural : "Someone " + single;
+}
+const others = (count: number): string => count >= 50 ? " with a crowd" : count >= 15 ? " with dozens of others" : count >= 3 ? " with a few others" : "";
 
-export function frameVehicles(frame: unknown): MomentVehicle[] {
+export function frameVehicles(frame: unknown, world?: Pick<MomentWorld, "drawn">): MomentVehicle[] {
   const list = frame && typeof frame === "object" ? (frame as { vehicles?: unknown }).vehicles : undefined;
   const out: MomentVehicle[] = [];
   for (const raw of Array.isArray(list) ? list : []) {
@@ -58,9 +72,11 @@ export function frameVehicles(frame: unknown): MomentVehicle[] {
     if (!id || !service || !mode) continue;
     const at = Array.isArray(v["at"]) ? v["at"] : [];
     const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
+    const underground = typeof at[1] === "number" && at[1] < -0.5;
     out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
-      alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5,
-      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN });
+      alighting: count(v["alighting"]), riders, underground, hidden: underground || world?.drawn?.(id) === false,
+      x: typeof at[0] === "number" ? at[0] : NaN, z: typeof at[2] === "number" ? at[2] : NaN,
+      progress: typeof v["progress"] === "number" ? v["progress"] : NaN });
   }
   return out;
 }
@@ -95,15 +111,42 @@ export function agentCaption(agent: LiveAgent, world: MomentWorld): string | und
   return name + " " + how + (to ? " to " + to : " across town");
 }
 
-function boardings(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
-  return vehicles.filter(v => v.stop && !v.underground && v.boarding + v.alighting >= 2 && !world.edge(v.service, v.stop)).map(v => {
-    const stop = (v.stop && world.stop(v.service, v.stop)) ?? "the stop", line = lineLabel(world, v);
-    const off = v.alighting, on = v.boarding;
-    const stepOff = people(off) + (off === 1 ? " steps off " : " step off ") + line + " at " + stop;
-    const caption = off && on ? stepOff + " and " + on + " get on" : off ? stepOff : people(on) + (on === 1 ? " boards " : " board ") + line + " at " + stop;
-    return { kind: "board" as const, key: "board/" + v.id + "/" + v.stop, caption, subject: vehicleSubject(world, v),
-      score: (off + on) * (RAIL.has(v.mode) ? 4 : 1) };
-  });
+/** Named people the frame shows getting on a vehicle at its stop, or just off it there, by first name. */
+export function namedAt(v: MomentVehicle, stop: string, agents: readonly LiveAgent[], world: MomentWorld): { on: string[]; off: string[] } {
+  const on: string[] = [], off: string[] = [];
+  for (const a of agents) {
+    const name = world.person(a.id)?.name;
+    if (!name || a.service !== v.service) continue;
+    if ((a.stage === "waiting" && a.board === stop) || (a.stage === "riding" && a.vehicleId === v.id && a.board === stop)) on.push(firstName(name));
+    else if (a.stage === "egress" && a.alight === stop && (a.stageProgress ?? 0) < 0.3) off.push(firstName(name));
+  }
+  return { on, off };
+}
+
+// A vehicle on its way to a stop, early enough that the camera lands before it gets there: what it carries and who waits.
+function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
+  const out: Moment[] = [];
+  for (const v of vehicles) {
+    // Far enough ahead that the camera lands while the vehicle is still on its way: the stop after the next one, or for
+    // a train (a long run between few stations) the next one, early on that run. Never through the edge of the map.
+    if (v.stop || v.hidden || !v.nextStop || world.edge(v.service, v.nextStop)) continue;
+    const target = RAIL.has(v.mode) ? (v.progress < 0.25 ? v.nextStop : undefined) : world.stopsAhead(v.service, v.nextStop, 2)[1];
+    if (!target || world.edge(v.service, target)) continue;
+    const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
+    if (!stop || (v.riders.length < 8 && !waiting.length)) continue;
+    const line = lineLabel(world, v);
+    out.push({ kind: "board", key: "board/" + v.id + "/" + target, subject: vehicleSubject(world, v),
+      caption: waiting[0] ? waiting[0] + " waits for " + line + " at " + stop : capital(line) + " is coming into " + stop,
+      score: v.riders.length * (RAIL.has(v.mode) ? 4 : 1) + waiting.length * 200 });
+  }
+  return out;
+}
+
+/** What happened at a stop, in words: a named person first, else the larger half of the swap. */
+export function stopCaption(line: string, stop: string, named: { on: string[]; off: string[] }, off: number, on: number): string {
+  if (named.on[0]) return named.on[0] + " gets on " + line + " at " + stop + others(on - 1);
+  if (named.off[0]) return named.off[0] + " gets off " + line + " at " + stop + others(off - 1);
+  return off >= on ? crowd(off, "get off ", "gets off ") + line + " at " + stop : crowd(on, "get on ", "gets on ") + line + " at " + stop;
 }
 
 function chats(agents: readonly LiveAgent[], world: MomentWorld, spoke: ReadonlySet<string>): Moment[] {
@@ -145,23 +188,26 @@ function travellers(agents: readonly LiveAgent[], world: MomentWorld): Moment[] 
   return out;
 }
 
-function journeys(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
+function journeys(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   const out: Moment[] = [];
   for (const v of vehicles) {
-    if (v.underground || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
+    if (v.hidden || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
     const station = world.transferAhead(v.service, v.nextStop);
     if (!station) continue;
+    const rider = agents.find(a => a.vehicleId === v.id && world.person(a.id)), aboard = rider && firstName(world.person(rider.id)?.name ?? "");
     out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
       // Trains first: their riders change to the street's trams and buses, which the camera can follow.
-      score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20),
-      caption: people(v.riders.length) + " ride " + lineLabel(world, v) + " toward " + station });
+      // and a stop before the change, so the camera is there before the riders get off.
+      score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20) + (world.stop(v.service, v.nextStop) === station ? 0 : 3),
+      caption: (aboard ? aboard + " rides " + lineLabel(world, v) + " toward " + station + others(v.riders.length - 1)
+        : crowd(v.riders.length, "ride ", "rides ") + lineLabel(world, v) + " toward " + station) });
   }
   return out;
 }
 
 /** Every moment the frame shows now, best first within each kind. `spoke` holds people heard speaking lately. */
 export function findMoments(frame: unknown, world: MomentWorld, spoke: ReadonlySet<string> = new Set()): Moment[] {
-  const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame);
-  return [...boardings(vehicles, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, world)]
+  const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame, world);
+  return [...boardings(vehicles, agents, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, agents, world)]
     .sort((a, b) => b.score - a.score);
 }
