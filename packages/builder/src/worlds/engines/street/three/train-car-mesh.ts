@@ -165,8 +165,9 @@ export const trainCarMesh = (model: TrainModel, role: CarRole, raised?: Pantogra
 
 /** The car at `index` of a set, counted from its leading cab: its role and pantograph. */
 export function carKind(set: TrainSet, index: number): { role: CarRole; raised: Pantograph } {
-  const role: CarRole = index === 0 ? "lead" : index === set.cars - 1 ? "tail" : "middle";
-  const at = set.pantographs.indexOf(index);
+  // Each coupled unit has its own cabs and pantographs, counted from its own leading cab.
+  const inUnit = index % set.cars, role: CarRole = inUnit === 0 ? "lead" : inUnit === set.cars - 1 ? "tail" : "middle";
+  const at = set.pantographs.indexOf(inUnit);
   return { role, raised: at < 0 ? undefined : at === 0 ? "up" : "down" };
 }
 

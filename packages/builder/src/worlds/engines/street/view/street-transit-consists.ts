@@ -7,7 +7,7 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
 import { carKind, doorLeafMesh, doorPositions, setCarMesh } from "../three/train-car-mesh.ts";
-import { carLength, setLength, type TrainSet } from "../three/train-sets.ts";
+import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
 import { transitSetOf } from "../three/transit-sets.ts";
 
 const INK = materialRgb("#808080");
@@ -56,7 +56,7 @@ export function fleetDoors(pose: TrafficPose, cityId: string | undefined): numbe
   if (!draw) return undefined;
   const { set, unit } = draw, doors: number[] = [];
   let nose = setLength(set) / 2;
-  for (let index = 0; index < set.cars; index++) {
+  for (let index = 0; index < carCount(set); index++) {
     const length = carLength(set, index), middle = nose - length / 2;
     for (const x of doorPositions(set, length)) doors.push((middle + x) * unit);
     nose -= length;
