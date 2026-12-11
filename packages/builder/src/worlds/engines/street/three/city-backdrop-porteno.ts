@@ -12,7 +12,7 @@ import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
 
 /** The part of a backdrop building the dressing reads: its outline, floor and roof line, and its seed. */
 export interface DressedShell {
-  building: MapBuilding; floor: number; top: number; capped?: boolean; seed: number; area: number; gable?: unknown;
+  building: MapBuilding; floor: number; top: number; capped?: boolean; seed: number; area: number; gable?: unknown; platform?: { eave: number };
 }
 
 const PARAPET = rgb("#b9b1a2"), PARAPET_CAP = rgb("#d6cfc1"), MACHINE_ROOM = rgb("#c9c2b4");
@@ -121,7 +121,15 @@ function drawBalconies(sink: BackdropSink, e: ExposedEdge, floor: number, top: n
       sink.quad(p(s0, 0, 0.06), p(s1, 0, 0.06), p(s1, depth, 0.06), p(s0, depth, 0.06), SLAB, 1);
       sink.quad(p(s0, depth, -0.04), p(s1, depth, -0.04), p(s1, depth, 0.06), p(s0, depth, 0.06), SLAB, light);
       // The railing seen through: its bars as a lighter screen under the dark handrail.
-      sink.quad(p(s0, depth, 0.06), p(s1, depth, 0.06), p(s1, depth, 0.44), p(s0, depth, 0.44), rail, light * 0.9);
+      if (rail === GLASS_RAIL || n > 3) {
+        sink.quad(p(s0, depth, 0.06), p(s1, depth, 0.06), p(s1, depth, 0.44), p(s0, depth, 0.44), rail, light * 0.9);
+      } else {
+        const bars = Math.min(10, Math.ceil(length * (s1 - s0) / .16));
+        for (let post = 0; post <= bars; post++) {
+          const at = s0 + (s1 - s0) * post / bars, end = at + .028 / length;
+          sink.quad(p(at, depth, .06), p(end, depth, .06), p(end, depth, .44), p(at, depth, .44), IRON, light);
+        }
+      }
       sink.quad(p(s0, depth + 0.01, 0.44), p(s1, depth + 0.01, 0.44), p(s1, depth + 0.01, 0.5), p(s0, depth + 0.01, 0.5), IRON, light);
     }
 }
@@ -141,13 +149,13 @@ function drawAwning(sink: BackdropSink, e: ExposedEdge, floor: number, seed: num
 export function drawPortenoBuildingDetails(sink: BackdropSink, facades: FacadeSink, cityId: string, shell: DressedShell,
   exposed: readonly ExposedEdge[], avenueEdges: ReadonlySet<number> | undefined): void {
   const s = cityStreetscape(cityId), use = shell.building.use;
-  if (!s || shell.gable || !["house", "shop", "civic"].includes(use)) return;
-  const height = shell.top - shell.floor, tall = height > LOW + STOREY;
-  if (!shell.capped) drawRoof(sink, shell, tall, !!s.roofTerraces, !!s.rooftopTanks);
+  if (!s || shell.area < 6 || !["house", "shop", "civic"].includes(use)) return;
+  const eave = shell.platform?.eave ?? shell.top, height = eave - shell.floor, tall = height > LOW + STOREY;
+  if (!shell.capped && !shell.gable && !shell.platform && (shell.area > 20 || tall)) drawRoof(sink, shell, tall, !!s.roofTerraces, !!s.rooftopTanks);
   const fronts = [...exposed].filter((e) => e.length >= 1.4).sort((x, y) => y.length - x.length);
-  for (const e of fronts.slice(0, 2)) {
+  for (const e of fronts.slice(0, shell.platform ? 2 : 1)) {
     const seed = shell.building.index * 31 + e.index, shop = !!avenueEdges?.has(e.index) || use === "shop";
-    if (s.balconies && tall && use !== "civic") drawBalconies(sink, e, shell.floor, shell.top, seed);
+    if (s.balconies && (tall || shell.platform || shell.seed >= 256) && use !== "civic") drawBalconies(sink, e, shell.floor, eave, seed);
     if (s.shopAwnings && shop && height > GROUND + 0.4) {
       if (hashOf(seed + 7) % 5 !== 0) drawAwning(sink, e, shell.floor, seed);
       drawNeonSigns(facades, e.a, e.b, shell.floor, shell.top, seed);

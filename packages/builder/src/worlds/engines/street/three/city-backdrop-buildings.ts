@@ -20,6 +20,8 @@ import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type E
 import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing } from "./city-backdrop-porteno.ts";
+import { typologyOf } from "../layout/city-map-homes.ts";
+import { cityById } from "../layout/city-registry.ts";
 import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
@@ -45,6 +47,7 @@ const BOATS = palette("#2c4a3c", "#24384c", "#1f332c", "#3b4c5e", "#4b2a28");
 const STATION = palette("#86463a"), RUIN = palette("#6e6862");
 const SLATES = palette("#363a40", "#4a3833", "#2f353b", "#7a3b2e", "#5a3a30");
 const FLATS = palette("#4a4744", "#55514c", "#3f3d3b"), BOAT_ROOF = palette("#2b2f30", "#3a3330");
+const CHAPA = palette("#cf412f", "#efae26", "#166995", "#15968b", "#bd4534", "#21765b", "#df7533");
 const FLORENCE_INTONACO = palette("#e1ceae", "#d4be92", "#c8a45c", "#b88f6a", "#c9b99c", "#d9c6a3", "#c4a87d", "#b59d7a");
 const FLORENCE_STONE = palette("#bf8e5f", "#a87e55", "#967251", "#85674c"), FLORENCE_CHURCH = palette("#cfc9b8", "#c2bca9", "#b5ae9a");
 const FLORENCE_STATION = palette("#c49664"), FLORENCE_WORKS = palette("#9a8b78", "#8d7e6c", "#a69885");
@@ -134,11 +137,15 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
     seed, area: size, group: part ? outline.index : -1, roof: pick(FLATS, seed >>> 5), band: lower ? floor + STOREY : -Infinity };
   const driven = resolveDataDrivenRoof(city, building, outline, floor, top, size, seed);
   if (driven) {
+    const type = streetscape?.balconies ? typologyOf(cityById(city), outline)?.id : undefined;
+    const metal = type === "conventillo", ornate = type === "petit-hotel" || type === "renta-francesa";
+    const frontSeed = streetscape?.balconies ? (seed & 127) + (metal ? 256 : ornate ? 128 : 0) : seed;
     const spire = driven.kind === "spire" ? spireOf(outer, top, floor, size) : undefined;
     const gable = driven.kind === "gable" && building.rings.length === 1 ? gableOf(outer, top, floor, !!driven.steep) : undefined;
     return {
       building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
-      wall: wallColor(outline, seed, city, size), style: facadeStyle(outline), seed, area: size,
+      wall: metal ? pick(CHAPA, seed) : ornate ? pick(STONE, seed) : wallColor(outline, seed, city, size),
+      style: facadeStyle(outline), seed: frontSeed, area: size,
       group: part ? outline.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
     };
   }

@@ -194,6 +194,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       ? ancientCourtyardFixtures(site.building.rings.slice(1)) : undefined;
     const footprint = shape && !open && !isBuildingLayout(place.plan) ? lazyFootprint({
       ...shape, floors: home?.floors ?? floors,
+      ...(home?.rows && { rows: home.rows }),
+      ...(home?.fixtures && { fixtures: home.fixtures }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
       ...(courtyardFixtures && { fixtures: courtyardFixtures }),
