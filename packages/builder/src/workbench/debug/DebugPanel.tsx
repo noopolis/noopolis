@@ -101,7 +101,10 @@ export function DebugPanel({ host, initial }: { host: DebugHost; initial?: Debug
     const abort = new AbortController();
     void restorePointer(host, initial, abort.signal).then((report) => {
       if (abort.signal.aborted) return;
-      if (report.selection) setPicked({ probe: report.selection, point: initial.selection?.point });
+      const restored: Picked | null = report.selection ? { probe: report.selection, point: initial.selection?.point } : null;
+      if (restored) setPicked(restored);
+      // The rows show what was opened by the time the panel says it is done.
+      setReading(takeReading(host, restored ?? state.current.picked, cursor.current));
       setRestore({ state: report.problems.length ? "partial" : "done", problems: report.problems });
     });
     return () => abort.abort();
