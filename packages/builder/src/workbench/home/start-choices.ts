@@ -1,0 +1,64 @@
+// The New simulation picker's groups, DOM-free: real cities first, one card per city, with the ready-made simulations
+// on that city's map as ways to start it; then the made-up worlds; then the ready-made simulations on no city's map.
+import { blueprintRegistry, ownLayout, type Society } from "@noopolis/model";
+import { isPlaceStart, libraryKind, placeStarts, presetCoverId, projectFromTemplate, projectTemplates, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
+import { blueprints, skins } from "../../worlds/contract/index.ts";
+
+export const TEMPLATE = "template:";
+
+export interface WorldOption { id: string; name: string; description: string; tags: readonly string[]; layout: string | undefined }
+export interface PresetOption { id: string; name: string; description: string; layout: string | undefined; people: number; design?: Society; coverId?: string | undefined }
+export interface CityCard extends WorldOption { starts: PresetOption[] }
+
+/** Each city once, in order, with the presets laid out on its map; presets on no city's map stay apart. */
+export function groupStarts(cities: readonly WorldOption[], presets: readonly PresetOption[]): { cities: CityCard[]; rest: PresetOption[] } {
+  const cards = cities.map((city): CityCard => ({ ...city, starts: presets.filter((preset) => preset.layout === city.layout) }));
+  const placed = new Set(cards.flatMap((card) => card.starts.map((start) => start.id)));
+  return { cities: cards, rest: presets.filter((preset) => !placed.has(preset.id)) };
+}
+
+// The world presets that are not a real city's map.
+const madeUp = new Set(["city", "metropolis"]);
+// A made-up world's one short line, by the engine that draws it.
+const engineLine: Record<string, string> = {
+  street: "Made-up streets", building: "Rooms in one building", hierarchy: "Groups as a graph",
+};
+// The starts that open in a place of the empty town, by their picker id.
+const placeLine: Record<string, string> = { building: "An office in a street", mind: "A robot in an office" };
+
+export interface StartGroups { cities: CityCard[]; blank: WorldOption[]; rest: PresetOption[] }
+
+/** The picker's choices from the registry and the workspace's own ready-made simulations. */
+export function startGroups(data: LibraryWorkspace): StartGroups {
+  const presets = projectTemplates(data).filter((p) => !p.id.startsWith("project:") && libraryKind(p) === "society").map((p): PresetOption => {
+    const design = p.societyPreset ?? projectFromTemplate(p);
+    return { id: TEMPLATE + p.id, name: p.name, description: design.description ?? "", layout: ownLayout(design, design), people: design.people.length, design, coverId: presetCoverId(p) };
+  });
+  const world = (each: { id: string; name: string; description: string; tags?: readonly string[] }): WorldOption =>
+    ({ id: each.id, name: each.name, description: each.description, tags: each.tags ?? [], layout: blueprintRegistry.get(each.id)?.layout });
+  const { cities, rest } = groupStarts(blueprints.all.filter((each) => !madeUp.has(each.id)).map(world), presets);
+  const blank = [
+    ...blueprints.all.filter((each) => madeUp.has(each.id) && each.id !== "city").map(world),
+    ...skins.all.filter((each) => !blueprintRegistry.get(each.id))
+      .map((each) => world(isPlaceStart(each.id) ? { ...each, description: placeStarts[each.id].detail } : each)),
+  ];
+  return { cities, blank, rest };
+}
+
+/** A made-up world's short card line. */
+export const worldLine = (id: string): string => placeLine[id] ?? engineLine[skins.get(blueprintRegistry.get(id)?.skin ?? id)?.engine ?? ""] ?? "Made-up world";
+
+export const peopleWord = (count: number): string => count + (count === 1 ? " person" : " people");
+
+/** A city card's one short line: how it can start. */
+export const cityLine = (card: CityCard): string =>
+  card.starts.length ? "Empty, or " + card.starts.length + " ready-made" : "Empty, add your people";
+
+/** A ready-made start's label in the city's start choice. */
+export const startLabel = (preset: PresetOption): string => preset.name + " · " + peopleWord(preset.people);
+
+/** The default name of a new simulation: a preset keeps its name, a city or a world gets "<name> society". */
+export function defaultName(world: string | undefined, preset: string | undefined): string {
+  if (preset) return preset;
+  return world ? world + " society" : "Untitled simulation";
+}

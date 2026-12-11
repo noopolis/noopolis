@@ -30,13 +30,13 @@ function EcosystemFooter(): React.JSX.Element {
   );
 }
 
-function StartChoices(): React.JSX.Element {
+function StartChoices({ saved }: { saved: boolean }): React.JSX.Element {
   return (
     <>
       <header className="canvas-greeting">
         <h1>Welcome to Noopolis</h1>
         <p>
-          Design teams and cities of AI agents visually, preview how they interact, and export ready-to-run{" "}
+          Design teams and cities of AI agents visually, watch their day, and export ready-to-run{" "}
           <a
             href={ecosystem.Spawnfile}
             target="_blank"
@@ -77,14 +77,9 @@ function StartChoices(): React.JSX.Element {
       <div className="welcome-secondary">
         <Action action="start-template" id="society-scene-clank-and-slop" label="Play the newsroom" icon="globe" className="welcome-action" />
         <Action action="start-template" id="society-amsterdam" label="Explore Amsterdam" icon="map" className="welcome-action" />
-        <Action
-          action="starter"
-          id="saved"
-          label="Open saved"
-          icon="open"
-          className="welcome-action"
-          aria-controls="saved-projects"
-        />
+        {saved && (
+          <Action action="starter" id="saved" label="Open saved" icon="open" className="welcome-action" aria-controls="saved-projects" />
+        )}
       </div>
       <EcosystemFooter />
     </>
@@ -108,7 +103,7 @@ export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JS
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
-        {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices />}
+        {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices saved={data.societies.length > 0} />}
       </div>
     </section>
   );
