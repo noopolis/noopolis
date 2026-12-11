@@ -58,9 +58,9 @@ def build():
         "bus": ("ink","#202c3c","#18539d",8),
         "colectivo": ("ink","#f6edce","#303942",9),
         "double-decker-bus": ("#f0bc1b","#202226","#838990",10),
-        "at-bus": ("#e6e9e9","#264778","#365384",8),
-        "at-minibus": ("#f4ebdf","#b33526","#864236",8),
-        "ratp-bus": ("#f0f3f1","#00a28e","#00a28e",8)
+        "at-bus": ("#e6e9e9","#264778","#365384",12),
+        "at-minibus": ("#f4ebdf","#b33526","#864236",12),
+        "ratp-bus": ("#f0f3f1","#00a28e","#00a28e",14)
     }.items():
         size = sizes.get(name,sizes["bus"]) if name!="at-minibus" else dict(length=7.6,width=2.15,height=2.87)
         trains[name] = bus_spec(name,size,*config)
@@ -70,8 +70,11 @@ def build():
         livery=dict(trains["bvg-ik"]["livery"],body="#dde2e4",door="#20a997",foot="#15a790",nose="#f0f1f0"))
     trains["jr-e231-sobu"] = dict(trains["jr-e233"],model="jr-e231-sobu",
         livery=dict(trains["jr-e233"]["livery"],stripe=dict(color="#f4cc22",y=1.18,h=.32),nose="#f4cc22"))
+    displays = {"sbahn-br481":11,"gvb-15g":8,"subte-200":15}
     for name,spec in trains.items():
-        spec.setdefault("display",11 if name=="sbahn-br481" else 10 if name.startswith("bvg") else 8)
+        prefix = name.split("-")[0]
+        display = {"bvg":10,"jr":13,"ratp":14,"sncf":14}.get(prefix,12)
+        spec.setdefault("display",displays.get(name,display))
     sizes["tall-taxi"] = dict(sizes["taxi"],height=1.6)
     sizes["cab-over"] = dict(sizes["van"],length=5.4)
     saddles["bicycle"] = [-.13,.658]

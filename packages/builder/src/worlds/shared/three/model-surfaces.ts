@@ -10,7 +10,8 @@ const glyphs: Record<string, string> = {
   O: "75557", P: "75744", R: "75655", S: "74717", T: "72222", U: "55557", V: "55552", W: "55775",
   X: "55255", Y: "55222", Z: "71247", " ": "00000",
 };
-const labels = ["", "", "", "", "", "TAXI", "47 382", "PUSH", "14 CENTRAAL", "92 FLORES", "100 ALEX", "S7 OST"];
+const labels = ["", "", "", "", "", "TAXI", "47 382", "PUSH", "14 CENTRAAL", "92 FLORES", "100 ALEX", "S7 OST",
+  "EXPRESS", "TOKYO", "PARIS", "LINEA A"];
 const width = 256, height = 128;
 
 function texel(column: number, row: number): number {

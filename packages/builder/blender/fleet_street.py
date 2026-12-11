@@ -37,7 +37,7 @@ def car(kind, size, near):
     if taxi:
         body.box(black,(-.064,top+.02,0),(.27,.04,.48))
         body.box("sign",(-.064,top+.105,0),(.24,.13,.43),.026)
-        body.end(black,.059,top+.103,0,.36,.1,5)
+        body.end("#fff4b1",.059,top+.103,0,.36,.1,5)
     split = front_cap-(.83 if van else .56)
     for hand in (-1,1):
         edge = hand*side
@@ -124,7 +124,7 @@ def boat(kind, near):
     body = Model(near)
     tour, ferry, sail = kind.startswith("tour"),kind=="ferry",kind=="sailboat"
     half, side = (18,5.52) if ferry else (10.2,2.2) if tour else (3.5,1.25)
-    paint = "#296255" if "green" in kind else "#985b38" if "wood" in kind or sail else "#1e4471"
+    paint = "#296255" if "green" in kind else "#985b38" if "wood" in kind or sail else white if kind=="sloep" else "#1e4471"
     def ring(level, multiplier):
         return [(along*half*multiplier,level,across*side*multiplier) for along,across in
                 [(-1,-.61),(-.91,-1),(.72,-1),(.93,-.62),(1,0),(.93,.62),(.72,1),(-.91,1),(-1,.61)]]
@@ -147,7 +147,7 @@ def boat(kind, near):
                 along = centre+half*1.48*(index/(10 if near else 2)-.5)
                 body.box(rim,(along,(roof+.45)/2,edge),(.073,roof-.45,.083))
                 if near:
-                    body.seat(along,.67,edge*.75)
+                    body.seat(along,.39 if tour else .87,edge*.75)
                     body.box(steel,(along,roof+.04,0),(.067,.041,side*1.6))
             if near:
                 body.box("#365968",(centre,roof+.042,hand*side*.36),(half*1.47,.012,side*.55))
@@ -159,6 +159,13 @@ def boat(kind, near):
     elif not sail:
         for along in (-2.22,-.9,.52,1.58):
             body.box("#b07a4d",(along,.663,0),(.392,.072,1.82))
+        if near:
+            body.seats = [[-.9,.7,-.49],[.52,.7,.49],[1.58,.7,-.49],[-.9,.7,.49]]
+            body.box(black,(-3.41,.46,0),(.32,.68,.39),.104)
+            for hand in (-1,1):
+                body.box("#754623",(-.34,.476,hand*1.225),(5.16,.093,.092),.03)
+                body.tube(steel,(1.93,.44,hand*.98),(2.09,.818,hand*.98),.026)
+            body.box(glass,(2.021,.651,0),(.047,.399,1.96))
     if near:
         for hand in (-1,1):
             for along in (-.74,-.35,.35,.68):
