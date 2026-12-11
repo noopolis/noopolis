@@ -98,10 +98,10 @@ export class BodyDraws {
       if (row || rows[n]) { rows[n] = row; posed = true; }
       const { at, turn, ink } = item, deformation = item.deformation ?? still, gait = item.gait ?? robotWalk;
       const palette = item.palette ?? noPalette, frame = item.frame ?? ownFrame;
-      data[i] = at[0]; data[i + 1] = at[1]; data[i + 2] = at[2]; data[i + 3] = item.scale;
-      data[i + 4] = turn[0]; data[i + 5] = turn[1]; data[i + 6] = item.step;
-      data[i + 7] = ink[0]; data[i + 8] = ink[1]; data[i + 9] = ink[2]; data[i + 10] = (item.roomLight ?? 0) + smooth;
-      data[i + 11] = deformation[0]; data[i + 12] = deformation[1]; data[i + 13] = deformation[2];
+      data[i] = at[0] ?? 0; data[i + 1] = at[1] ?? 0; data[i + 2] = at[2] ?? 0; data[i + 3] = item.scale;
+      data[i + 4] = turn[0] ?? 1; data[i + 5] = turn[1] ?? 0; data[i + 6] = item.step;
+      data[i + 7] = ink[0] ?? 0; data[i + 8] = ink[1] ?? 0; data[i + 9] = ink[2] ?? 0; data[i + 10] = (item.roomLight ?? 0) + smooth;
+      data[i + 11] = deformation[0] ?? 0; data[i + 12] = deformation[1] ?? 0; data[i + 13] = deformation[2] ?? 0;
       data[i + 14] = gait[0]; data[i + 15] = gait[1];
       for (let k = 0; k < 8; k++) data[i + 16 + k] = palette[k] ?? 0;
       data[i + 24] = frame[0] ?? 1; data[i + 25] = frame[1] ?? 0; data[i + 26] = frame[2] ?? 0; data[i + 27] = frame[3] ?? 0;
