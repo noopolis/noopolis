@@ -70,6 +70,9 @@ export interface CityMapFile {
   rails: { kind: number[]; flags: number[]; points: number[] };
   // Quantised x, z per tree, delta-coded as one run.
   trees: number[];
+  // From the city's open tree register (scripts/city-map-bake-trees.ts), per tree in the order of `trees`: its kind as an
+  // index into `names` (city-tree-species.ts TREE_KINDS) and its height in whole metres (0 when unknown).
+  treeSpecies?: { names: string[]; kind: number[]; height: number[] };
   stops: { kind: number[]; name: number[]; points: number[] };
   // Quantised x, z per item, one run.
   furniture: { kind: number[]; points: number[] };

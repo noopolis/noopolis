@@ -14,6 +14,7 @@ import { inFootprint, orientedBox, pointInRing, ringArea } from "../../../shared
 import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
+import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
@@ -45,6 +46,10 @@ export interface CityMap {
   rails: MapRail[];
   canals: MapCanal[];
   trees: Point2[];
+  // Each tree's kind and height in metres (0 unknown) from the city's tree register, in the order of `trees`, when
+  // its map was baked with one (scripts/city-map-bake-trees.ts).
+  treeKinds?: readonly TreeKind[];
+  treeHeights?: readonly number[];
   stops: MapStop[];
   furniture: MapFurniture[];
   barriers: MapBarrier[];
@@ -355,6 +360,13 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     groundNormal: { value: terrain.normalAt, enumerable: false },
     terrainPlateaus: { value: terrain.plateaus, enumerable: false },
     ...(horizon && { horizon: { value: horizon, enumerable: false } }),
+    ...(file.treeSpecies && treeColumns(file.treeSpecies)),
   });
   return map as CityMap;
+}
+
+/** A baked map's tree kinds by name (an unknown name is an unknown tree) and heights. */
+function treeColumns({ names, kind, height }: NonNullable<CityMapFile["treeSpecies"]>): PropertyDescriptorMap {
+  const known = names.map((name): TreeKind => TREE_KINDS.find((k) => k === name) ?? "unknown");
+  return { treeKinds: { value: kind.map((k) => known[k] ?? "unknown"), enumerable: false }, treeHeights: { value: [...height], enumerable: false } };
 }
