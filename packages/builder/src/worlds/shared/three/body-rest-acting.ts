@@ -1,6 +1,7 @@
 // People at rest in a frame: what each rests on, who sits beside whom on one sofa, and each one's bone matrices from
 // the acting (body-acting.ts), for the painters to skin their near and close models with. Looks only.
-import { act, bone, poseFloats, scaleRest, skinMatrices, type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
+import { act, bone, fixtureSheet, poseFloats, scaleRest, skinMatrices, sofaMeasures,
+  type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
 import type { Posture } from "./city-mesh.ts";
 import type { SpeechPose } from "../../core/index.ts";
 
@@ -70,9 +71,11 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);
   if (skin.weights && place.kind === "sofa") {
-    const seat = skin.rest.seat;
-    pose.set([seat, place.front ?? .23, place.back ?? .24, seat + (place.backTop ?? .49),
-      place.arm ?? .49, place.armrest ?? 0, seat + (place.armTop ?? .13)]);
+    const seat = skin.rest.seat, front = place.front ?? sofaMeasures.front, back = place.back ?? sofaMeasures.back;
+    // The cushion rises 15 mm from the seat contact to its welt. Scale the profile with the seat tag.
+    const rise = .015 * (front + back) / fixtureSheet("sofa-seat").seatDepth!;
+    pose.set([seat, front, back, seat + (place.backTop ?? sofaMeasures.backTop),
+      place.arm ?? sofaMeasures.arm, place.armrest ?? 0, seat + (place.armTop ?? sofaMeasures.armTop), rise]);
   }
   cache.set(key, entry);
   return entry;

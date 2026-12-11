@@ -171,7 +171,9 @@ export function skinPoint(p: readonly number[], a: number, second: number, pose:
   }
   // The unbound root's first two texels carry the cushion planes in the sitter's frame.
   if (pose[0]! > 0) {
-    const seat = pose[0]!, front = pose[1]!, back = pose[2]!, arm = pose[4]!, side = pose[5]!;
+    const front = pose[1]!, back = pose[2]!, arm = pose[4]!, side = pose[5]!;
+    // Bound the raised edges with a shallow slope above the depressed centre.
+    const seat = pose[0]! + pose[7]! * Math.min(Math.max(1, q[0] / front), .19 + 1.1 * (Math.abs(q[0] / front) + Math.abs(q[2] / arm)));
     if (q[1] < pose[3]!) q[0] = Math.max(q[0], -back);
     // Keep both ends of a long skirt panel above the seat, including hems beyond the edge.
     if (a === bone.thigh[0] || a === bone.thigh[1]) q[1] = Math.max(q[1], seat);
@@ -205,13 +207,14 @@ vec3 bodySkinPoint(vec3 p){
   if(w>0.) q=mix(q,skinBone(p,int(b+.5),row),w);
   vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
   if(seat.x>0.){
+    vec4 arm=texelFetch(bodyPoses,ivec2(1,row),0);
+    seat.x+=arm.w*min(max(1.,q.x/seat.y),.19+1.1*(abs(q.x/seat.y)+abs(q.z/arm.x)));
     if(q.y<seat.w) q.x=max(q.x,-seat.z);
     if(a==${bone.thigh[0]} || a==${bone.thigh[1]}) q.y=max(q.y,seat.x);
     if(q.y<seat.x && q.x<seat.y){
       if(seat.y-q.x<seat.x-q.y) q.x=seat.y;
       else q.y=seat.x;
     }
-    vec3 arm=texelFetch(bodyPoses,ivec2(1,row),0).xyz;
     if(arm.y!=0. && q.z*arm.y>arm.x && q.y<arm.z && q.x<seat.y){
       if(q.z*arm.y-arm.x<arm.z-q.y) q.z=arm.y*arm.x;
       else q.y=arm.z;

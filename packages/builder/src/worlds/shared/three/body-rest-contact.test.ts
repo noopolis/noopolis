@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeAll, test } from "vitest";
 import { speechAt, type SpeechPose } from "../../core/index.ts";
-import { bone, citySolids, scaleRest, skinPoint, sofa, trafficPoint, type Point } from "../layout/index.ts";
+import { bone, citySolids, fixtureSheet, scaleRest, skinPoint, sofa, trafficPoint, type Point } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { lookModel } from "./body-look-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
@@ -12,7 +12,7 @@ import { trafficInstances } from "./traffic-models.ts";
 beforeAll(async () => preloadBodyModels(["people-mid", "people-near"]));
 
 const line = { agent: "mara", text: "¿Tomamos un café en el balcón?", since: 500, until: 4100 };
-const seats = sofa(citySolids(), 0, 0, 2, .58, 0);
+const seats = sofa(citySolids(), 0, 0, 2.86, .72, 0);
 const place = seats.find((s) => s.rest?.armrest === -1)!.rest!;
 
 test("the couple settles with open palms on separate thighs", () => {
@@ -42,6 +42,9 @@ test("the couple settles with open palms on separate thighs", () => {
 
 test("the skinned hips, shirt, thighs and arms stay outside the sofa sheet through conversation", () => {
   const model = lookModel("person", "mara", "seated")!;
+  const sheet = fixtureSheet("sofa-seat");
+  assert.ok(Math.abs(place.front! + place.back! - sheet.seatDepth!) < 1e-6);
+  assert.ok(Math.abs(place.back! - .24) < 1e-6);
   for (const scale of [model.scale, 1.65]) for (const parts of [model.near, model.close]) {
     const rest = scaleRest(place, 1 / scale), front = rest.front!, back = rest.back!, arm = rest.arm!;
     const skin = parts[0]!.skin!, seat = skin.rest.seat;
@@ -55,7 +58,10 @@ test("the skinned hips, shirt, thighs and arms stay outside the sofa sheet throu
       const check = (x: number, y: number, z: number): void => {
         if (x < front - 1e-6) {
           contact = Math.min(contact, y - seat);
-          assert.ok(y >= seat - 1e-6, "seat penetration at " + t);
+          // kit_sofa.py lifts the cushion away from the contact at its centre, up to 15 mm at the welt.
+          const across = z * sheet.size[0]! / (2 * arm);
+          const rise = .015 * (1 - Math.exp(-((across / .208) ** 2 + (x * scale / .16) ** 2)));
+          assert.ok(y >= seat + rise / scale - 1e-6, "seat penetration at " + t);
           if (z < -arm - 1e-6) assert.ok(y >= seat + rest.armTop! - 1e-6, "arm penetration at " + t);
         }
         if (y < seat + rest.backTop! - 1e-6) assert.ok(x >= -back - 1e-6, "back penetration at " + t);
@@ -73,7 +79,7 @@ test("the skinned hips, shirt, thighs and arms stay outside the sofa sheet throu
           if ((a[0]! < front) === (b[0]! < front)) continue;
           const t = (front - a[0]!) / (b[0]! - a[0]!);
           const height = a[1]! + t * (b[1]! - a[1]!);
-          assert.ok(height >= seat - 1e-6, "edge cuts seat by " + (seat - height));
+          assert.ok(height >= seat + .015 / scale - 1e-6, "edge cuts seat at the welt");
         }
       }
       assert.ok(contact < .025, "hips floating by " + contact + " at " + t);
