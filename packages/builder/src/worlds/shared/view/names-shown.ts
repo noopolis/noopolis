@@ -1,24 +1,23 @@
-// Whether this browser shows names over bodies (Settings > General > Names), read once and kept current, so the label
-// layers can ask every frame without touching storage.
+// Mounted worlds cache the Names preference for frame-time reads. With no world watching, read it directly so
+// opening a new world picks up changes made while the previous one was closed.
 import { onPreferencesChange, readPreferences } from "../../core/index.ts";
 
-let shown: boolean | undefined;
+let shown: boolean | undefined, watchers = 0;
 
-/** Whether names over agents and other named bodies show, in every world. */
 export function namesShown(): boolean {
-  if (shown === undefined) {
-    shown = readPreferences().showNames;
-    onPreferencesChange((prefs) => { shown = prefs.showNames; });
-  }
-  return shown;
+  return shown ?? readPreferences().showNames;
 }
 
-/** Calls `redraw` whenever the setting changes, once namesShown() already reads the new value. */
 export function onNamesChange(redraw: () => void, signal: AbortSignal): void {
-  let last = namesShown();
+  if (signal.aborted) return;
+  let last = shown = namesShown();
+  watchers++;
   onPreferencesChange((prefs) => {
     shown = prefs.showNames;
-    if (prefs.showNames !== last) redraw();
-    last = prefs.showNames;
+    if (shown !== last) {
+      last = shown;
+      redraw();
+    }
   }, signal);
+  signal.addEventListener("abort", () => { if (--watchers === 0) shown = undefined; }, { once: true });
 }

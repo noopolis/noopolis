@@ -24,6 +24,7 @@ it("names show by default, hide and show again at once when the setting changes,
     abort.abort();
     updatePreferences({ showNames: false });
     expect(redraws, "a closed world stops listening").toBe(2);
+    expect(namesShown(), "a new world reads changes made while closed").toBe(false);
   } finally {
     abort.abort();
     setPreferenceStorage(null);
