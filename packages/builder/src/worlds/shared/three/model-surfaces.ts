@@ -19,11 +19,12 @@ function texel(column: number, row: number): number {
   if (tile === 1) {
     if (local >= 16) {
       const x = local - 16, y = line;
-      const column = Math.floor(x / 4), row = Math.floor(y / 4);
-      const dx = x % 4 - 1.5 - .77 * Math.sin(row * 7 + column * 4);
-      const dy = y % 4 - 1.5 - .63 * Math.cos(column * 6 + row * 2);
-      const radius = 1.02 + .46 * Math.sin(column * 5 + row * 3);
-      return Math.hypot(dx, dy) < radius ? 24 : 255;
+      // Eight round spots repeat with a one-cell gutter, so UV seams can fall inside a triangle.
+      const col = Math.floor(x / 8) % 4, band = Math.floor(y / 8) % 2;
+      const dx = x % 8 - 3.5 - 1.29 * Math.sin(band * 5 + col * 4);
+      const dy = y % 8 - 3.5 - 1.21 * Math.cos(col * 5 + band * 2);
+      const radius = 2.05 + .56 * Math.sin(col * 5 + band * 3);
+      return Math.round(24 + 231 * Math.min(1, Math.max(0, Math.hypot(dx, dy) - radius + .5)));
     }
     const grain = Math.sin(line * 2.8 + local * .49 + Math.sin(local * .17));
     return Math.min(255, Math.round(215 + 1.35 * line + grain * 4));

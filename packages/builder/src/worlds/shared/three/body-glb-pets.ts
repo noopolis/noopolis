@@ -95,6 +95,7 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
   const { indices, positions, fields, partOf, parts } = source;
   const surface = new Float32Array(indices.length * 4);
   const { vertices, normals } = mesh;
+  let wrapX = 0, wrapY = 0;
   for (let corner = 0; corner < indices.length; corner++) {
     const index = indices[corner]!, offset = index * 4, name = parts[partOf[index]!]!;
     const animal = furred.has(name), fibre = animal || name === "mane" || name === "lock";
@@ -108,8 +109,14 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
     if (coat.marking === "spots") {
       paint = name === "ear" ? mark : tinted;
       if (name !== "ear" && name !== "foot" && name !== "tail") {
-        surface[uv] = (82 + 43 * Math.min(1, Math.max(0, (x + .41) / 1.1))) / 256;
-        surface[uv + 1] = (2 + 27 * Math.min(1, (y + Math.abs(z) * .25) / .86)) / 128;
+        // Wrap each triangle as a unit so the atlas sampler never crosses an unrelated tile.
+        const u = x * 73 + Math.sin(y * 18) * 1.35, v = (y + Math.abs(z) * .32) * 73 + Math.sin(x * 13) * 1.7;
+        if (corner % 3 === 0) {
+          wrapX = 32 * Math.floor(u / 32);
+          wrapY = 16 * Math.floor(v / 16);
+        }
+        surface[uv] = Math.min(127, Math.max(81, 88 + u - wrapX)) / 256;
+        surface[uv + 1] = Math.min(31, Math.max(1, 8 + v - wrapY)) / 128;
       }
     }
     if (coat.marking === "patches" && (name === "ear" || name === "tail")) paint = mark;

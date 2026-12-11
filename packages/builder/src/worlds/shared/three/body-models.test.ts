@@ -6,11 +6,25 @@ import { trafficInstances } from "./traffic-models.ts";
 import { trafficPoint } from "../layout/index.ts";
 import { authoredSizes } from "./look-pets.ts";
 import type { GlbMesh } from "./body-glb.ts";
-import type { CityMesh } from "./city-mesh.ts";
+import { cityMesh, type CityMesh } from "./city-mesh.ts";
+import { robotBodyFrame } from "./robot-body-render.ts";
 
 const animals = Object.keys(authoredSizes) as (keyof typeof authoredSizes)[];
 const poses = ["standing", "lying", "sleeping"] as const;
 const files = ["far", ...animals];
+test("small horses share the crowd mesh and reserve close coats for the foreground", async () => {
+  await preloadBodyModels(["far", "horse"]);
+  const horses = trafficInstances(["bay", "chestnut"].map((id) => ({ id, mode: "walk", at: [0, 0, 0] as const })),
+    "modern", {}, undefined, () => "horse");
+  function draw(scale: number) {
+    return robotBodyFrame({ scale, w: 600, h: 600, down: [0, -1, 0], project: () => ({ x: 300, y: 300, depth: 0 }) },
+      cityMesh(), null, horses, Infinity).traffic!;
+  }
+  const crowd = draw(26);
+  assert.equal(crowd.length, 2);
+  assert.ok(crowd.every((item) => item.mesh === horses[0]!.body!.look!.mid));
+  assert.ok(draw(120).every((item) => !!item.mesh.surfaceData));
+});
 const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
 
 // Each vertex of a mesh's part as [x, y, z].
