@@ -4,7 +4,7 @@
 import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
@@ -343,9 +343,12 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);
+        // A real eye's box round the ground it sees holds as much ground again beside it: skip that before placing.
+        const view = visibleGroundEdges(camera, groundY, 12);
         placeVisibleCrowd({
           index: idx,
           bounds,
+          view,
           crowd: walkCrowd,
           walkLinks,
           recordedMoving: recordedCohortMoving,
