@@ -43,9 +43,10 @@ export function speechAt(line: { agent: string; text: string; since: number; unt
   const gesture = attention * ease(u / .32) * ease((1 - u) / .4);
   const nod = attention * Math.sin(u * Math.PI * 2) * Math.sin(u * Math.PI) ** 2;
   const progress = Math.max(0, Math.min(1, t / Math.max(.001, t + left)));
-  const letter = line.text[Math.floor(progress * line.text.length)] ?? "";
+  const cursor = progress * line.text.length, index = Math.floor(cursor);
+  const pause = /[,.!?:;]/.test(line.text[index] ?? "") ? Math.sin(Math.PI * (cursor - index)) ** 2 : 0;
   const articulation = .5 - .5 * Math.cos(2 * Math.PI * (3.4 * t + .13 * Math.sin(4 * t + seed)));
   const jaw = ease(t / .14) * ease(left / .2) * articulation * (.76 + .24 * Math.sin(6 * t + seed))
-    * (/[,.!?:;]/.test(letter) ? .12 : 1);
+    * (1 - .88 * pause);
   return { attention, gesture, nod, jaw };
 }

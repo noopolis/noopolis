@@ -75,6 +75,7 @@ export * from "./body-skeleton.ts";
 export * from "./body-pose.ts";
 export * from "./rest-poses.ts";
 export * from "./home-place.ts";
+export { sofa } from "./sofa.ts";
 export * from "./body-acting.ts";
 export * from "./barista-gait.ts";
 export * from "./cafe-service.ts";

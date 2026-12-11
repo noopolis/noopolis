@@ -19,14 +19,14 @@ def light(part, paint, point):
         shoulder = mound(side, .091, .022) * mound(y, .684, .057)
         folds = mound(y - .18 * z, .526, .012) + .75 * mound(y + .15 * z, .491, .01)
         return 1 - .18 * shoulder - .087 * folds - .1 * mound(y, .763, .017) * mound(side, 0, .075)
-    if part == "arms":
+    if part.startswith("arms"):
         return 1 - .17 * mound(side, .089, .018) * mound(y, .67, .08) - .12 * mound(y, .631, .012)
     if part == "legs":
         return 1 - .16 * mound(side, 0, .026) - .17 * mound(y, .426, .039) - .13 * mound(y, .066, .015)
     return 1
 
 
-def shape_rings(rings):
+def shape_rings(rings, step=.012):
     def pairs(influence):
         if isinstance(influence, int):
             return {influence: 1.}
@@ -35,11 +35,13 @@ def shape_rings(rings):
 
     for index, (a, b) in enumerate(zip(rings, rings[1:])):
         yield a
-        if b[0] - a[0] < .012:
+        if b[0] - a[0] < step:
             continue
         left = rings[max(index - 1, 0)]
         right = rings[min(index + 2, len(rings) - 1)]
-        mid = [(9 * (u + v) - x - y) / 16 for x, u, v, y in zip(left[:-1], a[:-1], b[:-1], right[:-1])]
+        mid = [(u + v) / 2 + (b[0] - a[0]) / 8 *
+               ((v - x) / (b[0] - left[0]) - (y - u) / (right[0] - a[0]))
+               for x, u, v, y in zip(left[:-1], a[:-1], b[:-1], right[:-1])]
         weights = pairs(a[-1])
         for number, influence in pairs(b[-1]).items():
             weights[number] = weights.get(number, 0) + influence
@@ -61,6 +63,10 @@ def shirt(kind):
         x -= .004 * front * mound(y, .746 - side * .14, .01)
         x += .002 * front * mound(y, .755 - side * .14, .014)
         tension = math.sin(angle * 5 + y * 18) * .003 * mound(y, .59, .093)
+        pit = y - .42 * side
+        tension += mound(side, .088, .042) * (.004 * mound(pit, .655, .009) - .004 * mound(pit, .643, .009))
+        tension += .002 * math.sin(136 * y - 2 * s) * mound(y, .563, .067)
+        tension += .0018 * mound(c, .025, .09)
         waist = y - .021 * s - .009 * math.cos(angle * 3)
         fold = .006 * mound(waist, .515, .012) - .003 * mound(waist, .534, .011)
         fold += .004 * mound(y + .018 * s, .494, .01)
@@ -72,7 +78,7 @@ def neck(model, kind):
     w = .905 if kind in ("woman", "child") else 1.
     model.loft("skin", [(y, cx, 0, depth * w, wide * w, joint)
                         for y, cx, depth, wide, joint in [
-                            (.765, -.006, .047, .064, 2), (.782, -.005, .04, .05, 2),
+                            (.765, -.006, .036, .043, 2), (.782, -.005, .04, .05, 2),
                             (.791, -.005, .036, .039, (2, 3, .26)), (.804, -.005, .032, .032, (2, 3, .5)),
                             (.82, -.004, .031, .031, (3, 2, .24)), (.837, -.003, .036, .034, 3),
                             (.856, -.004, .04, .043, 3)]], 24, .93)
@@ -85,16 +91,23 @@ def neck(model, kind):
 def sleeve(side):
     def shape(x, y, z, a):
         c, s = math.cos(a), math.sin(a)
-        delta = .003 * mound(y, .707, .03) + .002 * mound(y, .688, .027) * max(0, c)
+        delta = .001 * mound(y, .707, .03) + .001 * mound(y, .688, .027) * max(0, c)
+        delta += .0015 * mound(y - side * .018 * s, .704, .004)
         delta -= .002 * mound(y + side * .01 * s, .669, .009)
         delta += .0018 * mound(y - side * .004 * s, .652, .005)
         return x + c * delta, z + s * delta
     return shape
 
 
-def forearm(side):
+def forearm(side, long):
     def shape(x, y, z, a):
         c, s = math.cos(a), math.sin(a)
+        if long:
+            crease = y - .011 * side * s + .004 * c
+            fold = .0032 * math.sin(250 * crease) * mound(y, .571, .034) * (.8 + .35 * c)
+            cuff = .0033 * mound(crease, .454, .016) + .002 * math.sin(207 * crease) * mound(y, .463, .03)
+            cloth = fold + cuff + .0025 * mound(y, .529, .09)
+            return x + c * cloth, z + s * cloth
         x += .004 * mound(y, .617, .027) * max(0, c)
         x -= .0035 * mound(y, .567, .016) * max(0, -c)
         z += side * .003 * s * s * mound(y, .523, .024)
@@ -110,7 +123,9 @@ def leg(side):
         x += .004 * mound(y, .244, .015) * max(0, c)
         z += side * .003 * mound(y, .304, .045)
         fullness = .004 * mound(y, .148, .11) + .003 * mound(y, .405, .088)
-        fold = fullness + .0018 * math.sin(y * 196 + 1.8 * s) * (mound(y, .228, .045) + mound(y, .08, .03))
+        crease = .0035 * math.sin(y * 192 + 1.9 * s) * mound(y, .228, .039) * (1 - .5 * c)
+        fold = fullness + crease + .002 * math.sin(y * 188 + 1.8 * s) * mound(y, .08, .03)
+        fold += .0016 * mound(c, 0, .09) * max(0, side * s)
         return x + c * fold, z + s * fold
     return shape
 

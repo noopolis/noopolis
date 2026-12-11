@@ -3,6 +3,8 @@ import {
   type Texture,
 } from "three";
 
+import { personFragment } from "./person-surface.ts";
+
 const glyphs: Record<string, string> = {
   "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757",
   "7": "71111", "8": "75757", "9": "75717", A: "25755", B: "65656", C: "74447", D: "65556", E: "74647",
@@ -16,6 +18,7 @@ const width = 256, height = 128;
 
 function texel(column: number, row: number): number {
   const tile = Math.floor(column / 64) + 4 * Math.floor(row / 32), local = column % 64, line = row % 32;
+  if (tile === 1) return ((local * 83 + line * 131 + local * line * 31) ^ (local * 7 + line * 61)) & 255;
   if (tile === 2) return line > 22 ? 255 : line > 15 ? 221 : 199;
   if (tile === 3) return line % 5 < 2 ? 76 : 229;
   if (tile === 4) return (line % 8 === 0 || local === 5 || local === 58) ? 96 : 248;
@@ -124,8 +127,10 @@ uniform sampler2D surfaceAtlas;
 uniform sampler2D radianceMap;
 uniform vec4 viewEye;
 in vec4 finish;
+${personFragment}
 vec3 surfaceColour(vec3 shaded,vec3 normal,vec3 point,vec3 view,float glow){
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-point):view;
+  if(finish.w<0.) return personColour(shaded,normal,eye,finish,surfaceAtlas,glow);
   vec3 reflected=reflect(-eye,normal);
   vec2 uv=vec2(atan(reflected.z,reflected.x)*.15915494,asin(clamp(reflected.y,-1.,1.))*.31830989)+.5;
   float rough=finish.z;

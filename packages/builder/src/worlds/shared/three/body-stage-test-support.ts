@@ -12,6 +12,8 @@ import { catCoats, dogBreeds } from "./look-pets.ts";
 import { pickOf } from "./look-kit.ts";
 import { personOf } from "./look-person-traits.ts";
 import { peopleMotion } from "./people-motion.ts";
+import { ModelSurfaces } from "./model-surfaces.ts";
+import { personFragment } from "./person-surface.ts";
 import { blinking, bodyIdle, faceCorners, gaitPoint, idleChannels, idlePoint, packIdle, trafficPoint, unpackRgb, type IdlePosture, type Point } from "../layout/index.ts";
 
 export interface StageFrame { at: number; walk?: number }
@@ -62,7 +64,8 @@ function meshesOf(model: LookModel, level: StageShot["level"], shut: boolean): C
 }
 
 export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], bend: (p: Point, mesh: CityMesh) => Point): BufferGeometry {
-  const position: number[] = [], tint: number[] = [], normal: number[] = [];
+  const position: number[] = [], tint: number[] = [], normal: number[] = [], surface: number[] = [];
+  const textured = meshes.some((mesh) => mesh.surfaceData);
   const own = [...model.ink] as const;
   let smooth = true;
   for (const mesh of meshes) {
@@ -84,6 +87,7 @@ export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], ben
       }
       position.push(p?.[0] ?? 0, p?.[1] ?? 0, p?.[2] ?? 0);
       tint.push(color.r, color.g, color.b);
+      if (textured) for (let k = 0; k < 4; k++) surface.push(mesh.surfaceData?.[corner * 4 + k] ?? 0);
       normal.push(normals?.[corner * 3] ?? 0, normals?.[corner * 3 + 1] ?? 0, normals?.[corner * 3 + 2] ?? 0);
       corner++;
     }
@@ -92,6 +96,7 @@ export function stageGeometry(model: LookModel, meshes: readonly CityMesh[], ben
   const built = new BufferGeometry();
   built.setAttribute("position", new BufferAttribute(new Float32Array(position), 3));
   built.setAttribute("color", new BufferAttribute(new Float32Array(tint), 3));
+  if (textured) built.setAttribute("personSurface", new BufferAttribute(new Float32Array(surface), 4));
   if (smooth) built.setAttribute("normal", new BufferAttribute(new Float32Array(normal), 3));
   else built.computeVertexNormals();
   return built;
@@ -119,6 +124,22 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
   gl.setSize(shot.size, shot.size, false);
   gl.setClearColor(0xe9e4da, 1);
   const scene = new Scene(), material = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide });
+  const surfaces = new ModelSurfaces();
+  if (shot.look === "person" && shot.level === "close") {
+    surfaces.prepare(false);
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms["portraitAtlas"] = surfaces.uniforms.surfaceAtlas;
+      shader.vertexShader = "attribute vec4 personSurface; varying vec4 finish;\n" + shader.vertexShader
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nfinish=personSurface;");
+      shader.fragmentShader = "uniform sampler2D portraitAtlas; varying vec4 finish;\n" + personFragment + shader.fragmentShader
+        .replace("#include <opaque_fragment>", `
+          if(finish.w<0.){
+            vec3 c=personColour(sqrt(max(outgoingLight,vec3(0.))),normal,normalize(vViewPosition),finish,portraitAtlas,0.);
+            outgoingLight=c*c;
+          }
+          #include <opaque_fragment>`);
+    };
+  }
   scene.add(new AmbientLight(0xffffff, 1.1));
   const sun = new DirectionalLight(0xfff4e6, 2.2);
   sun.position.set(2, 4, 3);
@@ -146,6 +167,7 @@ export async function renderStage(shot: StageShot): Promise<string[]> {
     built.dispose();
   }
   material.dispose();
+  surfaces.dispose();
   gl.dispose();
   return pictures;
 }

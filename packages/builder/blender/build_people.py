@@ -53,19 +53,19 @@ def torso(model, kind):
                           (.79, -.003, 0, .037, .043, 2)], shade=.77)
 
 
-def arms(model):
-    model.select("arms")
+def arms(model, long=False):
+    model.select("arms-long" if long else "arms")
     for side, arm in [(-1, 4), (1, 7)]:
         across = side * .118
         elbow, wrist = arm + 1, arm + 2
         upper = [
             (.64, -.018, across, .030, .028, arm),
-            (.68, -.014, across, .033, .031, arm),
-            (.712, -.01, across, .036, .034, arm),
-            (.737, -.006, across - side * .002, .038, .036, (arm, 2, .24)),
-            (.755, -.005, across - side * .008, .032, .032, (arm, 2, .65)),
-            (.767, -.005, across - side * .012, .019, .018, 2),
-            (.77, -.005, across - side * .019, .009, .01, 2),
+            (.68, -.014, across - side * .003, .03, .028, arm),
+            (.712, -.01, across - side * .005, .033, .03, arm),
+            (.737, -.006, across - side * .007, .035, .031, (arm, 2, .24)),
+            (.752, -.005, across - side * .012, .03, .028, (arm, 2, .65)),
+            (.763, -.005, across - side * .015, .022, .021, 2),
+            (.769, -.005, across - side * .022, .012, .012, 2),
         ]
         lower = [
             (.422, .015, .016, wrist),
@@ -79,18 +79,23 @@ def arms(model):
             (.64, -.018, .029, arm),
         ]
         if not model.fine:
-            upper = [upper[index] for index in (0, 3, 5)]
+            upper = [upper[index] for index in (0, 3, 5, 6)]
             lower = [lower[index] for index in (0, 3, 5, 8)]
         if model.fine:
             upper = list(shape_rings(upper))
-            lower = list(shape_rings(lower))
+            if long:
+                lower[0:1] = [(.42, .015, .016, wrist), (.421, .015, .019, wrist),
+                              (.43, .013, .02, (elbow, wrist, .4)), (.432, .013, .018, (elbow, wrist, .3))]
+            lower = list(shape_rings(lower, .006))
+            if long:
+                lower = list(shape_rings(lower, .007))
             model.loft("top", [(.637, -.018, across, .032, .029, arm), (.639, -.018, across, .033, .03, arm),
                                (.646, -.018, across, .033, .03, arm), (.648, -.018, across, .032, .029, arm)],
                        22, shade=.86)
         model.loft("top", upper, 24 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
         model.loft("sleeve", [(height, ahead, across, radius, radius * .9, joint)
                               for height, ahead, radius, joint in lower], 22 if model.fine else 6,
-                   sculpt=forearm(side) if model.fine else None)
+                   sculpt=forearm(side, long) if model.fine else None)
         model.loft("skin", [(.371, .026, across, .016, .009, wrist), (.386, .023, across, .021, .011, wrist),
                             (.404, .02, across, .021, .013, wrist), (.428, .014, across, .015, .012, wrist)],
                    16 if model.fine else 5, .76)
@@ -124,7 +129,7 @@ def legs(model):
             thigh = [thigh[index] for index in (0, 3, 5, 6)]
             calf = [calf[index] for index in (0, 4, 7)]
         else:
-            thigh, calf = shape_rings(thigh), shape_rings(calf)
+            thigh, calf = shape_rings(thigh, .009), shape_rings(calf, .009)
         model.loft("lower", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in thigh],
                    20 if model.fine else 6, sculpt=leg(side) if model.fine else None)
         model.loft("shin", [(height, ahead, across, radius, radius * .925, joint) for height, ahead, radius, joint in calf],
@@ -142,11 +147,16 @@ def head(model):
         def feature(height, half, side, spread):
             return math.exp(-((y - height) / half) ** 2 - ((abs(z) - side) / spread) ** 2)
 
-        sockets = -.0065 * feature(.922, .014, .03, .019) + .002 * feature(.938, .009, .028, .023)
-        cheeks = .004 * feature(.898, .018, .039, .017) + .0025 * feature(.871, .017, .012, .023)
-        nose = .01 * feature(.907, .025, 0, .009) + .011 * feature(.894, .008, 0, .0095)
-        wings = .008 * feature(.89, .0057, .01, .005) - .003 * feature(.882, .004, .006, .004)
-        return sockets + cheeks + nose + wings + .004 * feature(.849, .009, 0, .021)
+        sockets = -.0052 * feature(.923, .012, .029, .019) + .0048 * feature(.937, .009, .026, .024)
+        cheeks = .0048 * feature(.901, .018, .041, .021) + .003 * feature(.872, .017, .012, .023)
+        cheeks -= .002 * feature(.877, .014, .047, .012)
+        nose = .012 * feature(.908, .026, 0, .009) + .0115 * feature(.894, .008, 0, .0095)
+        wings = .006 * feature(.89, .0057, .011, .005) - .0025 * feature(.883, .004, .006, .004)
+        philtrum = .0014 * feature(.878, .006, .004, .0028) - .001 * feature(.878, .005, 0, .002)
+        smile = .015 + (.89 - y) * .48
+        fold = -.0013 * feature(.882, .013, smile, .0029) + .00085 * feature(.88, .013, smile + .005, .004)
+        chin = .005 * feature(.847, .011, 0, .018) - .0009 * feature(.848, .006, 0, .004)
+        return sockets + cheeks + nose + wings + philtrum + fold + chin - .002 * feature(.86, .004, 0, .012)
 
     model.select("head")
     rings = [(0, .42, .46), (.1, .7, .66), (.28, .9, .86), (.5, 1, .98),
@@ -158,13 +168,20 @@ def head(model):
                  (.42, .97, .94), (.45, .984, .954), (.48, .995, .971), (.51, 1, .982), (.54, 1, .987),
                  (.57, 1, .99), (.61, 1, .994), (.65, 1, .997), (.7, 1, 1), (.79, .963, .967),
                  (.86, .9, .9), (.918, .78, .78), (.96, .6, .6), (.99, .33, .33), (1, .22, .22)]
+        rings = [entry[:3] for entry in shape_rings([(*row, 3) for row in rings], .021)]
     model.loft("skin", [(.83 + .176 * level, .012 + (.5 - level) * .02, 0, .083 * depth, .074 * width, 3)
-                        for level, depth, width in rings], 64 if model.fine else 10, .87, contour=face if model.fine else None,
+                        for level, depth, width in rings], 84 if model.fine else 10, .87, contour=face if model.fine else None,
                frontal=model.fine)
     for side in (-1, 1):
         model.oval("skin", (0, .912, side * .071), (.015, .024, .012), 3)
         if model.fine:
-            model.oval("skin", (.005, .915, side * .081), (.007, .013, .003), 3, .8)
+            model.oval("skin", (.002, .913, side * .081), (.008, .014, .003), 3, .65)
+            rim = [(.01,.918), (.01,.925), (.006,.931), (-.003,.932), (-.01,.929), (-.013,.92),
+                   (-.011,.909), (-.007,.9), (-.002,.895), (.003,.895)]
+            model.cord("skin", [(x, y, side * .081) for x, y in rim], .0024, 3)
+            model.cord("skin", [(-.002, .904, side * .084), (-.005, .916, side * .084),
+                                (0, .924, side * .084), (.005, .925, side * .082)], .0018, 3)
+            model.oval("skin", (.008, .909, side * .082), (.004, .005, .003), 3, .78)
         else:
             model.oval("eye", (.089, .921, side * .029), (.006, .009, .013), 3)
             model.cord("hair", [(.096, .94, side * .013), (.09, .944, side * .029), (.079, .941, side * .047)], .004, 3)
@@ -177,13 +194,20 @@ def hats(model):
     for hat in ("brim", "cap", "beanie", "flatcap"):
         model.select(hat)
         height = .085 if hat == "beanie" else .065 if hat == "flatcap" else .074
-        edge = .953 if hat != "beanie" else .943
+        edge = .953 if hat != "beanie" or model.fine else .943
         model.loft("hat", [(edge, .006, 0, .098, .087, 3), (edge + height * .38, .005, 0, .098, .087, 3),
                            (edge + height * .75, .002, 0, .082, .073, 3),
                            (edge + height * .91, -.001, 0, .056, .054, 3),
                            (edge + height, -.003, 0, .022, .021, 3)], 24 if model.fine else 8)
         if hat == "beanie":
-            model.loft("hat", [(edge, .006, 0, .099, .089, 3), (edge + .021, .002, 0, .097, .087, 3)], shade=.82)
+            if model.fine:
+                model.loft("hat", [(edge - .003, .005, 0, .097, .085, 3), (edge, .005, 0, .103, .091, 3),
+                                   (edge + .004, .005, 0, .104, .092, 3), (edge + .02, .005, 0, .104, .092, 3),
+                                   (edge + .023, .005, 0, .103, .091, 3), (edge + .024, .005, 0, .097, .086, 3)],
+                           112, shade=.86, sculpt=lambda x, y, z, a: (x * (1 + .009 * math.cos(40*a)),
+                                                                    z * (1 + .009 * math.cos(40*a))))
+            else:
+                model.loft("hat", [(edge, .006, 0, .099, .089, 3), (edge + .021, .002, 0, .097, .087, 3)], shade=.82)
             model.oval("hat", (-.006, edge + height + .014, 0), (.023, .021, .024), 3)
         else:
             radius = .144 if hat == "brim" else .062 if hat == "cap" else .048
@@ -316,6 +340,8 @@ def main():
         for kind in ("woman", "man", "elder", "child"):
             torso(model, kind)
         arms(model)
+        if model.fine:
+            arms(model, True)
         legs(model)
         head(model)
         hats(model)

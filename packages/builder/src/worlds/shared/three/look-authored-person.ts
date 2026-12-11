@@ -11,6 +11,7 @@ import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
 import { drawPortrait } from "./look-portrait.ts";
+import { finishPerson } from "./person-surface.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
@@ -52,12 +53,18 @@ function seated([ahead, height, across]: Triple, joint: number, base: MeshSkin):
 
 function skull(person: Person, [ahead, height, across]: Triple): Triple {
   const head = headOf(person.age, true), level = (height - .83) / .176, kid = person.age === "child";
-  const [center, line, depth, width] = skullRing(head, person.shape, !kid && person.presents === "woman", level);
+  const square = person.shape === "square", aged = person.age === "elder";
+  const [center, line, depth, width] = skullRing(head, square ? "oval" : person.shape, !kid && person.presents === "woman", level);
   const [old, , originalDepth, originalWidth] = skullRing(headOf("adult", true), "oval", false, level);
   const size = kid ? .82 : .75;
   const bridge = Math.max(0, ahead - .094) * ({ broad: .05, button: -.18, long: .17, straight: 0, small: -.22 }[person.nose]);
-  return [.01 + (center + (ahead + bridge - old) * depth / originalDepth - .01) * size,
-    .8 + (line - .8) * size, across * width * .96 / originalWidth * size];
+  const jaw = Math.exp(-(((level - .15) / .2) ** 2)), cheek = Math.exp(-(((level - .4) / .135) ** 2));
+  const full = kid ? .044 : aged ? -.028 : person.shape === "round" ? .032 : .012;
+  const flare = 1 + (square ? .19 : aged ? .05 : kid ? .03 : -.012) * jaw + full * cheek;
+  const chin = square ? .003 * jaw : kid ? -.003 * jaw : 0;
+  const plane = (aged ? -.002 : kid ? .001 : 0) * cheek * Math.exp(-(((Math.abs(across) - .04) / .021) ** 2));
+  return [.01 + (center + (ahead + bridge + plane + chin - old) * depth / originalDepth - .01) * size,
+    .8 + (line - .8) * size, across * width * .96 / originalWidth * size * flare];
 }
 
 function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weights: Weights) => void): CityMesh {
@@ -80,7 +87,7 @@ export interface AuthoredPerson {
   carry: Carry;
   skin: MeshSkin;
   headMap(point: Point): Triple;
-  portrait(expression: FaceExpression, shut: boolean, jaw?: WeakMap<Point, number>): (sink: MeshSink) => void;
+  portrait(expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>): (sink: MeshSink) => void;
 }
 
 export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, scale: number, close: boolean,
@@ -92,60 +99,69 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
-  const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
+  const long = person.palette[4] !== person.palette[0];
+  const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
     ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
-  const portrait = (expression: FaceExpression, shut: boolean, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
+  const portrait = (expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
     drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point, weight) => {
       const fitted = headMap(skull(person, point));
+      coordinates.set(fitted, point);
       if (weight) jaw?.set(fitted, weight);
       return fitted;
     });
-  const part = (name: string, variant = "", onHead = false): CityMesh => weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-    + name + variant, base, (sink, weights) => {
-    const source = file.meshes.get(name);
-    if (!source) throw new Error("Missing person mesh: " + name);
-    const { indices, positions, partOf, fields } = source;
-    const points = Array.from(partOf, (_, index): Triple => {
-      const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
-      const blend = fields[index * 4 + 3]!;
-      const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
-      let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
-      if (name === "head") value = headMap(skull(person, raw));
-      else if (onHead) {
-        const factor = person.age === "child" ? .82 * 1.14 : .75;
-        value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
+  const part = (name: string, variant = "", onHead = false): CityMesh => {
+    let coordinates: WeakMap<Point, Point> | undefined;
+    const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
+      + name + variant, base, (sink, weights) => {
+      const source = file.meshes.get(name);
+      if (!source) throw new Error("Missing person mesh: " + name);
+      const { indices, positions, partOf, fields } = source;
+      if (close && name === "head") coordinates = new WeakMap();
+      const points = Array.from(partOf, (_, index): Triple => {
+        const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
+        const blend = fields[index * 4 + 3]!;
+        const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
+        if (name === "head") value = headMap(skull(person, raw));
+        else if (onHead) {
+          const factor = person.age === "child" ? .82 * 1.14 : .75;
+          value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
+        }
+        else if (sitting) {
+          const primary = seated(value, first, base), other = seated(value, second, base);
+          value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
+        }
+        if (close && name === "head" && !lying && raw[1] < .874) {
+          const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
+          weights.set(value, [bone.head, bone.jaw + weight]);
+        } else weights.set(value, [first, second + blend]);
+        coordinates?.set(value, raw);
+        return value;
+      });
+      for (let index = 0; index < indices.length; index += 3) {
+        const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
+        if (lying && paint === "eye") continue;
+        const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
+        const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
+        sink.face(triangle, palette[paint]!, a * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
+        if (a !== b || a !== c) sink.faces.at(-1)!.shade = [1, b / a, c / a];
       }
-      else if (sitting) {
-        const primary = seated(value, first, base), other = seated(value, second, base);
-        value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
-      }
-      if (close && name === "head" && !lying && raw[1] < .874) {
-        const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
-        weights.set(value, [bone.head, bone.jaw + weight]);
-      } else weights.set(value, [first, second + blend]);
-      return value;
     });
-    for (let index = 0; index < indices.length; index += 3) {
-      const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
-      if (lying && paint === "eye") continue;
-      const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
-      const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
-      sink.face(triangle, palette[paint]!, a * surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!));
-      if (a !== b || a !== c) sink.faces.at(-1)!.shade = [1, b / a, c / a];
-    }
-  });
+    if (close) finishPerson(mesh, name === "head" ? "head" : "body", coordinates);
+    return mesh;
+  };
   const fixed = (name: string, joint: number, draw: (sink: MeshSink) => void): CityMesh => {
     const mesh = lookPart(key + name, still, draw, true);
     mesh.skin ??= { ...base, bone: joint };
     return mesh;
   };
   const shape = person.age === "adult" ? person.presents : person.age;
-  const parts = lying ? [part("quilt")] : [part(shape, top), part("arms", top), part("legs", skirt ? "/bare" : "")];
+  const parts = lying ? [part("quilt")] : [part(shape, top), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : "")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};

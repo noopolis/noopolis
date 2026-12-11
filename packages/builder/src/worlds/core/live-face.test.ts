@@ -1,5 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { faceNow, mouthOpen, moodFace } from "./live-face.ts";
+import { faceNow, mouthOpen, moodFace, speechAt } from "./live-face.ts";
+
+it("eases into a held gesture and settles the mouth between lines", () => {
+  const line = { agent: "mara", text: "¿Tomamos un café en el balcón?", since: 500, until: 4100 };
+  const frames = Array.from({ length: 300 }, (_, i) => speechAt(line, i * 1000 / 60));
+  let hold = 0, longest = 0;
+  for (const [i, pose] of frames.entries()) {
+    if (i <= 30 || i >= 246) expect(Math.abs(pose.jaw) + pose.attention + pose.gesture + Math.abs(pose.nod)).toBe(0);
+    hold = pose.gesture > .99 ? hold + 1 : 0;
+    longest = Math.max(hold, longest);
+    if (i) expect(Math.abs(pose.gesture - frames[i - 1]!.gesture)).toBeLessThan(.065);
+  }
+  expect(longest).toBeGreaterThan(20);
+});
 
 describe("faceNow", () => {
   it("shows the mood while quiet", () => {

@@ -1,5 +1,5 @@
 // How a person at rest acts over time: which held pose (rest-poses.ts) they settle into and when they change it, two
-// people on one sofa sometimes together (a head on a shoulder, feet in a lap), and the fine motion on top: breath in
+// people on one sofa sometimes together (holding hands), and the fine motion on top: breath in
 // the chest, weight shifts, a gaze that springs between places and turns to whoever speaks, hands that gesture while
 // talking, a stretch or a hand to the face now and then, a foot that taps. A pure function of the idle clock (body-idle.ts)
 // and the ids, like every idle signal, so a seek or a replay shows the same pose. Changes spring in closed form
@@ -7,8 +7,8 @@
 import { liveNoise, type SpeechPose } from "../../core/index.ts";
 import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
 import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
-import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing, wander } from "./idle-signals.ts";
-import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type PairKey, type Prop,
+import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
+import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
   type RestPlace, type SofaKey } from "./rest-poses.ts";
 
 type Vec3 = Triple;
@@ -44,7 +44,6 @@ const pick = <K extends string>(weights: readonly (readonly [K, number])[], u: n
 
 const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [["settled", 5], ["back", 3], ["slouch", 1], ["listen", 4],
   ["phone", 1.5], ...(place.armrest ? [["armrest", 2] as const] : [])];
-const pairWeights: readonly (readonly [PairKey, number])[] = [["hold", 1]];
 const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2]];
 const tableWeights: readonly (readonly [ChairKey, number])[] = [...chairWeights, ["elbows", 2]];
 
@@ -70,7 +69,7 @@ function keyAt(input: ActInput, t: number): Key {
     const pair = [id, mateId].sort().join("+"), ps = liveNoise(pair, "body-pair"), s = segment(t, 50, 140, ps);
     since = s.start;
     if (slotUnit(ps + .2, s.n) < .16 && place.mate.gap < .78) {
-      const name = pick(pairWeights, slotUnit(ps + .3, s.n)), first = (slotUnit(ps + .4, s.n) < .5) === (id < mateId);
+      const name = "hold", first = (slotUnit(ps + .4, s.n) < .5) === (id < mateId);
       const role: 0 | 1 = first ? 0 : 1;
       return { name: `${name}/${role}`, start: s.start, build: () => pairPose(name, role, rest, place, v) };
     }

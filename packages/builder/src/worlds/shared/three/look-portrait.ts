@@ -34,7 +34,7 @@ function profile(source: GlbMesh): Profile[] {
 }
 
 type Band = (u: number) => [number, number, number];
-const dark = "#382524", sclera = "#f3e7d8";
+const dark = "#382524", sclera = "#d5c8bb";
 const arch = (u: number): number => Math.max(0, 1 - u * u);
 
 export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expression: FaceExpression, shut: boolean,
@@ -55,17 +55,22 @@ export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expre
       });
       if (i) for (let j = 0; j < n; j++) {
         const a = last[j]!, b = column[j]!, c = column[j + 1]!, d = last[j + 1]!;
-        m.face([a, b, c, d], paint, surfaceLight(a, b, d) * light);
+        const corner = 1 - .26 * (t - 1 / steps) ** 2;
+        const shade = paint === sclera ? corner * (1 - .21 * (j / n) ** 2) : 1;
+        m.face([a, b, c, d], paint, surfaceLight(a, b, d) * light * shade);
       }
       last = column;
     }
   };
   for (const side of [-1, 1]) {
-    const center = side * .029, width = person.eyes === "dot" ? .0128 : .0148;
-    const openness = { dot: .006, wide: .0075, almond: .0059, round: .007, narrow: .0048 }[person.eyes] * (smiling ? .74 : 1);
+    const aged = person.age === "elder", young = person.age === "child";
+    const center = side * .029, width = person.eyes === "dot" ? .012 : .0137;
+    const openness = { dot: .0057, wide: .0067, almond: .0055, round: .0063, narrow: .0046 }[person.eyes]
+      * (smiling ? .74 : 1) * (aged ? .82 : young ? 1.07 : 1);
     const rim = (t: number): [number, number, number] => {
       const y = .92 + side * t * .0014 - (shut ? .002 * arch(t) : 0);
-      return [y - (shut ? 0 : openness * .62 * arch(t) ** .82), y + (shut ? 0 : openness * .86 * arch(t) ** .82), .0015 * arch(t)];
+      const top = openness * .82 * arch(t) ** .8 * (1 - .25 * side * t);
+      return [y - (shut ? 0 : openness * .58 * arch(t) ** .82), y + (shut ? 0 : top), .0015 * arch(t)];
     };
     if (!shut) {
       patch(center, width, sclera, 1, rim, .0014, .0007);
@@ -75,12 +80,13 @@ export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expre
           const clip = (y: number): number => Math.min(high, Math.max(low, y));
           return [clip(.9205 + rise - v), clip(.9205 + rise + v), lift];
         }, forward, .0004);
-      disk(0, 0, .006, dark, .0023);
-      disk(0, 0, .0053, trim, .00275);
-      disk(0, 0, .00275, "#211917", .00325);
+      disk(0, 0, .0056, dark, .0023);
+      disk(0, 0, .00495, trim, .00275);
+      disk(0, 0, .0031, "#211917", .00325);
       disk(-.0017, .0017, .0011, "#fff6e5", .0039);
+      disk(.0026, -.0017, .00052, "#ebdbc5", .0039);
     }
-    const lash = woman ? .00165 : .00115;
+    const lash = woman ? .00125 : .00086;
     patch(center, width, skin, .92, (t) => {
       const [, top, lift] = rim(t);
       return [top, top + .006 * arch(t), lift];
@@ -93,19 +99,44 @@ export function drawPortrait(m: MeshSink, source: GlbMesh, person: Person, expre
       const [bottom, , lift] = rim(t);
       return [bottom - .0023 * arch(t), bottom, lift];
     }, .0016, .0005);
+    patch(center, width, skin, .67, t => {
+      const [, top, lift] = rim(t), y = top + .005 * arch(t);
+      return [y, y + .00075 * arch(t), lift];
+    }, .0021);
+    for (let i = 0; i < 13; i++) {
+      const t = side * (i / 10 - .3), [, top, lift] = rim(t);
+      const a = center + width * t, length = (woman ? .0029 : .0017) * (.8 + .2 * Math.cos(i * 4));
+      const at = (z: number, y: number, d: number): Triple => fit([sample(rows, y, z) + lift + d, y, z], 0);
+      m.face([at(a - .00033, top, .00335), at(a + .00033, top, .00335),
+        at(a + side * length * (.4 + i * .04), top + length * (shut ? -.6 : 1), .0045)], dark);
+    }
+    if (aged) {
+      for (let i = 0; i < 2; i++) patch(center, width * 1.16, skin, .74 + .07 * i, t => {
+        const [bottom] = rim(t), y = bottom - .003 - (.0035 + i * .003) * arch(t);
+        return [y, y + .0008 * arch(t), 0];
+      }, .0009, .00025);
+      for (let i = 0; i < 3; i++) patch(side * .048, .0067, skin, .68, t => {
+        const y = .92 + (i - 1.5) * .002 * (1.45 + side * t);
+        return [y, y + .00085 * arch(t), 0];
+      }, .00095);
+      patch(side * .021, .007, skin, .79, t => {
+        const y = .88 - side * .013 * t - .0025 * t * t;
+        return [y, y + .0021 * arch(t), 0];
+      }, .0008, .00025);
+    }
     const thick = person.brows === "thick" ? .006 : person.brows === "thin" ? .003 : .0046;
     patch(side * .031, .019, hair, .88, (t) => {
       const u = side * t, y = .934 + (smiling ? .001 : 0) + (worried ? .003 * (1 - u) : 0)
         + (person.brows === "straight" ? .001 : .0045) * arch(u - .2) - .001 * u;
       return [y, y + thick * (.78 - .38 * u) * arch(u) ** .42, 0];
     }, .0011, .0008);
-    patch(side * .007, .0032, "#5b3830", .77, (t) => [.8865 - .0008 * arch(t), .8865 + .0007 * arch(t), 0], .001, 0, 8);
+    patch(side * .007, .0032, "#502d27", .77, t => [.8865 - .00094 * arch(t), .8865 + .0007 * arch(t) + side * t * .00048, 0], .001, 0, 10);
   }
   const width = (person.mouth === "small" ? .016 : person.mouth === "grin" ? .022 : .0195) * (smiling ? 1.14 : 1);
   const height = person.mouth === "full" ? .0055 : .004;
   const line = (t: number): number => .869 + (smiling ? .0055 : worried ? -.002 : .0013) * t * t;
   const opening = (t: number): number => arch(t) * (smiling ? .0018 : .0006);
-  const lips = woman ? "#a35e59" : skin;
+  const lips = skin;
   patch(0, width, lips, woman ? 1 : .79, (t) => [line(t), line(t) + height * arch(t) * (.78 + .3 * Math.sin(4 * t) ** 2), 0], .0009, .0024);
   patch(0, width, lips, woman ? 1.12 : .91, (t) => [line(t) - opening(t) - height * arch(t), line(t) - opening(t), 0], .0016, .0028, 18, "lip");
   patch(0, width, "#482121", 1, (t) => [line(t) - opening(t), line(t) + .00045 * arch(t), 0], .0022, 0, 18, "inside");

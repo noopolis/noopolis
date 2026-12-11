@@ -36,6 +36,8 @@ Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body face
 `people_mesh.py` binds the parts to the armature. The joint table in extras uses the order of `body-skeleton.ts`,
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
 fits the parts to the build and seat before instancing them. The head frame carries hats, hair and expressions.
+The renderer adds a jaw under the head after the last exported joint. It weights the lower lip and chin at fit time.
+Close meshes use atlas tile 1 for grain. Negative surface W selects skin, hair, cloth, eyes or lips in person-surface.ts.
 `look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
 check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.
 

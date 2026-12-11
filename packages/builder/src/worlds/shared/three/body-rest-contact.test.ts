@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { beforeAll, test } from "vitest";
 import { speechAt, type SpeechPose } from "../../core/index.ts";
-import { bone, citySolids, scaleRest, skinPoint, trafficPoint, type Point } from "../layout/index.ts";
-import { sofa } from "../layout/sofa.ts";
+import { bone, citySolids, scaleRest, skinPoint, sofa, trafficPoint, type Point } from "../layout/index.ts";
 import { preloadBodyModels } from "./body-models.ts";
 import { lookModel } from "./body-look-models.ts";
 import { restingPose } from "./body-rest-acting.ts";
