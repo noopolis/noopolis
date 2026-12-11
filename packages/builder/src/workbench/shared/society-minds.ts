@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  CREDIT_CARD, DEBIT_CARD, agentBody, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -20,8 +20,12 @@ export interface AgentMind {
 export const agentMind = (society: Society, person: Person): AgentMind =>
   ({ body: agentBody(society, person), rules: person.mind?.rules ?? "deterministic", voice: person.mind?.voice ?? false });
 
+/** A person's private inner council before one line: who pushed for what, whom it followed, what it said. */
+export interface MindCouncil { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: { part: string; text: string }[]; winner: string; said: string }
+
 export interface MindEvent {
-  kind: "act" | "voice" | "say" | "state";
+  kind: "act" | "voice" | "say" | "state" | "council";
+  council?: MindCouncil;
   /** A body act for the live world: walk to a place, board a line, or get off at a stop. */
   go?: { act_id: string; to?: string; action?: "go" | "board" | "leave"; line?: string };
   time?: string;
@@ -124,7 +128,7 @@ export function mindWorker(projectId: string): Worker {
         return;
       }
       if (data.kind === "worn") { if (isWornChange(data)) noteWorn(projectId, data); return; }
-      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state") return;
+      if (data.kind !== "act" && data.kind !== "voice" && data.kind !== "say" && data.kind !== "state" && data.kind !== "council") return;
       const event = data as MindEvent;
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
@@ -147,7 +151,7 @@ export function onMindEvent(listener: (projectId: string, event: MindEvent) => v
 
 type Ask =
   | { op: "export" }
-  | { op: "history" | "memories"; agent: string }
+  | { op: "history" | "memories" | "councils"; agent: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { op: "add-memory"; agent: string; text: string }
   | { op: "holding"; agent: string; tick?: number }
@@ -210,17 +214,31 @@ export function ownRunModel(person: Person, state: ProvidersState = readProvider
 export const needsModel = (project: Society, person: Person, state?: ProvidersState): boolean =>
   !!person.mind && agentBody(project, person) === "llm" && !ownRunModel(person, state);
 
-/** The configured model each LLM agent runs on, its own only; the names of those without one. */
-export function agentModels(project: Society): { models: Record<string, RunModel>; missing: string[] } {
+/** The one model a person's inner parts think on: an LLM body's own, else the one picked for its parts, else the
+ * first chat model set up in Settings > Providers; null when there is none. */
+export function innerRunModel(project: Society, person: Person, state: ProvidersState = readProviders()): RunModel | null {
+  if (!innerParts(person).length) return null;
+  const own = agentBody(project, person) === "llm" ? ownRunModel(person, state) : null;
+  return own ?? agentRunModel(person.mind?.model, "", state);
+}
+
+/** The configured model each LLM agent runs on, its own only, and each inner mind's; the names of LLM agents without
+ * one, and of inner minds with no model at all, whose parts stay quiet. */
+export function agentModels(project: Society): { models: Record<string, RunModel>; missing: string[]; quiet: string[] } {
   const state = readProviders();
-  const models: Record<string, RunModel> = {}, missing: string[] = [];
+  const models: Record<string, RunModel> = {}, missing: string[] = [], quiet: string[] = [];
   for (const person of project.people) {
-    if (!person.mind || agentBody(project, person) !== "llm") continue;
-    const run = ownRunModel(person, state);
+    if (!person.mind) continue;
+    const llm = agentBody(project, person) === "llm";
+    const run = llm ? ownRunModel(person, state) : null;
     if (run) models[person.id] = run;
-    else missing.push(person.name);
+    else if (llm) missing.push(person.name);
+    if (!innerParts(person).length) continue;
+    const inner = innerRunModel(project, person, state);
+    if (inner) models[person.id] ??= inner;
+    else quiet.push(person.name);
   }
-  return { models, missing };
+  return { models, missing, quiet };
 }
 
 /** The day its home and workplace give an agent, in plain words for an LLM body's brief. */
@@ -266,6 +284,7 @@ export function profileRunAgents(project: Society) {
       ...(person.senses && { senses: person.senses }),
       ...(clothing && { clothes: clothesOf(project, person) }),
       knows: knownBy(project, person),
+      ...(innerParts(person).length && { parts: innerParts(person).map((part) => ({ name: part.name, voice: part.voice })), ...(person.story.trim() && { story: person.story.trim() }) }),
     };
   });
 }
@@ -282,9 +301,9 @@ export const startingMemoryOf = (project: Society): Record<string, string> =>
 
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
  * waits for them. Returns how many woke and who has no model. */
-export function startProfileRun(project: Society): { started: number; missing: string[] } {
+export function startProfileRun(project: Society): { started: number; missing: string[]; quiet: string[] } {
   clearWorn(project.id);
-  const { models, missing } = agentModels(project);
+  const { models, missing, quiet } = agentModels(project);
   const asleep = new Set(project.people.filter((person) => needsModel(project, person)).map((person) => person.id));
   const agents = profileRunAgents(project).filter((agent) => !asleep.has(agent.id));
   // Narrator voices speak on the first chat model set up in Settings > Providers.
@@ -300,7 +319,7 @@ export function startProfileRun(project: Society): { started: number; missing: s
   } else mindWorker(project.id).postMessage(message);
   const note = frames.get(project.id);
   if (note) workers.get(project.id)?.postMessage({ type: "society-world", observation: observationOf(note) });
-  return { started: agents.length, missing };
+  return { started: agents.length, missing, quiet };
 }
 
 /** Holds a society's minds still while the session is paused, and lets them go on when it plays. */

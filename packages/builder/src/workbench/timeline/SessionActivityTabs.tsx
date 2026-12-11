@@ -54,11 +54,12 @@ export function SessionFeedTab({ entries, warnings, minds }: SessionFeedTabProps
   return (
     <div className="activity-tab-body">
       {minds?.phase && (
-        <section className="activity-section" aria-label="Minds" data-mind-log data-mind-note={minds.note}>
+        <section className="activity-section" aria-label="Minds" data-mind-log data-mind-note={minds.warning || minds.note}>
           <div className="activity-section-head">
             <h3 className="t-caption activity-section-title">Minds</h3>
             <span className="activity-count">{minds.lines.length}</span>
           </div>
+          {minds.warning && <p className="activity-mind-note" data-mind-warning>{minds.warning}</p>}
           {minds.note && minds.note !== "started" && <p className="activity-mind-note">{minds.note}</p>}
           <ul className="live-log mind-run-log" data-mind-lines>
             {[...minds.lines].reverse().map((line, i) => (

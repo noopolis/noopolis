@@ -18,7 +18,7 @@ async function office(speak: (system: string, prompt: string) => Promise<string>
     // Everyone in the office hears every line: the hearing rule itself is covered in @noopolis/model.
     heard: () => room.map((message) => (agents.find((a) => a.id === message.from?.id)?.name ?? "") + ": \u201c" + message.parts.map((part) => part.text).join("") + "\u201d"),
     say: (who, text) => { room.push({ from: { id: who }, parts: [{ text }] }); },
-    speak,
+    speak: () => speak,
     said: (who, place, text) => said.push(who + "@" + place + ": " + text),
     failed: (error) => { throw error; },
   });
@@ -66,6 +66,8 @@ describe("room talk", () => {
   it("keeps only the spoken line", () => {
     expect(spokenLine("**Ada**: \"Hi Bo.\"\nNotes", "Ada")).toBe("Hi Bo.");
     expect(spokenLine("\n“See you at lunch”", "Ada")).toBe("See you at lunch");
+    expect(spokenLine("Ada, did you see the rent?", "Ada")).toBe("Did you see the rent?");
+    expect(spokenLine("Bo, did you see the rent?", "Ada")).toBe("Bo, did you see the rent?");
     const long = "Great day too, Mina. I'm busy planning today's activities for the class project and discussing our upcoming exams. How about you? What is your plan for the rest of the week at school";
     expect(spokenLine(long, "Ada")).toBe("Great day too, Mina. I'm busy planning today's activities for the class project and discussing our upcoming exams. How about you?");
     expect(spokenLine("word ".repeat(50), "Ada")).toMatch(/^(word ){31}word\.\.\.$/);

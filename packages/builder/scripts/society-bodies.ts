@@ -31,10 +31,14 @@ export interface AgentMindSpec {
   knows?: string[];
   /** What the person does, as the profile says ("Student"). */
   role?: string;
+  /** The profile's storyline: who the person is, for its inner council. */
+  story?: string;
   /** The profile's goal and instructions: what an LLM body works toward. */
   brief?: string;
   /** The profile's voice (SOUL.md): how everything said by or about the agent sounds. */
   soul?: string;
+  /** Its inner parts, which argue privately before it says a line aloud (`society-council.ts`). */
+  parts?: { name: string; voice: string }[];
 }
 
 export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }

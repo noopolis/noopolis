@@ -2,7 +2,7 @@
 // and working there, opened with the Clothing and Banking packages and every character dressed and carrying items.
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { bankingInstalled, clothingInstalled, compileProject, parseWorldSource, teamSetup, tickMinutes, validateSociety, type Society } from "@noopolis/model";
+import { bankingInstalled, clothingInstalled, compileProject, innerParts, parseWorldSource, teamSetup, tickMinutes, validateSociety, type Society } from "@noopolis/model";
 import { cityMapScene } from "../../worlds/contract/index.ts";
 import { liveSessionFiles, sessionInput } from "../live/index.ts";
 import { registryEntries } from "#registry";
@@ -74,4 +74,21 @@ test("Brewed Awakening ships with Payroll: its till pays Crema-12 and Max a wage
   const setup = teamSetup(project, cafe);
   assert.deepEqual([setup.till, setup.wages], [500, { sum: 60, hour: 18 }]);
   assert.deepEqual(setup.staff, ["crema-12", "max-blackwood"]);
+});
+
+test("Covid couple is one open flat in Almagro with Mara and Julián, each one person whose mind is a Jungian council", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  assert.deepEqual(project.people.map((person) => person.name), ["Mara", "Julián"]);
+  const places = project.teams.filter((team) => team.groupType !== "Circle");
+  assert.deepEqual(places.map((team) => team.id), ["home-mara-julian"]);
+  assert.deepEqual(places[0]?.bundles?.[0]?.params?.["spots"], ["open room"], "one open room, so each hears the other in full");
+  const [mara, julian] = project.people;
+  assert.deepEqual(innerParts(mara!).map((part) => part.name), ["Persona", "Ego", "Shadow", "Self", "Animus"]);
+  assert.deepEqual(innerParts(julian!).map((part) => part.name), ["Persona", "Ego", "Shadow", "Self", "Anima"]);
+  // The secret is the Shadow's alone: no other part, and nothing Julián says of himself, holds it.
+  const holders = innerParts(julian!).filter((part) => /rent/i.test(part.voice)).map((part) => part.name);
+  assert.deepEqual(holders, ["Shadow"]);
+  assert.doesNotMatch([julian!.story, julian!.goal, julian!.seed ?? "", julian!.instructions].join(" "), /rent|brother|loan/i);
+  // Ready on the first chat model in Providers: no part and no person needs a model picked by hand.
+  assert.ok(project.people.every((person) => person.mind?.body !== "llm" && !person.mind?.model));
 });

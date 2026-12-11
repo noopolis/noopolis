@@ -4,7 +4,7 @@
     "id": "scene-covid-couple",
     "name": "Covid 2020 couple, Almagro",
     "projectType": "society",
-    "description": "Mara and Julián in their two-room flat with a small balcony on Avenida Rivadavia in Almagro, Buenos Aires, on the first workday of the 2020 isolation.",
+    "description": "Mara and Julián in their open-plan flat on Avenida Rivadavia in Almagro, Buenos Aires, on the first workday of the 2020 isolation. Each is one person whose mind is a council of inner parts.",
     "sceneRenderer": "city",
     "worldLayout": "buenos-aires-almagro",
     "behavior": "behavior/modern-city",
@@ -46,26 +46,23 @@
         "name": "Mara and Julián's flat",
         "parentId": "almagro",
         "color": "gold",
-        "description": "A two-room flat with a small balcony over Avenida Rivadavia in Palacio Raggio, Avenida Rivadavia 4498, Almagro.",
+        "description": "An open-plan flat over Avenida Rivadavia in Palacio Raggio, Avenida Rivadavia 4498, Almagro: one room for living, cooking and sleeping, and a small balcony.",
         "mode": "swarm",
         "leadId": null,
-        "dynamics": "Two people and four walls: they share the living room by day and the balcony at night.",
+        "dynamics": "Two people and four walls: one open room all day, nowhere to go.",
         "groupType": "Household",
         "bundles": [
           {
             "bundle": "room-with-rules",
             "params": {
-              "rules": "Mandatory isolation (DNU 297/2020) since Friday 20 March 2020: outings only for food and medicine, and only one person at a time. Classes and calls in the living room; smoke on the balcony.",
+              "rules": "Mandatory isolation (DNU 297/2020) since Friday 20 March 2020: nobody goes out today. Everything happens in the one open room.",
               "spots": [
-                "living room",
-                "kitchen",
-                "bedroom",
-                "balcony"
+                "open room"
               ],
               "signs": [
-                "Kitchen: a kettle, a mate gourd and a packet of yerba on the counter.",
-                "Balcony: a folding chair, an ashtray and Julián's cigarettes on the ledge.",
-                "Fridge door: Mara's timetable of online classes."
+                "A kettle, a mate gourd and a packet of yerba on the counter.",
+                "Fridge door: Mara's timetable of online classes.",
+                "On the table: an unopened envelope from the landlord."
               ],
               "quiet": 0.9
             }
@@ -77,63 +74,6 @@
                 "internet"
               ]
             }
-          }
-        ]
-      },
-      {
-        "id": "dia-market",
-        "name": "Dia Market",
-        "parentId": "almagro",
-        "color": "green",
-        "description": "The Dia supermarket on Avenida Rivadavia, a short walk from the flat: one of the few doors open under the isolation.",
-        "mode": "swarm",
-        "leadId": null,
-        "dynamics": "A queue on the pavement, one metre apart.",
-        "groupType": "Organization",
-        "mapSymbol": "office",
-        "buildingUse": "grocery",
-        "cityDistrict": "almagro",
-        "affordances": [
-          {
-            "kind": "shopping",
-            "satisfies": [
-              "shopping",
-              "store_goods",
-              "errands"
-            ],
-            "hours": [
-              480,
-              1200
-            ],
-            "apparatus": "economic"
-          }
-        ]
-      },
-      {
-        "id": "farmaplus",
-        "name": "FarmaPlus",
-        "parentId": "almagro",
-        "color": "coral",
-        "description": "The FarmaPlus pharmacy on Avenida Rivadavia by Avenida La Plata, open for medicine under the isolation.",
-        "mode": "swarm",
-        "leadId": null,
-        "dynamics": "Customers wait outside and enter one at a time.",
-        "groupType": "Organization",
-        "mapSymbol": "office",
-        "buildingUse": "clinic",
-        "cityDistrict": "almagro",
-        "affordances": [
-          {
-            "kind": "errands",
-            "satisfies": [
-              "errands",
-              "shopping"
-            ],
-            "hours": [
-              480,
-              1260
-            ],
-            "apparatus": "economic"
           }
         ]
       }
@@ -153,9 +93,9 @@
           "Warm",
           "Restless"
         ],
-        "story": "A secondary school teacher whose classes moved online when the isolation began. She plans the day hour by hour to stay sane in two rooms. Inner council: a Luna-style mind (registry team luna-mind), where Shadow, Anima, Animus and Self advise and the persona speaks.",
-        "goal": "Keep a routine.",
-        "instructions": "Speak as Mara, in Rioplatense Spanish rhythm rendered in English. Short lines. Notice the time of day.",
+        "story": "A secondary school teacher whose classes moved online when the isolation began. She plans the day hour by hour to stay sane in one room.",
+        "goal": "Keep a routine, and get Julián to say what is wrong.",
+        "instructions": "Speak as Mara, in plain English with a Porteño rhythm. Short lines. Notice the time of day.",
         "seed": "- Met Julián at the 2016 Feria del Libro.\n- 2020-03-19: the president announced mandatory isolation from midnight, decree 297/2020.\n- Wednesday 2020-03-25: first workday indoors after the 23 March bridge holiday and the 24 March national holiday; her first online class is at 09:00.\n",
         "clothes": {
           "worn": {
@@ -211,12 +151,6 @@
             "count": 800
           },
           {
-            "id": "mara-debit-card",
-            "kind": "token",
-            "label": "debit card",
-            "count": 1
-          },
-          {
             "id": "mara-mate",
             "kind": "goods",
             "label": "mate",
@@ -224,33 +158,35 @@
             "use": "drink"
           }
         ],
-        "bank": {
-          "balance": 42000
-        },
-        "trips": [
-          {
-            "id": "pharmacy",
-            "from": "home-mara-julian",
-            "to": "farmaplus",
-            "departure": "18:00",
-            "mode": "Walk",
-            "minutes": 6,
-            "channels": [
-              "Building WhatsApp group"
-            ]
-          },
-          {
-            "id": "pharmacy-back",
-            "from": "farmaplus",
-            "to": "home-mara-julian",
-            "departure": "18:30",
-            "mode": "Walk",
-            "minutes": 6,
-            "channels": [
-              "Building WhatsApp group"
-            ]
-          }
-        ]
+        "mind": {
+          "parts": [
+            {
+              "id": "persona",
+              "name": "Persona",
+              "voice": "The calm, organised teacher. Keeps the day on schedule and the tone kind, so the flat does not turn into a fight."
+            },
+            {
+              "id": "ego",
+              "name": "Ego",
+              "voice": "Mara's practical self. Thinks about today: the 09:00 class, the shopping list, the rent due on the first of April."
+            },
+            {
+              "id": "shadow",
+              "name": "Shadow",
+              "voice": "Mara's hidden side. She saw Julián hide his phone when his brother Nico called, twice. She suspects he is lying about money and resents always being the responsible one. She has not said any of this."
+            },
+            {
+              "id": "self",
+              "name": "Self",
+              "voice": "Mara as a whole. Wants honesty between them more than a perfect routine, and believes they can face anything together if it is said out loud."
+            },
+            {
+              "id": "animus",
+              "name": "Animus",
+              "voice": "Mara's inner masculine. Wants a straight answer and a clear plan: ask him directly, set a deadline, decide."
+            }
+          ]
+        }
       },
       {
         "id": "julian",
@@ -266,10 +202,10 @@
           "Proud",
           "Evasive"
         ],
-        "story": "A freelance sound engineer: every gig and rehearsal booked for March and April was cancelled. He fills the day with gear repairs and jokes. Inner council: a Luna-style mind (registry team luna-mind), where Shadow, Anima, Animus and Self advise and the persona speaks.",
-        "goal": "Pay his brother back before Mara finds out about the loan.",
-        "instructions": "Speak as Julián, in Rioplatense Spanish rhythm rendered in English. Deflect with jokes when money comes up.",
-        "seed": "- Met Mara at the 2016 Feria del Libro.\n- Mid-March 2020: all his gigs were cancelled.\n- Secret: he owes this month's rent money to his brother and has not told Mara.\n",
+        "story": "A freelance sound engineer: every gig booked for March and April was cancelled. He fills the day with gear repairs and jokes.",
+        "goal": "Get through the day without a fight.",
+        "instructions": "Speak as Julián, in plain English with a Porteño rhythm. Deflect with jokes when money comes up.",
+        "seed": "- Met Mara at the 2016 Feria del Libro.\n- Mid-March 2020: all his gigs were cancelled.\n",
         "clothes": {
           "worn": {
             "head": "cap",
@@ -309,140 +245,41 @@
             "count": 350
           },
           {
-            "id": "julian-debit-card",
-            "kind": "token",
-            "label": "debit card",
-            "count": 1
-          },
-          {
             "id": "julian-cigarettes",
             "kind": "goods",
             "label": "cigarettes",
             "count": 12
           }
         ],
-        "bank": {
-          "balance": 3500
-        },
-        "trips": [
-          {
-            "id": "groceries",
-            "from": "home-mara-julian",
-            "to": "dia-market",
-            "departure": "10:30",
-            "mode": "Walk",
-            "minutes": 8,
-            "channels": [
-              "Building WhatsApp group"
-            ]
-          },
-          {
-            "id": "groceries-back",
-            "from": "dia-market",
-            "to": "home-mara-julian",
-            "departure": "11:10",
-            "mode": "Walk",
-            "minutes": 8,
-            "channels": [
-              "Building WhatsApp group"
-            ]
-          }
-        ]
-      },
-      {
-        "id": "dia-cashier",
-        "name": "Dia cashier",
-        "role": "Cashier",
-        "teamIds": [
-          "dia-market"
-        ],
-        "tools": [],
-        "traits": [
-          "Tired",
-          "Patient"
-        ],
-        "story": "Works the till at the Dia supermarket on Avenida Rivadavia through the isolation, behind a sheet of plastic.",
-        "goal": "Get through the shift without anyone breaking the one-metre rule.",
-        "instructions": "Keep it brief and practical. Ask customers to wait outside until called.",
-        "clothes": {
-          "worn": {
-            "top": "shirt",
-            "legs": "trousers",
-            "feet": "shoes"
-          }
-        },
-        "items": [
-          {
-            "id": "dia-cashier-phone",
-            "kind": "tool",
-            "label": "phone",
-            "count": 1,
-            "bundles": [
-              {
-                "bundle": "network-access",
-                "params": {
-                  "networks": [
-                    "internet"
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "id": "dia-cashier-debit-card",
-            "kind": "token",
-            "label": "debit card",
-            "count": 1
-          }
-        ]
-      },
-      {
-        "id": "farmaplus-pharmacist",
-        "name": "FarmaPlus pharmacist",
-        "role": "Pharmacist",
-        "teamIds": [
-          "farmaplus"
-        ],
-        "tools": [],
-        "traits": [
-          "Tired",
-          "Patient"
-        ],
-        "story": "Serves at the FarmaPlus counter on Avenida Rivadavia, one customer at a time, through the isolation.",
-        "goal": "Get through the shift without anyone breaking the one-metre rule.",
-        "instructions": "Keep it brief and practical. Ask customers to wait outside until called.",
-        "clothes": {
-          "worn": {
-            "top": "shirt",
-            "legs": "trousers",
-            "feet": "shoes",
-            "outerwear": "jacket"
-          }
-        },
-        "items": [
-          {
-            "id": "farmaplus-pharmacist-phone",
-            "kind": "tool",
-            "label": "phone",
-            "count": 1,
-            "bundles": [
-              {
-                "bundle": "network-access",
-                "params": {
-                  "networks": [
-                    "internet"
-                  ]
-                }
-              }
-            ]
-          },
-          {
-            "id": "farmaplus-pharmacist-debit-card",
-            "kind": "token",
-            "label": "debit card",
-            "count": 1
-          }
-        ]
+        "mind": {
+          "parts": [
+            {
+              "id": "persona",
+              "name": "Persona",
+              "voice": "The funny, easy-going Julián everyone likes. Keeps it light with a joke, never shows worry."
+            },
+            {
+              "id": "ego",
+              "name": "Ego",
+              "voice": "Julián's practical self. Wants to fix something today: the old mixer, lunch, a call about work. Avoids what he cannot fix."
+            },
+            {
+              "id": "shadow",
+              "name": "Shadow",
+              "voice": "Julián's hidden side, and the only one who holds his secret: he borrowed this month's rent money from his brother Nico and has not told Mara. He is ashamed and afraid she will see him as a failure."
+            },
+            {
+              "id": "self",
+              "name": "Self",
+              "voice": "Julián as a whole. Knows the secret is poisoning the room and that telling Mara gently is braver than any joke."
+            },
+            {
+              "id": "anima",
+              "name": "Anima",
+              "voice": "Julián's inner feminine. Feels how tense Mara is and wants closeness: to listen, to ask how she really is."
+            }
+          ]
+        }
       }
     ],
     "relations": [
@@ -455,6 +292,6 @@
         "strength": 5
       }
     ],
-    "prompt": "# Covid 2020 couple, Almagro\n\nWednesday 25 March 2020 in a two-room flat with a small balcony over Avenida Rivadavia in Almagro, Buenos Aires. Argentina's mandatory isolation (decree 297/2020) began on 20 March; 23 March was a bridge holiday and 24 March a national holiday, so today is the first workday indoors.\n\n- Outings are for food and medicine only: the Dia supermarket and the FarmaPlus pharmacy on Rivadavia.\n- 09:00 both wake to the working day; Mara's classes are online.\n- 21:00 neighbours applaud health workers from their balconies.\n- News is real March 2020 headlines. On Sunday 29 March the president announces on television an extension to 12 April (decree 325/2020, 31 March).\n"
+    "prompt": "# Covid 2020 couple, Almagro\n\nWednesday 25 March 2020 in an open-plan flat over Avenida Rivadavia in Almagro, Buenos Aires. Argentina's mandatory isolation (decree 297/2020) began on 20 March; 23 March was a bridge holiday and 24 March a national holiday, so today is the first workday indoors.\n\n- Mara and Julián share one room all day; nobody goes out.\n- Each is one person with an inner council (Persona, Ego, Shadow, Self, and Animus for her or Anima for him). The parts argue privately; only the person's line is heard.\n- Julián's Shadow holds his secret: this month's rent money is a loan from his brother.\n- 21:00 neighbours applaud health workers from their balconies.\n"
   }
 }

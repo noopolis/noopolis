@@ -208,6 +208,10 @@ export const personSchema = z.looseObject({
     body: z.enum(["mechanical", "llm"]).optional(),
     rules: z.enum(["deterministic", "stochastic"]).optional(),
     voice: z.boolean().optional(),
+    // Inner parts that argue privately before the person speaks (project/inner-mind.ts); bodiless, never in the world.
+    parts: z.array(z.object({ id: z.string().min(1), name: z.string(), voice: z.string() }).strict()).optional(),
+    // The model a mechanical body's parts think on, as "provider/model".
+    model: z.string().optional(),
   }).strict().optional(),
   runtime: runtimeSchema.optional(),
   execution: z.unknown().optional(),
