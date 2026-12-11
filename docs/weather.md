@@ -10,7 +10,7 @@ Every draw comes from the run seed, so the same seed replays the same weather.
 
 - **Regimes.** A Markov chain moves between fair, overcast, frontal and showery weather. Transition rates are per
   hour and scale with the tick, so a 5 s city tick and a 15 minute test tick draw the same climate. A world opens
-  in the fair regime with its sky already at fair cover for the opening hour, so the first look is clear.
+  in the fair regime under a clear sky, so the first look shows the city; cloud builds from there.
 - **Seasons.** Every monthly table is turned into a two-harmonic seasonal curve, as WGEN does.
 - **Fronts.** A front arrives at a seasonal rate with a seeded speed, duration, core rain rate and heading. Its rain
   band sweeps across the world; a cloud shield runs ahead of the leading edge, so the sky thickens before the rain.

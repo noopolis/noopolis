@@ -139,7 +139,7 @@ test("a world opens under a clear sky, whatever its seed, and its weather turns 
   for (const seed of ["amsterdam", "berlin", "almagro", "first-look"]) {
     const opening: number[] = [];
     run(amsterdamClimate, 5, 120, seed, sample => opening.push(must(sampleWeather(sample.variables), "a reading").cloud), 105, 7);
-    assert.ok(Math.max(...opening) <= 0.15, seed + " opens under cloud " + Math.max(...opening).toFixed(2));
+    assert.ok(Math.max(...opening) <= 0.05, seed + " opens under cloud " + Math.max(...opening).toFixed(2));
   }
   let turned = false;
   run(amsterdamClimate, 300, 288 * 10, "first-look", sample => { turned ||= must(sampleWeather(sample.variables), "a reading").cloud > 0.6; }, 105, 7);

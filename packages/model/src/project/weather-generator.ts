@@ -39,12 +39,6 @@ const set = (variable: string, set_eq: string, when?: string): SimGenerator =>
 // The regimes, each a 0/1 variable written right after the chain steps.
 export const REGIMES = ["fair", "overcast", "frontal", "showery"] as const;
 const is = (k: number): string => "weather_" + REGIMES[k];
-// The fair regime's cloud cover (more in the afternoon, when the sun lifts fair-weather cumulus) and its cloud deck.
-const fairCover = (afternoon: number): number => 0.12 + 0.4 * afternoon, FAIR_DECK = 0.05;
-const smoothstep = (a: number, b: number, x: number): number => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-// One for the hours between rise and fall, easing in and out as the eq's smoothstep pair does.
-const between = (x: number, rise0: number, rise1: number, fall0: number, fall1: number): number =>
-  smoothstep(rise0, rise1, x) * (1 - smoothstep(fall0, fall1, x));
 
 export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, daylight = false }: ClimateOptions): Required<SimDeclarations> {
   const h = tick / 3600, days = "(" + n(day) + " + t / 86400)";
@@ -69,14 +63,12 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
   const [tmean, range, humid, wind, fronts, frontHours, frontRate, cells, cellRate, convection, drizzle, fog] =
     (["temperature", "range", "humidity", "wind", "fronts", "frontHours", "frontRate", "cells", "cellRate", "convection", "drizzle", "fog"] as const)
       .map(key => seasonal(key.toLowerCase(), preset[key]));
-  // The hour and its shapes, derived once per tick and read by the next tick's generators; each starts at its value
-  // for the opening hour.
-  const hour0 = ((hour % 24) + 24) % 24, opening = { afternoon: between(hour0, 10, 13, 16, 19) };
+  // The hour and its shapes, derived once per tick and read by the next tick's generators.
   const shapes: Record<string, [string, number]> = {
     hour: [clock, hour],
-    afternoon: ["smoothstep(10, 13, weather_hour) * (1 - smoothstep(16, 19, weather_hour))", opening.afternoon],
-    night: ["1 - smoothstep(8, 10, weather_hour) * (1 - smoothstep(19, 21, weather_hour))", 1 - between(hour0, 8, 10, 19, 21)],
-    daytime: ["smoothstep(9, 11, weather_hour) * (1 - smoothstep(17, 19, weather_hour))", between(hour0, 9, 11, 17, 19)],
+    afternoon: ["smoothstep(10, 13, weather_hour) * (1 - smoothstep(16, 19, weather_hour))", 0],
+    night: ["1 - smoothstep(8, 10, weather_hour) * (1 - smoothstep(19, 21, weather_hour))", 1],
+    daytime: ["smoothstep(9, 11, weather_hour) * (1 - smoothstep(17, 19, weather_hour))", 0],
     diurnal: ["cos(2 * pi * (weather_hour - 15) / 24)", Math.cos(2 * Math.PI * (hour - 15) / 24)],
     windy: ["cos(2 * pi * (weather_hour - 14) / 24)", Math.cos(2 * Math.PI * (hour - 14) / 24)],
   };
@@ -91,9 +83,10 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
     weather_front_edge: scalar(5000, "-1000..5000"), weather_front_width: scalar(0, "0..3000"),
     weather_spawn: scalar(0, "0..1"), weather_spawn_x: scalar(0, "-100..100"), weather_spawn_z: scalar(0, "-100..100"),
     weather_spawn_size: scalar(0, "0..1"), weather_slot: scalar(SHOWER_CELLS, "0.." + SHOWER_CELLS),
-    // The world opens in the fair regime, its sky already at that regime's cover and deck: the first look is clear.
-    weather_murk: scalar(0, "-10..10"), weather_drizzle: scalar(0, "0..5"), weather_cover: scalar(fairCover(opening.afternoon), "0..1"),
-    weather_deck: scalar(FAIR_DECK, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
+    // The world opens in the fair regime under a clear sky, so the first look shows the city; the fair regime's
+    // cumulus builds over its first hour and later regimes bring their own cloud.
+    weather_murk: scalar(0, "-10..10"), weather_drizzle: scalar(0, "0..5"), weather_cover: scalar(0, "0..1"),
+    weather_deck: scalar(0, "0..1"), weather_wet: scalar(0, "0..1"), weather_sun: scalar(1, "0..1"),
     weather_speed: scalar(preset.wind[0], "0..60"), weather_wind: scalar(0.3, "0..1"), weather_gust: scalar(0.4, "0..1"),
     weather_direction: scalar((preset.prevailing + 180) % 360, "-180..540"), weather_steer: scalar(preset.prevailing, "-180..540"),
     temperature: scalar(preset.temperature[0], "-40..50"), weather_anomaly: scalar(0, "-30..30"), weather_humidity: scalar(0.8, "0..1"),
@@ -173,9 +166,9 @@ export function climateDeclarations(preset: ClimatePreset, { tick, day, hour, da
   add("40_murk", { kind: "deterministic", variable: "weather_murk", delta_eq: "-weather_murk * " + n(h / 1.5) });
   add("41_murk", { kind: "stochastic", variable: "weather_murk", normal: [0, n(Math.sqrt(2 * h / 1.5))] });
   add("42_drizzle", set("weather_drizzle", is(1) + " * " + drizzle + " * step(1.4, weather_murk)"));
-  const coverTarget = "(" + is(0) + " * (" + n(fairCover(0)) + " + " + n(fairCover(1) - fairCover(0)) + " * " + afternoon + ") + " + is(1) + " * 0.93 + " + is(2) + " * 0.7 + " + is(3) + " * 0.55 + 0.06 * weather_murk)";
+  const coverTarget = "(" + is(0) + " * (0.12 + 0.4 * " + afternoon + ") + " + is(1) + " * 0.93 + " + is(2) + " * 0.7 + " + is(3) + " * 0.55 + 0.06 * weather_murk)";
   add("43_cover", set("weather_cover", "weather_cover + (" + coverTarget + " - weather_cover) * " + relax(1.5)));
-  const deckTarget = "(" + is(1) + " + " + is(2) + " * 0.95 + " + is(3) + " * 0.15 + " + is(0) + " * " + n(FAIR_DECK) + ")";
+  const deckTarget = "(" + is(1) + " + " + is(2) + " * 0.95 + " + is(3) + " * 0.15 + " + is(0) + " * 0.05)";
   add("44_deck", set("weather_deck", "weather_deck + (" + deckTarget + " - weather_deck) * " + relax(1.5)));
 
   // 4. Rain and cloud at the centre, derived from this tick's state: drizzle, the band at its depth behind the
