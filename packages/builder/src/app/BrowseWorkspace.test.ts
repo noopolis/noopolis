@@ -24,11 +24,13 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   t.onTestFinished(() => restore("location", original));
   const data: LibraryWorkspace = { ...emptyWorkspace(), favourites: [], libraries: [], savedAgents: [] },
     ui: ViewState = { page: "home", start: "welcome", starterType: "society", memories: new Map(), focus: "" };
-  const render = (): string => renderToStaticMarkup(createElement(BrowseWorkspace, {
-    data, ui, onCreate: () => {}, starter: StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
+  const render = (view: ViewState = ui): string => renderToStaticMarkup(createElement(BrowseWorkspace, {
+    data, ui: view, onCreate: () => {}, starter: StartProject, libraries: createLibraryStore(() => data, () => {}), onAction: () => {},
   }));
   const fresh = render();
   assert.match(fresh, /Welcome to Noopolis/);
+  // The scene loop runs behind the whole shell, top bar and sidebar included, which then turn to glass.
+  assert.match(fresh, /^<div class="shell browse-shell has-backdrop" data-page="home"><div class="home-video" aria-hidden="true">[\s\S]+<aside\b/);
   assert.doesNotMatch(fresh, /aria-label="(?:Canvas|Project canvas)"/);
   assert.doesNotMatch(fresh, /aria-label="Agents"/);
   assert.doesNotMatch(fresh, /Times Square, New York|data-frame=|data-node=|data-action="export"/i);
@@ -66,6 +68,8 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   // The new simulation form starts blank and offers real cities first, one card each, as pictures.
   ui.start = "society";
   const form = render();
+  // The chooser and the About page draw no loop and keep the opaque shell.
+  for (const page of [form, render({ ...ui, page: "about" })]) assert.doesNotMatch(page, /home-video|has-backdrop/);
   assert.match(form, /New simulation/);
   assert.match(form, /role="radio" aria-checked="true" aria-label="Empty town"/);
   assert.match(form, /aria-label="Our picks"[\s\S]+aria-label="Real cities"[\s\S]+aria-label="Made-up worlds"/);

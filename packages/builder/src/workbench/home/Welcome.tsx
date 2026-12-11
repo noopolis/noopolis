@@ -3,7 +3,6 @@ import * as React from "react";
 import { homePicks, isProjectKind, type LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { coverUrl, type ViewState } from "../shared/index.ts";
-import { HomeVideo } from "./HomeVideo.tsx";
 import type { CreateProject, StartProjectProps } from "./StartProject.tsx";
 
 // One way to start: a simulation, blank unless a city or a ready-made one is picked in the form it opens.
@@ -120,7 +119,6 @@ export function Welcome({ data, ui, onCreate, starter }: WelcomeProps): React.JS
   const choosing = choosingStart(ui);
   return (
     <section className="viewport welcome-canvas" aria-label="Welcome canvas">
-      {choosing ? null : <HomeVideo />}
       <div id="starter-content" className={"welcome-center" + (choosing ? " choosing" : "")}>
         {choosing ? starter?.({ data, ui, onCreate }) : <StartChoices saved={data.societies.length > 0} />}
       </div>
