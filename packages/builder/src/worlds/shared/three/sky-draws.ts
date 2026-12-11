@@ -17,7 +17,7 @@ const STREET_UNIT = 2.4;
 // The most the air fades a parallel view, whose distances stand in for a camera as far off as the view is wide.
 const PARALLEL_HAZE = 0.55;
 // How much of what lies under a low deck shows through it from over its top.
-const DECK_VEIL = 0.72;
+const DECK_VEIL = 0.55;
 
 export type Emit = (geometry: BufferGeometry, material: Material, lines: boolean) => void;
 
