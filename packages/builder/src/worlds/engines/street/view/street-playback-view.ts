@@ -27,6 +27,8 @@ export interface PlaybackUi extends DistrictUi {
   showWalkways?: boolean | undefined;
   showVitals?: boolean | undefined;
   showSentiments?: boolean | undefined;
+  /** While the city tour plays its shots are kept clear of clouds and rain. */
+  cityTourPlaying?: boolean | undefined;
   selected?: string | null | undefined;
 }
 
@@ -224,7 +226,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
-      atmosphere: live.atmosphere(camera), districts: names, selected: ui.selected, motion: live.motion });
+      atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion });
     pane.toggleAttribute("data-idle-actors", idle);
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();

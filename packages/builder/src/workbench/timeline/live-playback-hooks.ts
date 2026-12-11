@@ -101,21 +101,35 @@ function storePreference(project: string, key: string, value: string): void {
   try { localStorage.setItem("noopolis.playback." + key + "." + project, value); } catch { /* private browsing */ }
 }
 
-// The session's default speed until the viewer picks one.
+/** The pace a real city's tour asks the clock for while it plays (`noopolis:tour-pace`, city-director.ts), or none. */
+export function tourPace(event: Event): number | undefined {
+  const speed: unknown = event instanceof CustomEvent ? (event.detail as { speed?: unknown } | null)?.speed : undefined;
+  return typeof speed === "number" && speed > 0 ? speed : undefined;
+}
+
+// The session's default speed until the viewer picks one. While a city tour plays the clock keeps the tour's pace, so
+// what its shots show stays in them; when it stops the viewer's speed returns, and a speed the viewer picks wins.
 export function usePlaybackSpeed(project: Society, input: PreparedInput["input"] | undefined): [number, (next: number) => void] {
   const [speed, setSpeedState] = React.useState(() => Number(preference(project.id, "speed")) || defaultPlaybackSpeed(project));
+  const [pace, setPace] = React.useState<number | undefined>(undefined);
   const speedOverridden = React.useRef(!!preference(project.id, "speed"));
   const setSpeed = (next: number): void => {
     storePreference(project.id, "speed", String(next));
     speedOverridden.current = true;
     setSpeedState(next);
+    setPace(undefined);
   };
   React.useEffect(() => {
     if (!speedOverridden.current && input) {
       setSpeedState(defaultPlaybackSpeed(project, input));
     }
   }, [project, input]);
-  return [speed, setSpeed];
+  React.useEffect(() => {
+    const paced = (event: Event): void => setPace(tourPace(event));
+    window.addEventListener("noopolis:tour-pace", paced);
+    return () => window.removeEventListener("noopolis:tour-pace", paced);
+  }, []);
+  return [pace ?? speed, setSpeed];
 }
 
 /**

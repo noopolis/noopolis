@@ -5,8 +5,12 @@ import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
 
 export type MomentKind = "board" | "chat" | "ride" | "commute" | "journey";
 
-/** What the camera follows: a named person or a vehicle, as the street follow takes it. */
-export interface MomentSubject { type: "agent" | "vehicle"; id: string; name: string; vehicleId?: string }
+/** What the camera shows: a named person or a vehicle it follows, or a still spot on the ground (a stop) it holds on.
+ * `span` widens the shot past the follow's own, so the crowd round the subject shows too. */
+export interface MomentSubject {
+  type: "agent" | "vehicle" | "spot"; id: string; name: string; vehicleId?: string;
+  at?: readonly [number, number]; span?: number;
+}
 
 export interface Moment {
   kind: MomentKind;
@@ -15,6 +19,10 @@ export interface Moment {
   caption: string;
   subject: MomentSubject;
   score: number;
+  /** The stop it happens at, by id: where a boarding's vehicle comes in, the change a journey rides toward. */
+  stop?: string;
+  /** The vehicle it is about, by id, when the shot opens on something else (the stop where someone named waits). */
+  vehicle?: string;
 }
 
 /** What the finder knows of the city besides the frame: names for people, places, lines and stops. */
@@ -31,6 +39,8 @@ export interface MomentWorld {
   transferAhead(service: string, nextStop: string, within?: number): string | undefined;
   /** Whether the view draws this vehicle now; one it does not (a live train behind the timetable trains) is never seen. */
   drawn?(vehicleId: string): boolean;
+  /** Where a line's stop stands on the ground plan (world x and z). */
+  stopAt?(service: string, stop: string): readonly [number, number] | undefined;
 }
 
 /** A vehicle as the live frame reports it. */
@@ -88,8 +98,22 @@ export const riderVehicle = (vehicles: readonly MomentVehicle[], rider: string):
 const lineLabel = (world: MomentWorld, v: { service: string; mode: string }): string =>
   world.line(v.service)?.label ?? "the " + (v.mode === "subway" ? "metro" : v.mode);
 
+// How much wider than the follow's own shot each subject is framed: a vehicle with the street round it, a stop with its
+// platform and the vehicle standing at it, a person with the people near them.
+const SPAN = { vehicle: 1.9, spot: 2.1, agent: 1.35 } as const;
+
 export const vehicleSubject = (world: MomentWorld, v: MomentVehicle): MomentSubject =>
-  ({ type: "vehicle", id: v.id, vehicleId: v.id, name: lineLabel(world, v) });
+  ({ type: "vehicle", id: v.id, vehicleId: v.id, name: lineLabel(world, v), span: SPAN.vehicle });
+
+export const agentSubject = (id: string, name: string): MomentSubject => ({ type: "agent", id, name, span: SPAN.agent });
+
+/** A line's stop, held still. With the vehicle `v` standing there, midway between it and the stop's own place, so both
+ * show; without a place on the ground (`at`) there is nothing to hold on. */
+export function stopSubject(world: MomentWorld, service: string, stop: string, v?: MomentVehicle): MomentSubject {
+  const pose = world.stopAt?.(service, stop), here = v && Number.isFinite(v.x) && Number.isFinite(v.z) ? [v.x, v.z] as const : undefined;
+  const at = pose && here ? [(pose[0] + here[0]) / 2, (pose[1] + here[1]) / 2] as const : pose ?? here;
+  return { type: "spot", id: "stop/" + service + "/" + stop, name: world.stop(service, stop) ?? stop, span: SPAN.spot, ...(at && { at }) };
+}
 
 /** A plain line for what a named person is doing now, or nothing while they stay put. */
 export function agentCaption(agent: LiveAgent, world: MomentWorld): string | undefined {
@@ -134,8 +158,9 @@ function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgen
     if (!target || world.edge(v.service, target)) continue;
     const stop = world.stop(v.service, target), waiting = stop ? namedAt(v, target, agents, world).on : [];
     if (!stop || (v.riders.length < 8 && !waiting.length)) continue;
-    const line = lineLabel(world, v);
-    out.push({ kind: "board", key: "board/" + v.id + "/" + target, subject: vehicleSubject(world, v),
+    const line = lineLabel(world, v), spot = stopSubject(world, v.service, target);
+    // Someone named waits there: the shot opens on them at the stop, and the vehicle comes into it.
+    out.push({ kind: "board", key: "board/" + v.id + "/" + target, stop: target, vehicle: v.id, subject: waiting[0] && spot.at ? spot : vehicleSubject(world, v),
       caption: waiting[0] ? waiting[0] + " waits for " + line + " at " + stop : capital(line) + " is coming into " + stop,
       score: v.riders.length * (RAIL.has(v.mode) ? 4 : 1) + waiting.length * 200 });
   }
@@ -167,7 +192,7 @@ function chats(agents: readonly LiveAgent[], world: MomentWorld, spoke: Readonly
     const name = world.place(placeId)?.name ?? "a cafe";
     out.push({ kind: "chat", key: "chat/" + placeId + "/" + pair.map(p => p.id).join("+"),
       caption: (talking.length ? a + " and " + b + " talk at " : a + " and " + b + " are together at ") + name,
-      subject: { type: "agent", id: pair[0]!.id, name: world.person(pair[0]!.id)?.name ?? pair[0]!.id },
+      subject: agentSubject(pair[0]!.id, world.person(pair[0]!.id)?.name ?? pair[0]!.id),
       score: here.length + talking.length * 10 });
   }
   return out;
@@ -178,7 +203,7 @@ function travellers(agents: readonly LiveAgent[], world: MomentWorld): Moment[] 
   for (const agent of agents) {
     const person = world.person(agent.id), caption = agentCaption(agent, world);
     if (!person || !caption) continue;
-    const subject: MomentSubject = { type: "agent", id: agent.id, name: person.name };
+    const subject = agentSubject(agent.id, person.name);
     const toWork = !!agent.to && agent.to === person.work;
     if (agent.stage && agent.stage !== "egress" && STREET_RIDES.has(agent.mode ?? ""))
       out.push({ kind: "ride", key: "ride/" + agent.id + "/" + (agent.departedAt ?? agent.from), caption, subject, score: 4 + Number(toWork) });
@@ -194,8 +219,9 @@ function journeys(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent
     if (v.hidden || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
     const station = world.transferAhead(v.service, v.nextStop);
     if (!station) continue;
+    const change = world.stopsAhead(v.service, v.nextStop, 2).find(id => world.stop(v.service, id) === station);
     const rider = agents.find(a => a.vehicleId === v.id && world.person(a.id)), aboard = rider && firstName(world.person(rider.id)?.name ?? "");
-    out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
+    out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v), ...(change && { stop: change }),
       // Trains first: their riders change to the street's trams and buses, which the camera can follow.
       // and a stop before the change, so the camera is there before the riders get off.
       score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20) + (world.stop(v.service, v.nextStop) === station ? 0 : 3),

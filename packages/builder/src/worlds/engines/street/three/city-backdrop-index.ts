@@ -133,6 +133,20 @@ export class BackdropIndex {
       b.box[0] <= r && b.box[1] >= l && b.box[2] <= f && b.box[3] >= n);
   }
 
+  // The trees standing in `box`, by their index in the map's list (a ghosted tree is `-(index + 1)` in a tile's spans).
+  treesIn([l, r, n, f]: TileBox): number[] {
+    const columns = Math.max(1, Math.ceil(this.width / HOUSE_TILE)), rows = Math.max(1, Math.ceil(this.depth / HOUSE_TILE));
+    const cell = (v: number, from: number, count: number): number => Math.min(count - 1, Math.max(0, Math.floor((v - from) / HOUSE_TILE)));
+    const out: number[] = [];
+    for (let row = cell(n, this.near, rows); row <= cell(f, this.near, rows); row++)
+      for (let column = cell(l, this.left, columns); column <= cell(r, this.left, columns); column++)
+        for (const i of this.trees.get(row * columns + column) ?? []) {
+          const [x, z] = this.map.trees[i]!;
+          if (x >= l && x <= r && z >= n && z <= f) out.push(i);
+        }
+    return out;
+  }
+
   // The land cover lying under a point.
   readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
 

@@ -17,7 +17,7 @@ export function lineLabel(meta: { ref?: string | undefined; name?: string | unde
 const forward = (names: ReadonlyMap<string, string>): string[] => [...names.keys()].filter(id => !id.endsWith("-r"));
 
 /** The parts of a scene's transit the captions read. */
-export type MomentTransit = Pick<StreetTransit, "names" | "lines" | "hubs" | "edgeStops">;
+export type MomentTransit = Pick<StreetTransit, "names" | "lines" | "hubs" | "edgeStops" | "stopPoses">;
 
 export function momentWorld(project: Society, transit: MomentTransit | undefined): MomentWorld {
   // Where someone works: their work place, else the first group they belong to that is not a household.
@@ -45,6 +45,10 @@ export function momentWorld(project: Society, transit: MomentTransit | undefined
       return meta && { label: lineLabel(meta), mode: meta.mode };
     },
     stop: (service, stop) => transit?.names.get(service)?.get(stop),
+    stopAt(service, stop) {
+      const poses = transit?.stopPoses?.get(service), pose = poses?.get(stop) ?? poses?.get(stop.replace(/-r$/, ""));
+      return pose && [pose[0], pose[2]];
+    },
     edge: (service, stop) => !!transit?.edgeStops?.get(service)?.has(stop),
     stopsAhead,
     transferAhead(service, nextStop, within = 2) {

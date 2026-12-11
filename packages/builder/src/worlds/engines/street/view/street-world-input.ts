@@ -54,6 +54,8 @@ export interface StreetWorldInputDeps {
   getDistrict(): NavigatedDistrict<StreetDistrict> | null | undefined;
   getLandmark(): Landmark | undefined;
   getTour(): { stop(): void } | null | undefined;
+  // Whether a real map's tour plays: a press on the world then waits to see whether it becomes a drag (city-director.ts).
+  touring?(): boolean;
   floorIndex(building?: StreetBuilding | null): number;
   setScope(id: string): void;
   go(id: string, personId?: string | null): boolean;
@@ -129,7 +131,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
   }
 
   const syncTools = bindOrbitInput(space, ui, tools, {
-    draw: live.moveCamera, open: d.open, up: d.up, zoom, fit: d.fit, interrupt: flight.cancel, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
+    draw: live.moveCamera, open: d.open, up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 

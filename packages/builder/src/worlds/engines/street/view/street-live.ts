@@ -69,7 +69,8 @@ export interface StreetLive {
   readonly frame: NormalizedLiveFrame | null | undefined;
   readonly visibleWalkers: readonly StreetPose[];
   readonly vehicleTraffic: readonly TrafficPose[];
-  atmosphere(camera: SceneCamera): Atmosphere;
+  /** The sky's streams for this frame; `clearSky` leaves the clouds and the rain out (the city tour's shots). */
+  atmosphere(camera: SceneCamera, clearSky?: boolean): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
@@ -295,7 +296,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       }
       return cachedSentiments;
     },
-    atmosphere(camera) {
+    atmosphere(camera, clearSky = false) {
       const frame = layer.frame;
       // Before the first frame the lamps burn as the session will open.
       if (!frame) {
@@ -312,6 +313,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const lamps = streetLamps(layer.lighting.sun ? { light: 1 - layer.lighting.glow } : frame.daylight);
       if (!weathered && !lamps.count) return null;
       air.clouds = weathered?.clouds; air.rain = weathered?.rain; air.ground = weathered?.ground; air.sky = weathered?.sky;
+      if (clearSky) clear();
       air.lamps = lamps.count ? lamps : undefined;
       return air;
     },

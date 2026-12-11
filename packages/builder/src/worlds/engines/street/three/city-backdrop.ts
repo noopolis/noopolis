@@ -16,7 +16,7 @@ import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y } from "../layout/city-map-levels.t
 import type { CityMap } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
-import { findUndergroundStation, UNDERGROUND_PREFIX, undergroundStationsOf } from "../layout/city-map-underground.ts";
+import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Backdrop, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
@@ -159,6 +159,7 @@ function houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bui
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     drawBuildings(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
-  drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city, map, undergroundStationsOf(map.city).length ? spans : undefined);
+  // Each tree keeps its span, so a station opened under it or a body followed behind it can leave it out.
+  drawTrees(sink, map.trees, index.trees.get(key) ?? [], map.city, map, spans);
   return { flats: sink.result(), facades: facades.result(), spans };
 }
