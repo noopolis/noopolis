@@ -22,6 +22,10 @@ test("a repeated prop uses one instanced draw, changes detail and releases the p
   const near = draws.visible(tiles, { ...view, scale: 50 });
   assert.equal(disposed, 1);
   assert.equal(near[0]!.getAttribute("position").count, 9);
+  const transform = near[0]!.getAttribute("itemDeformation");
+  assert.equal(transform.getX(0), 1);
+  assert.equal(transform.getY(0), 1);
+  assert.equal(transform.getZ(0), 0, "treePoint must leave the entire pole above its fork at ground level");
   near[0]!.addEventListener("dispose", () => disposed++);
   draws.dispose();
   assert.equal(disposed, 2);

@@ -45,7 +45,6 @@ export class TileProps extends TreeDraws {
       instances[offset + 10] = 8;
       instances[offset + 11] = prop.widthScale ?? 1;
       instances[offset + 12] = 1;
-      instances[offset + 13] = 2;
     }
     this.batch = { instances, source, groups: [...groups].map(([model, ids]) => ({ model, trees: Int32Array.from(ids) })) };
     return this.draw(this.batch);
