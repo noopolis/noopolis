@@ -120,7 +120,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       : furnishPlanRoom(local, place, room, { index, i, width, depth, front: FRONT,
         walk: { door: [turn * (doorX - cx) / k, turn * (doorZ - cz) / k], apron: APRON } });
     for (const seat of furnished.seats) furnishRobot(local, seat);
-    const into = ([x, y, z]: readonly number[]): Point3 => plan([cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k]);
+    const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
+    const into = (p: readonly number[]): Point3 => plan(inRoom(p));
     for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into) });
     const spin = turn > 0 ? 0 : Math.PI;
     if (hasBodies(local)) robotBodies.push(...projectRobotBodies(local.robotBodies, into, k, k, k).map((body) => ({ ...body, heading: body.heading + spin })));
@@ -133,7 +134,9 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       heading: bed.heading + spin })));
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
-    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k });
+    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k,
+      ...(furnished.guests?.length && { guests: furnished.guests.map((guest) => ({ ...guest, at: inRoom(guest.at),
+        heading: guest.heading + spin })) }) });
   }
   // A street door opens into the room on the facade first, so deeper rooms come first.
   passages.sort((a, b) => Math.abs(b.door[2] - hallZ) - Math.abs(a.door[2] - hallZ));

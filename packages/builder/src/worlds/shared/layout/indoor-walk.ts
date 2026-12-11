@@ -12,7 +12,14 @@ export type { Pose4 };
 
 // A door out of a room, the room's floor area, the spot where guests gather (x, z and a depth), and how far in from
 // the door the clear strip runs that a seat's aisle meets (by default 15% of the room's depth).
-export interface LocalPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined }
+// Where one guest stands or sits in a room (venue-kit.ts lays them out), and the way they face. A seated guest's `at`
+// is the body's foot point on the seat, so the body sits on it.
+export interface GuestPlace { at: Point3; heading: number; seated?: true | undefined }
+// A room's guest places, in the same metres, come first when guests are shown in.
+export interface LocalPassage {
+  door: Point3; bounds: Bounds4; gather?: [number, number, number] | undefined; apron?: number | undefined;
+  guests?: readonly GuestPlace[] | undefined;
+}
 export interface LocalStairs { at: Point3; foot: Point3; top: Point3 }
 export interface LocalFloor {
   hallZ: number;
@@ -21,7 +28,7 @@ export interface LocalFloor {
   stairs?: LocalStairs | undefined;
   lifts?: WalkLift[] | undefined;
 }
-export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number }
+export interface WalkPassage { door: Point3; bounds: Bounds4; gather?: [number, number, number]; apron?: number; guests?: readonly GuestPlace[] }
 export interface StairAisle { left: number; right: number; z: number }
 export interface WalkFloor {
   index: number;
@@ -98,10 +105,10 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
   return {
     index, base, sy, stairAisle, hallZ: project([0, 0, local.hallZ])[2],
     aisle: local.aisle && bounds(local.aisle),
-    passages: local.passages.map(({ door, bounds: localBounds, gather, apron }): WalkPassage => {
+    passages: local.passages.map(({ door, bounds: localBounds, gather, apron, guests }): WalkPassage => {
       const [x, , z] = project(door), center = gather && project([gather[0], 0, gather[1]]);
       return { door: [x, base, z], bounds: bounds(localBounds), ...(gather && center && { gather: [center[0], center[2], gather[2]] as [number, number, number] }),
-        ...(apron !== undefined && { apron }) };
+        ...(apron !== undefined && { apron }), ...(guests && { guests: guests.map((guest) => ({ ...guest, at: project(guest.at) })) }) };
     }),
     stairs: local.stairs && { ...local.stairs, at: project(local.stairs.at),
       foot: project(local.stairs.foot), top: project(local.stairs.top) },

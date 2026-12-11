@@ -1,39 +1,53 @@
-// A coffee shop on a real footprint, for any place with a cafe room: the staffed room gets the espresso counter along
-// its back wall (machine, grinder, pastry case, a menu board and warm pendants over it) with its staff behind it, and a
-// bar with stools down one side; every cafe room fills the rest with small round tables for two, more of them the
-// larger it is, the strip by the door kept clear. Laid out in the room's metres as plan-furnish.ts describes.
+// A coffee shop, for any place with a cafe room: the staffed room gets the espresso counter along its back wall
+// (machine, grinder, pastry case, a menu board and warm pendants over it) with its staff behind it, and a bar with
+// stools down one side; every cafe room fills the rest with small round tables for two, more of them the larger it
+// is, the strip by the door kept clear. Guests queue at the counter, take the stools and sit at the tables. Laid out
+// in the room's metres as plan-furnish.ts describes, about `x` across (0 unless given, as on a grid lot).
 import { illuminated, type MeshSink } from "./city-solids.ts";
+import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
+import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
-import { FLOOR, type Area, type PlanFurnished } from "./plan-furnish-home.ts";
+import { FACE_BACK, FACE_DOOR, FACE_LEFT, offset, sitAt, standAt } from "./venue-kit.ts";
+import type { VenueArea, VenueFurnished } from "./venue-kit.ts";
+
+type CafeArea = Pick<VenueArea, "m" | "w" | "back" | "front"> & { x?: number | undefined };
+// The top of a cafe chair's seat and of a bar stool.
+const CHAIR_TOP = FLOOR + .44, STOOL_TOP = FLOOR + .76;
 
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
 const TABLE_STEP = 1.95;
 
 /** The counter, bar and tables of one cafe room; its people (the staff) stand behind the counter. */
-export function furnishCafe(area: Area, room: PlanRoom): PlanFurnished {
-  const { m, w, back, front } = area;
-  const seats: InteriorSeat[] = [];
+export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { label: string } {
+  const { w, back, front } = area, at = area.x ?? 0, m = at ? offset(area.m, at) : area.m;
+  const seats: InteriorSeat[] = [], guests: GuestPlace[] = [];
   let first = back + .9, left = -w / 2 + .7;
   if (room.people.length) {
-    const counter = Math.min(w - 1.4, 4.6), z = back + 1.05;
+    const counter = Math.min(w - 1.4, 4.6), z = back + 1.15;
     espressoCounter(m, counter, z, back);
-    // The staff stand between the back bar and the counter, the robot at the machine.
+    // The staff stand in the gap between the back bar and the counter, the robot at the machine.
     const xs = along(-counter / 2 + .6, counter / 2 - .6, Math.max(.8, (counter - 1.2) / Math.max(1, room.people.length - 1)));
     room.people.forEach((p, k) => {
-      const x = xs[k % Math.max(1, xs.length)] ?? 0, sz = back + .48;
+      const x = xs[k % Math.max(1, xs.length)] ?? 0, sz = back + .62;
       seats.push({ p, x, z: sz, at: [x, 0, sz], aisleX: counter / 2 + .5, station: "counter" });
     });
+    for (const x of along(-counter / 2 + .8, counter / 2 - .8, 1.1)) guests.push(standAt(x, z + .8, FACE_BACK));
     first = z + 1.55;
     if (w >= 6 && front - first >= 2.2) {
-      standingBar(m, -w / 2 + .32, first, front - .2);
+      guests.push(...standingBar(m, -w / 2 + .32, first, front - .2));
       left = -w / 2 + 1.75;
     }
   }
-  tables(m, left, w / 2 - .7, first + .55, front - .55);
+  guests.push(...tables(m, left, w / 2 - .7, first + .55, front - .55));
   if (w >= 4.5) for (const side of [-1, 1]) plant(m, side * (w / 2 - .38), front - .15);
-  return { label: room.name, seats, beds: [] };
+  const moved = <T extends { at: readonly number[] }>(p: T): T => ({ ...p, at: [p.at[0]! + at, p.at[1]!, p.at[2]!] });
+  return {
+    label: room.name,
+    seats: seats.map((seat) => ({ ...moved(seat), x: seat.x + at, aisleX: seat.aisleX + at })),
+    guests: guests.map(moved),
+  };
 }
 
 // The espresso counter: a wooden front with a marble top, the machine, grinder and pastry case on it, the back bar
@@ -69,23 +83,30 @@ function espressoCounter(m: MeshSink, width: number, z: number, back: number): v
   }
 }
 
-// A standing bar along a side wall, a ledge with high stools.
-function standingBar(m: MeshSink, x: number, from: number, to: number): void {
-  const length = to - from, mid = (from + to) / 2;
+// A standing bar along a side wall, a ledge with high stools, a guest's place on each stool.
+function standingBar(m: MeshSink, x: number, from: number, to: number): GuestPlace[] {
+  const length = to - from, mid = (from + to) / 2, guests: GuestPlace[] = [];
   m.box(x, FLOOR, mid, .1, 1.04, length, WOOD);
   m.box(x + .08, FLOOR + 1.04, mid, .42, .05, length, WOOD_LIGHT);
   for (const z of along(from + .45, to - .45, .8)) {
     m.box(x + .62, FLOOR, z, .06, .74, .06, DARK);
     m.oval(x + .62, FLOOR + .74, z, .2, .2, LEATHER, 10);
+    guests.push(sitAt(x + .62, z, FACE_LEFT, STOOL_TOP));
   }
+  return guests;
 }
 
 // Small round tables for two in rows, a chair before and behind each, so aisles run from the door strip up to the
-// counter between them; a room too small for a row gets one table.
-function tables(m: MeshSink, left: number, right: number, near: number, far: number): void {
+// counter between them; a room too small for a row gets one table. A guest's place on each chair, facing the table.
+function tables(m: MeshSink, left: number, right: number, near: number, far: number): GuestPlace[] {
   const xs = right - left >= TABLE_STEP ? along(left + .55, right - .55, TABLE_STEP) : [(left + right) / 2];
   const zs = far - near >= TABLE_STEP * .6 ? along(near + .2, far - .2, TABLE_STEP) : [(near + far) / 2];
-  for (const x of xs.length ? xs : [(left + right) / 2]) for (const z of zs.length ? zs : [(near + far) / 2]) cafeTable(m, x, z, Math.PI / 2, true);
+  const guests: GuestPlace[] = [];
+  for (const x of xs.length ? xs : [(left + right) / 2]) for (const z of zs.length ? zs : [(near + far) / 2]) {
+    cafeTable(m, x, z, Math.PI / 2, true);
+    guests.push(sitAt(x, z - .6, FACE_DOOR, CHAIR_TOP), sitAt(x, z + .6, FACE_BACK, CHAIR_TOP));
+  }
+  return guests;
 }
 
 /** One small round cafe table for two, in metres: a chair either side along `yaw` (0: along x), and with `lamp` a warm

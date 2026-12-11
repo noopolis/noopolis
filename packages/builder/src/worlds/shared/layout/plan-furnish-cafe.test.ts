@@ -16,7 +16,7 @@ const tops = (faces: ReturnType<typeof citySolids>["faces"]): number =>
 test("a staffed cafe room gets a counter with its staff behind it, a lit menu bar, a bar with stools and tables", () => {
   const m = citySolids(), w = 7, d = 7;
   const room: PlanRoom = { type: "cafe", name: "Brewed Awakening", people: [barista("crema"), barista("max")] };
-  const cafe = furnishCafe({ m, w, d, back: -d / 2, front: d / 2 - 1.2 }, room);
+  const cafe = furnishCafe({ m, w, back: -d / 2, front: d / 2 - 1.2 }, room);
   assert.equal(cafe.label, "Brewed Awakening");
   assert.equal(cafe.seats.length, 2);
   for (const seat of cafe.seats) {
@@ -33,7 +33,7 @@ test("a staffed cafe room gets a counter with its staff behind it, a lit menu ba
 
 test("a cafe room without staff is all tables, with no counter and no staff seats", () => {
   const m = citySolids();
-  const cafe = furnishCafe({ m, w: 5, d: 5, back: -2.5, front: 1.3 }, { type: "cafe", name: "Window seats", people: [] });
+  const cafe = furnishCafe({ m, w: 5, back: -2.5, front: 1.3 }, { type: "cafe", name: "Window seats", people: [] });
   assert.equal(cafe.seats.length, 0);
   assert.ok(tops(m.faces) >= 2);
   assert.ok(m.faces.some((face) => face.paint.emissive), "a warm pendant over each table");

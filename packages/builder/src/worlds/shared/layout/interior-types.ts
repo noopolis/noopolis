@@ -28,6 +28,8 @@ export interface InteriorSeat {
   seatTop?: number;
   station?: string | undefined;
   child?: boolean | undefined;
+  // The way the robot faces, where not toward the door side (+z).
+  heading?: number | undefined;
 }
 export interface DrawnSeat extends Pose { p: Person; x: number; z: number; aisleX: number; at: Point3 }
 

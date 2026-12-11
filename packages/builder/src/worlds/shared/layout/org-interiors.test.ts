@@ -54,10 +54,7 @@ test("multi-agent orgs get meeting, breakroom and specialty rooms while single-a
 
   const market = [...cityGrid.places.values()].find((p) => p.kind === "office" && p.use === "market");
   assert.ok(market, "neutral grid includes a market org");
-  const marketTypes = planOf(market).floors[0]?.map((r) => r.type) ?? [];
-  assert.ok(marketTypes.includes("meeting"));
-  assert.ok(marketTypes.includes("breakroom"));
-  assert.ok(marketTypes.includes("reception"));
+  assert.deepEqual(planOf(market).floors[0]?.map((r) => r.type), ["shop", "stockroom"], "a market is a shop, not an office");
 });
 
 test("non-office places, visitor venues, roman buildings and empty offices skip specialized org rooms", () => {

@@ -11,7 +11,8 @@ import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
 import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
-import { furnishCafe } from "./plan-furnish-cafe.ts";
+import { furnishVenue, isVenueRoom } from "./venue-programs.ts";
+import { classroomDesks } from "./venue-rooms.ts";
 
 export type { PlanFurnished, PlanSlot };
 
@@ -37,17 +38,20 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
     case "reception": reception(area); break;
     case "storage": case "archive": shelving(area); break;
     case "spare-office": desks(area, place, [], false); break;
-    case "cafe": {
-      const cafe = furnishCafe(area, room);
-      return { ...cafe, seats: clearSeats(cafe.seats, w, area.back, slot.walk) };
-    }
-    case "cinema": case "clinic": case "gym": case "grocery": case "ops": {
-      // A venue's own set stands against the back wall; its people take the seats it lays out.
+    case "ops": {
+      // The ops room's own set stands against the back wall; its people take the seats it lays out.
       const furnished = furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: area.back + 3.15, rw: Math.min(w, 6.8),
         far: area.back, outerRight: w / 2, roman: false });
       return { label: furnished.label, seats: clearSeats(furnished.seats, w, area.back, slot.walk), beds: furnished.beds };
     }
-    default: seats.push(...desks(area, place, room.people, place.kind === "school" || room.type === "classroom"));
+    default: {
+      // A venue's room fills the room it is given, its guests where it seats them.
+      const venue = furnishVenue({ m, x: 0, w, back: area.back, front: area.front, door: slot.walk?.door[0] ?? 0 }, room);
+      // A cafe's staff behind the counter step apart so each can walk out past the others.
+      if (venue) return { label: room.name, seats: room.type === "cafe" ? clearSeats(venue.seats, w, area.back, slot.walk) : venue.seats,
+        beds: [], guests: venue.guests };
+      seats.push(...desks(area, place, room.people, place.kind === "school" || room.type === "classroom"));
+    }
   }
   return { label: room.name, seats, beds: [] };
 }
@@ -81,7 +85,8 @@ function deskGrid(w: number, back: number, front: number, school: boolean, need 
 export function seatCapacity(room: PlanRoom, w: number, d: number, front: number): number {
   const type = room.type ?? "";
   if (type === "council") return councilDesks(w).length;
-  if (["bedroom", "cafe", "cinema", "clinic", "gym", "grocery", "ops"].includes(type) || isHallRoom(type)) return Infinity;
+  if (type === "classroom") return classroomDesks(w, -d / 2, d / 2 - front);
+  if (["bedroom", "ops"].includes(type) || isVenueRoom(type) || isHallRoom(type)) return Infinity;
   const grid = deskGrid(w, -d / 2, d / 2 - front, type === "classroom");
   return grid.xs.length * grid.rows.length;
 }

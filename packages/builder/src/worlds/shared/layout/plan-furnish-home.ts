@@ -5,6 +5,7 @@ import type { MeshSink } from "./city-solids.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
 import { chair, furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
+import type { GuestPlace } from "./indoor-walk.ts";
 import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { standingSpots } from "./plan-standing.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
@@ -12,7 +13,7 @@ import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 export const FLOOR = .14;
 // `walk`: the room's door and the walk in from it, in the room's own metres (plan-standing.ts).
 export interface PlanSlot { index: number; i: number; width: number; depth: number; front: number; walk?: RoomWalk }
-export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[] }
+export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined }
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
 const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "wc", "attic"]);

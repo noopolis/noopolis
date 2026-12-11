@@ -1,7 +1,7 @@
 // Specialized organization rooms (meeting room, break room, reception, ops room)
 // and their interior furniture for workplace buildings.
 import type { MeshSink } from "./city-solids.ts";
-import { isVisitorVenueUse } from "./city-venues.ts";
+import { isVisitorVenueUse } from "./venue-programs.ts";
 
 export const ORG_ROOM_TYPES = ["meeting", "breakroom", "reception", "ops"] as const;
 export type OrgRoomType = (typeof ORG_ROOM_TYPES)[number];

@@ -15,7 +15,7 @@ import type { DrawnSeat, Point3 } from "./interior-types.ts";
 import type { StreetPaths } from "./street-paths-graph.ts";
 import { houseRoutineSpot } from "./house-routines.ts";
 import type { HouseRoutineSpot } from "./house-routines.ts";
-import { guestPathOf, isStanding } from "./live-anchor-types.ts";
+import { guestPathOf, guestPose, isStanding } from "./live-anchor-types.ts";
 import type { Anchor, GuestArea, ParkSpot, PlazaSpot, GuestFloor, GuestSpots, IndoorFoot, Located, LocatedBuilding, LocatedRoom,
   LocatedSite, Placed, PlacedBedSite, PlanRoomShape, ResolveSite, StreetCity } from "./live-anchor-types.ts";
 
@@ -154,7 +154,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       inside: { id: building.id, floor },
       indoor: walk,
       interiorScale: inside.sy, aisleX: seat ? seat.aisleX : undefined, ...(visit && { guestPath: guestPathOf(visit) }),
-      seated: !!seat,
+      seated: !!seat, ...(visit && guestPose(visit, inside.frame)),
     };
   }
   function locate(key: string | undefined, agentId: string): Anchor {
