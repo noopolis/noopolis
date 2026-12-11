@@ -1,6 +1,5 @@
 import type { CityTypology } from "@noopolis/model";
 import { citySolids, inFootprint, type FootprintGrid, type PlaceFrame } from "../../../shared/layout/index.ts";
-import type { HomePlan } from "./city-map-homes.ts";
 import { room } from "./city-map-rooms.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -20,7 +19,7 @@ function patio(frame: PlaceFrame) {
   return [{ faces: tiles.faces, labels: [{ name: "Patio", at: [(start + end) / 2, .25, centre] as [number, number, number] }] }];
 }
 
-export function patioHome({ id, what }: CityTypology, grid: FootprintGrid, bedrooms: readonly StreetRoom[]): HomePlan | undefined {
+export function patioHome({ id, what }: CityTypology, grid: FootprintGrid, bedrooms: readonly StreetRoom[]) {
   const shared = id === "conventillo", single = id === "casa-chorizo", mansion = id === "petit-hotel";
   if (!shared && !single && !mansion && id !== "renta-francesa" && id !== "torre-portena") return undefined;
   const beds = [...bedrooms], floors: StreetRoom[][] = [];

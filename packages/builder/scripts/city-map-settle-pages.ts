@@ -16,6 +16,7 @@ const folder = new URL(`../../registry/cities/${id}/pages/`, import.meta.url);
 const keys = (await readdir(folder)).filter((name) => name.endsWith(".json")).map((name) => name.slice(0, -5))
   .filter(key => !selected || pageAt(key).every((coordinate, axis) => Math.abs(coordinate - pageAt(selected)[axis]!) <= 1))
   .sort((a, b) => { const [ca, ra] = pageAt(a), [cb, rb] = pageAt(b); return ra - rb || ca - cb; });
+if (selected && !keys.includes(selected)) throw Error("Unknown page " + selected);
 const pages: CityMapFiles[] = [];
 for (const key of keys) pages.push(JSON.parse(await readFile(new URL(key + ".json", folder), "utf8")) as CityMapFiles);
 const unsettled = pages.map(({ map }): CityMapFiles => ({ map, settled: { buildings: -1, ringData: -1, changes: [] } }));
@@ -46,4 +47,4 @@ for (const [i, key] of keys.entries()) {
   if (!selected || key === selected) await writeFile(new URL(key + ".json", folder), JSON.stringify(page) + "\n");
   from += count;
 }
-console.log(`${keys.length} pages settled; ${crossing} parts kept apart from a building of another page`);
+console.log(`${keys.length} pages settled, ${selected ?? "all"} saved, ${crossing} parts kept apart from a building of another page`);

@@ -3,6 +3,7 @@ import { test } from "vitest";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityById } from "./city-registry.ts";
 import { cityRoofStyle } from "./city-roof-style.ts";
+import { eaveOf } from "./city-map-places.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 
@@ -27,6 +28,7 @@ test("barrio and measured envelope choose local homes, but a mapped roof wins", 
     assert.equal(typologyOf(city, lot)?.id, id);
     assert.ok(homeFinish(id));
     assert.equal(cityRoofStyle(city, lot, lot), roof);
+    if (roof === "mansard") assert.ok(eaveOf(lot, city.id) < lot.top);
     assert.equal(cityRoofStyle(city, { ...lot, roof: "flat" }, lot), "flat");
   }
 });

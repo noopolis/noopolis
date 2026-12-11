@@ -26,7 +26,7 @@ for (const [area, key, height] of [
     assert.equal(landmark.draw(mesh, map, building), height / 2.4);
     assert.ok(mesh.faces.length > 10);
     assert.ok(mesh.faces.every(face => face.points.every(point => point.every(Number.isFinite))));
-    const highest = Math.max(...mesh.faces.flatMap(face => face.points.map(point => point[1])));
+    const highest = Math.max(...mesh.faces.flatMap(face => face.points.map(point => point[1]!)));
     assert.ok(Math.abs(highest * 2.4 - height) < .01);
     assert.ok(landmark.plan(map, building, []).floors.length >= 2);
   });
