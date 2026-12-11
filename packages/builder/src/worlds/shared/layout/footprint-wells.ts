@@ -7,6 +7,7 @@ import type { Point2, Rect } from "./footprint-geometry.ts";
 import { partsIn } from "./footprint-parts.ts";
 import type { Bounds4 } from "./indoor-walk.ts";
 import type { OpenWell, PlaceFrame } from "./place-frame.ts";
+import type { Point3 } from "./interior-types.ts";
 
 const FLOOR = "#cfc8b8", RAIL = "#59646c";
 
@@ -24,18 +25,20 @@ function outside(points: readonly Point2[], [l, r, n, f]: readonly number[]): Po
 export function openWells(faces: readonly MeshFace[], frame: PlaceFrame, index: number, top: number): MeshFace[] {
   const above = wellsOn(frame, index).filter((well) => index > well.from);
   if (!above.length) return [...faces];
-  let out = [...faces];
-  for (const { rect } of above) {
-    out = out.flatMap((face) => {
-      const y = face.points[0]?.[1] ?? 0;
-      if (y > top || face.points.some((p) => Math.abs((p[1] ?? 0) - y) > 1e-6)) return [face];
-      const xs = face.points.map((p) => p[0] ?? 0), zs = face.points.map((p) => p[2] ?? 0);
-      if (Math.max(...xs) <= rect[0] || Math.min(...xs) >= rect[1] || Math.max(...zs) <= rect[2] || Math.min(...zs) >= rect[3]) return [face];
-      return outside(face.points.map((p): Point2 => [p[0] ?? 0, p[2] ?? 0]), rect)
-        .map((part) => ({ ...face, points: part.map(([x, z]) => [x, y, z]) }));
-    });
-  }
-  return out;
+  return above.reduce((out, { rect }) => cutFlat(out, rect, top), [...faces]);
+}
+
+/** The faces with a hole cut where they lie flat at or under `top` inside the rectangle: a floor opened for a well or
+ * a stair. */
+export function cutFlat(faces: readonly MeshFace[], rect: readonly number[], top: number): MeshFace[] {
+  return faces.flatMap((face) => {
+    const y = face.points[0]?.[1] ?? 0;
+    if (y > top || face.points.some((p) => Math.abs((p[1] ?? 0) - y) > 1e-6)) return [face];
+    const xs = face.points.map((p) => p[0] ?? 0), zs = face.points.map((p) => p[2] ?? 0);
+    if (Math.max(...xs) <= rect[0]! || Math.min(...xs) >= rect[1]! || Math.max(...zs) <= rect[2]! || Math.min(...zs) >= rect[3]!) return [face];
+    return outside(face.points.map((p): Point2 => [p[0] ?? 0, p[2] ?? 0]), rect)
+      .map((part) => ({ ...face, points: part.map(([x, z]): Point3 => [x, y, z]) }));
+  });
 }
 
 /** What a floor sees down the wells it opens over, `k` its interior scale: each well's floor and what stands on it at

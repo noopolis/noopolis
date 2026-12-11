@@ -6,7 +6,7 @@ import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
 import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
-import { kitBathroom, kitChair, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
+import { kitBathroom, kitChair, kitchenWork, kitFridge, kitKitchenRun, kitTable } from "./kit-furnish.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { romanHouseRoom, romanHouseRooms, romanWorkstation } from "./roman-interiors.ts";
 import { furnishVenue, venueFloorColor } from "./venue-programs.ts";
@@ -149,7 +149,7 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       seats.push({ p, x: sx, z: z + 1.12 - k * .22, at: [sx, 0, z + 1.12 - k * .22], child: room.child, aisleX: sx });
     });
   } else if (room.type === "living" || room.type === "apartment") homePlaces = living(m, x, z);
-  else if (room.type === "kitchen") homePlaces = kitchen(m, x, z);
+  else if (room.type === "kitchen") homePlaces = kitchenWork(m, (sink) => kitchen(sink, x, z));
   else if (room.type === "bath") homePlaces = [bathroom(m, x, z)];
   else if (room.type === "storage") storage(m, x, z);
   else if (room.type === "spare-office") for (const dx of [-1.2, 1.2]) for (const dz of [-.9, 1.3]) desk(m, x + dx, z + dz, false, false);

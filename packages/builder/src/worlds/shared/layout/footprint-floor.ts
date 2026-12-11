@@ -8,8 +8,9 @@ import { projectBeds } from "./city-beds.ts";
 import { furnishRobot, furnishRoom, hasBodies } from "./city-interiors.ts";
 import { isHallRoom } from "./hall-interiors.ts";
 import { anchorsOnly, citySolids, projectRobotBodies } from "./city-solids.ts";
-import type { MeshFace, MeshSink, SeatedBody } from "./city-solids.ts";
-import { staircase, walkable } from "./floor-architecture.ts";
+import type { MeshFace, MeshSink, PlacedFixture, SeatedBody } from "./city-solids.ts";
+import { walkable } from "./floor-architecture.ts";
+import { flightsFor, stairwell, wellRect } from "./stairwell.ts";
 import { APRON, floorCut, FRONT, LANE, roomPieces } from "./footprint-cells.ts";
 import type { RoomPiece } from "./footprint-cells.ts";
 import { wallEdges } from "./footprint-geometry.ts";
@@ -17,7 +18,7 @@ import type { Point2 } from "./footprint-geometry.ts";
 import { partsIn, triangles } from "./footprint-parts.ts";
 import { boardedHall, chequerHall, hoist, plankSeams, suiteDoors } from "./footprint-finish.ts";
 import { FloorWalls } from "./footprint-walls.ts";
-import { openWells, wellAisle, wellView } from "./footprint-wells.ts";
+import { cutFlat, openWells, wellAisle, wellView } from "./footprint-wells.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
@@ -41,6 +42,8 @@ export interface FootprintFloor extends WalkFloor {
   seats: (InteriorSeat & { at: Point3 })[];
   beds: PlacedBed[];
   labels: { name: string; at: Point3 }[];
+  // The kit fixtures its rooms hold, each id told apart by floor and room so a view can show one in use.
+  fixtures: PlacedFixture[];
 }
 
 const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
@@ -59,7 +62,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const ring = frame.rings[0] ?? [];
   const plan = ([x, y, z]: readonly number[]): Point3 => [frame.x + (x ?? 0), base + (y ?? 0), frame.z + (z ?? 0)];
   const flat = (points: readonly Point2[], y: number): Point3[] => points.map(([x, z]) => [x, y, z]);
-  const furniture: MeshFace[] = [], robotBodies: SeatedBody[] = [];
+  const furniture: MeshFace[] = [], robotBodies: SeatedBody[] = [], kit: PlacedFixture[] = [];
   const seats: FootprintFloor["seats"] = [], beds: PlacedBed[] = [], labels: FootprintFloor["labels"] = [];
   const passages: LocalPassage[] = [];
   const hallZ = (layout.hall[0] + layout.hall[1]) / 2;
@@ -100,9 +103,12 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   }
   const needUpStair = !underground && index + 1 < count && !isLiftLinked(frame.lifts, index, index + 1);
   const needDownStair = !underground && index > 0 && !isLiftLinked(frame.lifts, index - 1, index);
-  const stairs = needUpStair || needDownStair
-    ? staircase(shell, place.id, layout.stairX, .145 * k, hallZ, index, count, .88 * k)
-    : liftLanding;
+  // The stairwell: each storey's flights rise exactly from this floor to the next.
+  const site = { x: layout.stairX, hall: layout.hall, k, top: .145 * k }, run = layout.hallRun[1] - layout.stairX;
+  const flights = (i: number) => flightsFor((frame.levels[i + 1] ?? 0) - (frame.levels[i] ?? 0), layout.hall[1] - layout.hall[0], run, k);
+  const up = needUpStair ? flights(index) : null, down = needDownStair ? flights(index - 1) : null;
+  const steps = full ? citySolids() : anchorsOnly;
+  const stairs = stairwell(steps, place.id, site, index, up, down) ?? liftLanding;
 
   for (const [i, piece] of pieces.entries()) {
     if (i) yield;
@@ -123,8 +129,10 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
-    for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into) });
-    const spin = turn > 0 ? 0 : Math.PI;
+    const spin = turn > 0 ? 0 : Math.PI, own = (id: string): string => id.startsWith("kit/") ? `${index}.${i}:${id}` : id;
+    for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }) });
+    if (hasBodies(local)) kit.push(...local.fixtures.map((f) => ({ ...f, at: into(f.at), heading: f.heading + spin,
+      scale: f.scale.map((n) => n * k), ...(f.id && { id: own(f.id) }) })));
     if (hasBodies(local)) robotBodies.push(...projectRobotBodies(local.robotBodies, into, k, k, k).map((body) => ({ ...body, heading: body.heading + spin })));
     for (const seat of furnished.seats) {
       const at = into(seat.at), [x, , z] = into([seat.x, 0, seat.z]);
@@ -148,12 +156,15 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
   if (full) furniture.push(...wellView(frame, index, k).map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
-  const faces = [...openWells(shell.faces, frame, index, .14 * k).map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
+  // The floor above a flight opens over it: the well shows the flights up from below.
+  const opened = down ? cutFlat(openWells(shell.faces, frame, index, .14 * k), wellRect(site, down), .14 * k) : openWells(shell.faces, frame, index, .14 * k);
+  const stepFaces = "faces" in steps ? steps.faces : [];
+  const faces = [...[...opened, ...stepFaces].map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
   const aisle = wellAisle(frame, index, k);
   const walk = projectWalkFloor(walkable({ hallZ, aisle, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);
   return {
-    id: place.id, ...walk, frame, ceiling, faces, ...(full && { robotBodies }), partitions, seats, beds, labels,
+    id: place.id, ...walk, frame, ceiling, faces, ...(full && { robotBodies }), partitions, seats, beds, labels, fixtures: kit,
   };
 }
 

@@ -4,6 +4,7 @@ import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
+import type { KitchenWork } from "./home-place.ts";
 import { ageGroup, bodyScaleOf, mealAt, type HouseholdMeals } from "@noopolis/model";
 
 // Household room-to-room routines mapped by local minute of the day.
@@ -93,6 +94,7 @@ export function houseRoomSpot(
   personId: string,
   roomType: HouseRoomType,
   readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
+  work?: KitchenWork,
 ): HouseRoutineSpot | undefined {
   if (site.kind !== "house") return undefined;
   const memberIndex = site.members.findIndex(member => member.id === personId);
@@ -105,7 +107,7 @@ export function houseRoomSpot(
   const member = site.members[memberIndex]!;
   const places = passage.homePlaces;
   const slot = roomType === "bedroom" ? places?.find(p => p.resident === personId)
-    : places?.[roomType === "bath" ? 0 : memberIndex];
+    : (work && places?.find(p => p.use === work)) || places?.[roomType === "bath" ? 0 : memberIndex];
   if (!slot) return undefined;
   const at: Point3 = [...slot.at];
   const size = bodyScaleOf(member);
@@ -146,5 +148,14 @@ export function houseRoutineSpot(
       room: "bedroom",
     };
   }
-  return houseRoomSpot(site, personId, phase, readFloor);
+  return houseRoomSpot(site, personId, phase, readFloor, phase === "kitchen" ? kitchenWorkAt(site, personId, minute, meals) : undefined);
+}
+
+/** Who cooks as a meal starts: the first of the household at the stove for its first twelve minutes, the second at the
+ * fridge for its first three. */
+export function kitchenWorkAt(site: LocatedSite, personId: string, minute: number | undefined, meals = USUAL_MEALS): KitchenWork | undefined {
+  const meal = minute === undefined ? undefined : mealAt(meals, minute), index = site.members.findIndex((member) => member.id === personId);
+  if (!meal || minute === undefined) return undefined;
+  const into = normalizeMinute(minute) - meal.start;
+  return index === 0 && into < 12 ? "stove" : index === 1 && into < 3 ? "fridge" : undefined;
 }

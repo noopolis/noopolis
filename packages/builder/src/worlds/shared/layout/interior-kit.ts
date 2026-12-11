@@ -133,7 +133,7 @@ export function fixture(m: MeshSink, name: FixtureName, at: Point3, heading: num
 
 /** A fixture's contact point (its "seat", "tap", "handle", ...) in the room, or undefined when it has none. */
 export function fixtureContact(name: FixtureName, contact: string, at: Point3, heading: number,
-  scale?: readonly [number, number, number]): Point3 | undefined {
+  scale?: readonly number[]): Point3 | undefined {
   const local = sheets[name]?.contacts[contact];
   return local && fixturePoint(at, heading, local, scale);
 }

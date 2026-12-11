@@ -3,7 +3,9 @@
 // top at FLOOR, a heading the way a seat faces (+z is π / 2). A fixture people use carries an id (`kit/...`): its
 // moving parts are drawn under `<id>/off` (shown at rest) and `<id>/on` (shown in use), and a view swaps them.
 import type { MeshSink } from "./city-solids.ts";
-import { fixturePoint, fixtureSheet, placeFixture } from "./interior-kit.ts";
+import { fixtureFootprint, fixturePoint, fixtureSheet, placeFixture } from "./interior-kit.ts";
+import { homeStand, type HomePlace, type KitchenWork } from "./home-place.ts";
+import type { PlacedFixture } from "./city-solids.ts";
 import type { FixtureName, FixtureOptions } from "./interior-kit.ts";
 import type { Point3 } from "./interior-types.ts";
 
@@ -162,4 +164,26 @@ export function kitBathroom(m: MeshSink, room: WetRoom): Point3 | undefined {
   m.box(edge(s, .006), FLOOR, back + deep / 2, .012, 1.5, deep, "#dfe6e0");
   if (deep - wd >= 1.1) kitAt(m, "towel-rail", edge(s, .06), Math.min(front - .45, back + wd + .5), s > 0 ? Math.PI : 0);
   return floorAt(basinX, back + .24 + .62, -FLOOR);
+}
+
+const WORK: Readonly<Record<string, KitchenWork>> = { "cooker-60": "stove", fridge: "fridge" };
+const ON_TOP = new Set(["kettle", "plates", "table-lamp", "monitor", "hood-60", "wall-60", "base-60", "sink-60", "cooker-60", "fridge"]);
+
+/** Furnishes through `draw` and answers where a cook stands at the stove and at the fridge it set down, whether or not
+ * its models are drawn: what it placed is read from its records, so a floor laid out only for its people has them. */
+export function kitchenWork(m: MeshSink, draw: (sink: MeshSink) => HomePlace[]): HomePlace[] {
+  const placed: PlacedFixture[] = [];
+  const places = draw({ ...m, fixture: (fixture) => { placed.push(fixture); m.fixture?.(fixture); } });
+  const work: HomePlace[] = [], at = (f: PlacedFixture): Point3 => [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0];
+  // What stands on the floor in a cook's way: chairs and tables, not the run the cook works at.
+  const standing = placed.filter((f) => !ON_TOP.has(f.name)).map((f) => fixtureFootprint(f.name as FixtureName, at(f), f.heading, f.scale));
+  const clear = ([x, , z]: Point3): boolean => standing.every(([l, r, n, far]) => x <= l || x >= r || z <= n || z >= far);
+  for (const f of placed) {
+    const use = WORK[f.name], spot = use && fixtureSheet(f.name as FixtureName).contacts.use;
+    if (!use || !spot || work.some((p) => p.use === use)) continue;
+    // The cook stands at the spot, or closer in where a chair is pulled up behind it.
+    const front = [1, .8, .65].map((t) => fixturePoint(at(f), f.heading, [spot[0] ?? 0, 0, (spot[2] ?? 0) * t], f.scale)).find(clear);
+    if (front) work.push({ ...homeStand(front[0], front[2], f.heading + Math.PI, true), use });
+  }
+  return [...places, ...work];
 }

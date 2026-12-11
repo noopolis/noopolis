@@ -12,7 +12,7 @@ import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
-import { kitAt, kitBathroom, kitBed } from "./kit-furnish.ts";
+import { kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
@@ -33,8 +33,13 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (isPeriodRoom(room)) {
     // A closet has no strip to keep clear: its door opens straight onto the hall.
     const closet = !!room.closet || room.type === "wc";
-    const period = furnishPeriod({ ...area, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish);
-    return { label: period.label, seats: [], beds: [], homePlaces: period.homePlaces };
+    let label = room.name;
+    const homePlaces = kitchenWork(m, (sink) => {
+      const period = furnishPeriod({ ...area, m: sink, front: closet ? area.d / 2 - .15 : front, walk: slot.walk }, room, place.finish);
+      label = period.label;
+      return period.homePlaces;
+    });
+    return { label, seats: [], beds: [], homePlaces };
   }
   if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk);
   let homePlaces: HomePlace[];
@@ -44,7 +49,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
       if (room.type === "apartment" && w >= 8.5) counter(m, w / 2 - .5, back + .2, Math.min(deep - .6, 3.2), true);
       break;
     case "kitchen":
-      homePlaces = w >= 4.5 && deep >= 3.3 ? kitchen(m, .12, back + 2.02) : cooking(area);
+      homePlaces = kitchenWork(m, (sink) => w >= 4.5 && deep >= 3.3 ? kitchen(sink, .12, back + 2.02) : cooking({ ...area, m: sink }));
       // A gas water heater on the side wall away from the door, where the city has them.
       if (place.finish?.calefon && w >= 3) {
         const s = (slot.walk?.door[0] ?? 0) > 0 ? -1 : 1;
