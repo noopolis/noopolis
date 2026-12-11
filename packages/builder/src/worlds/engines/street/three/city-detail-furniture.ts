@@ -23,6 +23,7 @@ import { SIDEWALK_Y, wayFrame } from "./city-detail-streets.ts";
 import { drawCrossing, drawSignals } from "./city-detail-crossings.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { boulevardLamp } from "./city-porteno-pavement.ts";
+import { railSpan, streetProp } from "./street-kit.ts";
 import type { DetailIndex, Line, NearestSegment, TileItems } from "./city-detail-index.ts";
 
 const BOLLARD = rgb("#5e211b"), BOLLARD_CAP = rgb("#6f2a22"), WOOD = rgb("#8c6a48"), IRON = rgb("#2b2f2d");
@@ -42,6 +43,7 @@ function nearestWay(index: DetailIndex, at: Point2, reach: number, drivable: boo
 }
 
 function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): void {
+  if (streetProp(sink, "lamp", x, y, z, 0, LANTERN_SCALE)) return;
   const solids = citySolids(), base: [number, number, number] = [x, y, z];
   const customLamp = cityPalette(city).lamp;
   if (cityStreetscape(city)?.portenoPavement) boulevardLamp(solids, base);
@@ -55,6 +57,7 @@ function lantern(sink: BackdropSink, [x, z]: Point2, city: string, y = WALK_Y): 
 }
 
 function bollard(sink: BackdropSink, x: number, z: number, city: string, d: DetailPalette, y = WALK_Y): void {
+  if (streetProp(sink, "bollard", x, y, z, 0, .365 / .84)) return;
   if (d.style === "tokyo") {
     post(sink, x, y, z, 0.075, 0.33, d.bollard);
     post(sink, x, y + 0.33, z, 0.06, 0.035, d.bollardCap);
@@ -68,6 +71,7 @@ function bollard(sink: BackdropSink, x: number, z: number, city: string, d: Deta
 }
 
 function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette, y = WALK_Y): void {
+  if (streetProp(sink, "bench", x, y, z, yaw + Math.PI)) return;
   const c = Math.cos(yaw), s = Math.sin(yaw);
   const iron = d.style === "tokyo" ? d.iron : IRON, wood = d.style === "tokyo" ? d.wood : WOOD;
   for (const u of [-0.27, 0.27]) block(sink, x + c * u, y, z + s * u, 0.04, 0.18, 0.2, iron, yaw);
@@ -76,6 +80,7 @@ function bench(sink: BackdropSink, [x, z]: Point2, yaw: number, d: DetailPalette
 }
 
 function bin(sink: BackdropSink, [x, z]: Point2, yaw: number, city: string, d: DetailPalette, seed: number, y = WALK_Y): void {
+  if (streetProp(sink, "bin", x, y, z, yaw)) return;
   if (d.style === "tokyo") {
     // Roadside beverage vending machine (jidohanbaiki, 1.83 m x 0.95 m x 0.70 m) with glowing cool-white display.
     const solids = citySolids(), accent = seed % 2 === 0 ? "#d43c2c" : "#1d68b8";
@@ -100,9 +105,11 @@ function bikeRack(sink: BackdropSink, [x, z]: Point2, yaw: number, seed: number,
     const u = (k - (hoops - 1) / 2) * 0.36, hx = x + c * u, hz = z + s * u;
     const foot = (v: number): [number, number] => [hx - s * v, hz + c * v];
     const [ax, az] = foot(-0.16), [bx, bz] = foot(0.16), top = y + 0.32;
-    beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
-    beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
-    beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
+    if (!streetProp(sink, "bike-rack", hx, y, hz, yaw)) {
+      beam(sink, [ax, y, az], [ax, top, az], 0.025, hoop);
+      beam(sink, [bx, y, bz], [bx, top, bz], 0.025, hoop);
+      beam(sink, [ax, top, az], [bx, top, bz], 0.025, hoop);
+    }
     if ((seed >>> (k + 3)) % 3 !== 0) parkedFiets(solids, hx + c * 0.1, y, hz + s * 0.1, yaw + Math.PI / 2);
   }
   appendFaces(sink, solids.faces);
@@ -159,6 +166,7 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
     const da = liftAt(a), db = liftAt(b);
+    if (railSpan(sink, kind, a, b, WALK_Y + da, WALK_Y + db, height)) continue;
     for (const h of kind === "fence" ? [0.15, 0.45] : [0.38]) beam(sink, [a[0], WALK_Y + da + h, a[1]], [b[0], WALK_Y + db + h, b[1]], 0.025, color);
     for (const [t] of spots(line.at, i, every)) {
       const x = a[0] + (b[0] - a[0]) * t, z = a[1] + (b[1] - a[1]) * t;

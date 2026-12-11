@@ -9,6 +9,7 @@ import { chair, chairTop, desk, deskHeading, FLOOR, plant, rug } from "./furnitu
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
+import { fitFixture, kitTable } from "./kit-furnish.ts";
 
 export interface OfficeArea { m: MeshSink; w: number; back: number; front: number; owner: string }
 export interface OfficeFurnished { seats: InteriorSeat[]; guests: GuestPlace[] }
@@ -38,10 +39,12 @@ const across = (w: number): number => Math.max(1, Math.floor((w - 1.2) / STRIDE)
 function wireWall(m: MeshSink, w: number, back: number): void {
   for (const [i, x] of row(Math.max(1, Math.min(4, Math.floor((w - 1) / 1.6))), 1.6).entries()) {
     if (i % 2) {
+      if (fitFixture(m, "proof", x, 1.1, back + .04, .9, 1.15, .04)) continue;
       m.box(x, 1.1, back + .04, .9, 1.15, .03, PAPER);
       m.box(x, 1.55, back + .06, .7, .12, .02, INK);
       continue;
     }
+    if (fitFixture(m, "wire-screen", x, 1.05, back + .06, 1.25, .78, .08)) continue;
     m.box(x, 1.05, back + .05, 1.25, .78, .06, SCREEN);
     m.box(x, 1.1, back + .09, 1.12, .66, .02, LIT);
   }
@@ -72,8 +75,10 @@ function pods(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
 /** A private office: its own desk facing the door, two visitors' chairs before it, a bookcase and a plant. */
 function privateOffice(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
   const { m, w, back } = a, xs = row(Math.max(1, people.length), 2.6), z = back + 1.55;
-  m.box(-w / 2 + .3, FLOOR, back + 1.4, .4, 1.9, 1.8, "#7a5236");
-  for (const y of [.55, 1, 1.45]) m.box(-w / 2 + .32, FLOOR + y, back + 1.4, .34, .26, 1.6, y > 1 ? "#a8432f" : "#c7a35a");
+  if (!fitFixture(m, "bookcase", -w / 2 + .3, FLOOR, back + 1.4, 1.8, 1.9, .4, 0)) {
+    m.box(-w / 2 + .3, FLOOR, back + 1.4, .4, 1.9, 1.8, "#7a5236");
+    for (const y of [.55, 1, 1.45]) m.box(-w / 2 + .32, FLOOR + y, back + 1.4, .34, .26, 1.6, y > 1 ? "#a8432f" : "#c7a35a");
+  }
   plant(m, w / 2 - .45, back + .45);
   return people.map((p, i) => {
     const x = xs[i]!;
@@ -90,7 +95,11 @@ function board(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
   m.box(0, .6, back + .05, span, 1.75, .06, INK);
   const pages = Math.max(2, Math.floor(span / .75));
   for (const [i, x] of row(pages, span / pages).entries())
-    for (const y of [.75, 1.45]) m.box(x, y, back + .09, span / pages - .16, .55, .02, (i + Math.round(y)) % 5 === 3 ? GOLD : PAPER);
+    for (const y of [.75, 1.45]) {
+      const paper = (i + Math.round(y)) % 5 === 3 ? GOLD : PAPER;
+      if (!fitFixture(m, "proof", x, y, back + .093, span / pages - .16, .55, .02, deskHeading, { paper }))
+        m.box(x, y, back + .09, span / pages - .16, .55, .02, paper);
+    }
   m.box(-span / 2 + .3, 1.95, back + .1, .3, .3, .02, { hex: "#a91d1d", emissive: true });
   const z = Math.min(back + 2.35, front - .9), xs = row(people.length, STRIDE);
   return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "laying out"));
@@ -101,11 +110,14 @@ function board(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
 function research(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
   const { m, w, back, front } = a;
   for (const x of row(Math.max(1, Math.floor((w - .8) / 1.5)), 1.5)) {
+    if (fitFixture(m, "stock-shelves", x, FLOOR, back + .3, 1.4, 1.8, .45)) continue;
     m.box(x, FLOOR, back + .3, 1.4, 1.8, .45, "#9c8466");
     for (const y of [.5, 1, 1.5]) m.box(x, FLOOR + y, back + .36, 1.2, .3, .34, y === 1 ? "#cdb27a" : "#b5735a");
   }
-  m.box(w / 2 - .06, 1.05, (back + front) / 2, .04, 1, 1.8, "#c49a6c");
-  for (const dz of [-.6, 0, .6]) m.box(w / 2 - .09, 1.15 + (dz ? .15 : -.1), (back + front) / 2 + dz, .02, .3, .4, PAPER);
+  if (!fitFixture(m, "proof", w / 2 - .06, 1.05, (back + front) / 2, 1.8, 1, .06, Math.PI)) {
+    m.box(w / 2 - .06, 1.05, (back + front) / 2, .04, 1, 1.8, "#c49a6c");
+    for (const dz of [-.6, 0, .6]) m.box(w / 2 - .09, 1.15 + (dz ? .15 : -.1), (back + front) / 2 + dz, .02, .3, .4, PAPER);
+  }
   const z = Math.min(back + 2.2, front - .9), xs = row(people.length, STRIDE);
   return people.map((p, i) => deskFor(a, p, xs[i]!, z, -1, xs[i]!, "researching"));
 }
@@ -116,11 +128,15 @@ function research(a: OfficeArea, people: readonly Person[]): InteriorSeat[] {
 function table(a: OfficeArea, people: readonly Person[]): OfficeFurnished {
   const { m, w, back, front } = a, side = Math.max(2, Math.floor((w - 2.4) / .8)), length = side * .8 + .2;
   const zc = Math.max(back + 2, Math.min(front - 1.35, (back + front) / 2 + .2)), cx = -w / 2 + HEAD + length / 2;
-  m.box(0, .96, back + .2, Math.min(2.95, w - .8), .94, .09, "#546266");
-  m.box(0, 1.01, back + .26, Math.min(2.72, w - 1), .78, .04, { hex: "#edf0e4", emissive: true });
-  m.ground(cx, zc, length + 1.6, 3.1, .146, "#8fa89d");
-  for (const x of [cx - length / 2 + .3, cx + length / 2 - .3]) m.box(x, FLOOR, zc, .3, .69, .7, "#765d48");
-  m.box(cx, .83, zc, length, .1, 1.25, "#c69d6d");
+  if (!fitFixture(m, "wire-screen", 0, .96, back + .2, Math.min(2.95, w - .8), .94, .11)) {
+    m.box(0, .96, back + .2, Math.min(2.95, w - .8), .94, .09, "#546266");
+    m.box(0, 1.01, back + .26, Math.min(2.72, w - 1), .78, .04, { hex: "#edf0e4", emissive: true });
+  }
+  if (!kitTable(m, "dining-table", cx, zc, length, 1.25, .93, "#c69d6d")) {
+    m.ground(cx, zc, length + 1.6, 3.1, .146, "#8fa89d");
+    for (const x of [cx - length / 2 + .3, cx + length / 2 - .3]) m.box(x, FLOOR, zc, .3, .69, .7, "#765d48");
+    m.box(cx, .83, zc, length, .1, 1.25, "#c69d6d");
+  } else rug(m, cx, zc, length + 1.6, 3.1, "#8fa89d");
   const places: [number, number, number][] = [
     ...row(side, .8).flatMap((x): [number, number, number][] => [[cx + x, zc - 1, deskHeading], [cx + x, zc + 1, FACE_BACK]]),
     [cx - length / 2 - .5, zc, 0],

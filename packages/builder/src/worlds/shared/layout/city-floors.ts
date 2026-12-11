@@ -111,7 +111,8 @@ export function floorInPlan(place: CutawayPlace, index: number, mesh?: MeshSink)
     beds: projectBeds(local.beds || [], project, sx, sy, sz),
     labels: local.labels.map(move),
     ...(hasBodies(local.mesh) && local.mesh.fixtures.length && {
-      fixtures: local.mesh.fixtures.map((f) => ({ ...f, at: project(f.at), scale: [(f.scale[0] ?? 1) * sx, (f.scale[1] ?? 1) * sy, (f.scale[2] ?? 1) * sz] })) }),
+      fixtures: local.mesh.fixtures.map((f) => ({ ...f, at: project(f.at),
+        scale: f.scale.map((n, i) => n * (i === 0 ? sx : i === 2 ? sz : sy)) })) }),
   };
 }
 
