@@ -23,6 +23,9 @@ const RAYLEIGH = [5.802e-6, 13.558e-6, 33.1e-6] as const, RAYLEIGH_H = 8000;
 // Ozone absorption per metre through an effective layer 15 km thick at about 25 km up (Chappuis band).
 const OZONE = [0.65e-6, 1.881e-6, 0.085e-6] as const, OZONE_T = 15000, OZONE_H = 25000;
 const EARTH = 6.371e6;
+// How deep the lit upper air reaches after sunset: longer than the air's own scale height, standing in for the light
+// the high air scatters more than once, so the blue hour lasts as long as it does outdoors.
+const TWILIGHT_H = 14000;
 const SUN = 22, MIE_G = 0.76;
 // Light scattered more than once, as an even share of the phase: much for the air, little for the forward-throwing aerosol.
 const MULTIPLE_R = 0.55, MULTIPLE_M = 0.12;
@@ -50,7 +53,7 @@ function scatter(dir: Vec3, s: SkySetup, out: Parts): void {
   // After sunset the earth's shadow climbs the sky: only air above the height its edge grazes stays lit, and the
   // sunlight reaching it skims over the low air and its aerosol, through the ozone, which blues the twilight.
   const depression = Math.max(0, -Math.asin(clamp(muS, -1, 1))), graze = EARTH * (1 - Math.cos(depression));
-  const highLit = Math.exp(-graze / RAYLEIGH_H), lowLit = Math.exp(-graze / a.mixing);
+  const highLit = Math.exp(-graze / TWILIGHT_H), lowLit = Math.exp(-graze / a.mixing);
   const mvR = mass(mu, RAYLEIGH_H), mvM = mass(mu, a.mixing), msO = shellMass(muS);
   const msR = mass(muS, RAYLEIGH_H) * highLit, msM = mass(muS, a.mixing) * lowLit;
   const sunUp = smooth(-0.6, 0.6, Math.asin(clamp(muS, -1, 1)) / DEG);
@@ -100,7 +103,7 @@ function exposureFor(s: SkySetup): number {
   const lum = (c: Rgb): number => 0.2 * c[0] + 0.7 * c[1] + 0.1 * c[2];
   const deck = lum(parts.sunlit) * 0.12 * (0.72 - 0.34 * s.air.dark), clear = lum(parts.clear);
   const zenith = clear + s.air.cover * (deck - clear) + 1e-6;
-  return 0.8 * Math.min(24, Math.max(1, (0.35 / zenith) ** 0.5));
+  return 0.8 * Math.min(24, Math.max(1, (0.35 / zenith) ** 0.7));
 }
 
 // The sky's colour, straight RGB 0 to 1, looking along the unit vector `dir`; rays under the horizon see its haze.
