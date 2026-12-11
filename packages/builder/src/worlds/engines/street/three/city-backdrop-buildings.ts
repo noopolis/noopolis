@@ -279,7 +279,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       const shade = light * wallLight(dz / length, -dx / length);
       const open = facadeWall(shell.style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
       const blank = blankWall(shell.seed, shade);
-      const at = (wall: FacadeWall): Face => ({ a, wall, shade });
+      const at = (wall: FacadeWall, roof?: readonly [number, number]): Face => roof ? { a, wall, shade, roof } : { a, wall, shade };
       let exposed = false, covered = 0;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
         const peer = coveredOuter && ri === 0 ? twin ?? neighbour : undefined;
@@ -287,25 +287,25 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
-          const [hp, hr] = runOf(shell, p, r);
+          const [hp, hr] = runOf(shell, p, r), run = shell.model ? [hp, hr] as const : undefined;
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.
             const tp = Math.max(shell.floor, heightAt(twin, p[0], p[1])), tr = Math.max(shell.floor, heightAt(twin, r[0], r[1]));
             if (twin.floor > shell.floor)
-              piece(sink, shell, at(open), p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
-            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, at(open), p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
+              piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
+            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, at(open, run), p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
             continue;
           }
           if (!neighbour) {
             exposed = true;
-            piece(sink, shell, at(open), p, r, shell.floor, shell.floor, hp, hr);
+            piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.
           if (neighbour.floor > shell.floor)
-            piece(sink, shell, at(open), p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
+            piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
           const np = Math.max(shell.floor, heightAt(neighbour, p[0], p[1])), nr = Math.max(shell.floor, heightAt(neighbour, r[0], r[1]));
-          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
         }
       }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
@@ -326,7 +326,7 @@ function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
 }
 
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
-interface Face { a: Point2; wall: FacadeWall; shade: number }
+interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number] }
 
 // An edge, split where it crosses a ridge or a valley so the wall top follows each gable.
 export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] =>
@@ -340,14 +340,15 @@ const runOf = (shell: Shell, p: Point2, r: Point2): [number, number] =>
 // A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
 // above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
 // no extra vertices.
-function piece(sink: FacadeSink, shell: Shell, { a, wall, shade }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
+function piece(sink: FacadeSink, shell: Shell, { a, wall, shade, roof }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
   hiR: number): void {
   if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
     sink.vertex(q[0], y, q[1], shell.wall, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
       roof - shell.floor, wall.code);
-  const roofP = heightAt(shell, p[0], p[1]), roofR = heightAt(shell, r[0], r[1]);
+  // A real roof's run brings its own roof line.
+  const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
   vertex(p, loP, foot(loP), roofP);
   vertex(r, loR, foot(loR), roofR);
   vertex(r, hiR, shade, roofR);
