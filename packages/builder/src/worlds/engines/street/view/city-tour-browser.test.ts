@@ -56,13 +56,14 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
         if (!(pane instanceof HTMLElement)) return;
         const phase = pane.dataset["tour"];
         if (window.tourPhases.at(-1)?.phase === phase) return;
-        const canvas = pane.querySelector("canvas");
+        // The layout preview has its own temporary canvas. Track the world that the tour actually draws.
+        const canvas = pane.querySelector<HTMLCanvasElement>("canvas#orbit");
         firstCanvas ||= canvas;
         window.tourPhases.push({
           phase,
           time: performance.now(),
           zoom: Number(document.querySelector<HTMLElement>("[data-zoom]")?.dataset["zoomLevel"]),
-          sameCanvas: firstCanvas === canvas,
+          sameCanvas: canvas !== null && firstCanvas === canvas,
           url: location.href,
         });
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-tour"] });
@@ -99,7 +100,10 @@ test(
     assert.ok(approach.zoom < pause.zoom && pause.zoom === 100);
     assert.ok(entry.time - pause.time >= 2000);
     assert.ok(entry.zoom === pause.zoom && complete.zoom > entry.zoom);
-    assert.ok(phases.every((p) => p.sameCanvas && p.url === url));
+    for (const phase of phases) {
+      assert.ok(phase.sameCanvas, phase.phase + " replaced the world canvas");
+      assert.equal(phase.url, url, phase.phase + " navigated away");
+    }
 
     assert.equal(await space.getAttribute("data-mode"), "pan");
     assert.equal(await pane.getAttribute("data-city-scope"), s.id);
