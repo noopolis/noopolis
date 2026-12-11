@@ -45,7 +45,7 @@ export function SessionSystemsTab({
   const section = (part: LiveSettingsSection): React.ReactNode =>
     <LiveSettings project={project} input={input} section={part} onSave={onSaveSettings} close={() => setOpen("")} />;
   const technical = useTechnicalDetails();
-  const day = output.localMinute !== undefined ? dayCaption(output.localMinute) : "";
+  const day = dayCaption(output.frame.tick, input);
   const owners = [...new Set(rooms.map(({ team }) => team).filter(Boolean))];
   const systems: Row[] = [
     { id: "simfile", name: "Simulation", active: !output.done, settings: section("engine"),

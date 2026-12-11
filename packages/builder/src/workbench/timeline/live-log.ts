@@ -1,7 +1,7 @@
 // What the live dock reads from the world worker: its replies, the session input of a design, the
 // activity log lines of a frame and the clock and sky captions.
 import { strFromU8, strToU8, unzipSync, Zip, ZipDeflate } from "fflate";
-import { readPublicTransport, type RoadChange, type Society } from "@noopolis/model";
+import { readPublicTransport, weekdayName, weekdayOf, type RoadChange, type Society } from "@noopolis/model";
 import { saveDownload } from "../../simulation/export/index.ts";
 import { openWorldWorker, prepareLoadedSession, sessionLength, type LiveFrame, type RecordFile, type SessionInput, type SimEvent } from "../../simulation/live/index.ts";
 import { createMentionResolver, feedText, isMentionPart, timeText, weatherText, type ActResult, type FeedPart, type FrameReply, type RunFile, type WorkerMessage } from "../shared/index.ts";
@@ -36,9 +36,11 @@ export interface LogLine {
   parts: readonly FeedPart[];
 }
 
-/** Which day of the session a local minute falls on: "Day 1" until the first midnight. */
-export function dayCaption(localMinute: number): string {
-  return "Day " + (Math.floor(Math.max(0, localMinute) / 1440) + 1).toLocaleString("en");
+/** Which day of the run a tick falls on, by the run's own clock: "Monday, day 1" until the first midnight. A frame's
+ * local minute cannot tell: daylight counts it within the day, and each pass of an open-ended run starts it again. */
+export function dayCaption(tick: number, input: Pick<SessionInput, "minutesPerTick" | "settings">): string {
+  const day = Math.max(0, Math.floor((input.settings.startMinute + tick * (input.minutesPerTick ?? 1 / 60)) / 1440));
+  return weekdayName(weekdayOf(day)) + ", day " + (day + 1).toLocaleString("en");
 }
 
 /** Where the session stands: "Tick 12 of 30", or "Tick 12" while it runs until paused or reset. */
