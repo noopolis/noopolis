@@ -79,8 +79,10 @@ export function pageUrl(page: string, from: string = location.href, projectId?: 
   }
   const selected = projectId === undefined ? here.searchParams.get("project") : projectId;
   if (selected && key !== "home") url.searchParams.set("project", selected);
-  const faces = here.searchParams.get("faces");
-  if (faces !== null) url.searchParams.set("faces", faces);
+  for (const kept of ["faces", "debug"]) {
+    const value = here.searchParams.get(kept);
+    if (value !== null) url.searchParams.set(kept, value);
+  }
   return url.href;
 }
 
@@ -135,4 +137,10 @@ export function syncPlace(project: { id: string }, focus: string | null | undefi
   if (focus && focus !== project.id) url.searchParams.set("place", focus);
   else url.searchParams.delete("place");
   if (url.href !== location.href) history.replaceState(null, "", url);
+}
+
+// The debug pointer is on: `?debug` or `?debug=1`, and kept across in-app links (pageUrl).
+export function debugRequested(href: string = location.href): boolean {
+  const flag = new URL(href).searchParams.get("debug");
+  return flag !== null && flag !== "0" && flag !== "false";
 }
