@@ -2,10 +2,11 @@
 // Usage (from packages/builder, with Chrome and NOOPOLIS_GPU=1 on a GPU machine):
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts shots <origin> <out-dir>
 //   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts frames <origin|dist> <out.json>
+//   node --conditions=noopolis-source scripts/amsterdam-look-probe.ts marks <origin|dist> <out.json> [loads]
 // `shots` writes street, mid and tour height screenshots by day and by night (PROBE_POSES and PROBE_TIMES choose others). `frames` reports frame gaps, the
 // main-thread work in each animation frame and, where the GPU offers timer queries, GPU time per frame, at rest,
 // along a tour flight and on a fast zoom from the whole city to the street; plus the first map, the first full
-// meshes and the bytes loaded. `dist` serves the static build.
+// meshes and the bytes loaded. `marks` loads the city several times and reports the median marks. `dist` serves the static build.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -217,9 +218,30 @@ async function frames(origin: string, out: string): Promise<void> {
   } finally { await browser.close(); await site?.close(); }
 }
 
-const [mode, origin = "http://127.0.0.1:56630/", out = "probe-out"] = process.argv.slice(2);
+// Loads the city `count` times from a fresh page and reports each load's marks and their medians.
+async function marks(origin: string, out: string, count: number): Promise<void> {
+  const site = origin === "dist" ? await serveDist() : null;
+  const browser = await launchChrome();
+  const runs: Record<string, number>[] = [];
+  try {
+    for (let i = 0; i < count; i++) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await openAmsterdam(page, site ? site.origin : origin, poses["tour"]!, false);
+      await settled(page);
+      runs.push(await page.evaluate(() => (window as unknown as { __probeMarks(): Record<string, number> }).__probeMarks()));
+      await page.close();
+    }
+  } finally { await browser.close(); await site?.close(); }
+  const median = (k: string): number => { const v = runs.map((r) => r[k]!).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]!; };
+  const result = { runs, median: Object.fromEntries(Object.keys(runs[0] ?? {}).map((k) => [k, median(k)])) };
+  await writeFile(out, JSON.stringify(result, null, 2));
+  console.log(JSON.stringify(result.median));
+}
+
+const [mode, origin = "http://127.0.0.1:56630/", out = "probe-out", count = "7"] = process.argv.slice(2);
 if (process.argv[1]?.endsWith("amsterdam-look-probe.ts")) {
   if (mode === "shots") await shots(origin, out);
   else if (mode === "frames") await frames(origin, out);
-  else throw Error("Usage: amsterdam-look-probe.ts shots|frames <origin> <out>");
+  else if (mode === "marks") await marks(origin, out, Number(count));
+  else throw Error("Usage: amsterdam-look-probe.ts shots|frames|marks <origin> <out> [loads]");
 }
