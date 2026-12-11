@@ -12,7 +12,7 @@ import { finalizeGroupProfiles } from "./live-group-guards.ts";
 import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
-import { installSteeredAgents, withoutSteeredTrips } from "./live-steered.ts";
+import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
 import { civicDay, withCivicRoutines } from "./live-civic.ts";
 import type { LiveDecision, LiveWorld } from "./live-routines.ts";
 import { liveStreets } from "./live-streets.ts";
@@ -58,7 +58,7 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
   // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
   // in force then reshape those days below.
-  const unruled = withoutSteeredTrips(sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared));
+  const planned = sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared), unruled = withoutSteeredTrips(planned);
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(unruled);
   const world = (authoredSimfile
@@ -98,7 +98,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
       }
     } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
-  const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale);
+  const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale, steeredStarts(planned, opening));
   const addedPopulation = crowd && authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
