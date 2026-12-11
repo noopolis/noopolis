@@ -25,8 +25,8 @@ function bodyGarment(person: Person, look: WornLook): Garment {
   return person.garment;
 }
 
-/** `person` in the garments of `look`; slots the look leaves empty keep the person's own. Seated indoors (`settled`) the
- * coat or jacket and any bag are put by on the chair: the body wears the top beneath. */
+/** `person` in the garments of `look`; slots the look leaves empty keep the person's own. Indoors (`settled`) the coat or
+ * jacket and any bag are put by, on the chair when seated (`putBy` draws them there): the body wears the top beneath. */
 export function dressPerson(person: Person, look: WornLook): Person {
   const worn = bodyGarment(person, look), coat = worn === "coat" || worn === "jacket", palette: number[] = [...person.palette];
   const garment = look.settled && coat ? (person.ownCut && person.garment !== "coat" && person.garment !== "jacket" ? person.garment : "fitted") : worn;
@@ -46,5 +46,5 @@ export function dressPerson(person: Person, look: WornLook): Person {
     ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),
   };
   if (!look.settled || (!coat && dressed.bag === "none")) return dressed;
-  return { ...dressed, bag: "none", putBy: { coat, bag: dressed.bag } };
+  return { ...dressed, bag: "none", ...(look.settled === "chair" && { putBy: { coat, bag: dressed.bag } }) };
 }

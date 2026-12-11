@@ -69,7 +69,7 @@ export function detailedRobotParts(hardware: RobotHardware, posture: Posture = "
   const { head, display, eye, aerial } = hardware;
   const dress = outfit && outfit !== "plain" ? outfit : undefined;
   const replaced = dress ? [worn?.top && "top", worn?.legs && "legs"].filter(Boolean).join("+") : "";
-  const garments = worn ? wornParts(worn).filter((name) => !name.startsWith("head:")) : [];
+  const garments = worn ? wornParts(worn).filter((name) => !name.startsWith("head:") && !name.startsWith("settled:")) : [];
   const body = posture + "/" + hardware.chassis + "/" + (dress ?? "") + "/" + replaced;
   const helmet = head + "/" + (worn?.head ?? outfitHeadwear(dress) ?? "");
   const square = head === 1, twin = head === 2 && display === "optics";

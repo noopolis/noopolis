@@ -21,9 +21,9 @@ export interface WornLook {
   feet?: WornFeet;
   outer?: WornOuter;
   carry?: WornCarry;
-  // What the moment adds: a tray carried, and coat and bag put by on the chair once seated indoors.
+  // What the moment adds: a tray carried, and coat and bag put by indoors, on the chair once seated, else on a hook.
   tray?: Tray;
-  settled?: true;
+  settled?: "chair" | "hook";
 }
 
 const heads: readonly string[] = ["hat", "cap", "hood", "headscarf"];
@@ -60,10 +60,10 @@ export function wornLook(clothes: Clothes, posture: Posture, outdoors: boolean, 
   return look;
 }
 
-/** What a body's moment adds to its look, whatever it wears: a tray it carries while standing or walking, and once it
- * sits down indoors its coat and bag put by on the chair, taken up again when it stands to leave. */
+/** What a body's moment adds to its look, whatever it wears: a tray it carries while standing or walking, and inside a
+ * place its coat and bag put by, on its chair while it sits, else on a hook by the door, taken up again when it leaves. */
 export function momentLook(tray: Tray | undefined, indoors: boolean, posture: Posture): WornLook {
-  return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && posture === "seated" && { settled: true as const }) };
+  return { ...(tray && (posture === "standing" || posture === "working") && { tray }), ...(indoors && { settled: posture === "seated" ? "chair" as const : "hook" as const }) };
 }
 
 /** The shared parts a look draws, one name per worn garment, in slot order: the keys garment meshes are cached by. */

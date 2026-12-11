@@ -43,22 +43,26 @@ test("the tray reaches the runner's body from its live pose, and only while it s
   const [free] = trafficInstances([pose({})], "modern", {}, undefined, looks);
   assert.equal(walking?.body?.tray, "full");
   assert.ok(walking?.body?.look && free?.body?.look && walking.body.look.mid !== free.body.look.mid, "the carrying body wears the tray");
-  assert.deepEqual(momentLook("full", true, "seated"), { settled: true }, "a seated body holds no tray");
+  assert.deepEqual(momentLook("full", true, "seated"), { settled: "chair" }, "a seated body holds no tray");
 });
 
-test("a guest who sits down indoors puts coat and bag by on the chair and takes them up again to leave", () => {
-  assert.deepEqual(momentLook(undefined, true, "seated"), { settled: true });
+test("whoever comes in puts coat and bag by, on the chair while seated, and takes them up again to leave", () => {
+  assert.deepEqual(momentLook(undefined, true, "seated"), { settled: "chair" });
+  assert.deepEqual(momentLook(undefined, true, "working"), { settled: "hook" }, "staff at work hang theirs up");
   assert.equal(wornKey(momentLook(undefined, false, "seated")), "", "on a bench outdoors the coat stays on");
-  assert.equal(wornKey(momentLook(undefined, true, "standing")), "", "standing up to leave, everything is worn again");
+  assert.equal(wornKey(momentLook(undefined, false, "standing")), "", "out of the door to leave, everything is worn again");
   const gus = personOf("gus-ledger", false), worn = { outer: "coat", carry: "bag" } as const;
-  const out = dressPerson(gus, worn), sat = dressPerson(gus, { ...worn, settled: true });
+  const out = dressPerson(gus, worn), sat = dressPerson(gus, { ...worn, settled: "chair" }), hung = dressPerson(gus, { ...worn, settled: "hook" });
   assert.equal(out.garment, "coat");
   assert.equal(out.bag, "shoulder");
   assert.ok(sat.garment !== "coat" && sat.garment !== "jacket", "seated indoors the body wears the top beneath");
   assert.equal(sat.bag, "none");
   assert.deepEqual(sat.putBy, { coat: true, bag: "shoulder" });
+  assert.ok(hung.garment === sat.garment && hung.bag === "none" && !hung.putBy, "standing inside, coat and bag hang on a hook");
+  const brolly = personModel("gus-ledger", false, "standing", { carry: "umbrella-furled", settled: "hook" });
+  assert.equal(brolly.mid.length, personModel("gus-ledger", false, "standing", { settled: "hook" }).mid.length, "the umbrella waits by the door");
   const f = frameOf(gus.build, gus.age, gus.presents);
-  const seated = personModel("gus-ledger", false, "seated", { ...worn, settled: true }), plain = personModel("gus-ledger", false, "seated", {});
+  const seated = personModel("gus-ledger", false, "seated", { ...worn, settled: "chair" }), plain = personModel("gus-ledger", false, "seated", {});
   const [putBy] = added(seated.mid, plain.mid).filter((part) => points(part).every(([x = 0]) => x < -f.depth));
   assert.ok(putBy, "the coat and bag hang behind the guest's back, on the chair");
 });
@@ -69,6 +73,7 @@ test("Max Blackwood is drawn as a woman in a teal shirt and a white waist apron,
   assert.equal(profile?.presents, "woman", "her profile speaks of her as she");
   assert.deepEqual([profile?.picks.hair, profile?.picks.hairColor, profile?.picks.top], ["ponytail", "auburn", "teal"]);
   assert.equal(clothesOf(project, max).accessory, "apron");
+  assert.equal(dressPerson(personOf(max.id, false, profile), { carry: "apron", settled: "hook" }).bag, "none", "at work she wears no bag");
   const f = frameOf(personOf(max.id, false, profile).build, "adult", "woman");
   const dressed = personModel(max.id, false, "standing", { top: "shirt", legs: "trousers", carry: "apron" }, profile);
   const plain = personModel(max.id, false, "standing", { top: "shirt", legs: "trousers" }, profile);

@@ -95,7 +95,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     const { putBy } = p;
     if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${level}`, still, (m) => drawPutBy(m, f, putBy.coat, putBy.bag, near)));
     const umbrella = worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
-    if (umbrella !== undefined && !seated && !tray)
+    if (umbrella !== undefined && !seated && !tray && !worn?.settled)
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
     return list;
   };
