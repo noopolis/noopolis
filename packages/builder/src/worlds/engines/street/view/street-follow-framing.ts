@@ -24,15 +24,23 @@ function blocks(b: BuildingPrism, p: Vec3, view: SceneCamera, top: number, pad: 
 }
 
 // Leave room for a neighbour's head and their next few steps as the camera turns.
-export function groupZoom(view: SceneCamera, pivot: Vec3, people: readonly Vec3[]): number {
+function frameGroup(view: SceneCamera, pivot: Vec3, people: readonly Vec3[], turned: boolean) {
   const centre = view.project(pivot);
-  let zoom = 1;
+  let left = centre.x, right = left, top = centre.y, bottom = top;
   for (const point of people) {
-    const p = view.project(point), dx = p.x - centre.x, dy = p.y - centre.y;
-    if (dx) zoom = Math.min(zoom, (dx < 0 ? centre.x - view.w * .08 : view.w * .92 - centre.x) / Math.abs(dx));
-    if (dy) zoom = Math.min(zoom, (dy < 0 ? centre.y - view.h * .18 : view.h * .86 - centre.y) / Math.abs(dy));
+    const p = view.project(point);
+    left = Math.min(left, p.x); right = Math.max(right, p.x);
+    top = Math.min(top, p.y); bottom = Math.max(bottom, p.y);
   }
-  return Math.max(.58, zoom);
+  const zoom = Math.max(.76, Math.min(turned ? .88 : 1, view.w * .84 / Math.max(1, right - left),
+    view.h * .69 / Math.max(1, bottom - top)));
+  // A small pan reserves headroom before widening the close shot further.
+  function shift(min: number, max: number, anchor: number, extent: number, margin: number) {
+    const low = extent * margin - (anchor + (min - anchor) * zoom);
+    const high = extent * .92 - (anchor + (max - anchor) * zoom);
+    return Math.max(-extent * .17, Math.min(extent * .17, Math.max(low, Math.min(0, high))));
+  }
+  return { zoom, x: shift(left, right, centre.x, view.w, .08), y: shift(top, bottom, centre.y, view.h, .17) };
 }
 
 // Keep the people in the original composition on screen. Prefer a clear shot, then a shot where
@@ -46,8 +54,8 @@ export function followAngle(view: SceneCamera, pivot: Vec3, people: readonly Vec
   }) }));
   function shot(angle: Angle) {
     const orbit = orbitAbout(view, pivot, ...angle);
-    const zoom = Math.min(angle[0] || angle[1] ? .78 : 1, groupZoom(orbit, pivot, people));
-    const camera = zoom < 1 ? orbitAbout(view, pivot, ...angle, zoom) : orbit;
+    const group = frameGroup(orbit, pivot, people, !!(angle[0] || angle[1]));
+    const camera = orbitAbout(view, pivot, ...angle, group.zoom, group.x, group.y);
     const hits = new Set<BuildingPrism>();
     let obscured = 0, behindCap = 0, outside = 0, subjectHidden = 0;
     for (const { p, houses } of targets) {
@@ -63,7 +71,7 @@ export function followAngle(view: SceneCamera, pivot: Vec3, people: readonly Vec
       if (hidden) obscured += p === pivot ? 3 : 1;
       if (low) { behindCap++; if (p === pivot) subjectHidden++; }
     }
-    return { angle, hits, zoom, score: subjectHidden * 100000 + behindCap * 1000 + outside * 200 + obscured * 50 + hits.size };
+    return { angle, hits, group, score: subjectHidden * 100000 + behindCap * 1000 + outside * 200 + obscured * 50 + hits.size };
   }
   let best = shot(current);
   const candidates = current === natural || !best.score ? angles : [...angles].sort((a, b) =>
@@ -123,10 +131,11 @@ export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, ba
   let neighborhood: BuildingPrism[] = [], origin: Vec3 | undefined, previousOpen: string | null | undefined;
   let from = natural, goal = natural, started = 0, travel = duration, checked = -Infinity, hits = new Set<BuildingPrism>(), goalHits = new Set<BuildingPrism>();
   const companions = new Map<string, { at: Vec3; ahead?: Vec3 | undefined; seen: number }>();
-  let cuts = new FollowCuts(), zoom = 1, wantedZoom = 1, lastDraw = 0;
+  const centered = { zoom: 1, x: 0, y: 0 };
+  let cuts = new FollowCuts(), group = centered, wanted = centered, lastDraw = 0;
   return (base: SceneCamera, pivot: Vec3 | undefined, traffic: readonly TrafficInstance[], opened?: string | null) => {
     if (!pivot || base.perspective || base.front[1] > .99 || base.scale < 12) {
-      if (origin) { origin = undefined; checked = -Infinity; from = goal = natural; hits.clear(); goalHits.clear(); companions.clear(); cuts = new FollowCuts(); zoom = wantedZoom = 1; }
+      if (origin) { origin = undefined; checked = -Infinity; from = goal = natural; hits.clear(); goalHits.clear(); companions.clear(); cuts = new FollowCuts(); group = wanted = centered; }
       return { view: base, sections: [], moving: false };
     }
     const now = performance.now(), [x,,z] = pivot;
@@ -141,8 +150,10 @@ export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, ba
     const angle: Angle = [from[0] + (goal[0] - from[0]) * progress, from[1] + (goal[1] - from[1]) * progress];
     const elapsed = now - lastDraw;
     lastDraw = now;
-    zoom += (wantedZoom - zoom) * (1 - Math.exp(-elapsed / (wantedZoom < zoom ? 100 : 400)));
-    const view = orbitAbout(base, pivot, ...angle, zoom);
+    const k = 1 - Math.exp(-elapsed / 140);
+    group = { zoom: group.zoom + (wanted.zoom - group.zoom) * k, x: group.x + (wanted.x - group.x) * k,
+      y: group.y + (wanted.y - group.y) * k };
+    const view = orbitAbout(base, pivot, ...angle, group.zoom, group.x, group.y);
     if (now - checked >= 100) {
       const bounds = pane.getBoundingClientRect();
       const hud = pane.closest(".map-panel")?.querySelector(".world-hud")?.getBoundingClientRect();
@@ -186,10 +197,10 @@ export function followFraming(buildings: ReadonlyMap<string, StreetBuilding>, ba
       if (now - started > 100 && now - started < travel) for (const building of neighborhood) {
         if (people.some(p => blocks(building, p, view, building.top, .21))) hits.add(building);
       }
-      wantedZoom = Math.min(goal[0] || goal[1] ? .78 : 1, groupZoom(orbitAbout(base, pivot, ...angle), pivot, people));
+      wanted = frameGroup(orbitAbout(base, pivot, ...angle), pivot, people, !!(goal[0] || goal[1]));
       checked = now;
     }
     const { sections, moving } = cuts.update(hits, now);
-    return { view, sections, moving: moving || now - started < travel || Math.abs(zoom - wantedZoom) > .002 };
+    return { view, sections, moving: moving || now - started < travel || Math.abs(group.zoom - wanted.zoom) > .002 || Math.hypot(group.x - wanted.x, group.y - wanted.y) > .5 };
   };
 }

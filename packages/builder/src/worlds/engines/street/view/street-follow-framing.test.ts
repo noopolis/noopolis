@@ -60,7 +60,7 @@ test("a wide turn takes longer than a slight framing correction", () => {
 test("the turn keeps a second walker inside the frame", () => {
   const other: Vec3 = [4, .4, -15];
   const turned = followAngle(camera, p, [p, other], [], [1.05, .55]);
-  const view = orbitAbout(camera, p, ...turned.angle, turned.zoom);
+  const view = orbitAbout(camera, p, ...turned.angle, turned.group.zoom, turned.group.x, turned.group.y);
   const projected = view.project(other);
   expect(projected.y).toBeGreaterThan(0);
   expect(projected.x).toBeLessThan(camera.w);

@@ -21,8 +21,9 @@ void main(){
   plank.x += .5 * mod(floor(plank.y), 2.);
   vec2 edge = abs(fract(plank + .5) - .5) / max(fwidth(plank), vec2(.001));
   float joint = smoothstep(.0, 1., min(edge.x, edge.y));
-  vec3 oak = mix(vec3(.58,.47,.35), vec3(.77,.65,.49), joint);
-  fragColor = vec4(oak * clamp(daylightGain, vec3(.66), vec3(1.1)), 1.);
+  vec3 oak = mix(vec3(.48,.43,.36), vec3(.70,.64,.54), joint);
+  float ambient = clamp(dot(daylightGain, vec3(.21,.72,.07)), .76, 1.);
+  fragColor = vec4(oak * ambient, 1.);
 }`;
 
 // A uniform belongs to one height for the entire draw list. Reuse those slots on the next frame.
