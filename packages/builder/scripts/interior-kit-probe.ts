@@ -36,8 +36,10 @@ const summary = (s: Sample) => ({
   workMedian: pct(s.work, .5), workP95: pct(s.work, .95), gpuMedian: pct(s.gpu, .5), gpuP95: pct(s.gpu, .95), timer: s.timer,
 });
 
-async function open(page: Page, origin: string, scene: Scene, camera: CaptureCamera = scene.camera): Promise<number> {
-  const started = Date.now();
+async function open(page: Page, origin: string, scene: Scene, given: CaptureCamera = scene.camera): Promise<number> {
+  const started = Date.now(), floor = process.env["PROBE_FLOOR"];
+  // PROBE_FLOOR opens another floor of the scene's place.
+  const camera = floor && given.floor ? { ...given, floor: { ...given.floor, index: Number(floor) } } : given;
   await openWorldForCapture(page, origin, registryDocument(scene.ref), { camera, targetTime: scene.time, settleTicks: 1,
     waitRenderFrames: 60, readyTimeoutMs: 240_000 });
   await page.waitForFunction(() => document.querySelector<HTMLElement>(".orbit-pane")?.dataset["cutaway"], undefined, { timeout: 60_000 });
@@ -150,11 +152,17 @@ async function strip(origin: string, out: string, name: string, [time = "08:00",
       return;
     }
     const page = await openAt(time);
-    const play = page.getByRole("button", { name: "Play live simulation" });
-    if (await play.count()) await play.click();
+    // The capture styles hide the dock, so press its play button from the page.
+    await page.evaluate(() => document.querySelector<HTMLButtonElement>('button[aria-label="Play live simulation"]')?.click());
+    // Shoot from the clock's next minute on, when what `time` leads up to starts.
+    const minute = (text: string): number => { const [h = 0, m = 0] = text.split(":").map(Number); return h * 60 + m; };
+    const opened = minute(await page.locator(".live-time").first().textContent() ?? time);
+    await page.waitForFunction((from) => { const [h = 0, m = 0] = (document.querySelector(".live-time")?.textContent ?? "").split(":").map(Number);
+      return h * 60 + m > from; }, opened, { timeout: 120_000, polling: 50 });
     for (let i = 0; i < Number(count); i++) {
       await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), Number(everyMs));
       await shoot(page, i);
+      console.log(i, await page.locator(".live-time").first().textContent());
     }
     await page.close();
   } finally { await browser.close(); }
