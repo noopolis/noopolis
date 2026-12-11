@@ -47,7 +47,7 @@ describe("a stationary body in the mind run", () => {
       expect(await call("rig", verb, params)).toMatch(/cannot walk or step out/);
     expect(world.of("rig").spot).toBe("counter");
     expect(gone).toEqual([]);
-    const wake = world.wakeInput("rig", { reach: [], posts: 0, messages: 0 });
+    const wake = world.wakeInput("rig", { reach: [], posts: [], messages: 0 });
     expect([wake.spots, wake.places, wake.leaveTo]).toEqual([[], [], undefined]);
     expect(await call("max", "go", { to: "Park" })).toMatch(/On the way to Park/);
   });
