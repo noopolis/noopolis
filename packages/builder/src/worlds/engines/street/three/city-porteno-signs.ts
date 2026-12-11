@@ -1,13 +1,15 @@
 import { cafeTable, citySolids, inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
+import type { MapBuilding } from "../layout/city-map-data.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { LETTER_ROWS, letteringWidth } from "../layout/landmark-lettering.ts";
 import { appendFaces, block } from "./city-detail-parts.ts";
 import { hashOf, rgb, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import type { ExposedEdge } from "./city-backdrop-zakkyo.ts";
-import type { DressedShell } from "./city-backdrop-porteno.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
+
+interface ShopShell { building: MapBuilding; floor: number }
 
 const GOLD = rgb("#edc076"), CREAM = rgb("#faeace"), INK = rgb("#272724"), GREEN = rgb("#19483f");
 const WINE = rgb("#78292a"), MAHOGANY = rgb("#613a29"), BRASS = rgb("#bc8652"), GLASS = rgb("#28383b");
@@ -57,7 +59,7 @@ export function fileteado(sink: BackdropSink, front: Front, name: string, bottom
   }
 }
 
-export function tortoniFront(index: DetailIndex, shell: DressedShell, edge: ExposedEdge): boolean {
+export function tortoniFront(index: DetailIndex, shell: ShopShell, edge: ExposedEdge): boolean {
   if (index.map.city !== "buenos-aires" || edge.length < 4 || edge.a[0] <= edge.b[0]) return false;
   const address = cityById(index.map.city).projection.project(-34.60869, -58.378306);
   return Math.abs(edge.a[1] - address[1]) < 1 && inFootprint(address, shell.building.rings);
@@ -78,7 +80,7 @@ function terrace(sink: BackdropSink, index: DetailIndex, {at, length, yaw}: Fron
   }
 }
 
-export function shopFront(sink: BackdropSink, index: DetailIndex, shell: DressedShell, edge: ExposedEdge, seed: number) {
+export function shopFront(sink: BackdropSink, index: DetailIndex, shell: ShopShell, edge: ExposedEdge, seed: number) {
   const front = frontFrame(edge), { length, at, yaw } = front, floor = shell.floor;
   if (length < 1.95 || floor > .5) return;
   const tortoni = tortoniFront(index, shell, edge);
