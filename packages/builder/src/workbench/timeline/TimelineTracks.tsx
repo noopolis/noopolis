@@ -92,46 +92,31 @@ export function TimelineTracks({
   onDrop,
   readouts,
 }: TimelineTracksProps): React.JSX.Element {
-  const areaRef = React.useRef<HTMLDivElement>(null);
   const railRef = React.useRef<HTMLDivElement>(null);
-  const dragging = React.useRef<{ active: boolean; isRail: boolean }>({ active: false, isRail: false });
-
-  const minuteFromClientX = (clientX: number, refEl: HTMLElement | null): number | null => {
-    if (!refEl) return null;
-    const rect = refEl.getBoundingClientRect();
-    if (rect.width <= 0) return null;
+  const pointer = React.useRef<number | null>(null);
+  const scrubMinute = (clientX: number): number | null => {
+    const rect = railRef.current?.getBoundingClientRect();
+    if (!rect?.width) return null;
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return Math.round(ratio * (DAY_MINUTES - 1));
+    return Math.round(ratio * DAY_MINUTES);
   };
-
-  React.useEffect(() => {
-    const onMove = (event: PointerEvent): void => {
-      if (!dragging.current.active) return;
-      const m = minuteFromClientX(event.clientX, dragging.current.isRail ? railRef.current : areaRef.current);
-      if (m !== null) onScrub(m, dragging.current.isRail || m > snapshot.horizonMinute);
-    };
-    const onUp = (event: PointerEvent): void => {
-      if (!dragging.current.active) return;
-      dragging.current.active = false;
-      const m = minuteFromClientX(event.clientX, dragging.current.isRail ? railRef.current : areaRef.current);
-      if (m !== null) onDrop?.(m);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-    return () => {
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-  }, [onScrub, onDrop, snapshot.horizonMinute]);
-
-  const startScrub = (event: React.PointerEvent, isRail: boolean): void => {
-    const refEl = isRail ? railRef.current : areaRef.current;
-    if (!refEl) return;
-    const rect = refEl.getBoundingClientRect();
-    if (event.clientX < rect.left) return;
-    dragging.current = { active: true, isRail };
-    const m = minuteFromClientX(event.clientX, refEl);
-    if (m !== null) onScrub(m, isRail || m > snapshot.horizonMinute);
+  const begin = (event: React.PointerEvent<HTMLDivElement>): void => {
+    const rect = railRef.current?.getBoundingClientRect();
+    if (!rect || event.button !== 0 || !event.isPrimary || event.clientX < rect.left - 10 || event.clientX > rect.right + 10) return;
+    event.preventDefault();
+    event.stopPropagation();
+    pointer.current = event.pointerId;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const minute = scrubMinute(event.clientX);
+    if (minute !== null) onScrub(Math.min(minute, DAY_MINUTES - 1), true);
+  };
+  const drag = (event: React.PointerEvent, drop = false): void => {
+    if (pointer.current !== event.pointerId) return;
+    const minute = Math.min(scrubMinute(event.clientX) ?? displayMinute, DAY_MINUTES - 1);
+    if (drop) {
+      pointer.current = null;
+      onDrop?.(minute);
+    } else onScrub(minute, true);
   };
 
   const buckets = snapshot.buckets;
@@ -183,8 +168,8 @@ export function TimelineTracks({
     });
 
   return (
-    <div className="tl-tracks-col" onPointerDown={(event) => startScrub(event, false)}>
-      <div className="tl-playhead-area" ref={areaRef} aria-hidden="true">
+    <div className="tl-tracks-col" onPointerDown={begin} onPointerMove={event => drag(event)} onPointerUp={event => drag(event, true)} onLostPointerCapture={() => { pointer.current = null; }}>
+      <div className="tl-playhead-area" aria-hidden="true">
         <div className={"tl-playhead" + (seeking ? " is-coarse" : "")} style={{ left: pctOf(displayMinute) }}>
           <span className="tl-scrub-pill">{formatTimeAt(displayMinute)}</span>
         </div>
@@ -202,10 +187,6 @@ export function TimelineTracks({
           aria-valuemax={DAY_MINUTES - 1}
           aria-valuenow={Math.round(displayMinute)}
           aria-valuetext={formatTimeAt(displayMinute)}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            startScrub(event, true);
-          }}
           onKeyDown={(event) => {
             const step = event.shiftKey ? 60 : 15;
             if (event.key === "ArrowRight") { event.preventDefault(); onScrub(Math.min(DAY_MINUTES - 1, displayMinute + step), true); }

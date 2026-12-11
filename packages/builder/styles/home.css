@@ -193,3 +193,8 @@
   background: none;
   outline: none;
 }
+
+.projects-opening {
+  margin: var(--space-4);
+  color: var(--text-muted);
+}

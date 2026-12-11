@@ -165,7 +165,6 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
     </div>
   </div> : null;
   return <>
-    {!previewTitle && <div className="live-mount" />}
     <div className="map-stage" ref={stage}>
       {!previewTitle && <div className="add-wrap"><Action action="shelf" label="Add" icon="plus" className="button coral-action" canvas />
         <NextAddition society={s} /></div>}
