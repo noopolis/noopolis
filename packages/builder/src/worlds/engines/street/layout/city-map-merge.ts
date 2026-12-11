@@ -2,7 +2,7 @@
 // laid out on: every list concatenated in page order, with the name and building indices each page refers to shifted
 // past the pages before it, and what settling each page changed shifted the same way. Pages hold what their square
 // holds, so nothing appears twice.
-import { decodeRuns, encodeRun, type CityMapFile } from "./city-map-format.ts";
+import { decodeRuns, encodeRun, treeCode, treeCodes, type CityMapFile } from "./city-map-format.ts";
 import type { CityMapFiles, SettledBuilding, SettledMap } from "./city-map-settled.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -36,6 +36,7 @@ export function mergeCityMapFiles(pages: readonly CityMapFiles[], outline: reado
   };
   encodeRun(outline, map.outline);
   const trees: Point2[] = [], furniture: Point2[] = [], changes: SettledBuilding[] = [];
+  const species = pages.some(p => p.map.treeSpecies) ? { names: ["unknown"], kind: "", height: "" } : undefined;
   let buildings = 0;
   for (const { map: page, settled } of pages) {
     const names = map.names.length, b = map.buildings, p = page.buildings;
@@ -68,7 +69,17 @@ export function mergeCityMapFiles(pages: readonly CityMapFiles[], outline: reado
     append(map.rails.kind, page.rails.kind);
     append(map.rails.flags, page.rails.flags);
     append(map.rails.points, page.rails.points);
-    append(trees, decodeRuns(page.trees).flat());
+    const points = decodeRuns(page.trees).flat();
+    append(trees, points);
+    if (species) {
+      const column = page.treeSpecies;
+      const codes = column?.names.map(name => {
+        const index = species.names.indexOf(name);
+        return index < 0 ? species.names.push(name) - 1 : index;
+      });
+      species.kind += column && codes ? treeCode(treeCodes(column.kind).map(k => codes[k] ?? 0)) : "0".repeat(points.length);
+      species.height += column?.height ?? "0".repeat(points.length);
+    }
     append(map.stops.kind, page.stops.kind);
     append(map.stops.name, page.stops.name.map(shiftName(names)));
     append(map.stops.points, page.stops.points);
@@ -77,6 +88,7 @@ export function mergeCityMapFiles(pages: readonly CityMapFiles[], outline: reado
     append(map.barriers.kind, page.barriers.kind);
     append(map.barriers.points, page.barriers.points);
   }
+  if (species) map.treeSpecies = species;
   encodeRun(trees, map.trees);
   encodeRun(furniture, map.furniture.points);
   const settled: SettledMap = { buildings, ringData: map.buildings.rings.length, changes };
