@@ -53,3 +53,11 @@ Rules:
   Layout draws it twice, at rest under `<id>/off` and in use under `<id>/on` (`kit-furnish.ts`), and the view shows
   one by who stands at the fixture's `use` contact (`kit-use.ts`).
 - Keep a far model under 180 triangles and a near model under 2600 (`BUDGET`).
+
+## City trees
+
+From the builder folder, run `blender -b --factory-startup --python-exit-code 1 -P blender/build_trees.py`.
+Append `-- elm linden` to build just those species. Commit the script and its GLBs together.
+Each kind has three seeded scaffold arrangements with a flared base, bark, fine twigs and
+three groups of leaf sprays. The tree shader fits them to the planted width, fork and height.
+Keep near models below 2,800 triangles. Mid and far stand-ins need no file.

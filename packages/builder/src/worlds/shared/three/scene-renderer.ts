@@ -75,7 +75,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
-
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -260,6 +259,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
       materials.roomWith(frame.layers);
       materials.waterWith(frame.water);
+      sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
       bodies.begin();
       sections.begin();

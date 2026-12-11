@@ -76,8 +76,11 @@ test("each city folder holds its configuration, areas and baked map, naming regi
     const read = async (name: string): Promise<unknown> => JSON.parse(await readFile(path.join(root, id, name), "utf8"));
     const city = parseCityDefinition(await read("city.json"), id);
     // A paged city (docs/cities.md) is baked as pages and an overview instead of one map.
-    assert.deepEqual(files.filter((file) => file !== "traffic.json" && file !== "transit.json"),
+    assert.deepEqual(files.filter((file) => file !== "traffic.json" && file !== "transit.json" && file !== "README.md"),
       city.map.pages ? ["areas.geo.json", "city.json", "overview.json", "pages"] : ["areas.geo.json", "city.json", "map.json", "settled.json"], id);
+    const credits = await readFile(path.join(root, id, "README.md"), "utf8");
+    const source = city.map.treeRegister ?? city.map.imports?.find(item => item.kind === "trees");
+    if (source) assert.ok(credits.includes(source.attribution), id + " credits its tree data");
     parseCityAreas(await read("areas.geo.json"));
     for (const ref of ["layout/" + city.layout, "skin/" + city.skin, "behavior/" + city.behavior]) assert.ok(refs.has(ref), id + " names " + ref);
     assert.ok(climatePreset(city.climate), id + " names climate " + city.climate);
