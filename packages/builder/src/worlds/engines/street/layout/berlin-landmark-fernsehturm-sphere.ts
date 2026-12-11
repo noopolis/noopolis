@@ -33,7 +33,7 @@ function ring(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, r0: numb
 
 // The lift core: a plinth, dark wood panels between steel reveals up to the cut, two lift fronts facing along the hall
 // (doors, steel frame, the lit floor sign over them and a call button), and the cut itself: the wall's section as a dark
-// band round the shafts' dark mouths.
+// band round a concrete slab, the two lift shafts' dark mouths in it behind their doors.
 function liftCore(m: CitySolids, cx: number, cz: number, k: number): void {
   const r = SPHERE_CORE_M * k, top = FLOOR + CUT * k, sides = 20, step = TAU / sides;
   lathe(m, cx, cz, [[r + .02 * k, FLOOR], [r + .02 * k, FLOOR + .1 * k]], sides, LOOK.plinth, step / 2);
@@ -66,9 +66,9 @@ function liftCore(m: CitySolids, cx: number, cz: number, k: number): void {
       selfLit(LOOK.liftLamp));
   }
   // The section: the wall's cut edge and the dark shafts inside it.
-  lathe(m, cx, cz, [[r, top], [r * .82, top]], sides, LOOK.coreCut);
-  lathe(m, cx, cz, [[r * .82, top], [0, top]], sides, LOOK.shaft);
-  m.box(cx, top - .002, cz, .1 * k, .004, r * 1.5, LOOK.coreCut);
+  lathe(m, cx, cz, [[r, top], [r * .9, top]], sides, LOOK.coreCut);
+  lathe(m, cx, cz, [[r * .9, top], [0, top]], sides, LOOK.coreSlab);
+  for (const d of doors) m.box(cx + Math.cos(d) * r * .45, top, cz + Math.sin(d) * r * .45, r * .55, .004, r * .7, LOOK.shaft);
 }
 
 // The panorama glazing: per facet a steel-clad sill wall, a wooden ledge on it, and over it two panes leaning in with
