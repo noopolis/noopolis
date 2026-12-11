@@ -129,8 +129,16 @@ export interface BackdropDraw {
   released: readonly MapTile[];
   ghosts: { tiles: readonly TileDraw[]; lines: Vertices | null } | null;
   hasTerrain?: boolean;
+  sunken?: SunkenWater;
   facadeMode?: number;
   horizon?: HorizonDraw | null;
+}
+
+// Water lying below the street (a flat map's canals under their quays): its ground layer, and how far up it lifts to
+// open at street level.
+export interface SunkenWater {
+  readonly layer: number;
+  readonly lift: number;
 }
 
 // Stencil mask cutting a hole in the map's ground for an underground cutaway: `cavity` opens the hole

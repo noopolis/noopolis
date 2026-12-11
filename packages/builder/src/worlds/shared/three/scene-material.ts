@@ -4,9 +4,9 @@
 // (ground-shader.ts). Every lit surface reads the map's baked night light (light-chunks.ts). Draw order is
 // the frame's order, so every material is opaque to three.js and blends through CustomBlending.
 import {
-  AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
+  AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
-  type Texture,
+  type ShaderMaterialParameters, type Texture,
 } from "three";
 import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
@@ -123,14 +123,36 @@ export class SceneMaterials {
   }
 
   // A map's ground: drawn first, the top layer first, each pixel taken by the first surface that reaches it
-  // (stencil), whatever its depth, and writing the depth everything after tests against.
+  // (stencil bit 1), whatever its depth, and writing the depth everything after tests against.
   ground(detailed = false): RawShaderMaterial {
-    return this.cached(detailed ? "ground/detailed" : "ground", () => new RawShaderMaterial({
+    return this.cached(detailed ? "ground/detailed" : "ground", () => this.flatGround(detailed, {
+      depthFunc: AlwaysDepth, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilFuncMask: 1, stencilZPass: ReplaceStencilOp,
+    }));
+  }
+
+  // Water sunk below its quays (city.json canals) takes its pixels at street level as the ground does but draws nothing
+  // there, marking them (stencil bit 2) as the opening down to the water drawn at its own depth after (groundSunken).
+  groundHole(): RawShaderMaterial {
+    return this.cached("ground/hole", () => this.flatGround(false, {
+      colorWrite: false, depthWrite: false, depthFunc: AlwaysDepth,
+      stencilFunc: NotEqualStencilFunc, stencilRef: 3, stencilFuncMask: 1, stencilWriteMask: 3, stencilZPass: ReplaceStencilOp,
+    }));
+  }
+
+  // The sunken water itself, depth tested, only through the openings its holes marked (and never in a cutaway's).
+  groundSunken(detailed = false): RawShaderMaterial {
+    return this.cached(detailed ? "ground/sunken/detailed" : "ground/sunken", () => this.flatGround(detailed, {
+      depthFunc: LessEqualDepth, stencilFunc: EqualStencilFunc, stencilRef: 2, stencilFuncMask: 2, stencilWriteMask: 0,
+      stencilFail: KeepStencilOp, stencilZFail: KeepStencilOp, stencilZPass: KeepStencilOp,
+    }));
+  }
+
+  private flatGround(detailed: boolean, state: ShaderMaterialParameters): RawShaderMaterial {
+    return new RawShaderMaterial({
       vertexShader: groundVertexShader, fragmentShader: detailed ? groundDetailedFragmentShader : groundFragmentShader, glslVersion: GLSL3,
       uniforms: { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...(detailed ? this.detail : {}) },
-      side: DoubleSide, depthFunc: AlwaysDepth, transparent: false, blending: NoBlending,
-      stencilWrite: true, stencilFunc: NotEqualStencilFunc, stencilRef: 1, stencilZPass: ReplaceStencilOp,
-    }));
+      side: DoubleSide, transparent: false, blending: NoBlending, stencilWrite: true, ...state,
+    });
   }
 
   // Terrain ground for hilly maps: smooth interpolated per-vertex normals and depth testing so hills occlude cleanly,

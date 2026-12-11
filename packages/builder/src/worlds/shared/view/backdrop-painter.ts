@@ -84,6 +84,7 @@ export function backdropPainter(): BackdropPainter {
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
         light: backdrop.light?.() ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
+        ...(backdrop.sunken && { sunken: backdrop.sunken }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
       };

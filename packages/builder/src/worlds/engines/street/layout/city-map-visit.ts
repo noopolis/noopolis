@@ -3,6 +3,7 @@
 // furnished by what it is. Homes get flats, shops a shop floor with stock rooms above, offices offices, churches one
 // tall nave, houseboats one small cabin floor, works a workshop or stores, stations a concourse (Centraal Station
 // also its platform level). No one lives there: a visit is a view only and never reaches the simulation.
+import { cabinFloor } from "./city-canal-level.ts";
 import {
   citySolids, inFootprint, ringArea, footprintGrid, planFootprint, storeysOf, frameBox,
 } from "../../../shared/layout/index.ts";
@@ -180,8 +181,8 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return undefined;
   const id = mapBuildingId(b.index), pieces = piecesOf(map, b), area = ringArea(outer);
-  const top = b.use === "houseboat" ? prismOf(b)[1] : Math.max(...pieces.map((piece) => piece.top));
-  const floor = b.use === "houseboat" ? prismOf(b)[0] + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
+  const top = b.use === "houseboat" ? prismOf(b, map.city)[1] : Math.max(...pieces.map((piece) => piece.top));
+  const floor = b.use === "houseboat" ? cabinFloor(map.city) + .04 : BASE + Math.min(...pieces.map((piece) => piece.base));
   // Storeys fill the parts on the ground up to their eaves; a lantern or spire on the roof adds none.
   const grounded = pieces.filter((piece) => !standsOn(piece, pieces));
   const eave = b.use === "houseboat" ? top : b.parts?.length ? Math.max(...grounded.map(partEave)) : Math.max(...pieces.map((piece) => eaveOf(piece, map.city)));

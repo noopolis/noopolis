@@ -5,6 +5,7 @@ import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts"
 import { BRIDGE_Y, GROUND_Y, TRACK_Y, WATER_Y, WAY_Y, coverY } from "../layout/city-map-levels.ts";
 import type { CityMap, MapRail, MapRings } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
@@ -59,13 +60,14 @@ function band(sink: GroundSink, layer: number, line: readonly Point2[], half: nu
 // The water, the shadow of the quay wall on its side of every bank and the coping stones on the bank side.
 function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPalette, map: CityMap): void {
   const elev = map.hasTerrain ? (x: number, z: number): number => map.groundOffset(x, z) + terrainLayerLift(Layer.quay) : undefined;
+  const level = map.hasTerrain ? WATER_Y : waterLevel(map.city);
   for (const rings of water) {
-    sink.polygon(Layer.water, rings, WATER_Y, palette.water.color, surfaceOf(palette.water.surface));
+    sink.polygon(Layer.water, rings, level, palette.water.color, surfaceOf(palette.water.surface));
     rings.forEach((ring, i) => {
       if (ring.length < 3) return;
       // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
       const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
-      band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, WATER_Y, palette.quayShadow, true);
+      band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, level, palette.quayShadow, true);
       band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev);
     });
   }

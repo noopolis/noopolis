@@ -5,6 +5,7 @@ import type { BodyGait, CitySolids, AxisView } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
+import type { SunkenWater } from "./scene-frame.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/index.ts";
@@ -64,6 +65,8 @@ export interface Backdrop {
   light?(): LightMap | null;
   // True when the map carries 3D terrain elevation (uses depth-tested ground rendering instead of flat stencil).
   readonly hasTerrain?: boolean;
+  // Water sunk below the street, drawn through openings at street level (flat maps only).
+  readonly sunken?: SunkenWater;
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.

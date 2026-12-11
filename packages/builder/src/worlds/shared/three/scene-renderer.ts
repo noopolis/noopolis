@@ -16,7 +16,7 @@ import { SkyDraws } from "./sky-draws.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, TileDraw, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
@@ -76,7 +76,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
 
-  const identity = new Matrix4(), lifted = new Matrix4();
+  const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
     object.geometry = geometry;
@@ -121,15 +121,27 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     tiles.delete(tile);
   }
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
-  // maps use depth testing so hills properly occlude valleys and streets behind them.
-  function backdropGround(draws: readonly TileDraw[], hasTerrain = false): void {
+  // maps use depth testing so hills properly occlude valleys and streets behind them. Sunken water takes its pixels
+  // at street level as an opening (lifted to the street), then draws at its own depth through it.
+  function backdropGround(draws: readonly TileDraw[], hasTerrain = false, sunken?: SunkenWater): void {
     const material = hasTerrain ? materials.groundTerrain(detailedLook) : materials.ground(detailedLook);
-    const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
+    const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1)), sink = hasTerrain ? undefined : sunken;
+    const range = (tile: MapTile, layer: number): BufferGeometry | undefined => {
+      const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
+      return ground && to > from ? ground.range(from, to - from) : undefined;
+    };
+    if (sink) street.makeTranslation(0, sink.lift, 0);
     for (let layer = layers - 1; layer >= 0; layer--)
       for (const { tile } of draws) {
-        const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
-        if (ground && to > from) emit(ground.range(from, to - from), material);
+        const geometry = range(tile, layer);
+        if (!geometry) continue;
+        if (layer === sink?.layer) emit(geometry, materials.groundHole(), false, street);
+        else emit(geometry, material);
       }
+    if (sink) for (const { tile } of draws) {
+      const geometry = range(tile, sink.layer);
+      if (geometry) emit(geometry, materials.groundSunken(detailedLook));
+    }
   }
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
@@ -260,7 +272,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.backdrop) {
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0);
         for (const tile of frame.backdrop.released) dropTile(tile);
-        backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain);
+        backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);
@@ -325,7 +337,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.model(true, "solid"),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
-        materials.ground(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
+        materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
         ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));

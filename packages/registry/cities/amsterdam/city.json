@@ -274,6 +274,9 @@
     "stopera": "amsterdam/stopera",
     "nrc-gebouw": "amsterdam/nrc-gebouw"
   },
+  "canals": {
+    "quayDropM": 2.0
+  },
   "transport": {
     "tram": true,
     "bus": true,

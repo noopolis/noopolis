@@ -88,6 +88,9 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   matches none keeps the plain flats. The finishes are the skin's, by typology id (`layout/city-home-finishes.ts`).
 - `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
   `areas.geo.json` is the mapped name the builder is found by.
+- `canals.quayDropM`: how far, in metres, the canal water lies below the street (Amsterdam: 2). The view sinks the
+  water by it behind brick quay walls with a stone coping, lifts the bridges on arches over it, floats the houseboats
+  on it and sails boats along the canals. Omitted, the water lies flush with the street.
 - `transport`: `lines` lists the city's real baked public transport lines (mode, name, colour, headway by time of day,
   vehicle model and capacity) synced from `transit.json` and lowered to ridable Simfile 0.2 services with real stops,
   timetables and transfers (timetables and sources live in `docs/cities/<id>/transit.md`). Each line runs the vehicles

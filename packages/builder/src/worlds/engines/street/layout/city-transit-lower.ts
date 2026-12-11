@@ -2,7 +2,8 @@
 // and directed ride routes so residents and population cohorts ride real lines through the route planner.
 import { CITY_UNIT, type Society } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
-import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y, WATER_Y } from "./city-map-levels.ts";
+import { PLATFORM_OVER_TRACK, RAIL_Y, ROAD_Y, TRACK_Y, WALK_Y } from "./city-map-levels.ts";
+import { waterLevel } from "./city-canal-level.ts";
 import { resolveRealTransitStops } from "./city-stop-real.ts";
 import type { SessionTransitHubMeta, SessionTransitLineMeta } from "./city-transit-format.ts";
 import {
@@ -59,11 +60,11 @@ const round4 = (v: number): number => Math.round(v * 10000) / 10000;
 export const STATION_ACCESS_SECONDS = Math.round(60 / 1.34 + 6 / 0.3);
 const platformSeconds = (mode: string): number => (mode === "train" || mode === "subway" ? STATION_ACCESS_SECONDS : 0);
 
-function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, bakedUndergroundY?: number): number {
+function elevationOf(line: ResolvedTransitLine, undergroundIndex: number, city: string, bakedUndergroundY?: number): number {
   if (line.underground) return bakedUndergroundY ?? (SUBWAY_Y - undergroundIndex * 2.2);
   if (line.mode === "train" || line.mode === "subway") return TRACK_Y;
   if (line.mode === "tram") return RAIL_Y;
-  if (line.mode === "ferry") return WATER_Y;
+  if (line.mode === "ferry") return waterLevel(city);
   return ROAD_Y;
 }
 
@@ -235,7 +236,7 @@ export function installCityTransitLines(
     const hasLayers = Boolean(line.layers?.length);
     const bakedUnderY = line.underground ? undergroundLineElevation(network.stations, line.id) : undefined;
     const underSlot = line.underground || hasLayers ? undergroundIndex++ : 0;
-    const y = elevationOf(line, underSlot, bakedUnderY);
+    const y = elevationOf(line, underSlot, network.cityId, bakedUnderY);
     const viaduct = viaductProfile(network.cityId, line, y, SUBWAY_Y - underSlot * 2.2);
     const heightAt = viaduct ? viaduct.heightAt : y;
     const isSurfaceRail = (line.mode === "train" || line.mode === "subway") && !line.underground;

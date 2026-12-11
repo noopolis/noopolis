@@ -4,7 +4,8 @@
 // bollards where a street runs along it.
 import { citySolids, illuminated } from "../../../shared/layout/index.ts";
 import type { MapFurniture } from "../layout/city-map-data.ts";
-import { WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { GROUND_Y, WALK_Y, WATER_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import { amsterdamLantern } from "../layout/skin-amsterdam.ts";
 import { drawBerlinGasLantern } from "../layout/skin-berlin-streetscape.ts";
 import { florenceLantern } from "../layout/skin-florence.ts";
@@ -171,13 +172,15 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
   const coping = themed ? d.coping : florence ? FLORENCE_COPING : paris ? PARIS_COPING : berlin ? BERLIN_COPING : COPING;
   const quayWall = themed ? d.quayWall : florence ? FLORENCE_QUAY_WALL : paris ? PARIS_QUAY_WALL : berlin ? BERLIN_QUAY_WALL : QUAY_WALL;
   const [left, right] = ribbonEdges(line.points, 0.09, -water * 0.09), edge = water > 0 ? left : right;
-  const terrain = index.map.hasTerrain;
+  // Water sunk below the street has its brick wall drawn with the ground (city-quay-walls.ts): the face here only
+  // closes the step up to this coping.
+  const terrain = index.map.hasTerrain, sunken = !terrain && waterLevel(city) < WATER_Y;
   for (const i of segments) {
     const a = line.points[i], b = line.points[i + 1];
     const dh = terrain && a && b ? index.map.groundOffset((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + terrainLayerLift(Layer.quay) : 0;
     const topY = COPING_Y + dh;
     stripPiece(sink, left, right, i, 0, 1, topY, coping);
-    edgeFace(sink, edge, i, WATER_Y, topY, quayWall);
+    edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);
     if (!d.quayBollards) continue;
     for (const [t] of spots(line.at, i, 1.7)) {
       const [at, along] = wayFrame(line, i, t), x = at[0] + along[1] * water * 0.4, z = at[1] - along[0] * water * 0.4;
