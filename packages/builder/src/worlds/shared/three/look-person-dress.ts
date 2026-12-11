@@ -26,7 +26,7 @@ function bodyGarment(person: Person, look: WornLook): Garment {
 }
 
 /** `person` in the garments of `look`; slots the look leaves empty keep the person's own. Indoors (`settled`) the coat or
- * jacket and any bag are put by, on the chair when seated (`putBy` draws them there): the body wears the top beneath. */
+ * jacket, a hat and any bag are put by, on the chair when seated (`putBy` draws them there): the body wears the top beneath. */
 export function dressPerson(person: Person, look: WornLook): Person {
   const worn = bodyGarment(person, look), coat = worn === "coat" || worn === "jacket", palette: number[] = [...person.palette];
   const garment = look.settled && coat ? (person.ownCut && person.garment !== "coat" && person.garment !== "jacket" ? person.garment : "fitted") : worn;
@@ -45,6 +45,9 @@ export function dressPerson(person: Person, look: WornLook): Person {
     ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
     ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),
   };
-  if (!look.settled || (!coat && dressed.bag === "none")) return dressed;
-  return { ...dressed, bag: "none", ...(look.settled === "chair" && { putBy: { coat, bag: dressed.bag } }) };
+  // A brimmed hat or a flat cap comes off indoors with the coat; a cap, beanie or headscarf stays on.
+  const hat = !!look.settled && (dressed.hat === "brim" || dressed.hat === "flatcap");
+  if (!look.settled || (!coat && !hat && dressed.bag === "none")) return dressed;
+  return { ...dressed, bag: "none", ...(hat && { hat: "none" as const }),
+    ...(look.settled === "chair" && { putBy: { coat, bag: dressed.bag, ...(hat && { hat: dressed.hat }) } }) };
 }

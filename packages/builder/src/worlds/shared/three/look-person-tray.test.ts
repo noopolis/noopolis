@@ -58,6 +58,12 @@ test("whoever comes in puts coat and bag by, on the chair while seated, and take
   assert.ok(sat.garment !== "coat" && sat.garment !== "jacket", "seated indoors the body wears the top beneath");
   assert.equal(sat.bag, "none");
   assert.deepEqual(sat.putBy, { coat: true, bag: "shoulder" });
+  const hatted = { ...worn, head: "hat" } as const, hatSat = dressPerson(gus, { ...hatted, settled: "chair" });
+  assert.equal(dressPerson(gus, hatted).hat, "brim", "out of doors Gus keeps his hat on");
+  assert.equal(dressPerson(gus, { ...hatted, settled: "hook" }).hat, "none", "standing inside he has hung his hat up");
+  assert.equal(hatSat.hat, "none", "seated inside his hat is off");
+  assert.equal(hatSat.putBy?.hat, "brim", "and put by on the chair with his coat");
+  assert.equal(dressPerson(gus, { head: "cap", settled: "hook" }).hat, "cap", "a cap stays on");
   assert.ok(hung.garment === sat.garment && hung.bag === "none" && !hung.putBy, "standing inside, coat and bag hang on a hook");
   const brolly = personModel("gus-ledger", false, "standing", { carry: "umbrella-furled", settled: "hook" });
   assert.equal(brolly.mid.length, personModel("gus-ledger", false, "standing", { settled: "hook" }).mid.length, "the umbrella waits by the door");
@@ -79,5 +85,9 @@ test("Max Blackwood is drawn as a woman in a teal shirt and a white waist apron,
   const plain = personModel(max.id, false, "standing", { top: "shirt", legs: "trousers" }, profile);
   const [apron, ...more] = added(dressed.mid, plain.mid);
   assert.ok(apron && !more.length, "the apron is one part over her clothes");
-  for (const [x = 0, y = 0] of points(apron)) assert.ok(x > f.depth * .85 && y > .28 && y < .5, "it hangs from the waist in front of her thighs");
+  const cloth = points(apron);
+  for (const [, y = 0] of cloth) assert.ok(y > .26 && y < .5, "it hangs from the waist over her thighs");
+  assert.ok(cloth.some(([x = 0, , z = 0]) => Math.abs(z) > f.hip * .8 && x < f.depth * .6), "it wraps round her hips to the sides");
+  const middle = new Set(cloth.filter(([, , z = 0]) => Math.abs(z) < .01).map(([x = 0]) => x.toFixed(3)));
+  assert.ok(middle.size >= 3, "from the side its front follows the body down from the waist, not one flat board");
 });

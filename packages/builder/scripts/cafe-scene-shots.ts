@@ -2,7 +2,7 @@
 // ups of the counter, the lift core, the windows and whoever is followed (Max with her tray, Crema-12 at the counter).
 // Also prints the playback speed the scene opens at. Run against a dev server or a served build:
 //   node --conditions=noopolis-source scripts/cafe-scene-shots.ts --origin=http://127.0.0.1:56730/ --out=<dir>
-//     [--label=after] [--times=08:50,12:30,19:30] [--close=08:50] [--only=max,crema]
+//     [--label=after] [--times=08:50,12:30,19:30] [--close=08:50] [--only=max,crema] [--zoom=2.3] [--tilt=.62]
 // Each shot is saved as <dir>/<label>-<time>-<name>.png.
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
@@ -20,7 +20,9 @@ const arg = (name: string, fallback: string): string =>
 interface Close { name: string; follow?: string; toward?: readonly [number, number]; notches: number; tilt: number; yaw?: number }
 const CLOSE: readonly Close[] = [
   { name: "max", follow: "max-blackwood", notches: 22, tilt: .5, yaw: 2.4 },
+  { name: "max-side", follow: "max-blackwood", notches: 30, tilt: .42, yaw: 2.1 },
   { name: "crema", follow: "crema-12", notches: 22, tilt: .42 },
+  { name: "gus", follow: "gus-ledger", notches: 30, tilt: .42, yaw: 2.1 },
   { name: "core", toward: [.5, .5], notches: 9, tilt: .62 },
   { name: "windows", toward: [.22, .3], notches: 9, tilt: .62 },
 ];
@@ -41,7 +43,7 @@ async function open(browser: Browser, origin: string, time: string, tilt: number
   const project = registryDocument("society/scene-brewed-awakening") as Society;
   project.liveWeather = { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 };
   await openWorldForCapture(page, origin, project, { targetTime: time, settleTicks: 2, waitRenderFrames: 40, readyTimeoutMs: 180_000,
-    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt, ...(yaw !== undefined && { yaw }) } });
+    camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: Number(arg("zoom", "2.3")), tilt, ...(yaw !== undefined && { yaw }) } });
   return page;
 }
 
@@ -52,7 +54,7 @@ async function main(): Promise<void> {
   const browser = await launchChrome();
   try {
     for (const time of arg("times", "08:50,12:30,19:30").split(",")) {
-      const page = await open(browser, origin, time, .62);
+      const page = await open(browser, origin, time, Number(arg("tilt", ".62")));
       const speed = await page.locator(".live-dock").getAttribute("data-live-speed");
       console.log(JSON.stringify({ time, speed }));
       await painted(page);

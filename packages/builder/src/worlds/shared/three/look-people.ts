@@ -112,7 +112,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (p.apron && !seated) list.push(lookPart(`person/apron/${body}/${level}`, walk, (m) => drawApron(m, f, near)));
     if (tray) list.push(lookPart(`person/tray/${body}/${p.garment}/${p.tray}/${level}`, still, (m) => drawTray(m, f, p.garment, p.tray === "full", near)));
     const { putBy } = p;
-    if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${level}`, still, (m) => drawPutBy(m, f, putBy.coat, putBy.bag, near)));
+    if (putBy && seated) list.push(lookPart(`person/put-by/${body}/${putBy.coat}/${putBy.bag}/${putBy.hat ?? ""}/${level}`, still, (m) => drawPutBy(m, f, putBy, near)));
     const umbrella = worn?.carry === "umbrella-open" ? true : worn?.carry === "umbrella-furled" ? false : undefined;
     if (umbrella !== undefined && !seated && !tray && !worn?.settled)
       list.push(lookPart(`person/umbrella/${body}/${umbrella}/${level}`, umbrella ? still : walk, (m) => drawUmbrella(m, f, umbrella, near)));
