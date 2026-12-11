@@ -7,6 +7,7 @@ import { SegmentedTabs } from "@noopolis/ui/react";
 import { BrowserModels } from "./BrowserModels.tsx";
 import { EndpointProviders } from "./EndpointProviders.tsx";
 import { HostedProviders } from "./HostedProviders.tsx";
+import { takeProvidersSource } from "../shared/index.ts";
 import { useProviders } from "./use-providers.ts";
 
 const SOURCES = [
@@ -17,7 +18,7 @@ const SOURCES = [
 type Source = (typeof SOURCES)[number]["value"];
 
 export function ProvidersPanel(): React.JSX.Element {
-  const [source, setSource] = React.useState<Source>("browser");
+  const [source, setSource] = React.useState<Source>(() => takeProvidersSource() ?? "browser");
   const state = useProviders();
   const chat = state.providers.reduce((sum, provider) => sum + provider.models.filter((model) => model.kind === "chat").length, 0);
   const embedding = state.providers.reduce((sum, provider) => sum + provider.models.filter((model) => model.kind === "embedding").length, 0);

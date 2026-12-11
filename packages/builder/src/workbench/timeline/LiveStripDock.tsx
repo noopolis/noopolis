@@ -8,6 +8,7 @@ import { LoadProgress } from "../shared/index.ts";
 import { timeText, type FrameReply } from "./live-log.ts";
 import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed.ts";
 import { ModelNotice } from "./ModelNotice.tsx";
+import { TinyModelNotice } from "./TinyModelNotice.tsx";
 
 export type ClockView = "activity" | "settings" | "laws";
 
@@ -61,6 +62,7 @@ export function LiveStripDock({
     >
       {view && children}
       {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
+      {!view && !timelineOpen && !failure && <TinyModelNotice project={project} />}
       <div className="live-strip" hidden={timelineOpen}>
         {!failure && (
           <button

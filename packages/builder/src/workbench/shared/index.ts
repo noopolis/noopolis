@@ -95,6 +95,7 @@ export {
   withSteeredAgents,
 } from "./society-minds.ts";
 export * from "./model-providers.ts";
+export { isTiny, modelWeights, preferChatModel, talkOn, tinyTalk } from "./talk-models.ts";
 export { gpuSupport, installModel, isModelCached, localModelsPort, removeModel, type GpuSupport, type InstallProgress, type LocalModel } from "./local-models.ts";
 export { addBrowserModel, InstallProgressBar, ModelChoice, RecommendedModel, useConfiguredModels, useInstall, type InstallState, type ModelChoiceProps } from "./ModelInstall.tsx";
 export { wornAtTick } from "./live-worn.ts";
