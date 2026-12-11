@@ -27,14 +27,23 @@ interface SpeechNode {
   off?: { x: number; y: number };
 }
 
-interface Speaking { line: ShownLine; person: Person; ax: number; ay: number; text: boolean; focused: boolean }
+/** A line to draw: `ax, ay` is where its tail goes, kept inside the view; `hx, hy` the speaker's head, which an `off`
+ * speaker (out of view or under a card) has outside it, so the bubble waits at the edge and its line points there. */
+interface Speaking {
+  line: ShownLine; person: Person; ax: number; ay: number; hx: number; hy: number; off: boolean; text: boolean; focused: boolean;
+}
+
+// A line said this far outside the view (in view widths) still shows at its edge; the followed speaker's always does.
+const OFF_REACH = 0.5;
+// Lines this long get a wider bubble rather than many short rows.
+const LONG_LINE = 140;
 
 const firstName = (person: Person): string => person.name.split(/\s+/)[0] || person.name;
 
 function bubbleNode(line: ShownLine, person: Person, sign: boolean): SpeechNode {
   const el = document.createElement("button");
   el.type = "button";
-  el.className = sign ? "city-speech-bubble is-sign" : "city-speech-bubble";
+  el.className = sign ? "city-speech-bubble is-sign" : line.text.length > LONG_LINE ? "city-speech-bubble is-long" : "city-speech-bubble";
   el.dataset["action"] = "select";
   el.dataset["id"] = person.id;
   el.dataset["tab"] = "about";
@@ -111,23 +120,26 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       const at = where(person.id);
       if (at?.inView && at.px >= TEXT_MIN_PX) faces.push(at.face);
     }
-    const live = new Set<string>();
+    const hud = cardBox(pane?.querySelector(".world-hud")), inspector = cardBox(document.querySelector("#inspector"));
+    const cards = [hud, inspector].filter((box): box is Occupied => !!box);
+    const right = inspector && inspector.x > camera.w / 2 ? Math.min(camera.w, inspector.x) - 4 : camera.w - 4;
+    const reachX = camera.w * OFF_REACH, reachY = camera.h * OFF_REACH, EDGE = 8;
     for (const line of lines) {
       const person = people.get(line.agent);
       const at = person && where(person.id);
-      if (!person || !at || at.x < 0 || at.y < 0 || at.x > camera.w || at.y > camera.h) continue;
+      if (!person || !at) continue;
       const focused = person.id === following || (!following && person.id === ui.selected);
+      const hx = at.x, hy = at.y - HEAD_GAP_PX - TAIL_PX;
+      if (!focused && (hx < -reachX || hx > camera.w + reachX || hy < -reachY || hy > camera.h + reachY)) continue;
+      const ax = Math.max(EDGE, Math.min(right - EDGE, hx)), ay = Math.max(EDGE, Math.min(camera.h - EDGE, hy));
       const text = at.px >= TEXT_MIN_PX && (at.inView || focused);
-      speakers.push({ line, person, ax: at.x, ay: at.y - HEAD_GAP_PX - TAIL_PX, text, focused });
+      speakers.push({ line, person, ax, ay, hx, hy, off: ax !== hx || ay !== hy, text, focused });
     }
     // The followed speaker and the newest lines keep their text; past the cap, older lines shrink to a talking sign.
     speakers.sort((a, b) => Number(b.focused) - Number(a.focused) || b.line.since - a.line.since);
     let texts = 0;
     for (const s of speakers) if (s.text && ++texts > MAX_TEXT && !s.focused) s.text = false;
 
-    const hud = cardBox(pane?.querySelector(".world-hud")), inspector = cardBox(document.querySelector("#inspector"));
-    const cards = [hud, inspector].filter((box): box is Occupied => !!box);
-    const right = inspector && inspector.x > camera.w / 2 ? Math.min(camera.w, inspector.x) - 4 : camera.w - 4;
 
     const boxes: SpeechBox[] = [];
     const shown: { s: Speaking; node: SpeechNode; key: string }[] = [];
@@ -149,7 +161,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       }
       if (s.line.leaving && node.off) fading.push({ s, node, key });
       else {
-        boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay, kept: node.off });
+        boxes.push({ w: node.w, h: node.h, ax: s.ax, ay: s.ay, ...(node.off ? { kept: node.off } : {}) });
         shown.push({ s, node, key });
       }
     }
@@ -163,22 +175,27 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     const speaking = new Set<string>();
     shown.forEach(({ s, node }, i) => {
       const { x, y } = spots[i]!;
-      const tailX = Math.max(10, Math.min(node.w - 10, s.ax - x));
-      // A bubble lifted or pushed aside draws a thin line from its tail down to the head it belongs to.
-      const dx = s.ax - (x + tailX), dy = s.ay - (y + node.h);
+      const tailX = Math.max(10, Math.min(node.w - 10, s.hx - x));
+      // A bubble lifted or pushed aside draws a thin line from its tail down to the head it belongs to; one waiting at
+      // the edge for a speaker out of view points the way, from its top when the speaker is above it.
+      const fromY = s.off && s.hy < y ? 0 : node.h + (s.off ? 0 : TAIL_PX - 2);
+      const dx = s.hx - (x + tailX), dy = s.hy - (y + fromY);
       const reach = Math.hypot(dx, dy);
-      const state = `${x},${y},${Math.round(tailX)},${Math.round(dx)},${Math.round(dy)},${s.line.leaving},${s.focused}`;
+      const order = shown.length - i;
+      const state = `${x},${y},${Math.round(tailX)},${Math.round(dx)},${Math.round(dy)},${s.line.leaving},${s.focused},${s.off},${order}`;
       if (state !== node.last) {
         node.last = state;
+        node.el.style.setProperty("--speech-order", String(order));
         node.el.style.transform = `translate3d(${x}px,${y}px,0)`;
         node.tail.style.left = `${Math.round(tailX)}px`;
         node.leader.hidden = reach < 4;
         if (reach >= 4) {
-          node.leader.style.transform = `translate(${Math.round(tailX)}px,${node.h + TAIL_PX - 2}px) rotate(${Math.atan2(dy, dx)}rad)`;
+          node.leader.style.transform = `translate(${Math.round(tailX)}px,${fromY}px) rotate(${Math.atan2(dy, dx)}rad)`;
           node.leader.style.width = `${Math.round(reach)}px`;
         }
         node.el.classList.toggle("is-leaving", s.line.leaving);
         node.el.classList.toggle("is-focused", s.focused);
+        node.el.classList.toggle("is-off", s.off);
       }
       if (s.text) speaking.add(s.person.id);
       if (!s.line.leaving) occupied.push({ x, y, w: node.w, h: node.h });

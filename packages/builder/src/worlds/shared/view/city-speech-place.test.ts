@@ -24,6 +24,16 @@ describe("speech bubble placement", () => {
     expect(moved).toEqual({ x: 350, y: 260 });
   });
 
+  it("never sits over another bubble's line to its speaker when it can lean aside", () => {
+    const [up, next] = placeSpeech([
+      { w: 100, h: 40, ax: 400, ay: 300, kept: { x: -50, y: -200 } },
+      { w: 100, h: 40, ax: 420, ay: 300 },
+    ], [], bounds);
+    expect(up).toEqual({ x: 350, y: 100 });
+    // Centred, it would cover the line from the first bubble down to x 400; it leans right of it instead.
+    expect(next).toEqual({ x: 410, y: 260 });
+  });
+
   it("never covers a name, a label or a face it can get clear of", () => {
     const name = { x: 330, y: 250, w: 140, h: 18 }, face = { x: 385, y: 300, w: 30, h: 20 };
     const neighbour = { x: 300, y: 200, w: 90, h: 18 };

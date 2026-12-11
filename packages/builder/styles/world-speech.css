@@ -24,12 +24,16 @@
   white-space: normal;
   pointer-events: auto;
   cursor: pointer;
+  /* Bubbles nearer their speakers sit on top, so a line from a bubble stacked above passes behind them. */
+  z-index: var(--speech-order, 0);
   transition: opacity 450ms ease, border-color 150ms ease;
   animation: city-speech-in 220ms ease-out;
 }
 .city-pane .orbit-nodes .city-speech-bubble:is(.is-focused, :hover, :focus-visible) {
-  z-index: 1;
   border-color: var(--speech-bubble-focus);
+}
+.city-pane .orbit-nodes .city-speech-bubble:is(:hover, :focus-visible) {
+  z-index: 100;
 }
 .city-pane .orbit-nodes .city-speech-bubble:focus-visible {
   outline: 2px solid var(--focus-ring);
@@ -46,11 +50,12 @@
   font-weight: var(--weight-strong);
   line-height: var(--leading-tight);
 }
+.city-pane .orbit-nodes .city-speech-bubble.is-long {
+  max-width: 340px;
+}
+/* The whole line always shows: never clamped or cut, a long one only gets a wider bubble. */
 .city-speech-text {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 5;
+  display: block;
   font-size: var(--text-md);
   font-weight: var(--weight-medium);
   line-height: var(--leading-tight);
@@ -67,6 +72,10 @@
   background: var(--speech-bubble-fill);
   transform: rotate(45deg);
   pointer-events: none;
+}
+/* A speaker out of view: the bubble waits at the edge and its line points the way, without a tail. */
+.city-speech-bubble.is-off .city-speech-tail {
+  display: none;
 }
 .city-speech-leader {
   position: absolute;
