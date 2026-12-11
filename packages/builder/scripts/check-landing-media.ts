@@ -1,10 +1,10 @@
 // Run after capture with the same --scratch directory. Requires ffmpeg and ffprobe.
 import { execFile } from "node:child_process";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import type { TrafficFrame, TrafficSample } from "./landing-traffic-capture.ts";
+import { readTraffic, type TrafficFrame, type TrafficSample } from "./landing-traffic-capture.ts";
 import { cameraPath, easedTravel, LANDING_SHOTS, type LandingShot } from "./landing-shots.ts";
 
 const exec = promisify(execFile);
@@ -131,7 +131,7 @@ async function visibleCrossingProgress(frames: readonly TrafficFrame[]): Promise
 }
 
 async function checkTraffic(shot: LandingShot): Promise<string> {
-  const frames = JSON.parse(await readFile(path.join(scratch, `${shot.id}-traffic.json`), "utf8")) as TrafficFrame[];
+  const frames = await readTraffic(path.join(scratch, `${shot.id}-traffic.jsonl`));
   check(frames.length === Math.round(shot.durationSec * shot.fps) && frames.every((frame, i) => frame.frame === i),
     shot.id, "motion trace must cover every captured frame");
   const walkSteps: number[] = [], vehicleSteps: number[] = [];

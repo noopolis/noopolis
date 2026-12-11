@@ -1,4 +1,7 @@
-import { writeFile } from "node:fs/promises";
+import { once } from "node:events";
+import { createReadStream, createWriteStream } from "node:fs";
+import { finished } from "node:stream/promises";
+import { createInterface } from "node:readline";
 import type { CDPSession, Page } from "playwright-core";
 
 export interface TrafficSample {
@@ -59,9 +62,21 @@ export class TrafficCapture {
     }
   }
 
+  // One frame per line: a view over busy streets records more than the longest string a JS engine holds.
   async write(file: string): Promise<void> {
-    await writeFile(file, JSON.stringify(this.frames));
+    const out = createWriteStream(file);
+    for (const frame of this.frames) if (!out.write(JSON.stringify(frame) + "\n")) await once(out, "drain");
+    out.end();
+    await finished(out);
   }
+}
+
+export async function readTraffic(file: string): Promise<TrafficFrame[]> {
+  const frames: TrafficFrame[] = [];
+  for await (const line of createInterface({ input: createReadStream(file), crlfDelay: Infinity })) {
+    if (line) frames.push(JSON.parse(line) as TrafficFrame);
+  }
+  return frames;
 }
 
 async function hide(page: Page, ids: string[] | null): Promise<void> {

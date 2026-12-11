@@ -76,7 +76,7 @@ async function captureShot(
       }
     }
     const endStats = await readPageStats(page);
-    await traffic?.write(path.join(opts.scratchDir, `${shot.id}-traffic.json`));
+    await traffic?.write(path.join(opts.scratchDir, `${shot.id}-traffic.jsonl`));
 
     if (opts.scout) {
       console.log("[scout]", shot.id, { stepMs, start: startStats, end: endStats });
