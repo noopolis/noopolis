@@ -1,6 +1,7 @@
 // Sensible homes and workplaces for people just added to a simulation, so what a user builds lives a day at once:
 // a household's adults take a job near home and its children a school; a team's members get a home near work.
 import { isSimulation } from "./agent-body.ts";
+import { isMinor } from "./age.ts";
 import { teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { isPlace, isSchool, livesAt, workPlaces, worksAt } from "./whereabouts.ts";
@@ -96,7 +97,7 @@ export function settleWhereabouts(s: Society, people: readonly Person[]): Settle
       delete person.position;
     }
     if (home && !work && person.work === undefined) {
-      const child = person.householdRole === "child";
+      const child = isMinor(person);
       const pool = workPlaces(s).filter((team) => team.id !== s.rootGroupId && (child ? isSchool(team) : !isSchool(team)));
       const picked = nearby(s, home, pool, person.id);
       if (picked) {
@@ -145,7 +146,7 @@ export function settledNote(settled: Settled): string {
   const byPlace = new Map<Team, Person[]>();
   for (const job of settled.jobs) byPlace.set(job.place, [...byPlace.get(job.place) ?? [], job.person]);
   for (const [place, who] of byPlace) {
-    const school = who.every((person) => person.householdRole === "child");
+    const school = who.every((person) => isMinor(person));
     lines.push(listed(who.map((person) => person.name)) + (school ? " now go" + (who.length === 1 ? "es" : "") + " to school at "
       : " now work" + (who.length === 1 ? "s" : "") + " at ") + place.name + (/[.!?]$/u.test(place.name) ? "" : "."));
   }

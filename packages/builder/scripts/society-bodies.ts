@@ -1,6 +1,6 @@
 // The body that needs no model: mechanical rules, fixed or seeded. Every body, the LLM agent too, acts through the same few actions: go to a place, wait where it is, or talk to someone. Fixed rules are
 // the world's own routine, so that body only reports it; every other body's go moves its walker.
-import type { BankingSettings, CivicView, Clothes, Item, Senses, WeatherNow } from "@noopolis/model";
+import { clockTime, nextOpening, openAt, type BankingSettings, type CivicView, type Clothes, type Item, type OpenWindow, type Senses, type WeatherNow } from "@noopolis/model";
 import { IN_WORLD } from "./in-world.ts";
 import type { Riding, Transit } from "./society-transit.ts";
 
@@ -8,7 +8,11 @@ export type MindBody = "mechanical" | "llm";
 export type MindRules = "deterministic" | "stochastic";
 export type PlaceKind = "home" | "shop" | "park" | "work";
 
-export interface MindPlace { id: string; name: string; kind: PlaceKind }
+export interface MindPlace {
+  id: string; name: string; kind: PlaceKind;
+  /** When visitors may come, as minutes of the day (opening-hours.ts); none means any time. */
+  hours?: readonly OpenWindow[];
+}
 
 export interface AgentMindSpec {
   id: string;
@@ -19,6 +23,8 @@ export interface AgentMindSpec {
   home: string;
   /** The day its home and workplace give it: each leg's minute of the day and where it goes (whereabouts.ts). */
   day?: { at: number; to: string }[];
+  /** Its household's meals at home (home-meals.ts): it is home at the kitchen table for each. */
+  meals?: { kind: string; start: number; end: number }[];
   /** What it holds when the run starts; a phone reaches the internet anywhere. */
   items?: Item[];
   /** Its body's hearing: a human when unset. */
@@ -109,6 +115,14 @@ export function plannedPlace(spec: AgentMindSpec, minute: number, seed: string):
 export const shutBy = (view: WorldView, place: string | undefined): string | undefined =>
   place === undefined ? undefined : view.civic?.closed[place.split("/")[0] ?? place];
 
+/** Why a visitor finds a place closed at `minute` ("closed until 06:30"), or nothing while it is open or keeps no hours. */
+export function closedHours(place: Pick<MindPlace, "hours"> | undefined, minute: number): string | undefined {
+  const hours = place?.hours;
+  if (!hours?.length || openAt(hours, minute)) return undefined;
+  const opens = nextOpening(hours, minute);
+  return opens === undefined ? "closed" : "closed until " + clockTime(opens);
+}
+
 /** Where the rulebook sends a body now: home while a rule keeps it there or shuts the place it is in. */
 export function ruledAction(spec: AgentMindSpec, view: WorldView): BodyAction | undefined {
   const home = view.civic?.home[spec.id];
@@ -125,9 +139,14 @@ export function mechanicalAction(spec: AgentMindSpec, view: WorldView, beat: num
   if (spec.rules === "deterministic") return goOrWait(spec, view, undefined, "the routine says so");
   const ruled = ruledAction(spec, view);
   if (ruled) return ruled;
+  const meal = spec.home ? spec.meals?.find((each) => view.minute >= each.start && view.minute < each.end) : undefined;
+  if (meal) return goOrWait(spec, view, spec.home, "it is " + meal.kind + " at home");
   const planned = spec.day?.length;
   const to = planned ? plannedPlace(spec, view.minute, seed) : routine(spec, view, hash(seed + "/" + spec.id + "/" + turn) % 4), shut = shutBy(view, to);
   if (shut) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is closed", reason: "the rule " + shut + " says so" };
+  // A drawn errand keeps the shop's hours; a planned day already keeps them, and staff open up early.
+  const closed = planned ? undefined : closedHours(view.places.find((place) => place.id === to), view.minute);
+  if (closed) return { kind: "wait", text: "stays at " + placeName(view, view.where(spec.id).place) + ": " + placeName(view, to) + " is " + closed, reason: "it keeps its opening hours" };
   return goOrWait(spec, view, to, planned ? "its day says so" : "the seeded rules drew it");
 }
 

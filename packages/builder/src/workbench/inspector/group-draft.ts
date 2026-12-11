@@ -2,7 +2,7 @@
 // and the people it starts with, so the map and the canvas show it while the sidebar sets it up. A new type renames an
 // untouched name and purpose and remakes its people; cancelling takes the group and its people out again.
 import {
-  COLORS, groupPurpose, isHousehold, isPlace, isSchool, livesAt, sceneLayout, suggestGroupName, suggestMemberName, teamFields, uid, worksAt,
+  COLORS, groupPurpose, isHousehold, isSimulation, nthFace, isPlace, isSchool, livesAt, sceneLayout, suggestGroupName, suggestMemberName, teamFields, uid, worksAt,
   type Person, type Society, type Team,
 } from "@noopolis/model";
 import { mapBuildingChoice, streetOnMap } from "../../worlds/contract/index.ts";
@@ -24,7 +24,8 @@ export function startingPeople(s: Society, group: Team, count: number, from = 0)
   const taken = s.people.map((p) => p.name), people: Person[] = [];
   for (let i = from; i < from + count; i++) {
     const name = suggestMemberName([...taken, ...people.map((p) => p.name)], group.groupType === "Household" ? group.name : undefined, sceneLayout(s));
-    people.push({ id: uid(name), name, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
+    // A simulation's people get a face of their own; an organization's agents start with initials.
+    people.push({ id: uid(name), name, role: "", portrait: isSimulation(s) ? nthFace(s.people.length + i) : -1, traits: [], story: "", goal: "", instructions: "", tools: [],
       teamIds: [group.id], ...(group.groupType === "Household" && i >= 2 ? { householdRole: "child" } : {}) });
   }
   return people;

@@ -155,7 +155,7 @@ export function SessionPeopleTab({ project, input, output }: SessionPeopleTabPro
                     data-mention-label={person.name}
                     aria-label={`Inspect ${person.name}`}
                   >
-                    <span className="activity-person-avatar"><Portrait agent={person} /></span>
+                    <span className="activity-person-avatar"><Portrait agent={person} society={project} /></span>
                     <span className="activity-person-meta">
                       <strong className="t-clip">{person.name}</strong>
                       <small className="t-clip">

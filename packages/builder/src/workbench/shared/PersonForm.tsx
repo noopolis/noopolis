@@ -1,21 +1,20 @@
 // The agent form: tabbed modal for identity, groups, runtime/memory and prompts.
 import * as React from "react";
-import { isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
-import { robotFaces } from "@noopolis/ui";
+import { AGE_GROUPS, AGE_GROUP_LABELS, isHousehold, portraitOf, promptPreview, suggestCallSign, traitsOf, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { Card, DockCard, Field, FormDialog, Icon, Note, Row, Section, SegmentedTabs, SelectField, ToggleSwitch, type Choices, type TabOption } from "@noopolis/ui/react";
 import { householdRole } from "../../worlds/contract/index.ts";
 import { memorySettings, readAgentSettings, runtimeName, runtimes } from "./agent-settings.ts";
 import { openDialog } from "./dialog.tsx";
 import { PromptField, promptValue, requiredName, textValue } from "./form-values.tsx";
 import { groupIcon } from "./group-icon.ts";
-import { Portrait } from "./Portrait.tsx";
+import { Portrait, robotFacesOf } from "./Portrait.tsx";
 
 type Face = Pick<Person, "id" | "name" | "portrait">;
 type AgentTab = "identity" | "groups" | "tools" | "runtime" | "prompts";
 type DocTab = "prompt" | "soul" | "seed";
 
-function PortraitPicker({ person }: { person: Face | null | undefined }): React.JSX.Element | null {
-  if (robotFaces) return null;
+function PortraitPicker({ person, society }: { person: Face | null | undefined; society: Society | null }): React.JSX.Element | null {
+  if (robotFacesOf(society)) return null;
   const current = person ? portraitOf(person) : -1;
   return (
     <fieldset className="portrait-picker">
@@ -25,7 +24,7 @@ function PortraitPicker({ person }: { person: Face | null | undefined }): React.
         return (
           <label key={index} title={title}>
             <input type="radio" name="portrait" value={index} aria-label={title} defaultChecked={index === current} />
-            <Portrait agent={{ id: "portrait-" + index, name: person?.name || "Aa", portrait: index }} />
+            <Portrait agent={{ id: "portrait-" + index, name: person?.name || "Aa", portrait: index }} society={society} />
           </label>
         );
       })}
@@ -160,9 +159,10 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
   const initialTeamIds = p?.teamIds || (parent ? [parent] : []);
   const generated = p && s ? promptPreview(s, p.id) : p?.instructions || "";
   const existingNames = options.names || s?.people.map((person) => person.name) || [];
-  const initialName = p?.name ?? (robotFaces ? suggestCallSign(existingNames) : "");
-  const preview: Face | null = robotFaces && !p ? { id: uid(initialName), name: initialName } : p;
-  const households: Choices = [["adult", "Adult"], ["child", "Child"]];
+  const robot = robotFacesOf(s);
+  const initialName = p?.name ?? (robot ? suggestCallSign(existingNames) : "");
+  const preview: Face | null = robot && !p ? { id: uid(initialName), name: initialName } : p;
+  const households: Choices = AGE_GROUPS.map((group) => [group, AGE_GROUP_LABELS[group]]);
   const extras = options.profile;
 
   const [activeTab, setActiveTab] = React.useState<AgentTab>("identity");
@@ -235,7 +235,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
     <FormDialog
       title={title}
       subtitle={subtitle}
-      leading={preview ? <span className="avatar"><Portrait agent={preview} /></span> : <Icon name="agent" />}
+      leading={preview ? <span className="avatar"><Portrait agent={preview} society={s} /></span> : <Icon name="agent" />}
       headerBottom={
         <SegmentedTabs
           value={activeTab}
@@ -255,8 +255,8 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
         <div className="agent-field-row">
           <div className="field">
             <div className="field-head">
-              <label htmlFor="agent-name-input">{robotFaces ? "Call sign or name" : "Full name"}</label>
-              {robotFaces && (
+              <label htmlFor="agent-name-input">{robot ? "Call sign or name" : "Full name"}</label>
+              {robot && (
                 <button
                   type="button"
                   className="name-suggestion"
@@ -270,7 +270,7 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
             <input
               ref={nameRef}
               id="agent-name-input"
-              aria-label={robotFaces ? "Call sign or name" : "Full name"}
+              aria-label={robot ? "Call sign or name" : "Full name"}
               name="name"
               defaultValue={initialName}
               maxLength={240}
@@ -280,9 +280,9 @@ function AgentFormDialog({ s, p, parent, onSave, remove, options }: AgentFormDia
           <Field title="Role" name="role" value={p?.role} placeholder="Lead editor, researcher..." />
         </div>
         {s && teams.some(isHousehold) && (
-          <SelectField title="Household role" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
+          <SelectField title="Age group" name="householdRole" choices={households} value={householdRole(p, s.relations)} />
         )}
-        <PortraitPicker person={preview} />
+        <PortraitPicker person={preview} society={s} />
         <Field
           title="Personality traits, separated by commas"
           name="traits"

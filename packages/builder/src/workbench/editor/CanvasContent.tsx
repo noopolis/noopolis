@@ -1,6 +1,6 @@
 // The canvas markup: group frames with their members, ports, tie labels and the agent strip under the canvas.
 import * as React from "react";
-import { absolute, entity, titleOf, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
+import { absolute, entity, personTitle, tone, type CanvasFrame, type CanvasScene, type CanvasTile, type PortPin, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { Avatar, groupIcon, needsModel, pageUrl } from "../shared/index.ts";
@@ -33,7 +33,7 @@ function Actor({ society: s, view, tile: b }: { society: Society; view: CanvasMa
   return <div className={"actor " + tone(s, p) + " " + (p.id === view.selected ? "chosen" : "")} data-node={p.id} style={position(b)}>
     <button className="actor-select" data-drag={p.id} data-action="select" data-id={p.id} aria-label={"Inspect " + p.name}>
       <span className="actor-image"><Avatar society={s} agent={p} />{lead && <i className="lead-marker" title="Group lead">◆</i>}</span>
-      <b>{p.name}</b><small>{titleOf(s, p) || "Agent"}</small></button>
+      <b>{p.name}</b><small>{personTitle(s, p) || "Agent"}</small></button>
     {needsModel(s, p) && <button type="button" className="actor-needs-model" data-action="select" data-id={p.id} data-tab="memory"
       title={"Pick a model for " + p.name + " in its Mind tab"}>No model</button>}
     <Handles box={b} name={p.name} /></div>;

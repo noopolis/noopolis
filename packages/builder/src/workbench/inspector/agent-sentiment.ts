@@ -11,6 +11,7 @@ import {
 } from "../../worlds/contract/index.ts";
 import { bodyIdFor, isSleepingAtHome, resolveWeatherSignals, type BodyVitalsRecord } from "./agent-needs.ts";
 import { classifyPlace } from "./agent-needs-places.ts";
+import { isMinor } from "@noopolis/model";
 
 export interface SentimentMessageLike {
   readonly from: string;
@@ -157,7 +158,7 @@ export function recordAgentSentiments(
       const liveSpend = spentToday - prevClock.spentToday - routineSpendCrossed(prevClock.minuteOfDay, minuteOfDay);
       bought = !sleeping && !inTransit && !waitingTransit && liveSpend > 0.5 && (currentPlace.isCafe || currentPlace.isFood || currentPlace.isShop);
     }
-    const earned = !sleeping && person.householdRole !== "child" && earnedActors.has(person.id);
+    const earned = !sleeping && !isMinor(person) && earnedActors.has(person.id);
 
     personClock.set(person.id, { dayIndex, minuteOfDay, spentToday, rainExposure });
 

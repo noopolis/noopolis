@@ -2,7 +2,7 @@
 // to add someone: a new person through the short agent step, shown right here, or someone already in the project, who
 // keeps the groups they are in (a household, a workplace and a club at once).
 import * as React from "react";
-import { children, isPerson, isSchool, lookingForWork, tone, type Person, type Society, type Team } from "@noopolis/model";
+import { children, isPerson, isSchool, jobOf, lookingForWork, tone, type Person, type Society, type Team } from "@noopolis/model";
 import { AddRow, CanvasIcon, ChipButton, Empty, Icon, PanelBody, Row, Section } from "@noopolis/ui/react";
 import { Avatar, editProject, groupIcon, openSidebar, type ViewState } from "../shared/index.ts";
 import { AgentStep } from "./AgentStep.tsx";
@@ -36,7 +36,7 @@ function MemberItem({ s, person, team, editing }: { s: Society; person: Person; 
   return <li className={"insp-item" + (editing ? " is-new" : "")}>
     <Avatar society={s} agent={person} />
     <button type="button" className="insp-item-main" data-action="select" data-id={person.id}>
-      <b className="t-clip" title={person.name}>{person.name}</b><small>{person.role || "No role yet"}</small>
+      <b className="t-clip" title={person.name}>{person.name}</b><small>{jobOf(s, person) || "No role yet"}</small>
     </button>
     {!editing && <button type="button" className="icon-btn insp-item-x" aria-label={"Take " + person.name + " out of " + team.name} onClick={leave}>
       <Icon name="x" /></button>}

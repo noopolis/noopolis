@@ -8,7 +8,7 @@ import {
 } from "@noopolis/model";
 import { clothingWake, dressAgent, type Dress } from "./society-clothing.ts";
 import type { DecisionTargets } from "./chat-decision.ts";
-import type { AgentMindSpec, MindPlace, WorldView } from "./society-bodies.ts";
+import { closedHours, type AgentMindSpec, type MindPlace, type WorldView } from "./society-bodies.ts";
 import { aboard, leavableStop, lineNameOf, NO_TRANSIT, stopNameOf, vehicleId, type Riding } from "./society-transit.ts";
 
 /** A place as the world layer runs it: its bundles resolved, its display kind and whether it is outdoors. */
@@ -120,7 +120,10 @@ export function createWorld(options: WorldOptions) {
     if (place === home) return undefined;
     const keep = view.civic?.home[id], shut = view.civic?.closed[place];
     if (keep) return "The rule " + keep + " keeps you home now. Go to " + (places.get(home ?? "")?.name ?? "your home") + ".";
-    return shut ? (places.get(place)?.name ?? place) + " is closed now by the rule " + shut + "." : undefined;
+    if (shut) return (places.get(place)?.name ?? place) + " is closed now by the rule " + shut + ".";
+    // Opening hours hold for visitors; the people who work there come and go.
+    const there = places.get(place.split("/")[0] ?? place), hours = there && !there.setup.staff.includes(id) ? closedHours(there, view.minute) : undefined;
+    return hours ? (there?.name ?? place) + " is " + hours + "." : undefined;
   };
   /** The city's rules for the wake: each one in force, then what they ask of this agent now. */
   const cityRules = (id: string, here: string | undefined): string => {

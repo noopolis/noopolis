@@ -1,6 +1,6 @@
 import { buildingUse, sceneArchitecture, sceneLayout, isHousehold, knownSkin, rendererRegistry, sceneSubtree } from "@noopolis/model";
 import type { Person, Relation, Society, Team } from "@noopolis/model";
-import { landmarkKind } from "@noopolis/model";
+import { ageGroup, landmarkKind } from "@noopolis/model";
 import { buildingLayout } from "./building-layout.ts";
 import { venueProgram, venueRooms } from "./venue-programs.ts";
 import { orgSpecializedRooms } from "./org-interiors.ts";
@@ -15,7 +15,7 @@ const isStreetNode = (group: Team) =>
 const DEPARTMENT_ROOM = 8;
 const workroomNames = new Map([["archive", "Records room"], ["granary", "Grain store"], ["textiles", "Textile workshop"]]);
 export const householdRole = (p: Person | null | undefined, relations: Relation[]): string =>
-  p?.householdRole ||
+  (p && (p.householdRole || p.age !== undefined) ? ageGroup(p) : undefined) ||
   (p?.role === "Student" && relations.some((r) => r.to === p.id && r.type === "Cares for") ? "child" : "adult");
 
 function bedrooms(members: Person[], relations: Relation[]): FloorRoom[] {

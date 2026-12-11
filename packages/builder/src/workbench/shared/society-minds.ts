@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  placeWindows, householdMeals, clockTime, jobOf, type Meal, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, dailyPlan, defaultBundles, livesAt, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -211,9 +211,11 @@ function mindPlaces(project: Society) {
       id: team.id, name: team.name, kind: home ? "home" as const : SHOP.test(team.name) ? "shop" as const : "work" as const,
       label: team.buildingUse ?? (home ? "home" : team.groupType?.toLowerCase() ?? "place"),
       bundles: home && dressed ? withWardrobe(team.bundles ?? []) : team.bundles ?? [], members: placeMembers(project, team),
+      hours: placeWindows(project, team.id),
     };
   });
-  return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const, label: place.kind }))];
+  return [...teams, ...(project.outdoorPlaces ?? []).map((place) => ({ id: place.id, name: place.name, kind: "park" as const, label: place.kind,
+    hours: placeWindows(project, place.id) }))];
 }
 
 /** The people an agent knows by name: its ties and everyone in its groups. */
@@ -268,6 +270,10 @@ function dayBrief(project: Society, person: Person): string {
   return "You live at " + home.name + "." + (work ? " You work at " + work.name + "." : "") + (legs ? " Your usual day: " + legs + ", then the night at home." : "");
 }
 
+/** A household's meals in plain words for an LLM body's brief. */
+const mealBrief = (meals: readonly Meal[]): string => meals.length ? "Your household eats " + meals.map((meal) => meal.kind + " at " + clockTime(meal.start))
+  .join(" and ") + " together at home in the kitchen; be home for them." : "";
+
 /** Who takes part in the world run: every agent whose mind was set in its profile and, while Banking is installed,
  * every agent the world moves money for even on its default rules: one holding a card or its own bank values, and the
  * staff a place with payroll pays. Without this a café regular with a debit card never buys and no wage is paid. */
@@ -286,15 +292,17 @@ export function runsInWorld(project: Society): (person: Person) => boolean {
 export function profileRunAgents(project: Society) {
   const clothing = !!readClothing(project);
   const banking = readBanking(project);
+  const meals = householdMeals(project);
   return project.people.filter(runsInWorld(project)).map((person) => {
     const own = person.trips ?? [];
     const home = own[0]?.from ?? livesAt(project, person)?.id ?? "";
     const day = tripsOf(project, person).map((trip) => ({ at: minuteOf(trip.departure), to: trip.to }));
+    const atHome = meals.get(livesAt(project, person)?.id ?? ""), table = atHome ? [atHome.breakfast, atHome.dinner] : [];
     return {
-      id: person.id, name: person.name, role: person.role,
-      brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person)].map((text) => text.trim()).filter(Boolean).join(" "),
+      id: person.id, name: person.name, role: jobOf(project, person),
+      brief: [person.goal, person.instructions, person.trips ? "" : dayBrief(project, person), mealBrief(table)].map((text) => text.trim()).filter(Boolean).join(" "),
       ...agentMind(project, person),
-      home, ...(day.length && { day }),
+      home, ...(day.length && { day }), ...(table.length && { meals: table }),
       ...(person.soul?.trim() ? { soul: person.soul.trim() } : {}),
       // A package's items run only while it is installed; they stay on the agent either way.
       items: supportedItems(person.items ?? [], installedPackages(project)),

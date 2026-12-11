@@ -58,7 +58,7 @@ export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?:
 export type Anchor = Placed | Offstage;
 
 // A person's row in a floor plan, whichever way the plan was drawn.
-export interface PlanRoomShape { type?: string | undefined; people: readonly Person[] }
+export interface PlanRoomShape { type?: string | undefined; people: readonly Person[]; staffOnly?: boolean | undefined }
 export interface LocatedRoom extends PlanRoomShape { floor: number; key: string }
 
 // A building of the street scene, with the fields the locators add to a cutaway place.

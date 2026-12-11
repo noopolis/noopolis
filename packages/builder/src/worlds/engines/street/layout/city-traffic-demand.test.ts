@@ -75,3 +75,31 @@ describe("the city's vans and taxis", () => {
     expect([...stops(world)].sort()).toEqual(["company", "taxi-rank-stand"]);
   });
 });
+
+describe("the city's cars and opening hours", () => {
+  // A bakery open 06:30 to 18:00 and an office open 07:00 to 19:00, both where the family goes each day.
+  const hours: Record<string, readonly [number, number]> = { bakery: [390, 1080], office: [420, 1140] };
+  const town = (): DemandWorld => ({
+    navigation: { nodes: [[0, 0, 0], [10, 0, 0], [20, 0, 0], [30, 0, 0], [40, 0, 0], [50, 0, 0], [60, 0, 0], [70, 0, 0], [80, 0, 0]] },
+    places: {
+      home: { at: 0 }, bakery: { at: 1 }, office: { at: 2 }, "home-2": { at: 6 }, "home-3": { at: 7 }, "home-4": { at: 8 },
+      "park-lot": { kind: "square", at: 3 }, "depot-yard": { kind: "square", at: 4 }, "taxi-rank-stand": { kind: "square", at: 5 },
+    },
+    presence: { gijs: "home", lieke: "home", ada: "home-2", bo: "home-3", cas: "home-4" },
+    actors: { gijs: { goals: [{ at: "home" }, { at: "bakery", stay: "8h" }, { at: "home" }] },
+      lieke: { goals: [{ at: "home" }, { at: "office", stay: "8h" }, { at: "home" }] } },
+  });
+
+  it("never drive anyone to a place that is shut while they would be there", () => {
+    const world = town();
+    installTrafficDemand({
+      cityId: "test", profile: { ...profile, vanCount: 6, taxiCount: 6 }, world, startMinute: 360,
+      parkingIds: ["park-lot"], depotIds: ["depot-yard"], rankIds: ["taxi-rank-stand"], ensureHomeCurb: () => true,
+      openThrough: (id, from, to) => { const open = hours[id]; return !open || (from >= open[0] && to <= open[1]); },
+    });
+    const anchors = (cohort: string, key: string): string[] => (world.cohorts?.[cohort]?.anchors?.[key] as string[] | undefined) ?? [];
+    expect(anchors("city-drivers", "dest")).toEqual(["office"]);
+    expect(anchors("city-taxis", "fare3")).not.toContain("bakery");
+    expect(anchors("city-taxis", "fare1")).toContain("bakery");
+  });
+});

@@ -9,12 +9,12 @@ import { createWorld, worldPlace } from "./society-world.ts";
 const mind = societyModule(await loadMindModule() as unknown as Record<string, unknown>);
 
 /** Ana, an AI mind, in the park at 18:05; the rulebook in force comes with each frame. */
-function park(civic: CivicView) {
+function park(civic: CivicView, libraryHours?: [number, number][]) {
   const where: Record<string, Whereabouts> = { ana: { place: "plaza", moving: false } };
   const view: WorldView = { time: "18:05", minute: 1085, places: [], where: (id) => where[id] ?? { moving: false }, civic };
   const places = [worldPlace({ id: "home", name: "Home", kind: "home", bundles: [{ bundle: "room-with-rules" }] }),
     worldPlace({ id: "plaza", name: "Plaza Almagro", kind: "park", bundles: [{ bundle: "open-space" }] }),
-    worldPlace({ id: "library", name: "Community library", kind: "work", bundles: [{ bundle: "room-with-rules" }] })];
+    worldPlace({ id: "library", name: "Community library", kind: "work", bundles: [{ bundle: "room-with-rules" }], ...(libraryHours && { hours: libraryHours }) })];
   const ana: AgentMindSpec = { id: "ana", name: "Ana Paz", body: "llm", rules: "deterministic", voice: false, home: "home" };
   const gone: string[] = [];
   const world = createWorld({ seed: "rules", agents: [ana], places, view, wake: () => {} });
@@ -49,6 +49,9 @@ describe("an AI mind under the rulebook", () => {
     expect(quiet.gone).toEqual(["home"]);
     const away = park({ rules: [], home: {}, closed: { library: "Library hours" } });
     expect(await away.go("Community library")).toBe("Community library is closed now by the rule Library hours.");
+    const late = park({ rules: [], home: {}, closed: {} }, [[540, 1020]]);
+    expect(await late.go("Community library")).toBe("Community library is closed until 09:00.");
+    expect(late.world.targets("ana").fields["go.to"]).not.toContain("Community library");
     expect(away.gone).toEqual([]);
   });
 });

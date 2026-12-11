@@ -1,7 +1,7 @@
 // Inter-organization flows: periodic cross-org meetings, client visits, and scheduled
 // deliveries between workplaces in societies with 2 or more organizations.
 import { cityLayout } from "../../worlds/contract/index.ts";
-import { minuteOf, type Person, type Society, type Trip } from "@noopolis/model";
+import { minuteOf, type Person, type Society, type Trip, isMinor } from "@noopolis/model";
 import { clock } from "./world-types.ts";
 
 export const ORG_FLOW_KINDS = ["meeting", "client-visit", "delivery"] as const;
@@ -53,7 +53,7 @@ export function findOrganizations(project: Society): OrgSite[] {
     if (visitorVenueUses.has(place.use)) continue;
     const members = place.members
       .map((member) => byId.get(member.id))
-      .filter((person): person is Person => !!person && person.householdRole !== "child");
+      .filter((person): person is Person => !!person && !isMinor(person));
     if (!members.length) continue;
     orgs.push({
       id: place.id,

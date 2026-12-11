@@ -13,6 +13,7 @@ import { furnishHallRoom, hallFloorColor } from "./hall-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, LocalPassage, PlanLabel, PlanRoom, Pose, Edge } from "./interior-types.ts";
 import type { FloorStairs } from "./interior-types.ts";
 import type { Person } from "@noopolis/model";
+import { bodyScaleOf, isMinor } from "@noopolis/model";
 
 // What a workstation reads from the place it stands in: roman workplaces keep their own furnishing.
 interface WorkPlace { cityArchitecture?: string | undefined; use: string; kind?: string | undefined }
@@ -59,13 +60,15 @@ export function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x + 1.56, 0.14, z - 1.45, 0.86, 1.68, 0.93, "#c4cec0");
   m.box(x + 1.26, 0.78, z - 0.965, 0.075, 0.39, 0.06, "#798c81");
   for (const side of [-1, 1]) chair(m, x + side * 0.83, z + 0.9, "#cf9c6e");
+  // Two more chairs on the counter side of the table, so a family of four sits down together.
+  for (const side of [-1, 1]) chair(m, x + side * 0.7, z - 0.05, "#cf9c6e");
   m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
-  desk(m, x, z, place.kind === "school", person.householdRole === "child");
+  desk(m, x, z, place.kind === "school", isMinor(person));
   return { seated: true };
 }
 function bathroom(m: MeshSink, x: number, z: number): void {
@@ -239,7 +242,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
     }
     if (!embedded && col === cols - 1) m.box(outerRight, 0.14, z, 0.14, 1.03, rd, "#dccbad");
     const doorZ = row ? far : near;
-    const passage: LocalPassage = { door: [x, 0, doorZ], bounds: [outerLeft, outerRight, far, near] };
+    const passage: LocalPassage = { door: [x, 0, doorZ], bounds: [outerLeft, outerRight, far, near], ...(room.staffOnly && { staffOnly: true }) };
     passages.push(passage);
     for (const side of [-1, 1]) {
       const middle = x + side * (rw / 4 + 0.29),
@@ -287,7 +290,7 @@ export function interiorMesh(place: InteriorPlace, index: number, embedded = fal
 
 export function furnishRobot(m: MeshSink, seat: InteriorSeat, heading = seat.heading ?? deskHeading, floorY = .14): void {
   const { p, x, z, seated } = seat;
-  const scale = seat.child || p.householdRole === "child" ? .77 : 1;
+  const scale = seat.child ? .77 : bodyScaleOf(p);
   const hip = seated ? 0.71 : 0.46 * scale, head = hip + 0.48 * scale;
   seat.at = [x, head + 0.35 * scale, z];
   if (m === anchorsOnly || !hasBodies(m)) return;

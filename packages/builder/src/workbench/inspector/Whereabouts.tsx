@@ -1,7 +1,7 @@
 // The Profile tab's Home and work section: where the agent lives and where it works or studies, picked from the
 // places in the world (never typed), and the ordinary day that follows from them, as the live session plays it.
 import * as React from "react";
-import { dailyPlan, homePlaces, hoursOf, isHousehold, isSchool, livesAt, workPlaces, worksAt, type Person, type Society, type Team } from "@noopolis/model";
+import { dailyPlan, homePlaces, hoursOf, isHousehold, isSchool, livesAt, workPlaces, worksAt, type Person, type Society, type Team, isMinor } from "@noopolis/model";
 import { Card, Note, Row } from "@noopolis/ui/react";
 import { editProject, PlacePicker } from "../shared/index.ts";
 
@@ -61,7 +61,7 @@ function Hours({ person, work }: { person: Person; work: Team }): React.JSX.Elem
 export function Whereabouts({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const home = livesAt(society, person), work = worksAt(society, person);
   const homes = homePlaces(society), jobs = workPlaces(society);
-  const child = person.householdRole === "child";
+  const child = isMinor(person);
   const schools = jobs.filter(isSchool), others = jobs.filter((team) => !isSchool(team));
   const workLabel = child ? "Studies at" : "Works at";
   return (

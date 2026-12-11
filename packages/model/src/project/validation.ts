@@ -158,7 +158,7 @@ export function validateSociety(input: unknown): Society {
     }
   }
   for (const p of s.people) {
-    if (p.householdRole !== undefined && !["adult", "child"].includes(p.householdRole)) fail();
+    if (p.householdRole !== undefined && !["adult", "teen", "child"].includes(p.householdRole)) fail();
     const mind: unknown = p.mind;
     if (mind !== undefined && (!mind || typeof mind !== "object" || Array.isArray(mind) ||
         Object.keys(mind).some((k) => !["body", "rules", "voice", "parts", "model"].includes(k)) ||

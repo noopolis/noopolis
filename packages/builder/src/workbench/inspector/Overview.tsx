@@ -1,6 +1,6 @@
 // The inspector's Overview tab for groups and the society, and the Memory tab's recall file.
 import * as React from "react";
-import { children, descendants, entity, roomSummaries, staffHomeOf, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
+import { children, descendants, entity, jobOf, roomSummaries, staffHomeOf, tone, type GraphNode, type Person, type Society, type Team } from "@noopolis/model";
 import { Action, CanvasIcon, Kicker } from "@noopolis/ui/react";
 import { Avatar, closeOpenInterior, editProject, groupIcon, useOpenInterior, type FolderState, type ViewState } from "../shared/index.ts";
 import { isDistrictGroup } from "./world-edit.ts";
@@ -9,7 +9,7 @@ const isPerson = (n: GraphNode): n is Person => "teamIds" in n;
 const isTeam = (n: GraphNode): n is Team => "parentId" in n;
 
 function MemberRow({ s, n }: { s: Society; n: GraphNode }): React.JSX.Element {
-  const subtitle = isPerson(n) ? n.role : isTeam(n) ? n.groupType : undefined;
+  const subtitle = isPerson(n) ? jobOf(s, n) : isTeam(n) ? n.groupType : undefined;
   return (
     <button className="member-row" data-action="select" data-id={n.id}>
       {isPerson(n) ? <Avatar society={s} agent={n} /> : (

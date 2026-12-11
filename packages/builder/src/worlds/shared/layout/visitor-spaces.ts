@@ -327,7 +327,8 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
     if (!area) {
       let points: RoomSpot[] | undefined;
       area = { scope: floor, points: () => points ??= prepare(passage),
-        *extra() { for (const other of passages) if (other !== passage) yield* room(other).points(); },
+        // A full room offers the floor's other rooms, never a back room only staff use.
+        *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* room(other).points(); },
         *ready() { yield* surfaceSteps(); } };
       rooms.set(passage, area);
     }

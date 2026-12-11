@@ -1,6 +1,6 @@
 // The Agents page: every agent in the open project, filtered by name or role.
 import * as React from "react";
-import { entity, titleOf, tone, type Society } from "@noopolis/model";
+import { entity, personTitle, tone, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, Icon, PresetCard } from "@noopolis/ui/react";
 import { Portrait, type ViewState } from "../shared/index.ts";
@@ -48,9 +48,9 @@ export function Agents({ project, ui }: { project: Society; ui: ViewState }): Re
             className={"directory-card" + (p.id === ui.selected ? " is-selected" : "")}
             dataAction="select"
             dataId={p.id}
-            cover={<span className={"avatar " + tone(project, p)}><Portrait agent={p} /></span>}
+            cover={<span className={"avatar " + tone(project, p)}><Portrait agent={p} society={project} /></span>}
             title={p.name}
-            description={titleOf(project, p) || "Agent"}
+            description={personTitle(project, p) || "Agent"}
             meta={p.teamIds.map((id) => entity(project, id)?.name).join(" · ")}
           />
         ))}

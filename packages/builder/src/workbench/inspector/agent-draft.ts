@@ -1,7 +1,7 @@
 // A new agent, set up live: it joins its group at once with a name fitting the city (a household's family name when it
 // joins one) and a role fitting the group, so the map and the canvas show it while its short step (name, role, look)
 // is open. Cancelling takes it out again.
-import { isSimulation, sceneLayout, suggestCallSign, suggestMemberName, suggestRole, uid, type Person, type Society, type Team } from "@noopolis/model";
+import { isSimulation, nthFace, sceneLayout, suggestCallSign, suggestMemberName, suggestRole, uid, type Person, type Society, type Team } from "@noopolis/model";
 import { robotFaces } from "@noopolis/ui";
 import { rolePlace, type AgentDraft, type DraftReturn } from "../shared/index.ts";
 
@@ -14,7 +14,7 @@ export function startAgent(s: Society, group: Team | undefined, inline: boolean,
   // A role its group has nobody in yet, where it can.
   const roles = group ? s.people.filter((p) => p.teamIds.includes(group.id)).map((p) => p.role) : [];
   const person: Person = {
-    id: uid(name), name, role: suggestRole(group?.groupType, rolePlace(s, group), roles), portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [],
+    id: uid(name), name, role: suggestRole(group?.groupType, rolePlace(s, group), roles), portrait: isSimulation(s) ? nthFace(s.people.length) : -1, traits: [], story: "", goal: "", instructions: "", tools: [],
     teamIds: group ? [group.id] : s.rootGroupId ? [s.rootGroupId] : [],
   };
   s.people.push(person);

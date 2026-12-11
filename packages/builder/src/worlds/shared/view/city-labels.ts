@@ -3,6 +3,7 @@ import { drawIcons } from "@noopolis/ui";
 import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
+import { personTagAnchor, tagOrder } from "./person-tags.ts";
 import { measureLabels, placeLabel, type Occupied } from "./scene-labels.ts";
 
 export const citySymbols: Readonly<Record<string, string>> = { house: "home", school: "book", office: "org", park: "park" };
@@ -101,10 +102,14 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
   }
   function setLabels(nextMode: string, inside: LabelInside | null | undefined, visitors: readonly Person[] = []): void {
     mode = nextMode;
+    // A person keeps their tag node when someone comes or goes, so it keeps its place and never blinks.
+    const kept = new Map(labels.flatMap((n) => n.type === "person" && n.id ? [[n.id, n.el] as const] : []));
     labels = [];
     const add = (id: string | undefined, at: Point, style: string, title: string, fill: (el: HTMLElement) => void, type: string,
       priority = 0, station?: string | null, roomKey?: string): Label => {
-      const label: Label = { id, at, style, title, fill, type, priority, station, roomKey, el: document.createElement(id ? "button" : "span") };
+      const old = type === "person" && id ? kept.get(id) : undefined;
+      if (old) old.replaceChildren();
+      const label: Label = { id, at, style, title, fill, type, priority, station, roomKey, el: old ?? document.createElement(id ? "button" : "span") };
       labels.push(label);
       return label;
     };
@@ -201,14 +206,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
     if (mode !== nextMode) setLabels(nextMode, inside, visitors);
     const accepted: Occupied[] = [...(reserved || [])], focusOnly: Occupied[] = [];
     const at = labels.map(n => {
-      const pose = n.type === "person" ? agentPose?.(n.id ?? "") : undefined;
-      const onFloor = pose && inside && pose.inside?.id === inside.id && pose.inside.floor === inside.index && pose.at
-        ? pose.at : undefined;
-      const relocated = onFloor && (n.visitor || pose?.posture === "sleeping" || (n.id !== undefined && away?.has(n.id)))
-        ? onFloor : undefined;
-      const [px = 0, py = 0, pz = 0] = relocated ?? [];
-      const lift = pose?.posture === "sleeping" ? .55 : 1.25;
-      const anchor: Point = relocated ? [px, py + lift * (pose?.scale ?? 1), pz] : useSigns && n.sign ? n.sign.at : n.at;
+      const tag = n.type === "person" ? personTagAnchor(agentPose?.(n.id ?? ""), inside, n.at) : undefined;
+      const anchor: Point = tag ? tag.at : useSigns && n.sign ? n.sign.at : n.at;
       let occluded = false;
       if (!inside && city.terrainHeight && n.type !== "district") {
         const [ax = 0, ay = 0, az = 0] = anchor;
@@ -217,10 +216,10 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
           if (city.terrainHeight(ax + fx * d, az + fz * d) > ay + fy * d + 1.4) { occluded = true; break; }
         }
       }
-      return { ...n, relocated: !!relocated, occluded, ...camera.project(anchor) };
+      return { ...n, relocated: !!tag?.onBody, elsewhere: tag === null, occluded, ...camera.project(anchor) };
     });
     const distance = (n: { x: number; y: number }): number => Math.hypot(n.x - w / 2, n.y - h / 2);
-    at.sort((a, b) => b.priority - a.priority || distance(a) - distance(b));
+    at.sort((a, b) => a.type === "person" && b.type === "person" ? tagOrder(a, b) : b.priority - a.priority || distance(a) - distance(b));
     const shown = at.filter((n) => {
       const sign = useSigns && n.sign;
       // A landmark name waits until the city is close enough to read it among the places.
@@ -229,7 +228,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       // Avoid duplicating resident name pills when overhead vitals badges are shown for that floor.
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
-      const absent = suppressedByVitals || (n.type === "person" && !n.relocated && (n.bedOnly || (n.id !== undefined && away?.has(n.id))));
+      const absent = suppressedByVitals || (n.type === "person" && !n.relocated && (n.elsewhere || n.bedOnly || (n.id !== undefined && away?.has(n.id))));
       const show = !absent && !n.occluded && reveal && n.x >= 2 && n.y >= 2 && n.x <= w - 2 && n.y <= h - 2;
       if (!show && !n.el.hidden) n.el.hidden = true;
       return show;

@@ -1,7 +1,7 @@
 // Lowers a real city's road network, OSM signals, pedestrian crossings, parking places (rest_capacity),
 // delivery depots, taxi ranks, Simfile 0.2 movement_profiles (walk, car, van, taxi, tram, bike) and the cycle network onto the world.
 import {
-  worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
+  openThrough, placeWindows, worldUnitsPerMeter, type BehaviorSettings, type SimCohort, type SimMovementProfile, type SimOpening, type Society,
 } from "@noopolis/model";
 import { cityMapFor } from "./city-map-crop.ts";
 import { ROAD_Y } from "./city-map-levels.ts";
@@ -365,7 +365,8 @@ export function installCityRoadTraffic(
   };
   // Drivers who may not leave a car at home start and end at car parks.
   const homeCurb = carAtHome ? ensureHomeCurb : (): boolean => false;
-  installTrafficDemand({ cityId: city.id, profile: demand, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb: homeCurb, gatewayAliases });
+  installTrafficDemand({ cityId: city.id, profile: demand, world, startMinute: session.startMinute, parkingIds, depotIds, rankIds, ensureHomeCurb: homeCurb, gatewayAliases,
+    openThrough: (id, from, to) => openThrough(placeWindows(project, id), from, to) });
   // 8. The cycle network, bike parking and each cycle vehicle's riders at its share.
   const cycle = installCityCycling({
     world, map, cycling: city.definition.traffic?.cycling, vehicles, driveSide: plan.profile.driveSide,

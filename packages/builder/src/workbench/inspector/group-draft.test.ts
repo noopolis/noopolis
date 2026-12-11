@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { livesAt, validateSociety, worksAt } from "@noopolis/model";
+import { livesAt, portraitOf, validateSociety, worksAt } from "@noopolis/model";
 import { gridSociety } from "../../simulation/cities/index.ts";
 import { dropGroup, joinGroup, MAX_PEOPLE, resizeGroup, retypeGroup, startGroup, startingCount } from "./group-draft.ts";
 
@@ -109,4 +109,11 @@ test("someone who joins another home lives there; a child joining a workplace ke
   s.people.push(child);
   assert.equal(joinGroup(s, child, shop.id), undefined);
   assert.equal(worksAt(s, child)?.id, school.id);
+});
+
+test("a new simulation's people get faces of their own, not initials", () => {
+  const s = gridSociety(6);
+  const { draft } = startGroup(s, { parent: null, back });
+  const faces = draft.people.map((id) => portraitOf(s.people.find((p) => p.id === id) ?? { id, name: id }));
+  assert.ok(faces.length && faces.every((face) => face >= 0), "a photo portrait, not initials (-1)");
 });

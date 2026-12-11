@@ -73,3 +73,15 @@ test("an inner mind runs as one person: its parts ride along bodiless, on one mo
   assert.equal(innerRunModel(s, s.people[0]!, { memorySearch: "", providers: [] }), null, "no model: the parts stay quiet");
   assert.equal(innerRunModel(s, s.people[1]!, endpoint(["small"])), null, "one voice: no inner model");
 });
+
+test("random and AI bodies know their household's meals: the AI from its brief, the random body by its times", () => {
+  const s = society();
+  s.teams.push({ id: "home", name: "Smit family", parentId: s.rootGroupId ?? null, color: "blue", description: "", mode: "swarm", dynamics: "", groupType: "Household" });
+  s.people[0]!.teamIds = ["home"];
+  s.people[1]!.teamIds = ["home"];
+  setAgentMind(s.people[0]!, { body: "llm" });
+  setAgentMind(s.people[1]!, { rules: "stochastic" });
+  const [ai, random] = profileRunAgents(s);
+  assert.match(ai?.brief ?? "", /Your household eats breakfast at \d\d:\d\d and dinner at \d\d:\d\d together at home in the kitchen/u);
+  assert.deepEqual(random?.meals?.map((meal) => meal.kind), ["breakfast", "dinner"]);
+});

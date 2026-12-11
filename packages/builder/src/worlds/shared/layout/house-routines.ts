@@ -1,9 +1,10 @@
 import type { Posture } from "./city-solids.ts";
-import type { WalkFloor } from "./indoor-walk.ts";
+import { passageOf, type WalkFloor } from "./indoor-walk.ts";
 import type { Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
+import { bodyScaleOf, mealAt, type HouseholdMeals } from "@noopolis/model";
 
 // Household room-to-room routines mapped by local minute of the day.
 export type HousePhase = "sleep" | "kitchen" | "living" | "day";
@@ -30,22 +31,24 @@ interface RoomSlot {
 const HOUSE_ROOM_WIDTH = 5.45;
 const HOUSE_ROOM_DEPTH = 4.9;
 const FLOOR_SLAB_TOP = 0.14;
-const CHILD_SCALE = 0.77;
 
 const SLEEP_START = 22 * 60 + 30;
 const SLEEP_END = 6 * 60 + 30;
-const MORNING_END = 7 * 60 + 45;
-const DINNER_START = 18 * 60 + 30;
-const DINNER_END = 20 * 60;
 
-// Kitchen: stove/sink cooking along the back counter and dining chairs around the table.
+// The meals a household keeps when its day gives none (home-meals.ts gives each household its own).
+const USUAL_MEALS: HouseholdMeals = {
+  breakfast: { kind: "breakfast", start: SLEEP_END, end: 7 * 60 + 45 },
+  dinner: { kind: "dinner", start: 18 * 60 + 30, end: 20 * 60 },
+};
+
+// Kitchen: the family at the table's four chairs (city-interiors.ts `kitchen`), then cooks at the back counter.
 const kitchenSlots: readonly RoomSlot[] = [
-  { dx: -1.55, dz: -0.58, heading: -Math.PI / 2, posture: "working" },
   { dx: -0.83, dz: 0.92, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
   { dx: 0.83, dz: 0.92, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
+  { dx: -0.7, dz: -0.05, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
+  { dx: 0.7, dz: -0.05, heading: Math.PI / 2, posture: "seated", seatTop: 0.65 },
+  { dx: -1.55, dz: -0.58, heading: -Math.PI / 2, posture: "working" },
   { dx: -0.10, dz: -0.58, heading: -Math.PI / 2, posture: "working" },
-  { dx: -1.55, dz: 0.48, heading: 0, posture: "standing" },
-  { dx: 1.55, dz: 0.48, heading: Math.PI, posture: "standing" },
 ];
 
 // Living room: sofa cushions facing the coffee table, plus standing spots for family conversation.
@@ -65,13 +68,15 @@ function normalizeMinute(minute: number): number {
   return wrapped < 0 ? wrapped + 1440 : wrapped;
 }
 
-// Map local time of day to the household's current room phase.
-export function housePhase(minute: number | undefined): HousePhase {
+// Map local time of day to the household's current room phase: asleep, up and about in the living room before
+// breakfast, at the kitchen table for breakfast and dinner, in the living room after dinner.
+export function housePhase(minute: number | undefined, meals: HouseholdMeals = USUAL_MEALS): HousePhase {
   if (minute === undefined || !Number.isFinite(minute)) return "day";
   const m = normalizeMinute(minute);
-  if (m >= SLEEP_START || m < SLEEP_END) return "sleep";
-  if ((m >= SLEEP_END && m < MORNING_END) || (m >= DINNER_START && m < DINNER_END)) return "kitchen";
-  if (m >= DINNER_END && m < SLEEP_START) return "living";
+  if (m >= SLEEP_START || m < Math.min(SLEEP_END, meals.breakfast.start)) return "sleep";
+  if (mealAt(meals, m)) return "kitchen";
+  if (m < meals.breakfast.start) return "living";
+  if (m >= meals.dinner.end && m < SLEEP_START) return "living";
   return "day";
 }
 
@@ -105,7 +110,7 @@ export function houseRoomSpot(
   const target = findRoom(site, roomType);
   if (!target) return undefined;
   const floor = readFloor(site.building, target.floor);
-  const passage = floor.passages[target.roomIndex];
+  const passage = passageOf(floor, target.roomIndex);
   if (!passage) return undefined;
   const [left, right, back, front] = passage.bounds;
   const width = right - left;
@@ -116,7 +121,7 @@ export function houseRoomSpot(
   const slot = slots[memberIndex % slots.length]!;
   const overflow = Math.floor(memberIndex / slots.length);
   const member = site.members[memberIndex];
-  const memberScale = member?.householdRole === "child" ? CHILD_SCALE : 1;
+  const memberScale = member ? bodyScaleOf(member) : 1;
 
   const dx = slot.dx + (overflow ? (overflow % 2 ? 0.32 : -0.32) : 0);
   const dz = slot.dz + (overflow ? 0.25 * overflow : 0);
@@ -148,9 +153,10 @@ export function houseRoutineSpot(
   minute: number | undefined,
   readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
   bed: (household: string, personId: string) => PlacedBedSite | undefined,
+  meals?: HouseholdMeals,
 ): HouseRoutineSpot | undefined {
   if (!site || site.kind !== "house") return undefined;
-  const phase = housePhase(minute);
+  const phase = housePhase(minute, meals);
   if (phase === "day") return undefined;
   if (phase === "sleep") {
     const berth = bed(site.id, personId);

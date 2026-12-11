@@ -153,7 +153,7 @@ const roles: Record<AddedGroupType, readonly string[]> = {
 // A workplace's roles by what it is, found in its building's use, else its name: the first is the one who runs it.
 const workRoles: [RegExp, readonly string[]][] = [
   [/bak/i, ["Head baker", "Baker", "Shop assistant"]],
-  [/school|college|academy/i, ["Head teacher", "Teacher", "Teaching assistant"]],
+  [/school|college|universit|academy|kindergarten|nursery/i, ["Head teacher", "Teacher", "Teaching assistant"]],
   [/pharmac/i, ["Pharmacist", "Pharmacy assistant", "Cashier"]],
   [/gym/i, ["Gym manager", "Trainer", "Receptionist"]],
   [/cinema/i, ["Cinema manager", "Projectionist", "Usher"]],

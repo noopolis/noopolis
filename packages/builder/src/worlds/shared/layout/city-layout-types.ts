@@ -2,7 +2,7 @@ import type { Person, Team } from "@noopolis/model";
 import type { BuildingLayout } from "./building-layout.ts";
 import type { Point3 } from "./street-turns.ts";
 
-export interface FloorRoom { type: string; name: string; people: Person[]; child?: boolean }
+export interface FloorRoom { type: string; name: string; people: Person[]; child?: boolean; staffOnly?: boolean }
 export interface FloorPlan { rooms: FloorRoom[]; floors: FloorRoom[][]; bedrooms: number; desks: number }
 export interface EmptyPlan { rooms: never[]; floors: never[][] }
 export type PlacePlan = FloorPlan | BuildingLayout | EmptyPlan;

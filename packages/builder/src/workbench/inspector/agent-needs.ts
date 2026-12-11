@@ -1,7 +1,7 @@
 // Seek-deterministic, body-keyed needs, optional budget and society vitals aggregates.
 // Computes energy, hunger, social, mood and optional credits directly from (bodyId, tick, minute,
 // place metadata, weather, transit state) with zero imperative accumulator drift and zero English regexes.
-import { isHousehold, placePurpose, type Person, type PlaceKind, type Society, type Team } from "@noopolis/model";
+import { isHousehold, placePurpose, type Person, type PlaceKind, type Society, type Team, isMinor } from "@noopolis/model";
 import type { FrameAgent, LiveWeather } from "../../simulation/live/index.ts";
 import type { LiveAgentVitals, LiveEconomySummary } from "../../worlds/contract/index.ts";
 import { classifyPlace } from "./agent-needs-places.ts";
@@ -222,7 +222,7 @@ const isWaiting = (fa: FrameAgent | undefined): boolean =>
   Boolean(fa?.awaitingEntry || (fa?.stage && WAITING_STAGES.has(fa.stage.toLowerCase())));
 
 function bodyHasWorkplace(byId: ReadonlyMap<string, Team>, members: readonly Person[]): boolean {
-  return members.some((p) => p.householdRole !== "child" && p.teamIds.some((tid) => {
+  return members.some((p) => !isMinor(p) && p.teamIds.some((tid) => {
     const team = byId.get(tid);
     return Boolean(team && !isHousehold(team) && team.groupType !== "Mind"
       && placePurpose({ use: team.buildingUse, kind: team.mapSymbol, affordances: team.affordances }).needs.includes("work"));
