@@ -32,11 +32,12 @@ Rules:
 
 Run `blender -b --factory-startup --python-exit-code 1 --python blender/build_people.py` from `packages/builder`.
 Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body faces +X with Y up, Z to its right.
+`people_tailoring.py` refines the close surfaces, sculpts muscle and fabric and bakes the shade fields.
 `people_mesh.py` binds the parts to the armature. The joint table in extras uses the order of `body-skeleton.ts`,
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
-fits the parts to the build and seat before instancing them. The head frame carries Blender hats and mid-distance
-faces, the existing close expressions and each person's hair.
-The plain crowd model needs no download.
+fits the parts to the build and seat before instancing them. The head frame carries hats, hair and expressions.
+`look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
+check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.
 
 ## Interior kit
 
