@@ -21,7 +21,15 @@ export const agentMind = (society: Society, person: Person): AgentMind =>
   ({ body: agentBody(society, person), rules: person.mind?.rules ?? "deterministic", voice: person.mind?.voice ?? false });
 
 /** A person's private inner council before one line: who pushed for what, whom it followed, what it said. */
-export interface MindCouncil { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: { part: string; text: string }[]; winner: string; said: string }
+export interface MindCouncil { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: { part: string; text: string }[]; winner: string; said: string; note?: string }
+
+/** Everything behind one line said aloud: each reply asked of the model with its prompt (the person's own last), the
+ * parts' pushes and whom the person followed (none for a plain voice), and the tries turned down before it. */
+export interface MindLineTrace {
+  agent: string; place: string; time: string; beat: number; said: string;
+  asks: { who: string; system: string; prompt: string; reply: string }[];
+  pushes: { part: string; text: string }[]; winner: string; note?: string; turnedDown: { text: string; why: string }[];
+}
 
 export interface MindEvent {
   kind: "act" | "voice" | "say" | "state" | "council";
@@ -142,7 +150,7 @@ export function mindWorker(projectId: string): Worker {
       if (event.kind === "act" && event.go && event.agent) window.dispatchEvent(new CustomEvent("noopolis-mind-go", { detail: { actor: event.agent, ...event.go } }));
       if ((event.kind === "voice" || event.kind === "say") && event.agent && event.text) {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
-        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where, frames.get(projectId)?.tick);
+        noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where, frames.get(projectId)?.tick, event.beat);
       }
       const deed = event.kind === "act" && event.agent && event.text ? deedOf(event.text, !!event.go) : null;
       if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time, undefined, frames.get(projectId)?.tick);
@@ -161,6 +169,7 @@ export function onMindEvent(listener: (projectId: string, event: MindEvent) => v
 type Ask =
   | { op: "export" }
   | { op: "history" | "memories" | "councils"; agent: string }
+  | { op: "line"; agent: string; beat: number; text?: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
   | { op: "add-memory"; agent: string; text: string }
   | { op: "holding"; agent: string; tick?: number }

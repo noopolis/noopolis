@@ -58,7 +58,7 @@ describe("a couple's talk over a day", () => {
   it("remembers the whole day: a line said before the last HEARD lines is still no reply", async () => {
     let n = 0;
     const first = "The kettle is on and the yerba is fresh, Julián.";
-    const { room } = await couple((name) => {
+    const { room } = await couple(() => {
       n += 1;
       return "FOLLOW: Ego\nSAY: " + (n === 1 ? first : n === HEARD + 4 ? first : fresh(n));
     }, 2 * (HEARD + 6) + 4);
@@ -74,7 +74,7 @@ describe("a couple's talk over a day", () => {
 
   it("keeps everything behind each line said: every prompt, the raw replies, the parts and the turned-down tries", async () => {
     let n = 0;
-    const { room, traces } = await couple((name) => {
+    const { room, traces } = await couple(() => {
       n += 1;
       return n === 2 ? "FOLLOW: Ego\nSAY: Did you see the phone, Mara?" : "FOLLOW: Ego\nSAY: " + (n === 1 ? "Did you see the phone?" : fresh(n));
     }, 6);

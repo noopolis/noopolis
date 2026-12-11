@@ -18,7 +18,8 @@ export type SocietyRequest =
   | { type: "ask"; id: number; op: "export" }
   | { type: "ask"; id: number; op: "holding"; agent: string; tick?: number }
   | { type: "ask"; id: number; op: "till"; place: string }
-  | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit };
+  | { type: "ask"; id: number; op: "edit"; agent: string; edit: LiveEdit }
+  | { type: "ask"; id: number; op: "line"; agent: string; beat: number; text?: string };
 
 let mind: Promise<SocietyModule> | undefined;
 const loadSociety = (): Promise<SocietyModule> => {
@@ -44,6 +45,7 @@ async function answer(request: Extract<SocietyRequest, { type: "ask" }>): Promis
     case "history": return society ? society.history(request.agent) : { messages: [], contacts: [] };
     case "memories": return listMemories(loaded, request.agent);
     case "councils": return (society ?? stopped)?.councils(request.agent) ?? [];
+    case "line": return (society ?? stopped)?.line(request.agent, request.beat, request.text) ?? null;
     case "edit-memory": return editMemory(loaded, request.agent, request.memoryId, request.text);
     case "add-memory": return addMemory(loaded, request.agent, request.text);
     case "export": return (society ?? stopped)?.files() ?? [];

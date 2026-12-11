@@ -86,6 +86,7 @@ export {
   runsInWorld,
   type AgentMind,
   type MindCouncil,
+  type MindLineTrace,
   type MindEvent,
   type MindHistory,
   type MindMemory,

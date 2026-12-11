@@ -16,6 +16,7 @@ import { networkRoom, networkRooms } from "./society-networks.ts";
 import { HEARD, placeRoom, roomTalk, spokenLine } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 import type { Council } from "./society-council.ts";
+import { lineRecords } from "./society-lines.ts";
 import { verbTools } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { talkFromRecord, type Decision, type HistoryMessage } from "./society-history.ts";
@@ -190,7 +191,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // A person with inner parts talks and deliberates on its own model, else on the narrator's; a voice on the narrator's.
   const talkModel = (spec: AgentMindSpec): RunModel | null =>
     spec.parts?.length ? options.models[spec.id] ?? options.narrator : spec.voice ? options.narrator : null;
-  const councils = new Map<string, Council[]>();
+  const records = lineRecords();
 
   let beat = 0;
   let stopped = false;
@@ -201,9 +202,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
   };
   const narrate = async (spec: AgentMindSpec, action: BodyAction, at: number, from: string): Promise<void> => {
-    const said = await narratorLine(narratorSystem(spec), narratorPrompt(view.time, spec, from, action));
+    const system = narratorSystem(spec), prompt = narratorPrompt(view.time, spec, from, action), time = view.time;
+    const said = await narratorLine(system, prompt);
     const line = inWorld(spokenLine(said, spec.name));
-    if (!stopped && line) post({ kind: "voice", agent: spec.id, text: line, beat: at });
+    if (stopped || !line) return;
+    records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
+    post({ kind: "voice", agent: spec.id, text: line, beat: at });
   };
   const acted = (spec: AgentMindSpec, action: BodyAction, at: number): void => {
     if (last.get(spec.id) === action.text) return;
@@ -259,10 +263,12 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     speak: (spec) => { const run = talkModel(spec); return run && ((system, prompt) => lineOn(run, system, prompt)); },
     heard: (agent) => talkOf(world.of(agent), agent).slice(-HEARD).map((line) => (line.heard ? line.from : nameOf(line.from)) + ": \u201c" + line.text + "\u201d"),
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
-    said: (agent, place, text) => { if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat }); },
+    said: (agent, place, text, trace) => {
+      records.trace(trace);
+      if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat: trace.beat });
+    },
     deliberated: (council) => {
-      const kept = [...councils.get(council.agent) ?? [], council].slice(-20);
-      councils.set(council.agent, kept);
+      records.council(council);
       if (!stopped) post({ kind: "council", agent: council.agent, council });
     },
     failed: (error) => state(scrub(error)),
@@ -355,8 +361,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       return holding;
     },
     stop(): void { stopped = true; clearInterval(timer); state("stopped"); },
-    /** A person's last private councils, oldest first. */
-    councils: (agentId: string): Council[] => councils.get(agentId) ?? [],
+    /** Every private council a person held in this run, oldest first. */
+    councils: (agentId: string): Council[] => records.councils(agentId),
+    /** Everything behind the line an agent said aloud on `beat`: prompts, raw replies, pushes. */
+    line: records.line,
     /** Every LLM body's Daimon runtime home and Mneme ledger, at the paths a local run exports them. */
     files: async () => [...await capture.files([...sessions.keys()]), { path: WORLD_RECORD, text: world.record.map((entry) => JSON.stringify(entry)).join("\n") + "\n" }],
     async history(agentId: string): Promise<AgentHistory> {
