@@ -120,6 +120,9 @@ export const startsSky = (frame: { tick: number; sought?: boolean | undefined },
 // Projects the viewer paused in this page. Leaving the world for another view and coming back keeps them paused.
 const pausedProjects = new Set<string>();
 export const startsRunning = (projectId: string, autoplay: boolean): boolean => autoplay && !pausedProjects.has(projectId);
+/** Whether a world plays as it opens: only once someone lives in it. An empty city waits, so its clock does not run
+ *  while the first home is placed and the first Play is the user's. */
+export const playsOnOpen = (people: number): boolean => people > 0;
 export function rememberRunning(projectId: string, running: boolean): void {
   if (running) pausedProjects.delete(projectId);
   else pausedProjects.add(projectId);

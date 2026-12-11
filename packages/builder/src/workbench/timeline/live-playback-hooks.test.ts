@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { rememberRunning, startsRunning, startsSky } from "./live-playback-hooks.ts";
+import { playsOnOpen, rememberRunning, startsRunning, startsSky } from "./live-playback-hooks.ts";
 
 test("a paused world stays paused when the viewer comes back from another view", () => {
   assert.equal(startsRunning("town", true), true, "a world opens playing");
@@ -17,4 +17,13 @@ test("only a seek the viewer asked for, a restart or a step back starts the sky 
   assert.equal(startsSky({ tick: 31, sought: false }, 30, false), false);
   assert.equal(startsSky({ tick: 0 }, 30, true), true);
   assert.equal(startsSky({ tick: 28, sought: true }, 30, true), true);
+});
+
+test("an empty city opens paused and stays paused while its first people are added, until Play", () => {
+  assert.equal(startsRunning("empty-town", playsOnOpen(0)), false);
+  rememberRunning("empty-town", false);
+  assert.equal(startsRunning("empty-town", playsOnOpen(3)), false, "adding a household does not start the clock");
+  rememberRunning("empty-town", true);
+  assert.equal(startsRunning("empty-town", playsOnOpen(3)), true);
+  assert.equal(startsRunning("lived-in", playsOnOpen(63)), true, "a city with people plays as it opens");
 });

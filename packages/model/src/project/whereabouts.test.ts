@@ -157,4 +157,8 @@ test("what settling made is said in plain words, so nothing appears without the 
   assert.match(note, new RegExp("Ana Doe now works at " + worksAt(s, ana)?.name + "\\."));
   assert.match(note, /Mia Doe now goes to school at Westerpark School\./);
   assert.equal(settledNote(settleWhereabouts(s, s.people)), "", "settling again makes nothing and says nothing");
+  const kanaal = s.teams.find((team) => team.id === "kanaal");
+  assert.ok(kanaal);
+  kanaal.name = "Kanaal Co.";
+  assert.doesNotMatch(settledNote({ people: 1, homes: [], jobs: [{ person: ana, place: kanaal }] }), /\.\.$/, "one full stop after a name that ends in one");
 });

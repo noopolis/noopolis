@@ -135,7 +135,7 @@ export function settledNote(settled: Settled): string {
   for (const [place, who] of byPlace) {
     const school = who.every((person) => person.householdRole === "child");
     lines.push(listed(who.map((person) => person.name)) + (school ? " now go" + (who.length === 1 ? "es" : "") + " to school at "
-      : " now work" + (who.length === 1 ? "s" : "") + " at ") + place.name + ".");
+      : " now work" + (who.length === 1 ? "s" : "") + " at ") + place.name + (/[.!?]$/u.test(place.name) ? "" : "."));
   }
   return lines.join(" ");
 }
