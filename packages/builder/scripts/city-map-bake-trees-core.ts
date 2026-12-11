@@ -5,7 +5,8 @@
 import { TREE_KINDS, registerHeightM, treeKindOf, type TreeKind } from "../src/worlds/engines/street/layout/city-tree-species.ts";
 import { MAP_QUANTUM } from "../src/worlds/engines/street/layout/city-map-format.ts";
 
-export interface RegisterTree { id: number; lon: number; lat: number; species: string; height: string; year: number }
+// A register's tree: its height as a class ("d. 12 tot 15 m.", Amsterdam) or in metres (`heightM`, Berlin).
+export interface RegisterTree { id: number | string; lon: number; lat: number; species: string; height: string; year: number; heightM?: number }
 type P = readonly [number, number];
 
 // A mapped tree this near a register tree (units) is that tree surveyed twice: the register's place wins. So a second
@@ -28,7 +29,7 @@ const snap = (v: number): number => Math.round(v * MAP_QUANTUM) / MAP_QUANTUM;
 export function bakeTrees(register: readonly RegisterTree[], mapped: readonly P[], project: (lat: number, lon: number) => P,
   inside: (p: P) => boolean): BakedTrees {
   const kept = register.map((t) => ({ at: project(t.lat, t.lon), t })).filter(({ at }) => inside(at))
-    .map(({ at, t }) => ({ at: [snap(at[0]), snap(at[1])] as [number, number], kind: treeKindOf(t.species), height: Math.round(registerHeightM(t.height)) }));
+    .map(({ at, t }) => ({ at: [snap(at[0]), snap(at[1])] as [number, number], kind: treeKindOf(t.species), height: Math.round(t.heightM ?? registerHeightM(t.height)) }));
   const grid = new Map<string, P[]>(), cell = SAME_TREE;
   const key = (x: number, z: number): string => Math.floor(x / cell) + "," + Math.floor(z / cell);
   for (const { at } of kept) {

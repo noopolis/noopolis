@@ -81,6 +81,10 @@ export interface InteriorFinish {
   // Wall tiles behind a kitchen's counter and in wet rooms, and the timber of beams and trusses.
   tiles?: string | undefined;
   beams?: string | undefined;
+  // The glazed tiles of a tall tiled stove in the living room (a Berlin Altbau's Kachelofen), and the veneer of a wall
+  // unit along its side wall (a Plattenbau's Schrankwand): pieces a typology stands where its flats have them.
+  stove?: string | undefined;
+  wallUnit?: string | undefined;
 }
 
 export interface PlanLabel { name: string; at: Point3 }

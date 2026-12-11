@@ -24,7 +24,13 @@
       [52.5259, 13.4048, 52.5355, 13.4210]
     ],
     "clip": "extent",
-    "maxBytes": 3000000
+    "maxBytes": 3000000,
+    "treeRegister": {
+      "url": "https://gdi.berlin.de/services/wfs/baumbestand",
+      "format": "wfs",
+      "layers": ["baumbestand:strassenbaeume", "baumbestand:anlagenbaeume"],
+      "attribution": "Trees: Baumbestand Berlin, Senatsverwaltung für Mobilität, Verkehr, Klimaschutz und Umwelt (dl-de/zero-2.0)"
+    }
   },
   "arrival": [52.5245, 13.3695],
   "numbering": [52.5186, 13.3982],
@@ -133,12 +139,19 @@
     "historicBefore": 1850,
     "historicRoof": "hipped"
   },
+  "streetscape": {
+    "altbauFronts": true,
+    "litfassColumns": true,
+    "metroEntrances": true,
+    "monuments": [{ "id": "neptunbrunnen", "at": [52.51917, 13.40694], "builder": "berlin/neptunbrunnen" }]
+  },
   "landmarks": {
     "brandenburger-tor": "berlin/brandenburger-tor",
     "reichstag": "berlin/reichstag",
     "fernsehturm": "berlin/fernsehturm",
     "berliner-dom": "berlin/berliner-dom",
     "rotes-rathaus": "berlin/rotes-rathaus",
+    "marienkirche": "berlin/marienkirche",
     "altes-museum": "berlin/altes-museum",
     "konzerthaus": "berlin/konzerthaus",
     "hauptbahnhof": "berlin/hauptbahnhof",

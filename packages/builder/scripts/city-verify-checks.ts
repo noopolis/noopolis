@@ -158,6 +158,13 @@ function mapChecks(id: string, city: City, check: Add): void {
     neededWays.every((kind) => kinds.has(kind as never)) && map.cover.some((cover) => cover.kind === "square"), [...kinds].join(", "));
   check("Map", "water and land cover", map.water.length > 0 && map.cover.length > 0 && map.trees.length > 0,
     map.water.length + " water, " + map.cover.length + " cover, " + map.trees.length + " trees");
+  const register = city.definition.map.treeRegister;
+  if (register) {
+    const kinds = map.treeKinds ?? [], known = kinds.filter((kind) => kind !== "unknown").length;
+    check("Map", "trees by species from the city's tree register, credited beside OpenStreetMap",
+      kinds.length === map.trees.length && known * 2 > kinds.length && raw.attribution.includes(register.attribution),
+      known + " of " + map.trees.length + " trees with a species");
+  }
   const needsRail = !historical && (city.definition.transport.tram || !!city.definition.transport.trains);
   if (needsRail) check("Map", "rail and tram tracks and stops", map.rails.length > 0 && map.stops.length > 0, map.rails.length + " rails, " + map.stops.length + " stops");
   else if (!historical && (city.definition.transport.bus || city.definition.transport.lines?.length))

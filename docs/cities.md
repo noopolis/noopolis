@@ -73,9 +73,11 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   takes the convex hull of the named waterways and the extra points, grown by `grow` units (Amsterdam's
   Singelgracht ring closed along the IJ).
 - `map.maxBytes`: the bake's size budget, checked by the verifier.
-- `map.treeRegister` (optional): the city's open tree register (`url`, a DSO REST endpoint, and the `attribution` its
-  licence asks for). The bake then takes every register tree inside the outline with its species and height class,
-  keeps the mapped trees the register lacks, and the view draws each tree as its species (`city-tree-*.ts`).
+- `map.treeRegister` (optional): the city's open tree register (`url`, and the `attribution` its licence asks for).
+  `format` is `dso` (a DSO REST endpoint, Amsterdam's, the default) or `wfs` (an OGC WFS with GeoJSON output, read
+  `layers` by layer: Berlin's Baumbestand, its street and park trees). The bake then takes every register tree inside
+  the outline with its species and height (the metres a WFS gives, else the height class), keeps the mapped trees the
+  register lacks, and the view draws each tree as its species (`city-tree-*.ts`). The verifier checks the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
@@ -91,6 +93,13 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   matches none keeps the plain flats. The finishes are the skin's, by typology id (`layout/city-home-finishes.ts`).
 - `landmarks`: landmark area ids to bespoke builders (`<city>/<name>`, registered in code). The landmark's name in
   `areas.geo.json` is the mapped name the builder is found by.
+- `streetscape` (optional): street-level dressing by flag. Besides the Tokyo, classical and Rio de la Plata sets,
+  `altbauFronts` gives house and shop fronts Gruenderzeit stucco (window surrounds, hoods, string courses, a
+  rusticated ground floor), Altbau balconies and a main cornice, and Plattenbau slabs their loggia stacks;
+  `litfassColumns` stands advertising columns on street corners and `metroEntrances` a U-Bahn entrance on the
+  pavement either side of the street over each mapped metro station. `monuments` places what the map holds as no
+  building (Berlin's Neptunbrunnen) by `id`, `at` (latitude, longitude) and `builder` (`layout/city-monument-builders.ts`),
+  drawn on the street detail tiles.
 - `canals.quayDropM`: how far, in metres, the canal water lies below the street (Amsterdam: 2). The view sinks the
   water by it behind brick quay walls with a stone coping, lifts the bridges on arches over it, floats the houseboats
   on it and sails boats along the canals. Omitted, the water lies flush with the street.

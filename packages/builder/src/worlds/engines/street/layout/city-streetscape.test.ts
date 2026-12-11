@@ -14,12 +14,15 @@ describe("city-streetscape", () => {
   const map = cityMap("tokyo");
 
   it("leaves cities without streetscape config untouched", () => {
-    for (const id of ["amsterdam", "berlin", "florence", "paris"]) {
+    for (const id of ["amsterdam", "florence", "paris"]) {
       expect(cityStreetscape(id)).toBeUndefined();
       expect(hasStreetscapeDetail(id)).toBe(false);
     }
     expect(cityStreetscape("tokyo")?.buildingDressing).toBe("zakkyo");
     expect(hasStreetscapeDetail("tokyo")).toBe(true);
+    // Berlin dresses its fronts and pavement only: no Tokyo poles, wires or vending machines.
+    expect(cityStreetscape("berlin")?.utilityPoles).toBeUndefined();
+    expect(hasStreetscapeDetail("berlin")).toBe(true);
   });
 
   it("resolves districts from areas.geo.json without hardcoded coordinates", () => {

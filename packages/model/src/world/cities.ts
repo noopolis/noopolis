@@ -121,6 +121,16 @@ const streetscapeSchema = z.strictObject({
   roofTerraces: z.boolean().optional(),
   balconies: z.boolean().optional(),
   shopAwnings: z.boolean().optional(),
+  // Berlin's Gruenderzeit dressing: stucco window surrounds, hoods and string courses on house and shop fronts, stacked
+  // balconies with iron railings and a projecting main cornice on Altbau fronts, and loggia stacks on Plattenbau slabs.
+  altbauFronts: z.boolean().optional(),
+  // Berlin's pavement: Litfass advertising columns at street corners and U-Bahn entrances (stairs, railings and the
+  // blue U sign) on the pavement beside each mapped metro station.
+  litfassColumns: z.boolean().optional(),
+  metroEntrances: z.boolean().optional(),
+  // Free-standing monuments OpenStreetMap maps as no building (a fountain on a square): where each stands and the
+  // builder that draws it on the street detail tiles.
+  monuments: z.array(z.strictObject({ id: slug, at: latLon, builder: z.string().min(1) })).optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 
@@ -303,9 +313,13 @@ export const cityDefinitionSchema = z.strictObject({
     // Open data the bake takes beside OpenStreetMap where it maps little: building volumes from a cadastral
     // shapefile (height in metres per volume, volumes of one lot joined by storey) and street trees from a CSV.
     imports: z.array(mapImportSchema).optional(),
-    // An open tree register (a DSO-style GeoJSON API with species, height class and planting year per tree) that
-    // gives each baked tree its species, height and age (scripts/city-trees-fetch.ts, city-trees-bake.ts).
-    treeRegister: z.strictObject({ url: z.url(), attribution: z.string().min(1) }).optional(),
+    // An open tree register with species and height per tree that gives each baked tree its species and height
+    // (scripts/city-trees-fetch.ts, city-map-bake-trees.ts): a DSO-style GeoJSON API (Amsterdam, the default) or an
+    // OGC WFS whose `layers` (Berlin's street and park trees) give the botanical name and the height in metres.
+    treeRegister: z.strictObject({
+      url: z.url(), attribution: z.string().min(1),
+      format: z.enum(["dso", "wfs"]).optional(), layers: z.array(z.string().min(1)).min(1).optional(),
+    }).optional(),
     // A city too large for one file bakes into square pages of `size` units on a grid from the extent's near left
     // corner, each under `maxBytes`, with a whole-city overview under `overviewBytes` (docs/cities.md, "Paged cities").
     pages: z.strictObject({

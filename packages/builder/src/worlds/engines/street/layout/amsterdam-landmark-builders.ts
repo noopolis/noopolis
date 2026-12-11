@@ -96,7 +96,8 @@ const PALEIS: MapLandmark = {
 
 // A hall church's plan: its nave (the largest gabled part) sets the axis, its body (the largest part standing) the
 // hall's width, and the organ stands at the west end of the hall.
-function hallChurch(pieces: readonly MapBuilding[], b: MapBuilding, eave: number, church: Omit<LandmarkPlan, "axis" | "hall" | "eave" | "fixtures">,
+/** A hall church's plan: its nave the hall along the church's axis, the organ at its west end and the given furnishing. */
+export function hallChurch(pieces: readonly MapBuilding[], b: MapBuilding, eave: number, church: Omit<LandmarkPlan, "axis" | "hall" | "eave" | "fixtures">,
   furnish: Omit<ChurchInterior, "organ" | "pillars">): LandmarkPlan {
   const largest = (list: readonly MapBuilding[]): MapBuilding | undefined => [...list].sort((p, q) => ringArea(q.rings[0] ?? []) - ringArea(p.rings[0] ?? []))[0];
   const nave = largest(pieces.filter((p) => p.roof === "gabled")), body = largest(pieces.filter((p) => p.top > 3)) ?? b;
