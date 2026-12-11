@@ -34,7 +34,8 @@ Run `blender -b --factory-startup --python-exit-code 1 --python blender/build_pe
 Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body faces +X with Y up, Z to its right.
 `people_mesh.py` binds the parts to the armature. The joint table in extras uses the order of `body-skeleton.ts`,
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
-fits the parts to the build and seat before instancing them. The face, hair and hats use the existing head frame.
+fits the parts to the build and seat before instancing them. The head frame carries Blender hats and mid-distance
+faces, the existing close expressions and each person's hair.
 The plain crowd model needs no download.
 
 ## Interior kit

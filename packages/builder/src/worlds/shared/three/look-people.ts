@@ -148,15 +148,15 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft };
     const detail = (name: string, draw: (sink: MeshSink) => void): void => { art.parts.push(headDetail(art, name, draw)); };
     if (pose === "sleeping") {
-      detail("sleep/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawCloseFace(sink, p.age, p, "neutral", true));
+      if (fine) detail("sleep/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawCloseFace(sink, p.age, p, "neutral", true));
       if (hair !== "bald") detail("sleep/hair", (sink) => drawHair(sink, skull, "short", "none"));
       return art;
     }
-    if (hair !== "bald") detail("hair/" + hair + hat, (sink) => drawHair(sink, skull, hair, hat));
-    if (hat !== "none") detail("hat/" + hat, (sink) => drawHat(sink, skull, hat));
+    const simple = !fine && hat === "none" && farHair(hair);
+    if (simple) detail("mid/" + simple, (sink) => drawFarHair(sink, p.age, simple, true));
+    else if (hair !== "bald") detail("hair/" + hair + hat, (sink) => drawHair(sink, skull, hair, hat));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
     if (glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
-    if (!fine) detail("plain/" + p.eyes + p.brows + p.nose + p.mouth, (sink) => drawFace(sink, p.age, p));
     return art;
   };
   const faces = new Map<string, CityMesh>();

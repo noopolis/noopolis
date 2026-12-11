@@ -2,7 +2,7 @@ import { bone, gaitKinds, restSkeleton, robotSeatHeight, type MeshSkin, type Poi
 import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { accent, lookPart, lower, shin, shoes, skin, sleeve, tinted, type MeshSink } from "./look-kit.ts";
+import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type MeshSink } from "./look-kit.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
@@ -88,12 +88,14 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
   const skirt = cut === "skirt" || cut === "dress";
   const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
+    eye: trim, hair, lips: "#703d33", hat: accent,
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
     ? [height - .56, .164 + ahead, -across] : [ahead, height + offset, across];
-  const part = (name: string, variant = ""): CityMesh => weightedPart(key + name + variant, base, (sink, weights) => {
+  const part = (name: string, variant = "", onHead = false): CityMesh => weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
+    + name + variant, base, (sink, weights) => {
     const source = file.meshes.get(name);
     if (!source) throw new Error("Missing person mesh: " + name);
     const { indices, positions, partOf, fields } = source;
@@ -103,6 +105,10 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
       let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
       if (name === "head") value = headMap(skull(person, raw));
+      else if (onHead) {
+        const factor = person.age === "child" ? .82 * 1.14 : .75;
+        value = headMap([.01 + (raw[0] - .01) * factor, .8 + (raw[1] - .8) * factor, raw[2] * factor]);
+      }
       else if (sitting) {
         const primary = seated(value, first, base), other = seated(value, second, base);
         value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
@@ -123,7 +129,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   };
   const shape = person.age === "adult" ? person.presents : person.age;
   const parts = lying ? [part("quilt")] : [part(shape, top), part("arms", top), part("legs", skirt ? "/bare" : "")];
-  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape));
+  parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape, true));
+  if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
   if (lying) return { parts, carry, skin: base, headMap };
   if (!skirt && !coat) parts.push(part("waist"));

@@ -46,7 +46,8 @@ const coarseStep = .1, cache = new Map<string, { t: number; pose: Float32Array<A
 export function restingPose(skin: MeshSkin | undefined, id: string, place: RestPlace, t: number, mate: Mate | undefined,
   talking: (id: string) => boolean, coarse: boolean): Posed | undefined {
   if (!skin) return undefined;
-  const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t, key = `${id}|${place.kind}|${mate?.id ?? ""}|${skin.rest.kind}`;
+  const at = coarse ? Math.floor(t / coarseStep) * coarseStep : t;
+  const key = `${id}|${place.kind}|${mate?.id ?? ""}|${skin.rest.kind}|${skin.measures.armZ}|${skin.rest.seat}`;
   const kept = cache.get(key);
   if (kept && kept.t === at) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;

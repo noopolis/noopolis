@@ -127,6 +127,29 @@ def head(model):
         model.oval("skin", (0, .912, side * .071), (.015, .024, .012), 3)
         if model.fine:
             model.oval("skin", (.005, .915, side * .081), (.007, .013, .003), 3, .8)
+        else:
+            model.oval("eye", (.089, .921, side * .029), (.006, .009, .013), 3)
+            model.cord("hair", [(.096, .94, side * .013), (.09, .944, side * .029), (.079, .941, side * .047)], .004, 3)
+    if not model.fine:
+        model.oval("skin", (.096, .901, 0), (.014, .018, .013), 3)
+        model.cord("lips", [(.085, .875, -.021), (.091, .873, 0), (.085, .875, .021)], .004, 3)
+
+
+def hats(model):
+    for hat in ("brim", "cap", "beanie", "flatcap"):
+        model.select(hat)
+        height = .064 if hat == "beanie" else .042 if hat == "flatcap" else .056
+        edge = .953 if hat != "beanie" else .943
+        model.loft("hat", [(edge, .006, 0, .096, .086, 3), (edge + height * .38, 0, 0, .095, .08, 3),
+                           (edge + height * .84, -.003, 0, .064, .061, 3), (edge + height, -.007, 0, .022, .021, 3)])
+        if hat == "beanie":
+            model.loft("hat", [(edge, .006, 0, .099, .089, 3), (edge + .021, .002, 0, .097, .087, 3)], shade=.82)
+            model.oval("hat", (-.006, edge + height + .014, 0), (.023, .021, .024), 3)
+        else:
+            radius = .144 if hat == "brim" else .062 if hat == "cap" else .048
+            center = 0 if hat == "brim" else .077
+            wide = .138 if hat == "brim" else .077
+            model.loft("hat", [(edge - .006, center, 0, radius, wide, 3), (edge, center, 0, radius, wide, 3)], shade=.9)
 
 
 def garments(model):
@@ -215,6 +238,7 @@ def main():
         arms(model)
         legs(model)
         head(model)
+        hats(model)
         garments(model)
         bags(model)
         quilt(model)
