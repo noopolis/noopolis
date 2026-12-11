@@ -33,8 +33,8 @@ const starters: Bundle[] = [
       staff: { type: "people", label: "Staff" },
       machine: { type: "text", label: "Machine", default: "espresso machine" },
     },
-    roles: { staff: "staff, serves customers", visitor: "customer, here to order or be served" },
-    rules: "{rules} Staff go to the counter and use the {machine} to prepare customer orders.", staff: "{staff}", spots: ["counter"],
+    roles: { staff: "staff, serves customers by taking orders and preparing menu items", visitor: "customer, here to order or be served" },
+    rules: "{rules} Staff offer customers an item from the menu. To serve it, staff go to the counter, use the {machine} to make the item, and call the customer to collect it.", staff: "{staff}", spots: ["counter"],
     signs: [{ text: "Menu: {menu}", at: "counter", big: true }],
     things: {
       machine: { label: "{machine}", at: "counter", actions: { "make {menu.item}": { who: "staff", takes: "1m", gives: { label: "{menu.item}", kind: "goods", use: "{menu.use}" } } } },

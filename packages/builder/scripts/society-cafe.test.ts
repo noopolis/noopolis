@@ -73,7 +73,7 @@ describe("a cafe scene on the scripted model", () => {
     const files = await started.files();
     const world = (files.find((file) => file.path.endsWith("world.jsonl"))?.text ?? "").split("\n").filter(Boolean).map((line) => JSON.parse(line) as { kind: string; agent?: string; band?: string; text?: string });
     const wakes = world.filter((entry) => entry.kind === "wake" && entry.agent === "max").map((entry) => entry.text ?? "");
-    expect(wakes.some((wake) => wake.includes("Max (staff, serves customers") && wake.includes("Jo (Regular, customer")
+    expect(wakes.some((wake) => wake.includes("Your role here: Max (staff, serves customers") && wake.includes("Jo (Regular, customer")
       && wake.includes("at terrace 1"))).toBe(true);
     expect(wakes.find((wake) => wake.includes("You are in Household 1"))).not.toContain("Jo (Regular, customer");
     const gusHeard = world.filter((entry) => entry.kind === "heard" && entry.agent === "gus");

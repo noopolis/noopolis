@@ -8,7 +8,8 @@ export function sceneCast(world: World, agents: readonly ScenePerson[], id: stri
   const place = world.placeOf(id);
   if (!place) return "";
   const roles = place.setup.roles;
-  const lines = agents.filter((agent) => world.placeOf(agent.id) === place).map((agent) => {
+  const here = agents.filter((agent) => world.placeOf(agent.id) === place);
+  const describe = (agent: ScenePerson): string => {
     const state = world.state.get(agent.id);
     const staff = world.isStaff(agent.id, place);
     const duty = roles ? (staff ? roles.staff : roles.visitor)
@@ -20,6 +21,10 @@ export function sceneCast(world: World, agents: readonly ScenePerson[], id: stri
     ].filter(Boolean).join(" ");
     const details = [agent.role, duty, activity].filter(Boolean).join(", ");
     return agent.name + (details ? " (" + details + ")" : "");
-  });
-  return "At " + place.name + " now: " + lines.join(". ") + ".";
+  };
+  const self = here.find((agent) => agent.id === id);
+  const others = here.filter((agent) => agent.id !== id).map(describe);
+  return [self && "Your role here: " + describe(self) + ".", others.length
+    ? "With you at " + place.name + ": " + others.join(". ") + "."
+    : "You are alone at " + place.name + "."].filter(Boolean).join(" ");
 }
