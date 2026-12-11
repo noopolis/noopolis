@@ -160,6 +160,8 @@ A city too large for one map (Buenos Aires, 203 km²) sets `map.pages` in `city.
   rules as any map over its square of `size` units (922 m), counted from the extent's near left corner snapped down
   to the size, so every backdrop tile falls in one page. Pages thin sidewalks, trees and furniture as a dense city
   must (`dense` in `city-map-bake-core.ts`).
+- Settling runs over the whole city at once (`city-map-settle-pages.ts`), so buildings either side of a page edge are
+  settled against each other, and each page keeps the changes to its own buildings.
 - `overview.json`: the whole city from afar. Each block of the city's blocks survey (`map.imports` kind `blocks`) is
   one mass at the median height of its built ground; every building of 36 m and more stands on its own; water,
   parks, avenues and rails are thinned to what reads from a kilometre up.
@@ -179,6 +181,7 @@ the part among its starts, and lets an empty simulation start in one of its dist
 node packages/builder/scripts/city-map-fetch.ts <id>
 node --conditions=noopolis-source packages/builder/scripts/city-map-import.ts <id>    # open data, split by fetch box
 node --max-old-space-size=16000 --conditions=noopolis-source packages/builder/scripts/city-map-bake-pages.ts <id> [column-row ...]
+node --max-old-space-size=24000 --conditions=noopolis-source packages/builder/scripts/city-map-settle-pages.ts <id>  # the whole city at once
 node --conditions=noopolis-source packages/builder/scripts/city-map-overview.ts <id>
 ```
 

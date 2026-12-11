@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import type { Plugin } from "vite";
 import { packageFile } from "./package-file.ts";
-import { legacyPages, pagePaths } from "@noopolis/model";
+import { cityProjection, legacyPages, pagePaths } from "@noopolis/model";
 import { routePage, withShell } from "./vite-shell.ts";
 
 const assetType: Record<string, string> = { ".webp": "image/webp", ".woff2": "font/woff2" };
@@ -100,12 +100,47 @@ const appLoader = `globalThis.__noopolisCityMap=(id)=>document.getElementById("$
   `const code=document.getElementById("${APP_CODE}");import(URL.createObjectURL(new Blob([code.textContent],` +
   `{type:"text/javascript"})));code.remove()`;
 
+// The most bytes of a paged city's pages the offline file carries.
+const OFFLINE_PAGE_BYTES = 6_000_000;
+interface OverviewPages { pages: { left: number; near: number; size: number; keys: string[]; bytes: number[] } }
+
+/** The pages of a paged city nearest its arrival point that fit OFFLINE_PAGE_BYTES. */
+async function offlinePages(folder: string, { pages }: OverviewPages): Promise<string[]> {
+  const city = JSON.parse(await readFile(path.join(folder, "city.json"), "utf8")) as { map: { origin: [number, number] }; arrival: [number, number] };
+  const [x, z] = cityProjection(city.map.origin).point(city.arrival);
+  const distance = (key: string): number => {
+    const [column = 0, row = 0] = key.split("-").map(Number);
+    return Math.hypot(pages.left + (column + 0.5) * pages.size - x, pages.near + (row + 0.5) * pages.size - z);
+  };
+  const kept: string[] = [];
+  let total = 0;
+  for (const [key, bytes] of pages.keys.map((key, i) => [key, pages.bytes[i] ?? 0] as const).sort((a, b) => distance(a[0]) - distance(b[0]))) {
+    if (total + bytes > OFFLINE_PAGE_BYTES) break;
+    kept.push(key);
+    total += bytes;
+  }
+  return kept.sort();
+}
+
 async function offlineCityMaps(): Promise<string> {
   const citiesDir = path.join(path.dirname(packageFile("@noopolis/registry", "registry.json")), "cities");
   if (!existsSync(citiesDir)) return "";
   const ids = (await readdir(citiesDir)).sort();
   const tags: string[] = [];
+  const tag = (name: string, json: string): void => {
+    tags.push('<script type="application/json" id="' + CITY_MAP_PREFIX + name + '">' + asciiScript(json).replace(/<\/script/gi, "<\\/script") + "</script>");
+  };
   for (const id of ids) {
+    // A paged city (docs/cities.md): its overview and, within OFFLINE_PAGE_BYTES, the pages nearest where visitors
+    // arrive, each an element of its own read when needed. Further pages draw as the overview in the offline file.
+    const overviewPath = path.join(citiesDir, id, "overview.json");
+    if (existsSync(overviewPath)) {
+      const overview = (await readFile(overviewPath, "utf8")).trim();
+      tag(id + ".overview", overview);
+      for (const key of await offlinePages(path.join(citiesDir, id), JSON.parse(overview) as OverviewPages))
+        tag(id + ".page." + key, (await readFile(path.join(citiesDir, id, "pages", key + ".json"), "utf8")).trim());
+      continue;
+    }
     const mapPath = path.join(citiesDir, id, "map.json"), settledPath = path.join(citiesDir, id, "settled.json");
     if (!existsSync(mapPath) || !existsSync(settledPath)) continue;
     const transitPath = path.join(citiesDir, id, "transit.json");
@@ -116,11 +151,9 @@ async function offlineCityMaps(): Promise<string> {
       existsSync(transitPath) ? readFile(transitPath, "utf8") : Promise.resolve(null),
       existsSync(trafficPath) ? readFile(trafficPath, "utf8") : Promise.resolve(null),
     ]);
-    const payload = asciiScript('{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim()
+    tag(id, '{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim()
       + (transitRaw ? ',"transit":' + transitRaw.trim() : "")
-      + (trafficRaw ? ',"traffic":' + trafficRaw.trim() : "") + "}")
-      .replace(/<\/script/gi, "<\\/script");
-    tags.push('<script type="application/json" id="' + CITY_MAP_PREFIX + id + '">' + payload + "</script>");
+      + (trafficRaw ? ',"traffic":' + trafficRaw.trim() : "") + "}");
   }
   return tags.length ? tags.join("\n") + "\n" : "";
 }

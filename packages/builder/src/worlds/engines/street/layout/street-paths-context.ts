@@ -7,7 +7,7 @@ import { adoptMapLayoutPart, cityMapLaidOut, cityMapLayoutParts, type MapLayoutP
 import { inOneStep, type WorkSteps } from "../../../core/index.ts";
 import { cityMapScene, cityMapSceneInSteps } from "./city-map-scene.ts";
 import { cityOfLayout } from "./city-registry.ts";
-import { isPaged, loadWorkingMap, workingReady } from "./city-paged.ts";
+import { isPaged, loadWorkingMap, offlinePagedTexts, providePagedTexts, workingReady } from "./city-paged.ts";
 import { metropolisScene, neighborhoodScene } from "./street-models.ts";
 import type { StreetSceneBuilder } from "./street-models.ts";
 import { createStreetRouter } from "./street-paths.ts";
@@ -77,12 +77,20 @@ export const loadStreetData = async (project: Society): Promise<void> => {
   if (isPaged(city)) await loadWorkingMap(city, project);
   await loadCityMap(city.id);
 };
-export const offlineStreetData = (project: Society): { city: string; text: string } | null => {
-  const city = mapped(project), text = city ? offlineCityMapText(city) : null;
+// A paged city hands its overview and working pages instead of one map (`paged`, the text keyed by its pages).
+export interface OfflineStreetData { city: string; text: string; paged?: Record<string, string> }
+export const offlineStreetData = (project: Society): OfflineStreetData | null => {
+  const city = mapped(project), found = city ? cityOfLayout(sceneLayout(project)) : undefined;
+  if (found && isPaged(found)) {
+    const paged = offlinePagedTexts(found, project);
+    return paged ? { city: city + "#" + Object.keys(paged).join(","), text: "", paged } : null;
+  }
+  const text = city ? offlineCityMapText(city) : null;
   return city && text !== null ? { city, text } : null;
 };
-export const provideStreetData = (city: string, text: string): void => {
-  provideCityMapFiles(city, text);
+export const provideStreetData = ({ city, text, paged }: OfflineStreetData): void => {
+  if (paged) providePagedTexts(paged);
+  else provideCityMapFiles(city, text);
 };
 
 // A real-map layout takes a few hundred milliseconds to work out, so a page has a worker work it out in parts and

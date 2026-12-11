@@ -32,7 +32,7 @@ function page(left: number, names: string[], buildings: number, extra: Partial<C
 
 describe("mergeCityMapFiles", () => {
   it("joins pages, shifting every name and building index past the pages before", () => {
-    const a = page(0, ["Rivadavia"], 1, { named: [0, 0] }, [{ index: 0, top: 4 }]);
+    const a = page(0, ["Rivadavia"], 1, { named: [0, 0] }, [{ index: 0, base: 4 }]);
     const b = page(20, ["Palacio", "Corrientes"], 2, { named: [1, 0], outline: [0], partOf: [1, 0] }, [{ index: 1, partOf: 0 }]);
     const { map, settled } = mergeCityMapFiles([a, b], square(0, 0, 40), [0, 40, 0, 20]);
     expect(map.names).toEqual(["Rivadavia", "Palacio", "Corrientes"]);
@@ -42,7 +42,7 @@ describe("mergeCityMapFiles", () => {
     expect(map.buildings.partOf).toEqual([2, 1]);
     expect(map.ways.name).toEqual([0, 2]);
     expect(decodeRuns(map.trees)).toEqual([[[2, 2], [22, 2]]]);
-    expect(settled).toEqual({ buildings: 3, ringData: map.buildings.rings.length, changes: [{ index: 0, top: 4 }, { index: 2, partOf: 1 }] });
+    expect(settled).toEqual({ buildings: 3, ringData: map.buildings.rings.length, changes: [{ index: 0, base: 4 }, { index: 2, partOf: 1 }] });
     expect(map.bounds).toEqual([0, 40, 0, 20]);
   });
 });

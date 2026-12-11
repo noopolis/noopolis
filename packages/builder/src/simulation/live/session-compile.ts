@@ -58,7 +58,7 @@ export const prepareLoadedSession = (project: Society, crowd = true): Promise<Pr
 // out: each part of the layout as it is done, then a reply with no part.
 export type CompileRequest = { type: "compile"; id: number; project: Society; early?: boolean }
   | { type: "lay-out"; id: number; project: Society }
-  | { type: "city-map"; city: string; text: string };
+  | { type: "city-map"; city: string; text: string; paged?: Record<string, string> };
 export type CompileReply = { type: "compiled"; id: number; prepared: PreparedInput } | { type: "laid-out"; id: number; part?: StreetLayoutPart };
 
 export interface CompilePort {
@@ -85,7 +85,7 @@ export function attachCompileWorker(port: CompilePort, cache?: CompileCache): vo
     .then(() => new Promise((next) => setTimeout(next))).then(() => laying).then(() => prepareLoadedSession(project, crowd));
   port.onmessage = ({ data }) => {
     if (data.type === "city-map") {
-      provideStreetData(data.city, data.text);
+      provideStreetData(data);
       return;
     }
     if (data.type === "lay-out") {

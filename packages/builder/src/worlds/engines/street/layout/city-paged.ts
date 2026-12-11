@@ -3,7 +3,7 @@
 // else under the areas its districts are named for, else under the area where visitors arrive. The rest of the city is
 // the overview from afar and pages streamed in by the view as the camera comes near (three/city-paged-backdrop.ts).
 import { insideRing, type Society } from "@noopolis/model";
-import { loadCityOverviewFile, loadCityPageFiles, setCityMapFiles } from "#city-maps";
+import { loadCityOverviewFile, loadCityPageFiles, pagedText, providePagedText, setCityMapFiles } from "#city-maps";
 import { decodeCityMapSliced, type CityMap } from "./city-map-data.ts";
 import { clipPolygonPieces, signedArea } from "./city-map-clip.ts";
 import { mergeCityMapFiles } from "./city-map-merge.ts";
@@ -94,7 +94,10 @@ export async function loadWorkingMap(city: City, project: Society): Promise<void
   const overview = await loadCityOverview(city.id);
   const keys = workingPages(city, overview, project), joined = keys.join(",");
   if (working.get(city.id) === joined) return;
-  const pages = await Promise.all(keys.map((key) => loadCityPageFiles(city.id, key)));
+  // A page the offline file leaves out is left out of the working map too.
+  const loaded = await Promise.allSettled(keys.map((key) => loadCityPageFiles(city.id, key)));
+  const pages = loaded.flatMap((each) => each.status === "fulfilled" ? [each.value] : []);
+  if (!pages.length) throw Error("No page of " + city.id + " could be loaded.");
   const boxes = keys.map((key) => { const [column = 0, row = 0] = key.split("-").map(Number); return pageBox(overview.grid, column, row); });
   const bounds = [Math.min(...boxes.map((b) => b[0])), Math.max(...boxes.map((b) => b[1])), Math.min(...boxes.map((b) => b[2])), Math.max(...boxes.map((b) => b[3]))];
   const square: Point2[] = [[bounds[0]!, bounds[2]!], [bounds[1]!, bounds[2]!], [bounds[1]!, bounds[3]!], [bounds[0]!, bounds[3]!]];
@@ -106,4 +109,23 @@ export async function loadWorkingMap(city: City, project: Society): Promise<void
 /** One page of a paged city, loaded and decoded on its own (a few milliseconds a task on a browser's main thread). */
 export async function loadCityPage(id: string, key: string): Promise<CityMap | undefined> {
   return decodeCityMapSliced(id, await loadCityPageFiles(id, key));
+}
+
+/** In the offline file, the texts of a paged city's overview and the pages a design's working map joins, by name, for
+ *  a worker that cannot read the page's document; null outside it. */
+export function offlinePagedTexts(city: City, project: Society): Record<string, string> | null {
+  const name = city.id + ".overview", text = pagedText(name);
+  if (text === null) return null;
+  const overview = overviews.get(city.id) ?? decodeOverview(JSON.parse(text) as Parameters<typeof decodeOverview>[0]);
+  const texts: Record<string, string> = { [name]: text };
+  for (const key of workingPages(city, overview, project)) {
+    const page = pagedText(city.id + ".page." + key);
+    if (page !== null) texts[city.id + ".page." + key] = page;
+  }
+  return texts;
+}
+
+/** Hands a worker the texts offlinePagedTexts read. */
+export function providePagedTexts(texts: Readonly<Record<string, string>>): void {
+  for (const [name, text] of Object.entries(texts)) providePagedText(name, text);
 }

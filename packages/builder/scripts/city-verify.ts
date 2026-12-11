@@ -4,10 +4,11 @@
 //   pnpm city:verify <id> [--browser]
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { budgetTests, verifyCity, type Check } from "./city-verify-checks.ts";
+import { budgetTests, loadVerifiedCity, verifyCity, type Check } from "./city-verify-checks.ts";
 
 const id = process.argv[2] ?? "";
 const browser = process.argv.includes("--browser");
+await loadVerifiedCity(id);
 const checks: Check[] = verifyCity(id);
 if (browser) {
   const repo = fileURLToPath(new URL("../../../", import.meta.url));

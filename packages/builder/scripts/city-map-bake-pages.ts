@@ -1,12 +1,12 @@
 // Bakes a paged city (city.json `map.pages`, docs/cities.md "Paged cities"): its extent cut into square pages of
 // `size` units on a grid from the extent's near left corner, each baked by the same rules as a whole city's map
-// (city-map-bake-core.ts) from the download boxes and open-data imports that overlap it, then settled, into
-// packages/registry/cities/<id>/pages/<column>-<row>.json. city-map-overview.ts then writes the overview from them.
+// (city-map-bake-core.ts) from the download boxes and open-data imports that overlap it, into
+// packages/registry/cities/<id>/pages/<column>-<row>.json. city-map-settle-pages.ts then settles them as one city and
+// city-map-overview.ts writes the overview from them.
 //   node --max-old-space-size=16000 --conditions=noopolis-source packages/builder/scripts/city-map-bake-pages.ts <id> [column-row ...]
 import { existsSync } from "node:fs";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
-import { cityMapSettlement } from "../src/worlds/engines/street/layout/city-map-settled-bake.ts";
 import { pageGrid, pageKey } from "../src/worlds/engines/street/layout/city-pages.ts";
 import { bakeMapFile } from "./city-map-bake-core.ts";
 import { readElements, type Element, type LatLon } from "./city-map-bake-elements.ts";
@@ -67,13 +67,15 @@ for (let row = 0; row < grid.rows; row++)
     const land = pieces.reduce((a, b) => Math.abs(signedArea(b)) > Math.abs(signedArea(a)) ? b : a);
     const all = await elementsIn(l, r, n, f);
     const { file, counts } = bakeMapFile(city, all, signedArea(land) > 0 ? land : [...land].reverse(), project, { bounds: [l, r, n, f], dense: true });
-    const settled = cityMapSettlement(id, { map: file, settled: { buildings: -1, ringData: -1, changes: [] } });
+    // Settled with its neighbours by city-map-settle-pages.ts.
+    const settled = { buildings: file.buildings.use.length, ringData: file.buildings.rings.length, changes: [] };
     const json = JSON.stringify({ map: file, settled });
     if (json.length > city.map.pages.maxBytes) console.warn(`page ${key}: ${json.length} bytes over ${city.map.pages.maxBytes}`);
     await writeFile(new URL(`pages/${key}.json`, folder), json + "\n");
     total += json.length;
     written++;
     console.log(`page ${key}: buildings ${counts.buildings}, ways ${file.ways.kind.length}, trees ${counts.trees}, ` +
-      `settled ${settled.changes.length}, ${(json.length / 1e3).toFixed(0)} kB`);
+      `${(json.length / 1e3).toFixed(0)} kB`);
   }
-console.log(`${written} pages, ${(total / 1e6).toFixed(1)} MB` + (existsSync(new URL("overview.json", folder)) ? "; rewrite the overview" : ""));
+console.log(`${written} pages, ${(total / 1e6).toFixed(1)} MB; now settle them (city-map-settle-pages.ts)`
+  + (existsSync(new URL("overview.json", folder)) ? " and rewrite the overview" : ""));

@@ -4,12 +4,12 @@ import {
   createStreetRouter as router, installPedestrianNavigation as pedestrians, metropolisScene as metropolis, neighborhoodScene as neighborhood, adoptStreetLayoutPart as adoptPart, loadStreetData as loadData, offlineStreetData as offlineData, provideStreetData as provideData, streetContext as context, streetDataReady as dataReady, streetOnMap as onMap, streetDrawnProject as drawnProject, streetLayoutHeavy as layoutHeavy, streetLayoutParts as layoutParts, streetSceneModel as sceneModel, cityOfLayout, cityTransitSpecs, resolveCityTransit, installCityTransitLines, type SessionTransitHubMeta, type SessionTransitLineMeta, installCityRoadTraffic, cityPersonalTransport, cityDefaultTransport, cityPersonalVehicles, cityVehicleDefaults, cityOfProject, type SessionTrafficPlaceMeta, type SessionTrafficRoadMeta, type SessionTrafficSignalMeta, appendRoadTrafficPoses as appendRoadTraffic, buildSessionRoadTraffic as buildRoadTraffic, sampleSmoothedTrail as smoothRoadTrail, cityDriveSide, transitCapacity as capacity, plottedLandGrounded as landGrounded, type PlottedCity,
 } from "../engines/street/layout/index.ts";
 import type {
-  StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity,
+  StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, SessionTrafficCycleMeta, TransitCapacity, OfflineStreetData,
 } from "../engines/street/layout/index.ts";
 import { robotHardware as hardware, type RobotHardware, wheelZoomStep as zoomStep } from "../shared/layout/index.ts";
 
 export type {
-  StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,
+  OfflineStreetData, StreetScene, StreetContext, StreetContextReader, StreetLayoutPart, StreetRouter, TransitCapacity,
   SessionTransitLineMeta, SessionTransitHubMeta, SessionTrafficPlaceMeta, SessionTrafficRoadMeta, SessionTrafficSignalMeta,
   SessionTrafficCycleMeta,
 };
@@ -33,8 +33,8 @@ export const startAreas = (layout: string | undefined): { id: string; name: stri
     : [];
 // A real-map layout (Amsterdam) needs its map, a lazy chunk in browsers: await loadStreetData before laying it out.
 export const loadStreetData: (project: Society) => Promise<void> = loadData;
-export const offlineStreetData: (project: Society) => { city: string; text: string } | null = offlineData;
-export const provideStreetData: (city: string, text: string) => void = provideData;
+export const offlineStreetData: (project: Society) => OfflineStreetData | null = offlineData;
+export const provideStreetData: (data: OfflineStreetData) => void = provideData;
 export const streetDataReady: (project: Society) => boolean = dataReady;
 // A real-map world: its road traffic brings a crowd, so the live figures keep room for the crowd line.
 export const streetOnMap: (project: Society) => boolean = onMap;
