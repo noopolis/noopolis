@@ -41,3 +41,11 @@ test("a family eats breakfast and dinner together at home, between its days out"
   assert.equal(mealAt(meals, meals.dinner.end), undefined);
   assert.ok(meals.breakfast.start >= 6 * 60 && meals.dinner.start >= 18 * 60, "breakfast in the morning, dinner in the evening");
 });
+
+test("a household that keeps its own hours sits down at them", () => {
+  const s = smits(), home = s.teams.find((team) => team.id === "smit")!;
+  home.homeDay = { breakfast: "08:00", dinner: "21:15" };
+  const meals = householdMeals(s).get("smit")!;
+  assert.deepEqual([meals.breakfast.start, meals.dinner.start], [480, 1275]);
+  assert.equal(mealAt(meals, 1290)?.kind, "dinner");
+});

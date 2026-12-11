@@ -12,9 +12,10 @@ const GOLDEN: Golden = {
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real-city sidewalk/island stop furniture (48 surface bus/tram shelters, platforms, poles)
   // clear of lanes, rails, buildings and trees, and sidewalk-offset waiting poses.
-  sceneFaces: 24738,
+  // Places in buildings with a 3D BAG roof wear it when their storeys fit under it.
+  sceneFaces: 24749,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "77af7e275dce0283",
+  scene: "d1db4fa31edddd0a",
   trains: "57c84a2de0f0ab15",
 };
 

@@ -1,5 +1,5 @@
 import { CITY_UNIT, cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
-import type { MountSteps, WorldMount, WorldPoint, WorldView } from "../../../core/index.ts";
+import type { MountSteps, WorldDebug, WorldMount, WorldPoint, WorldView } from "../../../core/index.ts";
 import { word, onLookChange } from "../../../core/index.ts";
 import {
   cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom, zoomReadout,
@@ -32,6 +32,7 @@ import { mountMapCredit } from "./map-credit.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
 import { streetFocusLock } from "./street-focus-lock.ts";
+import { streetDebug } from "./street-debug.ts";
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
 export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
@@ -106,7 +107,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
   let fadedIds: ReadonlySet<string> | undefined;
   let site: StreetSite | undefined, district: NavigatedDistrict<StreetDistrict> | null | undefined, room: NavRoom | undefined;
-  let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false;
+  let tour: CityTour | null | undefined, tourEvents: AbortController | undefined, reframing = false, debugView: WorldDebug | undefined;
   const tip = streetTooltip(space, signal, project, live.vehicleAt, (x, y) => live.editingStreet || live.districtAt(x, y) || target || !camera
     ? "" : placeTip(city, visits, camera, x, y, overlay), dressing);
   live.onPaint(() => {
@@ -386,13 +387,12 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     },
     visitPlace(id: string): boolean {
       follow.stop();
-      const { placeId, roomKey } = splitPlaceAnchor(
-        id,
-        k => places.has(k) || buildings.has(k) || districtViews.has(k) || k.startsWith("map/") || k.startsWith("underground/"),
-      );
+      const { placeId, roomKey } = splitPlaceAnchor(id, k => places.has(k) || buildings.has(k) || districtViews.has(k) || k.startsWith("map/") || k.startsWith("underground/"));
       return openPlace(placeId, roomKey);
     },
     memory: painter.memory, choosePlace: (choice) => chooser?.set(choice),
+    debug: () => (debugView ??= streetDebug({ project, ui, city, mesh, buildings, visits, live, pane, camera: () => camera, overlay: () => overlay, faded: () => fadedIds,
+      setScope, stop: () => { halt(); follow.stop(); flight.cancel(); tip.hide(); }, draw })),
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); director?.frame(frame); },
     dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
   };

@@ -7,7 +7,11 @@ export interface LiveView { setLiveFrame(frame: object | null, animate?: boolean
 
 type Frame = FrameReply["frame"];
 type Sampler = NonNullable<ReturnType<typeof frameTransition>>;
-export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame }
+// `hold`: a blend to show once and keep while paused (debug-seek.ts).
+export interface Playback { frame?: Frame; fraction?: number; blend?: Sampler | null | false; shown?: LiveFrame; hold?: number }
+
+// How far the paused picture has blended from the tick before, for a debug pointer (workbench/debug).
+const markBlend = (target: HTMLElement, fraction: number | undefined): void => { target.dataset["liveBlend"] = String(Math.round((fraction ?? 1) * 1e4) / 1e4); };
 
 export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply | null, previous: Frame | null,
   running: boolean, stepMs: number, handle: React.RefObject<LiveView | null>, visible: boolean, composedActive: boolean,
@@ -22,13 +26,23 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
         !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
     } else if (!running && state.shown) {
       show(state.shown);
+      markBlend(target, state.fraction);
       return;
     }
     const blend = state.blend;
+    if (!running && blend && state.hold !== undefined) {
+      state.fraction = state.hold;
+      state.shown = blend(state.hold);
+      delete state.hold;
+      show(state.shown);
+      markBlend(target, state.fraction);
+      return;
+    }
     if (!running || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
       show(settledFrame(shown.frame, blend, !running && captureMode()));
+      if (!running) markBlend(target, 1);
       return;
     }
     let raf = 0, drawn = -Infinity;

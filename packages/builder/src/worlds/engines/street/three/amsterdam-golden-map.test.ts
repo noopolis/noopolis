@@ -13,8 +13,8 @@ const GOLDEN: Golden = {
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   hidden: 47,
-  // Squares keep off the water (cut along the banks, a fountain's basin left open).
-  decoded: "7f865608ed5ff9fa",
+  // Buildings carry their 3D BAG roofs (roofs.json) and the credit names the 3D BAG.
+  decoded: "48abe22338c0b33f",
 };
 
 describe("Amsterdam golden: map", () => {

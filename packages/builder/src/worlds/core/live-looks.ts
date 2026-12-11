@@ -8,14 +8,21 @@ type LookedSociety = Pick<Society, "id" | "people" | "bodyLooks">;
 /** The body each id wears and, for a person body, what its profile gives its look (live-presentation.ts). */
 export type LiveLooks = BodyLookOf & { profile?: (id: string) => ProfileLook | undefined };
 
-/** A look resolver that notices body and profile edits (checked a few times a second); robots wherever none is
- * chosen. */
+// Lookups between two reads of the clock: a crowd asks for every walker's look each frame, and the clock costs more
+// than the lookup.
+const LOOKUPS_PER_CHECK = 64;
+
+/** A look resolver that notices body and profile edits (checked a few times a second while it is asked); robots
+ * wherever none is chosen. */
 export function liveBodyLooks(project: LookedSociety, now: () => number = () => performance.now()): LiveLooks {
   let key: string | undefined, resolve: BodyLookOf | undefined, shown: ReadonlyMap<string, ProfileLook> = new Map(), checked = -Infinity;
+  let lookups = 0;
   const stamp = (): string => JSON.stringify(project.bodyLooks?.mix ?? []) + "|" +
     project.people.map((p) => (p.bodyLook ?? "") + ":" + p.story.length + ":" + (p.goal ?? "").length + ":" + (p.instructions ?? "").length + ":" + (p.age ?? "") + ":" +
       (p.appearance ? JSON.stringify(p.appearance) : "")).join(",");
   const fresh = (): void => {
+    if (key !== undefined && ++lookups < LOOKUPS_PER_CHECK) return;
+    lookups = 0;
     const at = now();
     if (at - checked <= 200) return;
     checked = at;

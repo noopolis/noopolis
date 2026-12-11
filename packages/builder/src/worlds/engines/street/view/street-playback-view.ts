@@ -5,7 +5,7 @@ import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../co
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
-import type { VehicleSnapshot, VehicleState } from "../layout/vehicle-inspection.ts";
+import type { VehicleSnapshot } from "../layout/vehicle-inspection.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import type { StreetActor } from "../three/street-vehicle-picking.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -19,6 +19,7 @@ import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../
 import { bodyCrowns } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
+import { vehicleStates } from "./street-vehicle-states.ts";
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -69,19 +70,6 @@ export interface StreetPlayback {
 
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
-const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
-
-// The traffic bodies as the vehicle panel reads them, keeping only the fields it can use.
-function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleState> {
-  for (const item of traffic) {
-    const fields = { vehicleId: text(item.vehicleId), driver: item.driver, service: text(item.service), waiting: item.waiting ? true : undefined,
-      parked: item.parked, parkingPlace: text(item.parkingPlace), from: text(item.from), to: text(item.to), navigation: text(item.navigation),
-      stop: text(item.stop), stopName: text(item.stopName), nextStop: text(item.nextStop), nextStopName: text(item.nextStopName),
-      layoverUntil: typeof item.layoverUntil === "number" ? item.layoverUntil : undefined, passengers: item.passengers };
-    yield { mode: item.mode, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) };
-  }
-}
-
 // A moving resident needs another picture, and its name moves with it in the same frame.
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {

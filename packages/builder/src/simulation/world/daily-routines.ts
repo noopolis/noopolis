@@ -57,17 +57,17 @@ function destinations(project: Society, people: Person[]): Destination[] {
       result.push({ person, rank, from: home.id, to: day.id, commute: true, extra: work.find(g => g !== day)?.id });
       continue;
     }
-    const primary = home || work[0];
+    // Someone who belongs only to a household stays in: the home routine runs their day room by room, so a walk to
+    // their own home's common area would only park them on its sofa.
+    if (home) continue;
+    const primary = work[0];
     if (!primary) continue;
-    let target: Team | undefined;
-    if (!home) {
-      const commission = isDelegation(primary) ? project.teams.find(g => g.parentId === primary.id && members.has(g.id)) : undefined;
-      const peer = delegates[delegates.indexOf(primary) + 1] || delegates[0];
-      target = commission || work[1] || (isDelegation(primary) && peer !== primary ? peer : undefined);
-      if (!target) for (const id of contacts.get(person.id) || []) {
-        target = offices.get(id)?.find(g => g.id !== primary.id);
-        if (target) break;
-      }
+    const commission = isDelegation(primary) ? project.teams.find(g => g.parentId === primary.id && members.has(g.id)) : undefined;
+    const peer = delegates[delegates.indexOf(primary) + 1] || delegates[0];
+    let target = commission || work[1] || (isDelegation(primary) && peer !== primary ? peer : undefined);
+    if (!target) for (const id of contacts.get(person.id) || []) {
+      target = offices.get(id)?.find(g => g.id !== primary.id);
+      if (target) break;
     }
     const to = target?.id || ((members.get(primary.id) ?? 0) > 1 ? commonArea(primary.id) : undefined);
     if (to) {

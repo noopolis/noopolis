@@ -5,7 +5,7 @@ import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
-  bindNavigation, closeWorldBuilder, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
+  bindNavigation, closeWorldBuilder, debugRequested, hasChat, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
   yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
 import { mountBuilder } from "./App.tsx";
@@ -29,6 +29,8 @@ const message = (error: unknown): string => (error instanceof Error ? error.mess
 
 // The modules evaluate in one task and the workspace is read and painted in the next, so neither is a long task;
 // the static shell is on screen meanwhile.
+// The address as opened: a debug pointer's project may be missing here, and the app then moves on before the panel loads.
+const openedAt = location.href;
 await yieldToPage();
 setPreferenceStorage(browserPreferenceStorage);
 const opened = openWorkspaceData();
@@ -307,3 +309,8 @@ folderRead()
     void document.fonts.ready.then(() => redraw());
     if (session.readError || opened.notice) toast(session.readError || opened.notice);
   });
+// `?debug` loads the debug pointer beside the app (workbench/debug, a chunk of its own); without it none of it loads.
+if (debugRequested(openedAt)) void import("../workbench/debug/index.ts").then(({ mountDebug }) => mountDebug(openedAt, {
+  ui, project: society, world: () => session.graph?.debug() ?? null, library: () => session.data,
+  openNew: (project) => projects.openNew(project), openSaved: (id) => navigate("map", null, id),
+}), report);

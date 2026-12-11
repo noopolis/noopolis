@@ -22,9 +22,10 @@ import { cutFlat, openWells, wellAisle, wellView } from "./footprint-wells.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import type { LocalPassage, WalkFloor } from "./indoor-walk.ts";
 import type { CutawayPlace, Edge, InteriorSeat, PlacedBed, Point3 } from "./interior-types.ts";
-import type { PlaceFrame } from "./place-frame.ts";
+import { bodyScale, type PlaceFrame } from "./place-frame.ts";
 import { furnishPlanRoom, planFloorColor } from "./plan-furnish.ts";
 import { isHomeRoom } from "./plan-furnish-home.ts";
+import { windowPlaces } from "./home-windows.ts";
 import { litFloor, roomLight } from "./room-light.ts";
 import { drawLiftDoors, isLiftLinked, type WalkLift } from "./vertical-links.ts";
 
@@ -49,6 +50,8 @@ export interface FootprintFloor extends WalkFloor {
 }
 
 const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
+// The home rooms someone stands at the window of; the street front is the plan's -x (place-frame.ts).
+const WINDOW_ROOMS = new Set(["living", "apartment", "kitchen", "bedroom"]);
 
 /** One floor laid out on its footprint, in plan coordinates. Without a mesh to draw into, it only places people. */
 export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSink): FootprintFloor {
@@ -57,7 +60,7 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
 
 /** The same floor in steps: its cut into rooms, then a room a step. */
 export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
-  const { frame } = place, { layout } = frame, k = layout.scale;
+  const { frame } = place, { layout } = frame, k = bodyScale(layout);
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
   const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.ceilings?.[index] ?? frame.levels[index + 1] ?? base + 1) - .05;
   const count = place.plan.floors.length, rooms = place.plan.floors[index] ?? [];
@@ -125,11 +128,18 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     // hall lies toward -z is turned half round; a hall room keeps the plan's axes (a nave's altar at the far end).
     const hall = isHallRoom(room.type), turn = hall ? 1 : door, cx = (l + r) / 2, cz = (n + f) / 2;
     const width = (r - l) / k, depth = (f - n) / k;
-    const local = full ? citySolids() : anchorsOnly;
+    const local = full ? citySolids() : anchorsOnly, recorded: PlacedFixture[] = [];
+    // What the furnishing places is read from its records, drawn or not, so a home room's window spots are the same
+    // whether the floor is drawn or laid out only for its people.
+    const sink: MeshSink = { ...local, fixture: (fixture) => { recorded.push(fixture); local.fixture?.(fixture); } };
+    const toRoom = ([x, z]: readonly number[]): [number, number] => [turn * ((x ?? 0) - cx) / k, turn * ((z ?? 0) - cz) / k];
+    const doorAt = toRoom([doorX, doorZ]);
     const furnished = hall
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
-      : furnishPlanRoom(local, place, room, { index, i, width, depth, front: FRONT,
-        walk: { door: [turn * (doorX - cx) / k, turn * (doorZ - cz) / k], apron: APRON } });
+      : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, walk: { door: doorAt, apron: APRON } });
+    const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
+      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0]) : [];
+    const homePlaces = [...furnished.homePlaces ?? [], ...windows];
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
@@ -151,7 +161,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
     passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),
-      ...(furnished.homePlaces?.length && { homePlaces: furnished.homePlaces.map(p => projectHomePlace(p, inRoom, spin)) }),
+      ...(homePlaces.length && { homePlaces: homePlaces.map(p => projectHomePlace(p, inRoom, spin)) }),
       ...(furnished.guests?.length && { guests: furnished.guests.map((guest) => ({ ...guest, at: inRoom(guest.at),
         heading: guest.heading + spin })) }) });
   }

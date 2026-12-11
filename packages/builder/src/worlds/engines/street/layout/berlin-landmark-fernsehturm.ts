@@ -12,7 +12,7 @@ import { metres } from "./berlin-landmark-civic.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { RESIDENT_SCALE } from "./city-map-levels.ts";
+import { PEOPLE_SCALE } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
 import { BERLIN_PALETTE as P, FERNSEHTURM_FINISH, FERNSEHTURM_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -360,7 +360,7 @@ export const FERNSEHTURM: MapLandmark = {
       guestFloor: 2,
       // The Sphere is one open room round the lift core, walked round on a clear aisle.
       openFloors: [2],
-      wells: [{ centre: b.centre, half: [coreHalf(RESIDENT_SCALE), coreHalf(RESIDENT_SCALE)], from: 2, to: 2 }],
+      wells: [{ centre: b.centre, half: [coreHalf(PEOPLE_SCALE), coreHalf(PEOPLE_SCALE)], from: 2, to: 2 }],
       axis: u,
       hall: { width: 3.6, through: b.centre },
       finish: FERNSEHTURM_FINISH,

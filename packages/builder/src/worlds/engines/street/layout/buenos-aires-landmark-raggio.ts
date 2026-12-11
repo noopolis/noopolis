@@ -2,7 +2,7 @@
 // academic apartment house on the wedge where the two avenues meet, facing the narrow triangular plaza at its tip.
 // Ground floor and seven storeys of French windows on iron balconies over a rusticated base, a cornice and a stone
 // balustrade, and over the rounded tip a drum, a slate dome and a lantern: for years the tallest house of the quarter.
-import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
 import { band, cap, edgesOf, lathe, opening, pilaster, polygon, walls, landmarkFrame } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -83,7 +83,7 @@ export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number
 
 // The marble hall with its stair and the bar behind the arches; upstairs, a flat's front room onto the balcony.
 function raggioFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { layout } = frame, k = layout.scale, [z0, z1] = layout.hall, [x0, x1] = layout.hallRun, mid = (z0 + z1) / 2;
+  const { layout } = frame, k = bodyScale(layout), [z0, z1] = layout.hall, [x0, x1] = layout.hallRun, mid = (z0 + z1) / 2;
   const inside = (x: number, z: number): boolean => inFootprint([x, z], frame.rings);
   const hall = citySolids();
   if (inside(x0 + 1.2 * k, mid)) hall.box(x0 + 1.2 * k, FLOOR_Y, mid, 1.6 * k, 1.05 * k, 0.6 * k, P.brickDark);

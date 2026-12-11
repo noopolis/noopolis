@@ -298,15 +298,13 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const expanded: (BodyTraffic | BodyPart)[] = [];
   for (const item of traffic ?? []) {
     const parts = moving?.get(item);
-    if (parts) {
-      expanded.push(...parts);
-      continue;
-    }
+    if (parts) { expanded.push(...parts); continue; }
     const look = item.body?.look;
     if (look) {
-      // A body look draws its plain model and its parts at the same place, in its own colours.
-      const far = !!camera.perspective && !item.body?.carrierMesh && tiny(item.at, item.scale);
-      const dressed = { ...item, palette: look.palette, ...(far && { mesh: lookModel(look.look, "", look.pose, look.child)?.mid ?? item.mesh }) };
+      // A body look draws its plain model and its parts at the same place, in its own colours: only what painters read.
+      const far = !!camera.perspective && !item.body?.carrierMesh && tiny(item.at, item.scale), farMesh = far ? lookModel(look.look, "", look.pose, look.child)?.mid : undefined;
+      const dressed: BodyPart = { mesh: farMesh ?? item.mesh, id: item.id ?? "", at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink,
+        palette: look.palette, roomLight: item.roomLight, deformation: item.deformation ?? undefined, alpha: item.alpha, rig: item.rig };
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
     } else expanded.push(...rollingParts(item, unitAt(item.at)));

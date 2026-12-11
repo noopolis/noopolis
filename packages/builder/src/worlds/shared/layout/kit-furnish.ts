@@ -174,7 +174,7 @@ export function kitBathroom(m: MeshSink, room: WetRoom): Point3 | undefined {
   return floorAt(basinX, back + .24 + .62, -FLOOR);
 }
 
-const WORK: Readonly<Record<string, KitchenWork>> = { "cooker-60": "stove", fridge: "fridge" };
+const WORK: Readonly<Record<string, KitchenWork>> = { "cooker-60": "stove", fridge: "fridge", "sink-60": "sink" };
 const ON_TOP = new Set(["kettle", "plates", "table-lamp", "monitor", "hood-60", "wall-60", "base-60", "sink-60", "cooker-60", "fridge"]);
 
 /** Furnishes through `draw` and answers where a cook stands at the stove and at the fridge it set down, whether or not
@@ -196,7 +196,8 @@ export function kitchenWork(m: MeshSink, draw: (sink: MeshSink) => HomePlace[]):
     const reach = (t: number): Point3 => fixturePoint(at(f), f.heading, [spot[0] ?? 0, 0, (spot[2] ?? 0) * t], f.scale);
     const t = [1, .8, .65].find((k) => clear(reach(k)));
     if (t === undefined) continue;
-    const [x, , z] = reach(t), rest = use === "stove" ? stoveRest(sheet, (spot[2] ?? 0) * t, f.scale) : undefined;
+    const [x, , z] = reach(t), out = (spot[2] ?? 0) * t;
+    const rest = use === "stove" ? stoveRest(sheet, out, f.scale) : use === "sink" ? { ...stoveRest(sheet, out, f.scale), kind: "stand" as const, act: "wash" as const } : undefined;
     work.push({ ...homeStand(x, z, f.heading + Math.PI, true, rest), use });
   }
   const cooker = work.some((p) => p.use === "stove");
@@ -204,7 +205,7 @@ export function kitchenWork(m: MeshSink, draw: (sink: MeshSink) => HomePlace[]):
   return [...kept, ...work];
 }
 
-// The cook's pose at a cooker standing `out` from its middle: the hob's top over the floor and the front's distance.
+// The cook's pose at a cooker (or a sink) standing `out` from its middle: the worktop over the floor and the front's distance.
 function stoveRest(sheet: FixtureSheet, out: number, scale: readonly number[]): RestTag {
   const top = (sheet.contacts.stove?.[1] ?? .92) * (scale[1] ?? 1), front = (out - (sheet.size[2] ?? 0) / 2) * (scale[2] ?? 1);
   return { kind: "stove", top, front };

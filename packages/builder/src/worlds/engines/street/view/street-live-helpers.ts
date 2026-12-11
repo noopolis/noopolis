@@ -101,7 +101,7 @@ export function syncAbsentSeats(
     const fixtures = floor === overlay?.inside?.index ? overlay.inside.fixtures : undefined;
     if (!fixtures?.length || !frame) return new Set();
     const people = [...byId.values()].filter((pose) => pose.at && insideOf(pose).id === overlay?.id && insideOf(pose).floor === floor)
-      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving }));
+      .map((pose) => ({ at: pose.at ?? [], walking: !!pose.moving, seated: pose.posture === "seated" }));
     return fixturesInUse(fixtures, people);
   }
   for (const part of overlay.layers) if (part.floor !== undefined) {
@@ -121,3 +121,17 @@ export function withCarLook(style: RoadVehicleStyle | undefined, project: Societ
   try { carForm = personalVehicleLooks(readPersonalTransport(project)).car?.carForm; } catch { carForm = undefined; }
   return carForm ? { ...style ?? DEFAULT_ROAD_VEHICLE_STYLE, carForm } : style;
 }
+
+/** What a place, station or building is called where the view names it to people, never its internal id: a station
+ * hub's name, a place's name, a building's name, else the id read as words ("hub-hauptbahnhof" as "Hauptbahnhof"). */
+export function placeLabel(city: Pick<StreetScene, "places" | "buildings" | "transit">, id: unknown): string {
+  const key = String(id ?? "");
+  const named = city.transit?.hubs?.get(key)?.name ?? city.places.get(key)?.name ?? city.buildings.get(key)?.name;
+  if (named) return named;
+  const words = key.replace(/^(hub|stop|station|place)[-/]/, "").replace(/[-_/]+/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : "somewhere";
+}
+
+/** The warning a view shows when someone has no mapped way between two places, naming the places as people do. */
+export const unroutedWarning = (city: Parameters<typeof placeLabel>[0], gap: Record<string, unknown>): string =>
+  "No mapped " + String(gap["mode"] ?? "walk") + " route from " + placeLabel(city, gap["from"]) + " to " + placeLabel(city, gap["to"]);

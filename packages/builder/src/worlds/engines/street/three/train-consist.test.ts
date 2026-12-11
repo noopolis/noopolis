@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { trainModels } from "@noopolis/model";
 import { carKind, carPivots } from "./train-car-mesh.ts";
 import { placeConsist, type Track } from "./train-consist.ts";
-import { carLength, TRAIN_SETS } from "./train-sets.ts";
+import { carCount, carLength, TRAIN_SETS } from "./train-sets.ts";
 
 const UNIT = 2.4;
 const straight: Track = { length: 400, atDistance: (d) => ({ at: [d, .5, 10] }) };
@@ -14,7 +14,7 @@ describe("placeConsist", () => {
   it("strings each set's cars nose to tail along the track", () => {
     for (const model of trainModels) {
       const set = TRAIN_SETS[model], cars = placeConsist(model, straight, 300, false, UNIT, model);
-      expect(cars, model).toHaveLength(set.cars);
+      expect(cars, model).toHaveLength(carCount(set));
       for (let i = 1; i < cars.length; i++) {
         const gap = cars[i - 1]!.at[0]! - cars[i]!.at[0]!;
         expect(gap * UNIT, model).toBeCloseTo((carLength(set, i - 1) + carLength(set, i)) / 2, 1);

@@ -1,0 +1,92 @@
+/* The debug pointer's dock (?debug): loaded with its lazy chunk, so pages without the flag never carry it. */
+.debug-pointer {
+  position: fixed;
+  z-index: 60;
+  right: var(--space-3);
+  top: 124px;
+  width: min(340px, calc(100vw - 2 * var(--space-3)));
+  max-height: calc(100vh - 124px - 200px);
+  overflow: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-chrome);
+  color: var(--text-strong);
+  font-size: var(--text-sm);
+  font-family: var(--mono);
+  box-shadow: 0 8px 24px var(--shadow-md);
+}
+.debug-pointer header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+}
+.debug-pointer header strong {
+  flex: 1;
+  font-weight: var(--weight-strong);
+}
+.debug-pointer button {
+  padding: 2px var(--space-2);
+  border: 1px solid var(--line-control);
+  border-radius: var(--radius-xs);
+  background: var(--surface-raised);
+  color: var(--text-strong);
+  font: inherit;
+  cursor: pointer;
+}
+.debug-pointer button:hover {
+  background: var(--surface-hover);
+}
+.debug-pointer button[aria-pressed="true"] {
+  border-color: var(--brand-line);
+  background: var(--brand-fill);
+  color: var(--brand-ink);
+}
+.debug-pointer button:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.debug-pointer dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px var(--space-2);
+  margin: 0;
+}
+.debug-pointer dt {
+  color: var(--text-muted);
+}
+.debug-pointer dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.debug-pointer .debug-status,
+.debug-pointer .debug-hint {
+  margin: var(--space-1) 0;
+  color: var(--text-muted);
+}
+.debug-pointer[data-restore="partial"] .debug-status {
+  color: var(--warning);
+}
+.debug-pointer textarea {
+  width: 100%;
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-xs);
+  background: var(--surface-base);
+  color: var(--text-muted);
+  font: inherit;
+  resize: vertical;
+}
+/* A ring over the selection, centred on its point. */
+.debug-marker {
+  position: fixed;
+  z-index: 59;
+  left: -11px;
+  top: -11px;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--warning);
+  border-radius: 50%;
+  outline: 1px dashed var(--surface-base);
+  pointer-events: none;
+}
