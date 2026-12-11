@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { orbitAbout, sceneCamera, type Vec3 } from "../../../shared/layout/index.ts";
 import type { BuildingPrism } from "../../../shared/three/index.ts";
-import { followAngle, FollowCuts } from "./street-follow-framing.ts";
+import { followAngle, FollowCuts, orbitDuration } from "./street-follow-framing.ts";
 
 const p: Vec3 = [0, .4, 0];
 const camera = sceneCamera([-8, 8, -8, 8], 4, { yaw: 0, tilt: .5, zoom: 1, orbitPan: { x: 0, y: 0 } }, 800, 600, false, p);
@@ -50,4 +50,18 @@ test("the wings of one house share a cut plane even when the blocker changes win
   cuts.update(new Set([lower]), 0);
   expect(cuts.update(new Set([upper]), 150).sections[0]?.height).toBeCloseTo(5.15);
   expect(cuts.update(new Set([lower, upper]), 300).sections.map(s => s.height)).toEqual([1.3]);
+});
+
+test("a wide turn takes longer than a slight framing correction", () => {
+  expect(orbitDuration([0, 0], [.05, .02])).toBe(300);
+  expect(orbitDuration([0, 0], [1.57, 0])).toBeGreaterThan(1200);
+});
+
+test("the turn keeps a second walker inside the frame", () => {
+  const other: Vec3 = [4, .4, -15];
+  const turned = followAngle(camera, p, [p, other], [], [1.05, .55]);
+  const view = orbitAbout(camera, p, ...turned.angle, turned.zoom);
+  const projected = view.project(other);
+  expect(projected.y).toBeGreaterThan(0);
+  expect(projected.x).toBeLessThan(camera.w);
 });
