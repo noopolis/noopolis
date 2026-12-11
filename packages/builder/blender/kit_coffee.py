@@ -31,15 +31,16 @@ def group(s, side):
     cylinder(s, "metal-dark", (x, .251, .107), .068, .012, 10)
     tube(s, "chrome", [(x, .237, .155), (x + side * .025, .24, .209)], .012, 6)
     tube(s, "dark", [(x + side * .014, .24, .186), (x + side * .06, .25, .261)], .021, 8)
+    cylinder(s, "chrome", (x - .026, .199, .114), .01, .052, 6, "x")
     for dx in (-.021, .021):
-        tube(s, "chrome", [(x, .211, .107), (x + dx, .192, .114), (x + dx, .17, .114)], .008, 5)
+        cylinder(s, "chrome", (x + dx, .17, .114), .008, .029, 6)
     cylinder(s, "metal-dark", (side * .358, .39, .186), .038, .054, 10, "z")
     cylinder(s, "chrome", (side * .358, .39, .24), .023, .004, 10, "z")
     tube(s, "chrome", [(side * .355, .328, .134), (side * .393, .271, .176),
                        (side * .393, .199, .217), (side * .36, .116, .217)], .011, 7)
     tube(s, "dark", [(side * .393, .268, .178), (side * .393, .217, .208)], .015, 6)
     for i in range(4):
-        button = x + (i - 1.5) * .039
+        button = side * .208 + (i - 1.5) * .039
         cylinder(s, "go" if i == 1 else "dark", (button, .406, .193), .014, .011, 7, "z")
 
 
@@ -96,14 +97,15 @@ def grinder(s):
         tube(s, "chrome", [(0, .246, .095), (0, .194, .098)], .017, 8)
         for side in (-1, 1):
             tube(s, "chrome", [(side * .022, .14, .028), (side * .042, .14, .106)], .006, 8)
-        for i in range(16):
-            a = math.tau * i / 16
+        for i in range(20):
+            a = math.tau * i / 20
             x, z = math.cos(a), math.sin(a)
             cylinder(s, "metal-dark", (x * .092, .296, z * .092), .004, .018, 5)
             for row in range(3):
                 edge = a + .1 * (row % 2)
-                lathe(s, "wood-dark" if (i + row) % 3 else "grain", [(.009, 0), (.012, .014), (.008, .023)], 5,
+                lathe(s, "wood-dark" if (i + row) % 3 else "grain", [(.009, 0), (.014, .014), (.008, .025)], 5,
                       (.093 * math.cos(edge), .402 + row * .03, .093 * math.sin(edge)))
         for i in (-1, 1):
             tube(s, "glass", [(.051 * i, .381, .069), (.064 * i, .497, .078)], .003, 5)
-    return sheet((.22, .52, .23), {}, False, colors={"beans": "#422417", "grain": "#80482a", "enamel": "#bc3b2b"})
+    return sheet((.22, .52, .23), {}, False, colors={"beans": "#422417", "grain": "#653920",
+                                                   "wood-dark": "#512e1a", "enamel": "#bc3b2b"})
