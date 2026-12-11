@@ -72,7 +72,8 @@ export function drawFlights(m: MeshSink, site: StairSite, f: Flights, y0: number
   const base = top + y0;
   // Steps of the first flight climb toward +x, the second's back toward -x from the landing.
   const step = (cx: number, y: number, z: number, dir: number): void => {
-    m.box(cx, y - r, z, g, r, w, RISER);
+    // The riser stops under the tread, so the two never share a face.
+    m.box(cx, y - r, z, g, r - .036 * k, w, RISER);
     m.box(cx - dir * NOSING * k / 2, y - .035 * k, z, g + NOSING * k, .035 * k, w + .02 * k, WOOD);
   };
   for (let j = 1; j < n; j++) step(x + (j - .5) * g, base + j * r, a, 1);

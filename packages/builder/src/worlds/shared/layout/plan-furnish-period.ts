@@ -10,8 +10,10 @@ import type { MeshSink } from "./city-solids.ts";
 import { plant, rug } from "./city-interiors.ts";
 import { books, diningChair, floorLamp, picture, roundTable, table as woodTable, tableLamp } from "./furniture-detail.ts";
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
-import type { InteriorFinish, PlanRoom } from "./interior-types.ts";
+import type { InteriorFinish, PlanRoom, Point3 } from "./interior-types.ts";
 import type { Block, RoomWalk } from "./plan-standing.ts";
+import { kitAt } from "./kit-furnish.ts";
+import { placeFixture } from "./interior-kit.ts";
 
 const FLOOR = .14, GAP = .05, WOOD = "#7a5236", DARK = "#4d3426", MARBLE = "#e6e0d4", CLOTH = "#8c3f3a";
 const PORCELAIN = "#f1efe6", GLASS = "#b9d3d6", STEEL = "#8d9f9d";
@@ -78,15 +80,19 @@ function wc({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string): void
   m.ground(0, 0, w - .1, d - .1, .148, "#cfd6d2");
   tileWall(m, -w / 2, w / 2, back, FLOOR, .85, tiles);
   for (const x of [-w / 2 + .02, w / 2 - .02]) m.box(x, FLOOR, 0, .03, .85, d - .1, tiles);
-  plan.place(0, back + .36, .42, .62, () => {
-    m.box(0, FLOOR, back + .4, .38, .38, .52, PORCELAIN);
-    m.box(0, FLOOR + .36, back + .1, .44, .42, .16, PORCELAIN);
-  });
+  plan.place(0, back + .36, .42, .62, () => pan(m, 0, back));
   const x = w / 2 - .2;
   plan.place(x, back + .95, .26, .32, () => {
     m.box(x, .78, back + .95, .26, .14, .32, PORCELAIN);
     m.box(x + .09, .95, back + .95, .03, .12, .03, STEEL);
   });
+}
+
+// A toilet against the back wall: the kit's pan and cistern, or porcelain blocks while the kit is not in.
+function pan(m: MeshSink, x: number, back: number): void {
+  if (kitAt(m, "toilet", x, back + .35, Math.PI / 2, { id: "kit/toilet" })) return;
+  m.box(x, FLOOR, back + .4, .38, .38, .52, PORCELAIN);
+  m.box(x, FLOOR + .36, back + .1, .44, .42, .16, PORCELAIN);
 }
 
 // A shower room: the tray and its glass screen in the far back corner, the pan beside it and the basin by the door.
@@ -95,18 +101,21 @@ function shower({ m, w, d, back }: PeriodArea, plan: Floorplan, tiles: string, s
   tileWall(m, -w / 2, w / 2, back, FLOOR, 1.4, tiles);
   const tx = -side * (w / 2 - .5);
   plan.place(tx, back + .5, .9, .9, () => {
+    if (kitAt(m, "shower", tx, back + .47, Math.PI / 2, { id: "kit/shower" })) return;
     m.box(tx, FLOOR, back + .5, .9, .06, .9, PORCELAIN);
     m.box(tx + side * .45, FLOOR, back + .5, .03, 1.5, .9, GLASS);
     m.box(tx, FLOOR + 1.6, back + .08, .14, .05, .14, STEEL);
   });
   const px = side * (w / 2 - .4);
-  plan.place(px, back + .36, .42, .62, () => {
-    m.box(px, FLOOR, back + .4, .38, .38, .52, PORCELAIN);
-    m.box(px, FLOOR + .36, back + .1, .44, .42, .16, PORCELAIN);
-  });
+  plan.place(px, back + .36, .42, .62, () => pan(m, px, back));
   const bx = side * (w / 2 - .27);
   plan.place(bx, back + 1.25, .42, .5, () => {
     plan.homePlaces.push(homeStand(bx - side * .3, back + 1.6, -Math.PI / 2));
+    const at: Point3 = [side * (w / 2 - .2), FLOOR, back + 1.25], heading = side > 0 ? Math.PI : 0;
+    if (placeFixture(m, "basin", at, heading, { id: "kit/basin", scale: [.75, 1, .8] })) {
+      placeFixture(m, "basin-water", at, heading, { figure: "kit/basin/on", scale: [.75, 1, .8] });
+      return;
+    }
     m.box(bx, .62, back + 1.25, .42, .2, .5, PORCELAIN);
     m.box(side * (w / 2 - .03), 1.05, back + 1.25, .03, .6, .45, GLASS);
   });

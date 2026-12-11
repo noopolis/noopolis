@@ -16,7 +16,8 @@ const KITCHENS: PlanRoom[] = [
   { type: "kitchen", name: "Kitchen", people: [] },
   ...["diner", "souterrain", "galley"].map((set): PlanRoom => ({ type: "kitchen", name: "Kitchen", set, people: [] })),
 ];
-const ROOMS: PlanRoom[] = [...KITCHENS, ...["bath", "bedroom", "living"].map((type): PlanRoom => ({ type, name: type, people: [] }))];
+const ROOMS: PlanRoom[] = [...KITCHENS, ...["bath", "bedroom", "living", "wc"].map((type): PlanRoom => ({ type, name: type, people: [] })),
+  { type: "bath", name: "Shower room", closet: true, people: [] }];
 
 // Every room of each kind at every size, with its door at either end of the door side or in its middle.
 function* furnished(rooms: readonly PlanRoom[]): Generator<{ m: CitySolids; w: number; d: number; doorX: number; label: string; stands: number[][] }> {

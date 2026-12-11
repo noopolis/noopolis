@@ -2,6 +2,7 @@
 // Usage (from packages/builder, against a running dev server or `dist`):
 //   node --conditions=noopolis-source scripts/interior-kit-probe.ts frames <origin|dist> <out.json>
 //   node --conditions=noopolis-source scripts/interior-kit-probe.ts shots <origin|dist> <out-dir> [scene,...]
+//   node --conditions=noopolis-source scripts/interior-kit-probe.ts look <origin|dist> <out-stem> <scene> x,y,notches[,yaw] ...
 // `frames` opens each scene's interior and reports frame gaps, the main-thread work in each animation frame and, where
 // the GPU offers timer queries, GPU time per frame, over PROBE_MS (6 s) at rest and while the camera turns; plus the
 // open time and the bytes the page loaded. `shots` writes the cutaway and close views of each scene's floor.
@@ -104,13 +105,34 @@ async function shots(origin: string, out: string, only: string[]): Promise<void>
   } finally { await browser.close(); }
 }
 
-const [mode, given = "http://127.0.0.1:56720/", out = "probe-out", only = ""] = process.argv.slice(2);
+// Opens a scene's cutaway and zooms toward a point of the screen with the wheel, as a person looking closer does, then
+// shoots it; `turn` turns the camera that much first. Each look is `x,y,notches[,turn]`.
+async function look(origin: string, out: string, name: string, looks: string[]): Promise<void> {
+  const scene = scenes[name];
+  if (!scene) throw Error(`no scene ${name}`);
+  const browser = await launchChrome();
+  try {
+    for (const [i, spec] of looks.entries()) {
+      const [x = 640, y = 400, notches = 6, yaw = .6] = spec.split(",").map(Number);
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      await open(page, origin, scene, { ...scene.camera, zoom: (scene.camera.zoom ?? 1) * .8, tilt: .62, yaw });
+      await page.mouse.move(x, y);
+      for (let n = 0; n < notches; n++) { await page.mouse.wheel(0, -120); await waitFrames(page, 6); }
+      await waitFrames(page, 30);
+      await page.screenshot({ path: `${out}-${i}.png` });
+      await page.close();
+    }
+  } finally { await browser.close(); }
+}
+
+const [mode, given = "http://127.0.0.1:56720/", out = "probe-out", only = "", ...rest] = process.argv.slice(2);
 if (process.argv[1]?.endsWith("interior-kit-probe.ts")) {
   const site = given === "dist" ? await serveDist() : null;
   const origin = site ? site.origin : given;
   try {
     if (mode === "frames") await frames(origin, out);
     else if (mode === "shots") await shots(origin, out, only.split(",").filter(Boolean));
+    else if (mode === "look") await look(origin, out, only, rest);
     else throw Error("Usage: interior-kit-probe.ts frames|shots <origin|dist> <out> [scenes]");
   } finally { await site?.close(); }
 }
