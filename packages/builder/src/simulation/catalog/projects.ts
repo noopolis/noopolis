@@ -24,7 +24,7 @@ export function blankProject(name: string, type = "society", world = ""): Societ
     project.rootGroupId = root.id;
   }
   if (knownBlueprint(world)) applyBlueprint(project, project, world);
-  else if (type === "society" && isPlaceStart(world)) startInPlace(project, world);
+  else if (type !== "team" && isPlaceStart(world)) startInPlace(project, world);
   else if (world) setSkin(project, project, world);
   // A new simulation's people look like people unless its world picks other bodies.
   if (type === "society") project.bodyLooks ??= { mix: [{ look: "people", share: 1 }] };

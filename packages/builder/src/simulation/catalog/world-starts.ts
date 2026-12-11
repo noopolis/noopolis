@@ -1,8 +1,9 @@
 // New simulations that start in a place rather than an empty world: the town with an office standing in its street,
 // opened from the street, and that office with a robot at work whose inner mind holds the Jungian parts. Both are the
-// empty town's world, so the first view is a world, and the office and the robot are ordinary groups and agents.
+// empty town's world, so the first view is a world, and the office and the robot are ordinary groups and agents. A new
+// organization stands in that town too, as its own office building.
 import {
-  groupPurpose, jungianParts, sceneLayout, setInnerParts, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
+  groupPurpose, setSkin, jungianParts, sceneLayout, setInnerParts, suggestMemberName, teamFields, uid, type Person, type Society, type Team,
 } from "@noopolis/model";
 
 // The New simulation choices that start in a place, by the id the picker gives them.
@@ -13,9 +14,11 @@ export const placeStarts = {
 export type PlaceStart = keyof typeof placeStarts;
 export const isPlaceStart = (id: string): id is PlaceStart => Object.hasOwn(placeStarts, id);
 
+const asOffice = (team: Team): Team => Object.assign(team, { mapSymbol: "office", buildingUse: "office" });
+
 function office(s: Society): Team {
-  const team: Team = { ...teamFields(uid("Head Office"), "Head Office", s.rootGroupId ?? null, "blue"), groupType: "Organization",
-    description: groupPurpose("Organization"), mapSymbol: "office", buildingUse: "office" };
+  const team = asOffice({ ...teamFields(uid("Head Office"), "Head Office", s.rootGroupId ?? null, "blue"), groupType: "Organization",
+    description: groupPurpose("Organization") });
   s.teams.push(team);
   return team;
 }
@@ -42,9 +45,17 @@ function robot(s: Society, work: Team): Person {
   return person;
 }
 
-/** Fills a new simulation with the place it starts in: an office with its staff, or for a mind with its robot. */
+/**
+ * Fills a new simulation with the place it starts in: an office with its staff, or for a mind with its robot. A new
+ * organization is that office itself, drawn in the town's street rather than as a floor of its own.
+ */
 export function startInPlace(s: Society, start: PlaceStart): void {
-  const work = office(s);
+  const root = s.teams.find((team) => team.id === s.rootGroupId && team.groupType === "Organization");
+  if (root) setSkin(s, s, "city");
+  const work = root ? asOffice(root) : office(s);
   if (start === "mind") robot(s, work);
   else staff(s, work);
 }
+
+// Where the New simulation's "Start an organization" begins: its office building standing in the town.
+export const organizationStart: PlaceStart = "building";
