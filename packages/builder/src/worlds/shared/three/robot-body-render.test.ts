@@ -39,8 +39,8 @@ test("a person furnished at work in a room has hung up the bag it came in with",
   const layer = { mesh: floor, alpha: 1 }, plan = robotBodyFrame(camera(30), floor, { replaceAll: true, layers: [layer] }, [], Infinity);
   const shape = (meshes: readonly CityMesh[]): string => meshes.map((mesh) => mesh.vertices.length).join(",");
   const drawnShape = shape(plan.layers.get(layer)?.parts.filter((part) => part.id === id).map((part) => part.mesh) ?? []);
-  assert.equal(drawnShape, shape(personModel(id, false, "working", { settled: "hook" }).near));
-  assert.notEqual(drawnShape, shape(personModel(id, false, "working").near), "no backpack on at work");
+  assert.equal(drawnShape, shape(personModel(id, false, "standing", { settled: "hook" }).near));
+  assert.notEqual(drawnShape, shape(personModel(id, false, "standing").near), "no backpack on at work");
 });
 
 test("far, offscreen and absent bodies never ask for detailed geometry", () => {
