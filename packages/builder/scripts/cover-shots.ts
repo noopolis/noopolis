@@ -148,12 +148,12 @@ export const COVER_SHOTS: readonly CoverShot[] = [
     camera: { floor: { place: "brewed-awakening", index: 2 }, zoom: 2.3, tilt: 0.62 },
   },
   {
-    // The morning conference on the Mossehaus's upper floor, the reporters' desks beside it.
+    // The morning conference on the newsroom floor of the Leipziger Straße tower, the board over the street behind it.
     id: "society-scene-clank-and-slop",
     ref: "society/scene-clank-and-slop",
     seed: 42,
-    targetTime: "09:45",
-    camera: { floor: { place: "clank-and-slop", index: 1 }, anchor: [-42, 4, 457], zoom: 3, tilt: 0.5 },
+    targetTime: "09:50",
+    camera: { floor: { place: "clank-and-slop", index: 1 }, anchor: [-13, 2.4, 385], zoom: 2.1, tilt: 0.55 },
   },
   {
     id: "society-scene-office-day",

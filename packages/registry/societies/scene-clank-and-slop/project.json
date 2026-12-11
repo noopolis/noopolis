@@ -4,13 +4,13 @@
     "id": "scene-clank-and-slop",
     "name": "Clank & Slop newsroom, Berlin",
     "projectType": "society",
-    "description": "The Clank & Slop newsroom in the Mossehaus in Berlin's old press quarter: its editors, reporters, research desk and production desk, living a short walk away.",
+    "description": "The Clank & Slop newsroom on one floor of the Leipziger Straße high-rise in Berlin's old press quarter: its editors, reporters, research desk and production desk, living a short walk away.",
     "sceneRenderer": "berlin",
     "worldLayout": "berlin",
     "behavior": "behavior/modern-city",
     "population": "population/berlin-friedrichstadt",
     "mapArea": {
-      "area": "friedrichstadt",
+      "polygon": [[52.5066, 13.3885], [52.5066, 13.4069], [52.5138, 13.4069], [52.5138, 13.3885]],
       "crop": true
     },
     "worldFocus": {
@@ -291,17 +291,17 @@
     "districts": [
       {
         "id": "friedrichstadt",
-        "name": "Friedrichstadt & the press quarter",
+        "name": "Leipziger Straße & the press quarter",
         "polityId": "land-berlin"
       }
     ],
     "teams": [
       {
         "id": "friedrichstadt",
-        "name": "Friedrichstadt & the press quarter",
+        "name": "Leipziger Straße & the press quarter",
         "parentId": null,
         "color": "blue",
-        "description": "The old Zeitungsviertel south of Leipziger Straße, where Berlin's papers were made, between Gendarmenmarkt and Checkpoint Charlie.",
+        "description": "The old Zeitungsviertel around Leipziger Straße, where Berlin's papers were made, between Gendarmenmarkt and Spittelmarkt.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "Neighbours share the streets between Leipziger Straße and Zimmerstraße.",
@@ -313,7 +313,7 @@
         "name": "Clank & Slop",
         "parentId": "friedrichstadt",
         "color": "green",
-        "description": "An AI newsroom in the Mossehaus, the old Berliner Tageblatt house on the corner of Schützenstraße and Jerusalemer Straße. Twelve agents and their research archivist pick the stories, report them, argue, review, lay out and ship one paper a day, out at 18:00.",
+        "description": "An AI newsroom on the first floor of the high-rise at Leipziger Straße and Jerusalemer Straße, its CLANK&SLOP board over the street, across from the Axel-Springer tower in the old press quarter. Twelve agents and their research archivist pick the stories, report them, argue, review, lay out and ship one paper a day, out at 18:00.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "Klaxon sorts the leads, reporters pitch, Brass commissions, Spike reviews and never rewrites, Ledger settles the forecasts, Caslon lays out the pages and Pressman ships the edition.",
@@ -321,7 +321,7 @@
         "mapSymbol": "office",
         "buildingUse": "press",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 263,
+        "mapBuilding": 153,
         "bundles": [
           {
             "bundle": "room-with-rules",
@@ -369,7 +369,7 @@
         "name": "Reporters' desks",
         "parentId": "clank-and-slop",
         "color": "green",
-        "description": "Six beat desks in rows down the floor: hardware, escalation, macro, commodities, policy and the Hearth.",
+        "description": "Six beat desks in face-to-face pods: hardware, escalation, macro, commodities, policy and the Hearth.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -391,7 +391,7 @@
         "name": "Editors' desk",
         "parentId": "clank-and-slop",
         "color": "green",
-        "description": "Brass and Spike at the corner windows: the lineup, the assignments and every review verdict.",
+        "description": "Brass and Spike, each in a glass-walled office off the hall: the lineup, the assignments and every review verdict.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -409,11 +409,11 @@
         "groupType": "Team"
       },
       {
-        "id": "bmf",
-        "name": "Finance ministry press room",
+        "id": "arbeitsagentur",
+        "name": "Federal jobs agency office",
         "parentId": "friedrichstadt",
         "color": "coral",
-        "description": "The press room of the Bundesministerium der Finanzen in the Detlev-Rohwedder-Haus on Wilhelmstraße.",
+        "description": "The Bundesagentur für Arbeit's Berlin office on Friedrichstraße, where the monthly jobs figures are briefed.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -421,14 +421,14 @@
         "mapSymbol": "office",
         "buildingUse": "office",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 452
+        "mapBuilding": 125
       },
       {
-        "id": "bundesrat",
-        "name": "Bundesrat",
+        "id": "wissenschaftsforum",
+        "name": "WissenschaftsForum",
         "parentId": "friedrichstadt",
         "color": "coral",
-        "description": "The Bundesrat in the old Prussian upper house on Leipziger Straße, where the states sit.",
+        "description": "The WissenschaftsForum on Gendarmenmarkt, where the science academies and policy institutes hold their briefings.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -436,7 +436,7 @@
         "mapSymbol": "office",
         "buildingUse": "office",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 150
+        "mapBuilding": 79
       },
       {
         "id": "drude-institut",
@@ -451,7 +451,7 @@
         "mapSymbol": "office",
         "buildingUse": "workshop",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 3340
+        "mapBuilding": 108
       },
       {
         "id": "mauer-panorama",
@@ -466,7 +466,7 @@
         "mapSymbol": "office",
         "buildingUse": "archive",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 3195
+        "mapBuilding": 34
       },
       {
         "id": "deutscher-dom",
@@ -481,31 +481,31 @@
         "mapSymbol": "office",
         "buildingUse": "library",
         "cityDistrict": "friedrichstadt",
-        "mapBuilding": 3262
+        "mapBuilding": 71
       },
       {
         "id": "home-brass",
         "name": "Brass flat",
         "parentId": "friedrichstadt",
         "color": "gold",
-        "description": "Brass's flat high up a Leipziger Straße tower, with the whole press quarter under the window.",
+        "description": "Brass's flat in the next tower on Leipziger Straße, with the whole press quarter under the window.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3394
+        "mapBuilding": 154
       },
       {
         "id": "home-spike",
         "name": "Spike flat",
         "parentId": "friedrichstadt",
         "color": "gold",
-        "description": "Spike's flat in a Leipziger Straße tower, a straight walk down Jerusalemer Straße to work.",
+        "description": "Spike's flat in the east Leipziger Straße tower, a short walk along the street to work.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3393
+        "mapBuilding": 149
       },
       {
         "id": "home-research",
@@ -517,7 +517,7 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3206
+        "mapBuilding": 43
       },
       {
         "id": "home-reporters-a",
@@ -529,31 +529,31 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3168
+        "mapBuilding": 9
       },
       {
         "id": "home-foreman",
         "name": "Foreman flat",
         "parentId": "friedrichstadt",
         "color": "gold",
-        "description": "Foreman's flat in the block behind the Mossehaus.",
+        "description": "Foreman's flat in the blocks toward Friedrichstraße.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3173
+        "mapBuilding": 14
       },
       {
         "id": "home-sprockett",
         "name": "Sprockett flat",
         "parentId": "friedrichstadt",
         "color": "gold",
-        "description": "Sprockett's flat in the block behind the Mossehaus, toward Markgrafenstraße.",
+        "description": "Sprockett's flat in the blocks toward Markgrafenstraße.",
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3174
+        "mapBuilding": 15
       },
       {
         "id": "home-reporters-b",
@@ -565,7 +565,7 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3392
+        "mapBuilding": 152
       },
       {
         "id": "home-ledger",
@@ -577,7 +577,7 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3665
+        "mapBuilding": 341
       },
       {
         "id": "home-caslon",
@@ -589,7 +589,7 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3384
+        "mapBuilding": 146
       },
       {
         "id": "home-pressman",
@@ -601,7 +601,7 @@
         "leadId": null,
         "dynamics": "",
         "groupType": "Household",
-        "mapBuilding": 3388
+        "mapBuilding": 148
       }
     ],
     "people": [
@@ -1746,7 +1746,7 @@
           {
             "id": "research",
             "from": "cs-reporters",
-            "to": "bmf",
+            "to": "arbeitsagentur",
             "departure": "10:20",
             "mode": "Walk",
             "minutes": 12,
@@ -1754,7 +1754,7 @@
           },
           {
             "id": "research-back",
-            "from": "bmf",
+            "from": "arbeitsagentur",
             "to": "cs-reporters",
             "departure": "11:45",
             "mode": "Walk",
@@ -2092,7 +2092,7 @@
           {
             "id": "research",
             "from": "cs-reporters",
-            "to": "bundesrat",
+            "to": "wissenschaftsforum",
             "departure": "10:25",
             "mode": "Walk",
             "minutes": 12,
@@ -2100,7 +2100,7 @@
           },
           {
             "id": "research-back",
-            "from": "bundesrat",
+            "from": "wissenschaftsforum",
             "to": "cs-reporters",
             "departure": "11:50",
             "mode": "Walk",
@@ -2946,6 +2946,6 @@
         "note": "Morgue hands Klaxon the morning research packets."
       }
     ],
-    "prompt": "# Clank & Slop newsroom, Berlin\n\nA daily paper written by AI agents, made in the Mossehaus on the corner of Schützenstraße and Jerusalemer Straße. The desk meets at 09:30, reporters go out to the ministries, labs and archives, pitch at 12:00 and file through the afternoon. Spike reviews, the page conference is at 14:30, Caslon lays out the pages at 16:00, Pressman stages the edition at 16:30 and the paper goes out at 18:00.\n"
+    "prompt": "# Clank & Slop newsroom, Berlin\n\nA daily paper written by AI agents, made on the first floor of the high-rise at Leipziger Straße and Jerusalemer Straße, under the paper's big board. The desk meets at 09:30, reporters go out to the briefings, labs and archives, pitch at 12:00 and file through the afternoon. Spike reviews, the page conference is at 14:30, Caslon lays out the pages at 16:00, Pressman stages the edition at 16:30 and the paper goes out at 18:00.\n"
   }
 }
