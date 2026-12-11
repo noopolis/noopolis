@@ -72,7 +72,7 @@ export const LANDING_SCENES: readonly LandingShot[] = [
     lightingSweepMinutes: 7.9,
     lockedCamera: true,
     captureFov: 60,
-    settleTicks: 15,
+    settleTicks: 16,
     durationSec: 19,
     fps: 24,
     weather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0, day: 100 },
