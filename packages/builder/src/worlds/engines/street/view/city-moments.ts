@@ -46,8 +46,15 @@ const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(
 const firstName = (name: string): string => name.split(/\s+/)[0] || name;
 
 /** The public vehicles of a frame with their stop, counts and riders. */
-/** "1 person", "12 people". */
-export const people = (count: number): string => count === 1 ? "1 person" : count + " people";
+/** A number of riders as a person would say it, and the verb that agrees with it: "A crowd gets", "A few people get". */
+export function crowd(count: number, plural: string, single: string): string {
+  if (count >= 50) return "A crowd " + single;
+  if (count >= 15) return "Dozens of people " + plural;
+  if (count >= 6) return "Several people " + plural;
+  if (count >= 3) return "A few people " + plural;
+  return count === 2 ? "Two people " + plural : "Someone " + single;
+}
+const others = (count: number): string => count >= 50 ? " with a crowd" : count >= 15 ? " with dozens of others" : count >= 3 ? " with a few others" : "";
 
 export function frameVehicles(frame: unknown): MomentVehicle[] {
   const list = frame && typeof frame === "object" ? (frame as { vehicles?: unknown }).vehicles : undefined;
@@ -95,14 +102,28 @@ export function agentCaption(agent: LiveAgent, world: MomentWorld): string | und
   return name + " " + how + (to ? " to " + to : " across town");
 }
 
-function boardings(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
+/** Named people getting on or off a vehicle at its stop, or riding it. */
+function namedAt(v: MomentVehicle, agents: readonly LiveAgent[], world: MomentWorld): { on: string[]; off: string[] } {
+  const on: string[] = [], off: string[] = [];
+  for (const a of agents) {
+    const name = world.person(a.id)?.name;
+    if (!name || a.service !== v.service) continue;
+    if (a.stage === "waiting" && a.board === v.stop) on.push(firstName(name));
+    else if (a.stage === "egress" && a.alight === v.stop && (a.stageProgress ?? 0) < 0.2) off.push(firstName(name));
+  }
+  return { on, off };
+}
+
+function boardings(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   return vehicles.filter(v => v.stop && !v.underground && v.boarding + v.alighting >= 2 && !world.edge(v.service, v.stop)).map(v => {
     const stop = (v.stop && world.stop(v.service, v.stop)) ?? "the stop", line = lineLabel(world, v);
-    const off = v.alighting, on = v.boarding;
-    const stepOff = people(off) + (off === 1 ? " steps off " : " step off ") + line + " at " + stop;
-    const caption = off && on ? stepOff + " and " + on + " get on" : off ? stepOff : people(on) + (on === 1 ? " boards " : " board ") + line + " at " + stop;
+    const named = namedAt(v, agents, world), getsOn = v.boarding >= v.alighting;
+    // A named person first; else the larger half of the swap, in words.
+    const caption = named.on[0] ? named.on[0] + " gets on " + line + " at " + stop + others(v.boarding)
+      : named.off[0] ? named.off[0] + " gets off " + line + " at " + stop + others(v.alighting)
+      : getsOn ? crowd(v.boarding, "get on ", "gets on ") + line + " at " + stop : crowd(v.alighting, "get off ", "gets off ") + line + " at " + stop;
     return { kind: "board" as const, key: "board/" + v.id + "/" + v.stop, caption, subject: vehicleSubject(world, v),
-      score: (off + on) * (RAIL.has(v.mode) ? 4 : 1) };
+      score: (v.boarding + v.alighting) * (RAIL.has(v.mode) ? 4 : 1) + (named.on.length + named.off.length) * 200 };
   });
 }
 
@@ -145,16 +166,18 @@ function travellers(agents: readonly LiveAgent[], world: MomentWorld): Moment[] 
   return out;
 }
 
-function journeys(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
+function journeys(vehicles: readonly MomentVehicle[], agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
   const out: Moment[] = [];
   for (const v of vehicles) {
     if (v.underground || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
     const station = world.transferAhead(v.service, v.nextStop);
     if (!station) continue;
+    const rider = agents.find(a => a.vehicleId === v.id && world.person(a.id)), aboard = rider && firstName(world.person(rider.id)?.name ?? "");
     out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
       // Trains first: their riders change to the street's trams and buses, which the camera can follow.
       score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20),
-      caption: people(v.riders.length) + " ride " + lineLabel(world, v) + " toward " + station });
+      caption: (aboard ? aboard + " rides " + lineLabel(world, v) + " toward " + station + others(v.riders.length - 1)
+        : crowd(v.riders.length, "ride ", "rides ") + lineLabel(world, v) + " toward " + station) });
   }
   return out;
 }
@@ -162,6 +185,6 @@ function journeys(vehicles: readonly MomentVehicle[], world: MomentWorld): Momen
 /** Every moment the frame shows now, best first within each kind. `spoke` holds people heard speaking lately. */
 export function findMoments(frame: unknown, world: MomentWorld, spoke: ReadonlySet<string> = new Set()): Moment[] {
   const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame);
-  return [...boardings(vehicles, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, world)]
+  return [...boardings(vehicles, agents, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, agents, world)]
     .sort((a, b) => b.score - a.score);
 }

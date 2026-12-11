@@ -23,12 +23,12 @@ const frame = (trainState: Partial<Vehicle>, tramState: Partial<Vehicle>) => ({ 
 test("a journey follows a train into town, holds where riders get off, and follows one of them onto a tram", () => {
   const moment = findMoments(frame({ stop: undefined, nextStop: "centraal-station" }, {}), world).find(m => m.kind === "journey" && m.subject.id === train.id);
   assert.ok(moment, "a train full of riders heading to a stop with trams is a journey");
-  assert.equal(moment.caption, riders.length + " people ride the IC Direct train toward Amsterdam Centraal");
+  assert.equal(moment.caption, "A crowd rides the IC Direct train toward Amsterdam Centraal");
   const chapter = storyChapter(moment, world, 0);
   let view = chapter.step(frame({ stop: undefined, nextStop: "centraal-station" }, {}), 100);
   assert.equal(view.subject?.id, train.id);
   view = chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
-  assert.equal(view.caption, "50 people get off at Amsterdam Centraal");
+  assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
   view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }, {}), 3000);
   assert.equal(view.subject, null, "the camera stays at the stop the train left");
   const changer = riders[7]!;
@@ -50,6 +50,6 @@ test("a rider id that turns up on a vehicle across town is someone else, not a c
   chapter.step(frame({ stop: undefined, nextStop: "centraal-station" }, {}), 100);
   chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
   const view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "leidseplein", at: [-334, 0.3, 458], passengers: [riders[7]!] }), 5000);
-  assert.equal(view.caption, "50 people get off at Amsterdam Centraal");
+  assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
   assert.notEqual(view.subject?.id, tram.id);
 });

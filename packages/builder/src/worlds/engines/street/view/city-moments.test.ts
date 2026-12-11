@@ -29,12 +29,23 @@ test("a boarding is a vehicle the frame has stopped at a stop, with the riders i
   assert.ok(vehicle?.stop, "the vehicle stands at a stop");
   assert.equal(board.subject.type, "vehicle");
   assert.equal(vehicle.mode, "train", "a train stop beats a tram stop");
-  assert.equal(board.caption, vehicle.alighting + " people step off the IC Schiphol train at Amsterdam Centraal");
+  assert.ok(vehicle.alighting >= 50);
+  assert.equal(board.caption, "A crowd gets off the IC Schiphol train at Amsterdam Centraal", "a crowd is said in words, never counted");
   // Every boarding names a stopped vehicle with at least two riders moving.
   for (const m of moments.filter(item => item.kind === "board")) {
     const v = frameVehicles(frame).find(item => item.id === m.subject.id);
     assert.ok(v?.stop && v.boarding + v.alighting >= 2, m.key);
   }
+});
+
+test("a boarding names someone the frame shows waiting for that vehicle at its stop", () => {
+  const train = frameVehicles(frame).find(v => v.id === "line-ic-schiphol/1");
+  assert.ok(train?.stop);
+  const waiting = { ...agentOf("haruto-nakamura"), moving: true, stage: "waiting", service: train.service, board: train.stop };
+  const named = findMoments({ ...frame, agents: [...frame.agents.filter(a => a.id !== waiting.id), waiting] }, world)
+    .find(m => m.kind === "board" && m.subject.id === train.id);
+  assert.equal(named?.caption, "Haruto gets on the IC Schiphol train at Amsterdam Centraal");
+  assert.equal(findMoments(frame, world).filter(m => m.kind === "board")[0]?.subject.id, train.id);
 });
 
 test("a chat is two named people staying at the same cafe", () => {

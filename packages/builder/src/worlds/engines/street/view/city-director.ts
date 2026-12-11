@@ -25,7 +25,7 @@ export interface CityDirector { frame(raw: unknown): void; stop(): void; readonl
 
 // The order chapters take turns in; a kind with nothing to show now is skipped.
 const ORDER: readonly MomentKind[] = ["board", "journey", "chat", "ride", "commute"];
-const STEP_MS = 200, SPOKE_MS = 30000, INPUTS = ["pointerdown", "wheel", "keydown", "dragstart"] as const;
+const STEP_MS = 200, SPOKE_MS = 30000, LIFTOFF_MS = 600, INPUTS = ["pointerdown", "wheel", "keydown", "dragstart"] as const;
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text = ""): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag);
@@ -54,6 +54,9 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
 
   let raw: unknown, active = false, chapter: Chapter | null = null, following: string | null = null, timer = 0, turn = 0;
   let prefix = "", offered = !offer || !ui.cityTourOffer;
+  // Chapter time runs only while the camera is on its subject: a flight to it does not eat the moment, and the caption
+  // changes when the camera lands, so every caption is seen over what it tells.
+  let clock = 0, lastNow = 0, aimedAt = 0, airborne = false;
   const used = new Set<string>(), recent: string[] = [], spoke = new Map<string, number>();
   const state = (name: string): void => { pane.dataset["tour"] = name; };
 
@@ -62,11 +65,12 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     resume.hidden = true;
     if (caption.textContent !== text) caption.textContent = text;
   }
-  function aim(subject: MomentSubject | null): void {
+  function aim(subject: MomentSubject | null, now: number): void {
     const id = subject ? subject.type + "/" + subject.id : null;
     // Held mid-flight, the camera would stop far above the city: it lands on what it followed first.
     if (id === following || (!subject && flying())) return;
     following = id;
+    if (subject) { aimedAt = now; airborne = true; }
     if (subject) follow.follow(entryOf(subject));
     else follow.stop();
     if (subject) pane.dataset["tourSubject"] = subject.id;
@@ -93,11 +97,16 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
   }
   function step(now: number): void {
     if (!active || raw === undefined) return;
-    chapter ??= pick(now);
+    // A follow takes off on the next drawn frame: until then, or while it flies, the camera has not landed.
+    if (airborne && !flying() && now - aimedAt > LIFTOFF_MS) airborne = false;
+    if (!airborne) clock += now - (lastNow || now);
+    lastNow = now;
+    pane.dataset["tourFraming"] = airborne ? "flying" : "framed";
+    chapter ??= pick(clock);
     if (!chapter) return show("Looking for the next moment in the city");
-    const view = chapter.step(raw, now);
-    show(view.caption);
-    aim(view.subject);
+    const view = chapter.step(raw, clock);
+    aim(view.subject, now);
+    if (!airborne || !caption.textContent) show(view.caption);
     if (view.done) { chapter = null; step(now); }
   }
   function start(): void {
@@ -105,6 +114,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     active = true;
     chapter = null;
     following = null;
+    lastNow = 0;
+    airborne = false;
     state("playing");
     ui.cityTourPlaying = true;
     clearInterval(timer);
@@ -122,6 +133,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     follow.stop();
     state("stopped");
     delete pane.dataset["tourChapter"];
+    delete pane.dataset["tourFraming"];
     strip.hidden = resume.hidden = false;
     caption.hidden = true;
   }
@@ -150,7 +162,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, flying
     const agent = event instanceof CustomEvent && typeof event.detail?.agent === "string" ? event.detail.agent : undefined;
     if (agent) spoke.set(agent, performance.now());
   }, { signal });
-  signal.addEventListener("abort", () => { active = false; clearInterval(timer); card.remove(); strip.remove(); delete pane.dataset["tour"]; delete pane.dataset["tourChapter"]; delete pane.dataset["tourSubject"]; }, { once: true });
+  signal.addEventListener("abort", () => { active = false; clearInterval(timer); card.remove(); strip.remove(); delete pane.dataset["tour"]; delete pane.dataset["tourChapter"]; delete pane.dataset["tourSubject"]; delete pane.dataset["tourFraming"]; }, { once: true });
 
   return {
     frame(next) {

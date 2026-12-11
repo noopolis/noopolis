@@ -30,3 +30,7 @@
 }
 .city-story-resume { pointer-events: auto; flex: none; background: var(--glass); backdrop-filter: blur(14px) saturate(1.15); }
 .city-story[hidden], .city-story-card[hidden], .city-story > [hidden] { display: none !important; }
+
+/* While the tour plays, the camera is not the viewer's: the gesture hint and the rules notice step aside. They keep
+   their boxes, so nothing moves when the tour stops. */
+body:has(.orbit-pane[data-tour="playing"]) :is(.gesture-hint, .live-model-notice) { visibility: hidden; }
