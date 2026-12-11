@@ -19,6 +19,8 @@ Buenos Aires Ciudad supplies the following layers under
 * [Arbolado público lineal 2017-2018](https://cdn.buenosaires.gob.ar/datosabiertos/datasets/atencion-ciudadana/arbolado-publico-lineal/arbolado-publico-lineal-2017-2018.csv)
   supplies street tree coordinates, scientific names and heights.
 
+Street trees: Arbolado público lineal, Buenos Aires Ciudad (CC BY 2.5 AR).
+
 The map projects, simplifies, combines and tiles these inputs. Each page carries
 the attribution for display over the map. The tree join keeps the baked positions.
 It matches the census at map precision, using a generic tree when no name is
