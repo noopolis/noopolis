@@ -17,13 +17,13 @@ const POP_LEVEL = 32, POP_PIXELS = 25, EDGE = 0.06;
 const FAR: Pose = { anchor: [-150, 4, -38], yaw: -0.12, tilt: 0.3, zoom: 0.8 };
 const NEAR_ZOOM = 120, LEG_MS = Number(process.env["PROBE_LEG_MS"] ?? 5000);
 
-const popArm = ({ level, pixels, edge }: { level: number; pixels: number; edge: number }): void => {
+export const popArm = ({ level, pixels, edge, keep }: { level: number; pixels: number; edge: number; keep?: [number, number] }): void => {
   const canvas = document.querySelector<HTMLCanvasElement>("canvas#orbit")!, SHRINK = 16;
   const gl = canvas.getContext("webgl2")!;
   const half = document.createElement("canvas"), small = document.createElement("canvas");
   const halfCtx = half.getContext("2d")!, ctx = small.getContext("2d", { willReadFrequently: true })!;
   let previous: { data: Uint8ClampedArray; scale: number; ox: number; oy: number } | null = null, queued = false, open = false;
-  const frames: { zoom: number; scale: number; changed: number }[] = [];
+  const frames: { zoom: number; scale: number; changed: number; shot?: string }[] = [];
   const capture = (): void => {
     queued = false;
     if (!open) return;
@@ -60,7 +60,9 @@ const popArm = ({ level, pixels, edge }: { level: number; pixels: number; edge: 
         }
     }
     previous = { data, scale, ox, oy };
-    frames.push({ zoom: Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["probeZoom"] ?? 0), scale, changed });
+    // Frames in `keep` (a scale range) also keep a picture, to look at what popped.
+    const shot = keep && scale >= keep[0] && scale <= keep[1] ? canvas.toDataURL("image/jpeg", .85) : undefined;
+    frames.push({ zoom: Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["probeZoom"] ?? 0), scale, changed, ...(shot ? { shot } : {}) });
   };
   const proto = WebGL2RenderingContext.prototype;
   for (const name of ["drawArrays", "drawElements", "drawArraysInstanced", "drawElementsInstanced"] as const) {
@@ -88,7 +90,7 @@ export function spikes<T extends { scale: number; changed: number }>(frames: rea
 }
 
 // Zooms from one zoom to another at a steady rate over `ms`, a pose a frame.
-const zoomLeg = (page: Page, from: number, to: number, ms: number): Promise<void> => page.evaluate(({ pose, from, to, ms }) => new Promise<void>((done) => {
+export const zoomLeg = (page: Page, from: number, to: number, ms: number): Promise<void> => page.evaluate(({ pose, from, to, ms }) => new Promise<void>((done) => {
   const start = performance.now(), pane = document.querySelector<HTMLElement>(".orbit-pane")!;
   const step = (): void => {
     const t = Math.min(1, (performance.now() - start) / ms), zoom = Math.exp(Math.log(from) + (Math.log(to) - Math.log(from)) * t);
