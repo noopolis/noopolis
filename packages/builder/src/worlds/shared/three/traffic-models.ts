@@ -141,18 +141,7 @@ export function drawnModel(mode: TrafficMode, architecture: string, vehicles: Ve
 }
 
 function car(m: MeshSink, style: Pick<Style, "body" | "roadVehicles" | "braking" | "signal">): void {
-  if (style.roadVehicles || style.braking || style.signal) { cityCar(m, style.body, style.roadVehicles, style.braking, style.signal); return; }
-  m.box(0, .18, 0, 2.34, .3, 1.04, style.body);
-  profile(m, [[-.89, .47], [-.59, .87], [.27, .88], [.72, .47]], .85, glass, [glass, style.body, "#88acaf"]);
-  m.box(-.13, .87, 0, .88, .06, .89, style.body);
-  m.box(.91, .46, 0, .5, .055, .92, style.body);
-  for (const side of [-1, 1]) {
-    const z = side * .506;
-    for (const x of [-.72, .73]) wheel(m, x, .209, z, .207, .14);
-    m.box(-.08, .5, side * .434, .046, .36, .022, style.body);
-    m.box(1.18, .31, side * .33, .035, .09, .2, illuminated("#fff2ba"));
-    m.box(-1.18, .31, side * .33, .035, .075, .16, "#c55e50");
-  }
+  cityCar(m, style.body, style.roadVehicles, style.braking, style.signal);
 }
 
 function bus(m: MeshSink): void {
@@ -293,9 +282,13 @@ function vehicleOccupants(model: EnclosedVehicleModel, pose: TrafficPose, maxSea
     : typeof pose.crowdRiders === "number" && Number.isFinite(pose.crowdRiders) ? Math.round(pose.crowdRiders) : 0;
   const target = Math.min(maxSeats, Math.max(ids.length, reported));
   const baseId = String(pose.vehicleId ?? pose.id ?? model);
-  for (let i = ids.length; i < target; i++) ids.push(`crowd-rider.${baseId}.${i}`);
+  let names = riderIds.get(baseId);
+  if (!names) { if (riderIds.size > 4096) riderIds.clear(); riderIds.set(baseId, names = []); }
+  for (let i = ids.length; i < target; i++) ids.push(names[i] ??= `crowd-rider.${baseId}.${i}`);
   return ids;
 }
+// The made-up riders' ids by vehicle, built once rather than every frame.
+const riderIds = new Map<string, string[]>();
 
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
   const hasRider = model === "robot" || !!saddles[model];

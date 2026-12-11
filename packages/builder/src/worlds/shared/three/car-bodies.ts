@@ -1,9 +1,10 @@
 // Car bodies with the shapes that make a car read as one: wheels showing through arched cut-outs, a hood falling to a
 // rounded nose, a glass cabin narrower at the roof than at the waist, bumpers, grille, mirrors and a dark underside.
 // The body is cut into upright slices along its length, each a convex prism, so every face stays convex for the
-// mesh's fan fill. Local +X is the direction of travel, +Y up, in model metres; the footprint stays the simulation's.
+// mesh's fan fill. Local +X is the direction of travel, +Y up, in model units; the footprint is the simulation's.
 import type { Material, MeshSink } from "./city-mesh.ts";
 import { glass, wheel } from "./vehicle-parts.ts";
+import { metres, VEHICLE_SIZES, type VehicleSize } from "../layout/index.ts";
 
 type Line = readonly (readonly [x: number, y: number])[];
 
@@ -101,8 +102,9 @@ export const topAt = (shape: CarShape, x: number): number => along(shape.top, x)
 export const cabinTop = (shape: CarShape, x: number): number => along(shape.cabin, x);
 
 // The body shapes of the car forms a city's traffic dresses: a saloon with its boot, a hatchback, a short hatchback
-// and a tall, boxy kei car. Footprints match the simulation's car (2.34 by 1.04).
-export const carShapes: Readonly<Record<"sedan" | "hatchback" | "compact-hatchback" | "kei", CarShape>> = {
+// and a tall, boxy kei car. Each is drawn in its own proportions and then fitted to its real size (vehicle-sizes.ts):
+// length and width stretch the plan, height the profile, and the wheels take a real 0.31 m radius (0.27 m on a kei).
+export const drawnCarShapes: Readonly<Record<CarForm, CarShape>> = {
   sedan: { half: 1.19, side: .52, waist: .5, radius: .2, clearance: .12, axles: [.73, -.72],
     top: [[1.19, .36], [1.12, .42], [.96, .46], [.42, .52], [-.62, .52], [-.86, .54], [-1.15, .52], [-1.19, .44]],
     cabin: [[.42, .52], [.06, .86], [-.42, .88], [-.86, .54]] },
@@ -115,6 +117,24 @@ export const carShapes: Readonly<Record<"sedan" | "hatchback" | "compact-hatchba
   kei: { half: 1.03, side: .48, waist: .52, radius: .18, clearance: .12, axles: [.66, -.64],
     top: [[1.03, .38], [.98, .46], [.82, .5], [.62, .54], [-1.0, .54], [-1.03, .5]],
     cabin: [[.62, .54], [.4, .96], [-.98, .96], [-1.0, .54]] },
+};
+
+type CarForm = "sedan" | "hatchback" | "compact-hatchback" | "kei";
+
+/** A drawn shape stretched to a real length, width and height (metres), its wheels a real radius. */
+export function fitCarShape(shape: CarShape, size: VehicleSize, wheelM = .31): CarShape {
+  const height = Math.max(...shape.cabin.map(([, y]) => y));
+  const kx = metres(size.length) / (2 * shape.half), ky = metres(size.height) / height, kz = metres(size.width) / (2 * shape.side);
+  const line = (points: Line): Line => points.map(([x, y]) => [x * kx, y * ky] as const);
+  return { half: shape.half * kx, side: shape.side * kz, waist: shape.waist * ky, radius: metres(wheelM), clearance: shape.clearance * ky,
+    axles: [shape.axles[0] * kx, shape.axles[1] * kx], top: line(shape.top), cabin: line(shape.cabin) };
+}
+
+export const carShapes: Readonly<Record<CarForm, CarShape>> = {
+  sedan: fitCarShape(drawnCarShapes.sedan, VEHICLE_SIZES.sedan),
+  hatchback: fitCarShape(drawnCarShapes.hatchback, VEHICLE_SIZES.hatchback),
+  "compact-hatchback": fitCarShape(drawnCarShapes["compact-hatchback"], VEHICLE_SIZES["compact-hatchback"]),
+  kei: fitCarShape(drawnCarShapes.kei, VEHICLE_SIZES.kei, .27),
 };
 
 /** The point at the top centre of the cabin, where a taxi carries its sign. */

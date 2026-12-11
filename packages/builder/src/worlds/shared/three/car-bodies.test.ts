@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { carBody, carShapes } from "./car-bodies.ts";
 import { cityMesh } from "./city-mesh.ts";
 import { listingWheels } from "./vehicle-parts.ts";
-import type { Point } from "../layout/index.ts";
+import { metres, PERSON_MODEL_HEIGHT, VEHICLE_SIZES, type Point } from "../layout/index.ts";
+import { lookModel } from "./body-look-models.ts";
 
 type Vec = readonly [number, number, number];
 const vec = (p: Point): Vec => [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
@@ -24,15 +25,31 @@ function convex(corners: readonly Point[]): boolean {
 }
 
 describe("car bodies", () => {
-  it.each(Object.entries(carShapes))("draws the %s as convex faces on the simulated car's footprint", (_, shape) => {
+  it("are sized by the metre the drawn people set", () => {
+    // The average standing adult of the people look, over many ids, is the height vehicle-sizes.ts takes as 1.72 m.
+    const heights = Array.from({ length: 400 }, (_, i) => lookModel("person", "walker-" + i)).filter((m) => m && !m.child).map((m) => {
+      const ys = [m!.mid, ...m!.parts].flatMap((part) => part.faces.flatMap((f) => f.points.map((p) => p[1] ?? 0)));
+      return (Math.max(...ys) - Math.min(...ys)) * m!.scale;
+    });
+    const mean = heights.reduce((a, b) => a + b, 0) / heights.length;
+    expect(Math.abs(mean / PERSON_MODEL_HEIGHT - 1)).toBeLessThan(.03);
+  });
+
+  it.each(Object.entries(carShapes))("draws the %s as convex faces at its real size", (form, shape) => {
     const m = cityMesh();
     const wheels = listingWheels(() => carBody(m, shape, "#c04050"), false);
     expect(m.faces.every((f) => convex(f.points))).toBe(true);
-    const xs = m.faces.flatMap((f) => f.points.map((p) => vec(p)[0])), zs = m.faces.flatMap((f) => f.points.map((p) => vec(p)[2]));
-    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(2.05);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(2.45);
-    // The simulated car is 1.04 wide; mirrors stand out a little further.
-    expect(Math.max(...zs) - Math.min(...zs)).toBeLessThan(1.2);
+    const axis = (k: number): number => {
+      const values = m.faces.flatMap((f) => f.points.map((p) => vec(p)[k]!));
+      return Math.max(...values) - Math.min(...values);
+    };
+    // Length and roof height within 3% of the real car's, beside people drawn 1.72 m tall; mirrors stand out a little.
+    const real = VEHICLE_SIZES[form as keyof typeof carShapes];
+    expect(axis(0) / metres(real.length)).toBeCloseTo(1, 1);
+    expect(Math.abs(axis(0) / metres(real.length) - 1)).toBeLessThan(.03);
+    expect(Math.abs(axis(1) / metres(real.height) - 1)).toBeLessThan(.03);
+    expect(axis(2)).toBeGreaterThan(metres(real.width) * .97);
+    expect(axis(2)).toBeLessThan(metres(real.width + .3));
     // Four wheels on two axles, within the body's width.
     expect(wheels).toHaveLength(4);
     expect(new Set(wheels.map((w) => w.x))).toEqual(new Set(shape.axles));
