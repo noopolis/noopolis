@@ -27,3 +27,12 @@ test("a bus still turns round at the end of its line onto its return", () => {
   stitchCircuitPaths(paths);
   assert.deepEqual(paths[0]!.at(-1)?.slice(1, 5), [100, 4, -0.55, Math.PI]);
 });
+
+test("short rail legs still meet after both platform crossovers change heading", () => {
+  const paths = [out(), back()];
+  for (const path of paths) for (const row of path) row[1]! /= 10;
+  stitchCircuitPaths(paths, true);
+  for (const [i, path] of paths.entries()) {
+    assert.deepEqual(path.at(-1)?.slice(1), paths[1 - i]![0]!.slice(1));
+  }
+});
