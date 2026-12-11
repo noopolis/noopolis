@@ -65,7 +65,7 @@ const EARLIER = 3;
 // A step of someone's day that goes on past its time is kept this long while nothing else is there to show.
 const KEEP_MS = 60000;
 // How long the tour waits on the people it follows before it shows something else of the city meanwhile.
-const FILL_MS = 15000;
+const FILL_MS = 15000, FAST_FILL_MS = 60000;
 // The clock's pace while the tour plays (`noopolis:tour-pace`, the live dock's usePlaybackSpeed): at ten times real
 // time a tram stands at its stop for seconds and a walker crosses the shot in a few, so a shot can hold them. Faster,
 // a stop's whole swap passes between two frames. When the tour stops the viewer's own speed comes back.
@@ -139,7 +139,10 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     const step = plot.next(raw, strangers());
     if (step) return plan(step, "", now);
     // While the people followed keep still, a moment of the city passing fills the wait.
-    return plot.cast.length && now - gapFrom < FILL_MS ? null : chooseMoment(now);
+    // Running fast to their next trip, it waits longer: an hour of their day goes by in a minute.
+    // Chosen ahead while a chapter still plays, it waits for them.
+    const waited = current ? 0 : now - gapFrom;
+    return plot.cast.length && waited < (fast ? FAST_FILL_MS : FILL_MS) ? null : chooseMoment(now);
   }
   function chooseMoment(now: number): Plan | null {
     const lately = new Set([...spoke].filter(([, at]) => now - at < SPOKE_MS).map(([id]) => id));

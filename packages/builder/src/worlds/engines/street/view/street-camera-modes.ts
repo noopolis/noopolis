@@ -252,7 +252,8 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     view,
     shot: set,
     place(platform) {
-      if (!platform) { placed = null; if (mode === "platform") set("sky"); return; }
+      // With no platform to stand on, the stop is framed from the sky, whatever shot came before.
+      if (!platform) { placed = null; if (mode !== "sky") set("sky"); return; }
       placed = { walk: vec(platform.walk), ride: vec(platform.ride) };
       placements++;
       if (mode === "platform") return;
