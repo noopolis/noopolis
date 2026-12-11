@@ -8,7 +8,7 @@ import { findMoments } from "./city-moments.ts";
 import { amsterdamMoments } from "./city-moments-test-support.ts";
 import { storyChapter } from "./city-story-chapter.ts";
 
-type Vehicle = { id: string; stop?: string; nextStop?: string; passengers?: unknown; alighting?: number; boarding?: number };
+type Vehicle = { id: string; stop?: string | undefined; nextStop?: string | undefined; passengers?: unknown; alighting?: number; boarding?: number };
 const fixture: { agents: unknown[]; vehicles: Vehicle[] } =
   JSON.parse(readFileSync(new URL("./city-moments.fixture.json", import.meta.url), "utf8"));
 const { world } = await amsterdamMoments();

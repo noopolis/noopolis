@@ -14,7 +14,7 @@ export interface CityDirectorOptions {
   ui: StreetUi;
   project: Society;
   transit: StreetTransit | undefined;
-  /** Offer the card: the whole city is in view and the viewer has not chosen yet. */
+  /** Offer the card if the project was just opened new (`ui.cityTourOffer`): the whole city is in view. */
   offer: boolean;
   follow: { follow(entry: FollowEntry): void; stop(): void };
   signal: AbortSignal;
@@ -51,7 +51,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, signal
   pane.append(card, strip);
 
   let raw: unknown, active = false, chapter: Chapter | null = null, following: string | null = null, timer = 0, turn = 0;
-  let prefix = "", offered = !offer || !!ui.cityTourSeen;
+  let prefix = "", offered = !offer || !ui.cityTourOffer;
   const used = new Set<string>(), recent: string[] = [], spoke = new Map<string, number>();
   const state = (name: string): void => { pane.dataset["tour"] = name; };
 
@@ -123,7 +123,6 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, signal
     caption.hidden = true;
   }
   function choose(tour: boolean): void {
-    ui.cityTourSeen = true;
     card.hidden = true;
     if (tour) start();
     else state("exploring");
@@ -133,9 +132,9 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, signal
     if (raw === undefined || document.querySelector(".load-progress") || (pane.dataset["mapTilesPending"] ?? "0") !== "0") return;
     clearInterval(waiting);
     offered = true;
+    ui.cityTourOffer = false;
     card.hidden = false;
     state("offer");
-    play.focus({ preventScroll: true });
   }, 400);
   signal.addEventListener("abort", () => clearInterval(waiting), { once: true });
   play.addEventListener("click", () => choose(true), { signal });

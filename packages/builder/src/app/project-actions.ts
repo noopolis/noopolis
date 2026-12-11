@@ -98,6 +98,7 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     if (fillFolder) session.folderId = project.id;
     session.data.societies.push(project);
     openProject(project, fillFolder, chosenSkin(project) ? sceneHash(project, undefined) : "");
+    ui.cityTourOffer = true;
   }
   function removeProject(id: string): void {
     if (session.readError) throw Error(session.readError);

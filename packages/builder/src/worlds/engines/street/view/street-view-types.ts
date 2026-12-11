@@ -16,6 +16,8 @@ export interface StreetUi extends WorldUi, CameraPose {
   cityPlan?: boolean;
   cityTab?: string | undefined;
   cityTourSeen?: boolean;
+  // A project just opened new: a real city offers its tour (city-director.ts).
+  cityTourOffer?: boolean;
   // A real city's tour is playing: a view mounted again (a place opened or closed) picks it up.
   cityTourPlaying?: boolean;
   shelf?: unknown;
