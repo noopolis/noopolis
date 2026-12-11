@@ -2,7 +2,7 @@
 // vehicles of one shot on a stretch of road, drawn through the real scene painter and its shaders at a moment of their
 // motion (vehicle-rig.ts), by day or by night, one PNG per frame.
 import { cityMesh, DEFAULT_ROAD_VEHICLE_STYLE, trafficInstances, type TrafficPose } from "../three/index.ts";
-import { cityLighting, eyeCamera, type Point, type VehicleMotion } from "../layout/index.ts";
+import { cityLighting, eyeCamera, routeMotion, type Point, type VehicleMotion } from "../layout/index.ts";
 import { scenePainter } from "./scene-painter.ts";
 import type { RoadVehicleStyle } from "@noopolis/model";
 
@@ -11,8 +11,9 @@ export interface StageVehicle {
   mode: string; vehicleModel?: string; at: Point; heading?: number; scale?: number; parked?: boolean;
   /** The car form its city dresses cars in, and whether its taxi is the tall kind. */
   carForm?: RoadVehicleStyle["carForm"]; tallTaxi?: boolean;
-  /** The motion at frame i of the shot's frames. */
-  motion?: readonly VehicleMotion[];
+  /** How it runs: steady at `speed` m/s, braking from 9 m/s to a stop or pulling away; `turn` bends its path (rad/m), a
+   * frame is `every` seconds and `braking` holds its brake lights on. */
+  drive?: { run: "steady" | "braking" | "launching"; speed?: number; turn?: number; every?: number; braking?: boolean };
 }
 export interface VehicleShot { vehicles: readonly StageVehicle[]; frames: number; minute: number; eye: Point; yaw: number; tilt: number;
   fov: number; width: number; height: number }
@@ -20,6 +21,23 @@ export interface VehicleShot { vehicles: readonly StageVehicle[]; frames: number
 const amsterdam = { lat: 52.37, lon: 4.9, dayOfYear: 110, utcOffsetMinutes: 120 };
 // Riders and passengers are people, as on a real street.
 const looks = Object.assign((): "person" => "person", {});
+
+const metre = 1 / 1.75;
+// Metres covered by second t: braking at 2.6 m/s² from 9 m/s and standing, or pulling away as a released queue does.
+const runs = {
+  steady: (speed: number) => (t: number): number => speed * t,
+  braking: () => (t: number): number => { const s = Math.min(t, 9 / 2.6); return 9 * s - 1.3 * s * s; },
+  launching: () => (t: number): number => t <= 0 ? 0 : 1.3 * 9 * (t - 2.4 * (1 - Math.exp(-t / 2.4))),
+};
+
+// The motion at each of a shot's frames, from the vehicle's drive.
+function motions(drive: NonNullable<StageVehicle["drive"]>, frames: number): VehicleMotion[] {
+  const metres = runs[drive.run](drive.speed ?? 8), turn = drive.turn ?? 0, every = drive.every ?? .25;
+  return Array.from({ length: frames }, (_, i) => {
+    const motion = routeMotion((tick) => metres(tick) * metre, (travel) => travel / metre * turn, { tick: i * every, tickSeconds: 1, metre });
+    return drive.braking ? { ...motion, braking: true } : motion;
+  });
+}
 
 const styles = new Map<string, RoadVehicleStyle>();
 // One style object per form, so the models' cache keys stay few.
@@ -53,9 +71,10 @@ export function renderVehicleStage(shot: VehicleShot): string[] {
   const camera = eyeCamera(shot.eye, shot.yaw, shot.tilt, shot.fov, shot.width, shot.height);
   const lighting = cityLighting({ minute: shot.minute, light: shot.minute > 360 && shot.minute < 1200 ? 1 : 0 }, null, amsterdam);
   try {
+    const driven = shot.vehicles.map((v) => v.drive && motions(v.drive, shot.frames));
     for (let i = 0; i < shot.frames; i++) {
       const traffic = shot.vehicles.flatMap((v, k) => {
-        const motion = v.motion?.[Math.min(i, v.motion.length - 1)];
+        const motion = driven[k]?.[i];
         const pose: TrafficPose = { id: `stage/${k}`, mode: v.mode, at: v.at, heading: v.heading ?? 0, scale: v.scale ?? 1,
           driver: `rider-${k}`, moving: !v.parked, ...(v.parked && { parked: true }), ...(v.vehicleModel && { vehicleModel: v.vehicleModel }),
           ...(motion && { motion: () => motion }) };
