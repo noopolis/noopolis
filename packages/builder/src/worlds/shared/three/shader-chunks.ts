@@ -1,7 +1,7 @@
 // GLSL3 chunks and constants of the scene shader, shared with the software painter's lamps and weather so robots
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
-import { bodyGaitShader, bodyIdleShader, lamplight, solidAlpha } from "../layout/index.ts";
+import { bodyGaitShader, bodyIdleShader, lamplight, solidAlpha, vehicleRigShader } from "../layout/index.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 
@@ -50,6 +50,23 @@ export const treePointShader = `vec3 treePoint(vec3 p,vec3 d,vec2 lean){
   return p;
 }`;
 
+// The transform from a moving item's model to the world, shared by the scene and the sun's shadow pass: a tree bends
+// and leans, a rigged vehicle part turns and tilts (vehicle-rig.ts), a body moves by its idle signals and its gait.
+export const trafficWorldPointShader = `${bodyMotionShader}
+${bodyGaitShader}
+${treePointShader}
+${vehicleRigShader}
+vec3 worldPoint(vec3 p) {
+  if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
+  else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
+  else {
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
+    p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
+  }
+  vec2 t=itemTurnStep.xy;
+  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
+}`;
+
 // Per-instance attributes of a moving body (28 floats) and the transform from its model to the world: place and
 // size, heading and stride, paint, room light (plus 2 when the model brings smooth normals), breathing or idle signals,
 // the look's gait (body-gait.ts), its own palette (eight colours packed as 24-bit integers: a person's skin, hair,
@@ -67,18 +84,7 @@ in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
 uniform bool trafficPass;
-${bodyMotionShader}
-${bodyGaitShader}
-${treePointShader}
-vec3 worldPoint(vec3 p) {
-  if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
-  else {
-    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
-    p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
-  }
-  vec2 t=itemTurnStep.xy;
-  return itemAtScale.xyz+itemAtScale.w*vec3(t.x*p.x-t.y*p.z,p.y,t.y*p.x+t.x*p.z);
-}`;
+${trafficWorldPointShader}`;
 
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
 // slot, 1 to 8), a negative blue marks a lamp (below -2.5 glows in its own colour).

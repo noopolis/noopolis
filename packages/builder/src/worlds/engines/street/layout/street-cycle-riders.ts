@@ -22,7 +22,8 @@ export interface RiderPlacementInput {
 }
 
 /**
- * One placed rider. `pose` holds x, y, z, heading and a stride of 0 and is the same array every call, so read it
+ * One placed rider. `pose` holds x, y, z, heading and the distance it has rolled (0 while queued, which only its wheels
+ * and cranks read) and is the same array every call, so read it
  * before returning: numbers handed over one by one would each be a heap number.
  */
 export type RiderEmit = (pose: Float64Array, moving: boolean, id: string, slot: number) => void;
@@ -55,17 +56,19 @@ export function placeRiders(input: RiderPlacementInput, emit: RiderEmit): number
     const count = Math.max(0, Math.min(MAX_RIDERS_PER_LINK, room, Math.round(riders), maxTotal - drawn));
     const start = hash(linkSeed, 0.5);
     for (let k = 0; k < count; k++) {
-      let along: number, side: number;
+      let along: number, side: number, rolled = 0;
       if (held) {
         along = stopAt - Math.floor(k / 2) * gap;
         side = (k % 2 === 0 ? -1 : 1) * across * 0.6;
         if (along < 0) break;
       } else {
-        along = fraction(start + (Math.floor(k / 3) + 0.4 * hash(linkSeed, k)) * 3 / count + (clock * step) / length) * length;
+        const lap = start + (Math.floor(k / 3) + 0.4 * hash(linkSeed, k)) * 3 / count + (clock * step) / length;
+        along = fraction(lap) * length;
+        rolled = lap * length;
         side = ((k % 3) - 1) * across * 0.7 + (hash(k, linkSeed) - 0.5) * across * 0.3;
       }
       const x = ax + ux * along + nx * (offset + side), z = az + uz * along + nz * (offset + side);
-      placed[0] = x; placed[1] = y; placed[2] = z; placed[3] = heading; placed[4] = 0;
+      placed[0] = x; placed[1] = y; placed[2] = z; placed[3] = heading; placed[4] = rolled;
       emit(placed, !held, `cycle.${linkSeed}.${k}`, slot);
       drawn++;
     }

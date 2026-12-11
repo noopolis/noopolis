@@ -73,3 +73,5 @@ export * from "./zoom.ts";
 // Two files name a Rect; other folders get the district backdrop one.
 export type { Rect } from "./city-district-backdrop.ts";
 export * from "./cafe-service-route.ts";
+export * from "./vehicle-rig.ts";
+export * from "./vehicle-motion.ts";

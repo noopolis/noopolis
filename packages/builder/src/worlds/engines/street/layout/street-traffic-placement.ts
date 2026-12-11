@@ -36,6 +36,8 @@ export interface RoadTrafficSnapshot {
   readonly parkedAt?: Readonly<Record<string, Readonly<Record<string, number>>>> | undefined;
   readonly flowsByProfile?: Readonly<Record<string, number>> | undefined;
   readonly seed?: string | undefined;
+  /** The clock's seconds per tick, which the flow vehicles' braking and launching are timed in. */
+  readonly tickSeconds?: number | undefined;
 }
 
 export interface SessionTrafficInput {
@@ -357,7 +359,7 @@ export function appendRoadTrafficPoses<T extends RoadTrafficPose>(
   const flows = visibleFlowVehicles(
     view.routes, view.totalRouteLength, view.signals, view.driveSide,
     snapshot.flowsByProfile, recordedByMode, bounds, renderTick, scale, architecture, snapshot.seed ?? "noopolis",
-    acceptFlow,
+    acceptFlow, snapshot.tickSeconds,
   );
   const signals = visibleSignalPoses(view, bounds, renderTick, scale);
   return signals.length || parked.length || flows.length ? [...base, ...flows, ...parked, ...signals] : base as (T | RoadTrafficPose)[];

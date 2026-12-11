@@ -4,7 +4,8 @@ import { wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, idleTickSeconds, packIdle, robotBodyMotion, type BodyActivity } from "../layout/index.ts";
 import type { CityMesh, Posture } from "./city-mesh.ts";
-import type { Palette, Point, SceneCamera, RobotHardware } from "../layout/index.ts";
+import type { Palette, Point, SceneCamera, RobotHardware, VehicleRig } from "../layout/index.ts";
+import { rollingParts } from "./traffic-rig.ts";
 
 // A robot drawn as a detailed body: a seated furnishing, or the rider or walker of a traffic item.
 export interface RobotBody {
@@ -60,6 +61,10 @@ export interface BodyTraffic {
   canopy?: BodyCanopy | undefined;
   // A walker inside a building, where an umbrella stays furled.
   indoors?: boolean | undefined;
+  // A vehicle's body on its springs, how far its wheels have rolled and how its rider pedals (traffic-rig.ts).
+  rig?: VehicleRig | undefined;
+  travel?: number | undefined;
+  riderRig?: VehicleRig | undefined;
 }
 
 // One detailed part of a body, placed like a traffic item.
@@ -75,6 +80,7 @@ export interface BodyPart {
   roomLight?: number | undefined;
   deformation?: readonly number[] | undefined;
   alpha?: number | undefined;
+  rig?: VehicleRig | undefined;
 }
 
 // The detailed bodies of one model (the base floor, or a cutaway layer) and the figures they replace.
@@ -243,6 +249,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   let idleVisible = false;
   const worn = wornOf(motion);
   // How tall a body stands on the screen to a real eye, from its depth.
+  const unitAt = (at: Point): number => camera.perspective
+    ? camera.perspective.focal / Math.max(camera.perspective.near, -camera.project(at).depth) : camera.scale;
   const tiny = (at: Point, scale: number): boolean => {
     const eye = camera.perspective;
     return !!eye && eye.focal * scale * 1.44 < standInHeight * Math.max(eye.near, -camera.project(at).depth);
@@ -293,14 +301,16 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const parts = bodyParts(candidate, tick, idleTime(motion, tick), mesh.outfits, mesh.looks, dressOf(candidate, worn),
       close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined);
     idleVisible ||= candidate.idle;
+    if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
     if (rider) {
       detailedRiders ??= new Map();
       if (item.alpha !== undefined) for (const part of parts) part.alpha = item.alpha;
       detailedRiders.set(rider, parts);
     } else if (candidate.traffic) {
       moving ??= new Map();
-      if (body.carrierMesh) parts.unshift({ ...item, id: candidate.id, step: item.step ?? 0, ink: item.ink ?? [],
-        turn: item.turn ?? [], mesh: body.carrierMesh });
+      const owner = candidate.traffic;
+      if (body.carrierMesh) parts.unshift(...rollingParts({ ...item, id: candidate.id, step: item.step ?? 0, ink: item.ink ?? [],
+        turn: item.turn ?? [], mesh: body.carrierMesh, rig: owner.rig, travel: owner.travel }, unitAt(item.at)));
       if (item.alpha !== undefined) for (const part of parts) part.alpha = item.alpha;
       moving.set(candidate.traffic, parts);
     } else if (layer) {
@@ -321,7 +331,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
   const frame = { ...(base && { base }), layers: keyed, idleVisible };
-  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look));
+  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.travel !== undefined));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];
   for (const item of traffic ?? []) {
@@ -337,7 +347,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       const dressed = { ...item, palette: look.palette, ...(far && { mesh: lookModel(look.look, "", look.pose, look.child)?.mid ?? item.mesh }) };
       expanded.push(dressed);
       if (!item.body?.carrierMesh) for (const mesh of look.parts) expanded.push({ ...dressed, mesh });
-    } else expanded.push(item);
+    } else expanded.push(...rollingParts(item, unitAt(item.at)));
     if (item.alpha === 0) continue;
     let focused = !!selectedId && (item.id === selectedId || item.driver === selectedId);
     if (item.riders?.length) {
