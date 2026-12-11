@@ -11,6 +11,8 @@ describe("agent lines", () => {
     expect(deedOf("boards the U5", true)).toBe("went");
     expect(deedOf("puts on the apron", false)).toBe("used");
     expect(deedOf("sighs", false)).toBe("did");
+    expect(deedOf("I wait for a response from Lieke.", false)).toBe("waited");
+    expect(deedOf("says: \u201cMorning, Lieke!\u201d at the table", false)).toBeNull();
   });
 
   it("keeps each agent's recent lines and decisions, newest last and capped", () => {

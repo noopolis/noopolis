@@ -127,7 +127,8 @@ export function mindWorker(projectId: string): Worker {
         window.dispatchEvent(new CustomEvent("noopolis-mind-voice", { detail: { agent: event.agent, text: event.text } }));
         noteDeed(projectId, event.agent, "said", event.text, event.time ?? frames.get(projectId)?.time, event.where);
       }
-      if (event.kind === "act" && event.agent && event.text) noteDeed(projectId, event.agent, deedOf(event.text, !!event.go), event.text, event.time);
+      const deed = event.kind === "act" && event.agent && event.text ? deedOf(event.text, !!event.go) : null;
+      if (deed && event.agent && event.text) noteDeed(projectId, event.agent, deed, event.text, event.time);
       for (const listener of listeners) listener(projectId, event);
     });
     workers.set(projectId, worker);

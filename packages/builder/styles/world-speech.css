@@ -73,8 +73,8 @@
   transform: rotate(45deg);
   pointer-events: none;
 }
-/* A speaker out of view: the bubble waits at the edge and its line points the way, without a tail. */
-.city-speech-bubble.is-off .city-speech-tail {
+/* A speaker out of view, or a bubble with no room above the head: its line points the way, without a tail. */
+.city-speech-bubble.is-untailed .city-speech-tail {
   display: none;
 }
 .city-speech-leader {

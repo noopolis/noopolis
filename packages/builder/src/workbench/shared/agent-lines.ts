@@ -23,11 +23,13 @@ function listen(): void {
   });
 }
 
-/** What kind of decision an act's text tells of (the mind run words them "walks to …", "drinks the …", "stays put"). */
-export function deedOf(text: string, went: boolean): MindDeed {
+/** What kind of decision an act's text tells of (the mind run words them "walks to …", "drinks the …", "stays put"),
+ * or null for the act of speaking, which its line already records as said. */
+export function deedOf(text: string, went: boolean): MindDeed | null {
+  if (/^(says|said)\b/.test(text)) return null;
   if (went || /^(walks to|gets off|boards|rides)\b/.test(text)) return "went";
   if (/^reads\b/.test(text)) return "read";
-  if (/^(stays put|waits)\b/.test(text)) return "waited";
+  if (/^(stays put|waits|i(?:'ll| will)? wait)\b/i.test(text)) return "waited";
   if (/^(drinks|eats|puts on|takes off|pays|buys|orders|uses)\b/.test(text) || / at the /.test(text)) return "used";
   return "did";
 }
