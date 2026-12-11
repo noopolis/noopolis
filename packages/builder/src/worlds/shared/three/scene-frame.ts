@@ -4,6 +4,7 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
+import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, SkyFrame, MoonLight, SunLight } from "../layout/index.ts";
 
 // Six floats per vertex: x, y, z, then r, g, b. A negative blue marks a lamp, a negative red asks
@@ -89,6 +90,8 @@ export interface SceneLighting {
   glow: number;
   sun?: SunLight | undefined;
   moon?: MoonLight | undefined;
+  // The day of the year it lights (1 to 366), which the trees' leaves follow.
+  day?: number | undefined;
 }
 
 // A street district's title: letters cast in their own local frame, placed by a column-major 4x4 matrix
@@ -133,6 +136,8 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   facadeMode?: number;
   horizon?: HorizonDraw | null;
+  // The trees it draws as instances this frame (tree-field.ts).
+  trees?: TreeFrame | null;
 }
 
 // Stencil mask cutting a hole in the map's ground for an underground cutaway: `cavity` opens the hole

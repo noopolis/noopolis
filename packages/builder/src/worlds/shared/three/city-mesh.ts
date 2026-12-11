@@ -5,6 +5,7 @@ import type { BodyGait, CitySolids, AxisView } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
+import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/index.ts";
@@ -71,6 +72,8 @@ export interface Backdrop {
   readonly facadeMode?: number;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
   horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;
+  // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
+  trees?(): TreeSource | null;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

@@ -43,9 +43,9 @@ void main(){
   skyVertex(world);
   sunVertex(world);
   lightPoint=world;
-  // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts).
+  // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree.
   bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
-  indoorLit=trafficPass ? step(3.5,itemRoom) : indoorPass;
+  indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
   smoothLit=smoothed?1.:0.;
   smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;

@@ -96,11 +96,13 @@ function lightingOf(value: unknown): SceneLighting {
   if (!Array.isArray(gain) || typeof glow !== "number") return neutral;
   const sun = "sun" in value && isSunLight(value.sun) ? value.sun : undefined;
   const moon = "moon" in value && isMoonLight(value.moon) ? value.moon : undefined;
+  const day = "day" in value && typeof value.day === "number" ? value.day : undefined;
   return {
     gain: [Number(gain[0]), Number(gain[1]), Number(gain[2])],
     glow,
     ...(sun ? { sun } : {}),
     ...(moon ? { moon } : {}),
+    ...(day !== undefined ? { day } : {}),
   };
 }
 
@@ -197,9 +199,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           ...(overlay.groundCut.cap?.vertices.length ? { cap: vertices(overlay.groundCut.cap) } : {}),
         }
         : null;
+      const lit = lightingOf(lighting);
       const frame: SceneFrame = {
-        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lightingOf(lighting),
-        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus === undefined ? overlay?.focus : focus, sections),
+        view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
+        backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id, focus === undefined ? overlay?.focus : focus, sections, lit.day),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,

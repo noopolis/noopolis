@@ -1,0 +1,82 @@
+// The trees a frame picks (tree-field.ts), one instanced geometry per model in the body format (shader-chunks.ts), so
+// the scene shader and the sun's shadow pass draw them like any instanced body. A group whose trees and day are the
+// ones it already holds is drawn again as it is: a still camera uploads nothing.
+import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
+import { trafficInstanceFloats } from "./shader-chunks.ts";
+import type { TreeFrame, TreeGroup } from "./tree-field.ts";
+import type { Vertices } from "./scene-frame.ts";
+
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; trees: Int32Array; instances: Float32Array | null }
+
+const same = (a: Int32Array, b: Int32Array): boolean => {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+  return true;
+};
+
+export class TreeDraws {
+  private readonly entries = new Map<Vertices, Entry>();
+  private frame: TreeFrame | null = null;
+  private drawn: InstancedBufferGeometry[] = [];
+  // Counts the frames whose pick changed what is drawn, for the shadow pass's key.
+  generation = 0;
+
+  draw(frame: TreeFrame | null): readonly InstancedBufferGeometry[] {
+    if (frame === this.frame) return this.drawn;
+    this.frame = frame;
+    this.generation++;
+    const used = new Set<Vertices>();
+    this.drawn = (frame?.groups ?? []).map((group) => {
+      used.add(group.model);
+      return this.fill(group, frame!.instances, frame!.source.stride);
+    });
+    for (const [model, entry] of this.entries) if (!used.has(model)) {
+      entry.geometry.dispose();
+      this.entries.delete(model);
+    }
+    return this.drawn;
+  }
+
+  dispose(): void {
+    for (const entry of this.entries.values()) entry.geometry.dispose();
+    this.entries.clear();
+    this.frame = null;
+    this.drawn = [];
+  }
+
+  private fill(group: TreeGroup, instances: Float32Array, stride: number): InstancedBufferGeometry {
+    let entry = this.entries.get(group.model);
+    if (entry && entry.instances === instances && same(entry.trees, group.trees)) return entry.geometry;
+    if (!entry || entry.capacity < group.trees.length) {
+      entry?.geometry.dispose();
+      entry = create(group.model, 2 ** Math.ceil(Math.log2(Math.max(16, group.trees.length))));
+      this.entries.set(group.model, entry);
+    }
+    const data = entry.stream.array;
+    let at = 0;
+    for (const tree of group.trees) {
+      data.set(instances.subarray(tree * stride, tree * stride + trafficInstanceFloats), at);
+      at += trafficInstanceFloats;
+    }
+    entry.trees = group.trees;
+    entry.instances = instances;
+    entry.stream.clearUpdateRanges();
+    entry.stream.addUpdateRange(0, at);
+    entry.stream.needsUpdate = true;
+    entry.geometry.instanceCount = group.trees.length;
+    return entry.geometry;
+  }
+}
+
+function create(model: Vertices, capacity: number): Entry {
+  const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(model, 6);
+  geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
+  geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
+  const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
+  stream.setUsage(DynamicDrawUsage);
+  for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11],
+    ["itemGait", 2, 14], ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
+    geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
+  return { geometry, stream, capacity, trees: new Int32Array(0), instances: null };
+}

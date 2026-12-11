@@ -1,14 +1,19 @@
 // The real map around a scene, frame by frame: the backdrop's tiles in view (map-tiles.ts), each drawn around the
 // buildings left out of it, which are the one the cutaway opens and those standing in front of its open floor. Those
 // in front come back as ghosts, drawn faint after the scene with their contours. A new backdrop hands every tile of
-// the old one back so the renderer frees it.
+// the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
+// (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows.
 import type { AxisView } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
-import { MapTiles, type MapTile, type TileStats } from "../three/index.ts";
+import { MapTiles, pickTrees, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
+
+// The day of the year a frame shows when it names none: mid-April, the climate's default (DEFAULT_CLIMATE_DAY + 1).
+const DEFAULT_DAY = 106;
 
 export interface BackdropPainter {
-  // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view).
-  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[]): BackdropDraw | null;
+  // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
+  frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
+    day?: number): BackdropDraw | null;
   stats(): TileStats | null;
   clear(): void;
 }
@@ -30,9 +35,12 @@ export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
   const released: MapTile[] = [];
+  let trees: TreeSource | null = null, picked: TreeFrame | null = null;
   return {
-    frame(backdrop, view, show, opened, focus, sections) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY) {
       if (source !== backdrop) {
+        trees = backdrop?.trees?.() ?? null;
+        picked = null;
         if (tiles) released.push(...tiles.clear());
         source = backdrop;
         tiles = backdrop && new MapTiles(backdrop.tiles);
@@ -75,6 +83,12 @@ export function backdropPainter(): BackdropPainter {
         const ghost = spansIn(tile, ghosts);
         if (ghost.flats.length || ghost.facades.length) faint.push({ tile, ...ghost });
       }
+      if (trees) {
+        // A tree's span in the tiles is keyed -(index + 1).
+        const hiddenTrees = new Set<number>();
+        for (const id of hidden) if (id < 0) hiddenTrees.add(-id - 1);
+        picked = pickTrees(trees, view, hiddenTrees, day, picked);
+      }
       const key = [...ghosts].join(",");
       if (key !== ghostKey) {
         ghostKey = key;
@@ -86,13 +100,14 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
+        ...(picked && { trees: picked }),
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
     stats: () => tiles && (shown ? tiles.stats() : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();
-      tiles = source = null;
+      tiles = source = trees = picked = null;
     },
   };
 }
