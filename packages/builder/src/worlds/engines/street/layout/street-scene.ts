@@ -56,6 +56,8 @@ export interface StreetBuilding {
   parkPaths?: [Point3, Point3][];
   roofSign?: StreetSign;
   parkSign?: StreetSign;
+  // A place inside a landmark drawn as itself, which letters no name of its own: its label shows at every zoom.
+  unlettered?: boolean;
   // The regional city this building was composed into.
   cityId?: string;
   // A dressed civic building: the roof height the plain building would have had, which frames the camera.

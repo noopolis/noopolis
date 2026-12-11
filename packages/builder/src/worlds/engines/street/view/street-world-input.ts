@@ -8,7 +8,7 @@ import { bindOrbitInput, placeAt, bindStreetDrop } from "../../../shared/view/in
 import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "../layout/street-scene.ts";
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
-import { pivotStreetCenter } from "./street-pivot.ts";
+import { pivotForOrbit } from "./street-pivot.ts";
 import type { Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 
 const still = { x: 0, y: 0 };
@@ -41,10 +41,13 @@ export interface StreetWorldInputDeps {
     roadTap(x: number, y: number): boolean;
     districtAt(x: number, y: number): string | null | undefined;
     actorAt(x: number, y: number): unknown;
+    trackingPose(entry: { type: string; id: string }): { at?: readonly number[] | undefined } | undefined;
   };
   floors: { cameraFloor(building: StreetBuilding | null | undefined, index: number): number };
   getCamera(): SceneCamera | undefined;
   getWorldFit(): number;
+  // The least zoom the open place allows, so zooming out from a floor high up keeps the place in view.
+  zoomFloor?(): number | undefined;
   getOverlay(): StreetOverlay | null | undefined;
   getTarget(): StreetBuilding | undefined;
   getSite(): StreetSite | undefined;
@@ -77,7 +80,8 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
     flight.cancel();
     const at = (!follow.active && pivot) || { x: camera.w / 2, y: camera.h / 2 };
     const next = ui.zoom + delta * (pivot ? 1 : ui.zoom);
-    zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(d.getWorldFit() * .5 / camera.fit, next)), camera, at);
+    const least = Math.max(d.getWorldFit() * .5 / camera.fit, d.zoomFloor?.() ?? 0);
+    zoomAt(ui, Math.min(Math.max(3.2, 280 / camera.fit), Math.max(least, next)), camera, at);
     if (pivot) live.moveCamera();
     else d.draw();
   }
@@ -93,7 +97,20 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): { zoom(delta: num
           ? levelHeightAt(target.frame.levels, floors.cameraFloor(target, d.floorIndex(target)), target.frame.ceilings)
           : target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, d.floorIndex(target))
         : 0;
-    pivotStreetCenter(camera, ui, planeY);
+    pivotForOrbit(camera, ui, planeY, {
+      agentAt: id => {
+        if (!project.people.some(p => p.id === id)) return undefined;
+        const pose = live.trackingPose({ type: "agent", id });
+        return pose && !("offstage" in pose && pose.offstage) ? pose.at : undefined;
+      },
+      // A place open on a floor turns on that floor; any other on its name.
+      placeAt: id => {
+        const building = buildings.get(id) ?? places.get(id)?.building;
+        if (!building) return undefined;
+        const [x, y, z] = building.anchor;
+        return building === target ? [x, planeY, z] : [x, y, z];
+      },
+    });
   }
 
   const syncTools = bindOrbitInput(space, ui, tools, {

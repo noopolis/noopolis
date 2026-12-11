@@ -28,6 +28,8 @@ import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetReturnView } from "./street-return-view.ts";
+import { placeZoomFloor } from "./street-pivot.ts";
+import { streetFocusLock } from "./street-focus-lock.ts";
 
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
@@ -69,7 +71,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
-    begin: () => { tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id); },
+    begin: () => { tour?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
   const minimap = mountStreetMinimap(pane, city, { signal, onNavigate: (x, z, immediate) => {
     tour?.stop(); follow.stop(); tip.hide();
@@ -90,10 +92,10 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
       follow.select(entry);
     }});
   // Any map building opens for a look inside; it lives while the view points at it.
-  const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); });
-  // A new group's building, chosen on the map itself (a real city's map only).
-  const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined;
-  const returnView = streetReturnView();
+  const lock = streetFocusLock(pane, project, ui, buildings, (id, floor) => go(id, null, null, true, floor), () => closeInterior() || draw(), signal);
+  const visits = streetMapVisits(city, id => floors.forget(id)), floors = cityFloorView(space, ui, visits.owners(mesh), draw, signal, visitUnit, () => { closeInterior(); }, lock.fixes);
+  // A new group's building, chosen on the map itself (a real city's map only), and the view an interior returns to.
+  const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined, returnView = streetReturnView();
   let camera: SceneCamera | undefined, worldFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;
   // Buildings faded in front of a followed agent; clicks pass through them even when no floor is open.
   let fadedIds: ReadonlySet<string> | undefined;
@@ -227,13 +229,11 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
 
   function showLandmark(mark: Landmark): boolean {
-    tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id, null, mark);
-    frameStreetLandmark(mark,city,space,ui,camera,flight,draw);
-    return true;
+    tour?.stop(); flight.cancel(); tip.hide(); setScope(project.id, null, mark); frameStreetLandmark(mark, city, space, ui, camera, flight, draw); return true;
   }
   function go(id: string, personId?: string | null, building?: StreetBuilding | null, notify = true, floor?: number): boolean {
-    follow.stop();
-    tour?.stop();
+    if (lock.refuses(id)) return false;
+    follow.stop(); tour?.stop();
     const stop = city.transit?.stations.get(id);
     if (stop && camera) return showLandmark(stop);
     const { site: destination, district: area, room: nextRoom } = resolve(id, ui.buildingRoom ?? undefined);
@@ -310,7 +310,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function closeInterior(): boolean {
     const openId = overlay?.id || (target && target.kind !== "park" ? target.id : null) || ui.cityTarget;
-    if (!openId) return false;
+    if (!openId || lock.locked) return false;
     tour?.stop();
     flight.cancel();
     tip.hide();
@@ -340,12 +340,13 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     return true;
   }
   function up(): boolean {
-    if (landmark) return go(project.id);
-    if (!target && !district) return false;
+    if (landmark && !lock.locked) return go(project.id);
+    if (lock.locked || (!target && !district)) return false;
     return go(room && site ? site.id : target ? district?.id || project.id : district?.parent || project.id);
   }
   function fit(): void {
     follow.stop(); tour?.stop();
+    if (lock.place && lock.locked) { go(lock.place, null, null, false, lock.floor); return; }
     if (landmark) setScope(project.id);
     if (target || district) go(project.id);
     else { flight.cancel(); Object.assign(ui, home, { cityAnchor: null, cityTarget: null, zoom: 1, orbitPan: { ...still } }); draw(); }
@@ -354,7 +355,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     space, pane, tools, planToggle, signal, project, city, ui, actions, classic, mesh, buildings, places, visits,
     follow, flight, tip, live, floors,
     getCamera: () => camera, getWorldFit: () => worldFit, getOverlay: () => overlay, getTarget: () => target,
-    getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour,
+    zoomFloor: () => target && camera ? placeZoomFloor(target, floors.cameraFloor(target, floorIndex()), camera, ui) : undefined, getSite: () => site, getDistrict: () => district, getLandmark: () => landmark, getTour: () => tour,
     floorIndex, setScope, go, open, closeInterior, up, fit, draw, inspectDriver,
   });
 

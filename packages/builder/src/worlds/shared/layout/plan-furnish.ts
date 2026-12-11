@@ -11,6 +11,7 @@ import type { Area, PlanFurnished, PlanSlot } from "./plan-furnish-home.ts";
 import { furnishRomanPlanRoom } from "./roman-civic-interiors.ts";
 import type { InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
 import { clearSeats } from "./plan-standing.ts";
+import { furnishCafe } from "./plan-furnish-cafe.ts";
 
 export type { PlanFurnished, PlanSlot };
 
@@ -36,7 +37,11 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
     case "reception": reception(area); break;
     case "storage": case "archive": shelving(area); break;
     case "spare-office": desks(area, place, [], false); break;
-    case "cafe": case "cinema": case "clinic": case "gym": case "grocery": case "ops": {
+    case "cafe": {
+      const cafe = furnishCafe(area, room);
+      return { ...cafe, seats: clearSeats(cafe.seats, w, area.back, slot.walk) };
+    }
+    case "cinema": case "clinic": case "gym": case "grocery": case "ops": {
       // A venue's own set stands against the back wall; its people take the seats it lays out.
       const furnished = furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: area.back + 3.15, rw: Math.min(w, 6.8),
         far: area.back, outerRight: w / 2, roman: false });

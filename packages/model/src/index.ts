@@ -1,6 +1,7 @@
 // @noopolis/model: the project document and everything computed from it without a DOM.
 // The Node-only folder reader is a separate entry, @noopolis/model/folder.
 export * from "./project/schema.ts";
+export * from "./project/world-place-schema.ts";
 export * from "./project/simfile.ts";
 export * from "./project/model-schema.ts";
 export * from "./project/model.ts";

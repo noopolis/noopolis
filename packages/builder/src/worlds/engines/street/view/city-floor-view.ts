@@ -98,7 +98,8 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
 };
 
 export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, draw: () => void, signal: AbortSignal,
-  onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void) {
+  onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
+  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false) {
   const cut = cutawayBuilder(street),
     outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
@@ -120,7 +121,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     signal,
     draw,
     change(index) {
-      if (!place) return;
+      if (!place || fixed(place)) return;
       state.cityTarget = place.id;
       state.cityFloorPlace = place.id;
       state.cityFloor = index;
@@ -184,8 +185,10 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     const amount = forceOpen && target && target.kind !== "park" ? Math.max(baseAmount, 1) : baseAmount;
     const visible = amount > 0.72;
     // A building that is not opening has no floors to step through yet: its floors are planned once it opens.
-    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible, false, target?.frame?.levelNames);
-    const showClose = !!onClose && !!target && visible;
+    // A floor the world is locked on shows no way off it: no stepper, stairs or closing.
+    const held = fixed(target);
+    nav.sync(target?.id ?? "", level, amount ? target?.plan.floors.length || 0 : 0, visible && !held, false, target?.frame?.levelNames);
+    const showClose = !!onClose && !!target && visible && !held;
     if (closeButton.hidden === showClose) closeButton.hidden = !showClose;
     const free = showClose && /^map\/\d+$/.test(target.id);
     if (placeButton.hidden === free) placeButton.hidden = !free;
@@ -224,5 +227,9 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
       focus: amount > GHOSTS_FROM ? focusOf(target, focusFloor, agent) : null,
     };
   }
-  return { cameraFloor, drawFloor, landings: nav.landings, open: nav.open, forget: cut.forget };
+  return {
+    cameraFloor, drawFloor, forget: cut.forget,
+    landings: (...args: Parameters<typeof nav.landings>) => nav.landings(args[0], fixed(place) ? [] : args[1], args[2]),
+    open: (id: unknown) => !fixed(place) && nav.open(id),
+  };
 }

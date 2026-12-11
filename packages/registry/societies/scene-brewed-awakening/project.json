@@ -13,6 +13,11 @@
       "area": "alexanderplatz",
       "crop": true
     },
+    "worldFocus": {
+      "place": "brewed-awakening",
+      "floor": 2,
+      "lock": true
+    },
     "liveSession": {
       "startMinute": 420,
       "publicTransport": {
@@ -318,7 +323,8 @@
         "name": "Hayes flat",
         "parentId": "alt-berlin",
         "color": "gold",
-        "description": "Dev Hayes's one-room flat at Rosa-Luxemburg-Straße 21.",
+        "description": "Dev Hayes's one-room flat in the Rathauspassagen, up over the shops on Grunerstraße, a three-minute walk from the tower.",
+        "mapBuilding": 123,
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",
@@ -329,7 +335,8 @@
         "name": "Ledger flat",
         "parentId": "alt-berlin",
         "color": "gold",
-        "description": "Gus Ledger's flat in the Nikolaiviertel at Poststraße 4, where the old papers pile up.",
+        "description": "Gus Ledger's flat in the tall slab on Karl-Liebknecht-Straße, across the square from the tower, where the old papers pile up.",
+        "mapBuilding": 124,
         "mode": "swarm",
         "leadId": null,
         "dynamics": "",

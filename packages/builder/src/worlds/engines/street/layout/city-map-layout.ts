@@ -174,7 +174,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const landmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
     if (landmark && site.building) {
       // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
-      const own = landmark.plan(map, site.building, plan.floors);
+      const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
       const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
         scale: RESIDENT_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);

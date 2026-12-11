@@ -19,7 +19,11 @@ export interface CityLabelUi {
 // A name set into the mesh: the button follows it when the signs are used.
 interface Sign { at: Point }
 // A building or place the labels name.
-export interface LabelPlace { id: string; name: string; kind: string; anchor: Point; parkSign?: Sign | undefined; roofSign?: Sign | undefined }
+export interface LabelPlace {
+  id: string; name: string; kind: string; anchor: Point; parkSign?: Sign | undefined; roofSign?: Sign | undefined;
+  // No name in the mesh (a place inside a landmark): the label stands in for one at every zoom.
+  unlettered?: boolean | undefined;
+}
 export interface LabelDistrict { id: string; name: string; bounds: Bounds4 }
 export interface LabelCity {
   places: ReadonlyMap<string, LabelPlace>;
@@ -203,7 +207,7 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       const sign = useSigns && n.sign;
       // A landmark name waits until the city is close enough to read it among the places.
       const reveal = n.type === "landmark" ? mode !== "districts" && u.zoom >= 2.4
-        : sign || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
+        : sign || n.place?.unlettered || mode !== "districts" || n.type === "district" || (n.type === "office" && w > 640 && places.length <= 90);
       // Avoid duplicating resident name pills when overhead vitals badges are shown for that floor.
       const suppressedByVitals = Boolean(u.showVitals && n.type === "person" && inside);
       // A live agent away from this seat is drawn where it is now.
@@ -217,11 +221,11 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       // Pointer selection belongs to the lettering in the mesh. Its keyboard
       // button appears on focus and leaves nearby district labels free.
       focusOnly.length = 0;
-      placeLabel(n.el, n, camera, useSigns && n.sign ? focusOnly : accepted, {
-        person: n.type === "person",
-        room: n.type === "room",
-        anchor: n.type === "room" ? 0 : 0.82,
-      });
+      // A place with no name in the mesh steps around the district titles, and shows even when crowded.
+      const unlettered = !!n.place?.unlettered;
+      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered };
+      placeLabel(n.el, n, camera, useSigns && n.sign ? focusOnly : accepted, options);
+      if (unlettered && n.el.hidden) placeLabel(n.el, n, camera, focusOnly, options);
     }
     return accepted;
   }
