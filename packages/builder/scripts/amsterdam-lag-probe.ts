@@ -9,12 +9,13 @@
 // garbage collection). PROBE_SCALE sets the device scale (2, a Retina screen, by default), PROBE_SPAN stretches
 // every timed stretch (1 by default; 0.1 checks the probe itself), PROBE_LONG the last stretch in seconds (60).
 // PROBE_TRACE=<file> also writes a Chrome trace with CPU samples, which perf-trace-blame.ts reads.
-// NOOPOLIS_CPU_THROTTLE=4 slows the main thread fourfold, standing in for a laptop.
+// NOOPOLIS_CPU_THROTTLE=4 slows the main thread fourfold, standing in for a laptop. Unless PROBE_BERLIN=0 it then
+// opens Berlin and follows the first 20 s of its city tour (map tiles stream in as the camera lands on the street).
 import { writeFile } from "node:fs/promises";
 import type { CDPSession, Page } from "playwright-core";
 import { launchChrome } from "./chrome-driver.ts";
 import { emptyWorkspace } from "@noopolis/model";
-import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { amsterdamSociety, berlinSociety } from "../src/simulation/cities/index.ts";
 import { jumpTo, setPose, settled, type Pose } from "./amsterdam-look-probe.ts";
 import { choosePlace } from "./place-finder-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
@@ -119,11 +120,10 @@ async function fly(page: Page, path: Pose[], wait: number): Promise<void> {
 }
 
 // Opens the city at a pose with nothing wrapped around the page's own frame callbacks or draw calls.
-async function open(page: Page, origin: string, pose: Pose): Promise<void> {
-  const project = amsterdamSociety();
+async function open(page: Page, origin: string, pose: Pose | null, project = amsterdamSociety()): Promise<void> {
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
-    cityAnchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 }, outline: false,
-    inspectorOpen: false, cityTourSeen: true };
+    ...pose && { cityAnchor: pose.anchor, yaw: pose.yaw, tilt: pose.tilt, zoom: pose.zoom, orbitPan: { x: 0, y: 0 } }, outline: false,
+    inspectorOpen: false, cityTourSeen: true, cityTourOffer: !pose };
   await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
   await page.addInitScript(instrument);
   await openWithWorkspace(page, origin + "canvas/?project=" + project.id + "&quality=high#world", { ...emptyWorkspace(), active: project.id, societies: [project] });
@@ -144,6 +144,23 @@ function stats(gaps: number[], tasks: number[]): Record<string, number> {
   return { frames: sorted.length, p50: pct(sorted, 0.5), p95: pct(sorted, 0.95), p99: pct(sorted, 0.99), max: pct(sorted, 1),
     over20: sorted.filter((g) => g > 20).length, over33: sorted.filter((g) => g > 33).length,
     longTasks: tasks.length, longestTask: Math.max(0, ...tasks), tasksOver50: tasks.filter((t) => t > 50).length };
+}
+
+const take = (page: Page): Promise<State> => page.evaluate(() => (window as unknown as { __lagTake(): State }).__lagTake());
+
+// Opens Berlin and follows the first stretch of its city tour from the moment it starts.
+async function berlinTour(browser: Awaited<ReturnType<typeof launchChrome>>, origin: string): Promise<State> {
+  const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SCALE });
+  await open(page, origin, null, berlinSociety());
+  await page.locator(".city-story-resume").waitFor({ state: "attached", timeout: 60000 });
+  await page.evaluate(() => document.querySelector<HTMLButtonElement>(".city-story-resume")?.click());
+  await page.locator('.orbit-pane[data-tour="playing"]').waitFor({ timeout: 60000 });
+  await phase(page, "berlin-tour");
+  await idle(page, ms(20000));
+  await phase(page, "");
+  const state = await take(page);
+  await page.close();
+  return state;
 }
 
 // Sums the blamed scripts of every long animation frame, most expensive first.
@@ -210,11 +227,16 @@ async function run(origin: string, out: string | undefined): Promise<void> {
 
     const heapEnd = await heap(cdp);
     if (trace) await browser.stopTracing();
-    const state = await page.evaluate(() => (window as unknown as { __lagTake(): State }).__lagTake());
+    const state = await take(page);
+    await page.close();
+    if (process.env["PROBE_BERLIN"] !== "0") {
+      const berlin = await berlinTour(browser, site ? site.origin : origin);
+      state.gaps.push(...berlin.gaps); state.tasks.push(...berlin.tasks); state.frames.push(...berlin.frames);
+    }
     const phases = [...new Set(state.gaps.map(([p]) => p))];
     const report: Record<string, unknown> = {
       scale: SCALE, throttle: Number(process.env["NOOPOLIS_CPU_THROTTLE"]) || 1, loadMs, heapStart, heapEnd,
-      all: stats(state.gaps.map(([, g]) => g), state.tasks.map(([, , d]) => d)),
+      all: stats(state.gaps.filter(([p]) => !p.startsWith("berlin")).map(([, g]) => g), state.tasks.filter(([p]) => !p.startsWith("berlin")).map(([, , d]) => d)),
       phases: Object.fromEntries(phases.map((p) => [p, stats(state.gaps.filter(([q]) => q === p).map(([, g]) => g), state.tasks.filter(([q]) => q === p).map(([, , d]) => d))])),
       longTasks: state.tasks.filter(([, , d]) => d > 50).map(([p, at, d]) => p + "@" + at + ":" + d),
       blamed: blame(state.frames), errors,
