@@ -11,6 +11,7 @@ import {
   ruleSentence,
   tickMinutes,
   tripsOf,
+  meetingLegs,
   worksAt,
   type CivicRule,
   type DurationSpread,
@@ -289,7 +290,8 @@ export function extractRoutineSources(
   // A named person with no other routine shows the day its home and workplace give it, as the live session plays it.
   const otherRoutine = personKind !== "named" || !!leaf || Array.isArray(rawShift) || !!(world?.places || world?.presence || world?.routes || world?.actors);
   const trips: ParsedTripSource[] = [], specialEvents: RoutineSpecialEvent[] = [];
-  for (const trip of otherRoutine ? person.trips ?? [] : tripsOf(society, person)) {
+  // A group's weekly meeting shows on its days, as the live session plays it (group-meetings.ts).
+  for (const trip of [...(otherRoutine ? person.trips ?? [] : tripsOf(society, person)), ...meetingLegs(society, person)]) {
     const dep = parseClockSafe(trip.departure) ?? minuteOf(trip.departure);
     const arr = Math.min(1440, dep + Math.max(1, Math.round(trip.minutes)));
     const fallback = (id: string): ResolvedPlaceInfo => ({ placeId: id, placeName: id, isHome: false, isWork: false, isSchool: false, isFood: false, isClinic: false, isLeisure: false, isWeekendVenue: false });

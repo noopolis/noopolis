@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { promptPreview } from "../export/spawnfile.ts";
 import { groupMeetingSchema } from "./group-meeting-schema.ts";
-import { meetingsNow, meetingTrips, meetingWhen, meetsOnRunDay, meetsWeekly, withMeetings } from "./group-meetings.ts";
+import { meetingInWords, meetingLegs, meetingPlaces, meetingsNow, meetingTrips, meetingWhen, meetsOnRunDay, meetsWeekly, withMeetings } from "./group-meetings.ts";
 import type { Person, Society, Team } from "./schema.ts";
 
 const team = (id: string, name: string, groupType: string, extra: Partial<Team> = {}): Team =>
@@ -73,4 +73,20 @@ test("members read the meeting in their group's instructions", () => {
   const s = corner();
   s.people.push(person("felix", "Felix", ["cafe"]), person("ida2", "Ida B", ["home-b"]));
   assert.match(promptPreview(s, "circle"), /## Meetings\n\nMembers meet at Corner Café every Saturday at 10:00 for 1 h 30 min\./u);
+});
+
+test("a meeting the group's own words describe is offered, with places a group can meet at", () => {
+  const s = corner();
+  const places = meetingPlaces(s, s.teams.find((t) => t.id === "circle")!);
+  assert.deepEqual(places.map(([id]) => id), ["home-a", "home-b", "office", "cafe"]);
+  assert.deepEqual(meetingInWords("Meet at Corner Café every Saturday at 10:00.", places), { place: "cafe", days: ["sat"], time: "10:00", minutes: 60 });
+  assert.deepEqual(meetingInWords("Mondays and thursdays, 7pm at the corner office", places), { place: "office", days: ["mon", "thu"], time: "19:00", minutes: 60 });
+  assert.equal(meetingInWords("They argue about the bins.", places), undefined);
+});
+
+test("a calendar gets each meeting's walks with the weekdays they happen on", () => {
+  const s = corner();
+  const legs = meetingLegs(s, s.people.find((p) => p.id === "lea")!);
+  assert.deepEqual(legs.map((t) => [t.id, t.departure, t.from, t.to, t["days"]]),
+    [["meeting-circle", "09:45", "home-b", "cafe", ["sat"]], ["return-from-meeting-circle", "11:30", "cafe", "home-b", ["sat"]]]);
 });

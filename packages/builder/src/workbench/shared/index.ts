@@ -110,3 +110,4 @@ export { innerTalks, momentOf, onInnerTalk, type InnerMoment, type InnerStep, ty
 export { onReplayTick, replayTick, setReplayTick } from "./replay-tick.ts";
 export { setTalkShows, talkShows, useTalkShows, useTalkShowsOnPane, TALK_SHOWS, type TalkShows } from "./talk-shows.ts";
 export { chatMessages, noteMessage, onChat, restoreChat } from "./org-chat.ts";
+export { noteInWorld } from "./world-notes.ts";

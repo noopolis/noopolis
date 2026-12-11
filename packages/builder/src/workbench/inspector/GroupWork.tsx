@@ -1,12 +1,13 @@
-// A group's "How they work" tab: how its members treat each other, the standing instructions every member reads (the
-// group's TEAM.md, written for it until changed here), the chat rooms it declares and the tools it works with. Long text
-// opens the focused editor.
+// A group's "How they work" tab: how its members treat each other, when they meet each week, the standing instructions
+// every member reads (the group's TEAM.md, written for it until changed here), the chat rooms it declares and the tools
+// it works with. Long text opens the focused editor.
 import * as React from "react";
 import { promptPreview, type Society, type Team } from "@noopolis/model";
 import { Card, DocRow, PanelBody, Section } from "@noopolis/ui/react";
 import type { LibraryWorkspace } from "../../simulation/catalog/index.ts";
 import { openTextEditor, type FolderState } from "../shared/index.ts";
 import { editGroup } from "./GroupOverview.tsx";
+import { GroupMeets } from "./GroupMeets.tsx";
 import { Distribution } from "./Overview.tsx";
 import { ToolsPanel } from "./ToolsPanel.tsx";
 
@@ -37,6 +38,7 @@ export function GroupWork({ s, team, folder, data }: { s: Society; team: Team; f
           missing="No instructions" hint="What every member reads about this group." onEdit={instructions} />
       </Card>
     </Section>
+    <GroupMeets s={s} team={team} />
     <Distribution s={s} n={team} folder={folder} />
     <ToolsPanel s={s} n={team} data={data} />
   </PanelBody>;

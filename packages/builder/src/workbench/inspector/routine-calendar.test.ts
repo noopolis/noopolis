@@ -110,6 +110,18 @@ test("someone in a team inside their workplace is on plan there", () => {
   assert.equal(cal.comparison.status, "on-plan");
 });
 
+test("a group's weekly meeting shows on its day: a resident with no job goes to the Saturday club", () => {
+  const lea = makePerson({ id: "lea", name: "Lea Schneider", teamIds: ["home-a", "circle"] });
+  const society = makeSociety({ people: [lea] });
+  society.teams.push({ id: "circle", name: "Neighbours' Circle", parentId: null, color: "teal", description: "", mode: "peer", dynamics: "", groupType: "Circle",
+    meets: { place: "cafe-a", days: ["sat"], time: "10:00", minutes: 90 } });
+  const cal = buildRoutineCalendar(society, lea, null, { baseDateIso: "2026-06-01" });
+  const saturday = cal.dayFor(5), friday = cal.dayFor(4);
+  assert.equal(saturday.weekday, "sat");
+  assert.equal(saturday.blocks.some((b) => b.title === "Meeting" && b.placeId === "cafe-a" && b.startMinute === 600), true);
+  assert.equal(friday.blocks.some((b) => b.placeId === "cafe-a"), false);
+});
+
 test("a goal with days appears only on its matching weekdays in both day and month views", () => {
   const person = makePerson({
     id: "promoted-bartender",

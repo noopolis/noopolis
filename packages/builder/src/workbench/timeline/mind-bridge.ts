@@ -1,5 +1,5 @@
 // Between the live clock and a mind run: passes moves to the world worker and tells the minds where everyone is and what time it is after each frame.
-import { civicMoment, civicRoles, civicView, ruleSentence, type Society } from "@noopolis/model";
+import { civicMoment, civicRoles, civicView, groupMeetings, ruleSentence, type Society } from "@noopolis/model";
 import * as React from "react";
 import { withSteeredAgents } from "../shared/index.ts";
 import { boardingLines, isBodyAct, type SessionInput } from "../../simulation/live/index.ts";
@@ -35,9 +35,10 @@ export function useMindBridge(worker: React.RefObject<Worker | null>, project: S
     // The weather outdoors, for how a mind's clothes feel: air temperature and the rain and wind levels.
     const sky = output.frame.weather;
     const weather = sky && { rain: sky.rain, wind: sky.wind, ...(sky.temperature !== undefined && { temperature: sky.temperature }) };
-    // The rulebook now: every rule in force, who must be home and which places are shut, from the session's clock.
+    // The rulebook now: every rule in force, who must be home, which places are shut and who has a group meeting,
+    // from the session's clock.
     const moment = civicMoment(input.settings.startMinute + output.frame.tick * (input.minutesPerTick ?? 1 / 60));
-    const civic = project.civics && civicView(project, moment, (rule) => ruleSentence(rule, civicRoles(project)));
+    const civic = (project.civics || groupMeetings(project).length > 0) && civicView(project, moment, (rule) => ruleSentence(rule, civicRoles(project)));
     window.dispatchEvent(new CustomEvent("noopolis-live-frame", { detail: { projectId, tick: output.frame.tick, time: frameTime(output, input) ?? "", agents, transit, moment,
       ...(weather && { weather }), ...(civic && { civic }) } }));
   }, [output, input, projectId, transit]);

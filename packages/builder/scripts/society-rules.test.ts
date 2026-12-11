@@ -54,4 +54,11 @@ describe("an AI mind under the rulebook", () => {
     expect(late.world.targets("ana").fields["go.to"]).not.toContain("Community library");
     expect(away.gone).toEqual([]);
   });
+
+  it("reads its group's meeting in its wake while it holds, with or without city rules", () => {
+    const meet = { ana: { place: "library", text: "Neighbours' Circle meets at Community library until 11:30" } };
+    const { world } = park({ rules: [], home: {}, closed: {}, meet });
+    expect(wakeText(world.wakeInput("ana", { reach: [], posts: [], messages: 0 })))
+      .toContain("Now: Your group meets now: Neighbours' Circle meets at Community library until 11:30.");
+  });
 });

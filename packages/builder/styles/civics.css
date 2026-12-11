@@ -19,10 +19,10 @@
 .civic-rule-editor { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--well); }
 .civic-rule-editor h4 { margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); }
 .civic-clock { flex: 1 1 120px; }
-.civic-days { display: flex; flex-wrap: wrap; gap: var(--space-1); }
-.civic-days .chip { min-width: 44px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); border: var(--border-width) solid var(--line-subtle);
+.civic-days, .week-days { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.civic-days .chip, .week-days .chip { min-width: 44px; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); border: var(--border-width) solid var(--line-subtle);
   background: var(--soft); color: var(--ink-soft); cursor: pointer; }
-.civic-days .chip[aria-pressed="true"] { background: var(--soft-on); color: var(--ink-strong); border-color: var(--ink-dim); font-weight: var(--weight-strong); }
+.civic-days .chip[aria-pressed="true"], .week-days .chip[aria-pressed="true"] { background: var(--soft-on); color: var(--ink-strong); border-color: var(--ink-dim); font-weight: var(--weight-strong); }
 .civic-preview { display: grid; gap: var(--space-1); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--soft-on);
   color: var(--ink-soft); font-size: var(--text-sm); line-height: var(--leading-normal); }
 .civic-preview b { color: var(--ink-strong); font-size: var(--text-md); font-weight: var(--weight-strong); }
