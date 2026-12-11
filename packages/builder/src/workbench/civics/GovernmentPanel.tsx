@@ -7,7 +7,7 @@ import { Action, PanelHeader } from "@noopolis/ui/react";
 import { liveMoment, onLiveFrame } from "../shared/index.ts";
 import { AgendaEditor } from "./AgendaEditor.tsx";
 import { RoleEditor } from "./RoleEditor.tsx";
-import { RuleEditor } from "./RuleEditor.tsx";
+import { RuleEditor, type Later } from "./RuleEditor.tsx";
 import { SeatEditor } from "./SeatEditor.tsx";
 import { closablePlaces, draftOf, newDraft, ruleText, touched, namesText, type RuleDraft, type RuleKind } from "./rule-drafts.ts";
 
@@ -39,12 +39,19 @@ function Rules({ project, apply, start }: { project: Society; apply(change: () =
   const places = closablePlaces(project);
   const placeName = (id: string) => places.find(([key]) => key === id)?.[1] ?? id;
   const moment = useLiveMinute(project.id);
-  function save(draft: RuleDraft): void {
+  function save(draft: RuleDraft, later?: Later): void {
     apply(() => {
       const civics = structuredClone(project.civics ?? startingCivics(project));
       const index = editing?.index ?? null, old = index === null ? undefined : civics.rulebook.rules[index];
       const id = old?.id ?? civicIdFrom(draft.title, civics.rulebook.rules.map((rule) => rule.id));
       const text = ruleText(draft, id, placeName);
+      if (later) {
+        // A lawmaker brings it in at that tick; the agenda plays it and the Laws panel shows it.
+        const kind = old ? "amend" : "enact";
+        civics.agenda.push({ kind, id: civicIdFrom(kind + "-" + id, civics.agenda.map((c) => c.id)), tick: later.tick, by: later.by, rule: text });
+        saveCivics(project, civics);
+        return;
+      }
       const changed = !old || JSON.stringify({ ...old, version: 0 }) !== JSON.stringify({ ...text, version: 0 });
       const rule = { ...text, version: (old?.version ?? 0) + (changed ? 1 : 0) };
       if (index === null) civics.rulebook.rules.push(rule);
