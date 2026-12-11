@@ -36,13 +36,20 @@ export interface MeshSink {
   crown(x: number, y: number, z: number, r: number, h: number, color: Material): void;
   tag(id: string | null): void;
   figure(id: string | null | undefined): void;
+  // Records a kit fixture placed in it (interior-kit.ts), whether its model or its stand-in was drawn.
+  fixture?(placed: PlacedFixture): void;
 }
+
+// A fixture of the interior kit where a furnishing put it: its feet, the way its front faces, its stretch, and the
+// figure id its moving parts are drawn under (`<figure>/on`, `<figure>/off`), so a view can show it in use.
+export interface PlacedFixture { name: string; at: Point; heading: number; scale: readonly number[]; figure?: string }
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
 export interface CitySolids extends MeshSink {
   readonly faces: MeshFace[];
   owners: Map<string, MeshOwner>;
   robotBodies: SeatedBody[];
+  fixtures: PlacedFixture[];
   // How many triangle corners the faces so far make: the drawn mesh's vertex index of the next face.
   readonly vertexCount: number;
   surface(points: Point[], paint: Paint, id: string | null, figure?: string | null): void;
@@ -105,6 +112,7 @@ export function projectRobotBodies<T extends { at: Point; scale: number; heading
 export function appendFloorMesh(target: CitySolids, source: CitySolids, project: (point: Point) => Point): void {
   for (const face of source.faces) target.surface(face.points.map(project), face.paint, face.owner, face.figure);
   target.robotBodies.push(...projectRobotBodies(source.robotBodies, project));
+  target.fixtures.push(...source.fixtures.map((placed) => ({ ...placed, at: project(placed.at) })));
 }
 
 // The corners a polygon adds to a drawn mesh: a fan of triangles from its first point.
@@ -205,10 +213,12 @@ export function citySolids(): CitySolids {
       face([at(top, i), at(top, next), [x, y + h, z]], color, light + 0.13);
     }
   }
+  const fixtures: PlacedFixture[] = [];
   return {
     faces,
     owners,
     robotBodies: [],
+    fixtures,
     get vertexCount() {
       return corners;
     },
@@ -224,6 +234,9 @@ export function citySolids(): CitySolids {
     },
     figure(id) {
       body = id || null;
+    },
+    fixture(placed) {
+      fixtures.push(placed);
     },
   };
 }
