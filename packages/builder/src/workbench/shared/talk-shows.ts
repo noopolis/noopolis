@@ -1,6 +1,5 @@
 // Where talk shows for a project: in speech bubbles over the world, in the organization's chat, or both. Kept in this
-// browser per project, and told to the world's speech layer (the `noopolis-talk-shows` event) when a project opens
-// and whenever it changes.
+// browser per project, and written on the world pane (`data-talk-shows`), which the speech layer reads each frame.
 import * as React from "react";
 
 export type TalkShows = "bubbles" | "chat" | "both";
@@ -28,9 +27,17 @@ export function talkShows(projectId: string): TalkShows {
   }
 }
 
-/** Tells the world's speech layer the project's choice. */
-export function announceTalkShows(projectId: string): void {
-  window.dispatchEvent(new CustomEvent("noopolis-talk-shows", { detail: { mode: talkShows(projectId) } }));
+/** Keeps the project's choice on the world pane inside `stage` while it is open. */
+export function useTalkShowsOnPane(stage: React.RefObject<HTMLElement | null>, projectId: string): void {
+  React.useEffect(() => {
+    const write = (): void => {
+      const pane = stage.current?.querySelector<HTMLElement>(".orbit-pane");
+      if (pane) pane.dataset["talkShows"] = talkShows(projectId);
+    };
+    write();
+    listeners.add(write);
+    return () => { listeners.delete(write); };
+  }, [stage, projectId]);
 }
 
 export function setTalkShows(projectId: string, mode: TalkShows): void {
@@ -38,7 +45,6 @@ export function setTalkShows(projectId: string, mode: TalkShows): void {
   try {
     localStorage.setItem(KEY + projectId, mode);
   } catch { /* storage is optional: the choice then lasts this page */ }
-  window.dispatchEvent(new CustomEvent("noopolis-talk-shows", { detail: { mode } }));
   for (const listener of listeners) listener();
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bubblesShown, createSpeechQueue, showTalk, FADE_MS, nearEnough, readMs } from "./city-speech-lines.ts";
+import { bubblesShown, createSpeechQueue, FADE_MS, nearEnough, readMs } from "./city-speech-lines.ts";
 
 const texts = (lines: readonly { text: string }[]): string[] => lines.map((line) => line.text);
 
@@ -82,15 +82,10 @@ describe("speech lines", () => {
 
 describe("where talk shows", () => {
   it("hides the bubbles only when talk shows in the chat alone", () => {
-    expect(bubblesShown()).toBe(true);
-    showTalk("chat");
-    expect(bubblesShown()).toBe(false);
-    showTalk("nonsense");
-    expect(bubblesShown()).toBe(false);
-    showTalk("both");
-    expect(bubblesShown()).toBe(true);
-    showTalk("chat");
-    showTalk("bubbles");
-    expect(bubblesShown()).toBe(true);
+    expect(bubblesShown("chat")).toBe(false);
+    expect(bubblesShown("both")).toBe(true);
+    expect(bubblesShown("bubbles")).toBe(true);
+    // A pane the sidebar has not told yet shows them.
+    expect(bubblesShown(undefined)).toBe(true);
   });
 });

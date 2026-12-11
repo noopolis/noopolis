@@ -147,7 +147,7 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
 
   return (camera, inside, reserved) => {
     const occupied: Occupied[] = [...(reserved || [])];
-    const shows = bubblesShown();
+    const shows = bubblesShown(pane?.dataset["talkShows"]);
     if (pane && pane.dataset["speechBubbles"] !== (shows ? "on" : "off")) pane.dataset["speechBubbles"] = shows ? "on" : "off";
     if (!shows) for (const key of [...nodes.keys()]) drop(key);
     if (!shows || (!hasSpeech() && !nodes.size)) {

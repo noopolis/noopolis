@@ -99,11 +99,7 @@ export function createSpeechQueue(): SpeechQueue {
   };
 }
 
-/** Where talk shows: in bubbles over the world, in the sidebar's chat, or both. */
-export type TalkShows = "bubbles" | "chat" | "both";
-
 const page = createSpeechQueue();
-let shows: TalkShows = "both";
 const clock = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 // One page-wide listener, added when the module loads. `instant` lines come from a replay seek; `reset` clears the
@@ -114,16 +110,12 @@ if (typeof window !== "undefined") {
     if (detail.agent && detail.text) page.say(detail.agent, detail.text, clock(), detail.instant === true);
   });
   window.addEventListener("noopolis-mind-voice-reset", () => page.clear());
-  window.addEventListener("noopolis-talk-shows", (event: Event) => showTalk((event as CustomEvent<{ mode?: string }>).detail.mode));
 }
 
 /** The lines up on the page now. */
 export const shownLines = (now = clock()): readonly ShownLine[] => page.shown(now);
 /** Whether any line is up or waiting its turn. */
 export const hasSpeech = (): boolean => page.busy();
-/** Sets where talk shows, from the sidebar's choice (the `noopolis-talk-shows` event); anything else is ignored. */
-export function showTalk(mode: unknown): void {
-  if (mode === "bubbles" || mode === "chat" || mode === "both") shows = mode;
-}
-/** Whether talk shows in bubbles over the world; when it shows only in the chat, the bubbles stay away. */
-export const bubblesShown = (): boolean => shows !== "chat";
+/** Whether talk shows in bubbles over the world, given where the sidebar's choice says it shows (the pane's
+ * `data-talk-shows`: bubbles, chat or both): only in the chat, the bubbles stay away. */
+export const bubblesShown = (shows: string | undefined): boolean => shows !== "chat";

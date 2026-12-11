@@ -102,12 +102,12 @@ export function OrgChat({ society, team }: { society: Society; team: Team }): Re
         <Segmented label="Show talk in" value={shows} options={TALK_SHOWS.map(({ value, label }) => ({ id: value, label }))} onChange={setShows} />
       </div>
       <RoomList rooms={rooms} total={messages.length} chosen={room ? room.id : EVERYTHING} choose={setChosen} />
+      {past && <p className="org-chat-note" role="status">Showing messages up to the moment the timeline shows.</p>}
     </div>
   );
   return (
     <PanelBody label="Chat" head={head}>
       <div ref={body} className="org-chat" data-org-chat={team.id} data-talk-shows={shows} data-chat-count={shown.length}>
-        {past && <p className="org-chat-note" role="status">Messages up to the moment the timeline shows.</p>}
         {shows === "bubbles"
           ? <Empty icon="sentiment">Talk shows in speech bubbles over the world. Choose Chat or Both to read it here.</Empty>
           : room?.kind === "declared"
