@@ -14,19 +14,23 @@ describe("street birds", () => {
   it("places shared authored models at each flock point with its pose, heading and scale", async () => {
     await preloadBodyModels(["birds", "birds-far"]);
     const flock = birdSpots(map).flocks[0]!;
-    const camera = eyeCamera([flock.x - 4 * PER_METRE, .6, 0], -Math.PI / 2, .08, 60, 1200, 750, 4000);
     const expected = pigeons(flock, 10, []);
-    const drawn = birdTraffic(map, 10, camera, []);
-    expect(drawn).toHaveLength(expected.length);
-    for (const [index, bird] of expected.entries()) {
-      const item = drawn[index]!;
-      expect(item.at).toEqual(bird.at);
-      expect(item.heading).toBe(bird.heading);
-      expect(item.scale).toBe(PER_METRE);
-      expect(item.mesh).toBe(pigeonMesh(bird.pose === "peck" ? "peck" : "stand", true));
-      expect(item.mesh.vertexCount / 3).toBeGreaterThan(500);
+    // Frame the entire flock above the detail threshold, then view it from down the street.
+    for (const [metres, near] of [[4, true], [35, false]] as const) {
+      const camera = eyeCamera([flock.x - metres * PER_METRE, .6, 0], -Math.PI / 2, .08, 35, 1200, 750, 4000);
+      const drawn = birdTraffic(map, 10, camera, []);
+      expect(drawn).toHaveLength(expected.length);
+      for (const [index, bird] of expected.entries()) {
+        const item = drawn[index]!, pose = bird.pose === "peck" ? "peck" : "stand";
+        expect(item.at).toEqual(bird.at);
+        expect(item.heading).toBe(bird.heading);
+        expect(item.scale).toBe(PER_METRE);
+        expect(item.mesh).toBe(pigeonMesh(pose, near));
+        expect(pigeonMesh(pose, true).vertexCount / 3).toBeGreaterThan(500);
+        expect(pigeonMesh(pose, false).vertexCount).toBeLessThan(pigeonMesh(pose, true).vertexCount);
+      }
+      expect(new Set(drawn.map(item => item.mesh)).size).toBeLessThanOrEqual(2);
     }
-    expect(new Set(drawn.map((item) => item.mesh)).size).toBeLessThanOrEqual(2);
   });
 
   it("draw only the pigeons near a real eye, not every flock down the street to the horizon", () => {
