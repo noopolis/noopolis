@@ -18,6 +18,12 @@ interface Waiting { id: number; agent: string; text: string; at: number }
 
 /** Reading time: about 15 characters a second on top of a glance, never too short to catch nor long enough to linger. */
 export const readMs = (text: string): number => Math.max(3500, Math.min(12000, 1600 + text.length * 65));
+// A speaker's bubble comes up once their figure is drawn this many pixels tall, near enough that the line reads as
+// theirs, and goes when it shrinks below the lower mark, so a camera resting near the edge does not make it flicker.
+// Farther out, talk lives only in the chat.
+const NEAR_PX = 12, FAR_PX = 9;
+/** Whether a speaker drawn `px` tall is near enough for their bubble; `shown` keeps one already up a little longer. */
+export const nearEnough = (px: number, shown: boolean): boolean => px >= (shown ? FAR_PX : NEAR_PX);
 /** How long a line takes to fade once read. */
 export const FADE_MS = 450;
 // Lines said in a burst go up one after another, so a conversation reads in order.
@@ -93,7 +99,11 @@ export function createSpeechQueue(): SpeechQueue {
   };
 }
 
+/** Where talk shows: in bubbles over the world, in the sidebar's chat, or both. */
+export type TalkShows = "bubbles" | "chat" | "both";
+
 const page = createSpeechQueue();
+let shows: TalkShows = "both";
 const clock = (): number => (typeof performance !== "undefined" ? performance.now() : Date.now());
 
 // One page-wide listener, added when the module loads. `instant` lines come from a replay seek; `reset` clears the
@@ -104,9 +114,16 @@ if (typeof window !== "undefined") {
     if (detail.agent && detail.text) page.say(detail.agent, detail.text, clock(), detail.instant === true);
   });
   window.addEventListener("noopolis-mind-voice-reset", () => page.clear());
+  window.addEventListener("noopolis-talk-shows", (event: Event) => showTalk((event as CustomEvent<{ mode?: string }>).detail.mode));
 }
 
 /** The lines up on the page now. */
 export const shownLines = (now = clock()): readonly ShownLine[] => page.shown(now);
 /** Whether any line is up or waiting its turn. */
 export const hasSpeech = (): boolean => page.busy();
+/** Sets where talk shows, from the sidebar's choice (the `noopolis-talk-shows` event); anything else is ignored. */
+export function showTalk(mode: unknown): void {
+  if (mode === "bubbles" || mode === "chat" || mode === "both") shows = mode;
+}
+/** Whether talk shows in bubbles over the world; when it shows only in the chat, the bubbles stay away. */
+export const bubblesShown = (): boolean => shows !== "chat";

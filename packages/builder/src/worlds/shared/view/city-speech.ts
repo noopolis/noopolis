@@ -1,17 +1,19 @@
 // Speech bubbles over the agents who speak: the line, the speaker's first name and a tail to their head, placed clear of
-// faces, cards and labels, stacked when several talk in one place, each keeping its spot while it is read. Zoomed far out, or with the speaker
-// behind a closed roof or on another floor, a small talking sign stands in. Clicking either opens the speaker's profile.
+// faces, cards and labels, stacked when several talk in one place, each keeping its spot while it is read. A bubble fades
+// in only once its speaker is near enough to read and fades out as the camera pulls away: far out, talk lives only in
+// the chat. With the speaker behind a closed roof or on another floor, a small talking sign stands in. Clicking either
+// opens the speaker's profile. When talk shows only in the chat, no bubble shows.
 import type { Person, Society } from "@noopolis/model";
 import type { SceneCamera } from "../layout/index.ts";
 import type { AgentPoseOf, CityLabelUi, LabelInside } from "./city-labels.ts";
 import type { Occupied } from "./scene-labels.ts";
-import { hasSpeech, shownLines, type ShownLine } from "./city-speech-lines.ts";
+import { bubblesShown, FADE_MS, hasSpeech, nearEnough, shownLines, type ShownLine } from "./city-speech-lines.ts";
 import { placeSpeech, type SpeechBox, type SpeechSpot } from "./city-speech-place.ts";
 
 // Robot head top and the bottom of its face, in body heights (robot-body-head.ts).
 const HEAD_TOP = 1.18, FACE_BOTTOM = 0.72, SLEEPING_HEAD_TOP = 0.65;
 const HEAD_GAP_PX = 6, TAIL_PX = 7;
-// The text shows once a robot is drawn this many pixels tall, or always for the followed or selected agent.
+// Faces clear of bubbles are those of robots drawn at least this many pixels tall.
 const TEXT_MIN_PX = 4;
 const MAX_TEXT = 8;
 const SIGN_W = 24, SIGN_H = 18;
@@ -94,10 +96,19 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     return a.width ? { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height } : null;
   };
 
-  const drop = (key: string): void => {
-    nodes.get(key)?.el.remove();
+  // A bubble whose speaker went out of reading range fades out where it stands instead of vanishing.
+  const fading = new Set<HTMLElement>();
+  const drop = (key: string, fade = false): void => {
+    const el = nodes.get(key)?.el;
     nodes.delete(key);
+    if (!el) return;
+    if (!fade) { el.remove(); return; }
+    el.classList.add("is-leaving");
+    fading.add(el);
+    setTimeout(() => { el.remove(); fading.delete(el); if (!nodes.size && !fading.size) layer.hidden = true; }, FADE_MS);
   };
+  // Speakers near enough to read, kept from frame to frame so the range has some give.
+  const near = new Set<string>();
 
   // Puts each speaker's bubble (or sign) on the page and works out where it goes; a fading line stays where it was and
   // gives its room to the next.
@@ -136,8 +147,12 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
 
   return (camera, inside, reserved) => {
     const occupied: Occupied[] = [...(reserved || [])];
-    if (!hasSpeech() && !nodes.size) {
-      if (!layer.hidden) layer.hidden = true;
+    const shows = bubblesShown();
+    if (pane && pane.dataset["speechBubbles"] !== (shows ? "on" : "off")) pane.dataset["speechBubbles"] = shows ? "on" : "off";
+    if (!shows) for (const key of [...nodes.keys()]) drop(key);
+    if (!shows || (!hasSpeech() && !nodes.size)) {
+      if (!layer.hidden && !fading.size) layer.hidden = true;
+      if (pane && pane.dataset["visibleSpeech"] !== "0") pane.dataset["visibleSpeech"] = "0";
       return { occupied, speaking: new Set() };
     }
     const lines = shownLines();
@@ -170,6 +185,8 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       const person = people.get(line.agent);
       const at = person && where(person.id);
       if (!person || !at) continue;
+      if (!nearEnough(at.px, near.has(person.id))) { near.delete(person.id); continue; }
+      near.add(person.id);
       const focused = person.id === following || (!following && person.id === ui.selected);
       const hx = at.x, hy = at.y - HEAD_GAP_PX - TAIL_PX;
       if (!focused && (hx < -reachX || hx > camera.w + reachX || hy < -reachY || hy > camera.h + reachY)) continue;
@@ -178,9 +195,10 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       // A head under a floating card counts as out of view: its bubble waits at the card's nearer side.
       const card = cards.find((c) => ax > c.x && ax < c.x + c.w && ay > c.y && ay < c.y + c.h);
       if (card) ax = ax - card.x < card.x + card.w - ax ? card.x - EDGE : card.x + card.w + EDGE;
-      const text = at.px >= TEXT_MIN_PX && (at.inView || focused);
+      const text = at.inView || focused;
       speakers.push({ line, person, ax, ay, hx, hy, off: ax !== hx || ay !== hy, text, focused });
     }
+    for (const id of near) if (!lines.some((line) => line.agent === id)) near.delete(id);
     // The followed speaker and the newest lines keep their text; past the cap, older lines shrink to a talking sign.
     speakers.sort((a, b) => Number(b.focused) - Number(a.focused) || b.line.since - a.line.since);
     let texts = 0;
@@ -233,8 +251,10 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
       if (!s.line.leaving) occupied.push({ x, y, w: node.w, h: node.h });
     });
     const kept = new Set(shown.map(({ key }) => key));
-    for (const key of [...nodes.keys()]) if (!kept.has(key)) drop(key);
-    if (!nodes.size && !layer.hidden) layer.hidden = true;
+    const talking = new Set(lines.map((line) => line.id));
+    // A line still up whose bubble left was dropped by distance: it fades. One that ended was already faded.
+    for (const key of [...nodes.keys()]) if (!kept.has(key)) drop(key, talking.has(Number.parseInt(key, 10)));
+    if (!nodes.size && !fading.size && !layer.hidden) layer.hidden = true;
     if (pane) {
       const count = String(speaking.size);
       if (pane.dataset["visibleSpeech"] !== count) pane.dataset["visibleSpeech"] = count;
