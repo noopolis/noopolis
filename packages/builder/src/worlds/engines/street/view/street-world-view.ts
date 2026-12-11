@@ -47,7 +47,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   yield;
   while (!city.mesh.deriveVertices(750)) yield;
   yield;
-  const { cut, visits, walkers, framePeople } = yield* prepareStreetOpening(city, project, ui, space);
+  const { cut, visits, walkers, framePeople, openingMesh } = yield* prepareStreetOpening(city, project, ui, space);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = cityHome;
   const { districts: districtViews, parents, resolve } = streetNavigation(city, project);
@@ -55,7 +55,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
     subtitle = heading.closest("header")?.querySelector("p") ?? null;
   const badge = required(stage.querySelector<HTMLElement>("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
-  const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
+  const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh, openingMesh);
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
@@ -99,7 +99,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }});
   // Any map building opens for a look inside; it lives while the view points at it.
   const lock = streetFocusLock(pane, project, ui, buildings, (id, floor) => go(id, null, null, true, floor), () => closeInterior() || draw(), signal);
-  const floors = cityFloorView(space, ui, cut, city, draw, signal, visitUnit, () => { closeInterior(); }, lock.fixes);
+  const floors = cityFloorView(space, ui, cut, city, draw, signal, visitUnit, () => { closeInterior(); }, lock.fixes, painter.prepareFloor);
   // A new group's building, chosen on the map itself (a real city's map only), and the view an interior returns to.
   const chooser = city.visits ? streetPlaceChooser(space, project, signal, () => camera, visits.pick) : undefined, returnView = streetReturnView();
   let camera: SceneCamera | undefined, worldFit = 1, outerFit = 1, overlay: StreetOverlay | null | undefined, target: StreetBuilding | undefined;

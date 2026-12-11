@@ -101,7 +101,8 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
 
 export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnType<typeof cutawayBuilder>, city: StreetScene, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
-  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false) {
+  fixed: (place: StreetBuilding | null | undefined) => boolean = () => false,
+  prepareFloor?: (mesh: CutLayer["mesh"]) => boolean) {
   const closing = forgetClosed(cut.forget);
   const outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
@@ -196,7 +197,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
-      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan, camera.scale);
+      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan, camera.scale, prepareFloor);
     if (waiting) drawAgain();
     closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {

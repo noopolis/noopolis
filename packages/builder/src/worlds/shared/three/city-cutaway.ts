@@ -287,7 +287,8 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     return model;
   };
   // Builds the floors a cut is about to read and their buffers, a time slice a call; true once they are all in.
-  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false, pixelsPerUnit = Infinity): boolean => {
+  const ready = (place: CutawayPlace, indices: readonly number[], yaw: number, plan = false, pixelsPerUnit = Infinity,
+    prepareFloor?: (mesh: CityMesh) => boolean): boolean => {
     // At room distance the far fixtures carry the same outline. Use their fine fittings only up close.
     // Separate thresholds keep a small camera shift from repeatedly rebuilding the same floor.
     const nextDetail = pixelsPerUnit >= (detail === "near" ? 30 : 36) ? "near" : "far";
@@ -314,6 +315,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
       }
       const { mesh, front, roof } = modelOf(place, index, floor, facing);
       for (const part of [mesh, front, roof]) while (!part.deriveVertices(FACES_A_SLICE)) if (now() > until) return false;
+      if (prepareFloor && !prepareFloor(mesh)) return false;
     }
     return true;
   };

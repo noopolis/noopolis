@@ -48,6 +48,8 @@ export interface ScenePainter {
   use(): boolean;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
+  // Stages a large furnished floor across draws before its first visible frame.
+  prepareFloor(mesh: SceneMesh): boolean;
   // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
   // while any are).
   tiles(): TileStats | null;
@@ -132,6 +134,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
   let posed: ReadonlyMap<string, PosedBody> = new Map();
+  const uploadedFloors = new WeakSet<SceneMesh>();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
@@ -261,6 +264,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       renderer.upload(vertices(mesh));
       extent(mesh);
     },
+    prepareFloor(mesh) {
+      if (mesh.faces.length < 16_384 || uploadedFloors.has(mesh)) return true;
+      if (!floats.has(mesh)) vertices(mesh);
+      else if (!extents.has(mesh)) extent(mesh);
+      else {
+        renderer.upload(vertices(mesh));
+        uploadedFloors.add(mesh);
+      }
+      return false;
+    },
     // A night light still going up counts as backdrop work in view.
     tiles: () => {
       const stats = backdrop.stats();
@@ -280,7 +293,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
 // `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them, then reading
 // their uniforms), then the vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
 export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
-  mesh: SceneMesh): Steps<ScenePainter> {
+  mesh: SceneMesh, floor?: SceneMesh): Steps<ScenePainter> {
   const painter = scenePainter(canvas);
   let kept = false;
   try {
@@ -290,6 +303,7 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
     while (!painter.use()) yield;
     yield;
     painter.load(mesh);
+    if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
     // Start the controls and first draw in a fresh task, after the upload, even when it took less than one slice.
     yield Promise.resolve();
     kept = true;
@@ -316,6 +330,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     warm: () => {},
     use: () => true,
     load: () => {},
+    prepareFloor: () => true,
     tiles: () => null,
     memory: () => null,
     posed: () => new Map(),
