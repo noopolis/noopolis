@@ -111,7 +111,12 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
   const shaped = (key: string, file: string, gait: BodyGait, own: (m: MeshSink, pose: PetPose, near: boolean) => void, coat: Coat, paint: string,
     scale: number, palette: Palette, legs: number): Built => {
     const art = authoredAnimal(file, coat), pose = (r: boolean): PetPose => r ? petPose(rest) : "standing";
-    return animal(key + (art?.tag ?? ""), gait, (m, r, near) => art ? art.draw(m, pose(r), near) : own(m, pose(r), near), paint, scale, palette, legs);
+    const built = animal(key + (art?.tag ?? ""), gait, (m, r, near) => art ? art.draw(m, pose(r), near) : own(m, pose(r), near), paint, scale, palette, legs);
+    return { mid: built.mid, scale: built.scale, paint, palette, get near() {
+      const parts = built.near;
+      if (parts[0]) art?.finish(parts[0], pose(!!rest));
+      return parts;
+    } };
   };
   switch (look) {
     case "person": {

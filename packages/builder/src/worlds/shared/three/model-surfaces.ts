@@ -16,6 +16,18 @@ const width = 256, height = 128;
 
 function texel(column: number, row: number): number {
   const tile = Math.floor(column / 64) + 4 * Math.floor(row / 32), local = column % 64, line = row % 32;
+  if (tile === 1) {
+    if (local >= 16) {
+      const x = local - 16, y = line;
+      const column = Math.floor(x / 4), row = Math.floor(y / 4);
+      const dx = x % 4 - 1.5 - .77 * Math.sin(row * 7 + column * 4);
+      const dy = y % 4 - 1.5 - .63 * Math.cos(column * 6 + row * 2);
+      const radius = 1.02 + .46 * Math.sin(column * 5 + row * 3);
+      return Math.hypot(dx, dy) < radius ? 24 : 255;
+    }
+    const grain = Math.sin(line * 2.8 + local * .49 + Math.sin(local * .17));
+    return Math.min(255, Math.round(215 + 1.35 * line + grain * 4));
+  }
   if (tile === 2) return line > 22 ? 255 : line > 15 ? 221 : 199;
   if (tile === 3) return line % 5 < 2 ? 76 : 229;
   if (tile === 4) return (line % 8 === 0 || local === 5 || local === 58) ? 96 : 248;

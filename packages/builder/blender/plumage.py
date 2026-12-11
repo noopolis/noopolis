@@ -23,7 +23,7 @@ def head(part, origin, gull, peck):
         shape = [ring(-.039, -.005, .012, .013), ring(-.032, -.003, .024, .026),
                  ring(-.015, 0, .031, .034), ring(.003, 0, .032, .034),
                  ring(.021, -.003, .027, .028), ring(.033, -.006, .016, .016)]
-    part.shell(WHITE if gull else CROWN, shape, 14 if part.near else 5, 1)
+    part.shell(WHITE if gull else CROWN, shape, 22 if part.near else 5, 1)
     tip = .071 if gull else .062
     drop = -.032 if peck else -.014
     bill = [ring(.024, -.007, .012, .011), ring(tip, drop, .002, .003)]
@@ -127,7 +127,7 @@ def bird(lod, pose, gull):
         rings.insert(1, (-.084, .115, .75, .043))
         rings.insert(3, (.006, .11, 1.04, .065))
         rings.insert(-1, (.082, .114, .77, .05))
-    part.shell(shade, [(ahead*length, height, 0, radius*width, depth) for ahead, height, radius, depth in rings], 16 if part.near else 6, 1)
+    part.shell(shade, [(ahead*length, height, 0, radius*width, depth) for ahead, height, radius, depth in rings], 24 if part.near else 6, 1)
     centre = (.246, .166, 0) if gull else (.139, .037, 0) if peck else (.131, .165, 0) if flying else (.091, .203, 0)
     if pose == "rest":
         centre = (.199, .16, 0) if gull else (.094, .157, 0)
