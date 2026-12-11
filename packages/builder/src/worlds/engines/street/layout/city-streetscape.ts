@@ -57,7 +57,11 @@ interface CompiledStreetscape {
   buriedDistricts: ReadonlySet<string>;
   buriedBoxes: readonly ProjectedBox[];
   viaducts: readonly ProjectedBox[];
+  monuments: readonly CityMonument[];
 }
+
+/** A free-standing monument on the map: its id, the builder that draws it and where it stands. */
+export interface CityMonument { id: string; builder: string; at: Point2 }
 
 const compiledCache = new Map<string, CompiledStreetscape | null>();
 const profileCache = new WeakMap<MapBuilding, CityBuildingProfile>();
@@ -111,6 +115,7 @@ function compileCity(cityId: string): CompiledStreetscape | null {
     buriedDistricts: new Set(config.buriedCableDistricts ?? []),
     buriedBoxes: (config.buriedCableBoxes ?? []).map((b, i) => projectBox(city, String(i), b)),
     viaducts: (config.viaductShops ?? []).map((v) => projectBox(city, v.id, v.bounds)),
+    monuments: (config.monuments ?? []).map(({ id, builder, at }) => ({ id, builder, at: city.projection.point(at) })),
   };
   compiledCache.set(cityId, compiled);
   return compiled;
@@ -123,8 +128,12 @@ export const cityStreetscape = (cityId: string): CityStreetscape | undefined => 
 export function hasStreetscapeDetail(cityId: string): boolean {
   const s = cityStreetscape(cityId);
   if (!s) return false;
-  return !!(s.utilityPoles || s.vendingMachines || s.lanternAlleys || s.guardrails || s.bicycleClusters || s.viaductShops?.length);
+  return !!(s.utilityPoles || s.vendingMachines || s.lanternAlleys || s.guardrails || s.bicycleClusters || s.viaductShops?.length ||
+    s.litfassColumns || s.metroEntrances || s.monuments?.length);
 }
+
+/** The city's free-standing monuments, placed on its map. */
+export const cityMonuments = (cityId: string): readonly CityMonument[] => compileCity(cityId)?.monuments ?? [];
 
 /** Resolves a scene point (x, z) to its district id from projected areas.geo.json polygons. */
 export function cityDistrictAt(cityId: string, x: number, z: number): string {

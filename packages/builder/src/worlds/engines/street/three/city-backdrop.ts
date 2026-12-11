@@ -17,6 +17,7 @@ import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
+import { cityMonumentTop } from "../layout/city-monument-builders.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
@@ -50,7 +51,8 @@ const CROWN = 6.5;
 /** How high street detail reaches: the catenary masts, or an elevated viaduct deck where a rail bridge or viaduct shops stand. */
 export function streetDetailCeiling(map: CityMap): number {
   const elevated = map.rails.some((rail) => rail.kind === "rail" && (rail.flags & WAY_BRIDGE)) || !!cityStreetscape(map.city)?.viaductShops?.length;
-  return (elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6) + map.maxGroundOffset;
+  return Math.max(elevated ? Math.max(GROUND_Y + 3.6, VIADUCT_TRACK_Y + 5.5) : GROUND_Y + 3.6, GROUND_Y + cityMonumentTop(map.city)) +
+    map.maxGroundOffset;
 }
 
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */

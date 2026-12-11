@@ -124,6 +124,13 @@ const streetscapeSchema = z.strictObject({
   // Berlin's Gruenderzeit dressing: stucco window surrounds, hoods and string courses on house and shop fronts, stacked
   // balconies with iron railings and a projecting main cornice on Altbau fronts, and loggia stacks on Plattenbau slabs.
   altbauFronts: z.boolean().optional(),
+  // Berlin's pavement: Litfass advertising columns at street corners and U-Bahn entrances (stairs, railings and the
+  // blue U sign) on the pavement beside each mapped metro station.
+  litfassColumns: z.boolean().optional(),
+  metroEntrances: z.boolean().optional(),
+  // Free-standing monuments OpenStreetMap maps as no building (a fountain on a square): where each stands and the
+  // builder that draws it on the street detail tiles.
+  monuments: z.array(z.strictObject({ id: slug, at: latLon, builder: z.string().min(1) })).optional(),
 });
 export type CityStreetscape = z.infer<typeof streetscapeSchema>;
 

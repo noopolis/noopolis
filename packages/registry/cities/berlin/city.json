@@ -140,7 +140,10 @@
     "historicRoof": "hipped"
   },
   "streetscape": {
-    "altbauFronts": true
+    "altbauFronts": true,
+    "litfassColumns": true,
+    "metroEntrances": true,
+    "monuments": [{ "id": "neptunbrunnen", "at": [52.51917, 13.40694], "builder": "berlin/neptunbrunnen" }]
   },
   "landmarks": {
     "brandenburger-tor": "berlin/brandenburger-tor",
