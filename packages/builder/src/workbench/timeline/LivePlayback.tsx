@@ -18,7 +18,7 @@ import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, message
 import { captureMode, settledFrame, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
-import { isLiveFrame, reducedMotion, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { isLiveFrame, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
@@ -188,7 +188,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     const start = (opened: Worker, handed?: MessageEvent): void => {
       engine = opened;
       worker.current = opened;
-      const receive = (event: MessageEvent): void => {
+      const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
@@ -228,7 +228,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         data.frame = readyFrame(data, input);
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
-        if (data.sought || tick === 0 || tick < prevTick) skyEpoch.current++;
+        if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
         const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time)];
@@ -246,7 +246,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       };
       opened.onmessage = receive;
       opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
-      if (handed) { replay.connect(opened); return receive(handed); }
+      if (handed) { replay.connect(opened); return receive(handed, true); }
       opened.postMessage({ type: "open", input });
       replay.connect(opened);
     };
