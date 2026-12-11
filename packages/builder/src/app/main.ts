@@ -5,7 +5,8 @@ import { setPreferenceStorage } from "../worlds/contract/index.ts";
 import { draftKey, folderDismissed, folderRead, readFolderDraft, restoreFolder } from "../simulation/export/index.ts";
 import { createLibraryStore } from "../workbench/library/index.ts";
 import {
-  bindNavigation, loadWorlds, openUrl, pageUrl, projectForUrl, syncPlace, visitScene, yieldToPage, type BuilderPage, type ViewState,
+  bindNavigation, closeWorldBuilder, loadWorlds, notifyWorldMode, openSidebar, openUrl, pageUrl, projectForUrl, syncBuilderUrl, syncPlace, visitScene,
+  yieldToPage, type BuilderPage, type ViewState,
 } from "../workbench/shared/index.ts";
 import { mountBuilder } from "./App.tsx";
 import { loadWorkbench, loadedWorkbench, needsWorkbench, type Workbench } from "./lazy-workbench.ts";
@@ -99,29 +100,13 @@ function attachEditor(editor: EditorHandle | null): void {
   session.graph = editor;
   redraw = editor?.draw || (() => {});
 }
-function syncBuilderUrl(open: boolean): void {
-  const url = new URL(location.href);
-  if (open) url.searchParams.set("builder", "world");
-  else url.searchParams.delete("builder");
-  if (url.href !== location.href) history.replaceState(history.state, "", url);
-}
-function notifyWorldMode(open: boolean): void {
-  window.dispatchEvent(new CustomEvent("noopolis:world-mode", { detail: { mode: open ? "edit" : "live" } }));
-  window.dispatchEvent(new CustomEvent("noopolis:live-playback", { detail: { action: open ? "pause-for-edit" : "resume-from-edit" } }));
-}
 function select(id: string, reveal = false, showInspector = true, keepScene = false): void {
   const s = society();
   if (!s || !entity(s, id)) return;
-  ui.shelf = false;
-  ui.liveRunOpen = false;
-  if (ui.worldBuilderOpen) {
-    ui.worldBuilderOpen = false;
-    syncBuilderUrl(false);
-    notifyWorldMode(false);
-  }
+  openSidebar(ui);
+  ui.inspectorOpen = showInspector;
   ui.selected = id === s.id ? s.rootGroupId || id : id;
   ui.tab = "about";
-  ui.inspectorOpen = showInspector;
   ui.mobileInspector = reveal;
   ui.pendingPort = null;
   render(keepScene);
@@ -151,11 +136,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       // The panel grows from the clock inside the world, so an open profile stays open beside it.
       ui.shelf = false;
       ui.liveRunOpen = false;
-      if (ui.worldBuilderOpen) {
-        ui.worldBuilderOpen = false;
-        syncBuilderUrl(false);
-        notifyWorldMode(false);
-      }
+      closeWorldBuilder(ui);
       ui.sessionActivityOpen = true;
     } else {
       ui.sessionActivityOpen = false;
@@ -185,11 +166,7 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
       ui.mobileInspector = false;
       ui.shelf = false;
       ui.sessionActivityOpen = false;
-        if (ui.worldBuilderOpen) {
-        ui.worldBuilderOpen = false;
-        syncBuilderUrl(false);
-        notifyWorldMode(false);
-      }
+      closeWorldBuilder(ui);
       ui.liveRunOpen = true;
     } else {
       ui.liveRunOpen = false;

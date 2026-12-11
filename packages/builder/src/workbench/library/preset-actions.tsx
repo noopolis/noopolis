@@ -4,7 +4,7 @@ import * as React from "react";
 import { descendants, restoreSociety, sceneBranch, sceneHash, sceneKind, type Position, type Society, type Team } from "@noopolis/model";
 import { captureTemplate, placeTemplate, presetParent, projectTemplates, type LibraryWorkspace, type Template } from "../../simulation/catalog/index.ts";
 import { cityLayout } from "../../worlds/contract/index.ts";
-import { confirmChange, editProject, modal, sceneUrl, type BuilderPage, type ViewState } from "../shared/index.ts";
+import { confirmChange, editProject, modal, openSidebar, sceneUrl, type BuilderPage, type ViewState } from "../shared/index.ts";
 
 export interface PresetContext {
   data: LibraryWorkspace;
@@ -70,15 +70,14 @@ function addTemplate(id: string, context: PresetContext, options: PresetOptions,
   const place = scene === "city" && !cityLayout(branch).places.has(root) ? parent || s.id : root;
   if (spatial) history.replaceState(null, "", sceneUrl(place === s.id ? null : place, sceneHash(s, place)));
   if (ui.focus !== s.id && !descendants(s, ui.focus).has(root)) ui.focus = parent || s.id;
+  openSidebar(ui);
   Object.assign(ui, {
-    shelf: false,
     view: ui.page === "map" ? ui.view : "map",
     ...(spatial
       ? { focus: place, zoom: 1, cityFloor: 0, cityScope: null, buildingFloor: null, buildingRoom: null, orbitPan: { x: 0, y: 0 } }
       : {}),
     selected: root,
     tab: "about",
-    inspectorOpen: true,
     mobileInspector: false,
     navOpen: false,
     pendingPort: null,
