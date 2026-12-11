@@ -15,7 +15,7 @@ import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.t
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, trackLayer, wornAtTick } from "../shared/index.ts";
 import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
-import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
+import { captureMode, settledFrame, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { resumeSeek, useCrowdHandover, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
 import { useLiveReplay } from "./live-replay.ts";
@@ -301,7 +301,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (!showsRunning || !blend || (state.fraction ?? 0) >= 1) {
       state.shown = shown.frame;
       state.fraction = 1;
-      show(shown.frame);
+      show(settledFrame(shown.frame, blend, !showsRunning && captureMode()));
       return;
     }
     let raf = 0, drawn = -Infinity;
