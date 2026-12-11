@@ -29,7 +29,10 @@ function pastryCase(m: MeshSink): void {
     for (let i = 0; i < 6; i++) {
       const x = -l / 2 + .14 + i * (l - .28) / 5, paint = LOOK.pastries[(i + row * 2) % LOOK.pastries.length]!;
       if ((i + row) % 2) m.box(x, y, z, .12, .05, .09, paint);
-      else m.oval(x, y + .035, z, .06, .06, paint, 8), m.box(x, y, z, .1, .035, .1, paint);
+      else {
+        m.box(x, y, z, .1, .035, .1, paint);
+        m.oval(x, y + .035, z, .06, .06, paint, 8);
+      }
     }
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * (l / 2 - .015), deck, sz * (d / 2 - .015), .025, lid - deck, .025, LOOK.caseSteel);
   m.box(0, lid - .012, 0, l - .12, .01, .06, illuminated(LOOK.caseLamp));
