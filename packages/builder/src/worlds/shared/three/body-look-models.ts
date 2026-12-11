@@ -16,7 +16,8 @@ import { duck, gull, horse, pigeon } from "./look-animals.ts";
 import { catCoat, catCoats, catLegs, catMarking, catScale, dogBreeds, dogCoat, dogLegs, dogMarking, dogScale, drawCat, drawDog, horseLegs, horseScale,
   type PetPose } from "./look-pets.ts";
 import { authoredAnimal } from "./look-authored.ts";
-import { bodyModelsVersion } from "./body-models.ts";
+import { bodyModelsVersion, loadedBodyModels } from "./body-models.ts";
+import { creatureFile, drawCreaturePart } from "./creature-parts.ts";
 import { fitRest, remapped, restPlaced, type Rest, type RestFit, type RestPlace } from "./look-rest.ts";
 
 export type { BodyLookOf };
@@ -138,8 +139,16 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
       return shaped("horse", "horse", [g.trot, .2], (m, pose, near) => horse(m, pose !== "standing", near), { marking: "socks", mane: "#2a2320" },
         coat, horseScale, paletteOf([socks ? "#efe9dc" : coat]), horseLegs);
     }
-    case "pigeon": return animal("pigeon", [g.hop, 0], pigeon, pickOf(pigeonGreys, id, 1), .55);
-    case "gull": return animal("gull", [g.hop, 0], gull, "#b9b4ab", .8);
+    case "pigeon":
+    case "gull": {
+      const small = look === "pigeon", far = creatureFile("birds", false), near = loadedBodyModels("birds");
+      const key = look + (far ? "/far" : "") + (near ? "/near" : "");
+      return animal(key, [g.hop, 0], (mesh, resting, close) => {
+        const file = close ? creatureFile("birds", true) : far;
+        if (file) drawCreaturePart(mesh, file, look + (resting ? "/rest" : "/stand"), 0, 0, small ? 1.45 : 1.1);
+        else (small ? pigeon : gull)(mesh, resting, close);
+      }, small ? pickOf(pigeonGreys, id, 1) : "#b9b4ab", small ? .55 : .8);
+    }
     case "duck": {
       const drake = idHash(id, 5) % 2 === 0;
       return animal("duck/" + drake, [g.waddle, 0], (m, r, near) => duck(m, drake, r, near), "#b9b4ab", .7);
