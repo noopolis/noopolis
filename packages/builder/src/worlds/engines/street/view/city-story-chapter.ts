@@ -103,9 +103,11 @@ export function storyChapter(moment: Moment, world: MomentWorld, start: number, 
         }
         if (firstOff) caption = crowd(off.size, "get off", "gets off") + (stopName ? " at " + stopName : "");
       }
-      // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another.
+      // Once the vehicle pulls away, the camera rides along with it until one of them turns up on another; one bound
+      // off the map leaves the camera on the platform, where the riders it set down still walk.
       if (firstOff && !v?.stop && leg) {
         if (v && stopName) caption = capital(vehicleSubject(world, v).name) + " pulls away from " + stopName;
+        if (v?.nextStop && world.edge(v.service, v.nextStop)) subject = null;
         leg = "";
       }
       // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.

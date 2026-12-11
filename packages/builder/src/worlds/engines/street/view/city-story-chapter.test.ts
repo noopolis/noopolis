@@ -30,7 +30,7 @@ test("a journey follows a train into town, holds where riders get off, and follo
   view = chapter.step(frame({ stop: "centraal-station", at: platform, passengers: riders.slice(50) }, {}), 2000);
   assert.equal(view.caption, "A crowd gets off at Amsterdam Centraal");
   view = chapter.step(frame({ stop: undefined, nextStop: "ic-direct-edge-east", passengers: riders.slice(50) }, {}), 3000);
-  assert.equal(view.subject?.id, train.id, "the camera rides along with the train, never on an empty street");
+  assert.equal(view.subject, null, "a train bound off the map leaves the camera on the platform");
   assert.equal(view.caption, "The IC Direct train pulls away from Amsterdam Centraal");
   const changer = riders[7]!;
   view = chapter.step(frame({ stop: undefined, passengers: [] }, { stop: "centraal-station", at: tramStop, passengers: [changer] }), 5000);
