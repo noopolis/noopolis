@@ -20,7 +20,9 @@ const arg = (name: string, fallback: string): string =>
 interface Close { name: string; follow?: string; toward?: readonly [number, number]; notches: number; tilt: number; yaw?: number }
 const CLOSE: readonly Close[] = [
   { name: "max", follow: "max-blackwood", notches: 22, tilt: .5, yaw: 2.4 },
+  { name: "max-side", follow: "max-blackwood", notches: 30, tilt: .42, yaw: 2.1 },
   { name: "crema", follow: "crema-12", notches: 22, tilt: .42 },
+  { name: "gus", follow: "gus-ledger", notches: 30, tilt: .42, yaw: 2.1 },
   { name: "core", toward: [.5, .5], notches: 9, tilt: .62 },
   { name: "windows", toward: [.22, .3], notches: 9, tilt: .62 },
 ];
