@@ -3,6 +3,7 @@
 // nothing here goes through the world's hearing, only the line the caller says afterwards.
 import { voiceRule, type AgentMindSpec } from "./society-bodies.ts";
 import { inWorld } from "./in-world.ts";
+import { avoidRule } from "./society-talk-line.ts";
 import { spokenLine } from "./society-talk-line.ts";
 
 export interface CouncilPush { part: string; text: string }
@@ -17,6 +18,8 @@ export interface DeliberateInput {
   time: string;
   /** The conversation so far, as "Name: text", oldest first. */
   heard: readonly string[];
+  /** Lines the person came up with that repeated what was said; the next must be new. */
+  avoid?: readonly string[];
   /** One reply from the person's model. */
   ask: (system: string, prompt: string) => Promise<string>;
 }
@@ -81,6 +84,7 @@ export async function deliberate(input: DeliberateInput): Promise<{ pushes: Coun
   const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are a person at home with " + to + ", not an assistant."
     + " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words."
     + (input.heard.length ? " Answer the last thing said. Never repeat something you already said." : " Start the conversation.")
+    + avoidRule(input.avoid ?? [])
     + " " + PLAIN + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
   const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") + "\n\nFOLLOW:";
   const reply = await input.ask(system, prompt);

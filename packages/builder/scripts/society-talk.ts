@@ -5,7 +5,7 @@
 import { placeName, voiceRule, type AgentMindSpec, type WorldView } from "./society-bodies.ts";
 import { deliberate, type Council } from "./society-council.ts";
 import { inWorld, IN_WORLD } from "./in-world.ts";
-import { spokenLine } from "./society-talk-line.ts";
+import { avoidRule, spokenLine } from "./society-talk-line.ts";
 
 export { spokenLine } from "./society-talk-line.ts";
 
@@ -16,7 +16,7 @@ export const HEARD = 6;
 /** Beats between two lines in one place, so a room talks at a walking pace. */
 export const PAUSE = 2;
 /** Failed tries by the one whose turn it is before anyone else present may speak instead. */
-export const PATIENCE = 3;
+export const PATIENCE = 5;
 
 export interface TalkOptions {
   agents: readonly AgentMindSpec[];
@@ -59,6 +59,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
   // Who said the last line in each place, and how often the one owing a reply has failed since.
   const lastSpeaker = new Map<string, string>();
   const misses = new Map<string, number>();
+  // Lines a speaker came up with that were turned down as repeats, so its next try says something else.
+  const turnedDown = new Map<string, string[]>();
   let now = 0;
 
   const line = async (speaker: AgentMindSpec, place: string, present: readonly AgentMindSpec[], at: number): Promise<boolean> => {
@@ -70,7 +72,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     let council: Council | undefined;
     if (speaker.parts?.length) {
       const where = placeName(view, place), time = view.time;
-      const result = await deliberate({ speaker, others, where, time, heard, ask });
+      const result = await deliberate({ speaker, others, where, time, heard, ask, avoid: turnedDown.get(speaker.id) ?? [] });
       text = inWorld(result.said);
       council = { agent: speaker.id, place, time, beat: at, heard, pushes: result.pushes, winner: result.winner, said: text ?? "" };
     } else {
@@ -78,13 +80,17 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + ". It is " + view.time + " and you are at " + placeName(view, place)
         + " with " + others + ", people you know. You are a person, not an assistant: never offer help. Speak one casual line, under 20 words."
         + (heard.length ? " Answer the last thing said, with something of your own: a plan, a feeling, a question, news from your day. Do not greet again." : " Start a conversation about your day.")
-        + " " + IN_WORLD + voiceRule(speaker);
+        + " " + IN_WORLD + avoidRule(turnedDown.get(speaker.id) ?? []) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name));
     }
     // A line that says again what was just said here, by anyone, or what the speaker said before, is not a reply.
     const before = [...heard, ...options.heard(speaker.id).filter((entry) => entry.startsWith(speaker.name + ": "))].map(textOf);
-    if (!text || before.some((line) => repeats(text ?? "", line))) return false;
+    if (!text || before.some((line) => repeats(text ?? "", line))) {
+      if (text) turnedDown.set(speaker.id, [...turnedDown.get(speaker.id) ?? [], text].slice(-3));
+      return false;
+    }
+    turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
     if (council) options.deliberated?.(council);
     options.said(speaker.id, place, text);

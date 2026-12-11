@@ -91,6 +91,20 @@ describe("talk between two inner minds", () => {
     for (let i = 1; i < room.length; i += 1) expect(room[i]?.who).not.toBe(room[i - 1]?.who);
   });
 
+  it("tells a speaker which line was turned down as a repeat, so its next try says something new", async () => {
+    const finals: string[] = [];
+    let n = 0;
+    const { room } = await flat((name, system) => {
+      if (!system.includes("FOLLOW")) return "Push.";
+      finals.push(system);
+      n += 1;
+      if (name === "Mara") return "SAY: Did you hide the phone from me again this morning?";
+      return n < 4 ? "SAY: Did you hide the phone from me again this morning, Mara?" : "SAY: Fine. Nico lent me the rent.";
+    }, 12);
+    expect(room.map((line) => line.who + ": " + line.text)).toEqual(["mara: Did you hide the phone from me again this morning?", "julian: Fine. Nico lent me the rent."]);
+    expect(finals[2]).toContain("say something new instead: \"Did you hide the phone from me again this morning, Mara?\"");
+  });
+
   it("gives the floor to the other after PATIENCE failed tries, so a broken model does not stall the room", async () => {
     let julianLines = 0;
     const { room } = await flat((name, system) => {
