@@ -92,9 +92,9 @@ vec3 waterSunReflection(vec3 baseLit,float waveDx,float waveDz,vec2 away,float t
   vec3 Nw=normalize(vec3(waveDx*0.24,1.0,waveDz*0.24));
   float ndv=max(dot(Nw,V),0.0);
   float fresnel=pow(1.0-ndv,3.0);
-  // Subtle sky reflection on water, tinted warm at golden hour and cobalt at blue hour.
+  // The sky the water mirrors is laid on by waterMirror (water-chunks.ts); golden and blue hours warm or cool it a little more.
   vec3 reflectedSky=mix(sunSkyTint,sunAmbient,0.35);
-  vec3 outCol=mix(baseLit,reflectedSky,fresnel*(0.24+0.18*sunGrade.y+0.14*sunGrade.z));
+  vec3 outCol=mix(baseLit,reflectedSky,fresnel*(0.06+0.18*sunGrade.y+0.14*sunGrade.z));
   // Low-sun specular glitter path across rippled water, masked by building shadows on the water.
   if(sunDir.y>0.005&&sunGrade.x>0.005){
     vec3 H=normalize(V+sunDir);

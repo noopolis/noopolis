@@ -9,6 +9,7 @@ import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
+import { waterChunk } from "./water-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
@@ -118,23 +119,34 @@ vec3 basoli(vec2 p,float s){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+${waterChunk}
 // What the water at p mirrors of the lamp heads and accent windows on its banks.
 const float RIPPLE=.38;
-vec2 mirrored(vec2 p,float px){
-  vec2 side=vec2(-viewAway.y,viewAway.x);
-  float along=dot(p,viewAway),across=dot(p,side),fine=sharp(.14,px);
-  float nearest=1./tan(min(viewTilt+RIPPLE,1.5)),farthest=1./tan(max(viewTilt-RIPPLE,.08));
+// The eye's way along the ground (away) and its tilt over the water reach p as the view's own on an axis camera; a
+// perspective eye looks at each point along its own ray.
+vec2 mirrored(vec2 p,float px,float y){
+  vec2 away=viewAway;
+  float tilt=viewTilt;
+  if(viewEye.w>.5){
+    vec2 d=p-viewEye.xz;
+    float reach=max(length(d),1e-3);
+    away=d/reach;
+    tilt=atan(viewEye.y-y,reach);
+  }
+  vec2 side=vec2(-away.y,away.x);
+  float along=dot(p,away),across=dot(p,side),fine=sharp(.14,px);
+  float nearest=1./tan(min(tilt+RIPPLE,1.5)),farthest=1./tan(max(tilt-RIPPLE,.08));
   vec2 glint=vec2(0.);
   for(int i=0;i<7;i++){
     // A run (horizontal distance per unit of height) along the streak, jittered by the waves.
     float t=(float(i)+mix(.5,noise(vec2(along*4.+float(i)*7.31,across*2.)),fine))/7.;
-    float run=mix(nearest,farthest,t),slope=(atan(1.,run)-viewTilt)/RIPPLE;
+    float run=mix(nearest,farthest,t),slope=(atan(1.,run)-tilt)/RIPPLE;
     vec2 at=p+side*(noise(vec2(along*2.5+float(i),across*.6))-.5)*.25*fine;
-    vec2 s=vec2(sourcesAt(at+viewAway*run*lightSources.x).x,sourcesAt(at+viewAway*run*lightSources.y).y);
+    vec2 s=vec2(sourcesAt(at+away*run*lightSources.x).x,sourcesAt(at+away*run*lightSources.y).y);
     glint=max(glint,s*(1.-.6*slope*slope));
   }
   float bands=mix(.55,smoothstep(.35,.7,noise(vec2(along*5.,across*3.))),fine);
-  return smoothstep(.3,.9,glint)*bands*.38;
+  return smoothstep(.3,.9,glint)*bands*.6;
 }
 void main(){
   vec2 p=world.xz,u=vec2(dot(p,grain),dot(p,vec2(-grain.y,grain.x)));
@@ -147,6 +159,9 @@ void main(){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
     float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
+    // Each wave's shading fades into its average as it shrinks under a pixel: unfiltered, a wide canal seen from afar
+    // turns to grain.
+    float shade=mix(.5,noise(vec2(p.x*1.3+p.y*.4,p.y*3.2)),sharp(.31,px))*.6+mix(.5,noise(p*7.),sharp(.14,px))*.4;
     if(sunShadowParams.x>=-0.5){
       float mid=sharp(.45,px),detail=sharp(.18,px);
       float swell=noise(vec2(p.x*.14+p.y*.06,p.y*.28));
@@ -168,7 +183,11 @@ void main(){
         waveDz+=(wz-wave)*6.*detail;
       }
     }
-    c*=.9+.16*wave;
+    vec2 ripple=waterRipples(p,px);
+    vec3 wake=waterWakes3(p);
+    waveDx+=ripple.x+wake.x;
+    waveDz+=ripple.y+wake.y;
+    c=mix(c*(.9+.16*shade),vec3(.8,.84,.82),min(wake.z,.6));
   }else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));
     c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
@@ -252,10 +271,15 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   }` : ""}
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5){
+    if(sunShadowParams.x>=-0.5){
+      // The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them.
+      vec3 fronts=mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w;
+      lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
+    }
     lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
-      lit+=lampLight(mirrored(p,px))*nightGlow;
+      lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
     }
   }

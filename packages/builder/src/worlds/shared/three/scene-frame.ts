@@ -155,6 +155,13 @@ export interface GroundCut {
   cap?: Vertices | null | undefined;
 }
 
+// What the water shows of the moment: its clock in seconds (its ripples drift by it) and the boats on it, four floats
+// each (x, z and the way it heads, x and z), whose wakes it draws.
+export interface WaterFrame {
+  readonly clock: number;
+  readonly wakes: Float32Array;
+}
+
 export interface SceneFrame {
   view: AxisView;
   // The L1 radius around the origin that holds everything drawn; it sets the depth range.
@@ -171,4 +178,5 @@ export interface SceneFrame {
   dots?: DotDraw | null | undefined;
   layers: readonly LayerDraw[];
   atmosphere: Atmosphere | null;
+  water?: WaterFrame | null | undefined;
 }

@@ -252,7 +252,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
       const [fx, fy, fz] = frame.view.front, flat = Math.hypot(fx, fz) || 1;
-      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front);
+      materials.begin(frame.lighting, [-fx / flat, -fz / flat], Math.atan2(fy, Math.hypot(fx, fz)), frame.view.front, frame.view.perspective?.eye);
+      materials.waterWith(frame.water);
       sky.prepare(frame.atmosphere?.sky, frame.view);
       bodies.begin();
       sections.begin();

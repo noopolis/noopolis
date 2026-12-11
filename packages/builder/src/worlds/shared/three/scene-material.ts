@@ -16,7 +16,8 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
-import type { SceneLighting } from "./scene-frame.ts";
+import type { SceneLighting, WaterFrame } from "./scene-frame.ts";
+import { WAKES } from "./water-chunks.ts";
 
 const vertexShader = `precision highp float;
 in vec3 position;
@@ -83,6 +84,7 @@ export class SceneMaterials {
   private readonly light = {
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
+    viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -93,8 +95,10 @@ export class SceneMaterials {
   }
 
   // Starts a frame: pooled blend materials are handed out again from the first. `away` is the way the view looks,
-  // flat on the ground, and `tilt` how far it looks down (radians over the horizon).
-  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number]): void {
+  // flat on the ground, `tilt` how far it looks down (radians over the horizon) and `eye` where a perspective eye stands.
+  begin(lighting: SceneLighting, away: readonly [number, number] = [0, -1], tilt = Math.PI / 4, front?: readonly [number, number, number],
+    eye?: readonly number[]): void {
+    this.light.viewEye.value = eye ? [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0, 1] : [0, 0, 0, 0];
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
     this.light.viewAway.value = [...away];
@@ -107,6 +111,14 @@ export class SceneMaterials {
   detailWith(textures: DetailedTextures | null): void {
     this.detail.detailAlb.value = textures?.albedo ?? null;
     this.detail.detailNrm.value = textures?.normal ?? null;
+  }
+
+  // The water's clock and the boats whose wakes it draws (none when the frame has no water).
+  waterWith(water: WaterFrame | null | undefined): void {
+    const wakes = this.light.waterWakes.value;
+    wakes.fill(0);
+    if (water) wakes.set(water.wakes.subarray(0, wakes.length));
+    this.light.waterClock.value = water?.clock ?? 0;
   }
 
   // The night light every lit surface reads after dusk, or none (by day no surface samples it).
