@@ -33,9 +33,9 @@ describe("room talk", () => {
       prompts.push(prompt);
       const me = /You are (\w+)/.exec(system)?.[1] ?? "";
       const last = /^(\w+): /m.exec(prompt.split("\n").at(-2) ?? "");
-      return me + ": \"" + (last ? "Yes " + last[1] + ", " + ["one", "two", "three", "four"][prompts.length - 1] : "Morning all") + "\"\nextra";
+      return me + ": \"" + (last ? ["", "Hi", "Sure", "Right"][prompts.length - 1] + " " + last[1] + ", " + ["one", "two", "three", "four"][prompts.length - 1] : "Morning all") + "\"\nextra";
     });
-    expect(said).toEqual(["ada@office: Morning all", "bo@office: Yes Ada, two", "ada@office: Yes Bo, three", "bo@office: Yes Ada, four"]);
+    expect(said).toEqual(["ada@office: Morning all", "bo@office: Hi Ada, two", "ada@office: Sure Bo, three", "bo@office: Right Ada, four"]);
     expect(prompts[0]).toBe("Ada:");
     expect(prompts[1]).toBe("Ada: Morning all\nBo:");
     expect(room.map((message) => message.from?.id)).toEqual(["ada", "bo", "ada", "bo"]);

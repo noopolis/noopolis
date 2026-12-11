@@ -1,6 +1,6 @@
 // What the agent's mind said and decided lately in this browser's run, newest first. The Profile and Mind tabs show the
 // conversation its lines were in (each line with its speaker, the one a clicked speech bubble showed marked and in
-// view); the Live tab shows its decisions too, each named and timed.
+// view); the Live tab shows its decisions too, each named and timed. In the Talk tab a line opens what was behind it.
 import * as React from "react";
 import type { Person, Society } from "@noopolis/model";
 import { Chip, Section, type ChipTone } from "@noopolis/ui/react";
@@ -12,7 +12,11 @@ const DEEDS: Record<MindDeed, [string, ChipTone]> = {
 
 const when = (line: SaidLine): string => [line.time, line.where].filter(Boolean).join(" · ");
 
-export function RecentLines({ society, person, deeds = false }: { society: Society; person: Person; deeds?: boolean }): React.JSX.Element | null {
+export function RecentLines({ society, person, deeds = false, onOpen }: {
+  society: Society; person: Person; deeds?: boolean;
+  /** Opens what was behind a line the mind run said: its prompt, the parts' votes and the raw reply. */
+  onOpen?: (line: SaidLine & { beat: number }) => void;
+}): React.JSX.Element | null {
   const [, setVersion] = React.useState(0);
   const marked = React.useRef<HTMLLIElement | null>(null);
   React.useEffect(() => onLines(() => setVersion((n) => n + 1)), []);
@@ -35,6 +39,10 @@ export function RecentLines({ society, person, deeds = false }: { society: Socie
               : <b className={line.agent === person.id ? "said-by is-self" : "said-by"}>{name(line.agent)}</b>}
             <p>{line.deed === "said" ? "“" + line.text + "”" : line.text}</p>
             {when(line) && <small>{when(line)}</small>}
+            {onOpen && !deeds && line.beat !== undefined && (
+              <button type="button" className="said-line-open" data-line-open={line.beat} aria-label={"See the prompt behind " + name(line.agent) + "'s line"}
+                onClick={() => onOpen({ ...line, beat: line.beat ?? 0 })}>See prompt</button>
+            )}
           </li>
         ))}
       </ol>

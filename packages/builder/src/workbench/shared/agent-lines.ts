@@ -4,7 +4,8 @@ import { putRunValue, savedRunValue } from "../../simulation/live/index.ts";
 import { replayTick } from "./replay-tick.ts";
 
 export type MindDeed = "said" | "went" | "used" | "read" | "waited" | "did";
-export interface SaidLine { id: number; tick: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined }
+/** `beat`: the mind run's beat a line was said on, which finds what was behind it. */
+export interface SaidLine { id: number; tick: number; agent: string; deed: MindDeed; text: string; time?: string | undefined; where?: string | undefined; beat?: number | undefined }
 
 const KEPT = 24, TALK_KEPT = 120;
 const deeds = new Map<string, SaidLine[]>();
@@ -44,9 +45,9 @@ const keep = (lines: SaidLine[], line: SaidLine, kept: number): SaidLine[] => {
 };
 
 /** Notes something an agent said or did in a society's run. */
-export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string, time?: string, where?: string, tick = 0): void {
+export function noteDeed(projectId: string, agent: string, deed: MindDeed, text: string, time?: string, where?: string, tick = 0, beat?: number): void {
   listen();
-  const line: SaidLine = { id: next++, tick, agent, deed, text, ...(time && { time }), ...(where && { where }) };
+  const line: SaidLine = { id: next++, tick, agent, deed, text, ...(time && { time }), ...(where && { where }), ...(beat !== undefined && { beat }) };
   deeds.set(key(projectId, agent), keep(deeds.get(key(projectId, agent)) ?? [], line, 256));
   if (deed === "said") talk.set(projectId, keep(talk.get(projectId) ?? [], line, TALK_KEPT));
   void putRunValue("mindFeed", [projectId, agent], deeds.get(key(projectId, agent))).catch(() => {});

@@ -93,15 +93,16 @@ export function InnerMind({ society, person, llm }: { society: Society; person: 
   );
 }
 
-/** The councils the person's parts held in this browser's run, newest first: who pushed for what and whom it followed. */
-export function Councils({ society, person }: { society: Society; person: Person }): React.JSX.Element | null {
+/** Every council the person's parts held in this browser's run, newest first: who pushed for what and whom it followed.
+ * `onOpen` opens what was behind the line a council settled on. */
+export function Councils({ society, person, onOpen }: { society: Society; person: Person; onOpen?: (council: MindCouncil) => void }): React.JSX.Element | null {
   const [councils, setCouncils] = React.useState<MindCouncil[]>([]);
   React.useEffect(() => {
     let live = true;
     void askMind(society.id, { op: "councils", agent: person.id }).then((value) => { if (live && Array.isArray(value)) setCouncils(value as MindCouncil[]); }, () => undefined);
     const stop = onMindEvent((projectId, event) => {
       const council = event.council;
-      if (projectId === society.id && event.kind === "council" && council?.agent === person.id) setCouncils((old) => [...old, council].slice(-20));
+      if (projectId === society.id && event.kind === "council" && council?.agent === person.id) setCouncils((old) => [...old, council]);
     });
     return () => { live = false; stop(); };
   }, [society.id, person.id]);
@@ -112,6 +113,7 @@ export function Councils({ society, person }: { society: Society; person: Person
         {councils.length ? [...councils].reverse().map((council) => (
           <li key={council.beat + council.said} className="inner-council">
             <div className="mind-message-head"><b>{council.time}</b><small>{"followed " + (council.winner || "no one")}</small></div>
+            {council.note && <p className="inner-council-note" data-council-note>{council.note + "."}</p>}
             {council.heard.length > 0 && <p className="inner-council-heard">{council.heard.at(-1)}</p>}
             <ul aria-label="Pushes">
               {council.pushes.map((push) => (
@@ -121,6 +123,8 @@ export function Councils({ society, person }: { society: Society; person: Person
               ))}
             </ul>
             <p className="inner-council-said"><Icon name="relation" />{person.name + " said: " + council.said}</p>
+            {onOpen && <button type="button" className="said-line-open" data-council-open={council.beat} onClick={() => onOpen(council)}
+              aria-label={"See the prompt behind " + person.name + "'s line at " + council.time}>See prompt</button>}
           </li>
         )) : <li><Empty icon="people">No council yet. The parts meet before each line once the session plays.</Empty></li>}
       </ol>

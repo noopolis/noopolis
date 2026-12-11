@@ -3,12 +3,20 @@
 // nothing here goes through the world's hearing, only the line the caller says afterwards.
 import { voiceRule, type AgentMindSpec } from "./society-bodies.ts";
 import { inWorld } from "./in-world.ts";
-import { avoidRule } from "./society-talk-line.ts";
+import { asksOnly, avoidRule, type TurnedDown } from "./society-talk-repeats.ts";
 import { spokenLine } from "./society-talk-line.ts";
 
 export interface CouncilPush { part: string; text: string }
-/** One council as the observer reads it: who pushed for what, whom the person followed, what it said. */
-export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string }
+/** One reply asked of the model: who it spoke for (a part, or the person), the prompt it got and what it answered. */
+export interface ModelAsk { who: string; system: string; prompt: string; reply: string }
+/** One council as the observer reads it: who pushed for what, whom the person followed, what it said. `note` says why
+ * the person followed that part when the model did not choose it freely. */
+export interface Council { agent: string; place: string; time: string; beat: number; heard: string[]; pushes: CouncilPush[]; winner: string; said: string; note?: string }
+
+/** Councils in a row one part may lead before the person turns to another. */
+export const STREAK = 2;
+/** Councils a part may go unheeded before it breaks through and leads. */
+export const HELD_BACK = 8;
 
 export interface DeliberateInput {
   speaker: Pick<AgentMindSpec, "name" | "role" | "story" | "brief" | "soul" | "parts">;
@@ -18,11 +26,17 @@ export interface DeliberateInput {
   time: string;
   /** The conversation so far, as "Name: text", oldest first. */
   heard: readonly string[];
-  /** Lines the person came up with that repeated what was said; the next must be new. */
-  avoid?: readonly string[];
+  /** What the talk here already went over today, as words. */
+  talked?: readonly string[];
+  /** Lines the person came up with that were no reply; the next must be new. */
+  avoid?: readonly TurnedDown[];
+  /** The parts the person followed in its past councils, oldest first. */
+  won?: readonly string[];
   /** One reply from the person's model. */
   ask: (system: string, prompt: string) => Promise<string>;
 }
+
+export interface Deliberation { pushes: CouncilPush[]; winner: string; said: string; asks: ModelAsk[]; note?: string }
 
 const words = (text: string): Set<string> => new Set(text.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, " ").split(/\s+/).filter((word) => word.length > 2));
 
@@ -35,6 +49,18 @@ export function closestPart(line: string, pushes: readonly CouncilPush[]): strin
     if (shared > score) { best = push.part; score = shared; }
   }
   return best;
+}
+
+/** Which parts the person may follow this time. A part unheeded for HELD_BACK councils breaks through (the longest
+ * held back, the first on a tie); otherwise any part but one that led the last STREAK councils. */
+export function voiceChoice(parts: readonly string[], won: readonly string[]): { open: string[]; held?: string; note?: string } {
+  const unheeded = (part: string): number => won.length - 1 - won.lastIndexOf(part);
+  const held = parts.reduce<string | undefined>((best, part) => (unheeded(part) >= HELD_BACK && (!best || unheeded(part) > unheeded(best)) ? part : best), undefined);
+  if (held) return { open: [held], held, note: held + " was held back for " + unheeded(held) + " lines and broke through" };
+  const last = won.at(-1);
+  const tired = last && won.length >= STREAK && won.slice(-STREAK).every((part) => part === last) ? last : undefined;
+  const open = parts.filter((part) => part !== tired);
+  return tired && open.length ? { open, note: tired + " had led " + STREAK + " lines in a row" } : { open: [...parts] };
 }
 
 /** Reads "FOLLOW: part" and "SAY: line" from the person's reply. The prompt ends in "FOLLOW:", so the reply may start
@@ -50,44 +76,67 @@ export function readDecision(reply: string, name: string, parts: readonly string
 
 /** A part's push as one plain sentence: no "You say:" lead, no closing "Why?". */
 export const advice = (reply: string, part: string): string =>
-  spokenLine(reply, part).replace(/^(?:you (?:should )?say|say)\s*[,:]?\s*/i, "").replace(/^["\u201c']+/, "").replace(/\s*\bwhy\?$/i, "").trim();
+  spokenLine(reply, part).replace(/^(?:you (?:should )?say|say)\s*[,:]?\s*/i, "").replace(/^["“']+/, "").replace(/\s*\bwhy\?$/i, "").trim();
 
 // The person's own lines read as "You (Mara):", so a small model never answers itself or calls itself by name.
 const scene = (input: DeliberateInput): string => {
   const own = input.speaker.name + ": ";
   const lines = input.heard.map((line) => (line.startsWith(own) ? "You (" + input.speaker.name + "): " + line.slice(own.length) : line));
-  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + ".\n"
+  const talked = input.talked?.length ? "\nAlready talked about today: " + input.talked.join(", ") + "." : "";
+  return "It is " + input.time + " at " + input.where + (input.others ? ", with " + input.others : "") + "." + talked + "\n"
     + (lines.length ? "What was said so far:\n" + lines.join("\n") : "Nobody has spoken yet.");
 };
 
 /** The rule that keeps every council line plain: small models drift into poetry and into other languages. */
-const PLAIN = "Use plain everyday English about real things: this morning, the flat, work, money, the two of you. No metaphors, no poetry, no stage directions."
+const PLAIN = "Use plain everyday English about real things: the day, the flat, work, money, the two of you. No metaphors, no poetry, no stage directions."
   + " Never mention bodies, agents, models, programs, simulations or assistants.";
 
-/** Runs one council: every part pushes once, then the person picks one and says a line. */
-export async function deliberate(input: DeliberateInput): Promise<{ pushes: CouncilPush[]; winner: string; said: string }> {
+/** What the talk asks of the person now: an answer when the last line asked it something, else to move the talk on. */
+const owed = (input: DeliberateInput): string => {
+  const last = input.heard.at(-1) ?? "";
+  if (!last || last.startsWith(input.speaker.name + ": ")) return input.heard.length ? " Move the talk on." : " Start the conversation.";
+  const text = last.slice(last.indexOf(": ") + 2);
+  return asksOnly(text.replace(/[“”]/g, "")) ? " You were just asked something: answer it first, in a statement, not a question."
+    : " Answer the last thing said, then move the talk on: no going back over what was already talked about.";
+};
+
+/** Runs one council: every part pushes once, then the person follows one it may follow and says a line. */
+export async function deliberate(input: DeliberateInput): Promise<Deliberation> {
   const { speaker } = input;
   const parts = speaker.parts ?? [];
   const who = speaker.name + (speaker.role ? ", " + speaker.role + "." : ".") + (speaker.story ? " " + speaker.story : "");
   const to = input.others.replace(/ \(.*?\)/g, "") || "the others";
+  const asks: ModelAsk[] = [];
+  const ask = async (whom: string, system: string, prompt: string): Promise<string> => {
+    const reply = await input.ask(system, prompt);
+    asks.push({ who: whom, system, prompt, reply });
+    return reply;
+  };
   const pushes: CouncilPush[] = [];
   for (const part of parts) {
     const system = "You are " + part.name + ", one voice inside the head of " + who + " " + part.voice
       + " Nobody but " + speaker.name + "'s other inner voices ever hears you."
       + " Give " + speaker.name + " one piece of advice for the next thing to say to " + to + ", from what you want: under 20 words, starting with a verb"
-      + " (Ask, Tell, Admit, Hide, Joke, Change the subject...). Advice only, never the line itself."
+      + " (Tell, Admit, Answer, Joke, Hide, Suggest, Ask, Change the subject...). Advice only, never the line itself."
       + " Push for what you want, not what the other voices want: never repeat their advice; disagree with them if you want something else. " + PLAIN;
     const prompt = scene(input) + (pushes.length ? "\n\nThe other inner voices said:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") : "") + "\n\n" + part.name + ":";
-    const text = inWorld(advice(await input.ask(system, prompt), part.name));
+    const text = inWorld(advice(await ask(part.name, system, prompt), part.name));
     if (text) pushes.push({ part: part.name, text });
   }
+  const choice = voiceChoice(pushes.map((push) => push.part), input.won ?? []);
+  const allowed = pushes.filter((push) => choice.open.includes(push.part));
+  const open = allowed.length ? allowed : pushes;
+  const forced = choice.held && allowed.length ? choice.held : undefined;
   const system = "You are " + who + (speaker.brief ? " " + speaker.brief : "") + " You are a person at home with " + to + ", not an assistant."
-    + " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words."
-    + (input.heard.length ? " Answer the last thing said. Never repeat something you already said." : " Start the conversation.")
+    + (forced ? " Your " + forced + " wins this time: you cannot hold it back any longer. Say what it pushes for, out loud to " + to + ", under 25 words."
+      : " Your inner voices just advised you. Follow one of them and say one line out loud to " + to + ", under 25 words.")
+    + owed(input) + " Never repeat something you already said."
     + avoidRule(input.avoid ?? [])
     + " " + PLAIN + voiceRule(speaker) + "\n\nReply in exactly two lines:\nFOLLOW: <the voice you follow>\nSAY: <your line>";
-  const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n") + "\n\nFOLLOW:";
-  const reply = await input.ask(system, prompt);
-  const decision = readDecision(reply, speaker.name, pushes.map((push) => push.part));
-  return { pushes, said: decision.said, winner: decision.winner || closestPart(decision.said, pushes) };
+  const prompt = scene(input) + "\n\nYour inner voices:\n" + pushes.map((push) => push.part + ": " + push.text).join("\n")
+    + (forced ? "\n\nFOLLOW: " + forced + "\nSAY:" : "\n\nFOLLOW:");
+  const reply = await ask(speaker.name, system, prompt);
+  const decision = readDecision(reply, speaker.name, open.map((push) => push.part));
+  const winner = forced ?? (decision.winner || closestPart(decision.said, open));
+  return { pushes, said: decision.said, winner, asks, ...(choice.note && open.length < pushes.length && { note: choice.note }) };
 }

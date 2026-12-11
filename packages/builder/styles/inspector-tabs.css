@@ -147,3 +147,24 @@
 .inner-push[data-winner] { padding-left: var(--space-2); border-left: 2px solid var(--accent-line); }
 .inner-council-heard { font-style: italic; }
 .inner-council-said { display: flex; gap: var(--space-1); align-items: baseline; color: var(--text-strong); }
+.inner-council-note { font-style: italic; }
+/* A line opens what was behind it in place: the prompt, the parts' votes, the raw reply. */
+.said-line-open {
+  padding: 0; border: 0; background: none; color: var(--text-faint); font: inherit; font-size: var(--text-sm); cursor: pointer;
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.said-line-open:hover, .said-line-open:focus-visible { color: var(--text-strong); }
+.line-prompt { display: grid; gap: var(--space-2); }
+.line-prompt-back { justify-self: start; display: inline-flex; align-items: center; gap: var(--space-1); }
+.line-prompt-said { display: grid; gap: 2px; }
+.line-prompt-said p { margin: 0; font-size: var(--text-md); color: var(--text-strong); line-height: var(--leading-normal); overflow-wrap: anywhere; }
+.line-prompt-said b { font-size: var(--text-sm); color: var(--text-muted); }
+.line-prompt-said small { font-size: var(--text-sm); color: var(--text-faint); }
+.line-prompt-votes, .line-prompt-parts { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-2); }
+.line-prompt-block { display: grid; gap: var(--space-2); }
+.line-prompt-text { display: grid; gap: 2px; }
+.line-prompt-text small { font-size: var(--text-sm); color: var(--text-faint); }
+.line-prompt-text pre {
+  margin: 0; padding: var(--space-2); max-height: 320px; overflow: auto; border-radius: var(--radius-sm); background: var(--well);
+  color: var(--text-muted); font: var(--text-sm) / var(--leading-normal) var(--mono); white-space: pre-wrap; overflow-wrap: anywhere;
+}

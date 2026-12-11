@@ -119,7 +119,7 @@ function configuredIn(state: ProvidersState, kind: ModelKind): ConfiguredModel[]
 }
 
 /** The chat or embedding models configured in this browser. Embedding models never reach a chat picker. */
-export const configuredModels = (kind: ModelKind = "chat"): ConfiguredModel[] => configuredIn(readProviders(), kind);
+export const configuredModels = (kind: ModelKind = "chat", state: ProvidersState = readProviders()): ConfiguredModel[] => configuredIn(state, kind);
 
 export const engineOf = (providerId: string): BrowserEngine | undefined =>
   (Object.keys(BROWSER_PROVIDERS) as BrowserEngine[]).find((engine) => BROWSER_PROVIDERS[engine].id === providerId);
@@ -144,4 +144,13 @@ export function runModel(ref: string, state: ProvidersState = readProviders()): 
 /** The model an agent runs on: its own choice when configured here, else the run's default, else the first configured. */
 export function agentRunModel(choice: string | undefined, fallback: string, state: ProvidersState = readProviders()): RunModel | null {
   return (choice ? runModel(choice, state) : null) ?? runModel(fallback, state) ?? runModel(configuredIn(state, "chat")[0]?.ref ?? "", state);
+}
+
+/** The source Settings > Providers opens at next, set by an offer elsewhere ("Connect an endpoint"); read once. */
+let nextSource: "browser" | "endpoints" | "hosted" | undefined;
+export const openProvidersAt = (source: "browser" | "endpoints" | "hosted"): void => { nextSource = source; };
+export function takeProvidersSource(): "browser" | "endpoints" | "hosted" | undefined {
+  const source = nextSource;
+  nextSource = undefined;
+  return source;
 }

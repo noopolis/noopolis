@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentMindSpec, Whereabouts } from "./society-bodies.ts";
 import { closestPart, deliberate, readDecision, type Council } from "./society-council.ts";
-import { repeats, roomTalk, PATIENCE } from "./society-talk.ts";
+import { HEARD, repeats, roomTalk, PATIENCE } from "./society-talk.ts";
 import { talkOf } from "./society-talk-line.ts";
 
 const settle = async (): Promise<void> => { for (let i = 0; i < 20; i += 1) await new Promise((resolve) => setTimeout(resolve, 0)); };
@@ -9,7 +9,8 @@ const parts = [{ name: "Persona", voice: "Keeps it light." }, { name: "Shadow", 
 const person = (id: string, name: string, withParts = true): AgentMindSpec =>
   ({ id, name, body: "mechanical", rules: "deterministic", voice: false, home: "flat", ...(withParts && { parts }) });
 
-/** Mara and Julián in one flat for `beats` beats; every line said reaches both, and each keeps its own lines too. */
+/** Mara and Julián in one flat for `beats` beats; every line said reaches both, and each hears the last HEARD lines, as in
+ * the mind run. */
 async function flat(reply: (speaker: string, system: string, prompt: string) => string, beats = 9, models = true) {
   const agents = [person("mara", "Mara"), person("julian", "Julián")];
   const where: Record<string, Whereabouts> = { mara: { place: "flat", moving: false }, julian: { place: "flat", moving: false } };
@@ -19,7 +20,7 @@ async function flat(reply: (speaker: string, system: string, prompt: string) => 
   const talk = roomTalk({
     agents,
     view: { time: "10:00", minute: 600, places: [{ id: "flat", name: "The flat", kind: "home" }], where: (id) => where[id] ?? { moving: false } },
-    heard: () => room.map((line) => (agents.find((a) => a.id === line.who)?.name ?? "") + ": “" + line.text + "”"),
+    heard: () => room.slice(-HEARD).map((line) => (agents.find((a) => a.id === line.who)?.name ?? "") + ": “" + line.text + "”"),
     say: (who, text) => { room.push({ who, text }); },
     speak: (agent) => (models ? async (system, prompt) => { asked.push(agent.id); return reply(agent.name, system, prompt); } : null),
     said: () => undefined,
@@ -43,10 +44,13 @@ describe("inner council", () => {
         return "Shadow\nSAY: \"Mara, I borrowed the rent from Nico. I should have told you.\"";
       },
     });
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       pushes: [{ part: "Persona", text: "Make a joke about Nico's football team." }, { part: "Shadow", text: "Tell her about the rent before she finds out." }],
       winner: "Shadow", said: "Mara, I borrowed the rent from Nico. I should have told you.",
     });
+    // Every reply asked of the model is kept with its prompt, for the observer.
+    expect(result.asks.map((entry) => entry.who)).toEqual(["Persona", "Shadow", "Julián"]);
+    expect(result.asks[2]).toEqual({ who: "Julián", system: systems[2], prompt: prompts[2], reply: "Shadow\nSAY: \"Mara, I borrowed the rent from Nico. I should have told you.\"" });
     expect(systems[0]).toContain("Nobody but Julián's other inner voices ever hears you");
     expect(prompts[1]).toContain("The other inner voices said:\nPersona: Make a joke");
     expect(prompts[2]).toContain("Mara: “Why did Nico call twice?”");
@@ -70,7 +74,8 @@ describe("talk between two inner minds", () => {
     expect(room.map((line) => line.who)).toEqual(["mara", "julian", "mara", "julian", "mara"]);
     // Only the lines are heard: no push ever reaches the room.
     expect(room.every((line) => !line.text.includes("kind"))).toBe(true);
-    expect(councils.map((council) => [council.agent, council.winner, council.pushes.length])).toEqual(room.map((line) => [line.who, "Persona", 2]));
+    // Mara followed Persona twice in a row, so her third line follows another part.
+    expect(councils.map((council) => [council.agent, council.winner, council.pushes.length])).toEqual(room.map((line, index) => [line.who, index === 4 ? "Shadow" : "Persona", 2]));
     expect(councils[1]?.heard).toEqual(["Mara: Morning, the kettle is on, Mara."]);
   });
 
@@ -102,7 +107,7 @@ describe("talk between two inner minds", () => {
       return n < 4 ? "SAY: Did you hide the phone from me again this morning, Mara?" : "SAY: Fine. Nico lent me the rent.";
     }, 12);
     expect(room.map((line) => line.who + ": " + line.text)).toEqual(["mara: Did you hide the phone from me again this morning?", "julian: Fine. Nico lent me the rent."]);
-    expect(finals[2]).toContain("say something new instead: \"Did you hide the phone from me again this morning, Mara?\"");
+    expect(finals[2]).toContain("none was a reply: \"Did you hide the phone from me again this morning, Mara?\" (it says again what was already said today). Say something new instead.");
   });
 
   it("gives the floor to the other after PATIENCE failed tries, so a broken model does not stall the room", async () => {

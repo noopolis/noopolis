@@ -6,6 +6,7 @@ import type { Person, Society } from "@noopolis/model";
 import { Empty, PanelBody, Section } from "@noopolis/ui/react";
 import { askMind, Avatar, onMindEvent, type MindHistory, type MindMemory } from "../shared/index.ts";
 import { Councils } from "./InnerMind.tsx";
+import { LinePrompt, type OpenLine } from "./LinePrompt.tsx";
 import { RecentLines } from "./RecentLines.tsx";
 
 /** The agent's learned memories, reloaded when a run starts or the agent acts; null while loading. */
@@ -54,15 +55,19 @@ const clock = (time: string): string => /T(\d{2}:\d{2})/u.exec(time)?.[1] ?? tim
 
 export function TalkTab({ society, person }: { society: Society; person: Person }): React.JSX.Element {
   const { history, error } = useMindHistory(society, person);
+  // A line opened in place shows what was behind it instead of the talk, until Back.
+  const [opened, setOpened] = React.useState<OpenLine | null>(null);
+  React.useEffect(() => setOpened(null), [person.id]);
   const decisions = history.decisions ?? [];
   const name = (id: string): string => society.people.find((p) => p.id === id)?.name ?? id;
   const heading = (line: Line): string => line.dir === "said"
     ? (line.to?.length ? "said to " + line.to.map(name).join(", ") : "said, no one heard") + where(line.room)
     : line.dir === "heard" ? "to " + person.name + where(line.room) : where(line.room).trim();
+  if (opened) return <PanelBody label="Talk"><LinePrompt society={society} person={person} line={opened} onBack={() => setOpened(null)} /></PanelBody>;
   return (
     <PanelBody label="Talk">
-      <RecentLines society={society} person={person} />
-      <Councils society={society} person={person} />
+      <RecentLines society={society} person={person} onOpen={(line) => setOpened({ agent: line.agent, beat: line.beat, text: line.text, time: line.time, where: line.where })} />
+      <Councils society={society} person={person} onOpen={(council) => setOpened({ agent: council.agent, beat: council.beat, text: council.said, time: council.time })} />
       <Section title="Talked to">
         <ul className="mind-contacts" data-mind-contacts aria-label="Talked to">
           {history.contacts.length
