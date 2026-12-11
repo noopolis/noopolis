@@ -120,7 +120,10 @@ export function drawTrees(
 }
 
 // The elm's crown in rings from its underside to its crown: height over the trunk's top and width, as shares of its size.
-const ELM_RINGS: readonly (readonly [number, number])[] = [[0.15, 0.66], [1.25, 1.06], [2.55, 0.74]];
+const ELM_RINGS: readonly (readonly [number, number])[] = [[0.15, 0.66], [1.15, 1.06], [2.35, 0.74]];
+// The farthest a crown reaches from its trunk and over the ground: inside what a house tile's box grows by for a
+// tree (city-backdrop-index.ts) and what the ghosts clear (city-backdrop-ghosts.ts), as the plain crown keeps.
+export const ELM_REACH = 1.95, ELM_TOP = 6.1;
 const ELM_SIDES = 5;
 // Summer elm leaves: olive greens with a warm cast, not the cool mint of a flat colour in shade.
 const ELM_LEAVES = ["#4c6430", "#435d2b", "#566d36", "#3e5729", "#506734", "#48602f"].map(rgb);
@@ -128,8 +131,8 @@ const ELM_LEAVES = ["#4c6430", "#435d2b", "#566d36", "#3e5729", "#506734", "#486
 // An Amsterdam elm: a tall bare trunk under a broad, rounded crown, its outline uneven from tree to tree, lit from above and
 // darker underneath, as the rows along the canals stand. About as many triangles as the plain crown (34 to 30).
 function drawElm(sink: BackdropSink, x: number, z: number, groundY: number, seed: number, crown: Rgb, trunk: Rgb): void {
-  const size = 0.8 + (seed % 41) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180, lean = ((seed >>> 3) % 9 - 4) * 0.04 * size;
-  const trunkTop = groundY + 2.4 * size, r = 1.75 * size, t = 0.14 * size;
+  const size = 0.85 + (seed % 31) / 100, turn = (seed >>> 8) % 360 * Math.PI / 180, lean = ((seed >>> 3) % 9 - 4) * 0.04 * size;
+  const trunkTop = groundY + 2.2 * size, r = 1.75 * size, t = 0.14 * size;
   const across = turn + Math.PI / 2, dx = Math.cos(across), dz = Math.sin(across);
   for (const side of [1, -1]) {
     const nx = -dz * side, nz = dx * side;
@@ -138,10 +141,10 @@ function drawElm(sink: BackdropSink, x: number, z: number, groundY: number, seed
   }
   const cx = x + lean, wobble = (ring: number, i: number): number => 0.82 + ((seed >>> ((ring * ELM_SIDES + i) % 27)) % 7) * 0.06;
   const rings = ELM_RINGS.map(([up, wide], ring) => Array.from({ length: ELM_SIDES }, (_, i): Point3 => {
-    const angle = turn + (i + ring * 0.5) * 2 * Math.PI / ELM_SIDES, w = r * wide * wobble(ring, i);
+    const angle = turn + (i + ring * 0.5) * 2 * Math.PI / ELM_SIDES, w = Math.min(r * wide * wobble(ring, i), ELM_REACH - Math.abs(lean));
     return [cx + Math.cos(angle) * w, trunkTop + up * size * (0.92 + 0.08 * wobble(ring + 1, i)), z + Math.sin(angle) * w];
   }));
-  const bottom: Point3 = [cx, trunkTop - 0.1 * size, z], top: Point3 = [cx, trunkTop + 3.35 * size, z];
+  const bottom: Point3 = [cx, trunkTop - 0.1 * size, z], top: Point3 = [cx, trunkTop + 3.05 * size, z];
   // Sunlit on top and toward the south, in shadow underneath: each vertex shaded by its height in the crown and its side.
   const shade = (p: Point3): number => {
     const up = (p[1] - bottom[1]) / (top[1] - bottom[1]);
