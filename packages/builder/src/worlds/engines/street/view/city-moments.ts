@@ -1,0 +1,161 @@
+// The moments a city tour can show, found in the live frame alone: riders getting on and off at a stop, people together
+// in a cafe, someone on a bus or tram, someone on the way to work, and a vehicle full of riders heading to a stop where
+// they can change. Nothing here keeps time, draws chance or places anyone: each moment names a body the frame carries.
+import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
+
+export type MomentKind = "board" | "chat" | "ride" | "commute" | "journey";
+
+/** What the camera follows: a named person or a vehicle, as the street follow takes it. */
+export interface MomentSubject { type: "agent" | "vehicle"; id: string; name: string; vehicleId?: string }
+
+export interface Moment {
+  kind: MomentKind;
+  /** The same moment found again in a later frame has the same key. */
+  key: string;
+  caption: string;
+  subject: MomentSubject;
+  score: number;
+}
+
+/** What the finder knows of the city besides the frame: names for people, places, lines and stops. */
+export interface MomentWorld {
+  person(id: string): { name: string; work?: string | null | undefined; child?: boolean } | undefined;
+  place(id: string): { name: string; use?: string | undefined } | undefined;
+  line(service: string): { label: string; mode: string } | undefined;
+  stop(service: string, stop: string): string | undefined;
+  /** A stop past the edge of the map: a train bound there leaves town. */
+  edge(service: string, stop: string): boolean;
+  /** The first of the next `within` stops of a vehicle heading to `nextStop` that another line also calls at, by name. */
+  transferAhead(service: string, nextStop: string, within?: number): string | undefined;
+}
+
+/** A vehicle as the live frame reports it. */
+export interface MomentVehicle {
+  id: string; mode: string; service: string; stop?: string | undefined; nextStop?: string | undefined;
+  boarding: number; alighting: number; riders: readonly string[]; underground: boolean;
+}
+
+const RAIL = new Set(["train", "subway", "rail"]);
+const STREET_RIDES = new Set(["tram", "bus", "ferry"]);
+const EATING = new Set(["cafe", "restaurant", "bar", "pub", "bakery", "canteen", "coffee", "food"]);
+const HOW: Readonly<Record<string, string>> = { walk: "walks", bicycle: "cycles", bike: "cycles", cycle: "cycles", car: "drives", drive: "drives", taxi: "takes a taxi" };
+const text = (v: unknown): string | undefined => (typeof v === "string" && v ? v : undefined);
+const count = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(0, v) : 0);
+const firstName = (name: string): string => name.split(/\s+/)[0] || name;
+
+/** The public vehicles of a frame with their stop, counts and riders. */
+export function frameVehicles(frame: unknown): MomentVehicle[] {
+  const list = frame && typeof frame === "object" ? (frame as { vehicles?: unknown }).vehicles : undefined;
+  const out: MomentVehicle[] = [];
+  for (const raw of Array.isArray(list) ? list : []) {
+    const v = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+    const id = text(v["id"]), service = text(v["service"]), mode = text(v["mode"]);
+    if (!id || !service || !mode) continue;
+    const at = Array.isArray(v["at"]) ? v["at"] : [];
+    const riders = Array.isArray(v["passengers"]) ? v["passengers"].filter((p): p is string => typeof p === "string") : [];
+    out.push({ id, mode, service, stop: text(v["stop"]), nextStop: text(v["nextStop"]), boarding: count(v["boarding"]),
+      alighting: count(v["alighting"]), riders, underground: typeof at[1] === "number" && at[1] < -0.5 });
+  }
+  return out;
+}
+
+/** The vehicle a rider is on, if any. */
+export const riderVehicle = (vehicles: readonly MomentVehicle[], rider: string): MomentVehicle | undefined =>
+  vehicles.find(v => v.riders.includes(rider));
+
+const lineLabel = (world: MomentWorld, v: { service: string; mode: string }): string =>
+  world.line(v.service)?.label ?? "the " + (v.mode === "subway" ? "metro" : v.mode);
+
+export const vehicleSubject = (world: MomentWorld, v: MomentVehicle): MomentSubject =>
+  ({ type: "vehicle", id: v.id, vehicleId: v.id, name: lineLabel(world, v) });
+
+/** A plain line for what a named person is doing now, or nothing while they stay put. */
+export function agentCaption(agent: LiveAgent, world: MomentWorld): string | undefined {
+  const person = world.person(agent.id);
+  if (!person || !agent.moving) return undefined;
+  const name = firstName(person.name), to = agent.to ? world.place(agent.to)?.name : undefined;
+  const toWork = !!agent.to && agent.to === person.work, goal = person.child ? "school" : "work";
+  const service = agent.service;
+  if (agent.stage && service) {
+    const line = lineLabel(world, { service, mode: agent.mode ?? "tram" });
+    const board = agent.board ? world.stop(service, agent.board) : undefined, alight = agent.alight ? world.stop(service, agent.alight) : undefined;
+    if (agent.stage === "waiting") return name + " waits for " + line + (board ? " at " + board : "");
+    if (agent.stage === "riding") return name + " rides " + line + (alight ? " to " + alight : "") + (toWork ? " on the way to " + goal : "");
+    if (agent.stage === "access") return name + " walks to " + line + (board ? " at " + board : "");
+    return name + " gets off and walks on" + (toWork ? " to " + goal + (to ? " at " + to : "") : to ? " to " + to : "");
+  }
+  const how = HOW[agent.mode ?? ""] ?? "heads";
+  if (toWork) return name + " " + how + " to " + goal + (to ? " at " + to : "");
+  return name + " " + how + (to ? " to " + to : " across town");
+}
+
+function boardings(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
+  return vehicles.filter(v => v.stop && !v.underground && v.boarding + v.alighting >= 2 && !world.edge(v.service, v.stop)).map(v => {
+    const stop = (v.stop && world.stop(v.service, v.stop)) ?? "the stop", line = lineLabel(world, v);
+    const off = v.alighting, on = v.boarding;
+    const caption = off && on ? off + " people step off " + line + " at " + stop + " and " + on + " get on"
+      : off ? off + " people step off " + line + " at " + stop : on + " people board " + line + " at " + stop;
+    return { kind: "board" as const, key: "board/" + v.id + "/" + v.stop, caption, subject: vehicleSubject(world, v),
+      score: (off + on) * (RAIL.has(v.mode) ? 4 : 1) };
+  });
+}
+
+function chats(agents: readonly LiveAgent[], world: MomentWorld, spoke: ReadonlySet<string>): Moment[] {
+  const together = new Map<string, LiveAgent[]>();
+  for (const agent of agents) {
+    const place = !agent.moving && agent.place ? world.place(agent.place) : undefined;
+    if (!place || !EATING.has(place.use ?? "") || !world.person(agent.id) || !agent.place) continue;
+    together.set(agent.place, [...(together.get(agent.place) ?? []), agent]);
+  }
+  const out: Moment[] = [];
+  for (const [placeId, here] of together) {
+    if (here.length < 2) continue;
+    const talking = here.filter(a => spoke.has(a.id));
+    // Speakers first, then guests before the staff who work there.
+    const pair = [...here].sort((a, b) => Number(spoke.has(b.id)) - Number(spoke.has(a.id)) ||
+      Number(world.person(a.id)?.work === placeId) - Number(world.person(b.id)?.work === placeId)).slice(0, 2);
+    const [a, b] = pair.map(p => firstName(world.person(p.id)?.name ?? p.id));
+    const name = world.place(placeId)?.name ?? "a cafe";
+    out.push({ kind: "chat", key: "chat/" + placeId + "/" + pair.map(p => p.id).join("+"),
+      caption: (talking.length ? a + " and " + b + " talk at " : a + " and " + b + " are together at ") + name,
+      subject: { type: "agent", id: pair[0]!.id, name: world.person(pair[0]!.id)?.name ?? pair[0]!.id },
+      score: here.length + talking.length * 10 });
+  }
+  return out;
+}
+
+function travellers(agents: readonly LiveAgent[], world: MomentWorld): Moment[] {
+  const out: Moment[] = [];
+  for (const agent of agents) {
+    const person = world.person(agent.id), caption = agentCaption(agent, world);
+    if (!person || !caption) continue;
+    const subject: MomentSubject = { type: "agent", id: agent.id, name: person.name };
+    const toWork = !!agent.to && agent.to === person.work;
+    if (agent.stage && agent.stage !== "egress" && STREET_RIDES.has(agent.mode ?? ""))
+      out.push({ kind: "ride", key: "ride/" + agent.id + "/" + (agent.departedAt ?? agent.from), caption, subject, score: 4 + Number(toWork) });
+    else if (toWork && !agent.stage)
+      out.push({ kind: "commute", key: "commute/" + agent.id + "/" + (agent.departedAt ?? agent.from), caption, subject, score: 2 + ((agent.progress ?? 0) < 0.6 ? 1 : 0) });
+  }
+  return out;
+}
+
+function journeys(vehicles: readonly MomentVehicle[], world: MomentWorld): Moment[] {
+  const out: Moment[] = [];
+  for (const v of vehicles) {
+    if (v.underground || v.riders.length < 2 || !v.nextStop || world.edge(v.service, v.nextStop) || (v.stop && world.edge(v.service, v.stop))) continue;
+    const station = world.transferAhead(v.service, v.nextStop);
+    if (!station) continue;
+    out.push({ kind: "journey", key: "journey/" + v.id + "/" + v.nextStop, subject: vehicleSubject(world, v),
+      // Trains first: their riders change to the street's trams and buses, which the camera can follow.
+      score: (RAIL.has(v.mode) ? 12 : 1) + Math.min(5, v.riders.length / 20),
+      caption: v.riders.length + " people ride " + lineLabel(world, v) + " toward " + station });
+  }
+  return out;
+}
+
+/** Every moment the frame shows now, best first within each kind. `spoke` holds people heard speaking lately. */
+export function findMoments(frame: unknown, world: MomentWorld, spoke: ReadonlySet<string> = new Set()): Moment[] {
+  const agents = normalizeLiveFrame(frame)?.agents ?? [], vehicles = frameVehicles(frame);
+  return [...boardings(vehicles, world), ...chats(agents, world, spoke), ...travellers(agents, world), ...journeys(vehicles, world)]
+    .sort((a, b) => b.score - a.score);
+}
