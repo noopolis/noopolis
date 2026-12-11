@@ -4,7 +4,7 @@ import type { Society } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
 import { characterRoleIds } from "../skins/character-dressing.ts";
 import { lawHistory, roleOf } from "./civics-rules.ts";
-import { governmentPlaceKinds, startingRoles, type Civics, type LawChange } from "./civics-schema.ts";
+import { defaultCivicRoles, governmentPlaceKinds, startingRoles, type Civics, type LawChange } from "./civics-schema.ts";
 
 /** The order a project starts from: its starting roles, a government in its first city hall, an empty rulebook. */
 export function startingCivics(project: Pick<Society, "name" | "teams"> & Partial<Pick<Society, "projectType">>): Civics {
