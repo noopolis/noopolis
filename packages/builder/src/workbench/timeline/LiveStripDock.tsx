@@ -29,7 +29,7 @@ export interface LiveStripDockProps {
   view: ClockView | "";
   timelineOpen: boolean;
   /** The minds' run state and its last note, for scripts and tests. */
-  minds: { phase: string; note: string };
+  minds: { phase: string; note: string; warning?: string };
   triggerRef: React.RefObject<HTMLButtonElement>;
   settingsTriggerRef: React.RefObject<HTMLButtonElement>;
   /** The open panel, drawn above the clock. */
@@ -57,7 +57,7 @@ export function LiveStripDock({
       data-live-speed-running={runningSpeed ?? speed}
       data-live-step-ms={Math.round(stepMs)}
       data-mind-status={minds.phase || undefined}
-      data-mind-note={minds.phase ? minds.note : undefined}
+      data-mind-note={minds.phase ? minds.warning || minds.note : undefined}
     >
       {view && children}
       {!view && !timelineOpen && !failure && <ModelNotice project={project} running={running} />}
