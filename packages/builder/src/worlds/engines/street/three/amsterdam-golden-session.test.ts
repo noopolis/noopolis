@@ -7,6 +7,7 @@ import { prepareSession } from "../../../../simulation/live/index.ts";
 import { goldenCheck, hash, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   // Updated for real baked GVB transit lines (13 lines, 37 transfer hubs), resident travel traits,
   // goal actors with personal indoor standing spots, and removal of synthetic district stop/track furniture.
   // The preset uses workplace meeting rooms and reuses the Rembrandtplein interchange as a population gateway.
@@ -28,8 +29,8 @@ const GOLDEN: Golden = {
   // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
   // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
   // who leave by train. Places furnished as their own kind seat their staff and lay out their guests' places.
-  sessionBytes: 2517895,
-  session: "5f597eaae1d4369d",
+  sessionBytes: 2512945,
+  session: "5695d852f8933844",
 };
 
 describe("Amsterdam golden: session", () => {
