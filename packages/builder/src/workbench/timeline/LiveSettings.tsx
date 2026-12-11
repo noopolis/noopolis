@@ -68,7 +68,7 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
         const session = { ...next.liveSession, mode, chance };
         next.liveSession = session;
         // An empty length lets the session run until it is paused or reset.
-        const ticks = technical ? val("ticks") : val("days") && String(Math.min(MAX_WORLD_TICKS, ticksFrom(val("days"), length, 1 / perDay)));
+        const ticks = technical ? val("ticks") : val("days") && String(Math.min(MAX_WORLD_TICKS, Math.max(1, Math.round(Number(val("days")) * perDay))));
         if (ticks) session.ticks = Number(ticks);
         else delete session.ticks;
         const anchors = Object.fromEntries(Object.keys(input.places).map(id => [id, val("anchor-" + id)]).filter(([, value]) => value));
@@ -130,8 +130,8 @@ export function LiveSettings({ project, input, section, onSave, close }: LiveSet
     {shows("engine") && <><div className="live-fields">{technical ? <><Field title="Seed" name="seed" required maxLength={160} value={input.seed} />
       <Field title="Stop after (ticks)" name="ticks" type="number" min={1} max={MAX_WORLD_TICKS} step={1} placeholder="Never" maxLength={null} value={length} /></>
       : <><input type="hidden" name="seed" value={input.seed} />
-        <Field title="Stop after (days)" name="days" type="number" min={0.1} max={Math.floor(MAX_WORLD_TICKS / perDay * 10) / 10} step={0.1} placeholder="Never" maxLength={null}
-          value={length === undefined ? undefined : ticksShown(length, 1 / perDay)} /></>}</div>
+        <Field title="Stop after (days)" name="days" type="number" min={1 / perDay} max={MAX_WORLD_TICKS / perDay} step="any" placeholder="Never" maxLength={null}
+          value={length === undefined ? undefined : length / perDay} /></>}</div>
     <small>Never keeps the session running, day after day, until you pause or reset it.{technical && <> Each tick advances {world.clock.sim_per_tick || world.clock.tick} of simulated time. A full day is {perDay.toLocaleString()} ticks.</>}</small></>}
     {shows("transit") && (services.buses.available || services.rail.available || services.buses.enabled || services.rail.mode) &&
       <section className="public-transport-settings" aria-label="Public transport"><h4>Public transport</h4>
