@@ -155,7 +155,10 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
     const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
     const live = idleAt !== undefined && Number.isFinite(idleAt);
-    const shown = face && look.face(face, live && blinking(id, idleAt)), meshes = face ? (shown ? [...look.close, shown] : look.close) : look.near;
+    const shown = face && look.face(face, live && blinking(id, idleAt));
+    // Keep idle poses active in the crowd. Only the closest animals need subdivided skins and the coat atlas.
+    const crowd = !face && !candidate.selected && (look.look === "dog" || look.look === "cat" || look.look === "horse");
+    const meshes = crowd ? [look.mid] : face ? (shown ? [...look.close, shown] : look.close) : look.near;
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
     const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face);

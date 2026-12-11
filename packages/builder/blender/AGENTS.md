@@ -15,10 +15,11 @@ Run it from `packages/builder`. It writes `src/worlds/shared/three/bodies/<anima
 
 | File | Holds |
 |---|---|
-| `quadrupeds.py` | Each species in real metres (withers, length, legs, chest, head, ears, tail, coat) fitted to the trot frame of `body-gait.ts`, and its lumps per pose. |
-| `coat_detail.py` | Ray casts against the final decimated skin, toes, whiskers, mane and nostrils. |
-| `body_mesh.py` | Lumps melted into one skin (metaballs), decimation to a triangle budget, ears, eyes and rings, inward winding. |
-| `build_bodies.py` | The entry: poses, budgets, ears, eyes, collar and the per-vertex fields (shade, stripes or spots, patches, underside). |
+| `quadrupeds.py` | Measurements in metres fitted to the walk frame. |
+| `canine.py`, `coat_detail.py` | Dog and cat proportions, limbs, toes, heads and tails. |
+| `equine.py` | The horse's topline, joint profiles, pasterns, hooves and locks. |
+| `body_mesh.py` | Quad loops, limb openings, subdivision for close views and decimation for crowds. |
+| `build_bodies.py` | Poses, budgets and four coat fields (shade, stripes or spots, patches, underside). |
 | `body_glb.py` | The GLB writer: quantised positions, four 8-bit fields, a part number per vertex, 16-bit indices. |
 
 Rules:
