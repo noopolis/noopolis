@@ -45,11 +45,12 @@ test("Brewed Awakening sits in the Fernsehturm's Sphere, staffed by Crema-12 and
   assert.equal(cafe.frame.guestFloor, 2, "guests are served up in the Sphere");
   assert.ok(cafe.frame.lifts?.length, "the tower's lift serves it");
   assert.deepEqual(project.worldFocus, { place: "brewed-awakening", floor: 2, lock: true }, "the scene opens locked on the Sphere");
-  // Gus and Dev live a short walk away: closer than two thirds of the 368 m tower's height (about 250 m).
+  // Gus and Dev live in real blocks of flats a short walk away (under 300 m, about four minutes).
   const metres = 368 / (cafe.shell.base + cafe.shell.height), scene = cityMapScene(project, false, false);
   for (const home of ["home-hayes", "home-ledger"]) {
     const flat = scene.buildings.get(home)!, walk = Math.hypot(flat.x - cafe.x, flat.z - cafe.z) * metres;
-    assert.ok(walk < 250, home + " is " + Math.round(walk) + " m from the tower");
+    assert.ok(walk < 300, home + " is " + Math.round(walk) + " m from the tower");
+    assert.ok(flat.plan.floors.length >= 4, home + " is a block of flats (" + flat.plan.floors.length + " floors)");
   }
   const sphere = cafe.plan.floors[2]?.flatMap((room) => room.people.map((person) => person.id)) ?? [];
   assert.deepEqual(sphere.sort(), ["crema-12", "max-blackwood"]);
