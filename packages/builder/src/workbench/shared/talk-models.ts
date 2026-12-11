@@ -23,6 +23,11 @@ function talkModel(project: Society, person: Person, state: ProvidersState): Run
   return person.mind.voice ? agentRunModel(undefined, "", state) : null;
 }
 
+/** The people with a voice or an inner mind who stay quiet because no model they would talk on is set up here. */
+export const quietTalkers = (project: Society, state: ProvidersState = readProviders()): Person[] =>
+  project.people.filter(runsInWorld(project)).filter((person) => (person.mind?.voice || innerParts(person).length || agentBody(project, person) === "llm")
+    && !talkModel(project, person, state));
+
 /** The people who would talk on a tiny model, the tiny model, and the bigger chat models set up here. */
 export function tinyTalk(project: Society, state: ProvidersState = readProviders()): { people: Person[]; tiny: string; bigger: ConfiguredModel[] } | null {
   const people: Person[] = [];
