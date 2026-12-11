@@ -127,22 +127,34 @@ async function look(origin: string, out: string, name: string, looks: string[]):
 }
 
 // Opens a scene at `time`, zooms toward a point as `look` does, plays it and shoots a frame every `everyMs`: a strip of
-// people at work (a cook at the stove, a climber on the stairs).
+// people at work (a cook at the stove, a climber on the stairs). With several times (`07:55,07:56`) it opens the scene
+// at each in turn instead, paused, so a use that lasts a few minutes of the day shows for certain.
 async function strip(origin: string, out: string, name: string, [time = "08:00", at = "640,400,40", count = "8", everyMs = "1500"]: string[]): Promise<void> {
   const scene = scenes[name];
   if (!scene) throw Error(`no scene ${name}`);
   const [x = 640, y = 400, notches = 40, yaw = .6] = at.split(",").map(Number);
+  const times = time.split(",");
   const browser = await launchChrome();
-  try {
+  const shoot = async (page: Page, i: number): Promise<void> => { await page.screenshot({ path: `${out}-${String(i).padStart(2, "0")}.png` }); };
+  const openAt = async (at: string): Promise<Page> => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
-    await open(page, origin, { ...scene, time }, { ...scene.camera, zoom: (scene.camera.zoom ?? 1) * .8, tilt: .62, yaw });
+    await open(page, origin, { ...scene, time: at }, { ...scene.camera, zoom: (scene.camera.zoom ?? 1) * .8, tilt: .62, yaw });
     await page.mouse.move(x, y);
     for (let n = 0; n < notches; n++) { await page.mouse.wheel(0, -120); await waitFrames(page, 6); }
+    await waitFrames(page, 30);
+    return page;
+  };
+  try {
+    if (times.length > 1) {
+      for (const [i, at] of times.entries()) { const page = await openAt(at); await shoot(page, i); await page.close(); }
+      return;
+    }
+    const page = await openAt(time);
     const play = page.getByRole("button", { name: "Play live simulation" });
     if (await play.count()) await play.click();
     for (let i = 0; i < Number(count); i++) {
       await page.evaluate((ms) => new Promise((done) => setTimeout(done, ms)), Number(everyMs));
-      await page.screenshot({ path: `${out}-${String(i).padStart(2, "0")}.png` });
+      await shoot(page, i);
     }
     await page.close();
   } finally { await browser.close(); }
