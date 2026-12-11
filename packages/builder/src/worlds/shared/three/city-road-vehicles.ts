@@ -2,6 +2,7 @@
 // and live traffic signal heads. Local +X is direction of travel, +Y up, in model metres.
 import type { RoadVehicleStyle } from "@noopolis/model";
 import { illuminated, selfLit, type Material, type MeshSink } from "./city-mesh.ts";
+import { carBody, carShapes, headLamps, roofPoint, topAt, cabinTop, type CarShape } from "./car-bodies.ts";
 import { chrome, glass, profile, tyres, wheel } from "./vehicle-parts.ts";
 
 export type SignalPhase = "green" | "amber" | "red";
@@ -50,53 +51,21 @@ function tailLights(m: MeshSink, rearX: number, y: number, halfZ: number, brakin
   if (braking && high) m.box(high[0], high[1], 0, .03, .036, .3, selfLit("#ff2a1a"));
 }
 
+// The lamps every car body carries: head lamps, tail lamps with the high brake light below the roof's rear edge, and
+// the four indicators.
+function carLamps(m: MeshSink, shape: CarShape, braking: boolean, signal: number): void {
+  const { half, side, cabin } = shape;
+  headLamps(m, shape, illuminated("#fff2ba"));
+  const highX = cabin[cabin.length - 2]![0] - .06;
+  tailLights(m, -half - .005, topAt(shape, -half) - .14, side * .64, braking, [highX, cabinTop(shape, highX) - .06]);
+  indicators(m, half + .005, -half - .005, topAt(shape, half) - .13, side * .86, signal);
+}
+
 /** Styled passenger car with optional illuminated brake lights. */
 export function cityCar(m: MeshSink, body: Material, style: RoadVehicleStyle | undefined, braking: boolean, signal = 0): void {
-  const form = (style ?? DEFAULT_ROAD_VEHICLE_STYLE).carForm;
-  if (form === "kei") {
-    // Tall compact boxy hatchback.
-    m.box(0, .18, 0, 2.06, .30, .96, body);
-    profile(m, [[-.90, .47], [-.76, .95], [.36, .96], [.68, .47]], .86, glass, [glass, body, "#88acaf"]);
-    m.box(-.20, .95, 0, 1.12, .055, .88, body);
-    m.box(.80, .46, 0, .42, .05, .88, body);
-    for (const side of [-1, 1]) {
-      for (const x of [-.64, .65]) wheel(m, x, .195, side * .47, .195, .13);
-      m.box(-.14, .50, side * .435, .044, .44, .02, body);
-      m.box(1.04, .32, side * .31, .034, .085, .18, illuminated("#fff2ba"));
-    }
-    tailLights(m, -1.04, .34, .31, braking, [-.78, .92]);
-    indicators(m, 1.05, -1.05, .32, .43, signal);
-    return;
-  }
-  if (form === "hatchback" || form === "compact-hatchback") {
-    // Compact hatchback (shorter rear overhang, sloped tailgate).
-    const len = form === "compact-hatchback" ? 2.12 : 2.22;
-    const half = len / 2;
-    m.box(0, .18, 0, len, .30, 1.00, body);
-    profile(m, [[-half + .18, .47], [-half + .42, .87], [.24, .88], [.66, .47]], .84, glass, [glass, body, "#88acaf"]);
-    m.box(-.16, .87, 0, .86, .055, .86, body);
-    m.box(half - .26, .46, 0, .48, .05, .88, body);
-    for (const side of [-1, 1]) {
-      for (const x of [-.66, .68]) wheel(m, x, .20, side * .49, .20, .135);
-      m.box(-.08, .50, side * .425, .044, .36, .02, body);
-      m.box(half + .01, .31, side * .32, .034, .085, .19, illuminated("#fff2ba"));
-    }
-    tailLights(m, -half - .01, .33, .32, braking, [-half + .4, .84]);
-    indicators(m, half + .02, -half - .02, .31, .45, signal);
-    return;
-  }
-  // Sedan and estate proportions.
-  m.box(0, .18, 0, 2.38, .30, 1.04, body);
-  profile(m, [[-.92, .47], [-.62, .87], [.27, .88], [.74, .47]], .86, glass, [glass, body, "#88acaf"]);
-  m.box(-.15, .87, 0, .90, .06, .89, body);
-  m.box(.93, .46, 0, .50, .055, .92, body);
-  for (const side of [-1, 1]) {
-    for (const x of [-.73, .74]) wheel(m, x, .209, side * .506, .207, .14);
-    m.box(-.08, .50, side * .434, .046, .36, .022, body);
-    m.box(1.20, .31, side * .33, .035, .09, .20, illuminated("#fff2ba"));
-  }
-  tailLights(m, -1.20, .32, .33, braking, [-.9, .5]);
-  indicators(m, 1.21, -1.21, .31, .47, signal);
+  const shape = carShapes[(style ?? DEFAULT_ROAD_VEHICLE_STYLE).carForm];
+  carBody(m, shape, body);
+  carLamps(m, shape, braking, signal);
 }
 
 /** Styled commercial delivery van (`2.86 x 1.10 x 1.32` matching Simfile `van` profile). */
@@ -134,24 +103,20 @@ export function cityVan(m: MeshSink, style: RoadVehicleStyle | undefined, brakin
 /** Styled taxi with livery and glowing roof sign. */
 export function cityTaxi(m: MeshSink, style: RoadVehicleStyle | undefined, braking: boolean, signal = 0): void {
   const cfg = (style ?? DEFAULT_ROAD_VEHICLE_STYLE).taxi;
-  const half = 1.18;
-  const roofY = cfg.tall ? .95 : .88;
+  const shape = cfg.tall ? tallTaxi() : carShapes.sedan;
+  carBody(m, shape, cfg.body);
+  carLamps(m, shape, braking, signal);
+  const [x, y] = roofPoint(shape);
+  m.box(x, y, 0, .26, .03, .36, "#282c32");
+  m.box(x, y + .03, 0, .24, .1, .34, illuminated(cfg.sign));
+  if (cfg.stripe) for (const side of [-1, 1]) m.box(0, .35, side * (shape.side + .004), 1.92, .055, .008, cfg.stripe);
+}
 
-  m.box(0, .18, 0, 2.36, .30, 1.04, cfg.body);
-  profile(m, [[-.90, .47], [-.66, roofY], [.28, roofY], [.72, .47]], .86, glass, [glass, cfg.body, "#88acaf"]);
-  m.box(-.16, roofY, 0, .94, .06, .89, cfg.body);
-  m.box(.92, .46, 0, .48, .055, .92, cfg.body);
-  m.box(-.06, roofY + .06, 0, .24, .11, .34, illuminated(cfg.sign));
-  m.box(-.06, roofY + .05, 0, .26, .03, .36, "#282c32");
-
-  for (const side of [-1, 1]) {
-    for (const x of [-.72, .73]) wheel(m, x, .209, side * .506, .207, .14);
-    m.box(-.08, .50, side * .434, .046, roofY - .50, .022, cfg.body);
-    if (cfg.stripe) m.box(0, .35, side * .525, 1.92, .055, .016, cfg.stripe);
-    m.box(half + .01, .31, side * .33, .035, .09, .20, illuminated("#fff2ba"));
-  }
-  tailLights(m, -half - .01, .32, .33, braking, [-.9, .5]);
-  indicators(m, half + .02, -half - .02, .31, .47, signal);
+// A tall boxy cab: the saloon's body under an upright cabin.
+let tall: CarShape | undefined;
+function tallTaxi(): CarShape {
+  tall ??= { ...carShapes.sedan, cabin: [[.42, .52], [.18, .94], [-.6, .95], [-.82, .54]] };
+  return tall;
 }
 
 /** Street-corner traffic signal pole and illuminated red/amber/green lamp head (arm along local -Z over lanes). */
