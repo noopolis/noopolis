@@ -158,10 +158,12 @@ void main(){
   if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
-    float wave=noise(vec2(p.x*1.3+p.y*.4,p.y*3.2))*.6+noise(p*7.)*.4;
+    // The small waves drift on the water's clock; the swells under them hold still.
+    vec2 q=p+waterDrift();
+    float waveA=noise(vec2(q.x*1.3+q.y*.4,q.y*3.2)),waveB=noise(q*7.),wave=waveA*.6+waveB*.4;
     // Each wave's shading fades into its average as it shrinks under a pixel: unfiltered, a wide canal seen from afar
     // turns to grain.
-    float shade=mix(.5,noise(vec2(p.x*1.3+p.y*.4,p.y*3.2)),sharp(.31,px))*.6+mix(.5,noise(p*7.),sharp(.14,px))*.4;
+    float shade=mix(.5,waveA,sharp(.31,px))*.6+mix(.5,waveB,sharp(.14,px))*.4;
     if(sunShadowParams.x>=-0.5){
       float mid=sharp(.45,px),detail=sharp(.18,px);
       float swell=noise(vec2(p.x*.14+p.y*.06,p.y*.28));
@@ -170,23 +172,23 @@ void main(){
       waveDx=(sx-swell)*1.6;
       waveDz=(sz-swell)*1.6;
       if(mid>.01){
-        float mw=noise(vec2(p.x*.55+p.y*.2,p.y*1.2));
-        float mx=noise(vec2((p.x+.25)*.55+p.y*.2,p.y*1.2));
-        float mz=noise(vec2(p.x*.55+(p.y+.25)*.2,(p.y+.25)*1.2));
+        vec2 m=p+waterDrift()*.4;
+        float mw=noise(vec2(m.x*.55+m.y*.2,m.y*1.2));
+        float mx=noise(vec2((m.x+.25)*.55+m.y*.2,m.y*1.2));
+        float mz=noise(vec2(m.x*.55+(m.y+.25)*.2,(m.y+.25)*1.2));
         waveDx+=(mx-mw)*2.4*mid;
         waveDz+=(mz-mw)*2.4*mid;
       }
       if(detail>.01){
-        float wx=noise(vec2((p.x+.08)*1.3+p.y*.4,p.y*3.2))*.6+noise((p+vec2(.08,0.))*7.)*.4;
-        float wz=noise(vec2(p.x*1.3+(p.y+.08)*.4,(p.y+.08)*3.2))*.6+noise((p+vec2(0.,.08))*7.)*.4;
+        float wx=noise(vec2((q.x+.08)*1.3+q.y*.4,q.y*3.2))*.6+noise((q+vec2(.08,0.))*7.)*.4;
+        float wz=noise(vec2(q.x*1.3+(q.y+.08)*.4,(q.y+.08)*3.2))*.6+noise((q+vec2(0.,.08))*7.)*.4;
         waveDx+=(wx-wave)*6.*detail;
         waveDz+=(wz-wave)*6.*detail;
       }
     }
-    vec2 ripple=waterRipples(p,px);
     vec3 wake=waterWakes3(p);
-    waveDx+=ripple.x+wake.x;
-    waveDz+=ripple.y+wake.y;
+    waveDx+=wake.x;
+    waveDz+=wake.y;
     c=mix(c*(.9+.16*shade),vec3(.8,.84,.82),min(wake.z,.6));
   }else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));

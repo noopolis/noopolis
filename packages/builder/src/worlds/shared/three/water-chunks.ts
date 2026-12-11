@@ -1,4 +1,4 @@
-// GLSL3 chunks for the water of a real map (ground-shader.ts): ripples that drift on the session's own clock, the wake
+// GLSL3 chunks for the water of a real map (ground-shader.ts): how far its small waves have drifted on the session's own clock, the wake
 // behind each boat drawn on it, and what the surface mirrors: the sky high over it and, low over it, the house fronts
 // and trees along the far quay, mixed by how steeply the mirrored ray climbs (Schlick's Fresnel). Needs the noise of
 // the ground shader and the sun chunk's uniforms. Plain strings: no three.js import.
@@ -9,17 +9,8 @@ export const WAKES = 8;
 export const waterChunk = `uniform vec4 waterWakes[${WAKES}];
 uniform float waterClock;
 uniform vec4 viewEye;
-// The slope (x, z) of two trains of small waves drifting across each other, fading out as they shrink under a pixel.
-vec2 waterRipples(vec2 p,float px){
-  float fine=sharp(.9,px);
-  if(fine<.01)return vec2(0.);
-  vec2 a=p*vec2(.8,1.9)+vec2(waterClock*.23,waterClock*.11);
-  vec2 b=vec2(p.x*1.7-p.y*.6,p.y*1.1+p.x*.5)-vec2(waterClock*.17,-waterClock*.19);
-  float na=noise(a),nb=noise(b);
-  vec2 slope=vec2(noise(a+vec2(.12,0.))-na,noise(a+vec2(0.,.12))-na)*1.6
-    +vec2(noise(b+vec2(.12,0.))-nb,noise(b+vec2(0.,.12))-nb)*1.2;
-  return slope*fine*3.;
-}
+// How far the small waves have drifted with the wind: a slow walk the water's clock takes, so they move without new noise.
+vec2 waterDrift(){return vec2(waterClock*.21,waterClock*.09);}
 // The wakes of the boats at p: their slope (x, z) and the foam along their middles. A wake is the V a moving hull
 // leaves, its arms some 19 degrees off the boat's line, with a churned trail between them, all fading astern.
 vec3 waterWakes3(vec2 p){
