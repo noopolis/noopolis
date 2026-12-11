@@ -20,6 +20,7 @@
     },
     "liveSession": {
       "startMinute": 420,
+      "speed": 1,
       "publicTransport": {
         "lines": [
           {
