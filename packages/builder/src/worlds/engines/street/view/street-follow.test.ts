@@ -279,3 +279,17 @@ test("orbiting while following an agent keeps the agent centered on screen and k
     cleanup();
   }
 });
+
+test("the follow chip names the person, never their id, whatever name the caller hands over", () => {
+  const { follow, stopButton, label, win, CustomEvent, cleanup } = setupFollow(new Map([["bob", { at: [20, 0, 14], scale: 1 }]]));
+  try {
+    follow.follow({ id: "bob", name: "bob", type: "agent" });
+    assert.equal(label.textContent, "Following Bob");
+    assert.equal(stopButton.getAttribute("aria-label"), "Stop following Bob");
+    follow.stop();
+    win.dispatchEvent(new CustomEvent("noopolis:follow-agent", { detail: { id: "bob" } }));
+    assert.equal(label.textContent, "Following Bob");
+  } finally {
+    cleanup();
+  }
+});
