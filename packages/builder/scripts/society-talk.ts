@@ -51,7 +51,7 @@ export interface TalkOptions {
 
 /** What the room already went over today, so the next line picks up another part of the work. */
 const covered = (words: readonly string[]): string =>
-  words.length ? " Already talked about here today: " + words.join(", ") + ". Bring up another part of your work: something on offer here, a sign, your next task." : "";
+  words.length ? " Already talked about here today: " + words.join(", ") + ". Bring up something else you are here for: something on offer here, a sign, your next task." : "";
 
 const textOf = (line: string): string => line.slice(line.indexOf(": ") + 2).replace(/[“”]/g, "");
 
@@ -104,8 +104,8 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       const system = "You are " + speaker.name + (speaker.role ? ", " + speaker.role : "") + "." + (speaker.duties ? " " + speaker.duties : "")
         + " It is " + time + " and you are at " + placeName(view, place) + " with " + others + ". " + cast + " " + nowDoing(speaker, view)
         + " " + FOCUS + " Speak as yourself in one line, under 20 words." + covered(talkedAbout(said, names))
-        + (heard.length ? " Answer the last thing said, then carry the work on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
-          + " bring it back to the job. Do not greet again." : " Open with the work in front of you right now.")
+        + (heard.length ? " Answer the last thing said, then carry it on: news, a question, a next step, a problem. If the talk drifted off into fancy,"
+          + " bring it back to what you are here for. Do not greet again." : " Open with what you are here for right now.")
         + " " + IN_WORLD + avoidRule(avoid) + voiceRule(speaker);
       const prompt = (heard.length ? heard.join("\n") + "\n" : "") + speaker.name + ":";
       text = inWorld(spokenLine(await ask(system, prompt), speaker.name));

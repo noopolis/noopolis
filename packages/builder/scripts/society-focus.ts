@@ -6,8 +6,9 @@ import { placeName, type AgentMindSpec, type WorldView } from "./society-bodies.
 import type { WorldPlace } from "./society-world.ts";
 
 /** The rule that keeps talk on the matter at hand: work, role and the moment first, a little small talk allowed. */
-export const FOCUS = "Talk like people in the middle of their day: mostly about what you are doing here and now, from your job, your duties and"
-  + " your schedule. A little small talk now and then is fine. Keep to real, concrete things: no daydreams, fantasies, made-up wonders or poetry.";
+export const FOCUS = "Talk like people in the middle of their day: mostly about what you are doing here and now: your job and duties if you work"
+  + " here, else what brought you here, and your schedule. A little small talk now and then is fine. Keep to real, concrete things: no daydreams,"
+  + " fantasies, made-up wonders or poetry.";
 
 /** A place on a schedule by name; an organization's shared room ("org/common") is its common room. */
 const stop = (view: Pick<WorldView, "places">, id: string): string => placeName(view, id) + (id.endsWith("/common") ? " common room" : "");
