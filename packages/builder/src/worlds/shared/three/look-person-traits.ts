@@ -145,7 +145,9 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
     palette: paletteOf([skin, hairColor, lower, accent, shortSleeves ? skin : garment === "jacket" || garment === "coat" ? accent : shirt,
       tights ? pickOf(["#2a2a2e", "#5a3a3a", "#3a3f55"] as const, id, 47) : bareShins ? skin : lower,
       picks.shoes ? CLOTHES_COLORS[picks.shoes] : pickOf(shoeColors, id, 48), pickOf(eyeColors, id, 49)]),
-    scale: (child ? 1.05 : elder ? height * .96 : height) * (1 + (unitOf(id, 50) - .5) * .06),
+    // A child of about seven stands near 1.2 m, seven tenths of an adult; adults grow a little to keep their height
+    // under a real-sized head (look-people.ts headScale).
+    scale: (child ? .84 : (elder ? height * .96 : height) * 1.04) * (1 + (unitOf(id, 50) - .5) * .06),
   };
 }
 

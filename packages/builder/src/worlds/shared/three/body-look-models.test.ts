@@ -169,3 +169,21 @@ test("a counter barista's task picks its arms' motion and the traffic pose hands
   assert.deepEqual(drawn?.mesh.gait, [9, 3]);
   assert.equal(drawn?.step, .5, "its work phase drives the arms");
 });
+
+test("people keep real proportions close up: an adult about seven and a half heads tall, a child of seven tenths", () => {
+  const ys = (mesh: CityMesh | undefined): number[] => mesh?.faces.flatMap((face) => face.points.map((p) => p[1] ?? 0)) ?? [];
+  const measure = (id: string, child: boolean): readonly [heads: number, tall: number] => {
+    const model = lookModel("person", id, "standing", child);
+    assert.ok(model);
+    // The close body and the bare head: the first two close parts (look-people.ts).
+    const [body, head] = model.close, skull = ys(head), whole = [...ys(body), ...skull];
+    return [Math.max(...whole) / (Math.max(...skull) - Math.min(...skull)), Math.max(...whole) * model.scale];
+  };
+  const adults = Array.from({ length: 60 }, (_, i) => "a" + i).filter((id) => personOf(id, false).age === "adult").map((id) => measure(id, false));
+  const kids = Array.from({ length: 30 }, (_, i) => measure("k" + i, true));
+  const mean = (list: readonly (readonly [number, number])[], k: 0 | 1): number => list.reduce((n, item) => n + item[k], 0) / list.length;
+  assert.ok(adults.every(([heads]) => heads > 6.4 && heads < 8.2), "adult heads: " + adults.map(([h]) => h.toFixed(2)).join(" "));
+  assert.ok(kids.every(([heads]) => heads > 5.2 && heads < 6.8), "child heads: " + kids.map(([h]) => h.toFixed(2)).join(" "));
+  const ratio = mean(kids, 1) / mean(adults, 1);
+  assert.ok(ratio > .62 && ratio < .78, "a child stands " + ratio.toFixed(2) + " of an adult");
+});
