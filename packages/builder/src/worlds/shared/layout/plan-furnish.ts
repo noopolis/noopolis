@@ -46,10 +46,9 @@ export function furnishPlanRoom(m: MeshSink, place: InteriorPlace, room: PlanRoo
     }
     default: {
       // A venue's room fills the room it is given, its guests where it seats them.
-      const venue = furnishVenue({ m, x: 0, w, back: area.back, front: area.front, door: slot.walk?.door[0] ?? 0 }, room);
-      // A cafe's staff behind the counter step apart so each can walk out past the others.
-      if (venue) return { label: room.name, seats: room.type === "cafe" ? clearSeats(venue.seats, w, area.back, slot.walk) : venue.seats,
-        beds: [], guests: venue.guests };
+      const venue = furnishVenue({ m, x: 0, w, back: area.back, front: area.front, door: slot.walk?.door[0] ?? 0, owner: place.id,
+        walk: slot.walk }, room);
+      if (venue) return { label: room.name, seats: venue.seats, beds: [], guests: venue.guests };
       seats.push(...desks(area, place, room.people, place.kind === "school" || room.type === "classroom"));
     }
   }

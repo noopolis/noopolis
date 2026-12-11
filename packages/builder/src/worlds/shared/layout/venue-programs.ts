@@ -6,6 +6,7 @@ import type { FloorRoom } from "./city-layout-types.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import { furnishCafe } from "./plan-furnish-cafe.ts";
 import { aisles, counterRoom } from "./venue-counters.ts";
+import { clearWays } from "./venue-ways.ts";
 import type { CounterStyle } from "./venue-counters.ts";
 import { cinemaRoom, classroomRoom, clinicRoom, communityRoom, gymRoom, kitchenRoom, readingRoom, stockRoom,
   tablesRoom } from "./venue-rooms.ts";
@@ -17,6 +18,8 @@ type ProgramRoom = readonly [type: string, name: string, back?: RegExp];
 interface Program { rooms: readonly ProgramRoom[]; perFloor: number; count?: number }
 
 const cooks = /bak|cook|chef|kitchen|pastry/i;
+// The most staff one venue room holds.
+const STAFF = 6;
 const PROGRAMS: Readonly<Record<string, Program>> = {
   bakery: { rooms: [["bakery", "Bakery"], ["bakehouse", "Bakehouse", cooks]], perFloor: 2 },
   cafe: { rooms: [["cafe", "Coffee bar"], ["cafe", "Seating"]], perFloor: 2 },
@@ -74,21 +77,35 @@ export const isVisitorVenueUse = (use: string | undefined): boolean => !!use && 
 export const isVenueRoom = (type: string | undefined): boolean => !!type && Object.hasOwn(FURNISH, type);
 export const venueFloorColor = (type: string | undefined): string | undefined => type ? FLOORS[type] : undefined;
 
-/** A venue's rooms with its staff in them: back-room work to the back room, everyone else to the front. */
+/** A venue's rooms with its staff in them: back-room work to the back room, everyone else to the front, at most STAFF
+ * to a room; a larger staff gets the program's rooms again, on more floors. */
 export function venueRooms(program: Program, members: readonly Person[]): FloorRoom[] {
-  const count = program.count ?? program.rooms.length;
-  const rooms = Array.from({ length: count }, (_, i): FloorRoom => {
-    const [type, name] = program.rooms[i % program.rooms.length]!;
-    return { type, name: program.rooms.filter(([t]) => t === type).length > 1 || count > program.rooms.length ? name + " " + (i + 1) : name, people: [] };
-  });
+  const count = program.count ?? program.rooms.length, kinds = program.rooms.length, rooms: FloorRoom[] = [];
+  const another = (): void => {
+    for (let i = 0; i < count; i++) {
+      const [type, name] = program.rooms[i % kinds]!;
+      rooms.push({ type, name, people: [] });
+    }
+  };
+  another();
   for (const p of members) {
-    const back = program.rooms.findIndex(([, , role]) => role?.test(p.role ?? ""));
-    rooms[back >= 0 ? back : 0]!.people.push(p);
+    const back = Math.max(0, program.rooms.findIndex(([, , role]) => role?.test(p.role ?? "")));
+    let room = rooms.findIndex((r, j) => j % kinds === back && r.people.length < STAFF);
+    if (room < 0) { another(); room = rooms.length - count + back; }
+    rooms[room]!.people.push(p);
   }
-  return rooms;
+  // Rooms that share a name are numbered.
+  const seen = new Map<string, number>();
+  return rooms.map((room) => {
+    if (rooms.filter((r) => r.name === room.name).length < 2) return room;
+    const k = (seen.get(room.name) ?? 0) + 1;
+    seen.set(room.name, k);
+    return { ...room, name: room.name + " " + k };
+  });
 }
 
 /** Furnishes a venue's room (a classroom too) and seats its people; undefined for any other room. */
 export function furnishVenue(a: VenueArea, room: PlanRoom): VenueFurnished | undefined {
-  return room.type ? FURNISH[room.type]?.(a, room.people) : undefined;
+  const furnished = room.type ? FURNISH[room.type]?.(a, room.people) : undefined;
+  return furnished && a.walk ? clearWays(furnished.seats, furnished.guests, a.walk, a.x, a.w, a.back) : furnished;
 }

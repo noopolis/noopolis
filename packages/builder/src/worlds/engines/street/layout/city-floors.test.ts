@@ -23,5 +23,5 @@ test("a grid world's floors are their own plan, drawn exactly as before footprin
   // The digest of every neutral grid floor as the grid layout drew it before footprint frames: update it only with a
   // change meant to redraw grid interiors. It last moved when each place kind got an interior of its own (a bakery's
   // counter and ovens, a classroom's rows of desks) instead of office desks.
-  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "8e04cb69ec89");
+  assert.equal(createHash("sha1").update(drawn).digest("hex").slice(0, 12), "a13cc902f23c");
 });

@@ -37,3 +37,23 @@ export function stool(m: MeshSink, x: number, z: number, top: number, col: strin
   m.box(x, top - .06, z, .4, .06, .4, col);
   m.oval(x, top + .002, z, .21, .21, col, 10);
 }
+
+// A desk and its chair, the chair toward -z (`toward` 1) or, turned round to face the back wall, toward +z (-1).
+export function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean, toward: 1 | -1 = 1): void {
+  const w = school ? 1.08 : 1.61,
+    top = school && child ? 0.82 : 0.91;
+  for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
+  m.box(x, top, z, w, 0.13, 0.83, school ? "#d1ae7c" : "#d4b38b");
+  if (school) {
+    const writing = z - toward * (child ? 0.21 : 0.08);
+    m.box(x - toward * 0.11, top + 0.135, writing, 0.44, 0.046, 0.34, "#a8bdad");
+    m.box(x + toward * 0.25, top + 0.14, writing + toward * 0.08, 0.24, 0.03, 0.14, "#e3d4a8");
+  } else {
+    // The screen faces the seated robot across the keyboard.
+    m.box(x, 1.05, z + toward * 0.2, 0.13, 0.31, 0.13, "#697572");
+    m.box(x, 1.32, z + toward * 0.2, 0.92, 0.55, 0.1, "#56696b");
+    m.box(x, 1.365, z + toward * 0.139, 0.8, 0.43, 0.03, "#9ec6bd");
+    m.box(x, 1.047, z - toward * 0.14, 0.62, 0.033, 0.21, "#738683");
+  }
+  chair(m, x, z - toward * 0.73, school ? "#83a39a" : "#7f9b96", toward * deskHeading);
+}

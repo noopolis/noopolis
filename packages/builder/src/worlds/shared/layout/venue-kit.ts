@@ -7,11 +7,16 @@ import { chair, chairTop, deskHeading, FLOOR, stool } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import type { InteriorSeat } from "./interior-types.ts";
+import type { RoomWalk } from "./plan-standing.ts";
 
 export type { GuestPlace };
 import { robotSeatHeight } from "./robot-measures.ts";
 
-export interface VenueArea { m: MeshSink; x: number; w: number; back: number; front: number; door: number }
+// A room to furnish, in its own metres: `owner` is whose furniture it is (the place), when someone's desk is theirs.
+// `walk` is the way out to the room's door, where it is known.
+export interface VenueArea {
+  m: MeshSink; x: number; w: number; back: number; front: number; door: number; owner?: string | undefined; walk?: RoomWalk | undefined;
+}
 export interface VenueFurnished { seats: InteriorSeat[]; guests: GuestPlace[] }
 
 export const FACE_DOOR = deskHeading, FACE_BACK = -deskHeading, FACE_RIGHT = 0, FACE_LEFT = Math.PI;

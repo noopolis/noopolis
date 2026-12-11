@@ -1,7 +1,7 @@
 import { robotEnamel, robotHardware } from "./robot-hardware.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
 import { anchorsOnly, citySolids, materialRgb } from "./city-solids.ts";
-import { chair, chairTop, deskHeading, plant, rug, seatBoxes } from "./furniture.ts";
+import { chair, chairTop, deskHeading, desk, plant, rug, seatBoxes } from "./furniture.ts";
 import type { CitySolids, MeshSink } from "./city-solids.ts";
 import { staircase } from "./floor-architecture.ts";
 import { bedPillows, modernBedding } from "./city-beds.ts";
@@ -18,7 +18,7 @@ import type { Person } from "@noopolis/model";
 interface WorkPlace { cityArchitecture?: string | undefined; use: string; kind?: string | undefined }
 
 const textiles = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c69769"];
-export { chair, plant, rug };
+export { chair, desk, plant, rug };
 // Only a built mesh keeps robot bodies; the anchors-only sink has none.
 export const hasBodies = (m: MeshSink): m is CitySolids => "robotBodies" in m;
 const textile = (n: number): string => textiles[n % textiles.length] ?? "";
@@ -62,24 +62,6 @@ export function kitchen(m: MeshSink, x: number, z: number): void {
   m.box(x, 0.13, z + 0.48, 0.42, 0.63, 0.43, "#9a7c5c");
   m.box(x, 0.75, z + 0.48, 1.88, 0.13, 1.12, "#d7b47f");
   m.oval(x, 0.9, z + 0.49, 0.24, 0.18, "#a16e55");
-}
-export function desk(m: MeshSink, x: number, z: number, school: boolean, child: boolean): void {
-  const w = school ? 1.08 : 1.61,
-    top = school && child ? 0.82 : 0.91;
-  for (const side of [-1, 1]) m.box(x + side * (w / 2 - 0.13), 0.14, z, 0.12, top - 0.14, 0.67, "#847b69");
-  m.box(x, top, z, w, 0.13, 0.83, school ? "#d1ae7c" : "#d4b38b");
-  if (school) {
-    const writing = z - (child ? 0.21 : 0.08);
-    m.box(x - 0.11, top + 0.135, writing, 0.44, 0.046, 0.34, "#a8bdad");
-    m.box(x + 0.25, top + 0.14, writing + 0.08, 0.24, 0.03, 0.14, "#e3d4a8");
-  } else {
-    // The screen faces the seated robot across the keyboard.
-    m.box(x, 1.05, z + 0.2, 0.13, 0.31, 0.13, "#697572");
-    m.box(x, 1.32, z + 0.2, 0.92, 0.55, 0.1, "#56696b");
-    m.box(x, 1.365, z + 0.139, 0.8, 0.43, 0.03, "#9ec6bd");
-    m.box(x, 1.047, z - 0.14, 0.62, 0.033, 0.21, "#738683");
-  }
-  chair(m, x, z - 0.73, school ? "#83a39a" : "#7f9b96");
 }
 export function furnishWorkstation(m: MeshSink, x: number, z: number, place: WorkPlace, person: Person): Pose {
   if (place.cityArchitecture === "roman") return romanWorkstation(m, x, z, place.use, person.role);
@@ -159,7 +141,8 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
   else if (furnishHallRoom(m, room.type, x, z, rw, far)) {
     // A hall room filling the floor area it was given, furnished by hall-interiors.
   }
-  else if ((venue = roman ? undefined : furnishVenue({ m, x, w: rw - .2, back: far + .07, front: far + 2 * (z - far) - .85, door: x }, room))) {
+  else if ((venue = roman ? undefined : furnishVenue({ m, x, w: rw - .2, back: far + .07, front: far + 2 * (z - far) - .85, door: x, owner: place.id,
+    walk: { door: [x, far + 2 * (z - far)], apron: 2 * (z - far) * .15 } }, room))) {
     seats.push(...venue.seats);
   } else if (furnishOrgRoom(m, room.type, x, z, far)) {
     // Specialized organization room furnished by org-interiors.

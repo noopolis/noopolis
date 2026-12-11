@@ -2,7 +2,7 @@
 // a library's reading room, a community hall, gym floors, a clinic's waiting and exam rooms, a screening hall and a
 // stockroom. Same metres as venue-kit.ts: staff where the work is, guests seated or standing where the room is used.
 import type { Person } from "@noopolis/model";
-import { chair, chairTop, FLOOR, plant, rug } from "./furniture.ts";
+import { chair, chairTop, desk, FLOOR, plant, rug } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
 import { counter, crowd, FACE_BACK, FACE_DOOR, FACE_LEFT, FACE_RIGHT, longTable, beside, seatedStaff, shelfUnit, sitAt, standAt,
   staffAt, tableFor, wallShelves } from "./venue-kit.ts";
@@ -59,11 +59,12 @@ export function kitchenRoom(a: VenueArea, people: readonly Person[], bakehouse: 
 
 // A classroom: the board on the back wall with the teacher before it, the teacher's desk to one side and pupils' desks
 // in rows facing the board, a chair behind each. Children of the school sit at the desks; adults teach.
-const DESKS_FROM = 2.3, DESKS_TO = 1.6;
+// Pupils' desks: where their rows run, how far apart their columns and (closest) rows stand, and the seat behind each.
+const DESKS_FROM = 2.3, DESKS_TO = 1.6, DESK_HALF = .54, COLUMN = 1.8, ROW = 1.75, SEAT = .74;
 
 // How many pupils' desks a classroom this size holds, at most: the planner moves the rest to another room.
 export function classroomDesks(w: number, back: number, front: number): number {
-  return Math.max(1, beside({ x: 0, w, door: 0 }, .5, 1.65).length * along(back + DESKS_FROM, front - DESKS_TO, 1.25).length);
+  return Math.max(1, beside({ x: 0, w, door: 0 }, DESK_HALF, COLUMN).length * along(back + DESKS_FROM, front - DESKS_TO, ROW).length);
 }
 
 export function classroomRoom(a: VenueArea, people: readonly Person[]): VenueFurnished {
@@ -74,18 +75,19 @@ export function classroomRoom(a: VenueArea, people: readonly Person[]): VenueFur
   m.box(deskX, FLOOR, deskZ, 1.3, .64, .7, "#8a6c50");
   m.box(deskX, .78, deskZ, 1.4, .06, .76, "#c9a66f");
   chair(m, deskX, deskZ - .68, "#7f9b96");
-  // Desk rows close up (to 1.25 m apart) until every pupil has a desk; the last row keeps clear of the way in.
+  // Desk rows close up (to ROW apart) until every pupil has a desk; the last row keeps clear of the way in. Each
+  // desk is turned round, so its pupil faces the board.
   const pupils = people.filter((p) => p.householdRole === "child"), adults = people.filter((p) => p.householdRole !== "child");
-  const columns = beside(a, .5, 1.65), from = back + DESKS_FROM, to = front - DESKS_TO;
+  const columns = beside(a, DESK_HALF, COLUMN), from = back + DESKS_FROM, to = front - DESKS_TO;
   const rows = Math.max(1, Math.ceil(pupils.length / Math.max(1, columns.length)));
-  const step = Math.min(2.1, Math.max(1.25, rows > 1 ? (to - from) / (rows - 1) : 2.1));
+  const step = Math.min(2.1, Math.max(ROW, rows > 1 ? (to - from) / (rows - 1) : 2.1));
   const desks: [number, number][] = [];
   for (const dz of along(from, to, step)) for (const dx of columns) {
-    desks.push([dx, dz]);
-    for (const side of [-1, 1]) m.box(dx + side * .38, FLOOR, dz, .07, .58, .5, "#847b69");
-    m.box(dx, .72, dz, .9, .06, .55, "#d1ae7c");
-    m.box(dx - .12, .785, dz - .05, .36, .03, .26, "#e3d4a8");
-    chair(m, dx, dz + .55, "#83a39a", FACE_BACK);
+    const pupil = pupils[desks.length];
+    desks.push([dx, dz + SEAT]);
+    if (pupil) m.tag(pupil.id);
+    desk(m, dx, dz, true, true, -1);
+    if (pupil) m.tag(a.owner ?? null);
   }
   // Teachers come in down the middle lane and stand along the board, one sits at the teacher's desk.
   const board = [x - (a.door <= x ? -1 : 1) * Math.max(0, Math.min(1.2, w / 2 - .35)), back + .85] as [number, number];
@@ -95,13 +97,13 @@ export function classroomRoom(a: VenueArea, people: readonly Person[]): VenueFur
   ];
   // Each pupil walks in down the lane between desk columns, so no seated classmate is ever in the way.
   pupils.slice(0, desks.length).forEach((p, k) => {
-    const [dx, dz] = desks[k]!, aisleX = dx + (dx < a.door ? .825 : -.825);
-    seats.push({ p, x: dx, z: dz + .55, at: [dx, 0, dz + .55], aisleX, seated: true, seatTop: chairTop, heading: FACE_BACK, child: true });
+    const [dx, sz] = desks[k]!, aisleX = dx + (dx < a.door ? COLUMN / 2 : -COLUMN / 2);
+    seats.push({ p, x: dx, z: sz, at: [dx, 0, sz], aisleX, seated: true, seatTop: chairTop, heading: FACE_BACK, child: true });
   });
   // Pupils beyond the desks stand together behind the last row (or fill the room when no desk fits).
-  const rest = pupils.slice(desks.length), last = Math.min(front - .4, desks.length ? to + .9 : back + 1.6);
+  const rest = pupils.slice(desks.length), last = Math.min(front - .4, desks.length ? Math.max(...desks.map(([, sz]) => sz)) + .6 : back + 1.6);
   seats.push(...staffAt(a, rest, crowd(a, rest.length, last, front - .4), FACE_BACK, "class").map((s) => ({ ...s, child: true })));
-  return { seats, guests: desks.slice(pupils.length).map(([dx, dz]) => sitAt(dx, dz + .55, FACE_BACK)) };
+  return { seats, guests: desks.slice(pupils.length).map(([dx, sz]) => sitAt(dx, sz, FACE_BACK)) };
 }
 
 // A library: shelves of books along the walls, reading tables between, the librarian at a desk by the back wall.
