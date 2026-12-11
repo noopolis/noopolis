@@ -128,8 +128,9 @@ const canvasActions: EditorTools & { visitScene: typeof visitScene } = {
   persist: projects.persist,
   visitScene,
   persistLive: (placesChanged = false, { keepPlaying = false } = {}) => {
-    projects.writeChanges(society(), true, placesChanged, keepPlaying);
+    const settled = projects.writeChanges(society(), true, placesChanged, keepPlaying);
     render(true);
+    if (settled) toast(settled);
   },
   setSessionActivity: (open: boolean) => {
     if (open) {

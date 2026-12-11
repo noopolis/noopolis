@@ -1,13 +1,16 @@
 // Saving and opening projects: browser storage writes, the folder draft, and opening or removing a project.
-import { chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settledState, settleSince, withoutProject, type SettledState, type Society } from "@noopolis/model";
+import {
+  chosenSkin, isSimulation, nativeWorld, sceneHash, sceneKind, settledNote, settledState, settleSince, withoutProject, type SettledState, type Society,
+} from "@noopolis/model";
 import { readFolderDraft, draftKey } from "../simulation/export/index.ts";
 import type { LibraryWorkspace } from "../simulation/catalog/index.ts";
 import type { Shell } from "./shell.ts";
 
 export interface ProjectActions {
   writeLibrary(next: LibraryWorkspace): void;
-  // Saves the workspace after an edit; a draft replaces the project it names first.
-  writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged?: boolean, keepPlaying?: boolean, draft?: Society): void;
+  // Saves the workspace after an edit; a draft replaces the project it names first. Returns what settling the people
+  // just added made (homes, jobs), in plain words, or "".
+  writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged?: boolean, keepPlaying?: boolean, draft?: Society): string;
   persist(markDirty?: boolean, draft?: Society): void;
   openProject(project: Society | undefined, dirty?: boolean, view?: string): void;
   openNew(project: Society): void;
@@ -33,12 +36,15 @@ export function noteKnownPeople(project: Society): void {
 }
 
 /** Gives the people added since the last save a home and a workplace, and a new workplace its neighbours
- * (whereabouts-defaults.ts in the model), so what a user adds lives a day as soon as it plays. Opening a project only
- * notes what is there. */
-function settleAdded(project: Society): void {
+ * (whereabouts-defaults.ts in the model), so what a user adds lives a day as soon as it plays, and says what it made.
+ * Opening a project only notes what is there. While a group or agent is still being set up nothing settles: its people
+ * get homes and jobs when it is added, and nothing is made for a draft that is cancelled. */
+export function settleAdded(project: Society, drafting = false): string {
+  if (drafting) return "";
   const known = knownPeople.get(project.id);
-  if (known && sceneKind(project) !== "hierarchy") settleSince(project, known);
+  const note = known && sceneKind(project) !== "hierarchy" ? settledNote(settleSince(project, known)) : "";
   knownPeople.set(project.id, settledState(project));
+  return note;
 }
 
 export function createProjectActions({ session, ui, app, dialog, society, render, navigate, toast }: Shell): ProjectActions {
@@ -48,9 +54,9 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     catch { throw Error("Browser storage is full or unavailable. The library was not saved."); }
     render();
   }
-  function writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged = true, keepPlaying = false, draft?: Society): void {
+  function writeChanges(project: Society | undefined, markDirty: boolean, geometryChanged = true, keepPlaying = false, draft?: Society): string {
     const saving = draft ?? project;
-    if (saving) settleAdded(saving);
+    const settled = saving ? settleAdded(saving, !!ui.draft) : "";
     if (draft) {
       if (session.readError) throw Error(session.readError);
       if (draft.id !== project?.id) throw Error("Open this project again before saving.");
@@ -71,10 +77,12 @@ export function createProjectActions({ session, ui, app, dialog, society, render
     } catch {
       toast("Browser storage is full or unavailable. Export your design to keep it.");
     }
+    return settled;
   }
   function persist(markDirty = true, draft?: Society): void {
-    writeChanges(society(), markDirty, true, false, draft);
+    const settled = writeChanges(society(), markDirty, true, false, draft);
     render();
+    if (settled) toast(settled);
   }
   function openProject(project: Society | undefined, dirty = false, view?: string): void {
     if (!project) return;

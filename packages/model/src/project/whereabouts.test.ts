@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { dropNode, teamFields } from "./model.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { dailyPlan, livesAt, setTrip, tripsOf, withDailyPlans, worksAt } from "./whereabouts.ts";
-import { settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
+import { settledNote, settledState, settleSince, settleWhereabouts } from "./whereabouts-defaults.ts";
 
 const place = (id: string, name: string, extra: Partial<Team> = {}): Team => ({ ...teamFields(id, name, "jordaan", "gold"), ...extra });
 const person = (id: string, teamIds: string[], extra: Partial<Person> = {}): Person =>
@@ -145,4 +145,16 @@ test("an empty trip list stays put; only a person with no list gets the ordinary
   ana.trips = only ? [only] : [];
   setTrip(s, ana, null, only?.id);
   assert.equal(ana.trips, undefined, "removing the last trip goes back to the ordinary day");
+});
+
+test("what settling made is said in plain words, so nothing appears without the user being told", () => {
+  const s = city();
+  const ana = person("ana", ["moreno"]), mia = person("mia", ["moreno"], { householdRole: "child" }), femke = person("femke", ["design"]);
+  s.people.push(ana, mia, femke);
+  const settled = settleWhereabouts(s, s.people);
+  const note = settledNote(settled);
+  assert.match(note, /^Made Kanaal Labs homes so new people have a home\./);
+  assert.match(note, new RegExp("Ana Doe now works at " + worksAt(s, ana)?.name + "\\."));
+  assert.match(note, /Mia Doe now goes to school at Westerpark School\./);
+  assert.equal(settledNote(settleWhereabouts(s, s.people)), "", "settling again makes nothing and says nothing");
 });
