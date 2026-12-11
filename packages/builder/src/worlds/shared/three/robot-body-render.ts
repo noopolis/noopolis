@@ -148,6 +148,18 @@ export const closeHeight = 64, closeBodies = 24;
 export const robotDetailBudget = Object.freeze({ instanced: Infinity, plain: 16, software: 4 });
 
 
+// How many screen pixels a metre of a body at this projected point spans: a real eye sees each body at its own size, the
+// focal length over its depth, not the view's one scale.
+function bodyUnit(camera: Pick<SceneCamera, "scale" | "perspective">, p: { depth?: number | undefined }, scale: number): number {
+  const eye = camera.perspective;
+  return (eye ? eye.focal / Math.max(eye.near, -(p.depth ?? 0)) : camera.scale) * scale;
+}
+
+/** Whether a body this size at this place draws its near model (the painters' detail swap). */
+export function drawnNear(camera: Pick<SceneCamera, "scale" | "perspective" | "project">, at: Point, scale: number): boolean {
+  return bodyUnit(camera, camera.project(at), scale) * 1.2 >= detailHeight;
+}
+
 function inSection(mesh: CityMesh, id: string, layer: FrameLayer | undefined): boolean {
   if (!layer || (layer.first === undefined && layer.end === undefined)) return true;
   const first = layer.first ?? 0, end = layer.end ?? Infinity;
@@ -186,14 +198,14 @@ function faceOf(motion: unknown): ((id: string) => FaceExpression) | undefined {
 }
 
 // The render tick of the frame's motion, when the viewer allows movement.
-function motionTick(motion: unknown): number | undefined {
+export function motionTick(motion: unknown): number | undefined {
   if (!motion || typeof motion !== "object") return undefined;
   if ("reducedMotion" in motion && motion.reducedMotion) return undefined;
   return "tick" in motion && typeof motion.tick === "number" ? motion.tick : undefined;
 }
 
 // The idle bodies' clock in seconds (body-idle.ts), when the viewer allows movement.
-function idleTime(motion: unknown, tick: number | undefined): number | undefined {
+export function idleTime(motion: unknown, tick: number | undefined): number | undefined {
   if (tick === undefined) return undefined;
   return motion && typeof motion === "object" && "idle" in motion && typeof motion.idle === "number" ? motion.idle : tick * idleTickSeconds;
 }
@@ -249,11 +261,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   };
   function consider(body: RobotBody, item: ItemFields, owner: BodyTraffic | null, layer: L | CityMesh | null, rider?: SeatedRider): void {
     const id = body.id ?? item.driver ?? item.id ?? "";
-    const at = body.at ?? item.at, p = camera.project(at);
-    // A real eye sees each body at its own size: the focal length over its depth, not the view's one scale.
-    const eye = camera.perspective, scale = body.scale ?? item.scale;
-    const unit = (eye ? eye.focal / Math.max(eye.near, -p.depth) : camera.scale) * scale;
-    const pixels = unit * 1.2;
+    const at = body.at ?? item.at, p = camera.project(at), scale = body.scale ?? item.scale;
+    const unit = bodyUnit(camera, p, scale), pixels = unit * 1.2;
     if (pixels < detailHeight && !(rider && selectedId && id === selectedId)) return;
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;

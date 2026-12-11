@@ -14,6 +14,7 @@ export * from "./orbit-camera.ts";
 export * from "./quality.ts";
 export * from "./robot-body-geometry.ts";
 export * from "./robot-body-render.ts";
+export { bodyCrowns, type CrownTraffic } from "./body-crown.ts";
 export * from "./robot-body-sleep.ts";
 export * from "./robot-body.ts";
 export * from "./scene-frame.ts";
