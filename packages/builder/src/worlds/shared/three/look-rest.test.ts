@@ -5,6 +5,8 @@ import { robotHardware, robotPillowHeight, robotSeatHeight } from "../layout/ind
 import { lookModel } from "./body-look-models.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { bedArea, seatArea } from "./look-rest.ts";
+import { preloadBodyModels } from "./body-models.ts";
+import { authoredSizes } from "./look-pets.ts";
 import type { CityMesh } from "./city-mesh.ts";
 
 type Point = readonly [number, number, number];
@@ -48,8 +50,8 @@ test("the classic robot meets the seat and the bed these checks hold every look 
   }
 });
 
-test("every look sits on the robot's seat and sleeps on its bed, at both levels of detail", () => {
-  for (const look of bodyLookIds) {
+function restsEveryLook(looks: readonly (typeof bodyLookIds)[number][]): void {
+  for (const look of looks) {
     if (look === "robot") continue;
     for (let i = 0; i < 24; i++) for (const child of look === "person" ? [false, true] : [false]) {
       const id = look + "-" + i, name = `${look} ${id}${child ? " child" : ""}`;
@@ -62,6 +64,13 @@ test("every look sits on the robot's seat and sleeps on its bed, at both levels 
         inBed(anchored(meshes, sleeping.scale), name + " asleep " + level);
     }
   }
+}
+
+test("every look sits on the robot's seat and sleeps on its bed, at both levels of detail", () => restsEveryLook(bodyLookIds));
+
+test("the authored animals sit and sleep there too once their files are in", async () => {
+  await preloadBodyModels(["far", ...Object.keys(authoredSizes)]);
+  restsEveryLook(["dog", "cat", "horse"]);
 });
 
 test("resting bodies are never larger than their walking selves, and people keep their height on a chair", () => {
