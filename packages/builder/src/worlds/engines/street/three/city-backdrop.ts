@@ -185,7 +185,7 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
-  return { flats: sink.result(), ...drawGround(map, index.detail, items, index.coverAt) };
+  return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
 }
 
 function houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): TileData {

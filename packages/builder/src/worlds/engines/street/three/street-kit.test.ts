@@ -26,7 +26,13 @@ test("street props share meshes within each city and keep kerb coordinates at bo
       assert.equal(item.far, placed[0]!.far);
       assert.deepEqual(item.at, [4 * ((index + .5) / count), .2, .1]);
     }
+    const start = sink.props.length;
     assert.ok(railSpan(sink, "railing", [0, 0], [4, 0], .2, .2, .4));
+    const spans = sink.props.slice(start);
+    assert.equal(spans.length, 7);
+    assert.equal(spans[0]!.near, spans[6]!.near);
+    assert.ok(Math.abs(spans.reduce((sum, item) => sum + item.scale * item.widthScale!, 0) - 4) < 1e-8);
+    assert.ok(railSpan(sink, "railing", [0, 0], [4, 0], .2, .35, .4));
     assert.ok(sink.floats > 0 && sink.result().every(Number.isFinite));
   }
   assert.equal(models.size, 3);

@@ -12,6 +12,7 @@ export interface TileProp {
   at: readonly [number, number, number];
   scale: number;
   yaw: number;
+  widthScale?: number;
 }
 
 /** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view.

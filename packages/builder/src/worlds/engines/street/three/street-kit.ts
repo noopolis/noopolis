@@ -35,6 +35,14 @@ export function railSpan(sink: BackdropSink, name: "railing" | "fence", start: P
   if (length < .001) return true;
   const count = Math.max(1, Math.round(length / (name === "railing" ? .6 : 1)));
   const vertices = model(name, "far"), scale = height / (name === "railing" ? .96 : 1.2);
+  if (bottom === finish && hasStreetKit("near")) {
+    const yaw = Math.atan2(dz, dx), near = model(name, "near"), widthScale = length / (count * scale);
+    for (let span = 0; span < count; span++) {
+      const t = (span + .5) / count;
+      sink.props.push({ near, far: vertices, at: [start[0] + dx * t, bottom, start[1] + dz * t], scale, yaw, widthScale });
+    }
+    return true;
+  }
   const [data, offset] = sink.room(count * vertices.length);
   let cursor = offset;
   for (let span = 0; span < count; span++) for (let index = 0; index < vertices.length; index += 6) {
