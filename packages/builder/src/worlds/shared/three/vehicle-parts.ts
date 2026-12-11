@@ -2,6 +2,8 @@
 // of travel, +Y up; every dimension is in the city's model metres.
 import type { Material, MeshSink } from "./city-mesh.ts";
 import type { Point } from "../layout/index.ts";
+import { bodyMesh, bodyModels } from "./body-models.ts";
+import { drawMount } from "./body-glb-pets.ts";
 
 export type Pair = readonly [number, number];
 export const glass = "#385b64", tyres = "#34413f", chrome = "#b9cbc0", cream = "#f3e4be";
@@ -71,6 +73,8 @@ export function profile(m: MeshSink, points: readonly Pair[], width: number, col
 
 // A horse facing +X, its body centred at x and z.
 export function horse(m: MeshSink, x: number, z = 0, coat = "#a77c57"): void {
+  const mount = bodyMesh(bodyModels("far"), "horse/standing/mid");
+  if (mount) return drawMount(m, mount, x, z, coat);
   m.box(x, .57, z, 1.08, .42, .39, coat);
   for (const end of [-1, 1]) for (const side of [-1, 1])
     m.box(x + end * .37, 0, z + side * .135, .115, .62, .105, "#705840");
