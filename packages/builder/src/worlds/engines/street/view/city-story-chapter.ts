@@ -1,0 +1,97 @@
+// One chapter of a city tour: what the camera follows and what the caption says, frame by frame, until the moment is
+// over. A journey follows a vehicle to the stop where its riders get off, then whichever of them the frames show
+// boarding another vehicle, and hands over once they get off again. Wall-clock time bounds each chapter.
+import { normalizeLiveFrame } from "../../../core/index.ts";
+import { agentCaption, frameVehicles, vehicleSubject, type Moment, type MomentKind, type MomentSubject, type MomentWorld } from "./city-moments.ts";
+
+/** What a chapter shows now: `subject` null holds the camera where it is. */
+export interface ChapterView { caption: string; subject: MomentSubject | null; done: boolean }
+export interface Chapter { readonly kind: MomentKind; readonly key: string; step(frame: unknown, now: number): ChapterView }
+
+const MIN_MS = 10000;
+const MAX_MS: Readonly<Record<MomentKind, number>> = { board: 18000, chat: 15000, ride: 20000, commute: 18000, journey: 50000 };
+// How long a finished moment stays on screen, and how long a journey waits for a rider to turn up on another vehicle.
+const LINGER_MS = 3500, CHANGE_MS = 15000, UNDERGROUND_MS = 8000;
+const firstName = (name: string): string => name.split(/\s+/)[0] || name;
+const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
+
+export function storyChapter(moment: Moment, world: MomentWorld, start: number, prefix = ""): Chapter {
+  const { kind, key } = moment;
+  let caption = prefix + moment.caption, subject: MomentSubject | null = moment.subject, endAt = Infinity;
+  const over = (now: number): boolean => now >= start + MAX_MS[kind] || (now >= endAt && now >= start + MIN_MS);
+  const finish = (now: number, linger = LINGER_MS): void => { endAt = Math.min(endAt, now + linger); };
+  const view = (now: number): ChapterView => ({ caption, subject, done: over(now) });
+
+  if (kind === "board") return { kind, key, step(frame, now) {
+    const v = frameVehicles(frame).find(item => item.id === moment.subject.id);
+    if (!v || !v.stop) finish(now);
+    return view(now);
+  } };
+  if (kind === "chat") return { kind, key, step: (_frame, now) => view(now) };
+  let lead = prefix;
+  const opening = moment.caption;
+  if (kind === "ride" || kind === "commute") return { kind, key, step(frame, now) {
+    const agent = normalizeLiveFrame(frame)?.agents.find(a => a.id === moment.subject.id);
+    const line = agent && agentCaption(agent, world);
+    const place = agent?.place ? world.place(agent.place) : undefined;
+    // The handover's lead-in ("Meanwhile, ") stays only on the line it opened with.
+    if (line && line !== opening) lead = "";
+    if (line) { caption = lead + line; endAt = Infinity; }
+    // A stop between two rides is a change, not the end of the trip.
+    else if (place?.use === "transit") caption = firstName(moment.subject.name) + " changes at " + place.name;
+    else if (endAt === Infinity) {
+      caption = firstName(moment.subject.name) + (place ? " arrives at " + place.name : " arrives");
+      finish(now);
+    }
+    return view(now);
+  } };
+
+  // A journey: the first vehicle, the riders it set down, then the one of them seen aboard another.
+  let leg = moment.subject.id, aboard = new Set<string>(), rider: string | undefined, changedAt = 0, firstOff = 0;
+  let stopName: string | undefined, boardedAt: string | undefined;
+  const off = new Set<string>();
+  return { kind, key, step(frame, now) {
+    const vehicles = frameVehicles(frame), v = vehicles.find(item => item.id === leg);
+    if (!rider) {
+      if (!v) { finish(now, 0); return view(now); }
+      const current = new Set(v.riders);
+      for (const id of aboard) if (!current.has(id)) off.add(id);
+      aboard = current;
+      if (off.size && !firstOff) {
+        firstOff = now;
+        stopName = v.stop ? world.stop(v.service, v.stop) : undefined;
+        caption = off.size + " people get off" + (stopName ? " at " + stopName : "");
+      }
+      // Once the vehicle pulls away, the camera stays at the stop the riders got off at.
+      if (firstOff && !v.stop) subject = null;
+      // A change to a street vehicle the camera can follow beats one below ground, which it takes only after a while.
+      const changes = firstOff ? vehicles.filter(w => w.id !== leg && w.riders.some(id => off.has(id))) : [];
+      const next = changes.find(w => !w.underground) ?? (now - firstOff > UNDERGROUND_MS ? changes[0] : undefined);
+      if (next) {
+        rider = next.riders.find(id => off.has(id));
+        leg = next.id;
+        changedAt = now;
+        const label = vehicleSubject(world, next).name;
+        boardedAt = (next.stop && world.stop(next.service, next.stop)) || stopName;
+        caption = next.underground ? "One of them heads down to " + label : "One of them changes to " + label + (boardedAt ? " at " + boardedAt : "");
+        if (next.underground) finish(now, 5000);
+        else subject = vehicleSubject(world, next);
+      } else if (firstOff && now - firstOff > CHANGE_MS) finish(now, 0);
+      return view(now);
+    }
+    if (!v || !v.riders.includes(rider)) {
+      if (endAt === Infinity) {
+        // Gone from the vehicle where they got on is no trip to tell; anywhere else they got off there.
+        const at = v?.stop ? world.stop(v.service, v.stop) : undefined;
+        if (at && at !== boardedAt) caption = "They get off at " + at;
+        finish(now);
+      }
+    } else if (now - changedAt > 4000 && !v.underground) {
+      const next = v.nextStop ? world.stop(v.service, v.nextStop) : undefined;
+      if (v.nextStop && world.edge(v.service, v.nextStop)) caption = capital(vehicleSubject(world, v).name) + " takes them out of town";
+      else if (next) caption = "They ride " + vehicleSubject(world, v).name + " toward " + next;
+      if (v.stop && world.edge(v.service, v.stop)) finish(now, 1500);
+    }
+    return view(now);
+  } };
+}
