@@ -14,6 +14,10 @@
   .shell.palette-open[data-page="map"] .map-panel .gesture-hint { display: none; }
 }
 
+@media (min-width: 1001px) and (max-width: 1280px) {
+  .shell.palette-open .map-dock { bottom: calc(var(--float-inset) + 58px + var(--space-3)); }
+}
+
 /* Search and where new groups go share one row, like the clock's speed row. */
 .palette-filters { flex: none; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
 .palette-search {

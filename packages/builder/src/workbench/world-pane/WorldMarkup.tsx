@@ -8,7 +8,7 @@ import { entity, type Society } from "@noopolis/model";
 import { count } from "@noopolis/ui";
 import { Action, CanvasIcon } from "@noopolis/ui/react";
 import { hasSession } from "../../simulation/live/index.ts";
-import { skins, streetOnMap } from "../../worlds/contract/index.ts";
+import { skins } from "../../worlds/contract/index.ts";
 
 const placeBuildings = [
   ["house", "House"],
@@ -112,7 +112,7 @@ export function WorldMarkup({ society: s, focus: focusId, previewTitle, worldBui
   </>;
   const focus = place || entity(s, focusId) || s;
   const live = !previewTitle && hasSession(s);
-  const card = <header className="map-title world-card">
+  const card = <header className="map-title world-card" data-expects-crowd={s.population || s.populationSettings ? true : undefined}>
     <div className="title-line">
       <h1 className="canvas-heading">{focus.name}</h1>
       {/* The open place's chat window (WorldPane.tsx names the place and keeps it pressed while open). */}
