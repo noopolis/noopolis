@@ -10,6 +10,14 @@ import type { Point2 } from "../src/worlds/shared/layout/index.ts";
 import { ground, reach, vertex, verticalSlice, type Triangle } from "./city-drift-mesh.ts";
 
 interface Panel { triangle: Triangle; code: FacadeCode; at: number }
+
+// Whether every corner of a wall triangle lies on one edge of a real roof piece's region.
+function onRoofStep({ model }: Shell, triangle: Triangle): boolean {
+  return !!model?.pieces.some(({ region }) => region?.some((a, i) => {
+    const b = region[(i + 1) % region.length]!;
+    return triangle.every(p => projectOnSegment(ground(p), a, b).distance < 0.0002);
+  }));
+}
 const height = (s: Shell, p: Point2) => heightAt(s, ...p);
 
 // The Amsterdam facade shader draws openings directly in the wall triangles. Check the actual UVs and
@@ -41,7 +49,8 @@ export function inspectWalls(shell: Shell, walls: Float32Array, roof: (x: number
       if (error < nearest) { edge = candidate; nearest = error; }
       if (!nearest) break;
     }
-    if (!edge) { if (code.style) offWall++; continue; }
+    // A raised roof piece's side carries windows on its region edge, inside the footprint (raisedSide).
+    if (!edge) { if (code.style && !onRoofStep(shell, triangle)) offWall++; continue; }
     const list = panels.get(edge.a) ?? [];
     list.push({ triangle, code, at });
     panels.set(edge.a, list);

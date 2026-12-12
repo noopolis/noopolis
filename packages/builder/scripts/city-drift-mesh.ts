@@ -94,8 +94,9 @@ export function inspectMesh(b: MapBuilding, flats: Float32Array, walls: Float32A
       if (!wall && !bespoke && (data[i + 5]! < -3 || (b.use === "houseboat" && tri.every(p => p[1] <= GROUND_Y)))) continue;
       if (collapsed(tri)) { if (wall) wallDegenerate++; else roofDegenerate++; continue; }
       const area = cross(...tri), slope = !wall && Math.abs(area) > 1e-8;
+      // A raised roof piece's side may be a facade (raisedSide): any upright face closes a step.
       if (slope) slopes.push(tri);
-      else if (!wall) sides.push(tri);
+      else sides.push(tri);
       if (slope && !bespoke && area < -1e-6) inverted++;
       const keys = tri.map(key);
       for (let j = 0; j < 3; j++) {
