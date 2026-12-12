@@ -5,14 +5,16 @@
 // card, and posts the family's message for it in the chat card, written by the browser's small model when it is ready
 // and in time, else the authored line. A shot lasts its planned time, held up to its cap for the story moment it waits
 // for; the clock's pace bends so those moments fall where the film needs them. A cut dips through black and waits there
-// for the new view's map tiles, so no half-built city shows.
+// for the new view's map tiles, so no half-built city shows. The browser model downloads while the film plays and is set
+// up on the GPU, which holds frames back, only behind the opening card or a cut's veil; until then the lines are
+// authored. A shot that follows someone walking ends once they arrive, its message passing to the next shot.
 import { normalizeLiveFrame, type LiveAgent } from "../../../core/index.ts";
 import { requestInteriorKit } from "../../../shared/three/index.ts";
 import type { ShotMode } from "../layout/street-shot.ts";
 import type { AerialPose, Drift, FilmCamera } from "./city-film-camera.ts";
 import type { FilmChat, FilmBubble } from "./city-film-chat.ts";
 import { writeMessage, type FilmWriter } from "./city-film-messages.ts";
-import { filmPace, type FilmCue, type FilmShot } from "./city-film-plan.ts";
+import { filmPace, type FilmCue, type FilmMessage, type FilmShot } from "./city-film-plan.ts";
 import type { FilmStory } from "./city-film-story.ts";
 import type { StoryCard } from "./city-story-card.ts";
 import type { Narration } from "./city-story-voice.ts";
@@ -53,8 +55,9 @@ const STEP_MS = 100, DIP_MS = 320, SETTLE_MS = 1600, SEEK_WAIT_MS = 45000;
 const CALM_FRAMES = 3, CALM_FRAME_MS = 20;
 // When a message's bubble shows it is being typed, and how long it waits for the model's words before the authored ones.
 const TYPING_S = 1, MODEL_WAIT_S = 4.5;
-// How long the opening card waits for the browser model to load: a model in the browser's cache loads well within it.
-const MODEL_HOLD_MS = 10000;
+// How long the opening card waits to learn whether the browser model is already in the browser's cache, and the longest
+// a dark card or veil waits while the model sets up on the GPU.
+const CACHE_CHECK_MS = 2500, SETUP_HOLD_MS = 30000;
 // The clock's pace while it jumps (its last steps land near the minute asked for), before the story and after the
 // family meets, and how far a new pace must differ from the last to be asked for.
 const JUMP = 1, CALM = 6, PACE_STEP = 1.25, PACE_EVERY_MS = 1500;
@@ -82,15 +85,29 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   // Whether the shot on screen looks in through a window, so its cut waits for the floor to open.
   let inside = false;
   let left = false, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
+  // The model's setup on the GPU, started only while the screen is dark, and when it started.
+  let setup: Promise<boolean> | null = null, setupDone = false, setupFrom = 0;
+  const setUp = (): void => {
+    if (setup || !d.writer?.fetched()) return;
+    setupFrom = performance.now();
+    setup = d.writer.setUp().finally(() => { setupDone = true; });
+    // The clock waits while the screen is dark, so no story moment passes unseen.
+    d.pace(paced = JUMP);
+  };
+  const settingUp = (): boolean => !!setup && !setupDone && performance.now() - setupFrom < SETUP_HOLD_MS;
+  // Messages passed on from a shot that ended before its message showed, by the shot that shows them instead.
+  const carried = new Map<string, FilmMessage>();
+  const messageOf = (s: FilmShot): FilmMessage | undefined => s.message ?? carried.get(s.id);
   // Each shot's message, and the shots whose message the model was asked for (else only the authored line).
   const asked = new Map<string, Narration>(), live = new Map<string, number>();
   // Asks for a shot's message, or asks again once the model is ready if it was not when first asked.
   const ask = (s: FilmShot): void => {
-    if (!s.message || live.has(s.id) || (asked.has(s.id) && !d.writer?.ready())) return;
+    const message = messageOf(s);
+    if (!message || live.has(s.id) || (asked.has(s.id) && !d.writer?.ready())) return;
     asked.get(s.id)?.cancel();
     const model = d.writer?.ready() ? d.writer.tell : undefined;
     if (model) live.set(s.id, performance.now());
-    asked.set(s.id, writeMessage(s.message, model));
+    asked.set(s.id, writeMessage(message, model));
   };
   const agent = (id: string): LiveAgent | undefined => {
     if (raw !== seen) { seen = raw; agents = normalizeLiveFrame(raw)?.agents ?? []; }
@@ -180,11 +197,25 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const off = ((now - minute + 720) % 1440 + 1440) % 1440 - 720;
     return off >= -1 && off <= 8;
   };
+  // Passes a shot's message on to the next shot without one, with what was asked for it.
+  function carry(from: FilmShot): void {
+    const message = messageOf(from), to = shots.slice(index + 1).find(s => !messageOf(s));
+    if (!message || !to) return;
+    carried.set(to.id, message);
+    const said = asked.get(from.id), at = live.get(from.id);
+    asked.delete(from.id);
+    live.delete(from.id);
+    if (said) asked.set(to.id, said);
+    if (at !== undefined) live.set(to.id, at);
+  }
+  // A shot following someone on their way, once they have arrived: it would show them where its words say they are not.
+  const over = (shot: FilmShot): boolean => arrived && shot.subject.type === "person";
   function begin(next: number): void {
     index = next;
     const shot = shots[index];
     if (!shot) return finish();
-    // The opening also waits behind its card while the browser model loads: setting it up on the GPU holds frames back.
+    if (over(shot)) { carry(shot); return begin(index + 1); }
+    // The opening card also waits to learn whether the browser model is in the cache: if it is, the card hides its setup.
     const hold = index === 0 && !!d.writer?.loading();
     if (shot.at && (hold || !near(shot.at.minute))) {
       // Behind the veil, the title card names the time while the clock jumps there. The jump starts once the veil is
@@ -234,13 +265,15 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     window.setTimeout(() => {
       if (!playing) return;
       change();
-      const start = performance.now();
-      let last = 0, calm = 0;
+      let start = performance.now(), last = 0, calm = 0;
       const clear = (now: number): void => {
         if (!playing) return;
         // A floor opened for the first time loads its furniture and shaders: the calm counts from when it is open.
         calm = last && now - last < CALM_FRAME_MS && (!inside || !!pane.dataset["cutaway"]) ? calm + 1 : 0;
         last = now;
+        // The screen is dark: a downloaded model sets up here, and the view settles again after it.
+        setUp();
+        if (settingUp()) { start = performance.now(); requestAnimationFrame(clear); return; }
         if ((d.tilesPending() > 0 || calm < CALM_FRAMES) && performance.now() - start < SETTLE_MS) { requestAnimationFrame(clear); return; }
         shade(false);
         cutting = false;
@@ -250,8 +283,9 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     }, dark ? 0 : DIP_MS);
   }
   function message(shot: FilmShot, elapsed: number): void {
-    if (!shot.message || filled) return;
-    if (!bubble && elapsed >= TYPING_S) bubble = chat.typing(shot.message.from.first);
+    const message = messageOf(shot);
+    if (!message || filled) return;
+    if (!bubble && elapsed >= TYPING_S) bubble = chat.typing(message.from.first);
     ask(shot);
     const said = asked.get(shot.id);
     // The model's words are waited for a while after they were asked, but the message still lands within its shot.
@@ -267,7 +301,10 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     if (!shot) return;
     if (jumping) {
       const waited = performance.now() - waitFrom;
-      if (!near(shot.at?.minute ?? 0) && waited < SEEK_WAIT_MS || index === 0 && d.writer?.loading() && waited < MODEL_HOLD_MS) return;
+      // Once the card is dark, a model already in the cache sets up behind it.
+      if (index === 0 && waited >= 0) setUp();
+      const checking = index === 0 && !setup && !!d.writer?.loading() && waited < CACHE_CHECK_MS;
+      if (!near(shot.at?.minute ?? 0) && waited < SEEK_WAIT_MS || checking || settingUp()) return;
       jumping = false;
       title.dataset["state"] = "out";
       return run(shot);
@@ -277,6 +314,10 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const elapsed = (performance.now() - began) / 1000;
     message(shot, elapsed);
     chat.status(d.writer && !d.writer.ready() && d.writer.loading() ? "Loading the small model in your browser…" : "");
+    if (over(shot) && elapsed >= 2) {
+      if (!filled) carry(shot);
+      return begin(index + 1);
+    }
     if (elapsed >= shot.max || (elapsed >= shot.min && cue(shot.until))) begin(index + 1);
   }
   function reset(): void {
@@ -285,6 +326,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     for (const said of asked.values()) said.cancel();
     asked.clear();
     live.clear();
+    carried.clear();
     index = -1;
     cutting = jumping = false;
     veil.hidden = title.hidden = true;
