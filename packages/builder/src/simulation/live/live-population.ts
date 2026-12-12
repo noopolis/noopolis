@@ -4,7 +4,7 @@ import {
   CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
-import { bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
+import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
 import type { LiveWorld } from "./live-routines.ts";
@@ -141,7 +141,7 @@ function bindPlaceWalkNodes(
         fallbackDist = d2;
         fallbackNode = nodeIdx;
       }
-      if (baked && nearObserver(px, pz, avoidObservers)) continue;
+      if (baked && !placeId.startsWith("osm-building-") && nearObserver(px, pz, avoidObservers)) continue;
       if (d2 < bestDist) {
         bestDist = d2;
         bestNode = nodeIdx;
@@ -265,6 +265,8 @@ export function installPopulationCohorts(
   const leaves = resolvePopulationGroups(settings);
   const named = new Set(leaves.flatMap(leaf => [...leaf.home?.places ?? [], ...leaf.work?.places ?? []]));
   const assignedPlaces = baked.length ? societyPlaces(project).filter(p => named.has(p.id) && !outdoorIds.has(p.id)) : [];
+  const addresses = session.flowDetail ? populationAddresses(streets?.city.mapCity, named, project.mapArea) : [];
+  assignedPlaces.push(...addresses);
   const basePlaces: PopulationPlace[] = baked.length
     ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...bakedById.values()]
     : societyPlaces(project);
@@ -313,11 +315,13 @@ export function installPopulationCohorts(
     staggerWakeMinutes: 20,
   });
   if (!compiled.memberCount) return;
+  for (const address of addresses) bakedById.set(address.id, address);
   if (session.flowDetail) {
     const ids = leaves.map(leaf => leaf.id).sort((a, b) => b.length - a.length);
     session.populationDay = {
       seed: settings.seed ?? world.clock.seed ?? project.id,
       roles: Object.fromEntries(Object.keys(compiled.cohorts).map(group => [group, ids.find(id => group === id || group.startsWith(id + "-")) ?? group])),
+      purposes: Object.fromEntries(leaves.filter(leaf => leaf.work).map(leaf => [leaf.id, leaf.work!.affordance])),
       uses: Object.fromEntries([...places, ...assignedPlaces].map(p => [p.id, p.use ?? p.kind ?? "place"])),
       offset: 0,
     };

@@ -114,3 +114,21 @@ cohorts:
   expect(worked).toBeGreaterThan(0);
   expect(recording.runRecord().length).toBeGreaterThan(0);
 });
+
+test("a repeat shopper visits a fixed shop without joining the staff or making sales", () => {
+  const detail = take(1).sample.crowd!.detail!;
+  detail.clock!.roles.staff = "regulars";
+  detail.clock!.purposes = { regulars: "shopping" };
+  const phases = [0, 1, 2, 3].map(step => memberTask(detail, "staff.0", 540 + step / 12).activity);
+  expect(phases).toContain("shopping");
+  expect(workBatches(detail, 36).has("store")).toBe(false);
+  expect(workBatches(detail, 36).has("bank")).toBe(true);
+});
+
+test("later days stamp decisions and work with the same absolute tick as replay", () => {
+  const later = { ...input, settings: { ...input.settings, populationDay: { ...input.settings.populationDay!, offset: 1440 } } };
+  const sample = take(1).sample, events: LiveStep["events"] = [];
+  populationDay(later, sample, events);
+  expect(events.map(e => e.payload.tick)).toEqual([5761, 5761, 5761]);
+  expect(sample.crowd!.detail!.clock!.minute).toBe(1980);
+});

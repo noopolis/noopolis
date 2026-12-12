@@ -292,7 +292,7 @@ export interface SessionSettings {
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
   flowDetail?: "v1";
-  populationDay?: { seed: string; roles: Record<string, string>; uses: Record<string, string>; offset: number };
+  populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];

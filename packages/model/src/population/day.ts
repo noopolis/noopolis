@@ -17,7 +17,7 @@ export interface PopulationDay {
   places: string[];
   stays: Record<string, string>;
   bindings: Record<string, Record<string, string>>;
-  clock?: { seed: string; minute: number; roles: Record<string, string>; uses: Record<string, string> };
+  clock?: { seed: string; minute: number; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string> };
 }
 
 export function crowdMember(day: PopulationDay, id: string) {
@@ -26,7 +26,8 @@ export function crowdMember(day: PopulationDay, id: string) {
   const place = (row?: string) => row ? day.places[row.charCodeAt(index) - 1] : undefined;
   const home = place(anchors?.["home"]), work = place(anchors?.["work"]);
   const role = day.clock?.roles[group] ?? day.clock?.roles[group.replace(/-riders$/, "")] ?? day.clock?.roles[group.replace(/-[a-z]+-riders$/, "")] ?? group;
-  return { id, home, work, role, at: place(day.stays[group]) };
+  const purpose = day.clock?.purposes?.[role] ?? "work";
+  return { id, home, work, role, purpose, at: place(day.stays[group]) };
 }
 
 export const SHIFT_MINUTES = 15;
@@ -52,15 +53,15 @@ export function shiftOutcome(seed: string, id: string, slot: number) {
 
 /** Each operation has four recorded phases, expanded only when somebody observes the member. */
 export function memberTask(day: PopulationDay, id: string, minute: number) {
-  const { work, home, at, role } = crowdMember(day, id);
+  const { work, home, at, role, purpose } = crowdMember(day, id);
   const seed = day.clock?.seed ?? "", memory = dailyMemory(seed, id, minute);
   const outcome = shiftOutcome(seed, id, Math.floor(minute / SHIFT_MINUTES));
   const use = at && day.clock?.uses[at];
   const check = memory.yesterday === "failure" || memory.memory === "busy counter";
   const actions = at === home ? ["resting", "reading", "resting", "eating"]
     : use === "park" ? [memory.memory === "crowded bench" ? "standing" : "sitting", "reading", "watching", "resting"]
-    : at !== work ? ["browsing", "waiting", "shopping", "browsing"]
-    : role.includes("student") ? ["reading", "writing", "reading", "studying"]
+    : at === work && purpose === "school" ? ["reading", "writing", "reading", "studying"]
+    : at !== work || purpose !== "work" ? ["browsing", "waiting", "shopping", "browsing"]
     : role.includes("cashier") ? ["taking", "scanning", check ? "checking" : "packing", outcome === "failure" ? "retrying" : "handing"]
     : use === "bank" ? ["serving", "checking", "writing", outcome === "failure" ? "retrying" : "handing"]
     : ["working", check ? "checking" : "sorting", "writing", "working"];

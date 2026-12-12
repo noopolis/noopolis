@@ -6,26 +6,28 @@ import type { SessionInput, SimEvent, SimSample } from "./live-types.ts";
 export function populationDay(input: SessionInput, sample: SimSample, events: SimEvent[]): void {
   const settings = input.settings.populationDay, day = sample.crowd?.detail;
   if (!settings || !day) return;
-  const { seed, roles, uses, offset } = settings;
+  const { seed, roles, purposes, uses, offset } = settings;
   const dt = input.minutesPerTick ?? 1;
+  const tick = sample.tick + Math.round(offset / dt);
   const minute = input.settings.startMinute + offset + sample.tick * dt;
-  day.clock = { seed, roles, uses, minute };
+  day.clock = { seed, roles, ...(purposes ? { purposes } : {}), uses, minute };
   const slot = Math.floor(minute / SHIFT_MINUTES);
   if (slot !== Math.floor((minute - dt) / SHIFT_MINUTES)) {
     for (const [place, value] of workBatches(day, slot)) {
-      events.push({ kind: "population.work", payload: { place, tick: sample.tick, value } });
+      events.push({ kind: "population.work", payload: { place, tick, value } });
     }
   }
   // One event stores a deterministic decision stream for all the occupied places. The sample
   // carries the membership, clock and anchors. This keeps observation independent of camera edits.
-  events.push({ kind: "population.decisions", payload: { tick: sample.tick, value: { version: 1, seed, minute, seconds: dt * 60 } } });
+  events.push({ kind: "population.decisions", payload: { tick, value: { version: 1, seed, minute, seconds: dt * 60 } } });
 }
 
 export function workBatches(day: PopulationDay, slot: number) {
   const result = new Map<string, { success: number; failure: number; sales: number }>();
   for (const [group, row] of Object.entries(day.stays)) {
     const work = day.bindings[group]?.["work"];
-    if (!work) continue;
+    const role = day.clock?.roles[group] ?? group;
+    if (!work || (day.clock?.purposes?.[role] ?? "work") !== "work") continue;
     for (let i = 0; i < row.length; i++) {
       const code = row.charCodeAt(i);
       if (!code || code !== work.charCodeAt(i)) continue;

@@ -114,7 +114,8 @@ function isPopulationDay(raw: unknown): raw is PopulationDay {
     || !day.walks.every(w => w && text(w.to) && text(w.start) && Array.isArray(w.members) && w.members.every(text)
       && Array.isArray(w.path) && w.path.length >= 4 && w.path.length % 2 === 0 && w.path.every(num)
       && Array.isArray(w.approach) && w.approach.length % 2 === 0 && w.approach.every(num))) return false;
-  if (day.clock && (!num(day.clock.minute) || typeof day.clock.seed !== "string" || !strings(day.clock.roles) || !strings(day.clock.uses))) return false;
+  if (day.clock && (!num(day.clock.minute) || typeof day.clock.seed !== "string" || !strings(day.clock.roles)
+    || (day.clock.purposes !== undefined && !strings(day.clock.purposes)) || !strings(day.clock.uses))) return false;
   verified.add(raw);
   return true;
 }
