@@ -24,8 +24,8 @@ const GOLDEN: Golden = {
   // wear it at every level, its main forms only from afar, never below their ground. Houseboats float on their hull's
   // band; its stripe, deck rails and fenders come with the street detail, as do the period gables, hoisting beams and
   // chimneys of the houses the 3D BAG roofs and the map dates.
-  tileVertices: 9027861,
-  tileHash: "bf4f6835f7eb5277",
+  tileVertices: 9016491,
+  tileHash: "676ac434cec5dbb1",
   sheds: "3171a402ab0ce3e9",
 };
 
