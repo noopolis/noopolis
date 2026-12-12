@@ -90,9 +90,10 @@ export function neighbourPose(n: Neighbour, t: number, scale: number): StreetPos
   offstage: false, scale: size, windowLit: true, standsOn: n.spot.building, rest: { kind: "stand", act, ...(lean && { sill: STAND_INSIDE - SILL }) } };
 }
 
-// Whether a point is on the canvas, give or take a window's width.
-const onScreen = (camera: SceneCamera, at: Point): boolean => {
-  const { x, y } = camera.project(at), m = 40;
+// Whether something `size` units across at `at` shows on the canvas.
+const onScreen = (camera: SceneCamera, at: Point, size: number): boolean => {
+  const { x, y, depth } = camera.project(at), eye = camera.perspective;
+  const m = size * (eye ? eye.focal / Math.max(eye.near, -depth) : camera.scale);
   return x > -m && x < camera.w + m && y > -m && y < camera.h + m;
 };
 
@@ -107,8 +108,9 @@ export interface StreetApplause {
   /** The still props of the last frame posed: the lit rooms and every window leaf, outside the walkers and vehicles. */
   readonly props: readonly StreetPose[];
   /** The props drawn as instances by `build`, each built again only when it moves (street-prop-instances.ts), with the
-   * home windows open where `cut` leaves their walls up (street-home-windows.ts wallsUp). Seen through `camera`, a
-   * neighbour's leaves draw only where they would draw a person near: farther off, the open pane alone reads. */
+   * home windows open where `cut` leaves their walls up (street-home-windows.ts wallsUp). Seen through `camera`, only
+   * what shows on the canvas draws, and a neighbour's leaves only where they would draw a person near: farther off, the
+   * open pane alone reads. */
   instances(build: (poses: readonly StreetPose[]) => TrafficInstance[], cut?: Cutaway, camera?: SceneCamera): TrafficInstance[];
   /** The figures of the scene mesh left out as of the last instances: an open home window's glass. */
   readonly shut: ReadonlySet<string>;
@@ -141,8 +143,9 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     instances(build, cut, camera) {
       const up = home?.wallsUp(cut);
       shut = up?.shut ?? shut;
-      const near = camera ? leaves.filter((leaf) => leaf.at && drawnNear(camera, leaf.at, 1) && onScreen(camera, leaf.at)) : leaves;
-      drawn ??= kept(props.concat(near, up?.props ?? []), build);
+      const seen = (pose: StreetPose, size: number): boolean => !camera || !pose.at || onScreen(camera, pose.at, size);
+      const near = leaves.filter((leaf) => seen(leaf, 1) && (!camera || !leaf.at || drawnNear(camera, leaf.at, 1)));
+      drawn ??= kept(props.filter((prop) => seen(prop, 2)).concat(near, up?.props ?? []), build);
       return up?.people.length ? drawn.concat(build(up.people)) : drawn;
     },
     get shut() { return shut; },

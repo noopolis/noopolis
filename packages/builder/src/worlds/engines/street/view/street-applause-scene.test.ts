@@ -41,6 +41,14 @@ test("Almagro's block claps at 21:00 on 25 March 2020 from opened windows and ba
     return built.filter((model) => model.startsWith("window-leaf"));
   };
   assert.equal(drawn(1).length, 0, "no leaves on far windows");
+  assert.ok(built.some((model) => model.startsWith("window-room")), "the rooms in view draw");
+  // Looking away from the block, none of it draws.
+  const away = streetApplause(city, project, 1);
+  built.length = 0;
+  away.poses(...run(21 * 60 + 1.6));
+  away.instances((props) => { built.push(...props.map((p) => String(p.vehicleModel))); return []; }, undefined,
+    sceneCamera([x + 400, x + 500, z + 400, z + 500], 10, { yaw: .3, tilt: .3, zoom: 1, orbitPan: { x: 0, y: 0 } }, 1280, 800));
+  assert.equal(built.length, 0, "nothing drawn off the canvas");
   assert.ok(drawn(4).length > 0, "leaves on a window framed close");
   applause.poses(...run(20 * 60 + 59.95));
   assert.equal(of("window-room").length, starting);
