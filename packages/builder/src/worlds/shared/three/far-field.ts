@@ -168,6 +168,10 @@ export class FarField {
       return emit(part, material);
     const model = position.data.array, data = instance.data.array;
     if (!(model instanceof Float32Array) || !(data instanceof Float32Array) || (part.index?.count ?? model.length / 6) > 1800 * 3) return emit(part, material);
+    // The far tree model is already two crossed cards (six or eight faces).
+    // Splitting it duplicates the visible trees during a fade and takes atlas
+    // slots from much larger shapes. Keep its original shadow stream for both passes.
+    if (data[10] === 8 && model.length <= 8 * 18) return emit(part, material);
     if ((this.baked || this.atlases.size >= atlasLimit) && !this.atlases.has(model)) return emit(part, material);
     const b = sphere(model), count = mesh.instanceCount;
     if (!b.radius || !count) return emit(part, material);

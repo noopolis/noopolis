@@ -71,7 +71,8 @@ it("replaces only the landmark span and reuses a still view's depth and normal s
 
 it("borrows a fully distant tree group's instance buffer and leaves it intact when the cards retire", () => {
   const { materials, far } = setup();
-  const { geometry, stream } = instanceStream(model, 2);
+  const crown = new Float32Array(Array.from({ length: 10 }, () => [...model]).flat());
+  const { geometry, stream } = instanceStream(crown, 2);
   geometry.instanceCount = 2;
   for (const i of [0, stream.stride]) {
     stream.array[i + 3] = stream.array[i + 4] = stream.array[i + 11] = 1;
@@ -148,6 +149,29 @@ it("changes the dither on a tilt with no zoom or instance edits, then retires th
   expect(renderer.render).toHaveBeenCalledTimes(1);
   draw(.45);
   expect(renderer.render).toHaveBeenCalledTimes(2);
+  far.dispose();
+  materials.dispose();
+});
+
+it("keeps the existing crossed tree cards without another bake, buffer or dither pass", () => {
+  const { materials, renderer, far } = setup();
+  const solid = materials.model(true, "solid");
+  for (const faces of [6, 8]) {
+    const crossed = new Float32Array(Array.from({ length: faces }, () => [...model]).flat());
+    const { geometry, stream } = instanceStream(crossed, 2);
+    geometry.instanceCount = 2;
+    for (const i of [0, stream.stride]) {
+      stream.array[i + 3] = i ? 1.8 : 1;
+      stream.array[i + 4] = stream.array[i + 11] = 1;
+      stream.array[i + 10] = 8;
+    }
+    const emit = vi.fn();
+    far.begin(frame(1));
+    far.draw(geometry, solid, emit);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(geometry, solid);
+    geometry.dispose();
+  }
+  expect(renderer.render).not.toHaveBeenCalled();
   far.dispose();
   materials.dispose();
 });
