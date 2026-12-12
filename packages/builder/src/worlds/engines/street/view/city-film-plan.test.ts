@@ -69,6 +69,11 @@ test("the facts say why the family is there and what happens there, and a line m
   assert.ok(facts.includes("Oude Kerk is the oldest church in the city: services and organ recitals."));
   const reply = filmPlan(story, "Amsterdam", { golden: GOLDEN }).find(s => s.id === "waiting")!.message!;
   assert.match(reply.ask, /where you are a church volunteer/);
+  // The authored fallback carries the same kind of detail, and passes the same check.
+  const plan = filmPlan(story, "Amsterdam", { golden: GOLDEN }), line = (id: string) => plan.find(s => s.id === id)!.message!;
+  assert.deepEqual(["leave", "waiting", "together"].map(id => line(id).authored), ["Leaving home now for my verger work at Oude Kerk.",
+    "I am here at Oude Kerk for my church volunteer work. See you here, Greet!", "Made it to Oude Kerk. With Wim now, ready for my verger work."]);
+  for (const id of ["leave", "waiting", "together"]) assert.equal(groundedMessage(line(id).authored, line(id)), line(id).authored);
   assert.equal(groundedMessage("I am waiting here, and I will see you soon.", reply), null);
   assert.equal(groundedMessage("I'm at the church, the organ recitals start soon. See you, Greet!", reply), "I'm at the church, the organ recitals start soon. See you, Greet!");
   // A guidebook line or the facts read back is no message.

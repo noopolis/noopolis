@@ -275,7 +275,7 @@ pointer opened in full.
   0.5B Instruct in the browser model worker (`workbench/shared/family-writer.ts`): the film downloads the model files
   only (no GPU work, so no frame stalls) and sets the model up on the GPU only behind a dark card or a cut's veil,
   playing authored lines until then. A line is kept only when grounded in the story's facts and carrying the story
-  (`city-film-messages.ts`: no small talk, a story word), with one retry, else the authored line. Each call shows in
+  (`city-film-messages.ts`: a concrete detail from the facts, such as where, what someone does there or why; no small talk, guidebook lines or facts read back), with one retry, else the authored line, which carries the same detail. A street shot's eye never stands in a building or a drawn vehicle, nor with one between it and its subject (`followPose`, `vehicleObstacles`; `scripts/tour-frames-probe.ts` checks every drawn frame). Each call shows in
   the events console beside the storyteller's (`recordTourCall`). Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go

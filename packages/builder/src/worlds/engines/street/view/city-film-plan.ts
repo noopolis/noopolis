@@ -94,21 +94,24 @@ function messages(story: FilmStory, city: string): Record<"leave" | "reply" | "h
   // Words of a walk, for the messages of someone already there; and of arriving, for someone still on the way.
   const walking = ["walking", "leaving", "heading", "cycling", "way"], arriving = ["arrived", "made", "reached"];
   const doing = (p: FilmCast): string => p.role ? ", where you are " + article(p.role.toLowerCase()) : "";
+  // The authored lines carry the same detail a model's must: what someone does there, when the design says.
+  const work = (p: FilmCast | undefined): string | undefined => p?.role && "my " + p.role.toLowerCase() + " work";
   return {
     leave: { from: leaver, to: family, facts, ask: "You are leaving home now for " + meet.name + doing(leaver) + ". Tell your family where you are " +
         "going and why, with one thing from the facts (who is there, what you do there or what happens there).",
-      authored: "Leaving home now, on my way to " + meet.name + ".", avoid: [...firsts([leaver, ...staying]), ...arriving], details },
+      authored: work(leaver) ? "Leaving home now for " + work(leaver) + " at " + meet.name + "." : "Leaving home now, on my way to " + meet.name + ".", avoid: [...firsts([leaver, ...staying]), ...arriving], details },
     reply: host && { from: host, to: [leaver, ...family.filter(f => f !== host)], facts,
       ask: "You" + (waiting.length > 1 ? " and " + list(waiting.filter(w => w !== host).map(w => w.first)) : "") + " are at " + meet.name + doing(host) +
         ". Answer " + leaver.first + ": say where you are and one thing from the facts about it (what you do there or what happens there).",
-      authored: (waiting.length > 1 ? list(waiting.filter(w => w !== host).map(w => w.first)) + " and I are" : "I am") + " here at " + short + ". See you soon!",
+      authored: (waiting.length > 1 ? list(waiting.filter(w => w !== host).map(w => w.first)) + " and I are" : "I am") + " here at " + short +
+        (work(host) ? " for " + work(host) + ". See you here, " + leaver.first + "!" : ". See you soon!"),
       avoid: [...firsts([host, ...staying]), ...walking], details },
     home: kid && { from: kid, to: [leaver, ...waiting], facts,
       ask: "You are at home. Ask " + leaver.first + " to say hello to " + list(waiting.map(w => w.first)) + " at " + meet.name + " for you.",
       authored: "Say hello to " + list(waiting.map(w => w.first)) + " at " + short + " from home!", avoid: [kid.first], details },
     here: { from: leaver, to: family, facts, ask: "You have arrived at " + meet.name + " and are with " + list(waiting.map(w => w.first)) +
         " now. Tell your family, with one thing from the facts about " + meet.name + ".",
-      authored: "Made it to " + short + ". With " + list(waiting.map(w => w.first)) + " now.", avoid: [...firsts([leaver, ...staying]), ...walking],
+      authored: "Made it to " + short + ". With " + list(waiting.map(w => w.first)) + " now" + (work(leaver) ? ", ready for " + work(leaver) : "") + ".", avoid: [...firsts([leaver, ...staying]), ...walking],
       details },
   };
 }
