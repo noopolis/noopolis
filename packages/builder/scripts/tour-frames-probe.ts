@@ -10,7 +10,8 @@
 // PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile; PROBE_LIGHT=1 leaves WebGL
 // unwrapped (no draw, upload or GPU counts) for frame times undisturbed by the probe. `visible` leaves out the frames
 // behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them. PROBE_NO_GPU=1 hides
-// WebGPU from the page, so the film writes no live messages and loads no browser model.
+// WebGPU from the page, so the film writes no live messages and loads no browser model. PROBE_WARM=1 first plays the
+// tour once in the same browser profile, so the measured tour finds the browser model in the cache.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -87,7 +88,15 @@ async function main(origin: string, out: string): Promise<void> {
   const site = origin === "dist" ? await serveDist() : null;
   const browser = await launchChrome();
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(process.env["PROBE_DPR"] ?? 1) });
+    const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: Number(process.env["PROBE_DPR"] ?? 1) });
+    if (process.env["PROBE_WARM"] === "1") {
+      const warm = await context.newPage();
+      await open(warm, site ? site.origin : origin);
+      await play(warm);
+      await ended(warm);
+      await warm.close();
+    }
+    const page = await context.newPage();
     const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     await open(page, site ? site.origin : origin);
