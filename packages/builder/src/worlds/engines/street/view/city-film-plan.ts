@@ -75,7 +75,7 @@ function messages(story: FilmStory, city: string): Record<"leave" | "reply" | "h
       authored: "Leaving home now, on my way to " + meet.name + ".", avoid: firsts([leaver, ...staying]) },
     reply: host && { from: host, to: [leaver, ...family.filter(f => f !== host)], facts,
       ask: "You" + (waiting.length > 1 ? " and " + list(waiting.filter(w => w !== host).map(w => w.first)) : "") + " are at " + meet.name + ". Answer " +
-        leaver.first + " that you will see " + leaver.first + " soon.",
+        leaver.first + ": you are waiting there and will see each other soon.",
       authored: (waiting.length > 1 ? list(waiting.filter(w => w !== host).map(w => w.first)) + " and I are" : "I am") + " here at " + short + ". See you soon!",
       avoid: firsts([host, ...staying]) },
     home: kid && { from: kid, to: [leaver, ...waiting], facts, ask: "You are at home. Ask " + leaver.first + " to say hello to " + list(waiting.map(w => w.first)) + " for you.",
