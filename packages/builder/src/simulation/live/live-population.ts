@@ -2,7 +2,7 @@
 // instruments, and binds each used place's `at` node on the pedestrian navigation graph.
 import {
   CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
-  type PopulationPlace, type Society,
+  type AnchorSpec, type PopulationPlace, type Society,
 } from "@noopolis/model";
 import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
@@ -245,6 +245,14 @@ function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: Liv
 export const observesPopulation = (preset: string | undefined, map: string | undefined): boolean =>
   preset === "population/amsterdam-centre" && map === "amsterdam";
 
+// A numbered OSM building belongs to one map. On relocation keep venues that move with the society and let
+// the host choose other addresses by affordance. Project-specific choices are applied after the preset.
+function relocatedAnchor(anchor: AnchorSpec, venues: ReadonlySet<string>): AnchorSpec {
+  if (!anchor.places) return anchor;
+  const places = anchor.places.filter(id => venues.has(id));
+  return { ...anchor, places: places.length ? places : undefined };
+}
+
 /** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
 export function installPopulationCohorts(
   project: Society,
@@ -252,9 +260,17 @@ export function installPopulationCohorts(
   session: SessionSettings,
   getStreets: LiveStreetsReader,
 ): ReadonlyMap<string, string> | undefined {
-  const settings = projectPopulation(project, populations.preset);
-  if (!settings) return;
+  if (!project.population && !project.populationSettings) return;
   const streets = getStreets();
+  const settings = projectPopulation(project, (slug, version) => {
+    const preset = populations.preset(slug, version);
+    if (!preset?.groups || slug !== "amsterdam-centre" || streets?.city.mapCity === "amsterdam") return preset;
+    const venues = new Set([...project.teams, ...(project.outdoorPlaces ?? [])].map(place => place.id));
+    return { ...preset, groups: preset.groups.map(group => ({ ...group,
+      ...(group.home && { home: relocatedAnchor(group.home, venues) }), ...(group.work && { work: relocatedAnchor(group.work, venues) }),
+    })) };
+  });
+  if (!settings) return;
   if (observesPopulation(project.population, streets?.city.mapCity)) session.flowDetail = "v1";
   const observers = observerPoints(world);
   const baked = bakedPopulationPlaces(
@@ -269,7 +285,7 @@ export function installPopulationCohorts(
   const leaves = resolvePopulationGroups(settings);
   const named = new Set(leaves.flatMap(leaf => [...leaf.home?.places ?? [], ...leaf.work?.places ?? []]));
   const assignedPlaces = baked.length ? societyPlaces(project).filter(p => named.has(p.id) && !outdoorIds.has(p.id)) : [];
-  const addresses = session.flowDetail ? populationAddresses(streets?.city.mapCity, named, project.mapArea) : [];
+  const addresses = populationAddresses(streets?.city.mapCity, named, project.mapArea);
   assignedPlaces.push(...addresses);
   const basePlaces: PopulationPlace[] = baked.length
     ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...bakedById.values()]
