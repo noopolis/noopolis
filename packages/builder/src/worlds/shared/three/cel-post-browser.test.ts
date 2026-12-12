@@ -8,6 +8,7 @@ import { test } from "vitest";
 import { driver, launchChrome } from "../../../../scripts/chrome-driver.ts";
 
 interface CelCheck {
+  column: number[];
   plain: number[][];
   cel: number[][];
   pixel: number[][];
@@ -63,10 +64,16 @@ test("cel shading inks silhouettes, keeps flat planes flat and costs nothing whi
           const cel = shot("current", true), celMem = renderer.memory();
           shot("current", false);
           const offMem = renderer.memory();
+          // At DPR 2 the thin radius is 1.5 texels. Check across rows on the slope, away from edges.
+          pinCelShading(true);
+          renderer.paint({ ...frame, ratio: 2 });
+          const pixels = new Uint8Array(4 * 160);
+          gl.readPixels(480, 320, 1, 160, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+          const column = Array.from({ length: 160 }, (_, i) => pixels[4 * i]);
           const pixel = shot("pixel", false), pixelCel = shot("pixel", true);
           pinLook(null); pinCelShading(null);
           renderer.dispose();
-          return { plain, cel, pixel, pixelCel, plainMem, celMem, offMem, afterDispose: renderer.memory() };
+          return { column, plain, cel, pixel, pixelCel, plainMem, celMem, offMem, afterDispose: renderer.memory() };
         };
       `,
       resolveDir: new URL(".", import.meta.url).pathname,
@@ -99,6 +106,9 @@ test("cel shading inks silhouettes, keeps flat planes flat and costs nothing whi
   const inside = result.cel.slice(edge + 8);
   for (const px of inside) for (let ch = 0; ch < 3; ch++) assert.ok(Math.abs(px[ch]! - inside[0]![ch]!) <= 2, `flat inside: ${px} vs ${inside[0]}`);
   const plainInside = result.plain[edge + 20]!, celInside = inside[12]!;
+  for (const red of result.column) {
+    assert.ok(Math.abs(red - celInside[0]!) <= 2, `flat across DPR 2 rows: red ${red} vs ${celInside[0]}`);
+  }
   for (let ch = 0; ch < 3; ch++) {
     const ratio = (px: number[]): number => px[ch]! / value(px);
     assert.ok(Math.abs(ratio(plainInside) - ratio(celInside)) < 0.05, `hue kept: ${plainInside} vs ${celInside}`);
