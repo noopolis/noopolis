@@ -7,7 +7,7 @@ import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../sh
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
-import { doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
+import { carKind, setCarMesh, doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
 import { transitSetOf } from "../three/transit-sets.ts";
 
@@ -63,6 +63,23 @@ export function fleetDoors(pose: TrafficPose, cityId: string | undefined): numbe
     nose -= length;
   }
   return doors;
+}
+
+/** Build the city's surface fleets between frames before the first live train needs them.
+ * Door leaves use separate meshes only when a train actually opens them. */
+export function* prepareTransitCars(cityId: string | undefined, lines: Iterable<{ mode: string; vehicleModel: string; underground?: boolean | undefined }>) {
+  const seen = new Set<TrainSet>();
+  for (const line of lines) {
+    if (line.underground || !RAIL_MODES[line.mode]) continue;
+    const set = transitSetOf(cityId, line.vehicleModel, line.mode, 1)?.set;
+    if (!set || seen.has(set)) continue;
+    seen.add(set);
+    for (let i = 0; i < carCount(set); i++) {
+      const { role, raised } = carKind(set, i);
+      setCarMesh(set, role, raised, !!set.leaves);
+      yield;
+    }
+  }
 }
 
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */

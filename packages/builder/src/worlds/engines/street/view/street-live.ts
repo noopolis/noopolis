@@ -10,7 +10,7 @@ import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, t
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { transitConsists } from "./street-transit-consists.ts";
+import { prepareTransitCars, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
@@ -106,6 +106,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
     yield* walkers.prepareCrowd();
+    if (city.transit?.lines) yield* prepareTransitCars(city.mapCity, city.transit.lines.values());
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
     if (canHaveRoadTraffic) {
       yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
