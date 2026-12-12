@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { readFile } from "node:fs/promises";
 import { unzipSync, strFromU8 } from "fflate";
 import type { Locator } from "playwright-core";
-import { emptySociety, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
+import { emptySociety, readDesign, STORAGE, teamFields, sceneBranch, type Society } from "@noopolis/model";
 import { must } from "../shared/layout/layout-test-support.ts";
 import { options, open, signPoint } from "./skin-browser-test-support.ts";
 import { gridSociety } from "../../simulation/cities/index.ts";
@@ -115,7 +115,7 @@ test(
       page.getByRole("button", { name: "Export", exact: true }).click(),
     ]);
     const files = unzipSync(await readFile(await download.path()));
-    const design: Society = JSON.parse(strFromU8(must(files["noopolis.json"]))).society;
+    const design: Society = readDesign(strFromU8(must(files["noopolis.json"])));
     assert.deepEqual(design, saved);
     // No agent runs on a model, so the whole cast is the browser preview's organization and there is no root Spawnfile.
     assert.equal(files["Spawnfile"], undefined);
