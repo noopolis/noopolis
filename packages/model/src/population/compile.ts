@@ -39,6 +39,8 @@ export interface RailBoardPlace {
 
 export interface CompilePopulationOptions {
   settings: PopulationSettings;
+  /** Named sites available only to explicitly assigned cohorts, outside the area-wide statistical pool. */
+  assignedPlaces?: readonly PopulationPlace[];
   places: readonly PopulationPlace[];
   /** Map-edge rail stops for `railOrigin.board`, keyed by stop id. */
   railBoardPlaces?: readonly RailBoardPlace[] | undefined;
@@ -154,6 +156,8 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
   }
   const allPlaces = extraRailPlaces.length ? [...places, ...extraRailPlaces] : places;
 
+  const assigned = [...allPlaces, ...options.assignedPlaces ?? []];
+  for (const p of options.assignedPlaces ?? []) placeIds.add(p.id);
   const compileLeaf = (leaf: ResolvedLeafGroup): void => {
     const buckets = memberBuckets(preparedCategories, categoriesKey, leaf, seed, hasPlanner);
 
@@ -165,8 +169,8 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
     const workSpec = leaf.railDepart
       ? { affordance: "work", kinds: [portalKind(leaf.railDepart.portal)] }
       : leaf.work;
-    const homePlaces = resolveAnchorPlaces(homeSpec, allPlaces);
-    const workPlaces = workSpec ? resolveAnchorPlaces(workSpec, allPlaces) : undefined;
+    const homePlaces = resolveAnchorPlaces(homeSpec, homeSpec.places ? assigned : allPlaces);
+    const workPlaces = workSpec ? resolveAnchorPlaces(workSpec, workSpec.places ? assigned : allPlaces) : undefined;
     const anchors: Record<string, string[] | Record<string, number>> = { [homeAnchor]: homePlaces };
     trackPlaces(homePlaces);
     if (workAnchor && workPlaces) {
@@ -235,6 +239,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
           ? roundTo(Math.max(0.5, (spec.cohesion ?? (spec.kind === "tour" ? 8 : 5)) * walkSpeedScale), 2)
           : undefined;
         cohorts[cohortId] = {
+          ...(leaf.flowWindowSeconds && { flow_window_seconds: leaf.flowWindowSeconds }),
           count: slice.count,
           seed: cohortId,
           policy: policyId,

@@ -231,7 +231,7 @@ export interface BrowserOrganization {
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; flowDetail?: "v1"; record?: boolean }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
   simfileEngine?: SimfileEngine;
 }
@@ -291,6 +291,8 @@ export interface SessionSettings {
   transitLines?: Record<string, SessionTransitLineMeta>;
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
+  flowDetail?: "v1";
+  populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];

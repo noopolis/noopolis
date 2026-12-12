@@ -51,3 +51,28 @@ describe("Simfile events", () => {
     expect(simfileRecord(recorded, "messages", 3)).toBeNull();
   });
 });
+
+it("lists individual recorded counter decisions and opens the same record on a second scan", async () => {
+  const { scannedTick, recordingLine } = await import("../../../simulation/live/index.ts");
+  const frame = {
+    tick: 4, crowd: { at: { store: 1 }, travelling: 0, detail: {
+      version: 1, places: ["home", "store"], walks: [], stays: { staff: "\x02" }, bindings: { staff: { home: "\x01", work: "\x02" } },
+      clock: { seed: "morning", minute: 540, uses: { store: "market" }, roles: { staff: "cashiers" } },
+    } },
+  };
+  const events = [
+    { kind: "population.work", payload: { place: "store", value: { success: 5, failure: 1, sales: 3 } } },
+    { kind: "population.decisions", payload: { value: { version: 1, seconds: 20 } } },
+  ];
+  const line = recordingLine({ ...tick({ events }), frame });
+  const rows = simfileRows(scannedTick(line), name);
+  expect(rows.find(row => row.kind === "population.work")?.text).toContain("3 sales");
+  const actions = rows.filter(row => row.kind === "population.action");
+  expect(actions).toHaveLength(4);
+  const scan = actions.find(row => row.text.includes("scanning"))!;
+  expect(scan).toMatchObject({ agent: "staff.0", place: "store", tick: 4, type: "action" });
+  if (scan.ref.source !== "simfile") throw Error("not a recorded event");
+  expect(simfileRecord(scannedTick(line), scan.ref.list, scan.ref.index)).toMatchObject({
+    actor: "staff.0", payload: { value: { activity: "scanning", memory: { yesterday: expect.any(String) } } },
+  });
+});

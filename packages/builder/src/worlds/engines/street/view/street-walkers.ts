@@ -1,7 +1,7 @@
 // View-only walker LOD and on-demand crowd assembly for the street engine:
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
-import { cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
+import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
   DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
@@ -12,6 +12,7 @@ import {
   buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
+import { resolvePeople } from "../layout/street-crowd-lives.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -40,6 +41,8 @@ export interface WalkerFrameInput {
   readonly walkLinks?: ArrayLike<number> | undefined;
   /** Riders per cycle link from the live frame (`LiveFrame.cycleLinks`). */
   readonly cycleLinks?: ArrayLike<number> | undefined;
+  readonly progress?: number;
+  readonly tickSeconds?: number | undefined;
   readonly recordedCohortMoving: number;
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
@@ -121,6 +124,7 @@ export function streetCrowdIndex(city: StreetScene, project: Society): CrowdWalk
 
 export function createStreetWalkers(city: StreetScene, project: Society): StreetWalkers {
   const namedGroups = projectWalkerGroups(project);
+  const speakers = new Set((project.people ?? []).filter(person => agentBody(project, person) === "llm").map(person => person.id));
   const { seed, groupCycle, groupBands } = populationVisuals(project);
   // Bodies draw at the scene's body scale; the crowd keeps the street's pace and spacing.
   const scale = drawScale(city), street = city.residentScale ?? 1;
@@ -166,7 +170,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   return {
-    prepare({ camera, walkers, vehicles, crowd, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -235,11 +239,16 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         : undefined;
       const formedWalkers = applyGroupFormations(walkers, street, corridorLookup);
       const staying = new Map<string, StreetPose>();
+      const reserved: { x: number; z: number }[] = [];
       for (const pose of formedWalkers) {
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(outdoor, staying.values(), crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      squareOccupants(outdoor, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+        if (crowd?.detail) {
+          reserved.push(square);
+          if (!speakers.has(square.id) && (square.activity === "talking" || square.activity === "listening")) square = { ...square, activity: "browsing" };
+        }
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
         const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
           stride: square.stride, step: undefined, activity: square.activity };
@@ -247,7 +256,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           square.groupSize, false, false, square.activity);
       }, squareMemories, offCarriageway);
       const bowl = city.bleachers;
-      if (bowl) for (let i = 0; i < bowl.length; i++) {
+      if (bowl && !crowd?.detail) for (let i = 0; i < bowl.length; i++) {
         const seat = bowl[i]!, sitting = seat.kind === "seat";
         if (seat.kind !== "seat" && seat.kind !== "stair" && seat.kind !== "gate") continue;
         pushWalker(spot(seat.x, seat.y, seat.z, seat.heading ?? 0, sitting ? 0 : 0.55), groupCycle[i % groupCycle.length] ?? "coral", `bowl.${i}`, false, !sitting, undefined, 1, false, false, sitting ? "sitting" : "walking");
@@ -258,6 +267,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!at || at.length < 3) continue;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) continue;
+        if (crowd?.detail && !pose.inside) reserved.push({ x, z });
         const named = !pose.id.includes(".");
         const group = walkerGroupColor(pose.id, namedGroups);
         pushWalker(spot(x, y, z, pose.heading ?? 0, pose.stride ?? 0), group, pose.id, named, Boolean(pose.moving), pose,
@@ -339,7 +349,15 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
-      if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
+      if (crowd?.detail) {
+        const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
+        resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
+          const { id, x, y, z, heading, moving, activity } = person;
+          const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
+          const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
+          pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
+        }, offCarriageway, tickSeconds, reserved);
+      } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);

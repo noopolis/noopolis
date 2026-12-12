@@ -219,9 +219,10 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const figures = figureMap ? redWindowFigures(figureMap) : [];
       const claimed = new Set<string>();
       poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed);
-      poses.push(...crowdWindowPoses(figures, claimed, clock), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60));
+      if (!layer.frame?.crowd?.detail) poses.push(...crowdWindowPoses(figures, claimed, clock));
+      poses.push(...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
-      for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
+      if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({
         id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
       }));
@@ -356,11 +357,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : baseVehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick),
+        walkers: layer.frame?.crowd?.detail ? visibleWalkers : platformFlows(visibleWalkers, frameVehicles, renderTick),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
-        recordedCohortMoving,
+        recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
         renderTick: crowdClock(renderTick, layer.frame?.tickSeconds),
         overlay,
         selectedId,
