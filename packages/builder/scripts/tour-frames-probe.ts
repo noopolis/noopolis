@@ -9,7 +9,8 @@
 // card and message bubbles shown.
 // PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile; PROBE_LIGHT=1 leaves WebGL
 // unwrapped (no draw, upload or GPU counts) for frame times undisturbed by the probe. `visible` leaves out the frames
-// behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them.
+// behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them. PROBE_NO_GPU=1 hides
+// WebGPU from the page, so the film writes no live messages and loads no browser model.
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -29,6 +30,7 @@ async function open(page: Page, origin: string): Promise<void> {
     outline: false, inspectorOpen: false, cityTourOffer: true };
   await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
   await page.addInitScript(armFrames, process.env["PROBE_LIGHT"] === "1");
+  if (process.env["PROBE_NO_GPU"] === "1") await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "gpu", { get: () => undefined }));
   const url = origin + "canvas/?project=" + project.id + "&quality=high#world";
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 180000 });
