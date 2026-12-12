@@ -1,6 +1,6 @@
 // The shot list of a real city's tour film, as a short film tells its story (city-film-story.ts): an aerial over the
 // city at golden hour, a slow descent to the family's home, a look in through their window, the street as one of them
-// sets out, a look in on the family waiting at the place they meet, a short beat of the city's transit, the walk,
+// sets out, the walk, a look in on the family waiting at the place they meet, a short beat of the city's transit,
 // a descent as they arrive, the family together, and the rise back up over the city. Each shot has a length it keeps
 // to (a story moment it waits for may hold it up to its cap) and the family's message, if one is sent then. Pure.
 import type { FilmCast, FilmStory } from "./city-film-story.ts";
@@ -113,14 +113,15 @@ export function filmPlan(story: FilmStory, city: string, { golden, transit = tru
       at: { minute: start, label: start - open > 30 ? "Later that " + part : city }, title: "At home", caption: leaver.first + " is at home" + (staying.length ? " with " + list(staying.map(s => s.first)) : "") + ", about to go out." },
     { id: "leave", kind: "street", subject: { type: "person", id: leaver.id }, min: 8, max: 10, enter: "cut", title: leaver.first + " sets out",
       caption: leaver.first + " heads for " + meet.name + ".", message: said.leave },
+    // On the way straight after setting out: a short walk can end before a later shot, and this shot must show it.
+    { id: "walk", kind: "shoulder", subject: { type: "person", id: leaver.id }, min: 8, max: 10, enter: "cut", title: "On the way",
+      caption: leaver.first + " is on the way to " + meet.name + "." },
     { id: "waiting", kind: "window", subject: { type: "place", id: meet.id, person: waiting[0]?.id }, min: 8, max: 10, enter: "cut", title: meet.name,
       caption: there + (waiting.length > 1 ? " are" : " is") + " at " + meet.name + " already.", message: said.reply },
     transit && { id: "beat", kind: "aerial", subject: { type: "transit", near: meet.id }, min: 4, max: BEAT_CAP, enter: "cut", title: city,
       caption: "Trams keep the city moving." },
-    { id: "walk", kind: "shoulder", subject: { type: "person", id: leaver.id }, min: 8, max: 10, enter: "cut", title: "On the way",
-      caption: leaver.first + " is on the way to " + meet.name + ".", message: said.home },
     { id: "arrive", kind: "descent", subject: { type: "place", id: meet.id, person: leaver.id }, min: 6, max: STORY_CAP, until: "arrives", enter: "fly",
-      title: meet.name, caption: leaver.first + " reaches " + meet.name + "." },
+      title: meet.name, caption: leaver.first + " reaches " + meet.name + ".", message: said.home },
     { id: "together", kind: "window", subject: { type: "place", id: meet.id, person: leaver.id }, min: 10, max: 12, enter: "fly", title: "Together",
       caption: list([leaver.first, ...waiting.map(w => w.first)]) + " are together at " + meet.name + ".", message: said.here },
     { id: "finale", kind: "rise", subject: { type: "city" }, min: 9, max: 10, enter: "fly", title: city,

@@ -14,9 +14,9 @@ const GOLDEN = 18 * 60 + 10;
 
 test("the film tells its story in order: the city, the home, setting out, the family waiting, the walk, the meeting", () => {
   assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }).map(s => s.id),
-    ["opening", "home-descent", "home", "leave", "waiting", "beat", "walk", "arrive", "together", "finale"]);
+    ["opening", "home-descent", "home", "leave", "walk", "waiting", "beat", "arrive", "together", "finale"]);
   assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN, transit: false }).map(s => s.id),
-    ["opening", "home-descent", "home", "leave", "waiting", "walk", "arrive", "together", "finale"]);
+    ["opening", "home-descent", "home", "leave", "walk", "waiting", "arrive", "together", "finale"]);
 });
 
 test("no shot outlasts its cap: a story moment may hold a shot to the story cap, the transit beat is a glance", () => {
@@ -51,7 +51,7 @@ test("the opening plays in golden light and the story a few minutes before the l
 
 test("the messages go between the family, each from its facts, with an authored line that names no one else", () => {
   const shots = filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }), said = shots.filter(s => s.message);
-  assert.deepEqual(said.map(s => [s.id, s.message!.from.first]), [["leave", "Fatima"], ["waiting", "Marco"], ["walk", "Yara"], ["together", "Fatima"]]);
+  assert.deepEqual(said.map(s => [s.id, s.message!.from.first]), [["leave", "Fatima"], ["waiting", "Marco"], ["arrive", "Yara"], ["together", "Fatima"]]);
   const facts = storyFacts(BAKKER, "Amsterdam");
   for (const { message } of said) {
     assert.deepEqual(message!.facts, facts);
