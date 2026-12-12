@@ -84,7 +84,8 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   let playing = false, index = -1, began = 0, timer = 0, waitFrom = 0, cutting = false, jumping = false;
   // Whether the shot on screen looks in through a window, so its cut waits for the floor to open.
   let inside = false;
-  let left = false, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
+  // leftAt: the minute the film first saw the leaver walking (a walker's own departure time may be an earlier trip's).
+  let left = false, leftAt = 0, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
   // The model's setup on the GPU, started only while the screen is dark, and when it started.
   let setup: Promise<boolean> | null = null, setupDone = false, setupFrom = 0;
   const setUp = (): void => {
@@ -122,7 +123,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   function watch(): void {
     const a = leaver();
     if (!a) return;
-    if (a.moving) left = true;
+    if (a.moving && !left) { left = true; leftAt = frameMinute(raw) ?? 0; }
     if (left && !a.moving && a.place === story.meet.id) arrived = true;
   }
   // The pace that brings the next story moment where the film wants it: the leaver setting out as the look in at home
@@ -141,7 +142,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     if (shots.slice(index + 1).some(s => s.at)) want = CALM;
     else if (!left) want = filmPace(Math.max(LATE, story.depart + 2 - minute), ahead("leave"), 4, 60);
     else if (!arrived) {
-      const a = leaver(), p = a?.progress ?? 0, gone = minute - (a?.departedAt !== undefined && a.departedAt < 1440 ? a.departedAt : minute - 1);
+      const a = leaver(), p = a?.progress ?? 0, gone = Math.max(.5, minute - leftAt);
       const rest = p > .05 ? Math.max(.3, gone * (1 - p) / p) : story.minutes;
       want = filmPace(rest, ahead("arrive") + 3, 2, 40);
     }
