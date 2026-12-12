@@ -7,7 +7,9 @@
 // main-thread work in each animation frame and, where the GPU offers timer queries, GPU time per frame, at rest,
 // along a tour flight and on a fast zoom from the whole city to the street; plus the first map, the first full
 // meshes and the bytes loaded. `marks` loads the city several times and reports the median marks. `dist` serves the static build.
-// PROBE_CITY=berlin probes Berlin-Mitte on its own poses and paths instead.
+// PROBE_CITY=berlin probes Berlin-Mitte on its own poses and paths instead. PROBE_QUERY adds address parameters (such as
+// "&look=pixel&cel=1") and PROBE_DPR sets the device pixel ratio (1 by default). PROBE_LOOKS shoots each pose in several
+// looks without reloading, as a comma list of looks with "+cel" for cel shading ("current,current+cel,pixel,pixel+cel").
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
@@ -62,6 +64,7 @@ const DAY = 13 * 60, EVENING = 21 * 60 + 15, NIGHT = 22 * 60 + 30;
 const TIMES: Readonly<Record<string, number>> = { day: DAY, evening: EVENING, night: NIGHT };
 // PROBE_QUICK=1 shortens every timed stretch tenfold, to check the probe itself.
 const span = (ms: number): number => process.env["PROBE_QUICK"] ? ms / 10 : ms;
+const dpr = Number(process.env["PROBE_DPR"] ?? 1);
 
 export const arm = (): void => {
   const gaps: number[] = [], work = new Map<number, number>(), gpu = new Map<number, number>(), marks: Record<string, number> = {};
@@ -133,7 +136,7 @@ export async function openAmsterdam(page: Page, origin: string, pose: Pose, capt
     inspectorOpen: false, cityTourSeen: true };
   await page.addInitScript(({ key, value }) => sessionStorage.setItem(key, value), { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
   await page.addInitScript(arm);
-  const url = origin + "canvas/?project=" + project.id + "&quality=high" + (capture ? "&capture=landing" : "") + "#world";
+  const url = origin + "canvas/?project=" + project.id + "&quality=high" + (capture ? "&capture=landing" : "") + (process.env["PROBE_QUERY"] ?? "") + "#world";
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 180000 });
   await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached", timeout: 180000 });
@@ -150,19 +153,27 @@ async function shots(origin: string, out: string): Promise<void> {
   const site = origin === "dist" ? await serveDist() : null;
   const browser = await launchChrome();
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr });
     await openAmsterdam(page, site ? site.origin : origin, poses["mid"]!, true);
     await page.addStyleTag({ content: ".topbar,.rail,.inspector,.outline-panel,.workspace-sidebar,.live-mount,.view-dock,.city-minimap,.map-dock,.gesture-hint,.stage-tools,.world-hud,.add-wrap,.orbit-nodes,.map-credit,.load-progress{visibility:hidden!important}" });
     const chosen: Record<string, Pose> = process.env["PROBE_POSES"] ? JSON.parse(process.env["PROBE_POSES"]) as Record<string, Pose> : poses;
     // PROBE_TIMES lists the times of day to shoot (day, evening, night), day and night by default.
     const times = (process.env["PROBE_TIMES"] ?? "day,night").split(",").map((name) => [name, TIMES[name] ?? DAY] as const);
+    const looks = process.env["PROBE_LOOKS"]?.split(",") ?? [""];
     for (const [name, pose] of Object.entries(chosen)) for (const [time, minute] of times) {
       await setPose(page, pose);
       await settled(page);
       await page.evaluate((m) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail: { fraction: 0, minute: m } })), minute);
       await settled(page);
-      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
-      await page.locator(".orbit-pane").screenshot({ path: path.join(out, name + "-" + time + ".png") });
+      for (const look of looks) {
+        if (look) await page.evaluate(([chosen, cel]) => {
+          localStorage.setItem("noopolis.look", chosen!);
+          localStorage.setItem("noopolis.cel", cel ? "1" : "0");
+          window.dispatchEvent(new CustomEvent("noopolis-look"));
+        }, look.split("+"));
+        await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+        await page.locator(".orbit-pane").screenshot({ path: path.join(out, name + "-" + time + (look ? "-" + look : "") + ".png") });
+      }
     }
   } finally { await browser.close(); await site?.close(); }
 }
@@ -222,7 +233,7 @@ async function frames(origin: string, out: string): Promise<void> {
   const browser = await launchChrome();
   const bytes = { total: 0 };
   try {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr });
     page.on("response", (r) => { void r.body().then((b) => { bytes.total += b.length; }, () => {}); });
     const started = Date.now();
     await openAmsterdam(page, base, poses["tour"]!, false);
@@ -258,7 +269,7 @@ async function marks(origin: string, out: string, count: number): Promise<void> 
   const runs: Record<string, number>[] = [];
   try {
     for (let i = 0; i < count; i++) {
-      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1 });
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: dpr });
       await openAmsterdam(page, site ? site.origin : origin, poses["tour"]!, false);
       await settled(page);
       runs.push(await page.evaluate(() => (window as unknown as { __probeMarks(): Record<string, number> }).__probeMarks()));

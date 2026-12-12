@@ -23,7 +23,7 @@ import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
-import { renderLook } from "../../core/index.ts";
+import { celShadingFor, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
@@ -249,7 +249,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     paint(frame) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
-      const look = renderLook(), isPixel = look === "pixel";
+      const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
@@ -287,11 +287,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
-      if (frame.districts) districts(frame.districts, isPixel ? sharp : list);
+      if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
         const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting);
-        if (dotMesh) (isPixel ? sharp : list).push(dotMesh);
+        if (dotMesh) overlay.push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
@@ -309,7 +309,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
-      const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
       sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
