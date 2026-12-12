@@ -13,7 +13,7 @@ export type RumorChatMode = (typeof RUMOR_CHAT_MODES)[number];
 
 export interface RumorConfig {
   /** Distinct people someone must hear it from, within the window, before repeating it. */
-  readonly k: number;
+  readonly k: number | "recorded";
   readonly chat: RumorChatMode;
   readonly days: number;
   readonly windowHours: number;
@@ -56,7 +56,7 @@ export function parseRumorConfig(input: unknown): RumorConfig {
     throw new Error("Rumor setting plant must list resident ids.");
   }
   return {
-    k: numberIn(raw.get("k"), "k", 1, 5, true), chat: mode,
+    k: raw.get("k") === "recorded" ? "recorded" : numberIn(raw.get("k"), "k", 1, 5, true), chat: mode,
     days: numberIn(get("days"), "days", 1, 7, true),
     windowHours: numberIn(get("windowHours"), "windowHours", 0.1, 168, false),
     repeatHours: numberIn(get("repeatHours"), "repeatHours", 0.1, 168, false),

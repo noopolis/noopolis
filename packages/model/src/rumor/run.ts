@@ -2,6 +2,7 @@
 // many are repeating it at each tick. The batch reads the same events from a Simfile run and must get the same curves.
 import { sha256Hex } from "../population/sha256.ts";
 import { parseRumorConfig, type RumorConfigInput } from "./config.ts";
+import { rumorInputs, type RumorRecording } from "./decisions.ts";
 import { RumorWorld, type RumorEvent } from "./world.ts";
 
 export interface TickedRumorEvent extends RumorEvent { readonly tick: number }
@@ -18,11 +19,12 @@ export interface RumorCurves {
 }
 
 /** Every event of a run, in order. */
-export function runRumor(config: RumorConfigInput, seed: string): { world: RumorWorld; events: TickedRumorEvent[] } {
+export function runRumor(config: RumorConfigInput, seed: string, tape?: RumorRecording): { world: RumorWorld; events: TickedRumorEvent[] } {
   const world = new RumorWorld(parseRumorConfig(config), seed), events: TickedRumorEvent[] = [];
+  const inputs = rumorInputs(world.config, seed, tape);
   while (world.now < world.ticks) {
     const tick = world.now;
-    for (const event of world.step()) events.push({ ...event, tick });
+    for (const event of world.step(inputs.get(tick))) events.push({ ...event, tick });
   }
   return { world, events };
 }

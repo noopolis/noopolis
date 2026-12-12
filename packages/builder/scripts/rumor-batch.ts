@@ -13,7 +13,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
-  parseRumorConfig, rumorClock, rumorCurves, rumorEventHash, runRumor, RUMOR_CHAT_MODES, RUMOR_START_DATE,
+  RUMOR_WARNING, type RumorRecording, parseRumorConfig, rumorClock, rumorCurves, rumorEventHash, runRumor, RUMOR_CHAT_MODES, RUMOR_START_DATE,
   RUMOR_TICK_MINUTES, rumorAddressId, sectionPositions, SECTION_BOUNDS, type RumorReplay, type RumorChatMode, type RumorConfig, type RumorEventKind, type TickedRumorEvent,
 } from "@noopolis/model";
 import { writeChart } from "./rumor-chart.ts";
@@ -54,7 +54,7 @@ async function copyProvider(dir: string): Promise<void> {
 
 const simfileText = (name: string, config: RumorConfig): string => [
   'simfile_version: "0.1"', `name: ${name}`, "", "clock:", "  seed: lockdown-rumor", "  tick: 1s",
-  `  sim_per_tick: ${RUMOR_TICK_MINUTES * 60}s`, "", "dynamics:", "  module: ./provider/rumor/provider.ts", `  config: ${JSON.stringify(config)}`,
+  `  sim_per_tick: ${RUMOR_TICK_MINUTES * 60}s`, "", "dynamics:", `  module: ./provider/rumor/${config.k === "recorded" ? "recorded" : "provider"}.ts`, `  config: ${JSON.stringify(config)}`,
   "", "world:", "  id: palacio-raggio", "  grants: {}", "",
 ].join("\n");
 
@@ -83,6 +83,7 @@ async function writeReplay(simDir: string, file: string, events: readonly Ticked
   const frames = lines.slice(0, schedule.ticks).map((line, t) => {
     const objects = record(JSON.parse(line))["objects"], flat: number[] = [];
     const expected = sectionPositions(building, schedule, t);
+    if (!Array.isArray(objects) || objects.length !== building.residents.length) matches = false;
     (Array.isArray(objects) ? objects : []).forEach((o, i) => {
       const position = record(o)["position"], [x = NaN, y = NaN] = Array.isArray(position) ? position.map(Number) : [];
       const [ex = NaN, ey = NaN] = expected[i] ?? [];
@@ -93,6 +94,7 @@ async function writeReplay(simDir: string, file: string, events: readonly Ticked
   });
   const replay: RumorReplay = {
     format: "noopolis.lockdown-rumor-replay.v1", condition: { k: config.k, chat: config.chat }, seed,
+    ...(config.k === "recorded" && { warning: RUMOR_WARNING }),
     eventSha256: rumorEventHash(events), ticks: schedule.ticks, stock: config.stock,
     residents: building.residents.map((r) => ({ id: r.id, name: r.name, flat: r.flat, chat: r.chat })),
     bounds: SECTION_BOUNDS, frames, events: events.filter((e) => e.kind !== "rumor.move"),
@@ -126,13 +128,13 @@ export function simfileCli(given = arg("simfile", "") || process.env["SIMFILE_CL
 }
 
 /** One run: Simfile, then the receipt. Returns the receipt. */
-async function runOne(simfile: string, dir: string, config: RumorConfig, seed: string, commits: Commits): Promise<Record<string, unknown>> {
+async function runOne(simfile: string, dir: string, config: RumorConfig, seed: string, commits: Commits, tape?: RumorRecording): Promise<Record<string, unknown>> {
   const seedDir = path.join(dir, seed), simDir = path.join(seedDir, "sim");
   await mkdir(seedDir, { recursive: true });
   const ticks = config.days * (1440 / RUMOR_TICK_MINUTES), started = performance.now();
   await run(process.execPath, [simfile, "run", "./Simfile", "--local", "--ticks", String(ticks), "--seed", seed, "--out", simDir], { cwd: dir, maxBuffer: 1 << 26 });
   const seconds = (performance.now() - started) / 1000;
-  const events = await ledgerEvents(simDir), direct = runRumor(config, seed);
+  const events = await ledgerEvents(simDir), direct = runRumor(config, seed, tape);
   const repeatTicks = Math.round((config.repeatHours * 60) / RUMOR_TICK_MINUTES), people = direct.world.schedule.people;
   const curves = rumorCurves(events, people, ticks, repeatTicks), half = curves.heard.findIndex((h) => h >= people / 2);
   await writeFile(path.join(seedDir, "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
@@ -153,13 +155,36 @@ async function runOne(simfile: string, dir: string, config: RumorConfig, seed: s
       shelves_empty_tick: curves.shelvesEmpty, shelves_empty_clock: curves.shelvesEmpty >= 0 ? rumorClock(curves.shelvesEmpty) : null,
     },
     simfile_seconds: Number(seconds.toFixed(2)), model_calls: 0,
-    predictions: RUMOR_PREDICTIONS,
+    ...(tape ? { warning: RUMOR_WARNING, recording_sha256: sha(JSON.stringify(tape)), recorded_choices: tape.decisions.length }
+      : { predictions: RUMOR_PREDICTIONS }),
   };
   await writeFile(path.join(seedDir, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
   return receipt;
 }
 
 interface Commits { noopolis: string; simfile: string }
+
+/** Offline only. Bind the input data into the prepared module, outside the mutable snapshot. */
+export async function replayRecording(file: string, dir: string, simfile = simfileCli()): Promise<void> {
+  const value = record(JSON.parse(await readFile(file, "utf8")));
+  const config = parseRumorConfig(value["config"]), tape = value["tape"] as RumorRecording;
+  if (value["format"] !== "noopolis.rumor-recording.v1" || config.k !== "recorded" || !tape
+    || typeof tape.seed !== "string" || !/^[a-zA-Z0-9_-]+$/u.test(tape.seed) || !Array.isArray(tape.decisions)) {
+    throw new Error("Invalid recording.");
+  }
+  const hash = rumorEventHash(runRumor(config, tape.seed, tape).events);
+  if (value["eventHash"] !== hash) throw new Error("Recording event hash mismatch.");
+  if (existsSync(path.join(dir, tape.seed))) throw new Error("Use a fresh replay directory.");
+  await copyProvider(dir);
+  const source = 'import { buildRumorProvider } from "./provider.ts";\n' +
+    `export function createDynamicsProvider() { return buildRumorProvider(${JSON.stringify(tape)}); }\n`;
+  await writeFile(path.join(dir, "provider/rumor/recorded.ts"), source);
+  await writeFile(path.join(dir, "Simfile"), simfileText("lockdown-rumor-recorded", config));
+  const commits = { noopolis: await gitCommit(here), simfile: await gitCommit(path.dirname(simfile)) };
+  const receipt = await runOne(simfile, dir, config, tape.seed, commits, tape);
+  if (receipt["event_sha256"] !== hash || !receipt["replay_frames_match_model"]) throw new Error("Simfile replay diverged.");
+  console.log(RUMOR_WARNING, hash, receipt["result"]);
+}
 
 async function main(): Promise<void> {
   const simfile = simfileCli(), out = path.resolve(arg("out", path.join(here, "../../../.sim/lockdown-rumor")));
