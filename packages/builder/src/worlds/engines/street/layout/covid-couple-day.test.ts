@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { fixturesInUse, floorInWorld, householdSleep, streetLocator, streetNavigation, type HouseRoutineSpot, type WalkPoint } from "../../../shared/layout/index.ts";
+import { fixturesInUse, floorInWorld, householdSleep, toWorld, streetLocator, streetNavigation, type HouseRoutineSpot, type WalkPoint } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "./street-paths-context.ts";
 
 const clock = (m: number): string => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -26,6 +26,11 @@ test("Mara and Julián live a whole lockdown day in their flat, with the sofa on
   const { project, home, locate, fixtures, day } = await almagroDay();
   assert.deepEqual(home.members.map((person) => person.trips?.length ?? 0), [0, 0], "nobody walks to their own flat's common area");
   const asleep = householdSleep(project);
+  const floor = floorInWorld(home.building, home.floor), rooms = home.building.plan.floors[home.floor]!;
+  const suite = floor.passages.find(p => rooms[p.room!]?.type === "bath");
+  assert.ok(suite?.via && floor.frame);
+  assert.equal(rooms[suite.via.room!]?.type, "bedroom");
+  const bathDoor = toWorld(floor.frame, suite.door);
   for (const [id, minutes] of day) {
     for (const { spot, minute } of minutes)
       assert.equal(asleep(id, home.id, minute), spot?.posture === "sleeping", id + " at " + clock(minute));
@@ -45,7 +50,16 @@ test("Mara and Julián live a whole lockdown day in their flat, with the sofa on
       const before = minutes[i - 1]?.spot;
       if (!before || !spot || (before.at.every((n, k) => Math.abs(n - (spot.at[k] ?? 0)) < 1e-6))) continue;
       assert.equal(spot.inside.id, before.inside.id, `${id} stays in the building at ${clock(minute)}`);
-      const legs = walk(point(before), point(spot)).legs ?? [];
+      const route = walk(point(before), point(spot)), legs = route.legs ?? [];
+      if (spot.room === "bath" || before.room === "bath") {
+        const length = legs.reduce((sum, leg) => sum + leg.span, 0);
+        let distance = 0;
+        assert.ok(legs.some(leg => {
+          distance += leg.span;
+          const { at } = route(distance / length);
+          return Math.hypot(at[0] - bathDoor[0], at[2] - bathDoor[2]) < .001;
+        }), id + " uses the en suite doorway at " + clock(minute));
+      }
       assert.ok(legs.reduce((sum, leg) => sum + leg.span, 0) > .05, `${id} walks to ${minutes[i]?.activity} at ${clock(minute)}`);
     }
   }

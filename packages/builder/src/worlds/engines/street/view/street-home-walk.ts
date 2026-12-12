@@ -4,6 +4,20 @@ import type { Anchor, HomeActivity, HouseRoutineSpot, IndoorFoot, Placed, WalkPo
 import type { StreetAgent, StreetLocate, StreetPose } from "../three/street-movement.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
 
+type BalconyDoor = NonNullable<HouseRoutineSpot["balconyDoor"]>;
+export interface BalconyPassage { door: BalconyDoor; open: number }
+
+const sameDoor = (a: BalconyDoor | undefined, b: BalconyDoor): boolean =>
+  a?.place === b.place && a.at.every((v, i) => v === b.at[i]);
+
+interface Walk {
+  route: IndoorFoot;
+  length: number;
+  distance: number;
+  waitFor?: { stop: Stop; pose: StreetPose };
+  crossing?: { door: BalconyDoor; approach: number; landingSpan: number; outward: boolean; opened: number };
+}
+
 interface Stop {
   place: string | undefined;
   phase: HomeActivity;
@@ -12,7 +26,8 @@ interface Stop {
   cover?: BedCover;
   roll?: number;
   transition?: { pose: StreetPose; cover: BedCover; elapsed: number; waking: boolean };
-  walk?: { route: IndoorFoot; length: number; distance: number };
+  balconyDoor?: BalconyDoor;
+  walk?: Walk;
 }
 
 export class HomeWalks {
@@ -55,9 +70,11 @@ export class HomeWalks {
     const previous = this.stops.get(base.id);
     const home = !anchor.offstage && anchor.inside ? anchor : undefined;
     const pose = spot ? { ...base, at: spot.at, heading: spot.heading, scale: spot.scale, inside: spot.inside,
-      seated: false, posture: spot.posture, rest: spot.rest } : base;
+      seated: false, posture: spot.posture, rest: spot.rest,
+      ...(spot.balconyDoor && { balconyPassage: { door: spot.balconyDoor, open: 1 } }) } : base;
     const point = home && this.walkPoint(home, spot);
     const stop: Stop = { place, phase, pose, point };
+    if (spot?.balconyDoor) stop.balconyDoor = spot.balconyDoor;
     if (spot?.cover) {
       stop.cover = spot.cover;
       if (previous || this.arrivals.has(base.id)) stop.transition = { pose, cover: spot.cover, elapsed: 0, waking: false };
@@ -68,10 +85,32 @@ export class HomeWalks {
     this.arrivals.delete(base.id);
     if (start?.inside && point && home?.indoor && start.inside.id === point.inside?.id) {
       const route = home.indoor(start, point), length = route.legs?.reduce((sum, leg) => sum + leg.span, 0) ?? 0;
-      if (length > .001) stop.walk = { route, length, distance: 0 };
+      if (length > .001) {
+        stop.walk = { route, length, distance: 0 };
+        this.balconyCrossing(stop.walk, stop.balconyDoor, previous);
+      }
     }
     this.stops.set(base.id, stop);
     return this.sample(stop);
+  }
+
+  private balconyCrossing(walk: Walk, destination: BalconyDoor | undefined, previous: Stop | undefined): void {
+    const door = destination ?? previous?.balconyDoor, legs = walk.route.legs;
+    if (!door || !legs) return;
+    // The two balcony legs join the rail, threshold and inner landing.
+    const outward = !!destination;
+    const crossingLegs = outward ? legs.slice(-2) : legs.slice(0, 2);
+    const span = crossingLegs.reduce((sum, leg) => sum + leg.span, 0);
+    const landingSpan = (outward ? legs.at(-3) : legs[2])?.span ?? 0;
+    let opened = outward ? 0 : 1;
+    for (const other of this.stops.values()) {
+      if (other === previous) continue;
+      if (sameDoor(other.balconyDoor, door)) opened = 1;
+      const crossing = other.walk?.crossing;
+      if (previous && crossing?.outward === outward && sameDoor(crossing.door, door))
+        walk.waitFor = { stop: other, pose: previous.pose };
+    }
+    walk.crossing = { door, outward, landingSpan, approach: outward ? Math.max(0, walk.length - span) : span, opened };
   }
 
   private walkPoint(home: Placed, spot: HouseRoutineSpot | undefined): WalkPoint {
@@ -104,11 +143,33 @@ export class HomeWalks {
       stop.roll = bed.roll;
       return { ...pose, bed };
     }
+    if (walk.waitFor) {
+      if (walk.waitFor.stop.walk && this.stops.get(walk.waitFor.stop.pose.id) === walk.waitFor.stop) return walk.waitFor.pose;
+      delete walk.waitFor;
+    }
     const scale = Number(pose["interiorScale"] ?? pose.scale ?? 1);
-    walk.distance += this.seconds * WALK_MPS * scale;
+    const speed = WALK_MPS * scale, crossing = walk.crossing;
+    let distance = walk.distance + this.seconds * speed;
+    let passage: BalconyPassage | undefined;
+    if (crossing && (crossing.outward ? distance >= crossing.approach : distance <= crossing.approach)) {
+      if (crossing.outward && crossing.opened < 1) {
+        const seconds = (distance - crossing.approach) / speed;
+        const wait = Math.min(1 - crossing.opened, seconds);
+        crossing.opened += wait;
+        distance = crossing.approach + (seconds - wait) * speed;
+      }
+      passage = { door: crossing.door, open: crossing.opened };
+    }
+    walk.distance = distance;
     if (walk.distance >= walk.length) { delete stop.walk; return this.sample(stop); }
     const step = walk.route(walk.distance / walk.length, scale);
     const [x, y, z] = step.at;
-    return { ...pose, ...step, at: [x, y + .14 * step.scale, z], scale: pose.scale, posture: "standing", rest: undefined, moving: true, seated: false };
+    // The balcony legs already carry the surface height. Blend out the indoor deck offset on the approach.
+    let deck = 1;
+    if (crossing) {
+      const fromLanding = crossing.outward ? crossing.approach - distance : distance - crossing.approach;
+      deck = Math.max(0, Math.min(1, fromLanding / Math.max(.001, crossing.landingSpan)));
+    }
+    return { ...pose, ...step, at: [x, y + deck * .14 * step.scale, z], scale: pose.scale, posture: "standing", rest: undefined, moving: !passage || passage.open >= 1, seated: false, balconyPassage: passage };
   }
 }

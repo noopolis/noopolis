@@ -23,6 +23,7 @@ export interface HouseRoutineSpot {
   inside: { id: string; floor: number };
   aisleX?: number;
   floorY: number;
+  balconyDoor?: { place: string; at: Point3 };
   posture: Posture;
   cover?: BedCover;
   room: HouseRoomType;
@@ -174,9 +175,14 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
     const target = findRoom(site, roomType, personId);
     if (!target) continue;
     const floor = readFloor(site.building, target.floor);
-    const windows = passageOf(floor, target.roomIndex)?.homePlaces?.filter(p => p.window) ?? [];
-    const place = windows[memberIndex % Math.max(1, windows.length)];
+    const passage = passageOf(floor, target.roomIndex);
+    const windows = passage?.homePlaces?.filter(p => p.window) ?? [];
+    const balconies = passage?.balconies ?? [];
+    const place = (OUT.has(act) ? balconies[memberIndex] : undefined) ?? windows[memberIndex % windows.length];
     if (!place) continue;
+    if (place.balcony) return spotOf(site, memberIndex, floor, target.floor, {
+      ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail / floor.sy },
+    }, roomType);
     // Out at the open window for the applause: a step up to the sill, to lean out over it.
     const sill = place.rest?.sill;
     if (!sill || !OUT.has(act)) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);
@@ -196,7 +202,8 @@ function spotOf(site: LocatedSite, memberIndex: number, floor: WalkFloor, floorI
     at: frame ? toWorld(frame, at) : at,
     heading: frame ? headingToWorld(frame, slot.heading) : slot.heading,
     scale: floor.sy * (ageGroup(member) === "teen" ? size : 1),
-    aisleX: slot.aisleX, floorY: floor.base,
+    aisleX: slot.aisleX, floorY: slot.balcony?.at[1] ?? floor.base,
+    ...(slot.balcony && { balconyDoor: { place: site.id, at: frame ? toWorld(frame, slot.balcony.door) : slot.balcony.door } }),
     inside: { id: site.building.id, floor: floorIndex },
     posture: slot.posture,
     room: roomType,
