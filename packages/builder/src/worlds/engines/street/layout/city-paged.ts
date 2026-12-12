@@ -96,6 +96,8 @@ export async function loadWorkingMap(city: City, project: Society): Promise<void
   if (working.get(city.id) === joined) return;
   // A page the offline file leaves out is left out of the working map too.
   const loaded = await Promise.allSettled(keys.map((key) => loadCityPageFiles(city.id, key)));
+  // The preview and layout share the page requests. Keep the first published map and its decoded geometry.
+  if (working.get(city.id) === joined) return;
   const pages = loaded.flatMap((each) => each.status === "fulfilled" ? [each.value] : []);
   if (!pages.length) throw Error("No page of " + city.id + " could be loaded.");
   const boxes = keys.map((key) => { const [column = 0, row = 0] = key.split("-").map(Number); return pageBox(overview.grid, column, row); });
