@@ -24,6 +24,12 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
   } catch {
     return null;
   }
+  // KTX2 checks these capabilities after its module loads. Discover them before shaders enter the GPU queue.
+  if (qualityProfile().tier !== "low") {
+    for (const format of ["astc", "etc1", "etc", "s3tc", "pvrtc"]) renderer.extensions.has("WEBGL_compressed_texture_" + format);
+    renderer.extensions.has("EXT_texture_compression_bptc");
+    renderer.extensions.has("WEBKIT_WEBGL_compressed_texture_pvrtc");
+  }
   renderer.setClearColor(0x000000, 0);
   renderer.autoClear = false;
   let size = "", released: GpuMemory | null = null;
