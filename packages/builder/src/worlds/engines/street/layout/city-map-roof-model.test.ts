@@ -52,9 +52,9 @@ describe("real roofs", () => {
   it("steps down to the flat roof behind and up the dormer's cheeks", () => {
     expect(roofHeight(stepped, 8, 2)).toBeCloseTo(3);
     expect(roofHeight(stepped, 2.5, 0.5)).toBeCloseTo(6.4);
-    // The long wall breaks where the gable's region ends: the gable's eave before, the flat roof after.
+    // The long wall breaks where the gable's region ends, past its slack: the gable's eave before, the flat roof after.
     const wall = roofBreaks(stepped, [0, 0], [10, 0]);
-    const at6 = wall.findIndex((p) => Math.abs(p[0] - 6) < 1e-6);
+    const at6 = wall.findIndex((p) => p[0] > 6 && p[0] < 6.002);
     expect(at6).toBeGreaterThan(0);
     expect(runHeights(stepped, wall[at6 - 1]!, wall[at6]!)[1]).toBeCloseTo(5, 2);
     expect(runHeights(stepped, wall[at6]!, wall[at6 + 1]!)[0]).toBeCloseTo(3, 2);

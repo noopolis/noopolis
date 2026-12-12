@@ -14,7 +14,7 @@ const GOLDEN: Golden = {
   buildings: 17292,
   hidden: 47,
   // Buildings carry their 3D BAG roofs (roofs.json) and the credit names the 3D BAG.
-  decoded: "f3ce8be32f2cc683",
+  decoded: "13f2f73dd96bbfb6",
 };
 
 describe("Amsterdam golden: map", () => {
