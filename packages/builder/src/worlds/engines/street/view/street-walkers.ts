@@ -4,7 +4,7 @@
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
-  DOT_INSTANCE_FLOATS, materialRgb, projectEye, projectWalkerGroups, robotEnamel, robotHardware, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
+  DOT_INSTANCE_FLOATS, projectEye, projectWalkerGroups, visibleGroundBounds, visibleGroundEdges, walkerGroupColor, walkerLod,
   writeDotInstance, writeFigureInstance, type GroupColorKey,
 } from "../../../shared/layout/index.ts";
 import type { DotDraw, TrafficPose } from "../../../shared/three/index.ts";
@@ -22,7 +22,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { populationVisuals } from "./street-walker-visuals.ts";
+import { enamelOf, populationVisuals } from "./street-walker-visuals.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
 export interface PreparedWalkers {
@@ -57,19 +57,6 @@ export interface StreetWalkers {
 }
 
 const MAX_CROWD_DRAW = 20_000;
-// The colour a walker's robot body wears, by its enamel, for the far figure that stands in for it.
-// Remembered by walker id too, since the crowd asks again for every walker each frame.
-const enamels = new Map<string, [number, number, number]>(), enamelById = new Map<string, readonly [number, number, number]>();
-const enamelOf = (id: string): readonly [number, number, number] => {
-  let rgb = enamelById.get(id);
-  if (rgb) return rgb;
-  const hex = robotEnamel(robotHardware(id));
-  let paint = enamels.get(hex);
-  if (!paint) enamels.set(hex, paint = materialRgb(hex));
-  if (enamelById.size > 60_000) enamelById.clear();
-  enamelById.set(id, rgb = paint);
-  return rgb;
-};
 // One walker's x, y, z, heading and stride, as pushWalker takes them.
 const spotPose = new Float64Array(5);
 const spot = (x: number, y: number, z: number, heading: number, stride: number): Float64Array => {
