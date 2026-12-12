@@ -129,3 +129,15 @@ test("closed buildings and distant walkers need no personal poses", () => {
   expect(occupants(room, "market", 3)).toEqual(["cashiers.0", "cashiers.1", "cashiers.2"]);
   expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
 });
+
+test("nested and interrupted draws do not share obstacles, even after the grid grows", () => {
+  const sample = day(), expected = resolve(sample, .5), actual: PersonPosition[] = [];
+  const reserved = Array.from({ length: 1100 }, (_, i) => ({ x: i + 100, z: -100 }));
+  resolvePeople(sample, .5, [-100, 100, -100, 100], [], person => {
+    if (!actual.length) expect(resolve(sample, .5)).toEqual(expected);
+    actual.push(person);
+  }, undefined, 15, reserved);
+  expect(actual).toEqual(expected);
+  expect(() => resolvePeople(sample, .5, [-100, 100, -100, 100], [], () => { throw Error("cancel"); })).toThrow("cancel");
+  expect(resolve(sample, .5)).toEqual(expected);
+});

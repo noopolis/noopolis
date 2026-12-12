@@ -61,25 +61,46 @@ function route(walk: PopulationWalk, seed: string) {
   return { segments, length, walk, people: formation(walk.members, seed) };
 }
 
-const key = (x: number, z: number) => x + z * 1048576;
 type Obstacle = Pick<PersonPosition, "x" | "z">;
+
+// Wrap the cell addresses into a fixed table. Distant cells can share a bucket, but the
+// distance check rejects their bodies. All nine neighbours have distinct bucket addresses.
+const bucket = (column: number, row: number): number => (column & 255) | ((row & 255) << 8);
 class Neighbours {
-  cells = new Map<number, Obstacle[]>();
-  add(person: Obstacle) {
-    const cell = key(Math.floor(person.x / REACH), Math.floor(person.z / REACH));
-    const list = this.cells.get(cell);
-    if (list) list.push(person);
-    else this.cells.set(cell, [person]);
+  private readonly head = new Uint32Array(256 * 256);
+  private readonly tail = new Uint32Array(256 * 256);
+  private next = new Uint32Array(1024);
+  private points = new Float64Array(2048);
+  private count = 0;
+
+  reset(): void {
+    this.head.fill(0);
+    this.count = 0;
   }
+
+  add({ x, z }: Obstacle): void {
+    const index = ++this.count;
+    if (index >= this.next.length) {
+      const links = new Uint32Array(index * 2), points = new Float64Array(index * 4);
+      links.set(this.next); points.set(this.points);
+      this.next = links; this.points = points;
+    }
+    const cell = bucket(Math.floor(x / REACH), Math.floor(z / REACH));
+    this.points[index * 2] = x; this.points[index * 2 + 1] = z;
+    this.next[index] = 0;
+    // Keep insertion order, including when several people occupy the same cell.
+    if (this.head[cell]) this.next[this.tail[cell]!] = index;
+    else this.head[cell] = index;
+    this.tail[cell] = index;
+  }
+
   // Project repulsion onto the path tangent. A hard contact disallows the position even at rest.
   brake(x: number, z: number, dx: number, dz: number): number {
-    const a = Math.floor(x / REACH), b = Math.floor(z / REACH);
+    const column = Math.floor(x / REACH), row = Math.floor(z / REACH);
     let force = 0;
-    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
-      const row = this.cells.get(key(i, j));
-      if (!row) continue;
-      for (const other of row) {
-        const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
+    for (let i = column - 1; i <= column + 1; i++) for (let j = row - 1; j <= row + 1; j++) {
+      for (let n = this.head[bucket(i, j)]!; n; n = this.next[n]!) {
+        const u = this.points[n * 2]! - x, v = this.points[n * 2 + 1]! - z, d2 = u * u + v * v;
         if (d2 < CLEARANCE * CLEARANCE) return GAP;
         const ahead = u * dx + v * dz;
         if (ahead > 0 && d2 < REACH * REACH) {
@@ -91,6 +112,9 @@ class Neighbours {
     return Math.min(force, GAP / 2);
   }
 }
+
+// An emit callback can resolve another view, so each active draw borrows its own grid.
+const availableGrids: Neighbours[] = [];
 
 function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours, emit: (p: PersonPosition) => void) {
   const { walk, segments, length } = group;
@@ -185,7 +209,19 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
   counts?: Readonly<Record<string, number>>) {
-  const space = new Neighbours(), [left, right, top, bottom] = bounds;
+  const space = availableGrids.pop() ?? new Neighbours();
+  try {
+    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts);
+  } finally {
+    space.reset();
+    availableGrids.push(space);
+  }
+}
+
+function placePeople(space: Neighbours, day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
+  emit: (person: PersonPosition) => void, blocked: ((x: number, z: number) => boolean) | undefined, tickSeconds: number, reserved: readonly Obstacle[],
+  counts?: Readonly<Record<string, number>>) {
+  const [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
   const index = indexOf(day);
