@@ -1,6 +1,6 @@
 // The input contract of a noopolis.design.v1 document: what an author (a person or a coding agent) may write. It is
 // the full design schema with every frozen v1 default (design-defaults.ts) made optional and documented, and the
-// closed vocabularies spelled out. `node scripts/design-schema.ts` publishes it as JSON Schema 2020-12.
+// closed vocabularies spelled out. `pnpm schema` publishes it as JSON Schema 2020-12.
 import { z } from "zod";
 import { COLORS, FORMAT, GROUP_TYPES } from "./model-schema.ts";
 import { personSchema, societySchema, teamSchema } from "./schema.ts";

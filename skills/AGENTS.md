@@ -9,4 +9,4 @@ skills folder with a receipt pinning this checkout's commit; `node uninstall.mjs
 | `noopolis-simulation/` | The skill that turns a plain request into one compact `noopolis.json`, validates, compiles and proves it in headless Chrome. |
 
 Rules: skills use Node built-ins only and never write Spawnfiles or Simfiles. Generated reference files come from
-`node scripts/design-schema.ts`; never edit them by hand.
+`pnpm schema`; never edit them by hand.

@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
-import { blueprintRules } from "../world/blueprints.ts";
+import { knownLayout } from "../world/layouts.ts";
+import { rendererRegistry } from "../skins/renderers.ts";
 import { V1_LAYOUT_WORLDS, expandSociety, sameJson } from "./design-defaults.ts";
 import { readDesign, readDesignDocument, readSociety, writeDesign } from "./design-io.ts";
 import { FORMAT } from "./model-schema.ts";
@@ -87,6 +88,11 @@ describe("writeDesign", () => {
   });
 });
 
-test("the frozen layout worlds still name what the blueprints name today", () => {
-  for (const rule of blueprintRules) expect(V1_LAYOUT_WORLDS[rule.layout], rule.id).toEqual({ skin: rule.skin, ...(rule.behavior ? { behavior: rule.behavior } : {}) });
+// The v1 table is frozen: a blueprint may change later, the defaults of saved compact designs never do. Each entry must
+// still name a layout and a skin the editor knows.
+test("the frozen layout worlds name known layouts and skins", () => {
+  for (const [layout, world] of Object.entries(V1_LAYOUT_WORLDS)) {
+    expect(knownLayout(layout), layout).toBe(true);
+    expect(rendererRegistry.get(world.skin), world.skin).toBeDefined();
+  }
 });

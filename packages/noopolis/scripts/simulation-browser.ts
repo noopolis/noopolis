@@ -49,7 +49,7 @@ async function sample(page: Page): Promise<Sample> {
     const dock = document.querySelector<HTMLElement>(".live-dock");
     const world = document.querySelector<HTMLElement>(pane + " .orbit-pane");
     const acts: Record<string, string> = {};
-    for (const item of document.querySelectorAll<HTMLElement>(".world-activity li"))
+    for (const item of Array.from(document.querySelectorAll<HTMLElement>(".world-activity li")))
       if (item.dataset["person"]) acts[item.dataset["person"]] = item.dataset["act"] ?? "";
     return { tick: Number(dock?.dataset["liveTick"]), worldTick: Number(world?.dataset["liveTick"]),
       clock: document.querySelector(".live-time")?.textContent?.trim() ?? "", acts };
@@ -111,7 +111,6 @@ export async function runInBrowser(browser: Browser, plan: Plan): Promise<Run> {
     const shots = { before: path.join(plan.out, "before.png"), world: path.join(plan.out, "world.png"), page: path.join(plan.out, "page.png") };
     const samples: Sample[] = [];
     for (const [i, tick] of plan.ticks.entries()) {
-      page.setDefaultTimeout(plan.timeoutMs);
       // The page clock moves one of the dock's own steps at a time (a minute a tick plays for a minute at 1x).
       const stepMs = Number(await page.locator(".live-dock").getAttribute("data-live-step-ms")) || 650;
       await step(`play to tick ${tick}`, () => playToTick(page, tick, stepMs));

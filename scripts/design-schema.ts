@@ -1,10 +1,10 @@
-// Usage: node scripts/design-schema.ts [--check]
+// Usage: pnpm schema [--check]   (node --conditions=noopolis-source scripts/design-schema.ts; plain node reads the built model)
 // Writes schemas/noopolis.design.v1.schema.json, the JSON Schema 2020-12 of a noopolis.json document, from the zod
 // input definitions in @noopolis/model (design-input.ts), and the copies the noopolis-simulation skill carries for
 // offline use: the schema and the example design. --check writes nothing and fails when any file has drifted.
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { DESIGN_EXAMPLE, designJsonSchema } from "../packages/model/src/project/design-input.ts";
+import { DESIGN_EXAMPLE, designJsonSchema } from "@noopolis/model";
 
 const file = (rel: string): string => fileURLToPath(new URL("../" + rel, import.meta.url));
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
@@ -26,7 +26,7 @@ function main(check: boolean): number {
     try { current = readFileSync(file(rel), "utf8"); } catch { /* missing: drifted */ }
     if (current === next) continue;
     drifted++;
-    if (check) process.stderr.write(`${rel} is out of date. Run node scripts/design-schema.ts.\n`);
+    if (check) process.stderr.write(`${rel} is out of date. Run pnpm schema.\n`);
     else {
       writeFileSync(file(rel), next);
       process.stdout.write(`Wrote ${rel}\n`);

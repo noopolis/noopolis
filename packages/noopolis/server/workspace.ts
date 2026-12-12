@@ -9,7 +9,6 @@ import {
   referencedWorldProjectPaths,
   readSociety,
   stripWorldSidecars,
-  validateSociety,
   type ProjectFiles,
   type RoomSummary,
   type Society,
