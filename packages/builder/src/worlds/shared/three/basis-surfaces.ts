@@ -4,17 +4,21 @@ import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type Texture, t
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
 
 export async function loadSurfaces(renderer: WebGLRenderer): Promise<readonly [Texture, Texture]> {
+  const [atlas, radiance] = await loadPair(renderer, new URL("./surface.ktx2", import.meta.url).href,
+    new URL("./radiance.ktx2", import.meta.url).href);
+  atlas.minFilter = atlas.magFilter = radiance.magFilter = LinearFilter;
+  radiance.minFilter = LinearMipmapLinearFilter;
+  radiance.wrapS = RepeatWrapping;
+  return [atlas, radiance];
+}
+
+export async function loadPair(renderer: WebGLRenderer, a: string, b: string): Promise<readonly [Texture, Texture]> {
   const loader = new KTX2Loader().setWorkerLimit(1).detectSupport(renderer);
   try {
-    const atlas = await loader.loadAsync(new URL("./surface.ktx2", import.meta.url).href);
-    try {
-      const radiance = await loader.loadAsync(new URL("./radiance.ktx2", import.meta.url).href);
-      atlas.minFilter = atlas.magFilter = radiance.magFilter = LinearFilter;
-      radiance.minFilter = LinearMipmapLinearFilter;
-      radiance.wrapS = RepeatWrapping;
-      return [atlas, radiance];
-    } catch (error) {
-      atlas.dispose();
+    const first = await loader.loadAsync(a);
+    try { return [first, await loader.loadAsync(b)]; }
+    catch (error) {
+      first.dispose();
       throw error;
     }
   } finally { loader.dispose(); }

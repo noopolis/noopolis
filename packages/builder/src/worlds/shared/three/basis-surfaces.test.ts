@@ -11,13 +11,14 @@ vi.mock("three/examples/jsm/loaders/KTX2Loader.js", () => ({
   },
 }));
 
-it.each([["surface", 256, 128, 1], ["radiance", 128, 64, 8]] as const)(
-  "ships %s as linear UASTC with all authored levels", (file, width, height, levels) => {
+it.each([["surface", 256, 128, 1, 0], ["radiance", 128, 64, 8, 0], ["albedo", 256, 256, 9, 6], ["normal", 256, 256, 9, 6]] as const)(
+  "ships %s as linear UASTC with all authored levels", (file, width, height, levels, layers) => {
     const bytes = readFileSync(new URL("./" + file + ".ktx2", import.meta.url));
     expect(bytes.toString("ascii", 1, 7)).toBe("KTX 20");
     expect(bytes.readUInt32LE(12)).toBe(0);
     expect(bytes.readUInt32LE(20)).toBe(width);
     expect(bytes.readUInt32LE(24)).toBe(height);
+    expect(bytes.readUInt32LE(32)).toBe(layers);
     expect(bytes.readUInt32LE(40)).toBe(levels);
     const descriptor = bytes.readUInt32LE(48);
     expect(bytes[descriptor + 12]).toBe(166);

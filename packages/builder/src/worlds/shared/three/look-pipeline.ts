@@ -18,6 +18,7 @@ export interface LookFrameState {
 
 export class LookPipeline {
   private readonly renderer: WebGLRenderer;
+  private disposed = false;
   private textures: DetailedTextures | null = null;
   private detailed: DetailedPostPass | null = null;
   private pixel: PixelPostPass | null = null;
@@ -42,7 +43,19 @@ export class LookPipeline {
     return this.glow.materials();
   }
 
-  /** Lazily generates procedural texture arrays only when the detailed look is active. */
+  async warmTextures(look: RenderLook): Promise<void> {
+    if (look !== "detailed" || this.textures || this.disposed) return;
+    try {
+      const { loadDetails } = await import("./basis-details.ts");
+      const maps = await loadDetails(this.renderer);
+      if (this.disposed || this.textures) maps.dispose();
+      else this.textures = maps;
+    } catch {
+      // Synchronous paints and unavailable workers can still synthesize these maps on the GPU.
+    }
+  }
+
+  /** Texture arrays are needed only when the detailed look is active. */
   texturesFor(look: RenderLook): DetailedTextures | null {
     if (look !== "detailed") return null;
     this.textures ??= generateDetailedTextures(this.renderer);
@@ -80,6 +93,7 @@ export class LookPipeline {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.textures?.dispose();
     this.detailed?.dispose();
     this.pixel?.dispose();
