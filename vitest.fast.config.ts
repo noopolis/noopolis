@@ -8,6 +8,7 @@ import { project } from "./vitest.shared.ts";
 export const nightlyOnly = [
   "packages/builder/src/worlds/engines/street/view/city-moments-session.test.ts",
   "packages/builder/scripts/city-verify.test.ts",
+  "packages/builder/src/worlds/engines/street/three/landmark-walls-cities.test.ts",
   "packages/builder/src/simulation/cities/amsterdam-day.test.ts",
   "packages/builder/src/simulation/catalog/amsterdam-society.test.ts",
   "packages/builder/src/simulation/cities/amsterdam-transplant.test.ts",
