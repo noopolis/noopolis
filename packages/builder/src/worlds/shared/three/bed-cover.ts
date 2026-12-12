@@ -25,15 +25,16 @@ function cloth(double: boolean): CityMesh {
       // The loft follows the shoulders, hips, bent knees and feet. Leave a shallow valley between bodies.
       const offset = double ? Math.hypot(z, .045) - .255 : z * .68;
       const chest = .407 * bell((x - .405) / .33) * bell(offset / .31);
-      const hip = .21 * bell((x - .69) / .26) * bell(offset / .245);
-      const knees = .28 * bell((x - .896) / .23) * bell((offset + .035) / .272);
-      const feet = .25 * bell((x - 1.108) / .23) * bell(offset / .22);
+      const hip = .264 * bell((x - .66) / .25) * bell(offset / .36);
+      const knees = .33 * bell((x - .805) / .24) * bell((offset + .045) / .43);
+      const feet = .232 * bell((x - 1.082) / .24) * bell(offset / .32);
       const seam = .007 * Math.cos(30 * z + 4 * x) + .005 * Math.sin(24 * x + z * 7);
       const y = .042 + Math.hypot(chest, hip, knees, feet) + seam + .033 * bell((x - .315) / .044)
         - .072 * edge * edge;
       const p: Triple = [-x + .013 * Math.sin(z * 8 + x), i < 0 ? -.006 : y, z];
-      const blend = smooth(-.16, .16, z);
-      weights.set(p, blend === 1 ? [2, 2] : [1, 2 + blend]);
+      // Bone 3 holds the centre over the person still sleeping. Fold towards the empty side.
+      const blend = 1 - smooth(.025, .32, Math.abs(z));
+      weights.set(p, blend === 1 ? [3, 3] : [z < 0 ? 1 : 2, 3 + blend]);
       row.push(p);
       if (j === -1 || i === -1) continue;
       const prev = grid[i]!, a = prev[j]!, b = prev[j + 1]!, c = row[j]!;
@@ -57,7 +58,7 @@ function cloth(double: boolean): CityMesh {
 function drape(pose: Float32Array, side: number, motion: BedMotion, scale: number, time: number, empty = false): void {
   const c = motion.cover, fold = empty ? 1 : motion.fold;
   const length = c.length / scale, gather = .85 * fold;
-  const loft = empty ? .1 : (.94 + .12 * Math.abs(motion.roll) + .014 * Math.sin(time * .92 + side * 2.4)) * (1 - .86 * fold);
+  const loft = empty ? .29 : (.94 + .12 * Math.abs(motion.roll) + .014 * Math.sin(time * .92 + side * 2.4)) * (1 - .7 * fold);
   const lift = .115 * Math.sin(fold * Math.PI);
   pose.set([(length - gather) / foot, 0, 0, -gather, lift / foot, loft, 0, lift + .022 * fold,
     0, 0, c.width * .526 / scale, 0], side < 0 ? 12 : 24);
@@ -81,6 +82,10 @@ export function addCovers(parts: (BodyTraffic | BodyPart)[], traffic: readonly B
       made.set(cover.id, part);
       parts.push(part);
     }
-    drape(part.pose!, motion.side, motion, part.scale, time);
+    const pose = part.pose!;
+    drape(pose, motion.side, motion, part.scale, time);
+    // Each side moves towards the foot as its occupant folds it. Keep the centre on the higher hem.
+    const start = pose[15]! > pose[27]! ? 12 : 24;
+    pose.copyWithin(36, start, start + 12);
   }
 }

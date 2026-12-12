@@ -3,7 +3,7 @@
 // plan-furnish.ts: interior metres about the room's centre, back wall at `back`, the door side clear beyond `front`.
 import { sofa } from "./sofa.ts";
 import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
-import { anchorsOnly, type MeshSink } from "./city-solids.ts";
+import type { MeshSink } from "./city-solids.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
 import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
@@ -106,7 +106,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     m.box(x, .32, z, bw, modernBedding.mattress - .32, modernBedding.depth, "#f1dfbc");
     bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   }
-  const beds = bedPillows(kitted ? anchorsOnly : m, room, x, z, bw, modernBedding);
+  const beds = bedPillows(m, room, x, z, bw, modernBedding, kitted);
   for (const { cover } of beds) if ((w - frame) / 2 - x * cover.edge < .31) cover.edge = 0;
   if (!kitted) {
     for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");

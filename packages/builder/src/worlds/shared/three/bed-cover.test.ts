@@ -19,6 +19,14 @@ test("one continuous duvet moves only on the side getting up", () => {
     const sheet = covers[0]!;
     assert.ok("pose" in sheet && sheet.pose);
     assert.ok(parts.some(p => p.mesh.skin?.rest.kind === "standing" && "pose" in p && p.pose));
+    // Measure the actual cloth over the inner knee, where folding the other side used to expose it.
+    const surface = sheet.mesh.faces.flatMap(f => f.points).filter(p => Math.abs(p[0]! + .71) < .024 && p[2] === 0);
+    assert.ok(surface.length);
+    for (const point of surface) {
+      const weights = sheet.mesh.skin!.weights!.get(point)!;
+      const [x, y] = skinPoint(point, ...weights, sheet.pose);
+      assert.ok(Math.abs(x + .71) < .03 && y > .29);
+    }
     return sheet.pose;
   };
   const rest = frame(0), up = frame(.7);

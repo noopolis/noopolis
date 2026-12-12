@@ -33,7 +33,7 @@ function bed(m: MeshSink, x: number, z: number, room: PlanRoom, col: string): Be
     const side = x + w / 2 + .45;
     fitFixture(m, "nightstand", side, .14, z - .79, .64, .49, .58);
     fitFixture(m, "table-lamp", side, .63, z - .79, .37, .49, .32);
-    return bedPillows(anchorsOnly, room, x, z, w, modernBedding);
+    return bedPillows(m, room, x, z, w, modernBedding, true);
   }
   m.box(x, 0.14, z, w + 0.13, 0.18, 2.29, "#9a7258");
   m.box(x, .32, z, w, modernBedding.mattress - .32, modernBedding.depth, "#f1dfbc");
