@@ -1,13 +1,8 @@
 // What people write on Moltnet through a day, by room and by part of the day: an opener someone sends and the replies
 // that follow it. Everyone in the world knows Moltnet as the network everything runs on, so it is named the way people
 // name the network they use. Plain lines, no names, so any city and any household can say them.
-import type { CardScene, RoomTopic } from "./moltnet-types.ts";
-
-export type DayPart = "morning" | "midday" | "afternoon" | "evening";
-/** The minutes each part of the day spans, from and to. */
-export const DAY_PARTS: Readonly<Record<DayPart, readonly [number, number]>> = {
-  morning: [6 * 60 + 30, 11 * 60], midday: [11 * 60, 15 * 60], afternoon: [15 * 60, 19 * 60], evening: [19 * 60, 23 * 60 + 30],
-};
+import type { DayPart } from "../project/day-parts.ts";
+import type { RoomTopic } from "./moltnet-types.ts";
 
 // Each line is an opener and the replies that answer it, split by " | ": a reply always fits what it answers.
 type Pool = Readonly<Partial<Record<DayPart, readonly string[]>>>;
@@ -91,19 +86,6 @@ export interface Exchange { line: string; replies: readonly string[] }
 const exchange = (entry: string): Exchange => {
   const [line = "", ...replies] = entry.split(" | ");
   return { line, replies };
-};
-
-/** What a post says under its picture, by what the picture shows. */
-export const CAPTIONS: Readonly<Record<CardScene, readonly string[]>> = {
-  street: ["Walk home", "This street at this hour", "Out and about"],
-  cafe: ["Coffee break", "Best table in town", "Second coffee, no regrets"],
-  park: ["Fresh air", "Green break", "Bench time"],
-  water: ["The water today", "Never gets old", "Quiet by the water"],
-  home: ["Home sweet home", "Plants are thriving", "Sunday mode"],
-  food: ["Lunch!", "Cooked this myself", "Dinner is served"],
-  sky: ["Look at that sky", "Sunset from the window", "Clouds"],
-  work: ["Another day", "Desk view", "Busy busy"],
-  meme: ["This is us", "Too real", "Sending this to everyone"],
 };
 
 /** What someone in a room on this topic may open with at this part of the day, each with its replies. */

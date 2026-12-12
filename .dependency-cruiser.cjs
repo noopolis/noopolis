@@ -247,6 +247,13 @@ module.exports = {
       to: { path: ["^packages/(builder|noopolis|registry)/", "^website/", "(^|/)node_modules/(react|react-dom|wouter|vite|playwright-core|three)/"] },
     },
     {
+      name: "agora-has-no-phone",
+      comment: "The Agora is the public square with no device: a phone (Moltnet) or a place (Athens) is a view on top of it.",
+      severity: "error",
+      from: { path: "^packages/model/src/agora/" },
+      to: { path: ["^packages/model/src/moltnet/", "^packages/model/src/project/(chat-rooms|networks)\\.ts$"] },
+    },
+    {
       name: "registry-data-only",
       comment: "Registry packages hold generated data, no code.",
       severity: "error",

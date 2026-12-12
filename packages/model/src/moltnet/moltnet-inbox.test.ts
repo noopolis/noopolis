@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { networkRoom, phoneRoom, type ChatMessage } from "../project/chat-rooms.ts";
 import { teamFields } from "../project/model.ts";
 import type { Person, Society } from "../project/schema.ts";
-import { phoneInbox, registerMoltnetSource, runMessages } from "./moltnet-inbox.ts";
-import { DAY_PARTS, openers, type DayPart } from "./moltnet-lines.ts";
+import { phoneInbox, registerMoltnetSource } from "./moltnet-inbox.ts";
+import { DAY_PARTS, type DayPart } from "../project/day-parts.ts";
+import { openers } from "./moltnet-lines.ts";
 import { buildingRoom, familyRoom } from "./moltnet-rooms.ts";
-import { cardOf, isPost, PUBLIC_ROOM, textOf } from "./moltnet-types.ts";
+import { PUBLIC_ROOM, textOf } from "./moltnet-types.ts";
 
 const person = (id: string, name: string, teamIds: string[], mind?: Person["mind"]): Person =>
   ({ id, name, role: "", story: "", goal: "", instructions: "", teamIds, tools: [], ...(mind && { mind }) });
@@ -39,7 +40,7 @@ describe("a person's Moltnet", () => {
     const inbox = at(block(), "mara", 1439), topics = new Map(inbox.rooms.map((r) => [r.id, r.topic]));
     const parts = Object.keys(DAY_PARTS) as DayPart[];
     const openedBy = new Map(inbox.messages.filter((m) => m.id.endsWith(":0")).map((m) => [m.id.slice(0, -2), m]));
-    const answers = inbox.messages.filter((m) => m.source === "seeded" && !isPost(m, inbox.rooms) && /:[1-9]$/.test(m.id));
+    const answers = inbox.messages.filter((m) => m.source === "seeded" && /:[1-9]$/.test(m.id));
     expect(answers.length).toBeGreaterThan(3);
     for (const answer of answers) {
       const opener = openedBy.get(answer.id.replace(/:\d$/, ""))!, topic = topics.get(answer.target.id)!;
@@ -68,18 +69,21 @@ describe("a person's Moltnet", () => {
     expect(of("mara")).toEqual(of("julian"));
   });
 
-  it("feeds posts with a painted picture from the people one shares a room with", () => {
-    const s = block(), inbox = at(s, "mara", 1439), posts = inbox.messages.filter((m) => isPost(m, inbox.rooms));
-    expect(posts.length).toBeGreaterThan(0);
-    expect(posts.every((m) => cardOf(m) && ["mara", "julian", "rosa"].includes(m.from.id))).toBe(true);
+  it("carries the Agora: painted posts from the square, and the run's public-room posts in it", () => {
+    const s = block(), chat: ChatMessage[] = [{ id: 9, room: PUBLIC_ROOM, agent: "ada", text: "Open day at school", tick: 40, time: "09:10" }];
+    const inbox = phoneInbox(s, s.people.find((p) => p.id === "mara")!, 1439, chat);
+    expect(inbox.agora.filter((p) => p.source === "seeded").length).toBeGreaterThan(0);
+    expect(inbox.agora.every((p) => p.card)).toBe(true);
+    expect(inbox.agora.find((p) => p.source === "run")).toMatchObject({ author: "ada", text: "Open day at school", minute: 550 });
+    expect(inbox.messages.some((m) => m.target.id === PUBLIC_ROOM)).toBe(false);
   });
 
   it("seeds nothing in an LLM agent's name: its phone holds the run's messages", () => {
     const s = block(), chat: ChatMessage[] = [{ id: 4, room: phoneRoom("ada", "mara"), agent: "ada", text: "Class at nine?", tick: 30, time: "08:30" },
       { id: 5, room: "place-school", agent: "ada", text: "said aloud", tick: 31, time: "08:31" }];
-    const ada = phoneInbox(s, s.people.find((p) => p.id === "ada")!, 1439, runMessages(chat));
-    expect(ada.messages.filter((m) => m.source === "seeded" && !isPost(m, ada.rooms))).toEqual([]);
-    expect(ada.messages.some((m) => m.from.id === "ada" && m.source === "seeded")).toBe(false);
+    const ada = phoneInbox(s, s.people.find((p) => p.id === "ada")!, 1439, chat);
+    expect(ada.messages.filter((m) => m.source === "seeded")).toEqual([]);
+    expect(ada.agora.some((p) => p.author === "ada" && p.source === "seeded")).toBe(false);
     expect(ada.messages.filter((m) => m.source === "run").map(textOf)).toEqual(["Class at nine?"]);
     expect(ada.rooms.some((room) => room.id === phoneRoom("ada", "mara"))).toBe(true);
   });
@@ -89,6 +93,7 @@ describe("a person's Moltnet", () => {
       rooms: [{ id: buildingRoom("flat"), kind: "room", name: "Rivadavia building", visibility: "private", topic: "neighbours", members: ["mara"] }],
       messages: [{ id: "rumor:1", target: { kind: "room", id: buildingRoom("flat") }, from: { type: "contact", id: "contact:flat:n1" },
         parts: [{ kind: "text", text: "They say the shop closes tomorrow" }], minute: 600, source: "rumor" }],
+      posts: [{ id: "rumor:post", square: "almagro", author: "rosa", text: "Queue at the shop", minute: 620, source: "rumor", replies: [] }],
     } : undefined });
     try {
       const inbox = at(s, "mara", 700), building = inbox.rooms.find((room) => room.id === buildingRoom("flat"));
@@ -96,6 +101,7 @@ describe("a person's Moltnet", () => {
       expect(inbox.rooms.filter((room) => room.id === buildingRoom("flat"))).toHaveLength(1);
       expect(inbox.messages.map(textOf)).toContain("They say the shop closes tomorrow");
       expect(at(s, "mara", 500).messages.map(textOf)).not.toContain("They say the shop closes tomorrow");
+      expect(inbox.agora.map((p) => p.text)).toContain("Queue at the shop");
     } finally { off(); }
     expect(at(s, "mara", 700).messages.map(textOf)).not.toContain("They say the shop closes tomorrow");
   });

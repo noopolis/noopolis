@@ -1,11 +1,12 @@
 // The rooms on one person's Moltnet: their home's group, their building, their family with the relatives who live
 // outside the society, each workplace's room, a direct conversation with each person they are tied to and the public
-// room posts go to. Ids are shared: the people in a room see the same room, and a run's in-browser Moltnet already
+// room that carries the Agora. Ids are shared: the people in a room see the same room, and a run's in-browser Moltnet already
 // uses the household, intranet, direct and public ids, so its messages land in the same rooms.
 import { seededDraw } from "../project/clothing.ts";
 import { networkRoom, phoneRoom } from "../project/chat-rooms.ts";
 import { placeMembers } from "../project/networks.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
+import { AGORA } from "../agora/agora-types.ts";
 import { PUBLIC_ROOM, type MoltnetContact, type MoltnetRoom, type RoomTopic } from "./moltnet-types.ts";
 
 // Names for relatives, friends and neighbours outside the society, short enough for any city the world shows.
@@ -14,8 +15,6 @@ const NAMES = ["Nico", "Sofi", "Lucas", "Ana", "Tom", "Eva", "Leo", "Mia", "Sam"
 // The most direct conversations one phone lists, and the most society neighbours a building room holds.
 const MOST_DIRECT = 9, MOST_NEIGHBOURS = 8;
 
-/** What the public room is called on a phone. */
-export const MOLTNET_PUBLIC_NAME = "Everyone";
 /** A home's building room: the stable id another source writes into to add its own talk (a rumor, a notice). */
 export const buildingRoom = (home: string): string => "building-" + home;
 /** A person's family room, with the relatives who live outside the society. */
@@ -82,13 +81,6 @@ export function moltnetRooms(s: Society, person: Person): { rooms: MoltnetRoom[]
   const dms = [...direct].slice(0, MOST_DIRECT - outside.length)
     .map(([id, topic]) => room(phoneRoom(person.id, id), "dm", nameOf(s, id), topic, [person.id, id]));
   dms.push(...outside.map((c) => room(phoneRoom(person.id, c.id), "dm", c.name, c.id.endsWith(":friend") ? "friend" : "family", [person.id, c.id])));
-  rooms.push(...dms, room(PUBLIC_ROOM, "room", MOLTNET_PUBLIC_NAME, "public", []));
+  rooms.push(...dms, room(PUBLIC_ROOM, "room", AGORA, "public", []));
   return { rooms, contacts };
-}
-
-/** The people whose posts a person's feed shows: everyone in the society they share a room with. */
-export function followed(s: Society, rooms: readonly MoltnetRoom[], self: string): string[] {
-  const out = new Set<string>();
-  for (const r of rooms) if (r.topic !== "public") for (const id of r.members) if (id !== self && s.people.some((p) => p.id === id)) out.add(id);
-  return [...out];
 }
