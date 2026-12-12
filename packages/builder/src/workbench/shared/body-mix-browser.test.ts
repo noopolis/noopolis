@@ -6,7 +6,7 @@ import path from "node:path";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
 import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
-import { populations } from "../../worlds/core/index.ts";
+import { populations } from "../../worlds/contract/index.ts";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { jumpToRushTime, painted } from "../../../scripts/time-driver.ts";
