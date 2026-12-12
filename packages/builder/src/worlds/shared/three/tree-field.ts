@@ -6,7 +6,7 @@
 // what the last one did returns the same groups, so the renderer uploads nothing. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
-import { eyeScale, eyeTileDistance, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 // One model's vertices (scene-frame.ts Vertices).
 type Vertices = Float32Array;
 
@@ -53,14 +53,8 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
     if (distance === undefined) return -1;
     scale = eyeScale(view, distance);
   } else {
-    const { right, down, ox, oy, w, h } = view;
     scale = view.scale;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [cell.box[0], cell.box[1]]) for (const z of [cell.box[2], cell.box[3]]) for (const y of [cell.floor, cell.ceiling]) {
-      const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
-      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
-    }
-    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) return -1;
+    if (scale < TREE_BANDS[2] || parallelDistance(view, cell.box, cell.floor, cell.ceiling, false) === undefined) return -1;
   }
   return scale >= TREE_BANDS[0] ? TREE_NEAR : scale >= TREE_BANDS[1] ? TREE_MID : scale >= TREE_BANDS[2] ? TREE_FAR : -1;
 }
