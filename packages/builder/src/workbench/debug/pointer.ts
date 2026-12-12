@@ -10,9 +10,10 @@ export const POINTER_PARAM = "dbg";
 export interface DebugSelection {
   kind: string;
   id: string;
-  // The canvas pixel it was picked at, and where it stood in the world.
+  // The marker in canvas pixels and world units. Older links stored the object centre in at.
   point?: readonly [number, number] | undefined;
   at?: WorldVec | undefined;
+  surface?: boolean | undefined;
 }
 
 export interface DebugPointer {
@@ -70,7 +71,7 @@ export function encodePointer(pointer: DebugPointer): string {
       a: pose.anchor?.map((n) => round(n, 4)), pl: pose.plan || undefined, cut: pose.cutaway ?? undefined,
       fp: pose.floorPlace ?? undefined, fl: pose.floor || undefined, rm: pose.room ?? undefined,
     }),
-    ...(s && { s: { k: s.kind, i: s.id, x: s.point?.map((n) => round(n, 1)), a: s.at?.map((n) => round(n, 3)) } }),
+    ...(s && { s: { k: s.kind, i: s.id, x: s.point?.map((n) => round(n, 1)), a: s.at?.map((n) => round(n, s.surface ? 6 : 3)), hit: s.surface || undefined } }),
   };
   return toBase64Url(JSON.stringify(packed));
 }
@@ -93,7 +94,7 @@ export function decodePointer(value: string): DebugPointer | undefined {
   const fields: Partial<DebugPointer> = {
     name: str(packed["n"]), template: str(packed["tp"]), design: str(packed["h"]), city: str(packed["c"]), tick: num(packed["k"]), blend: num(packed["b"]), pose,
     viewport: pair(packed["vp"]), canvas: pair(packed["cv"]),
-    selection: kind && id ? { kind, id, point: pair(s?.["x"]), at: triple(s?.["a"]) } : undefined,
+    selection: kind && id ? { kind, id, point: pair(s?.["x"]), at: triple(s?.["a"]), ...(s?.["hit"] === true && { surface: true }) } : undefined,
   };
   for (const [key, field] of Object.entries(fields)) if (field !== undefined) Object.assign(pointer, { [key]: field });
   if (pointer.selection) for (const key of ["point", "at"] as const) if (pointer.selection[key] === undefined) delete pointer.selection[key];
