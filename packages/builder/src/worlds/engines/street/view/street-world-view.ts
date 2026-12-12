@@ -360,9 +360,8 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); }
   let drawn = false;
   try {
-    yield Promise.resolve();
     draw();
-    if (settleZoom()) { yield Promise.resolve(); draw(); }
+    if (settleZoom()) draw();
     drawn = true;
   } finally { if (!drawn) dispose(); }
   if (previous && camera && previous !== initial) {
