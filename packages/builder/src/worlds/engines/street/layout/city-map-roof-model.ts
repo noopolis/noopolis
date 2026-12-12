@@ -262,9 +262,10 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
     const t = d0 / (d0 - d1);
     if (holds(pp, t) && holds(qp, t)) cuts.push(t);
   }
-  // And where a plane rises out of the flat base.
-  if (model.base > 0) for (const [p] of planes) {
-    const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
+  // And where a plane rises out of the flat base, or out of the ground where it has none (roofHeight stops it there).
+  const floor = Math.max(model.base, 0);
+  for (const [p] of planes) {
+    const d0 = planeAt(p, a[0], a[1]) - floor, d1 = planeAt(p, b[0], b[1]) - floor;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
   // Clip to the same box and half-planes as roofHeight. At a sharp corner the slack

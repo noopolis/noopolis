@@ -167,6 +167,27 @@ describe("real roofs", () => {
     for (const [x, z] of [[1, 1], [3, 2], [5.5, 3.5], [8, 1]] as const) expect(roofHeight(back, x, z)).toBeCloseTo(roofHeight(framed, x, z), 1);
   });
 
+  it("draws a roof that two overlapping pieces share in one plane once", () => {
+    // Two flat pieces at one height whose regions overlap by a seam's closing, and a third covering the base's height.
+    const flat = (h: number, region: Point2[]): RoofModel["pieces"][number] => ({ planes: [{ h, x: 0, z: 0, gx: 0, gz: 0 }], region });
+    const model: RoofModel = { base: 3, pieces: [flat(6, [[0, 0], [5.05, 0], [5.05, 4], [0, 4]]), flat(6, [[4.95, 0], [10, 0], [10, 4], [4.95, 4]]),
+      flat(3, [[0, 0], [2, 0], [2, 4], [0, 4]])] };
+    let high = 0, low = 0;
+    drawRoofModel(model, [house], 0, { side: () => undefined, slope: (a, b, c) => {
+      const area = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2;
+      if (a[1] > 5) high += area; else low += area;
+    } });
+    // Under the pieces, the base itself (the footprint's 40 square units), never the piece at its height again.
+    expect(high).toBeCloseTo(40, 5);
+    expect(low).toBeCloseTo(40, 5);
+  });
+
+  it("folds a wall's roof line where a plane meets the ground", () => {
+    // A lean-to with no base, from 2 units at z = 4 down to -2 at z = 0: the wall along x = 0 folds at z = 2.
+    const model: RoofModel = { base: 0, pieces: [{ planes: [{ h: 2, x: 0, z: 4, gx: 0, gz: 1 }] }, { planes: [{ h: 9, x: 0, z: 0, gx: 0, gz: 0 }], region: [[8, 0], [10, 0], [10, 4], [8, 4]] }] };
+    expect(roofBreaks(model, [0, 0], [0, 4]).map(([, z]) => z)).toEqual([0, expect.closeTo(2), 4]);
+  });
+
   it("draws a large roof in short steps, the same faces as at once", () => {
     // A hotel's roof of a hundred flat pieces at four heights over a 20 unit square.
     const square: Point2[] = [[0, 0], [20, 0], [20, 20], [0, 20]], pieces: RoofModel["pieces"] = [];
