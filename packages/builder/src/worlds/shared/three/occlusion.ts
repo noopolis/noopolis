@@ -73,6 +73,9 @@ export class Occlusion {
   // Four corners of a vertical trapezoid packed as [x,z,bottom,top] per end.
   wall(data: Float32Array, at: number): void {
     const { right: r, down: d, front: f, perspective } = this.view;
+    // Parallel street views project each vertical edge to a single X.
+    // Scan the few columns between them, independent of tower height.
+    if (!perspective && r[1] === 0 && d[1] < 0) return this.parallel(data, at);
     const px = this.px, py = this.py;
     let low = Infinity, high = -Infinity, depth = -Infinity, nearest = Infinity;
     for (let k = 0; k < 4; k++) {
@@ -92,6 +95,9 @@ export class Occlusion {
     // Leave room for float projection of far-from-origin geometry close to
     // the eye, and for quantization of perspective depth at long distances.
     const pad = PAD + .004 * Math.max(this.sx, this.sy) / (perspective ? nearest : 1);
+    const minX = Math.min(px[0]!, px[1]!, px[2]!, px[3]!);
+    const maxX = Math.max(px[0]!, px[1]!, px[2]!, px[3]!);
+    if (Math.max(0, Math.ceil(minX + pad)) >= Math.min(WIDTH, Math.floor(maxX - pad))) return;
     const start = Math.max(0, Math.ceil(low + pad)), end = Math.min(HEIGHT, Math.floor(high - pad));
     if (start >= end) return;
     const sign = Math.sign((px[1]! - px[0]!) * (py[2]! - py[0]!) - (py[1]! - py[0]!) * (px[2]! - px[0]!));
@@ -113,6 +119,30 @@ export class Occlusion {
         else if (h < 0) { right = 0; break; }
       }
       for (let i = row * WIDTH + Math.ceil(left), last = row * WIDTH + Math.floor(right); i < last; i++)
+        if (depth < this.depths[i]!) this.depths[i] = depth;
+    }
+  }
+
+  private parallel(data: Float32Array, at: number): void {
+    const { right: r, down: d, front: f } = this.view;
+    const ax = data[at]!, az = data[at+1]!, bx = data[at+4]!, bz = data[at+5]!;
+    const x0 = this.ox + (ax*r[0] + az*r[2]) * this.sx, x1 = this.ox + (bx*r[0] + bz*r[2]) * this.sx;
+    const pad = PAD + .004 * Math.max(this.sx, this.sy);
+    const first = Math.max(0, Math.ceil(Math.min(x0, x1) + pad));
+    const end = Math.min(WIDTH, Math.floor(Math.max(x0, x1) - pad));
+    if (first >= end) return;
+    const a = data[at+2]!, b = data[at+3]!, c = data[at+6]!, e = data[at+7]!;
+    const z0 = -ax*f[0] - az*f[2], z1 = -bx*f[0] - bz*f[2];
+    const depth = Math.max(z0-a*f[1], z0-b*f[1], z1-c*f[1], z1-e*f[1]) + .02;
+    if (depth >= this.far || Math.min(z0-a*f[1], z0-b*f[1], z1-c*f[1], z1-e*f[1]) <= this.near + .02) return;
+    const y0 = this.oy + (ax*d[0] + az*d[2]) * this.sy, y1 = this.oy + (bx*d[0] + bz*d[2]) * this.sy;
+    const dy = d[1] * this.sy, top = y0 + b*dy, bottom = y0 + a*dy;
+    const rise = (y1 + e*dy - top) / (x1-x0), fall = (y1 + c*dy - bottom) / (x1-x0);
+    // Pick the lower roof and higher foot across each entire padded column.
+    for (let x = first; x < end; x++) {
+      const start = Math.max(0, Math.ceil(top + rise*(x-x0 + (rise > 0 ? 1+pad : -pad)) + pad));
+      const stop = Math.min(HEIGHT, Math.floor(bottom + fall*(x-x0 + (fall < 0 ? 1+pad : -pad)) - pad));
+      for (let i = x + start*WIDTH; i < stop*WIDTH; i += WIDTH)
         if (depth < this.depths[i]!) this.depths[i] = depth;
     }
   }
