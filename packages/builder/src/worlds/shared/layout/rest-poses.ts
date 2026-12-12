@@ -34,7 +34,7 @@ export type HandGoal = LimbGoal | { thigh: 0 | 1; u: number; across?: number; li
   | { on: "head" | "chest"; offset: Vec3; pole: Vec3; turn?: Vec3 };
 export interface HeldPose extends Omit<BodyPose, "hands"> { hands: [HandGoal, HandGoal]; props?: readonly Prop[] }
 /** Something a hand holds while the pose lasts. */
-export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot" | "book" | "controller" | "meme" | "mixer" | "dish";
+export type Prop = "phone" | "cup" | "laptop" | "spoon" | "fork" | "plate" | "pot" | "book" | "controller" | "meme" | "mixer" | "dish" | "saucepan";
 
 export type SofaKey = "settled" | "listen" | "back" | "slouch" | "armrest" | "cross" | "figure" | "tuck" | "curl" | "lie" | "phone";
 export type PairKey = "lean" | "hold" | "feet" | "lap";

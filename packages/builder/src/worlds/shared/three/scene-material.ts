@@ -16,7 +16,8 @@ import {
 import type { DetailedTextures } from "./detailed-textures.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
-import type { LayerDraw, SceneLighting, WaterFrame } from "./scene-frame.ts";
+import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
+import { OpenWindowTexture } from "./open-window-texture.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
@@ -87,6 +88,7 @@ export class SceneMaterials {
   private readonly gain: Uniform<number[]> = { value: [1, 1, 1] };
   private readonly glow: Uniform<number> = { value: 0 };
   private readonly facadeModeUniform: Uniform<number> = { value: 0 };
+  private readonly open = new OpenWindowTexture();
   private readonly fixed = new Map<string, RawShaderMaterial>();
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
@@ -225,8 +227,9 @@ export class SceneMaterials {
     });
   }
 
-  setFacadeMode(mode: number): void {
+  setFacadeMode(mode: number, open?: OpenWindows | null): void {
     this.facadeModeUniform.value = mode;
+    this.open.set(open);
   }
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity. Models of a
@@ -308,7 +311,7 @@ export class SceneMaterials {
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 },
-        facadeMode: this.facadeModeUniform, ...this.sky, ...(detailed ? this.detail : {}),
+        facadeMode: this.facadeModeUniform, ...this.open.uniforms, ...this.sky, ...(detailed ? this.detail : {}),
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
@@ -328,6 +331,7 @@ export class SceneMaterials {
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.surfaces.dispose();
+    this.open.dispose();
     this.surfaceBlends.length = 0;
     this.fixed.clear();
     this.blends.length = 0;

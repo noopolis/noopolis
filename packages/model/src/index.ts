@@ -47,6 +47,7 @@ export * from "./project/whereabouts.ts";
 export * from "./project/whereabouts-defaults.ts";
 export * from "./project/ties.ts";
 export * from "./project/home-meals.ts";
+export * from "./project/public-applause.ts";
 export * from "./project/scene-kind.ts";
 export * from "./project/street-road-changes.ts";
 export * from "./project/society-edits.ts";

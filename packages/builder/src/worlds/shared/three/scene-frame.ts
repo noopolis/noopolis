@@ -151,6 +151,8 @@ export interface BackdropDraw {
   sunken?: SunkenWater;
   facadeMode?: number;
   streetSurface?: StreetSurface;
+  // The windows standing open this frame, whose panes the facade shader leaves out.
+  openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
@@ -158,6 +160,9 @@ export interface BackdropDraw {
 
 // The canal district's masonry and paving, and the plane reflecting its walls.
 export interface StreetSurface { readonly waterY: number }
+/** Windows standing open (someone leaning out): a square grid of `size` cells `cell` wide from `origin` (x, z), each
+ * cell's four bytes one bit a storey (bit k - 1 for storey k, up to 32), set where an opened pane lies. `key` names it. */
+export interface OpenWindows { key: string; origin: readonly [number, number]; cell: number; size: number; bits: Uint8Array }
 
 // Water lying below the street (a flat map's canals under their quays): its ground layer, and how far up it lifts to
 // open at street level.

@@ -10,7 +10,7 @@ import { band, cap, edgesOf, landmarkFrame, lathe, onEdge, opening, ridgeRoof, w
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
-import { cafeFixtures, churchFixtures, cross, frenchRows, frontEdge, metres, roseWindow, streetDistance } from "./buenos-aires-landmark-kit.ts";
+import { cafeFixtures, churchFixtures, cross, frenchBalconies, frenchRows, frontEdge, metres, roseWindow, streetDistance, type FrenchRows } from "./buenos-aires-landmark-kit.ts";
 import { frontSide } from "./buenos-aires-landmark-san-carlos.ts";
 import { lettering, letteringWidth } from "./landmark-lettering.ts";
 import { spareProgram } from "./landmark-program.ts";
@@ -87,6 +87,11 @@ export const JESUS_SACRAMENTADO: MapLandmark = {
 const RIVADAVIA = ["Avenida Rivadavia"], MEDRANO = ["Avenida Medrano", "Medrano"];
 const CAFE = metres(5.6), STEP = metres(3.4), UPPER = 3;
 export const VIOLETAS_TOP = CAFE + UPPER * STEP + metres(1.2);
+const VIOLETAS_ROWS: FrenchRows = { from: CAFE + 0.25, storeys: UPPER, step: STEP, bay: 1.3, frame: P.cornice, slab: P.stoneShade,
+  balconies: (s) => (s === 0 ? "run" : "each") };
+// The café's fronts on its two avenues.
+const streetFronts = (map: CityMap, outer: readonly Point2[]): Edge[] =>
+  edgesOf(outer, 1).filter((e) => streetDistance(map, onEdge(e, e.length / 2, 1.5), [...RIVADAVIA, ...MEDRANO]) <= 8);
 
 // The café's two street fronts: the edges facing Rivadavia and Medrano.
 function fronts(map: CityMap, ring: readonly Point2[]): Edge[] {
@@ -107,7 +112,7 @@ export function drawVioletas(m: CitySolids, map: CityMap, b: MapBuilding): numbe
     band(m, e, eave - 0.3, 0.3, 0.3, P.cornice);
   }
   // The café's shopfronts on both avenues: tall arches, clear below, its violet stained glass in the heads.
-  const street = edgesOf(outer, 1).filter((e) => streetDistance(map, onEdge(e, e.length / 2, 1.5), [...RIVADAVIA, ...MEDRANO]) <= 8);
+  const street = streetFronts(map, outer);
   for (const e of street) {
     const bays = Math.max(1, Math.floor(e.length / 1.9));
     for (let i = 0; i < bays; i++) {
@@ -116,8 +121,7 @@ export function drawVioletas(m: CitySolids, map: CityMap, b: MapBuilding): numbe
       opening(m, e, { at, y: 0.1, width: w * 0.9, height: (CAFE - 1.15) * 0.6, head: "square", glass: illuminated(P.warmGlass, true), frame: P.ink, mullions: 1 });
     }
   }
-  frenchRows(m, outer, { from: CAFE + 0.25, storeys: UPPER, step: STEP, bay: 1.3, frame: P.cornice, slab: P.stoneShade,
-    balconies: (s) => (s === 0 ? "run" : "each") }, street);
+  frenchRows(m, outer, VIOLETAS_ROWS, street);
   // Its name over the shopfronts on both avenues.
   for (const e of fronts(map, outer)) {
     const text = "LAS VIOLETAS", pixel = Math.min(0.1, (e.length * 0.8) / letteringWidth(text));
@@ -130,6 +134,7 @@ export const LAS_VIOLETAS: MapLandmark = {
   top: VIOLETAS_TOP,
   noRoofName: true,
   draw: drawVioletas,
+  balconies: (map, b) => frenchBalconies(VIOLETAS_ROWS, streetFronts(map, b.rings[0] ?? [])),
   plan(map, b, own) {
     const f = landmarkFrame(b.rings[0] ?? []), front = frontEdge(map, b.rings[0] ?? [], RIVADAVIA, 2);
     return {

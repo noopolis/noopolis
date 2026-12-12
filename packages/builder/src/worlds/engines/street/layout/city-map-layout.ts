@@ -18,7 +18,7 @@ import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-level
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
 import { eaveOf } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
-import { mapLandmark } from "./city-map-landmarks.ts";
+import { landmarkRings, mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
 import { insidePoint, nearestOnRing, pointInRing, ringArea, ringCentre } from "./city-map-plane.ts";
 import { spareRoom } from "./city-map-rooms.ts";
@@ -175,7 +175,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors, place.name);
       const lift = map.hasTerrain ? site.building.base : 0;
-      const footprint = lazyFootprint({ rings: site.building.rings, door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
+      const footprint = lazyFootprint({ rings: landmarkRings(map, site.building, landmark), door: door.face.at, base: .34 + lift, eave: own.eave + lift, kind: place.kind,
         scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2, ...landmarkFootprint(own) }, floorsOnTheWay);
       return [{ site, ...door, plan, footprint, finish: own.finish }];
     }

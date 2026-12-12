@@ -14,7 +14,7 @@ import { PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./city-map-pick.ts";
 import { drawMapBuilding, eaveOf } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
-import { mapLandmark, type MapLandmark } from "./city-map-landmarks.ts";
+import { landmarkRings, mapLandmark, type MapLandmark } from "./city-map-landmarks.ts";
 import { drawParts, partEave, standsOn } from "./city-map-parts.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { room, spareRoom } from "./city-map-rooms.ts";
@@ -164,7 +164,7 @@ function streetDoor(map: CityMap, b: MapBuilding, pieces: readonly MapBuilding[]
 // A great landmark opened: its own exterior as the shell, its own program inside.
 function landmarkVisit(map: CityMap, b: MapBuilding, landmark: MapLandmark, door: Point2, floor: number, name: string): MapVisit {
   const id = mapBuildingId(b.index), own = landmark.plan(map, b, []), kind = b.use === "house" ? "house" : "office";
-  const footprint = planFootprint({ rings: b.rings, door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
+  const footprint = planFootprint({ rings: landmarkRings(map, b, landmark), door, base: floor, eave: own.eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, rows: 2,
     ...landmarkFootprint(own) });
   const shell = citySolids();
   shell.tag(id);
