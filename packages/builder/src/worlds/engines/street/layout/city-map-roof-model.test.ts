@@ -33,6 +33,16 @@ describe("real roofs", () => {
     expect(runHeights(gable, end[0]!, end[1]!)).toEqual([expect.closeTo(5, 2), expect.closeTo(7, 2)]);
   });
 
+  it("starts a wall run at the region box when a sharp corner extends past it", () => {
+    const model: RoofModel = { base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[2, 0], [10, 0], [10, 0.4]] },
+    ] };
+    const wall = roofBreaks(model, [0, 0], [10, 0]);
+    const start = wall.at(-2)!;
+    expect(start[0]).toBeCloseTo(1.999, 5);
+    expect(runHeights(model, start, [10, 0])).toEqual([6, 6]);
+  });
+
   it("counts the low side of a step in the roof's range", () => {
     // The gable over the first 6 units, and behind it a slope rising from 1 unit at the step to 5 at the end wall.
     const behind: RoofModel = { base: 0, pieces: [stepped.pieces[0]!, { planes: [{ h: 1, x: 6, z: 2, gx: 1, gz: 0 }] }] };

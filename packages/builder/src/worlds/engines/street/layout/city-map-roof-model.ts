@@ -25,9 +25,6 @@ export interface RoofModel {
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
-// How far past a region's corner a wall's crossing of its side's slack may lie and still count.
-const REACH = 0.5;
-
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 
 /** The lowest of some planes over (x, z): a piece's roof there, whether or not its region holds the point. */
@@ -174,8 +171,8 @@ function shoelace(ring: readonly Point2[]): number {
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
-  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - REACH, r = Math.max(a[0], b[0]) + REACH;
-  const n = Math.min(a[1], b[1]) - REACH, f = Math.max(a[1], b[1]) + REACH;
+  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
+  const n = Math.min(a[1], b[1]) - EDGE, f = Math.max(a[1], b[1]) + EDGE;
   const near = model.pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
@@ -192,21 +189,28 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
     const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
-  // Inside the footprint a step follows the exact clipped polygon. Along exterior walls allow slack.
+  // Clip to the same box and half-planes as roofHeight. At a sharp corner the slack
+  // on a grazing edge can reach well beyond the box and start a run on the wrong roof.
   const margin = side ? 0 : EDGE;
-  // And where the edge leaves a region as inRegion reads it, past its slack: an edge that grazes a region's side
-  // crosses that slack far from where it crosses the side itself. Crossings off the region fall to the check below.
-  for (const { region } of near) if (region) {
+  for (let k = 0; k < model.pieces.length; k++) {
+    const { region } = model.pieces[k]!;
+    if (!region || !meets(boxes, k, l, r, n, f)) continue;
+    let from = 0, to = 1;
+    const clip = (d: number, change: number): void => {
+      if (change > 0) from = Math.max(from, -d / change);
+      else if (change < 0) to = Math.min(to, -d / change);
+      else if (d < 0) to = -1;
+    };
+    clip(a[0] - boxes[k * 4]! + margin, dx);
+    clip(boxes[k * 4 + 1]! - a[0] + margin, -dx);
+    clip(a[1] - boxes[k * 4 + 2]! + margin, dz);
+    clip(boxes[k * 4 + 3]! - a[1] + margin, -dz);
     const edges = regionEdges(region);
-    for (let i = 0; i < edges.length; i += 4) {
-      const inside = (p: Point2): number => edges[i + 2]! * (p[1] - edges[i + 1]!) - edges[i + 3]! * (p[0] - edges[i]!) + margin;
-      const d0 = inside(a), d1 = inside(b);
-      if (d0 * d1 >= 0) continue;
-      // Only where it crosses near the region's side itself (its slack reaches past the corners on a grazing edge).
-      const t = d0 / (d0 - d1), x = a[0] + dx * t - edges[i]!, z = a[1] + dz * t - edges[i + 1]!;
-      const along = x * edges[i + 2]! + z * edges[i + 3]!, next = region[(i / 4 + 1) % region.length]!;
-      if (along >= -REACH && along <= Math.hypot(next[0] - edges[i]!, next[1] - edges[i + 1]!) + REACH) cuts.push(t);
+    for (let i = 0; from < to && i < edges.length; i += 4) {
+      const ex = edges[i + 2]!, ez = edges[i + 3]!;
+      clip(ex * (a[1] - edges[i + 1]!) - ez * (a[0] - edges[i]!) + margin, ex * dz - ez * dx);
     }
+    if (from < to) cuts.push(from, to);
   }
   cuts.sort((p, q) => p - q);
   const ts = [0];
