@@ -2,7 +2,7 @@
 // common vertex buffer and submit consecutive ranges in their original order. Terrain and overflow keep
 // their individual buffers. The shared store is bounded, allocated only on first use and recycled on eviction.
 import { BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material } from "three";
-import { groundFloats, groundLayout } from "./ground-shader.ts";
+import { groundFloats, groundLayout, topFirstGround } from "./ground-shader.ts";
 import type { MapTile } from "./map-tile.ts";
 import { fresh } from "./scene-renderer-parts.ts";
 
@@ -15,6 +15,7 @@ export class GroundRun extends Mesh<BufferGeometry, Material> {
   private starts = new Int32Array(32);
   private counts = new Int32Array(32);
   size = 0;
+  lift = 0;
 
   constructor(geometry: BufferGeometry, material: Material, gl: Context, multi: WEBGL_multi_draw | null) {
     super(geometry, material);
@@ -73,7 +74,7 @@ export class GroundBatches {
       this.buffer = buffer;
     }
     const space = this.free[slot]!, first = space.start * groundFloats;
-    this.buffer.array.set(vertices, first);
+    topFirstGround(vertices, tile.layers, groundFloats, this.buffer.array as Float32Array, first);
     this.buffer.addUpdateRange(first, vertices.length);
     this.buffer.needsUpdate = true;
     this.offsets.set(tile, space.start);
@@ -105,10 +106,11 @@ export class GroundBatches {
   add(tile: MapTile, from: number, count: number, material: Material, lift: number, emit: (mesh: GroundRun) => void): boolean {
     const base = this.offsets.get(tile);
     if (base === undefined) { this.active = null; return false; }
-    if (this.active?.material !== material) {
+    if (this.active?.material !== material || this.active.lift !== lift) {
       const run = this.runs[this.used++] ??= new GroundRun(this.geometry, material, this.gl, this.multi);
       run.size = 0;
       run.material = material;
+      run.lift = lift;
       run.matrix.makeTranslation(0, lift, 0);
       this.active = run;
       emit(run);

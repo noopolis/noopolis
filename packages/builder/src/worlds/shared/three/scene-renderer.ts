@@ -98,9 +98,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         return ranges;
       };
       const isTerrain = tile.groundFloats === terrainGroundFloats;
-      const ground = data?.ground && topFirstGround(data.ground, tile.layers, tile.groundFloats);
+      const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        ground && !groundBatches.store(tile, ground) ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
+        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {

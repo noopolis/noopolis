@@ -39,3 +39,19 @@ it.each([true, false])("preserves layer order through the water pass and overflo
   expect(disposed).toHaveBeenCalledOnce();
   disposed.mockRestore();
 });
+
+it("reverses triangles only inside each tile layer at its allocated offset", () => {
+  const batches = new GroundBatches({ getExtension: () => null } as unknown as WebGLRenderingContext, 12);
+  const first = tile(3), vertices = Float32Array.from({ length: 63 }, (_, i) => i + 1);
+  const second = new MapTile(0, 0, 0, { flats: new Float32Array(), ground: vertices, layers: [0, 6, 9] });
+  batches.store(first, new Float32Array(21).fill(100));
+  batches.store(second, vertices);
+  batches.begin();
+  const material = new MeshBasicMaterial();
+  expect(batches.add(second, 0, 6, material, 0, mesh => {
+    const data = mesh.geometry.getAttribute("position");
+    expect([0, 3, 6, 9].map(i => data.getX(i))).toEqual([100, 22, 1, 43]);
+  })).toBe(true);
+  batches.dispose();
+  material.dispose();
+});
