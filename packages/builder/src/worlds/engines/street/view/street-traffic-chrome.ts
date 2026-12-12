@@ -5,6 +5,7 @@ import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficFilter } from "../../../shared/view/index.ts";
 import type { ActivityLoadSnapshot, TransitLoadSnapshot } from "../layout/street-heatmap-layers.ts";
 import type { TrafficHotspot, TrafficLoadSnapshot } from "../layout/street-traffic-loads.ts";
+import { hotspotBoxes, type HotspotRect } from "./traffic-hotspot-boxes.ts";
 
 export interface HeatmapLegendLayers {
   readonly traffic: boolean;
@@ -24,12 +25,7 @@ export interface TrafficHeatmapChrome {
   dispose(): void;
 }
 
-export interface HotspotRect {
-  readonly left: number;
-  readonly top: number;
-  readonly right: number;
-  readonly bottom: number;
-}
+export type { HotspotRect };
 
 export interface HotspotBadgeInput {
   readonly x: number;
@@ -220,6 +216,7 @@ export function createTrafficHeatmapChrome(
 
   legendCard.append(trafficSection, transitSection, activitySection);
   pane.append(legendCard);
+  const boxes = hotspotBoxes(space, [jumpBanner, legendCard], hotspotPool.map((slot) => slot.tag), signal);
 
   return {
     setCoarseState(frame, phase) {
@@ -273,7 +270,7 @@ export function createTrafficHeatmapChrome(
       }
       hotspotsLayer.hidden = false;
       hotspotsLayer.style.opacity = alpha.toFixed(3);
-      const activeSlots: { slot: (typeof hotspotPool)[number]; x: number; y: number }[] = [];
+      const activeSlots: { slot: (typeof hotspotPool)[number]; index: number; x: number; y: number }[] = [];
       for (let i = 0; i < hotspotPool.length; i++) {
         const slot = hotspotPool[i]!;
         const h = hotspots[i];
@@ -291,30 +288,15 @@ export function createTrafficHeatmapChrome(
         if (h.delayed > 0) parts.push(`${h.delayed} delayed`);
         slot.sub.textContent = parts.join(" · ");
         slot.tag.hidden = false;
-        activeSlots.push({ slot, x: p.x, y: p.y });
+        activeSlots.push({ slot, index: i, x: p.x, y: p.y });
       }
       if (!activeSlots.length) return;
-      const obstacles: HotspotRect[] = [];
-      const spaceRect = space.getBoundingClientRect();
-      for (const el of [jumpBanner, legendCard]) {
-        if (el.hidden) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0) {
-          obstacles.push({
-            left: r.left - spaceRect.left,
-            top: r.top - spaceRect.top,
-            right: r.right - spaceRect.left,
-            bottom: r.bottom - spaceRect.top,
-          });
-        }
-      }
-      const inputs: HotspotBadgeInput[] = activeSlots.map(({ slot, x, y }) => ({
-        x,
-        y,
-        width: slot.tag.offsetWidth || Math.max(150, (slot.head.textContent?.length ?? 20) * 6.5 + 20),
-        height: slot.tag.offsetHeight || 36,
-      }));
-      const placements = layoutHotspotBadges(inputs, { width: camera.w, height: camera.h }, obstacles);
+      // Sizes and obstacles come from the last layout, so writing the badges' text above forces none here.
+      const inputs: HotspotBadgeInput[] = activeSlots.map(({ slot, index, x, y }) => {
+        const size = boxes.size(index);
+        return { x, y, width: size?.width ?? Math.max(150, (slot.head.textContent?.length ?? 20) * 6.5 + 20), height: size?.height ?? 36 };
+      });
+      const placements = layoutHotspotBadges(inputs, { width: camera.w, height: camera.h }, boxes.obstacles());
       for (let i = 0; i < activeSlots.length; i++) {
         const { slot } = activeSlots[i]!;
         const pos = placements[i]!;

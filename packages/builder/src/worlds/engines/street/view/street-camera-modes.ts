@@ -2,7 +2,7 @@
 // follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
 // middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
 // viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
-import { eyeCamera, floorInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorFacesInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
@@ -102,7 +102,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   }
   function roomFaces(inside: ShotRoom): readonly MeshFace[] {
     const key = inside.building.id + "/" + inside.floor;
-    if (floorFaces?.key !== key) floorFaces = { key, faces: floorInWorld(inside.building, inside.floor).faces };
+    if (floorFaces?.key !== key) floorFaces = { key, faces: floorFacesInWorld(inside.building, inside.floor) };
     return floorFaces.faces;
   }
   function solidsFor(target: { id: string; shot: ShotSubject; room: ShotRoom | undefined }): ShotSolids | undefined {

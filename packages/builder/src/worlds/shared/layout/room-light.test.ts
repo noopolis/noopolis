@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Person } from "@noopolis/model";
 import { floorPlan } from "./city-layout.ts";
-import { footprintFloor } from "./footprint-floor.ts";
+import { floorFacesInWorld, floorInWorld } from "./city-floors.ts";
+import { citySurfaceIndex } from "./city-surfaces.ts";
+import { footprintFloor, footprintFloorInSteps } from "./footprint-floor.ts";
+import { finishSteps } from "../../core/index.ts";
 import { planFootprint } from "./footprint-plan.ts";
 import type { PlanRoom } from "./interior-types.ts";
 import { roomLight } from "./room-light.ts";
@@ -16,7 +19,7 @@ function home() {
   });
   const place = { id: "home", kind: "house", use: "home", unitSites: [], plan: { floors }, frame, x: 4.5, z: 8,
     shell: { width: 9, depth: 16, base: 0, height: 3, first: 0, end: 0 } };
-  return { floor: footprintFloor(place, 0), rooms: floors[0] ?? [] };
+  return { place, floor: footprintFloor(place, 0), unlit: finishSteps(footprintFloorInSteps(place, 0, undefined, false)), rooms: floors[0] ?? [] };
 }
 
 test("a home floor carries its baked light, a corner at a time, and the light varies across it", () => {
@@ -25,6 +28,23 @@ test("a home floor carries its baked light, a corner at a time, and the light va
   for (const face of shaded) assert.equal(face.shade?.length, face.points.length);
   const all = shaded.flatMap((face) => face.shade ?? []);
   assert.ok(Math.max(...all) - Math.min(...all) > .25, "light and shade, not one flat level");
+});
+
+test("a floor read only for where people stand skips the bake and stands them at the same heights", () => {
+  const { floor, unlit } = home();
+  assert.ok(!unlit.faces.some((face) => face.shade), "no light baked");
+  assert.ok(unlit.faces.length < floor.faces.length - 100, `the floor is not cut into light cells (${unlit.faces.length} of ${floor.faces.length})`);
+  const bounds = [-1, 10, -1, 17], lit = citySurfaceIndex(bounds, floor.faces), plain = citySurfaceIndex(bounds, unlit.faces);
+  for (let x = .25; x < 9; x += .5) for (let z = .25; z < 16; z += .5)
+    assert.equal(plain.sample(x, z), lit.sample(x, z), `the same floor at ${x}, ${z}`);
+});
+
+test("a floor's faces read for where they stand come into the world unlit, standing where the drawn floor does", () => {
+  const { place } = home(), drawn = floorInWorld(place, 0).faces, plain = floorFacesInWorld(place, 0);
+  assert.ok(!plain.some((face) => face.shade), "no light baked");
+  const bounds = [-1, 10, -1, 17], lit = citySurfaceIndex(bounds, drawn), read = citySurfaceIndex(bounds, plain);
+  for (let x = .25; x < 9; x += .5) for (let z = .25; z < 16; z += .5)
+    assert.equal(read.sample(x, z), lit.sample(x, z), `the same floor at ${x}, ${z}`);
 });
 
 test("daylight falls off away from the outer walls, the foot of a wall and the floor under furniture are darker", () => {

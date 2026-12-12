@@ -4,6 +4,7 @@
 import * as React from "react";
 import { Icon, Segmented, SegmentedTabs, SettingsRow, SettingsSection, ToggleSwitch } from "@noopolis/ui/react";
 import {
+  celShading,
   effectiveCameraTransition,
   lookChoices,
   onLookChange,
@@ -12,6 +13,7 @@ import {
   qualityChoice,
   readPreferences,
   renderLook,
+  setCelShading,
   setQualityChoice,
   setRenderLook,
   updatePreferences,
@@ -50,12 +52,13 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
   const [prefs, setPrefs] = React.useState<UserPreferences>(() => readPreferences());
   const [quality, setQuality] = React.useState<QualityChoice>(() => qualityChoice());
   const [look, setLook] = React.useState<RenderLook>(() => renderLook());
+  const [cel, setCel] = React.useState<boolean>(() => celShading());
   const reducedMotion = prefersReducedMotion();
   const activeTransition = effectiveCameraTransition(prefs, reducedMotion);
 
   React.useEffect(() => {
     const offPrefs = onPreferencesChange((next) => setPrefs(next));
-    const offLook = onLookChange((next) => setLook(next));
+    const offLook = onLookChange((next) => { setLook(next); setCel(celShading()); });
     const syncQuality = (): void => setQuality(qualityChoice());
     window.addEventListener("noopolis-quality", syncQuality);
     return () => {
@@ -92,6 +95,11 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
     if (next === look) return;
     setLook(next);
     setRenderLook(next);
+  }
+
+  function toggleCel(checked: boolean): void {
+    setCel(checked);
+    setCelShading(checked);
   }
 
   function close(node: Element): void {
@@ -138,6 +146,10 @@ function SettingsDialog({ initial }: { initial: SettingsTab }): React.JSX.Elemen
                 control={<ToggleSwitch bare id="settings-names" label="Names" checked={prefs.showNames} onCheckedChange={toggleNames} />} />
               <SettingsRow label="Render look" description={lookChoices.find((o) => o.id === look)?.detail}
                 control={<Segmented label="Render look" value={look} options={lookChoices} onChange={selectLook} />} />
+              <SettingsRow label="Cel shading" htmlFor="settings-cel"
+                description={look === "detailed" ? "Ink outlines and flat bands of light. Works with the Current and Pixel looks."
+                  : "Ink outlines and flat bands of light that keep each surface's colour. Names and signs stay sharp."}
+                control={<ToggleSwitch bare id="settings-cel" label="Cel shading" checked={cel} disabled={look === "detailed"} onCheckedChange={toggleCel} />} />
               <SettingsRow label="Quality" description="Visual detail in this browser. The simulation runs the same at every level."
                 control={<Segmented label="Display quality" value={quality} options={qualityOptions} onChange={selectQuality} />} />
             </SettingsSection>

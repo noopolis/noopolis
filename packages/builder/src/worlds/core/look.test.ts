@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { isRenderLook, LOOK_STORAGE_KEY, lookChoices, pinLook, pinnedLook, renderLook, setRenderLook } from "./look.ts";
+import {
+  CEL_STORAGE_KEY, celShading, celShadingFor, isRenderLook, LOOK_STORAGE_KEY, lookChoices, pinCelShading, pinLook, pinnedLook, renderLook,
+  setCelShading, setRenderLook,
+} from "./look.ts";
 
 test("look defaults to current and exposes current, detailed, and pixel choices", (t) => {
   t.onTestFinished(() => pinLook(null));
@@ -29,4 +32,24 @@ test("pinLook overrides saved choice and restores cleanly", (t) => {
   setRenderLook("current");
   assert.equal(renderLook(), "current");
   assert.equal(LOOK_STORAGE_KEY, "noopolis.look");
+});
+
+test("cel shading is off by default, saved per browser, pinned for tests and only over current and pixel", (t) => {
+  t.onTestFinished(() => {
+    pinCelShading(null);
+    setCelShading(false);
+  });
+  pinCelShading(null);
+  assert.equal(celShading(), false);
+  setCelShading(true);
+  assert.equal(celShading(), true);
+  assert.equal(celShadingFor("current"), true);
+  assert.equal(celShadingFor("pixel"), true);
+  assert.equal(celShadingFor("detailed"), false);
+  pinCelShading(false);
+  assert.equal(celShading(), false);
+  pinCelShading(null);
+  setCelShading(false);
+  assert.equal(celShading(), false);
+  assert.equal(CEL_STORAGE_KEY, "noopolis.cel");
 });
