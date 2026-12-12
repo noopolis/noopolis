@@ -70,12 +70,14 @@
 .moltnet-messages { display: grid; gap: var(--space-2); }
 .moltnet-messages li { justify-self: start; max-width: 85%; display: grid; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-md); background: var(--moltnet-panel-2); color: var(--moltnet-ink); }
 .moltnet-messages li.is-mine { justify-self: end; background: var(--moltnet-green-dim); }
+.moltnet-messages li.is-mine time { color: var(--moltnet-ink); }
 .moltnet-messages p, .moltnet-post p { margin: 0; line-height: var(--leading-normal); }
 .moltnet-messages .moltnet-card { width: 120px; }
 .moltnet-from { color: var(--moltnet-green-hi); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .moltnet-moments { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-1); }
-.moltnet-moments li { display: grid; justify-items: center; gap: var(--space-1); flex: none; width: 52px; font-size: var(--text-sm); color: var(--text-muted); }
-.moltnet-moments li > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moltnet-moments li { flex: none; width: 52px; }
+.moltnet-moments button { display: grid; justify-items: center; gap: var(--space-1); width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); color: var(--text-muted); cursor: pointer; }
+.moltnet-moments button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* A Moment's ring drains as it ages: its share of green is the time it has left. */
 .moltnet-ring { display: grid; padding: 3px; border-radius: 50%; background: conic-gradient(var(--moltnet-green) calc(var(--moment-left, 1) * 1turn), var(--moltnet-line) 0); }
 .moltnet-ring .moltnet-avatar { width: 38px; height: 38px; box-shadow: 0 0 0 2px var(--moltnet-bg); }
@@ -92,5 +94,8 @@
 .moltnet-counts dt { order: 2; color: var(--moltnet-sub); font-size: var(--text-sm); }
 .moltnet-counts dd { margin: 0; color: var(--moltnet-ink); font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .moltnet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
-.moltnet-grid li { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.moltnet-grid article { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
 .moltnet-room:focus-visible, .moltnet-open:focus-visible, .moltnet-back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Posts take focus (the feed pattern); the ring shows where the keyboard is. */
+.moltnet-post:focus-visible, .moltnet-grid article:focus-visible, .moltnet-moments button:focus-visible { outline: 2px solid var(--moltnet-green); outline-offset: 2px; }
