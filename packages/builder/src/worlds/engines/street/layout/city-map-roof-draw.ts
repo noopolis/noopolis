@@ -26,6 +26,8 @@ const SEAM = 0.25;
 const ALONG = [0, 0.1, 0.25, 0.5];
 // How far (units) a side's foot may stray from the roof beside it before the side splits, at most SPLITS times over.
 const FOOT_OFF = 0.3, SPLITS = 4;
+// A side narrower than this (units) is a sliver between two breaks a hair apart: it draws nothing one could see.
+const SLIVER = 0.05;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -193,7 +195,10 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
       withOuterBreaks(model, p, r, nx * 2e-3, nz * 2e-3).forEach((t, k, breaks) => k && split(breaks[k - 1]!, t, 0));
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
-      const flush = (): void => { if (run) faces.side(run.s, run.t, run.lo, run.hi, piece); run = undefined; };
+      const flush = (): void => {
+        if (run && Math.hypot(run.t[0] - run.s[0], run.t[1] - run.s[1]) >= SLIVER) faces.side(run.s, run.t, run.lo, run.hi, piece);
+        run = undefined;
+      };
       for (let k = 0; k + 1 < points.length; k++) {
         const s = points[k]!, t = points[k + 1]!;
         // A plane sunk below the base or the ground there ends on it, as its slope does.
