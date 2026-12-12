@@ -6,7 +6,9 @@ import { inFootprint } from "../../../shared/layout/index.ts";
 import { landmarkBuilders } from "./city-landmark-builders.ts";
 import type { MapLandmark, ShedFrame } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { partsOutline } from "./city-map-parts-outline.ts";
 import { cityById } from "./city-registry.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
 
@@ -54,6 +56,19 @@ function unnamedLandmarks(map: CityMap): ReadonlyMap<number, MapLandmark> {
 export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandmark | undefined =>
   !b || b.hidden || b.partOf !== undefined ? undefined
   : b.name ? cityLandmarks(map.city).get(b.name) : unnamedLandmarks(map).get(b.index);
+
+/** The outline a landmark's floors stand on: the union of its parts on the ground when its walls are their masses,
+ *  else its mapped outline. */
+export function landmarkRings(map: CityMap, b: MapBuilding, landmark: MapLandmark): readonly (readonly Point2[])[] {
+  if (!landmark.onParts || !b.parts?.length) return b.rings;
+  let rings = unions.get(b);
+  if (!rings) {
+    const ground = b.parts.map((i) => map.buildings[i]).filter((p): p is MapBuilding => !!p && !p.hidden && p.base < .3);
+    unions.set(b, rings = partsOutline(ground.map((p) => p.rings)) ?? b.rings);
+  }
+  return rings;
+}
+const unions = new WeakMap<MapBuilding, readonly (readonly Point2[])[]>();
 
 /** True when any landmark builder registered for `city` declares dynamic night effects. */
 export function hasLandmarkNightEffects(city: string): boolean {

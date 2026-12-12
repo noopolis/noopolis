@@ -227,7 +227,8 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     const idle = painter.paint({ camera, ratio, mesh: city.mesh, ...(overlay && { overlay }),
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
-      atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion });
+      atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
+      openWindows: live.applause?.open });
     pane.toggleAttribute("data-idle-actors", idle);
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();

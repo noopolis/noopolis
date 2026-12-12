@@ -1,6 +1,8 @@
 // A live session's recording: one line per tick, kept deflated in memory within a byte budget. Each line is a
 // `noopolis.world-live-frame.v1` line (version, tick, frame first), the same line a local Simfile run writes to
 // `raw/noopolis-world-live-frames.jsonl`, with the tick's events, messages and act results beside the frame.
+import { counterActions } from "./live-population-day.ts";
+import type { SimSample } from "./live-types.ts";
 import { sessionDisk } from "./session-disk.ts";
 import { deflateSync, inflateSync, strFromU8, strToU8 } from "fflate";
 
@@ -129,7 +131,8 @@ export interface RecordingReply { id: number; found: { tick: number; line: strin
 /** A recorded tick's events, messages and act results, read from its line. */
 export function scannedTick(line: string): ScannedTick {
   const { frame, simTime, localMinute, events, messages, actResults } = readRecordingLine(line);
-  return { tick: frame.tick, simTime, localMinute, events, messages, actResults };
+  const actions = counterActions(frame as Pick<SimSample, "tick" | "crowd">, events);
+  return { tick: frame.tick, simTime, localMinute, events: actions.length ? [...events, ...actions] : events, messages, actResults };
 }
 export interface RecordingPort { onmessage: ((event: { data: RecordingRequest }) => void) | null; postMessage(reply: RecordingReply): void }
 

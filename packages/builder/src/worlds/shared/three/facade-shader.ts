@@ -100,6 +100,9 @@ uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float opacity;
 uniform float facadeMode;
+// Opened windows (scene-frame.ts OpenWindows): origin x and z, cell and size (0 for none), and their storey bits.
+uniform vec4 openArea;
+uniform sampler2D openGrid;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -367,6 +370,15 @@ void main(){
   vec3 colour=mix(far,detail,cell);
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6) discard;
+  // A window someone has opened: the lit room drawn behind it shows through.
+  if(openArea.w>0.&&k>.5&&k<32.5&&pane>.6){
+    vec2 g=(point.xz-openArea.xy)/openArea.z;
+    if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
+      vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
+      float s=k-1.,c=floor(s/8.),v=c<.5?b.x:c<1.5?b.y:c<2.5?b.z:b.w;
+      if(mod(floor(v/exp2(mod(s,8.))),2.)>.5) discard;
+    }
+  }
   fragColor=vec4(skyTint(colour),opacity);
 }`;
 }

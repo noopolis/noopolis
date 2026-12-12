@@ -31,7 +31,8 @@ const style: MassStyle = {
   ridge: LOOK.trim,
   dress(m, e, from, to, piece, gable) {
     if (house(piece)) {
-      // A kerkhuisje: a door and small white-framed windows.
+      // A kerkhuisje: a door and small white-framed windows, on a wall tall enough to hold them.
+      if (to - from < 1.2) return;
       const bays = Math.max(1, Math.floor(e.length / 1.1));
       for (let i = 0; i < bays; i++) {
         const at = (i + .5) * e.length / bays, door = i === 0 && from < .5 && e.length > 1.4;

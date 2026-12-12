@@ -31,6 +31,8 @@ export interface TrafficItem {
   // A body look's own colours (look-palette.ts).
   palette?: Palette | undefined;
   roomLight?: number | undefined;
+  // The map building whose window a figure stands at: it is left out while that building draws as a ghost.
+  standsOn?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
   // A vehicle part's rig (vehicle-rig.ts), in place of a body's idle signals and gait.

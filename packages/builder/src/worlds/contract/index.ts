@@ -12,7 +12,7 @@ export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
 export { ferryPiers, walkReach } from "../shared/layout/index.ts";
 export { createPlaceIndex } from "../engines/street/layout/index.ts";
-export { bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
+export { populationAddresses, bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
 export { installStreetNavigation } from "../engines/street/layout/index.ts";
 export { installStreetService } from "../engines/street/layout/index.ts";
 export { installTransitServices } from "../engines/street/layout/index.ts";

@@ -243,6 +243,8 @@ export const liveSessionSchema = z.looseObject({
   simSecondsPerTick: z.number().int().positive().optional(),
   speed: z.number().positive().optional(),
   startMinute: z.number().optional(),
+  // The calendar date of the run's first day (2020-03-25), for what happens on given dates (public-applause.ts).
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u, "Use a date such as 2020-03-25.").optional(),
   anchors: z.record(z.string(), z.string()).optional(),
   travelModes: z.array(z.string()).optional(),
   publicTransport: publicTransportSchema.optional(),

@@ -14,6 +14,8 @@ export function simfileType(kind: string): EventType {
   if (kind === "presence.left" || kind === "here.left") return "departure";
   if (kind.startsWith("service.")) return "transit";
   if (kind === "rule.fired") return "rule";
+  if (kind === "population.action" || kind === "population.work") return "action";
+  if (kind === "population.decisions") return "tick";
   if (kind === "world.act") return "act";
   if (kind === "world.message" || kind === "world.dm") return "message";
   if (kind.startsWith("navigation.")) return "road";
@@ -35,7 +37,13 @@ function simEvent(raw: unknown, tick: number, time: string | undefined, index: n
   const place = type === "arrival" || type === "departure" ? target || field(payload, "place") : field(payload, "place") || undefined;
   const who = actor && actor !== "@world" ? name(actor) : "World";
   let text: string;
-  if (verbs[kind]) text = who + " " + verbs[kind] + " " + name(place || field(payload, "service") || target || "?");
+  const value = loose(payload["value"]);
+  if (kind === "population.action") {
+    text = who + " · " + field(value, "activity") + " at " + name(place ?? "?") + " · +" + field(value, "elapsed") + "s";
+  } else if (kind === "population.work") {
+    text = name(place ?? "?") + " · " + field(value, "success") + " completed, " + field(value, "failure") + " failed, " + field(value, "sales") + " sales";
+  } else if (kind === "population.decisions") text = "Population decisions · " + field(value, "seconds") + " seconds";
+  else if (verbs[kind]) text = who + " " + verbs[kind] + " " + name(place || field(payload, "service") || target || "?");
   else if (type === "rule") text = (field(payload, "rule") || actor).replaceAll("_", " ") + (target ? " · " + name(target) : "");
   else if (type === "road") text = name(target) + (kind === "navigation.closed" ? " closed" : " reopened");
   else if (type === "message") text = who + (target ? " to " + name(target) : "") + " · " + (field(payload, "content") || field(payload, "value"));

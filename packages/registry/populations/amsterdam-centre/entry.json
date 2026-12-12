@@ -64,12 +64,13 @@
       }
     ],
     "sources": [
+      "Amsterdam Crowdmonitor, weekdays 2 to 13 October 2023, 09:00 to 10:00. Local errands supplement commuters and visitors. Return visits cross twice. Start times and stays vary by person. https://api.data.amsterdam.nl/v1/crowdmonitor/passanten/",
       "O&S Amsterdam, Stadsdeel Centrum (8.04 km2, the map's extent inside the Singelgracht): 91,014 residents on 1 January 2025. https://onderzoek.amsterdam.nl/",
       "Noopolis real-scale study (2026-12-06), daytime peak inside the map's extent polygon (packages/registry/cities/<id>/areas.geo.json): 230,000 people on a weekday: about 55,000 residents who stay, 100,000 on-site workers (about 16% of the city's 746,000 jobs), 20,000 students and 55,000 day visitors (about 70% of the city's tourist load). Commuters are the workers and students from outside: 230,000 less the 91,000 residents and 55,000 visitors, so 84,000. The 91,000 residents include the 3,200 who ride NS trains out of the city each morning."
     ],
     "outings": [
-      {"id": "errands", "label": "Morning errands from home", "share": 0.18, "at": "10:30", "spreadMinutes": 75, "stayMinutes": 35, "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
-      {"id": "work-errand", "label": "An errand from work", "share": 0.08, "at": "10:15", "spreadMinutes": 45, "stayMinutes": 25, "from": "work", "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
+      {"id": "errands", "label": "Morning errands from home", "share": 0.18, "at": "10:45", "spreadMinutes": 60, "stayMinutes": 35, "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
+      {"id": "work-errand", "label": "An errand from work", "share": 0.08, "at": "10:45", "spreadMinutes": 45, "stayMinutes": 25, "from": "work", "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
       {"id": "lunch", "label": "Lunch out from work", "share": 0.22, "at": "12:10", "spreadMinutes": 55, "stayMinutes": 25, "from": "work", "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
       {"id": "shop", "label": "A short shop from home", "share": 0.18, "at": "13:30", "spreadMinutes": 90, "stayMinutes": 30, "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
       {"id": "pickup", "label": "School pickup from work", "share": 0.1, "at": "15:20", "spreadMinutes": 35, "stayMinutes": 25, "from": "work", "sources": ["CBS StatLine 84708NED (ODiN 2023), trips by departure hour in very strongly urban areas: the outings are set so the share of the day's travel in each window follows it (Noopolis hourly check, 2026-12-08). https://opendata.cbs.nl/statline/#/CBS/nl/dataset/84708NED/table"]},
@@ -83,9 +84,71 @@
     ],
     "groups": [
       {
+        "id": "morning-errands", "label": "Morning shoppers", "size": { "count": 3895 },
+        "marginMinutes": 0, "modes": { "walk": 1 }, "flowWindowSeconds": 15,
+        "walkSpeed": { "mean": 1.4, "sd": 0.13 },
+        "routine": { "activities": [
+          { "id": "shopping", "need": "shopping", "at": "work", "start": { "from": "08:47", "to": "09:47" }, "stay": { "from": 10, "to": 17 } },
+          { "id": "home", "need": "home", "at": "home", "start": "11:00", "notBefore": { "from": "10:00", "to": "10:45" }, "stay": 0 }
+        ] }
+      },
+      { "id": "damrak-shoppers", "label": "Damrak", "parent": "morning-errands", "size": { "share": 0.1284 },
+        "home": {"affordance": "home", "places": ["osm-building-12654", "osm-building-12652", "osm-building-12690", "osm-building-12660"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-12764", "osm-building-12707", "osm-building-13000"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:51", "to": "09:18"}, "stay": {"from": 13, "to": 23} }] } },
+      { "id": "damrak-south-shoppers", "label": "Damrak South", "parent": "morning-errands", "size": { "share": 0.1284 },
+        "home": {"affordance": "home", "places": ["osm-building-12675", "osm-building-12693", "osm-building-12994"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-12657", "osm-building-12687", "osm-building-12655"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:51", "to": "09:18"}, "stay": {"from": 14, "to": 28} }] } },
+      { "id": "damstraat-shoppers", "label": "Damstraat", "parent": "morning-errands", "size": { "share": 0.1759 },
+        "home": {"affordance": "home", "places": ["osm-building-10992", "osm-building-10995", "osm-building-11018"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-11098", "osm-building-11094", "osm-building-11170"]} },
+      { "id": "damstraat-west-shoppers", "label": "Damstraat West", "parent": "morning-errands", "size": { "share": 0.1669 },
+        "home": {"affordance": "home", "places": ["osm-building-11058", "osm-building-11084", "osm-building-11151"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-10998", "osm-building-11008"]} },
+      { "id": "kalverstraat-shoppers", "label": "Kalverstraat", "parent": "morning-errands", "size": { "share": 0.0706 },
+        "home": {"affordance": "home", "places": ["osm-building-10875", "osm-building-10887", "osm-building-10868"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-4163", "osm-building-4085", "osm-building-4152"]} },
+      { "id": "kalverstraat-north-shoppers", "label": "Kalverstraat North", "parent": "morning-errands", "size": { "share": 0.0565 },
+        "home": {"affordance": "home", "places": ["osm-building-10922", "osm-building-10859", "osm-building-4100"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-10874", "osm-building-10867"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:47", "to": "09:47"}, "stay": {"from": 12, "to": 18} }] } },
+      { "id": "dam-square-shoppers", "label": "Dam Square", "parent": "morning-errands", "size": { "share": 0.0719 },
+        "home": {"affordance": "home", "places": ["osm-building-12694", "osm-building-12663", "osm-building-16963"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-12364", "osm-building-12481"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:40", "to": "09:20"}, "stay": {"from": 10, "to": 25} }] } },
+      { "id": "nieuwendijk-shoppers", "label": "Nieuwendijk", "parent": "morning-errands", "size": { "share": 0.0745 },
+        "home": {"affordance": "home", "places": ["osm-building-12413", "osm-building-12445", "osm-building-12458"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-12677", "osm-building-12680"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:40", "to": "09:20"}, "stay": {"from": 10, "to": 25} }] } },
+      { "id": "canal-side-shoppers", "label": "Canal Side", "parent": "morning-errands", "size": { "share": 0.0462 },
+        "home": {"affordance": "home", "places": ["osm-building-10578", "osm-building-10573", "osm-building-10557"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-8215", "osm-building-8228"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:40", "to": "09:20"}, "stay": {"from": 15, "to": 25} }] } },
+      { "id": "canal-market-shoppers", "label": "Canal Market", "parent": "morning-errands", "size": { "share": 0.0436 },
+        "home": {"affordance": "home", "places": ["osm-building-8192", "osm-building-8206", "osm-building-8203"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-8501", "osm-building-10630"]},
+        "routine": { "activities": [{ "id": "shopping", "start": {"from": "08:40", "to": "09:20"}, "stay": {"from": 15, "to": 25} }] } },
+      { "id": "rokin-shoppers", "label": "Rokin", "parent": "morning-errands", "size": { "share": 0.0371 },
+        "home": {"affordance": "home", "places": ["osm-building-10859", "osm-building-10913"]},
+        "work": {"affordance": "shopping", "places": ["osm-building-10921", "osm-building-10911"]} },
+      {
+        "id": "counter-staff", "label": "Retail and bank shifts", "size": { "count": 100 },
+        "home": { "affordance": "home" },
+        "work": { "affordance": "work", "places": ["kalverstraat-market"] },
+        "routine": { "activities": [
+          { "id": "work", "need": "work", "at": "work", "start": { "from": "07:45", "to": "08:45" }, "stay": 480 },
+          { "id": "home", "need": "home", "at": "home", "start": "17:15", "notBefore": "16:30", "stay": 0 }
+        ] }
+      },
+      { "id": "supermarket-staff", "label": "Shelf staff", "parent": "counter-staff", "size": { "share": 0.5 } },
+      { "id": "cashiers", "label": "Cashiers", "parent": "counter-staff", "size": { "share": 0.3 } },
+      { "id": "bank-clerks", "label": "Bank clerks", "parent": "counter-staff", "size": { "share": 0.2 },
+        "work": { "affordance": "work", "places": ["herengracht-bank"] } },
+      {
         "id": "residents",
         "label": "Canal-ring residents",
-        "size": { "count": 87800 },
+        "size": { "count": 83805 },
         "home": { "affordance": "home", "weightBy": "even" },
         "walkSpeed": { "mean": 1.34, "sd": 0.14 },
         "marginMinutes": { "from": 3, "to": 8 },
@@ -129,7 +192,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:15", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 20, "error": 5 } },
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:15", "to": "08:55" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 20, "error": 5 } },
             { "id": "home", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "16:45", "to": "18:45" }, "stay": 0 }
           ]
         }
@@ -164,6 +227,7 @@
       },
       {
         "id": "students",
+        "flowWindowSeconds": 240,
         "label": "Students and pupils",
         "parent": "residents",
         "size": { "share": 0.18 },
@@ -190,7 +254,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "morning-errand", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social", "leisure"] }, "start": { "from": "07:30", "to": "10:30" }, "stay": { "from": 60, "to": 150 }, "lateMinutes": 15, "takes": { "about": 15, "error": 5 } },
+            { "id": "morning-errand", "need": "shopping", "at": { "affordance": ["shopping", "eating", "social", "leisure"] }, "start": { "from": "07:30", "to": "12:30" }, "stay": { "from": 60, "to": 150 }, "lateMinutes": 15, "takes": { "about": 15, "error": 5 } },
             { "id": "afternoon-outing", "need": "leisure", "at": { "affordance": ["leisure", "social", "worship", "eating"] }, "start": { "from": "13:30", "to": "16:00" }, "stay": { "from": 60, "to": 120 }, "lateMinutes": 15 },
             { "id": "home", "need": "home", "at": "home", "start": "18:30", "notBefore": { "from": "16:45", "to": "18:15" }, "stay": 0 }
           ]
@@ -228,7 +292,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "09:15" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 22, "error": 5 } },
+            { "id": "work", "need": "work", "at": "work", "start": { "from": "07:30", "to": "08:55" }, "stay": { "from": 450, "to": 510 }, "earlyMinutes": 15, "lateMinutes": 10, "takes": { "about": 22, "error": 5 } },
             { "id": "depart", "need": "home", "at": "home", "start": "17:30", "notBefore": { "from": "17:00", "to": "18:00" }, "stay": 0 }
           ]
         }
@@ -279,7 +343,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "morning-sight", "need": "leisure", "at": { "affordance": ["leisure", "worship", "shopping"] }, "start": { "from": "09:00", "to": "11:30" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 20 },
+            { "id": "morning-sight", "need": "leisure", "at": { "affordance": ["leisure", "worship", "shopping"] }, "start": { "from": "10:54", "to": "12:45" }, "stay": { "from": 90, "to": 150 }, "lateMinutes": 20 },
             { "id": "afternoon-cafe", "need": "eating", "at": { "affordance": ["eating", "social", "leisure"] }, "start": { "from": "13:30", "to": "15:45" }, "stay": { "from": 60, "to": 120 }, "lateMinutes": 20 },
             { "id": "depart", "need": "home", "at": "home", "start": "17:45", "notBefore": { "from": "17:00", "to": "18:15" }, "stay": 0 }
           ]
@@ -297,7 +361,7 @@
         ],
         "routine": {
           "activities": [
-            { "id": "morning-tour", "need": "leisure", "at": "work", "start": { "from": "08:45", "to": "10:45" }, "stay": { "from": 120, "to": 150 }, "earlyMinutes": 10, "lateMinutes": 15 },
+            { "id": "morning-tour", "need": "leisure", "at": "work", "start": { "from": "10:10", "to": "11:50" }, "stay": { "from": 120, "to": 150 }, "earlyMinutes": 10, "lateMinutes": 15 },
             { "id": "afternoon-square", "need": "social", "at": { "affordance": ["social", "eating"], "candidates": 3 }, "start": { "from": "13:15", "to": "15:00" }, "stay": { "from": 90, "to": 120 }, "earlyMinutes": 10, "lateMinutes": 15 },
             { "id": "depart", "need": "home", "at": "home", "start": "18:45", "notBefore": { "from": "18:15", "to": "19:15" }, "stay": 0 }
           ]
