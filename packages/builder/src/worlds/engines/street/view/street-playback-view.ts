@@ -1,7 +1,7 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
-import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
+import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
@@ -214,7 +214,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
-    const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
+    const view = camera, names = frameWork("labels", () => districts.prepare(view, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing));
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.

@@ -1,0 +1,153 @@
+// The ground stencil makes order significant, even between tiles of the same layer. Put flat ground in a
+// common vertex buffer and submit consecutive ranges in their original order. Terrain and overflow keep
+// their individual buffers. The shared store is bounded, allocated only on first use and recycled on eviction.
+import { BufferGeometry, DynamicDrawUsage, InterleavedBuffer, InterleavedBufferAttribute, Mesh, type Material } from "three";
+import { groundFloats, groundLayout, topFirstGround } from "./ground-shader.ts";
+import type { MapTile } from "./map-tile.ts";
+import { fresh } from "./scene-renderer-parts.ts";
+
+type Context = WebGLRenderingContext | WebGL2RenderingContext;
+interface Space { start: number; count: number }
+
+// Three sets all state and draws the first range. The rest use that same program, VAO and transform.
+// No GL state changes in the callback, including on browsers without WEBGL_multi_draw.
+export class GroundRun extends Mesh<BufferGeometry, Material> {
+  private starts = new Int32Array(32);
+  private counts = new Int32Array(32);
+  size = 0;
+  lift = 0;
+
+  constructor(geometry: BufferGeometry, material: Material, gl: Context, multi: WEBGL_multi_draw | null) {
+    super(geometry, material);
+    fresh(this);
+    this.onBeforeRender = () => this.geometry.setDrawRange(this.starts[0]!, this.counts[0]!);
+    this.onAfterRender = () => {
+      if (this.size < 2) return;
+      if (multi) multi.multiDrawArraysWEBGL(gl.TRIANGLES, this.starts, 1, this.counts, 1, this.size - 1);
+      else for (let i = 1; i < this.size; i++) gl.drawArrays(gl.TRIANGLES, this.starts[i]!, this.counts[i]!);
+    };
+  }
+
+  append(start: number, count: number): void {
+    if (this.size === this.starts.length) {
+      const starts = new Int32Array(this.size * 2), counts = new Int32Array(this.size * 2);
+      starts.set(this.starts); counts.set(this.counts);
+      this.starts = starts; this.counts = counts;
+    }
+    this.starts[this.size] = start;
+    this.counts[this.size++] = count;
+  }
+}
+
+// Grow in 7 MiB pages. A small scene pays for one page, and a large scene never uploads the
+// whole city's empty capacity in the same frame.
+class Page {
+  readonly geometry = new BufferGeometry();
+  private readonly free: Space[];
+  private readonly capacity: number;
+  private buffer?: InterleavedBuffer;
+
+  constructor(capacity: number) {
+    this.capacity = capacity;
+    this.free = [{ start: 0, count: capacity }];
+  }
+
+  store(tile: MapTile, vertices: Float32Array): number | undefined {
+    const slot = this.free.findIndex(s => s.count >= tile.ground);
+    if (slot < 0) return;
+    if (!this.buffer) {
+      const buffer = new InterleavedBuffer(new Float32Array(this.capacity * groundFloats), groundFloats);
+      buffer.setUsage(DynamicDrawUsage);
+      buffer.onUpload(() => buffer.clearUpdateRanges());
+      let offset = 0;
+      for (const [name, width] of groundLayout) {
+        this.geometry.setAttribute(name, new InterleavedBufferAttribute(buffer, width, offset));
+        offset += width;
+      }
+      this.buffer = buffer;
+    }
+    const space = this.free[slot]!, first = space.start * groundFloats;
+    topFirstGround(vertices, tile.layers, groundFloats, this.buffer.array as Float32Array, first);
+    this.buffer.addUpdateRange(first, vertices.length);
+    this.buffer.needsUpdate = true;
+    const start = space.start;
+    space.start += tile.ground;
+    space.count -= tile.ground;
+    if (!space.count) this.free.splice(slot, 1);
+    return start;
+  }
+
+  drop(tile: MapTile, start: number): void {
+    let i = 0;
+    while (i < this.free.length && this.free[i]!.start < start) i++;
+    const left = this.free[i - 1], right = this.free[i];
+    const space = { start, count: tile.ground };
+    if (right && start + space.count === right.start) {
+      space.count += right.count;
+      this.free.splice(i, 1);
+    }
+    if (left && left.start + left.count === start) left.count += space.count;
+    else this.free.splice(i, 0, space);
+  }
+}
+
+export class GroundBatches {
+  private readonly gl: Context;
+  private readonly multi: WEBGL_multi_draw | null;
+  private readonly capacity: number;
+  private readonly limit: number;
+  private readonly pages: Page[] = [];
+  private readonly offsets = new Map<MapTile, { page: Page; start: number }>();
+  private readonly runs: GroundRun[] = [];
+  private used = 0;
+  private active: GroundRun | null = null;
+
+  constructor(gl: Context, capacity = 1 << 18, limit = 6) {
+    this.gl = gl;
+    this.multi = gl.getExtension("WEBGL_multi_draw");
+    this.capacity = capacity;
+    this.limit = limit;
+  }
+
+  store(tile: MapTile, vertices: Float32Array): boolean {
+    if (tile.groundFloats !== groundFloats || !tile.ground || tile.ground > this.capacity) return false;
+    for (let i = 0; i < this.limit; i++) {
+      const page = this.pages[i] ??= new Page(this.capacity);
+      const start = page.store(tile, vertices);
+      if (start === undefined) continue;
+      this.offsets.set(tile, { page, start });
+      return true;
+    }
+    return false;
+  }
+
+  drop(tile: MapTile): void {
+    const held = this.offsets.get(tile);
+    if (!held) return;
+    held.page.drop(tile, held.start);
+    this.offsets.delete(tile);
+  }
+
+  begin(): void { this.used = 0; this.active = null; }
+
+  // A standalone draw ends the preceding batch, even when the next one has the same material.
+  add(tile: MapTile, from: number, count: number, material: Material, lift: number, emit: (mesh: GroundRun) => void): boolean {
+    const base = this.offsets.get(tile);
+    if (base === undefined) { this.active = null; return false; }
+    const geometry = base.page.geometry;
+    if (this.active?.geometry !== geometry || this.active.material !== material || this.active.lift !== lift) {
+      const run = this.runs[this.used++] ??= new GroundRun(geometry, material, this.gl, this.multi);
+      run.geometry = geometry;
+      run.size = 0;
+      run.material = material;
+      run.lift = lift;
+      run.matrix.makeTranslation(0, lift, 0);
+      this.active = run;
+      emit(run);
+    }
+    this.active.append(base.start + from, count);
+    return true;
+  }
+
+  dispose(): void { for (const page of this.pages) page.geometry.dispose(); }
+}

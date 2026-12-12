@@ -314,12 +314,13 @@ export const groundDetailedFragmentShader = buildGroundFragmentShader(false, tru
 export const groundTerrainDetailedFragmentShader = buildGroundFragmentShader(true, true);
 
 /** Reverses each ground layer's triangles so the first surface to take a pixel is the top layer. */
-export function topFirstGround(ground: Float32Array, layers: readonly number[], stride = groundFloats): Float32Array {
-  const out = new Float32Array(ground.length), triangle = 3 * stride;
+export function topFirstGround(ground: Float32Array, layers: readonly number[], stride = groundFloats,
+  out: Float32Array = new Float32Array(ground.length), offset = 0): Float32Array {
+  const triangle = 3 * stride;
   for (let i = 0; i + 1 < layers.length; i++) {
     const from = layers[i]! * stride, to = layers[i + 1]! * stride;
     for (let at = from, back = to - triangle; at < to; at += triangle, back -= triangle)
-      for (let k = 0; k < triangle; k++) out[back + k] = ground[at + k]!;
+      for (let k = 0; k < triangle; k++) out[offset + back + k] = ground[at + k]!;
   }
   return out;
 }

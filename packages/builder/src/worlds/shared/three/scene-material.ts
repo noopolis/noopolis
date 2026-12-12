@@ -6,7 +6,7 @@
 import {
   AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
-  type BufferGeometry, type ShaderMaterialParameters, type Texture,
+  type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
 import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
@@ -253,6 +253,10 @@ export class SceneMaterials {
         ? portrait ??= this.surface(pass, alpha, compressed, true) : posed ??= this.model(true, pass, alpha, false, true);
       return part.hasAttribute("surface") ? authored ??= this.surface(pass, alpha, compressed) : plain;
     };
+  }
+
+  warmSurfaces(renderer: WebGLRenderer): Promise<void> {
+    return qualityProfile().tier === "low" ? Promise.resolve() : this.surfaces.warm(renderer);
   }
 
   surface(pass: ModelPass, alpha = 1, compressed?: boolean, skin = false): RawShaderMaterial {

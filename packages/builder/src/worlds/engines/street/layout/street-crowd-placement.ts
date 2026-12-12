@@ -67,28 +67,23 @@ function mixSeed(a: number, b: number, c: number): number {
   return (h ^ (h >>> 15)) >>> 0;
 }
 
-function seededRng(seed: number): () => number {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+const increment = 0x6d2b79f5;
+function draw(state: number): number {
+  let t = Math.imul(state ^ (state >>> 15), 1 | state);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
-// The first `count` numbers `seededRng(seed)` gives, written into a reused array by one loop. Drawn through the
-// closure, each number and the unsigned state behind it would be a fresh heap number: thousands a frame.
-let draws = new Float64Array(1024);
-function seededDraws(seed: number, count: number): Float64Array {
-  if (draws.length < count) draws = new Float64Array(2 ** Math.ceil(Math.log2(count)));
+function seededRng(seed: number): () => number {
   let state = seed >>> 0;
-  for (let i = 0; i < count; i++) {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = Math.imul(state ^ (state >>> 15), 1 | state);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    draws[i] = ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  }
+  return () => draw(state = (state + increment) >>> 0);
+}
+
+// Resume a path's stream after the occupancy draw. Empty paths never generate a walker's random values.
+let draws = new Float64Array(1024);
+function seededDraws(state: number, count: number): Float64Array {
+  if (draws.length < count) draws = new Float64Array(2 ** Math.ceil(Math.log2(count)));
+  for (let i = 0; i < count; i++) draws[i] = draw(state = (state + increment) >>> 0);
   return draws;
 }
 
@@ -249,13 +244,12 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
       if (poly.maxX < minX || poly.minX > maxX || poly.maxZ < minZ || poly.minZ > maxZ) continue;
       if (view && outOfGroundView(view, poly.minX, poly.maxX, poly.minZ, poly.maxZ)) continue;
       const expected = density * poly.weight + routeShare * route.loads[p]!;
-      const whole = Math.floor(expected);
-      const frac = expected - whole;
-      // The path draws one number, then each walker at most seven.
-      const stream = seededDraws(mixSeed(seedHash, poly.index, 1), 1 + 7 * Math.max(0, Math.min(whole + 1, maxTotal - placed)));
+      if (expected <= 0) continue;
+      const whole = Math.floor(expected), first = (mixSeed(seedHash, poly.index, 1) + increment) >>> 0;
+      const count = Math.min(whole + (draw(first) < expected - whole ? 1 : 0), maxTotal - placed);
+      if (!count) continue;
+      const stream = seededDraws(first, 7 * count);
       let next = 0;
-      const count = Math.min(whole + (stream[next++]! < frac ? 1 : 0), maxTotal - placed);
-      if (count <= 0) continue;
       const len = poly.length;
       const flat = segmentFlatLengths(poly);
       const gap = Math.max(0.65, 0.75 * residentScale);

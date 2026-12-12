@@ -49,6 +49,8 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    // The lazy Basis chunk must also work in the single-file offline build without fetching siblings.
+    assetsInlineLimit: file => /\/libs\/basis\/basis_transcoder\.(js|wasm)$|\.ktx2$/.test(file) ? true : undefined,
     cssCodeSplit: false,
     modulePreload: false,
     rollupOptions: { output: [{}, offlineOutput], treeshake: { moduleSideEffects: actsOnLoad } },
