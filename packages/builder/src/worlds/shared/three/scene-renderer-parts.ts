@@ -1,3 +1,4 @@
+import type { SceneMaterials } from "./scene-material.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type Object3D } from "three";
 import type { LightMap } from "./map-tiles.ts";
@@ -17,4 +18,38 @@ export function fresh<T extends Object3D>(object: T): T {
   object.frustumCulled = false;
   object.matrixAutoUpdate = false;
   return object;
+}
+
+export class NightLight {
+  private light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
+
+  pending(): boolean {
+    const { light } = this;
+    return !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
+  }
+
+  dispose(): void {
+    this.light?.texture.dispose();
+    this.light = null;
+  }
+
+  // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
+  // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
+  apply(materials: SceneMaterials, map: LightMap | null | undefined): void {
+    let light = this.light;
+    if (light?.map !== map) {
+      light?.texture.dispose();
+      light = map ? { map, texture: lightTexture(map), rows: 0 } : null;
+    }
+    if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
+      const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
+      // One range a row: an update range never spans rows.
+      for (let row = light.rows; row < end; row++) light.texture.addUpdateRange(row * width * 4, width * 4);
+      light.rows = end;
+      light.texture.needsUpdate = true;
+    }
+    this.light = light;
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
+      ...(light.map.accent && { accent: light.map.accent }) });
+  }
 }
