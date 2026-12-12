@@ -355,7 +355,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       drawnVehicles = frameVehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: layer.frame?.crowd?.detail ? visibleWalkers : platformFlows(visibleWalkers, frameVehicles, renderTick),
+        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick, !!layer.frame?.crowd?.detail),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,

@@ -82,6 +82,7 @@ export interface FrameVehicle extends Journey {
   /** Riders who stepped off and on at `stop`, and the tick the vehicle reached it. */
   alighting?: number | undefined;
   boarding?: number | undefined;
+  platformRiders?: { alighting: string[]; boarding: string[] } | undefined;
   dwellSince?: number | undefined;
 }
 

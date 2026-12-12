@@ -27,19 +27,25 @@ const worldOnly = `.topbar, .rail, .workspace-sidebar, .outline-panel, .inspecto
 
 interface Engine { createSession(input: SessionInput): LiveSession }
 
+interface Arrival { tick: number; train: string; riders: Set<string> }
+
 // Ticks at which a vehicle sets at least three riders down at Centraal, from the same session the page plays.
-async function arrivals(project: Society): Promise<{ tick: number; train: string }[]> {
+async function arrivals(project: Society): Promise<Arrival[]> {
   const { createSession } = (await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"))) as Engine;
   const input = sessionInput(compileProject(validateSociety(project), liveSessionFiles));
   input.settings.ticks = lastTick;
-  const run = createSession(input), found: { tick: number; train: string }[] = [];
+  const run = createSession(input), found: Arrival[] = [];
   for (let tick = 0; tick < lastTick && !run.done; tick++) {
-    const off = new Map<string, number>();
-    for (const { kind, payload } of run.step().events) {
+    const off = new Map<string, Set<string>>();
+    const step = run.step();
+    for (const { kind, payload, actor } of step.events) {
       const { body, stop: at } = payload as { body?: unknown; stop?: unknown };
-      if (kind === "service.alighted" && at === "centraal-station" && typeof body === "string") off.set(body, (off.get(body) ?? 0) + 1);
+      if (kind !== "service.alighted" || at !== "centraal-station" || typeof body !== "string" || !actor) continue;
+      const riders = off.get(body) ?? new Set<string>();
+      riders.add(actor);
+      off.set(body, riders);
     }
-    for (const [train, riders] of off) if (riders >= 3) found.push({ tick, train });
+    for (const [train, riders] of off) if (riders.size >= 3) found.push({ tick: step.frame.tick, train, riders });
   }
   return found;
 }
@@ -97,16 +103,16 @@ const inner = (item: Item): boolean => {
 };
 
 // Whether `train` stands in view with at least three riders stepping off it.
-async function standing(page: Page, train: string): Promise<boolean> {
+async function standing(page: Page, { train, riders }: Arrival): Promise<boolean> {
   const items = await sample(page), body = items.find((item) => item.id === train);
-  return !!body?.stopped && inner(body) && items.filter((item) => item.id?.startsWith(`${train}.off.`) && inner(item)).length >= 3;
+  return !!body?.stopped && inner(body) && items.filter((item) => item.id && riders.has(item.id) && inner(item)).length >= 3;
 }
 
-async function proveFrame(page: Page, cdp: CDPSession, train: string, label: string): Promise<{ picture: PNG; riders: string[] }> {
+async function proveFrame(page: Page, cdp: CDPSession, { train, riders }: Arrival, label: string): Promise<{ picture: PNG; riders: string[] }> {
   const items = await sample(page);
   const body = items.find((item) => item.id === train);
   assert.ok(body?.stopped && inner(body), `${label}: ${train} must stand at its platform in view (${JSON.stringify(body)})`);
-  const stepping = items.filter((item) => item.id?.startsWith(`${train}.off.`) && inner(item));
+  const stepping = items.filter((item) => item.id && riders.has(item.id) && inner(item));
   assert.ok(stepping.length >= 3, `${label}: riders must step off onto the platform (${stepping.length})`);
   const onTrack = items.filter(({ mode, at }) => mode === "walk" && trackUnder(at[0]!, at[2]!) !== undefined);
   assert.deepEqual(onTrack.map(({ id, at }) => `${id} at ${at.map((n) => n.toFixed(2)).join(",")}`), [],
@@ -156,17 +162,17 @@ test("Centraal platform captures of a train setting riders down", { skip: !drive
     await frameDone(page, 40);
     await dock(page, false);
   };
-  let chosen: { tick: number; train: string } | undefined;
+  let chosen: Arrival | undefined;
   for (const candidate of candidates) {
     await settle(candidate.tick);
-    if (await standing(page, candidate.train)) { chosen = candidate; break; }
+    if (await standing(page, candidate)) { chosen = candidate; break; }
     await dock(page, true);
   }
-  assert.ok(chosen, `a train must set riders down at the platform by ${clockAt(lastTick)} (${JSON.stringify(candidates)})`);
+  assert.ok(chosen, `a train must set riders down at the platform by ${clockAt(lastTick)} (${candidates.map(c => c.train + "@" + c.tick + ": " + c.riders.size).join(", ")})`);
   const shots: { picture: PNG; riders: string[] }[] = [];
   for (const [offset, name] of [[0, "a"], [1, "b"]] as const) {
     if (offset) await settle(chosen.tick + offset);
-    const proven = await proveFrame(page, cdp, chosen.train, `frame ${name} (${chosen.train} at ${clockAt(chosen.tick + offset)})`);
+    const proven = await proveFrame(page, cdp, chosen, `frame ${name} (${chosen.train} at ${clockAt(chosen.tick + offset)})`);
     await dock(page, true);
     await writeFile(path.join(outDir, `centraal-platform-${name}.png`), PNG.sync.write(proven.picture));
     shots.push(proven);

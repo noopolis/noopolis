@@ -45,7 +45,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const anchor = (id: string | undefined): string | undefined => (id === undefined ? id : settings.anchors?.[id] || id);
   const missing = new Set(settings.unmapped || []);
   const plan = input.privateVehicles === undefined ? vehicleDeclarations(parse(source) as FleetWorld) : input.privateVehicles;
-  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker();
+  const fleet = trackPrivateVehicles(plan, actors, anchor, missing, settings.parking), stopFlows = stopFlowTracker(settings.flowDetail === "v1");
   const parkedByPlace = new Map<string, Map<string, number>>();
   const sessionTraffic = settings.trafficSignals?.length || settings.trafficRoad || (settings.trafficPlaces && Object.keys(settings.trafficPlaces).length)
     ? {

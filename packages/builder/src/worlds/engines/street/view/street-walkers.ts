@@ -350,8 +350,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
       if (crowd?.detail) {
         const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
+        const platformRiders = new Set(walkers.filter(walker => walker.platformFlow).map(walker => walker.id));
         resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
           const { id, x, y, z, heading, moving, activity } = person;
+          if (platformRiders.has(id)) return;
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
