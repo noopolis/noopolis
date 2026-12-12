@@ -1,26 +1,36 @@
-// Where neighbours can stand at the windows of a real map's buildings: the street fronts of the buildings near some
-// points, each window the facade shader lights after dusk (facade-shader.ts, worked out here by the same rule and the
-// same rand), and on fronts the Porteno dressing gives balconies (city-backdrop-porteno.ts) the balcony before it. A
-// spot stands in the window frame or on the balcony, facing out. DOM-free; looks only.
+// Where neighbours can stand at the windows of a real map's buildings: the open walls of the buildings near a point,
+// each window the facade shader lights after dusk (facade-shader.ts, worked out here by the same rule and the same
+// rand), and on fronts the Porteno dressing gives balconies (city-backdrop-porteno.ts) the balcony before it. A spot
+// stands inside the opened window (in the lit room behind it) or on the balcony, facing out. DOM-free; looks only.
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
+import type { OpenWindows } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { nightWindowFronts } from "../layout/city-map-night-windows.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
+import { mapLandmark } from "../layout/city-map-landmarks.ts";
+import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { shaderRand as rand } from "../layout/red-window-figures.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
-import { shellOf } from "./city-backdrop-buildings.ts";
+import { covers, dressedShells, heightAt, skippedBuilding, type Shell } from "./city-backdrop-buildings.ts";
+import type { PartyWalls } from "./city-backdrop-party.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
-import { DRIVABLE } from "./city-detail-index.ts";
 
-/** A place to stand at a lit window: feet `at`, facing `heading` (out along `out`), on a balcony or in the frame. */
-export interface WindowSpot { id: string; building: number; at: [number, number, number]; heading: number; out: Point2; balcony: boolean; storey: number; reach: number }
+/** A place to stand at a lit window: feet `at`, facing `heading` (out along `out`), on a balcony or inside the window.
+ * The window's middle on the wall at its storey's floor is `wall`, its pane `half` wide each side and `head` high. */
+export interface WindowSpot {
+  id: string; building: number; at: [number, number, number]; heading: number; out: Point2; balcony: boolean; storey: number; reach: number;
+  wall: [number, number, number]; half: number; head: number;
+  // Near a corner of its front, where only a narrow room fits behind it; a landmark's own glass, which stays shut.
+  tight: boolean; shut?: boolean;
+}
 
-// The Porteno balconies' storeys and depth (city-backdrop-porteno.ts), the narrowest front that gets them, how far a
-// road may lie from a front, and a front's narrowest length.
-const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY, ROAD_REACH = 9, FRONT = 1.4;
+// The Porteno balconies' storeys (city-backdrop-porteno.ts), a front's narrowest length, and how far inside the wall
+// someone at an opened window stands.
+const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY, FRONT = 1.4, INSIDE = .2, NONE: ReadonlySet<number> = new Set();
 
-interface Window { lit: boolean; y0: number; lo: number }
+interface Window { lit: boolean; y0: number; lo: number; hi: number; hw: number }
 
 /** The facade shader's window at column `col` of storey `k` (k >= 1) for a wall of `style`, `seed` and `bay` under a
  * roof `roof` above the floor, in facade mode `mode`: whether it shows, and if so whether it is lit after dusk. */
@@ -29,86 +39,108 @@ export function facadeWindow(mode: number, style: number, seed: number, col: num
   const s = seed % 512, localFront = mode === 3, zinc = localFront && s >= 256;
   const stucco = localFront ? s >= 128 && s < 256 : mode === 2 && style <= 2;
   const ground = zinc ? 1.09 : 1.65, storey = zinc ? 1.15 : 1.3, y0 = ground + (k - 1) * storey;
-  let lo = .3, hi = 1.12;
-  if (style === 3) { lo = .32; hi = 1.05; }
-  if (stucco) { lo = localFront ? .12 : .26; hi = 1.1; }
-  if (zinc) { lo = .12; hi = .91; }
+  let lo = .3, hi = 1.12, hw = Math.min(.29, .34 * bay);
+  if (style === 3) { lo = .32; hi = 1.05; hw = Math.min(.34, .32 * bay); }
+  if (stucco) { lo = localFront ? .12 : .26; hi = 1.1; hw = Math.min(.25, .3 * bay); }
+  if (zinc) { lo = .12; hi = .91; hw = Math.min(.23, .29 * bay); }
   if (!(hi > lo + .15 && y0 + hi + (zinc ? .06 : .22) <= roof)) return undefined;
   const share = .35 + .2 * rand(s, 1, 1) + .3 * (rand(s, k, 7) - .5);
-  return { lit: rand(s, col, k) < share, y0, lo };
+  return { lit: rand(s, col, k) < share, y0, lo, hi, hw };
 }
 
-/** A map's carriageway segments within `reach` of a point, for testing fronts against. */
-function roadsNear(map: CityMap, [x, z]: Point2, reach: number): [Point2, Point2][] {
-  const out: [Point2, Point2][] = [];
-  for (const way of map.ways) {
-    if (!DRIVABLE.has(way.kind)) continue;
-    for (let i = 1; i < way.points.length; i++) {
-      const a = way.points[i - 1]!, b = way.points[i]!;
-      if (Math.min(a[0], b[0]) > x + reach || Math.max(a[0], b[0]) < x - reach || Math.min(a[1], b[1]) > z + reach || Math.max(a[1], b[1]) < z - reach) continue;
-      out.push([a, b]);
-    }
-  }
-  return out;
-}
+// A building's outer walls as the backdrop draws them (city-backdrop-buildings.ts walls): each edge with the stretches
+// no neighbour covers, as fractions of its length, where the shader draws windows.
+interface OpenWall { edge: number; a: Point2; b: Point2; length: number; open: [number, number][] }
 
-// The street fronts of a building as the Porteno near detail finds them: outer edges at least FRONT long whose outside
-// is open ground, with a road beyond them running along them.
-function streetFronts(map: CityMap, building: MapBuilding, roads: readonly [Point2, Point2][]): { edge: number; a: Point2; b: Point2; length: number }[] {
-  const ring = building.rings[0] ?? [], fronts = [];
+function openWalls(shell: Shell, party: PartyWalls<Shell>): OpenWall[] {
+  const ring = shell.building.rings[0] ?? [], walls: OpenWall[] = [];
+  const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   for (let edge = 0; edge < ring.length; edge++) {
-    const a = ring[edge]!, b = ring[(edge + 1) % ring.length]!, east = b[0] - a[0], south = b[1] - a[1], length = Math.hypot(east, south);
-    if (length < FRONT) continue;
-    const mx = a[0] + east / 2, mz = a[1] + south / 2, nx = south / length, nz = -east / length;
-    if (map.buildingsNear(mx + nx * .35, mz + nz * .35).some((o) => !o.outline && !o.hidden && inFootprint([mx + nx * .35, mz + nz * .35], [o.rings[0] ?? []]))) continue;
-    const road = roads.some(([p, q]) => {
-      const dx = q[0] - p[0], dz = q[1] - p[1], l2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((mx - p[0]) * dx + (mz - p[1]) * dz) / l2));
-      const fx = p[0] + dx * t - mx, fz = p[1] + dz * t - mz, l = Math.sqrt(l2);
-      return Math.hypot(fx, fz) <= ROAD_REACH && fx * nx + fz * nz >= .5 && Math.abs(dx * east + dz * south) / l >= length * .65;
-    });
-    if (road) fronts.push({ edge, a, b, length });
+    const a = ring[edge]!, b = ring[(edge + 1) % ring.length]!, length = Math.hypot(b[0] - a[0], b[1] - a[1]), open: [number, number][] = [];
+    if (length < 1e-6) continue;
+    for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
+      const p: Point2 = [a[0] + (b[0] - a[0]) * from, a[1] + (b[1] - a[1]) * from], r: Point2 = [a[0] + (b[0] - a[0]) * to, a[1] + (b[1] - a[1]) * to];
+      if (!neighbour && !(twin && covers(twin, shell, p, r))) open.push([from, to]);
+    }
+    if (open.length) walls.push({ edge, a, b, length, open });
   }
-  return fronts;
+  return walls;
 }
 
-/** Every spot at a lit window on the street fronts of the buildings within `reach` of `centre`, nearest first, leaving
- * out the buildings `skip` holds a point of (a home the view opens) and buildings of no facade the shader windows. */
+/** Every spot at a lit window on the open walls of the buildings within `reach` of `centre`, nearest first, leaving
+ * out the buildings `skip` holds a point of (a home the view opens, which still covers its neighbours' walls). */
 export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: readonly Point2[] = []): WindowSpot[] {
   const streetscape = cityStreetscape(map.city), mode = streetscape?.buildingDressing === "classical-masonry" ? 1
     : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   if (mode === 1) return [];
-  const roads = roadsNear(map, centre, reach + ROAD_REACH), avenues = nightWindowFronts(map), spots: WindowSpot[] = [];
-  for (const building of map.buildingsNear(centre[0], centre[1], reach)) {
-    if (building.outline || building.hidden || !["house", "shop"].includes(building.use)) continue;
-    const ring = building.rings[0] ?? [];
-    if (ring.length < 3 || skip.some((p) => inFootprint(p, [ring]))) continue;
-    const shell = shellOf(building, building, map.city), eave = (shell.platform?.eave ?? shell.gable?.eave ?? shell.top) - shell.floor;
-    const fronts = streetFronts(map, building, roads).sort((x, y) => y.length - x.length);
-    const balconied = !!streetscape?.balconies && (eave > LOW + STOREY || !!shell.platform || shell.seed >= 256);
-    fronts.forEach(({ edge, a, b, length }, rank) => {
+  const drawn = (b: MapBuilding): boolean => !skippedBuilding(b, NONE) && (b.rings[0]?.length ?? 0) >= 3;
+  const byIndex = new Map(map.buildings.map((b) => [b.index, b]));
+  const outlineOf = (part: MapBuilding): MapBuilding | undefined => part.partOf === undefined ? undefined : byIndex.get(part.partOf);
+  const near = map.buildingsNear(centre[0], centre[1], reach).filter((b) => drawn(b) && !skip.some((p) => inFootprint(p, [b.rings[0]!])));
+  const spots: WindowSpot[] = [], plain: MapBuilding[] = [];
+  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass.
+  for (const b of near) {
+    const whole = landmarkOwner(map, b, outlineOf(b));
+    if (!whole) { plain.push(b); continue; }
+    if (!drawsLandmark(b, whole)) continue;
+    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => spots.push({ id: `${whole.index}.lm.${i}`,
+      building: b.index, at: [x, Math.max(GROUND_Y, y), z], heading: Math.atan2(out[1], out[0]), out, balcony: true, storey: 1,
+      reach: Math.hypot(x - centre[0], z - centre[1]), wall: [x, y, z], half: .3, head: 1.2, tight: false, shut: true }));
+  }
+  const { drawn: shells, party } = dressedShells(plain, map.buildingsNear(centre[0], centre[1], reach + 30).filter(drawn), outlineOf, map);
+  const avenues = nightWindowFronts(map);
+  for (const shell of shells) {
+    const building = shell.building;
+    // The Porteno dressing's balconies (city-backdrop-porteno.ts drawPortenoBuildingDetails): on its longest open walls.
+    const balconied = !!streetscape?.balconies && shell.area >= 6 && ["house", "shop"].includes(building.use)
+      && ((shell.platform?.eave ?? shell.top) - shell.floor > LOW + STOREY || !!shell.platform || shell.seed >= 256);
+    const walls = openWalls(shell, party), fronts = walls.filter((w) => w.length >= FRONT).sort((x, y) => y.length - x.length);
+    for (const { edge, a, b, length, open } of walls) {
       const style = avenues.get(building.index)?.has(edge) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
       const { bay } = facadeWall(style, shell.seed, length, shell.area, 1, false);
       const ux = (b[0] - a[0]) / length, uz = (b[1] - a[1]) / length, out: Point2 = [uz, -ux], heading = Math.atan2(out[1], out[0]);
       // The balconies' spans along the front (a running one, or two French balconies), as the dressing draws them.
       const h = hashOf(building.index * 31 + edge), run = (h & 3) !== 0, depth = shell.seed >= 128 && shell.seed < 256 ? .31 : .38;
-      const spans: [number, number][] = balconied && rank < (shell.platform ? 2 : 1) && length >= 1.8 ? (run ? [[.12, .88]] : [[.12, .4], [.6, .88]]) : [];
+      const front = fronts.indexOf(fronts.find((f) => f.edge === edge)!);
+      const spans: [number, number][] = balconied && front >= 0 && front < (shell.platform ? 2 : 1) && length >= 1.8
+        ? (run ? [[.12, .88]] : [[.12, .4], [.6, .88]]) : [];
       for (let k = 1; k < 16; k++) {
         let shown = false;
         for (let col = 0; col < Math.round(length / bay); col++) {
-          const w = facadeWindow(mode, style, shell.seed, col, k, bay, eave);
+          const t = (col + .5) * bay / length, wx = a[0] + (b[0] - a[0]) * t, wz = a[1] + (b[1] - a[1]) * t;
+          const w = facadeWindow(mode, style, shell.seed, col, k, bay, heightAt(shell, wx, wz) - shell.floor);
           if (!w) continue;
           shown = true;
-          if (!w.lit) continue;
-          const t = (col + .5) * bay / length, on = spans.some(([s0, s1]) => t > s0 + .04 && t < s1 - .04);
-          const level = on ? GROUND + (k - 1) * STOREY + .06 : w.y0, step = on ? depth * .55 : .06;
-          if (on && level - .06 + STOREY >= eave - .2) continue;
-          const x = a[0] + (b[0] - a[0]) * t + out[0] * step, z = a[1] + (b[1] - a[1]) * t + out[1] * step;
-          spots.push({ id: `${building.index}.${edge}.${k}.${col}`, building: building.index, at: [x, shell.floor + level, z], heading, out, balcony: on, storey: k,
-            reach: Math.hypot(x - centre[0], z - centre[1]) });
+          // Only a whole pane on an open stretch of the wall.
+          const pane = w.hw / length, stretch = open.find(([from, to]) => t - pane >= from && t + pane <= to);
+          if (!w.lit || !stretch) continue;
+          const on = spans.some(([s0, s1]) => t > s0 + .04 && t < s1 - .04);
+          const level = on ? GROUND + (k - 1) * STOREY + .06 : w.y0, step = on ? depth * .55 : -INSIDE;
+          if (on && level - .06 + STOREY >= heightAt(shell, wx, wz) - shell.floor - .2) continue;
+          spots.push({ id: `${building.index}.${edge}.${k}.${col}`, building: building.index, at: [wx + out[0] * step, shell.floor + level, wz + out[1] * step],
+            heading, out, balcony: on, storey: k, reach: Math.hypot(wx - centre[0], wz - centre[1]), wall: [wx, shell.floor + w.y0, wz], half: w.hw, head: w.hi,
+            tight: Math.min(t - stretch[0], stretch[1] - t) * length < .46 });
         }
         if (!shown) break;
       }
-    });
+    }
   }
   return spots.filter((s) => s.reach <= reach).sort((p, q) => p.reach - q.reach);
+}
+
+/** The facade shader's grid of opened windows (scene-frame.ts OpenWindows) for some spots, within `reach` of `centre`,
+ * written into `reuse` when it is an earlier grid's bits of the same size. */
+export function openWindowGrid(spots: readonly WindowSpot[], centre: Point2, reach: number, key: string, reuse?: Uint8Array): OpenWindows {
+  const cell = .12, size = Math.ceil((2 * reach + 4) / cell), origin: [number, number] = [centre[0] - size * cell / 2, centre[1] - size * cell / 2];
+  const bits = reuse?.length === size * size * 4 ? reuse.fill(0) : new Uint8Array(size * size * 4);
+  for (const { storey, out: [ox, oz], wall, half, shut } of spots) {
+    if (shut || storey < 1 || storey > 32) continue;
+    const byte = (storey - 1) >> 3, bit = 1 << ((storey - 1) & 7);
+    // Every cell the pane's line passes near, along the wall (-oz, ox) and a little either side of it.
+    for (let d = -half; d <= half + 1e-6; d += cell / 3) for (const n of [-.07, 0, .07]) {
+      const gx = Math.floor((wall[0] - oz * d + ox * n - origin[0]) / cell), gz = Math.floor((wall[2] + ox * d + oz * n - origin[1]) / cell);
+      if (gx >= 0 && gz >= 0 && gx < size && gz < size) bits[(gz * size + gx) * 4 + byte]! |= bit;
+    }
+  }
+  return { key, origin, cell, size, bits };
 }

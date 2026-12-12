@@ -233,8 +233,6 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
   outlineOf: OutlineOf, options: BuildingOptions = {}, map?: CityMap): void {
   const city = map?.city ?? "amsterdam", dressing = cityStreetscape(city)?.buildingDressing, classical = dressing === "classical-masonry", porteno = hasPortenoDressing(city);
   const altbau = !!cityStreetscape(city)?.altbauFronts;
-  const elev = map ? cityRailElevation(map) : undefined;
-  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
   const recordFlat = (index: number, fn: () => void): void => {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     fn();
@@ -246,19 +244,7 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
     return true;
   });
-  const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
-  const painted = map && porteno && paintedFronts(map);
-  if (painted) for (const front of drawn) {
-    if (!painted.has(front.building.index)) continue;
-    front.wall = pick(CHAPA, seedAt(...front.building.centre));
-    front.seed = (front.seed & 127) + 384;
-  }
-  const party = new PartyWalls<Shell>();
-  if (!options.keepPartyWalls) {
-    const mine = new Set(plain);
-    for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
-      party.add(s, s.building.rings, s.group);
-  }
+  const { drawn, party } = dressedShells(plain, around, outlineOf, map, options.keepPartyWalls);
   const signatureRed = cityPalette(map?.city).signatureRedWindows;
   for (const s of drawn) {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
@@ -273,6 +259,21 @@ export function drawBuildings(sink: BackdropSink, walled: WallSinks, owned: read
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
   }
+}
+
+/** The shells of `plain` as the backdrop dresses them, and the party walls they share with each other and `around`. */
+export function dressedShells(plain: readonly MapBuilding[], around: readonly MapBuilding[], outlineOf: OutlineOf, map?: CityMap,
+  keepPartyWalls = false): { drawn: Shell[]; party: PartyWalls<Shell> } {
+  const city = map?.city ?? "amsterdam", elev = map ? cityRailElevation(map) : undefined;
+  const shell = (b: MapBuilding): Shell => shellOf(b, outlineOf(b), city, elev?.buildingCap(b.index));
+  const drawn = plain.filter((b) => (b.rings[0]?.length ?? 0) >= 3).map(shell);
+  const painted = map && hasPortenoDressing(city) && paintedFronts(map);
+  if (painted) for (const front of drawn.filter((f) => painted.has(f.building.index)))
+    [front.wall, front.seed] = [pick(CHAPA, seedAt(...front.building.centre)), (front.seed & 127) + 384];
+  const party = new PartyWalls<Shell>(), mine = new Set(plain);
+  if (!keepPartyWalls) for (const s of [...drawn, ...around.filter((b) => !mine.has(b) && (b.rings[0]?.length ?? 0) >= 3).map(shell)])
+    party.add(s, s.building.rings, s.group);
+  return { drawn, party };
 }
 
 const hex = (color: Rgb): string => "#" + color.map((c) => Math.round(c * 255).toString(16).padStart(2, "0")).join("");
@@ -341,7 +342,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
 }
 
 // Whether a twin part's wall stands over this one's between p and r: it is taller there, or as tall and drawn first.
-function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
+export function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
   const mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2, mine = heightAt(shell, mx, mz), theirs = heightAt(twin, mx, mz);
   return theirs > mine + 1e-3 || (theirs > mine - 1e-3 && twin.building.index < shell.building.index);
 }
