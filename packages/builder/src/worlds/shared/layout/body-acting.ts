@@ -1,15 +1,15 @@
 // How a person at rest acts over time: which held pose (rest-poses.ts) they settle into and when they change it, two
-// people on one sofa sometimes together (a head on a shoulder, feet in a lap), and the fine motion on top: breath in
+// people on one sofa sometimes together (holding hands), and the fine motion on top: breath in
 // the chest, weight shifts, a gaze that springs between places and turns to whoever speaks, hands that gesture while
 // talking, a stretch or a hand to the face now and then, a foot that taps. A pure function of the idle clock (body-idle.ts)
 // and the ids, like every idle signal, so a seek or a replay shows the same pose. Changes spring in closed form
 // (idle-signals.ts springStep): a little overshoot, then still. Looks only.
-import { liveNoise } from "../../core/index.ts";
+import { liveNoise, type SpeechPose } from "../../core/index.ts";
 import { bone, boneOf, skinPoint, type RestSkeleton, type SkeletonMeasures, type Triple } from "./body-skeleton.ts";
 import { apply, euler, mul, skinMatrices, solvePose, type BodyPose, type LimbGoal, type SolvedPose } from "./body-pose.ts";
-import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing, wander } from "./idle-signals.ts";
+import { beat, envelope, habit, pulse, slotUnit, springHold, springStep, swing } from "./idle-signals.ts";
 import { homeActMotion, homeActPose } from "./home-poses.ts";
-import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type PairKey, type Prop,
+import { bedPose, chairPose, counterPose, pairPose, sofaPose, type ChairKey, type HandGoal, type HeldPose, type Prop,
   type RestPlace, type SofaKey } from "./rest-poses.ts";
 
 type Vec3 = Triple;
@@ -25,6 +25,8 @@ export interface ActInput {
   mateId?: string | undefined;
   talking?: boolean | undefined;
   mateTalking?: boolean | undefined;
+  speech?: SpeechPose | undefined;
+  listening?: number | undefined;
 }
 export interface Acting { pose: BodyPose; solved: SolvedPose; props: readonly Prop[]; key: string }
 
@@ -41,9 +43,8 @@ const pick = <K extends string>(weights: readonly (readonly [K, number])[], u: n
   return weights[weights.length - 1]![0];
 };
 
-const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [["settled", 3], ["back", 3], ["slouch", 2], ["cross", 3], ["figure", 1.5],
-  ["phone", 2.5], ["tuck", 1.5], ["curl", 1], ...(place.armrest ? [["armrest", 3] as const] : []), ...(place.mate ? [] : [["lie", 2] as const])];
-const pairWeights: readonly (readonly [PairKey, number])[] = [["lean", 3], ["hold", 2], ["feet", 2], ["lap", 1]];
+const sofaWeights = (place: RestPlace): (readonly [SofaKey, number])[] => [["settled", 5], ["back", 3], ["slouch", 1], ["listen", 4],
+  ["phone", 1.5], ...(place.armrest ? [["armrest", 2] as const] : [])];
 const chairWeights: readonly (readonly [ChairKey, number])[] = [["settled", 3], ["cross", 2], ["back", 2]];
 const tableWeights: readonly (readonly [ChairKey, number])[] = [...chairWeights, ["elbows", 2]];
 
@@ -71,8 +72,8 @@ function keyAt(input: ActInput, t: number): Key {
   if (place.mate && mateId) {
     const pair = [id, mateId].sort().join("+"), ps = liveNoise(pair, "body-pair"), s = segment(t, 50, 140, ps);
     since = s.start;
-    if (slotUnit(ps + .2, s.n) < .45) {
-      const name = pick(pairWeights, slotUnit(ps + .3, s.n)), first = (slotUnit(ps + .4, s.n) < .5) === (id < mateId);
+    if (slotUnit(ps + .2, s.n) < .16 && place.mate.gap < .78) {
+      const name = "hold", first = (slotUnit(ps + .4, s.n) < .5) === (id < mateId);
       const role: 0 | 1 = first ? 0 : 1;
       return { name: `${name}/${role}`, start: s.start, build: () => pairPose(name, role, rest, place, v) };
     }
@@ -159,26 +160,25 @@ function layer(input: ActInput, p: BodyPose, key: string): BodyPose {
   const busy = key === "phone" || key === "eat" || key === "type" || key === "counter" || !!place.act;
   const m = place.mate?.side ?? 0, toward = -m * (place.kind === "sofa" ? .75 : .2);
   const look = springHold(t, [2.2, 6.5], 8, s2 + 2, .45, -.45, .45), nod = springHold(t, [3, 8], 7, s2 + 3, .5, -.15, .15);
-  const heed = m && (mateTalking || talking) ? (mateTalking ? .95 : .6) : m ? .25 * Math.max(0, pulse(t, [9, 26], 4, s2 + 4)) : 0;
+  const attention = input.speech?.attention ?? (talking ? 1 : 0), listening = input.listening ?? (mateTalking ? 1 : 0);
+  const heed = m ? Math.max(.74 * listening, .55 * attention, .25 * Math.max(0, pulse(t, [9, 26], 4, s2 + 4))) : 0;
   const glance = busy ? .25 : 1;
   out.head[2] += (look * glance) * (1 - heed) + toward * heed;
   out.head[0] += nod * glance;
   // Talking: the free hand comes up and moves on the words, the head bobs a little.
-  if (talking) {
-    const lead = (s2 < .5 ? 0 : 1) as 0 | 1, on = .6 + .4 * Math.max(0, wander(t, .4, s2 + 5));
-    // Beats on the stressed words, the hand opening outward; on emphasis the other hand joins, mirrored.
-    const stress = Math.max(0, beat(t, 1.6, s2)), both = Math.max(0, wander(t, .23, s2 + 9) - .35) / .65;
-    for (const [i, k] of [[lead, on], [lead ? 0 : 1, on * both]] as const) {
-      const g = out.hands[i], si = i ? 1 : -1;
-      g.at = lerp(g.at, chest([.25 + .06 * wander(t, .9, s2 + 6 + i), .05 + .11 * stress, si * (.14 + .05 * wander(t, .7, s2 + 11 + i))]), k);
-      g.pole = lerp(g.pole, along([-.3, -1, si * .8]), k);
-      g.turn = [-.6 + .45 * beat(t, 1.1, s2 + i), 0, -si * (.4 + .3 * stress)];
-    }
-    out.head[0] += .05 * beat(t, 1.6, s2 + .3);
-    out.chest[0] -= .03 * stress;
+  if (talking && !busy) {
+    const side = place.armrest ? -place.armrest : s2 < .5 ? -1 : 1, hand = out.hands[side < 0 ? 0 : 1];
+    const amount = input.speech?.gesture ?? .5 + .45 * Math.sin(t * 3 + s2);
+    const nod = input.speech?.nod ?? .5 * Math.sin(3 * t + s2);
+    hand.at[0] += .045 * amount;
+    hand.at[1] += .067 * amount;
+    hand.at[2] += side * .017 * amount;
+    hand.turn = lerp(hand.turn ?? [0, 0, 0], [.12, -side * .32, -side * .16], amount);
+    out.head[0] -= .038 * nod;
+    out.chest[0] -= .021 * amount;
   }
   // Habits now and then: a stretch, a hand to the face, the chin on a hand.
-  const now = busy || talking ? null : habit(t, [40, 120], [{ weight: 1, lasts: 5.5 }, { weight: 2, lasts: 4.5 }, { weight: 1, lasts: 4.5 }], s2 + 7);
+  const now = busy || talking || place.kind === "sofa" ? null : habit(t, [40, 120], [{ weight: 1, lasts: 5.5 }, { weight: 2, lasts: 4.5 }, { weight: 1, lasts: 4.5 }], s2 + 7);
   if (now) {
     const on = envelope(now.phase, .33), lead = (s2 < .5 ? 1 : 0) as 0 | 1, s = lead ? 1 : -1;
     if (now.index === 0) {

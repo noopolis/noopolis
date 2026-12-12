@@ -11,10 +11,10 @@ export type SkeletonShape = "standing" | "seated" | "lying";
 
 // `prop` is no part of the body: it carries what the body uses where it lies (a laptop on the table, a pot on the stove).
 export const bone = Object.freeze({ pelvis: 1, chest: 2, head: 3, upperArm: [4, 7], forearm: [5, 8], hand: [6, 9], thigh: [10, 13], shin: [11, 14], foot: [12, 15],
-  prop: 16 });
-export const boneCount = 17;
+  prop: 16, jaw: 17 });
+export const boneCount = 18;
 // Each bone's parent (0 for the root and for "no bone").
-export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14, 0];
+export const boneParents: readonly number[] = [0, 0, 1, 2, 2, 4, 5, 2, 7, 8, 1, 10, 11, 1, 13, 14, 0, 3];
 // Twelve floats a bone: three rows of a 3x4 matrix taking a rest point to its posed place.
 export const poseFloats = boneCount * 12;
 
@@ -165,12 +165,31 @@ export function skinPoint(p: readonly number[], a: number, second: number, pose:
   };
   if (a < .5) return [p[0] ?? 0, p[1] ?? 0, p[2] ?? 0];
   const q = apply(Math.round(a)), b = Math.floor(second), w = second - b;
-  if (w <= 0) return q;
-  const r = apply(b);
-  return [q[0] + (r[0] - q[0]) * w, q[1] + (r[1] - q[1]) * w, q[2] + (r[2] - q[2]) * w];
+  if (w > 0) {
+    const r = apply(b);
+    for (let i = 0; i < 3; i++) q[i] = q[i]! + (r[i]! - q[i]!) * w;
+  }
+  // The unbound root's first two texels carry the cushion planes in the sitter's frame.
+  if (pose[0]! > 0) {
+    const front = pose[1]!, back = pose[2]!, arm = pose[4]!, side = pose[5]!;
+    // Bound the raised edges with a shallow slope above the depressed centre.
+    const seat = pose[0]! + pose[7]! * Math.min(Math.max(1, q[0] / front), .19 + 1.1 * (Math.abs(q[0] / front) + Math.abs(q[2] / arm)));
+    if (q[1] < pose[3]!) q[0] = Math.max(q[0], -back);
+    // Keep both ends of a long skirt panel above the seat, including hems beyond the edge.
+    if (a === bone.thigh[0] || a === bone.thigh[1]) q[1] = Math.max(q[1], seat);
+    if (q[1] < seat && q[0] < front) {
+      if (front - q[0] < seat - q[1]) q[0] = front;
+      else q[1] = seat;
+    }
+    if (side && q[2] * side > arm && q[1] < pose[6]! && q[0] < front) {
+      if (q[2] * side - arm < pose[6]! - q[1]) q[2] = side * arm;
+      else q[1] = pose[6]!;
+    }
+  }
+  return q;
 }
 
-// The GLSL twin: `vec3 bodySkinPoint(vec3 p)` with the per-vertex `bones` and the instance's `itemPose` (row + 1, or 0).
+// The GLSL twin: `vec3 bodySkinPoint(vec3 p)` with the per-vertex `bones` and the instance's `itemPose` (signed row + 1, or 0).
 export const bodySkinShader = `
 in vec2 bones;
 in float itemPose;
@@ -181,9 +200,25 @@ vec3 skinBone(vec3 p, int b, int row){
     dot(texelFetch(bodyPoses,ivec2(b*3+2,row),0),q));
 }
 vec3 bodySkinPoint(vec3 p){
-  if(itemPose<.5 || bones.x<.5) return p;
-  int row=int(itemPose-.5), a=int(bones.x+.5);
+  if(bones.x<.5) return p;
+  int row=int(abs(itemPose)-.5), a=int(bones.x+.5);
   float b=floor(bones.y), w=bones.y-b;
   vec3 q=skinBone(p,a,row);
-  return w>0. ? mix(q,skinBone(p,int(b+.5),row),w) : q;
+  if(w>0.) q=mix(q,skinBone(p,int(b+.5),row),w);
+  if(itemPose<0.){
+    vec4 seat=texelFetch(bodyPoses,ivec2(0,row),0);
+    vec4 arm=texelFetch(bodyPoses,ivec2(1,row),0);
+    seat.x+=arm.w*min(max(1.,q.x/seat.y),.19+1.1*(abs(q.x/seat.y)+abs(q.z/arm.x)));
+    if(q.y<seat.w) q.x=max(q.x,-seat.z);
+    if(a==${bone.thigh[0]} || a==${bone.thigh[1]}) q.y=max(q.y,seat.x);
+    if(q.y<seat.x && q.x<seat.y){
+      if(seat.y-q.x<seat.x-q.y) q.x=seat.y;
+      else q.y=seat.x;
+    }
+    if(arm.y!=0. && q.z*arm.y>arm.x && q.y<arm.z && q.x<seat.y){
+      if(q.z*arm.y-arm.x<arm.z-q.y) q.z=arm.y*arm.x;
+      else q.y=arm.z;
+    }
+  }
+  return q;
 }`;

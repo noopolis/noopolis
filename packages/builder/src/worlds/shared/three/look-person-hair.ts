@@ -41,13 +41,17 @@ interface Sheet {
 // The point of a sheet at an angle and height.
 function sheetPoint(h: Head, skull: Skull, s: Sheet, angle: number, t: number): Point {
   const fall = s.fall ?? -1, hang = Math.max(0, fall - t), [cx, cy, a, b, e] = skullRing(h, skull.shape, skull.soft, Math.max(t, fall));
-  const u = signed(Math.cos(angle), e), v = signed(Math.sin(angle), e), x = cx + u * a, z = v * b, y = hang > 0 ? cy - hang * 2 * h.ry : cy;
+  const u = signed(Math.cos(angle), e), v = signed(Math.sin(angle), e);
+  // A continuous dome keeps the locks from following the corners of the coarse skull rings.
+  const dome = s.styled && t > .7 ? Math.sqrt(1 - .95 * ((t - .7) / .3) ** 2) : undefined;
+  const x = cx + u * (dome ? h.rx * dome : a), z = v * (dome ? h.rz * dome : b), y = hang > 0 ? cy - hang * 2 * h.ry : cy;
   // Out from the head's middle, upward over the crown, level where the sheet hangs.
   const nx = (x - h.x) / (h.rx * h.rx), ny = hang > 0 || t < .5 ? 0 : (y - h.y) / (h.ry * h.ry), nz = z / (h.rz * h.rz), n = Math.hypot(nx, ny, nz) || 1;
   const swept = angle + .42 * (1 - t) + .18 * Math.sin(t * 4 + angle);
   const ripple = .0019 * Math.cos(swept * 10) + .0015 * Math.sin(swept * 19);
-  const flow = .003 + .009 * crown(t) + (ripple + .004 * Math.sin(swept)) * Math.min(1, (1 - t) * 7);
-  const d = s.thick(angle, t) + hang * (s.flare ?? 0) + (s.styled ? flow : 0);
+  const flow = .0015 + .004 * crown(t) + (ripple + .002 * Math.sin(swept)) * Math.min(1, (1 - t) * 7);
+  const edge = s.styled ? ease(Math.max(0, Math.min(1, (t - around(s.lower, angle) + .025) / .115))) : 1;
+  const d = (s.thick(angle, t) + (s.styled ? flow : 0)) * (s.fall ? 1 : .35 + .65 * edge) + hang * (s.flare ?? 0);
   const lift = s.styled ? .005 * crown(t) * (.5 + v) : 0;
   return [x + nx / n * d - hang * Math.max(0, -Math.cos(angle)) * .04, y + ny / n * d + lift, z + nz / n * d];
 }
@@ -56,12 +60,12 @@ function sheetPoint(h: Head, skull: Skull, s: Sheet, angle: number, t: number): 
  * crown when it reaches it. */
 function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, cols = 28, rows = 9, shade = 1): void {
   const open = s.arc !== undefined, span = s.arc ?? Math.PI, count = open ? cols : cols - 1, top = s.upper ?? 1;
-  const grid: Point[][] = [], [cx, cy] = skullRing(h, skull.shape, skull.soft, 1), apex: Point = [cx, cy + s.thick(0, 1) + (s.styled ? .015 : .0015), 0];
+  const grid: Point[][] = [], [cx, cy] = skullRing(h, skull.shape, skull.soft, 1), apex: Point = [cx, cy + s.thick(0, 1) + (s.styled ? .009 : .0015), 0];
   // One set of heights for every column, with the head's own rings among them so the sheet bends where the head does;
   // a column starts at its own hairline, so the rows below it fold away to nothing.
   const angles = Array.from({ length: count + 1 }, (_, j) => open ? -span + 2 * span * j / cols : 2 * Math.PI * j / cols);
   const lows = angles.map((angle) => Math.min(around(s.lower, angle)
-    + (s.styled ? .023 * Math.sin(angle * 2.4) + .009 * Math.cos(angle * 9) : 0), top)), floor = Math.min(...lows);
+    + (s.styled ? .034 * Math.sin(angle * 2) + .014 * Math.cos(angle * 9) : 0), top)), floor = Math.min(...lows);
   const heights = [...new Set([...Array.from({ length: rows + 1 }, (_, k) => floor + (top - floor) * k / rows),
     ...profile.map(([t]) => t).filter((t) => t > floor && t < top)])].sort((a, b) => a - b);
   angles.forEach((angle, j) => {
@@ -85,6 +89,45 @@ function sheet(m: MeshSink, h: Head, skull: Skull, s: Sheet, paint: Material, co
       const strand = s.styled ? .97 + .08 * Math.cos(angles[j]! * 13 + k * .15) + .06 * Math.sin(angles[j]! * 8 + k * .31) : 1;
       m.face(quad, paint, surfaceLight(quad[0]!, quad[1]!, quad[2]!) * shade * strand);
     }
+  }
+}
+
+function locks(m: MeshSink, head: Head, skull: Skull, sheet: Sheet, style: HairStyle): void {
+  const part = style === "sidepart" ? -.48 : -.24, long = sheet.fall !== undefined;
+  const count = long ? 58 : 54;
+  for (let i = 0; i < count * 2; i++) {
+    const root = part + 2 * Math.PI * ((i % count) + .5) / count, fine = i >= count;
+    const side = i % count < count / 2 ? 1 : -1;
+    const wave = Math.sin(i * 83.1), sway = Math.cos(i * 23.73);
+    const low = around(sheet.lower, root) + .034 * Math.sin(root * 2) + .014 * Math.cos(root * 9);
+    const tip = low - (fine ? .025 : .015) * (1.3 + wave) * (long ? 1.65 : 1);
+    const high = fine ? low + .12 : .974;
+    const rows = fine ? 8 : 16, cols = fine ? 1 : 3;
+    let prev: Point[] = [];
+    for (let j = 0; j <= rows; j++) {
+      const u = j / rows, t = Math.min(.999, tip + (high - tip) * u), lift = Math.sin(Math.PI * u);
+      const a = root + (fine ? .1 : .22) * u + side * (.18 + .035 * sway) * (1 - u) + wave * .026 * lift;
+      const half = (fine ? .004 : .058 + .009 * sway) * Math.sin(Math.PI * (.95 * u + .005)) ** .61;
+      const next = Array.from({ length: cols + 1 }, (_, k): Point => {
+        const w = k / cols * 2 - 1, angle = a + w * half;
+        const [x, y, z] = sheetPoint(head, skull, sheet, angle, t);
+        const d = (fine ? .0036 : .001 + .0022 * (1 - w * w)) * lift + .0007 * wave - .003 * u ** 5;
+        return [x + Math.cos(angle) * d, y + crown(t) * d, z + Math.sin(angle) * d];
+      });
+      if (j) for (let k = 0; k < cols; k++) {
+        const a = prev[k]!, b = prev[k + 1]!, c = next[k + 1]!, d = next[k]!;
+        m.face([a, b, c, d], hair, surfaceLight(a, b, d) * (.94 + .1 * sway + .05 * Math.sin(i + k * 5)));
+      }
+      prev = next;
+    }
+  }
+  if (!long) {
+    const path = Array.from({ length: 10 }, (_, i) => {
+      const t = around(sheet.lower, part) + (1 - around(sheet.lower, part)) * i / 10;
+      const [x, y, z] = sheetPoint(head, skull, sheet, part + .023 * i, t);
+      return [x + .0007, y + .001, z, .00095 - i * .00007] as const;
+    });
+    tube(m, path, skin, 5, .82, .63);
   }
 }
 
@@ -128,6 +171,7 @@ export function drawHair(m: MeshSink, skull: Skull, style: HairStyle, hat: Hat, 
   const styled = fine && !band && !["buzz", "headscarf", "balding"].includes(style);
   sheet(m, h, skull, { ...s, styled }, style === "headscarf" ? accent : hair, styled ? 64 : 28,
     styled ? 15 : style === "long" ? 14 : style === "bob" ? 11 : 9);
+  if (styled) locks(m, h, skull, { ...s, styled }, style);
   if (style === "ponytail") {
     const y = level(h, .6), x = h.x - h.rx * 1.02;
     ball(m, x - .004, y, 0, .012, .013, .014, accent, 8);

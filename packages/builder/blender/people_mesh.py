@@ -3,6 +3,13 @@ import bpy
 from mathutils import Vector
 from people_tailoring import light
 
+# Lengthen the rib cage up to the shoulder line. Move sleeves, straps and pivots
+# with the same profile, easing out at the jaw and leaving the seat fit fixed.
+def shoulder_line(x, y, z):
+    lift = min(1, max(0, (y - .57) / .175), max(0, (.837 - y) / .059))
+    return x, y + .014 * lift, z
+
+
 JOINTS = [
     ("pelvis", (0, .45, 0), 0), ("chest", (0, .53, 0), 1), ("head", (.005, .785, 0), 2),
 ]
@@ -19,6 +26,7 @@ for side, name, start in [(-1, "L", 10), (1, "R", 13)]:
         ("ankle." + name, (0, .055, side * .051), start + 1),
     ])
 JOINTS.append(("prop", (0, 0, 0), 0))
+JOINTS = [(name, shoulder_line(*pivot), parent) for name, pivot, parent in JOINTS]
 
 
 def armature():
@@ -53,6 +61,8 @@ class Model:
 
     def build(self, paint, positions, triangles, weights, shade):
         mesh = bpy.data.meshes.new(self.name)
+        if self.name not in ("head", "quilt"):
+            positions = [shoulder_line(*point) for point in positions]
         mesh.from_pydata(positions, [], triangles)
         mesh.update()
         assert not mesh.validate(), self.name
