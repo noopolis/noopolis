@@ -47,5 +47,6 @@ const stamp = execFileSync(process.execPath, [cli, "--version"], { encoding: "ut
 if (stamp !== receipt.commit) stop(`The CLI was built from ${stamp}, not the pinned ${receipt.commit.slice(0, 12)}. Build it again:\n  ${build}`);
 
 process.stdout.write(`Pinned: ${receipt.checkout} at ${receipt.commit.slice(0, 12)}\n`);
+process.stdout.write(`CHECKOUT: ${receipt.checkout}\n`);
 process.stdout.write(`NOOPOLIS: node ${JSON.stringify(cli)}\n`);
 process.stdout.write(`CHECK: node ${JSON.stringify(check)}\n`);
