@@ -2,17 +2,23 @@
 import type { TrafficInstance } from "../../../shared/three/index.ts";
 import type { VehicleState } from "../layout/vehicle-inspection.ts";
 
-const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
+const fields = ["vehicleId", "driver", "service", "parkingPlace", "from", "to", "navigation", "stop", "stopName",
+  "nextStop", "nextStopName"] as const;
 
 // The vehicles among the traffic bodies as the vehicle panel reads them, keeping only the fields it can use. Walkers
 // are most of the traffic and the panel neither counts nor lists them, so they are passed over unread.
 export function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleState> {
   for (const item of traffic) {
     if (item.mode === "walk") continue;
-    const fields = { vehicleId: text(item.vehicleId), driver: item.driver, service: text(item.service), waiting: item.waiting ? true : undefined,
-      parked: item.parked, parkingPlace: text(item.parkingPlace), from: text(item.from), to: text(item.to), navigation: text(item.navigation),
-      stop: text(item.stop), stopName: text(item.stopName), nextStop: text(item.nextStop), nextStopName: text(item.nextStopName),
-      layoverUntil: typeof item.layoverUntil === "number" ? item.layoverUntil : undefined, passengers: item.passengers };
-    yield { mode: item.mode, ...Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined)) };
+    const state: VehicleState = { mode: item.mode };
+    for (const key of fields) {
+      const value = item[key];
+      if (typeof value === "string") state[key] = value;
+    }
+    if (item.waiting) state.waiting = true;
+    if (item.parked !== undefined) state.parked = item.parked;
+    if (typeof item.layoverUntil === "number") state.layoverUntil = item.layoverUntil;
+    if (item.passengers !== undefined) state.passengers = item.passengers;
+    yield state;
   }
 }

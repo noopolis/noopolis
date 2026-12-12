@@ -58,7 +58,9 @@ function buildFollower(map: CityMap, kind: RailKind): RailFollower {
       const o = at * 7, tx = segs[o + 4]!, tz = segs[o + 5]!, dot = tx * dx + tz * dz;
       if (Math.abs(dot) < ALIGNED) continue;
       const ax = segs[o]!, az = segs[o + 1]!, t = Math.max(0, Math.min(segs[o + 6]!, (x - ax) * tx + (z - az) * tz));
-      const fx = ax + tx * t, fz = az + tz * t, distance = Math.hypot(x - fx, z - fz);
+      const fx = ax + tx * t, fz = az + tz * t;
+      if (Math.abs(x - fx) >= best || Math.abs(z - fz) >= best) continue;
+      const distance = Math.hypot(x - fx, z - fz);
       if (distance >= best) continue;
       best = distance; found = true;
       out.x = fx; out.z = fz; out.dx = dot < 0 ? -tx : tx; out.dz = dot < 0 ? -tz : tz;
