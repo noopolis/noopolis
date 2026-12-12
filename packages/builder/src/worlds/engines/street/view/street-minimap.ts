@@ -1,7 +1,7 @@
 // Small overview minimap for real-map cities: baked once per city from the decoded CityMap onto a small canvas
 // in short idle slices after the world loads, then only the camera view rectangle and followed agent dot redraw.
 import { drawIcons, minimapTones } from "@noopolis/ui";
-import { onPreferencesChange, readPreferences, updatePreferences } from "../../../core/index.ts";
+import { frameWork, onPreferencesChange, readPreferences, updatePreferences } from "../../../core/index.ts";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import { iconNode } from "../../../shared/view/index.ts";
 import { cityMapFor, mapAreaCropKey } from "../layout/city-map-crop.ts";
@@ -9,8 +9,6 @@ import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { cameraViewQuad, minimapProjection } from "../layout/street-minimap-geometry.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { bakeMinimapSteps, MINIMAP_H, MINIMAP_SCALE, MINIMAP_W, paintMinimapOverlay } from "./street-minimap-paint.ts";
-
-const SLICE_MS = 4;
 
 export interface StreetMinimapOptions {
   signal: AbortSignal;
@@ -136,10 +134,14 @@ export function mountStreetMinimap(
     const runSlice = (): void => {
       timer = undefined;
       if (disposed || !visible) { baking = false; return; }
-      const started = performance.now();
-      let next = steps.next();
-      while (!next.done && performance.now() - started < SLICE_MS) next = steps.next();
-      if (next.done) {
+      const next = frameWork("prepare", ms => {
+        if (!ms) return;
+        const until = performance.now() + ms;
+        let step = steps.next();
+        while (!step.done && performance.now() < until) step = steps.next();
+        return step;
+      });
+      if (next?.done) {
         baseCache.set(cacheKey, offscreen);
         finishBake(offscreen, theme);
       } else {

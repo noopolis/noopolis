@@ -37,7 +37,7 @@ const params = (value: unknown): string => (value && typeof value === "object" ?
 export function modelPurpose(entry: Loose): string {
   const purpose = field(entry, "purpose"), part = field(entry, "part");
   return purpose === "body" ? "Body turn" : purpose === "narrator" ? "Narrator" : purpose === "talk" ? "Room line"
-    : purpose === "council" ? "Inner part " + part : purpose === "tour" ? "Tour storyteller" : purpose || "Model call";
+    : purpose === "council" ? "Inner part " + part : purpose === "tour" ? "Tour storyteller" : purpose === "family" ? "Family message" : purpose || "Model call";
 }
 
 function summary(entry: Loose, name: Namer): string {

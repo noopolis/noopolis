@@ -69,7 +69,7 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
     flying: () => flight.active || d.shots.gliding,
     drawn: id => d.vehicles().has(id),
     film: cityFilmFor({ pane: d.pane, space, ui, project: d.project, city, follow: d.follow, shot: (mode, cut) => d.shots.shot(mode, cut),
-      vehicles: d.vehicles, draw, writer: d.writer, signal: d.signal }),
+      vehicles: d.vehicles, inside: id => d.trackingPose({ id, name: id, type: "agent" })?.inside?.id, draw, writer: d.writer, signal: d.signal }),
   });
   function visible(subject: MomentSubject, covered: number): boolean {
     if (subject.type === "spot") return !!subject.at;

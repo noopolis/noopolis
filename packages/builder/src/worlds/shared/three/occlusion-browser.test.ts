@@ -3,6 +3,7 @@ import { fileURLToPath } from "node:url";
 import { test } from "vitest";
 import { launchChrome } from "../../../../scripts/chrome-driver.ts";
 import type { eyeCamera } from "../layout/index.ts";
+import type { GroundRun } from "./ground-batches.ts";
 import type { MapTile } from "./map-tile.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import type { sceneRenderer } from "./scene-renderer.ts";
@@ -10,7 +11,7 @@ import type { sceneRenderer } from "./scene-renderer.ts";
 // A street ending at a corner. A red triangle behind each end wall becomes
 // visible as the eye moves past its edge. Read the actual framebuffer twice
 // before advancing the eye, so even one frame of stale visibility fails.
-function walk(make: typeof sceneRenderer, camera: typeof eyeCamera, Tile: typeof MapTile) {
+function walk(make: typeof sceneRenderer, camera: typeof eyeCamera, Tile: typeof MapTile, Run: typeof GroundRun) {
   const canvas = document.createElement("canvas"), renderer = make(canvas)!;
   const gl = canvas.getContext("webgl2")!;
   const width = 240, height = 144, ratio = 2;
@@ -56,6 +57,37 @@ function walk(make: typeof sceneRenderer, camera: typeof eyeCamera, Tile: typeof
     if (!visible && red) reveals++;
     visible = red;
   }
+  // One shared ground page, with a far range behind the wall. It must
+  // rejoin the batch at once when the eye moves. Both wall meshes must
+  // stay in the canal pass even when the eye sees only the front one.
+  const ground = (z: number) => new Float32Array([-.4,0,z, .3,.4,.7,1, .4,0,z, .3,.4,.7,1, 0,0,z-.5, .3,.4,.7,1]);
+  const near = new Tile(2,1,0,{ flats: new Float32Array(), ground: ground(-3), facades: new Float32Array(wall(-6,-5,2,-5)) });
+  const far = new Tile(2,2,0,{ flats: new Float32Array(), ground: ground(-10), facades: new Float32Array(wall(-.5,-10,.5,-10)) });
+  frame.traffic = [];
+  frame.backdrop = { tiles: [near, far].map(t => ({ tile: t, flats: [], facades: [] })), released: [tile], ghosts: null,
+    streetSurface: { waterY: 0, waterLayer: 0, quayGreen: .2, dutchBrick: true } };
+  const append = Run.prototype.append, draw = gl.drawArrays.bind(gl);
+  let batched = 0, mirrored = 0;
+  Run.prototype.append = function(start, count) {
+    batched++;
+    append.call(this, start, count);
+  };
+  gl.drawArrays = (mode, first, count) => {
+    if (gl.getParameter(gl.FRAMEBUFFER_BINDING) && count === 6) mirrored++;
+    draw(mode, first, count);
+  };
+  for (const x of [0,6,0]) {
+    frame.view = camera([x,1.5,0],Math.atan2(x,10),0,64,width,height);
+    for (const disabled of [false,true]) {
+      batched = mirrored = 0;
+      read(disabled ? b : a,disabled);
+      frame.backdrop.released = [];
+      if (batched !== (disabled || x ? 2 : 1)) throw Error("Wrong ground batch size " + batched + " at " + x);
+      if (mirrored !== 2) throw Error("Missing reflected wall at " + x);
+    }
+    if (!a.every((byte,j) => byte === b[j])) throw Error("Ground or reflection changed at " + x);
+  }
+  Run.prototype.append = append;
   const error = gl.getError();
   renderer.dispose();
   return { saved, reveals, error };
@@ -65,9 +97,10 @@ test("fixed and moving street cameras match unculled pixels on every frame", { s
   const { build } = await import("esbuild");
   const bundle = await build({ stdin: { contents: `
     import {sceneRenderer} from "./scene-renderer.ts";
+    import {GroundRun} from "./ground-batches.ts";
     import {MapTile} from "./map-tile.ts";
     import {eyeCamera} from "../layout/index.ts";
-    window.walk = () => (${walk.toString()})(sceneRenderer,eyeCamera,MapTile);
+    window.walk = () => (${walk.toString()})(sceneRenderer,eyeCamera,MapTile,GroundRun);
   `, resolveDir: fileURLToPath(new URL(".", import.meta.url)) }, bundle: true, write: false, logLevel: "silent" });
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());

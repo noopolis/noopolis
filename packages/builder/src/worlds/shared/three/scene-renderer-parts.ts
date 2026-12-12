@@ -5,7 +5,7 @@ import type { TileOcclusion } from "./tile-occlusion.ts";
 import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Material, type Matrix4, type Object3D } from "three";
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, type Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 
 // Texels of the night light uploaded a frame (about 1 MB).
@@ -64,7 +64,8 @@ export class NightLight {
 export function paintTile(
   draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
   visibility: TileOcclusion, casters: ShadowCaster[] | null,
-  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null, order?: TileOrder,
+  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
+  order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
 ): void {
   const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
   if (!count) return;
@@ -77,14 +78,34 @@ export function paintTile(
   if (!spans.length && !holes.length) {
     const geometry = ranges.range(0, count);
     if (casters) casters.push({ geometry, instanced: false, bounds });
+    reflect?.(geometry, material);
     if (order) order.wall(geometry, material, bounds);
     else emit(geometry, material);
     return;
   }
   const parts = around(ranges, count, spans);
-  if (casters) for (const geometry of parts) casters.push({ geometry, instanced: false, bounds });
+  for (const geometry of parts) {
+    if (casters) casters.push({ geometry, instanced: false, bounds });
+    reflect?.(geometry, material);
+  }
   for (const part of holes === spans ? parts : around(ranges, count, holes)) {
     if (order) order.wall(part, material, bounds);
     else emit(part, material);
   }
+}
+
+export function scissored(renderer: WebGLRenderer, camera: Camera, probe: Scene): void {
+  const scissor = renderer.getScissorTest();
+  renderer.setScissorTest(true);
+  renderer.setScissor(0, 0, 0, 0);
+  renderer.render(probe, camera);
+  renderer.setScissorTest(scissor);
+}
+
+// The lists are ordered, parentless leaves in world space. Attach each
+// for one render without unlinking and reparenting every leaf.
+export function renderList(renderer: WebGLRenderer, camera: Camera, scene: Scene, objects: Object3D[]): void {
+  const children = scene.children;
+  scene.children = objects;
+  try { renderer.render(scene, camera); } finally { scene.children = children; }
 }

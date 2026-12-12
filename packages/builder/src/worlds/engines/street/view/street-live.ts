@@ -1,8 +1,6 @@
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { HomeWalks } from "./street-home-walk.ts";
-import {
-  streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams,
-} from "../../../shared/layout/index.ts";
+import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
@@ -14,23 +12,19 @@ import { transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
-import {
-  appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic,
-} from "../layout/street-traffic-placement.ts";
+import { appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
 import type { CityMesh, DotDraw } from "../../../shared/three/index.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
 import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../core/index.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
-import { crowdWindowPoses, redWindowFigures } from "../layout/red-window-figures.ts";
+import { crowdWindowPoses, redWindowFigures, staffAtWindows } from "../layout/red-window-figures.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
 import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
-import {
-  trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps,
-} from "../../../shared/three/index.ts";
+import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -77,6 +71,8 @@ export interface StreetLive {
   readonly frame: NormalizedLiveFrame | null | undefined;
   readonly visibleWalkers: readonly StreetPose[];
   readonly vehicleTraffic: readonly TrafficPose[];
+  /** The vehicles the last frame drew, parked and road traffic included: a street camera keeps its eye out of them. */
+  readonly drawnVehicles: readonly TrafficPose[];
   /** The sky's streams for this frame; `clearSky` leaves the clouds and the rain out (the city tour's shots). */
   atmosphere(camera: SceneCamera, clearSky?: boolean): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
@@ -145,6 +141,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
+  let drawnVehicles: readonly TrafficPose[] = [];
   let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
   const cafes = createCafeServices(project), applause = streetApplause(city, project, scale);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
@@ -218,7 +215,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const figureMap = (now >= 11 * 60 || (now >= 0 && now < 3 * 60)) && city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       const figures = figureMap ? redWindowFigures(figureMap) : [];
       const claimed = new Set<string>();
-      poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed);
+      poses = staffAtWindows(applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed), figures);
       poses.push(...(layer.frame?.crowd?.detail ? [] : crowdWindowPoses(figures, claimed, clock)), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
@@ -273,6 +270,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return p;
     },
     get vehicles() { return vehiclePoses; },
+    get drawnVehicles() { return drawnVehicles; },
     trackingPose(entry) {
       if (entry.type === "vehicle") return entry.vehicleId === undefined ? undefined : vehiclePoses.get(entry.vehicleId);
       return layer.frame ? this.agentPose(entry.id) : locate(undefined, entry.id);
@@ -354,6 +352,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
+      drawnVehicles = frameVehicles;
       const prepared = walkers.prepare({
         camera,
         walkers: layer.frame?.crowd?.detail ? visibleWalkers : platformFlows(visibleWalkers, frameVehicles, renderTick),
