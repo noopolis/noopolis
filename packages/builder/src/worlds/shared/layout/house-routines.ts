@@ -180,13 +180,18 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
   act: HomeAct): HouseRoutineSpot | undefined {
   const memberIndex = site.kind === "house" ? site.members.findIndex(member => member.id === personId) : -1;
   if (memberIndex < 0) return undefined;
+  let availableIndex = memberIndex;
   for (const roomType of ["living", "kitchen", "bedroom"] as const) {
     const target = findRoom(site, roomType, personId);
     if (!target) continue;
     const floor = readFloor(site.building, target.floor);
     const windows = passageOf(floor, target.roomIndex)?.homePlaces?.filter(p => p.window) ?? [];
-    const place = windows[memberIndex % Math.max(1, windows.length)];
-    if (!place) continue;
+    const place = windows[availableIndex];
+    if (!place) {
+      // The living room can have fewer free sills than residents. Use the next room's windows.
+      availableIndex -= windows.length;
+      continue;
+    }
     // Out at the open window for the applause: a step up to the sill, to lean out over it.
     const sill = place.rest?.sill;
     if (!sill || !OUT.has(act)) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);
