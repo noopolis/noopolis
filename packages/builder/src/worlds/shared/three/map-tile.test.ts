@@ -33,6 +33,7 @@ it("merges the far roofs into the wall stream without losing a cutaway boundary"
   const flats = new Float32Array(36).fill(1), facades = new Float32Array(120).fill(2);
   const tile = new MapTile(1, 0, 0, { block: true, flats, facades,
     spans: new Map([[42, [0, 3, 0, 6]], [99, [3, 6, 6, 12]]]) });
+  expect(tile.mergedBlock).toBe(true);
   expect(tile.flats).toBe(0);
   expect(tile.facades).toBe(18);
   expect(tile.spans?.get(42)).toEqual([0, 0, 0, 9]);

@@ -32,12 +32,14 @@ export class MapTile {
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
+  readonly mergedBlock: boolean;
   readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
   private data: TileData | null;
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
-    if (data.block && data.facades?.length && data.flats.length) data = mergeBlock(data, data.facades);
+    this.mergedBlock = !!(data.block && data.facades?.length && data.flats.length);
+    if (this.mergedBlock) data = mergeBlock(data, data.facades!);
     this.data = data;
     this.landmarks = data.landmarks ?? [];
     this.props = data.props ?? [];

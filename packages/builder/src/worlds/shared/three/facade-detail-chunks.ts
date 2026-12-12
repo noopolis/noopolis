@@ -48,3 +48,13 @@ vec3 sampleWallSurface(
   return baseAlbedo * mix(vec3(1.0), modAlb, 0.62 * obs) * outCavity * mix(1.0, baseWeather, obs);
 }
 `;
+
+// Only the distant merged blocks have a plain roof in the facade stream.
+export const blockRoofChunk = `#ifdef BLOCK_ROOFS
+  if(style<0.){
+    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
+    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    fragColor=vec4(skyTint(roofLight),opacity);
+    return;
+  }
+#endif`;

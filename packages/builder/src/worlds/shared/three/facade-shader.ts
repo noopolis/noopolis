@@ -4,7 +4,7 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { facadeDetailChunk } from "./facade-detail-chunks.ts";
+import { blockRoofChunk, facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -19,15 +19,11 @@ export const FacadeStyle = { blank: 0, house: 1, shop: 2, block: 3, church: 4, b
 export type FacadeStyleId = (typeof FacadeStyle)[keyof typeof FacadeStyle];
 
 export interface FacadeCode {
-  // A building's seed, any non-negative integer (only its low bits are kept).
-  seed: number;
+  seed: number; // Only the low bits are kept.
   style: FacadeStyleId;
-  // A ground-floor bay drawn as a red-light window door (layout/red-door.ts), the room behind it glowing after dusk.
-  red: boolean;
-  // Width of one window column in units.
-  bay: number;
-  // The wall's light factor (about 0.6 to 1.05), so frames shade with their wall.
-  shade: number;
+  red: boolean; // Ground-floor red-light window door (layout/red-door.ts).
+  bay: number; // Window column width in units.
+  shade: number; // Wall and frame light factor, about 0.6 to 1.05.
 }
 
 // Bit layout, lowest first: bay width (6), red (1), style (3), shade (4), seed (9): 23 bits, exact in a float.
@@ -46,8 +42,7 @@ export function unpackFacade(code: number): FacadeCode {
   rest = Math.floor(rest / 2);
   const style = (rest % 8) as FacadeStyleId;
   rest = Math.floor(rest / 8);
-  const shade = SHADE_MIN + SHADE_STEP * (rest % 16);
-  return { seed: Math.floor(rest / 16), style, red, bay, shade };
+  return { seed: Math.floor(rest / 16), style, red, bay, shade: SHADE_MIN + SHADE_STEP * (rest % 16) };
 }
 
 const glsl = (n: number): string => n.toFixed(3);
@@ -73,7 +68,10 @@ void main(){
   float red=mod(code,2.);code=floor(code/2.);
   float style=mod(code,8.);code=floor(code/8.);
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
-  kind=vec4(floor(code/16.),facade.w<0.?-1.:style,red,bay);
+#ifdef BLOCK_ROOFS
+  if(facade.w<0.) style=-1.;
+#endif
+  kind=vec4(floor(code/16.),style,red,bay);
   wall=color*daylightGain;
   albedo=color;
   point=position;
@@ -139,12 +137,7 @@ void main(){
   float lenN=length(rawN);
   vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
   float shadowVis=1.;
-  if(style<0.){
-    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
-    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
-    fragColor=vec4(skyTint(roofLight),opacity);
-    return;
-  }
+${blockRoofChunk}
   float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);

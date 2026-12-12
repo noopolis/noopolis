@@ -40,3 +40,12 @@ test("the opening draws no colour and no depth; the water tests and writes depth
   assert.equal(hole.depthWrite, false);
   assert.equal(sunken.depthWrite, true);
 });
+
+test("only merged blocks compile the plain roof path", () => {
+  for (const detailed of [false, true]) for (const ghost of [false, true]) {
+    const wall = materials.facade(ghost, detailed), block = materials.facade(ghost, detailed, true);
+    assert.equal(wall.defines["BLOCK_ROOFS"], undefined);
+    assert.equal(block.defines["BLOCK_ROOFS"], 1);
+    assert.equal(materials.faded(block, .5).defines["BLOCK_ROOFS"], 1);
+  }
+});
