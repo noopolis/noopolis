@@ -32,8 +32,9 @@ const GOLDEN: Golden = {
   // The centre requests v1 member observations. Retail and bank staff have workplaces, and local errands
   // use mapped shops. Broader shopping hours and staggered arrivals match four weekday morning counters.
   // Local errands use multiple doors, two-way demand and shorter departure windows.
-  sessionBytes: 2615897,
-  session: "4eeda0a839cd3ecd",
+  // Six weekday counters and the walking time budget now govern errands and departures.
+  sessionBytes: 2646683,
+  session: "4faf82eb0b7ee57a",
 };
 
 describe("Amsterdam golden: session", () => {

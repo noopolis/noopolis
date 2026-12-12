@@ -6,6 +6,7 @@ import {
 } from "@noopolis/model";
 import { populationAddresses, bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
 import { installRailOriginRoutes, mergedPopulationSettings } from "./rail-origin-routes.ts";
+import { walkingDemand } from "./walking-demand.ts";
 import { railBoardPlaces } from "./rail-board-places.ts";
 import type { LiveWorld } from "./live-routines.ts";
 import type { LiveStreets, LiveStreetsReader } from "./live-streets.ts";
@@ -364,6 +365,9 @@ export function installPopulationCohorts(
   if (world.navigation) {
     world.navigation.foot_detail = compiled.footDetail;
     if (compiled.flowGroups || Object.keys(compiled.cohorts).length > 0) world.navigation.flow_groups = true;
+    if (session.populationDay && settings.walkingDay) {
+      world.navigation["flow_demand"] = walkingDemand(settings.walkingDay, world.navigation, session.populationDay.roles, compiled.memberCount);
+    }
     if (compiled.outings.length && world.navigation.flow_groups) world.navigation.outings = compiled.outings;
     const spacing = typeof world.navigation["foot_spacing"] === "number" ? world.navigation["foot_spacing"] : 0;
     if (compiled.footDetail === "adaptive" && spacing > 0 && world.navigation.detail_radius === undefined) {

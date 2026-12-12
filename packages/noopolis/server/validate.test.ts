@@ -40,3 +40,19 @@ test("typos are matched to the nearest known word", () => {
   assert.equal(nearest("golde", ["gold", "green", "blue"]), "gold");
   assert.equal(nearest("zzzzzz", ["gold"]), undefined);
 });
+
+test("dynamics reference errors point to the source in order and suggest declared ids", async (t) => {
+  const dir = await folderWith(t, ({ society }) => {
+    society.dynamics = {
+      stocks: { bread: 2 }, queues: { line: { at: "ghost" } },
+      rules: [{ when: "tick", then: { from: "line", to: "exit", take: "bred" } }],
+    };
+  });
+  const result = await validateFolder(dir);
+  assert.equal(result.valid, false);
+  assert.deepEqual(result.issues.map(i => [i.pointer, i.code]), [
+    ["/society/dynamics/queues/line/at", "unknown_place"], ["/society/dynamics/rules/0/then/take", "unknown_stock"],
+  ]);
+  assert.match(result.issues[1]?.fix ?? "", /"bread"/);
+  assert.ok(result.issues.every(i => i.line > 1 && i.column > 1));
+});

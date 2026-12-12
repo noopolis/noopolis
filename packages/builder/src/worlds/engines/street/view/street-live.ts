@@ -1,4 +1,5 @@
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
+import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks } from "./street-home-walk.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
@@ -37,12 +38,10 @@ import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-pre
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 import { streetApplause, type ApplauseNow } from "./street-applause.ts";
-
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
 export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
-
 export interface DrawnTraffic {
   readonly items: TrafficInstance[];
   readonly dots: DotDraw | null;
@@ -50,7 +49,6 @@ export interface DrawnTraffic {
   readonly drawnDots: number;
   readonly drawnRobots: number;
 }
-
 export interface StreetLive {
   set(frame: unknown): void;
   // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
@@ -157,6 +155,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
     return anchor;
   }
+  const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
     whenPrepared() {
       return preparer.whenPrepared(Boolean(city.mapSkip));
@@ -334,6 +333,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      visitors?.(interior, layer.frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);

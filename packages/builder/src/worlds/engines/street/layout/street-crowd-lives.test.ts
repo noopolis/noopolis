@@ -113,3 +113,19 @@ test("one packet forms loose pairs, uses both sides and permits passing at diffe
   expect(Math.max(...speeds) - Math.min(...speeds)).toBeGreaterThan(0.1);
   expect(halfway.some((p, i) => i && p.x > halfway[i - 1]!.x && first[i]!.x < first[i - 1]!.x)).toBe(true);
 });
+
+test("closed buildings and distant walkers need no personal poses", () => {
+  const data = day();
+  const far: PopulationWalk = { ...data.walks[0]!, path: [500, 500, 510, 500], approach: [] };
+  Object.defineProperty(far, "members", { get() { throw Error("expanded distant people"); } });
+  data.walks = [far];
+  data.stays.cashiers = "\x02".repeat(20);
+  Object.defineProperty(data.stays, "unused", { enumerable: true, get() { throw Error("read a closed building"); } });
+  expect(resolve(data, 0.5, 10)).toEqual([]);
+  const room = day();
+  room.walks = [];
+  room.stays.cashiers = "\x02".repeat(20);
+  expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
+  expect(occupants(room, "market", 3)).toEqual(["cashiers.0", "cashiers.1", "cashiers.2"]);
+  expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
+});

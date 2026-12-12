@@ -359,7 +359,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
-        }, offCarriageway, tickSeconds, reserved);
+        }, offCarriageway, tickSeconds, reserved, crowd.at);
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;

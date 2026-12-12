@@ -11,6 +11,7 @@ import {
 import { Action, Icon } from "@noopolis/ui/react";
 import { behaviors, blueprints, dressingOf, layouts, skins, word } from "../../worlds/contract/index.ts";
 import { WorldCover, type ViewState } from "../shared/index.ts";
+import { SceneCounters } from "./SceneCounters.tsx";
 import { OutlineRows } from "./OutlineTree.tsx";
 
 export type OutlineAction = (name: string, id?: string, options?: { target?: string }) => unknown;
@@ -104,6 +105,7 @@ export function ProjectOutline({ project, ui, onAction, persist, sections: slots
       <Action action="outline" label="Close outline" icon="x" only />
     </header>
     <div className="outline-scroll">
+      {project.dynamics && <SceneCounters project={project} scene={project.dynamics} />}
       <section className="outline-look" aria-label="World settings">
         <div className="outline-cover"><WorldCover key={skin + "/" + layout + "/" + project.teams.length + "/" + project.people.length} project={project} kind={skin}
           label={project.name + " in the " + (definition?.name ?? skin) + " skin"} /></div>

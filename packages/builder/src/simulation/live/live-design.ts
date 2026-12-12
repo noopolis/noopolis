@@ -1,4 +1,4 @@
-import { civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
+import { writeDesign, civicDecisions, installCivicVariables, sceneKind, withDailyPlans, parseProjectWorld, projectBehavior, readPublicTransport, tripSites, simfileAgentIds, simulationSource, tickMinutes, cityEnvironment, daylightState, forecastState, hasCityClock, withMeetings,
   installRoadChanges, navigationCorridorClasses, prefixSidecarFiles, resolvedCorridorTable, roadSections, streetWorldPackage, tripPlace, upgradeSimfileSource } from "@noopolis/model";
 import type { ProjectFiles, PublicTransport, Society } from "@noopolis/model";
 import { parse } from "yaml";
@@ -123,6 +123,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     : undefined;
   const session: SessionSettings = {
     version: 1,
+    ...(declared.dynamics && { sceneDesign: writeDesign(declared), speed: Math.max(1, tickMinutes(world.clock) * 30) }),
     world: path,
     ticks,
     ...(!limited && { passTicks: sessionPassTicks(ticks, tickMinutes(world.clock)) }),

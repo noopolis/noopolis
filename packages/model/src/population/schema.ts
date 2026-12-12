@@ -285,6 +285,16 @@ export const populationOutingSchema = z.strictObject({
 });
 export type PopulationOuting = z.infer<typeof populationOutingSchema>;
 
+export const walkingDaySchema = z.strictObject({
+  walkingMinutes: z.array(z.number().nonnegative()).length(6),
+  flexible: z.array(populationIdSchema),
+  streets: z.array(z.strictObject({
+    sensor: z.string().min(1), estimated: z.boolean().optional(), approachSeconds: z.number().nonnegative().optional(), groups: z.array(populationIdSchema).min(1),
+    line: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    crossings: z.array(z.number().nonnegative()).length(24),
+  })).min(1),
+});
+
 export const populationSettingsSchema = z.strictObject({
   seed: z.string().min(1).optional(),
   scale: z.number().finite().positive().optional(),
@@ -292,6 +302,7 @@ export const populationSettingsSchema = z.strictObject({
   footDetail: z.enum(["adaptive", "full"]).optional(),
   /** Move unsensed people as link counts. The camera does not change the run. */
   flowGroups: z.boolean().optional(),
+  walkingDay: walkingDaySchema.optional(),
   categories: z.array(traitCategorySchema).optional(),
   groups: z.array(populationGroupSchema).optional(),
   visitors: z.array(visitorStreamSchema).optional(),
