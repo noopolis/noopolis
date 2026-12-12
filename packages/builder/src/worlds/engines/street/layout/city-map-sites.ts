@@ -26,7 +26,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   const sites = new Map<string, MapSite>(), taken = new Set<number>(), anchors = city.definition.anchors;
   // Inside the society's area, when it has one.
   const area = mapArea && areaRing(city, mapArea), within = (p: Point2): boolean => !area || insideArea(area, p);
-  const numbers = streetNumbers(map, city.numbering), streets = numbers.streets, frontage = numbers.frontage;
+  const numbers = () => streetNumbers(map, city.numbering);
   const named = new Map<string, MapBuilding>(), covers = new Map<string, MapCover>();
   for (const b of map.buildings) if (b.name && !b.hidden && !named.has(b.name)) named.set(b.name, b);
   for (const c of map.cover) if (c.name && (!covers.has(c.name) || ringArea(c.rings[0] ?? []) > ringArea(covers.get(c.name)!.rings[0] ?? []))) covers.set(c.name, c);
@@ -39,7 +39,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   };
 
   function byAddress(street: string, number: number): MapBuilding | undefined {
-    const sides = frontage(street);
+    const sides = numbers().frontage(street);
     const side = sides?.[number % 2 ? 0 : 1]?.length ? sides[number % 2 ? 0 : 1] : sides?.[number % 2 ? 1 : 0];
     if (!side?.length) return undefined;
     const wanted = Math.min(side.length - 1, Math.floor((number - 1) / 2));
@@ -61,7 +61,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
       const words = match[1]!.trim().split(/\s+/);
       for (let i = 0; i < words.length; i++) {
         const street = words.slice(i).join(" ");
-        if (streets.has(street)) return byAddress(street, Number(match[2]));
+        if (numbers().streets.has(street)) return byAddress(street, Number(match[2]));
       }
     }
     return undefined;
@@ -94,6 +94,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   // Whatever is left settles near its district: its own places' middle, else (inside a society's area) the district's
   // share of that area, else the city's area of its id, else the city's quarters in the order districts are met.
   const districts = [...new Set(list.map((place) => place.district))];
+  if (list.every(place => sites.has(place.id))) return sites;
   const shares = area && districtShares(map, area, districts, (b) => homely(b) || civic(b));
   const areas = city.areas.filter((candidate) => candidate.role === "district"), quarters = city.quarters;
   const settled = new Map<string, Point2>();
