@@ -1,9 +1,5 @@
 // Ribbon edges for ground and street detail strips.
-import { DECK_WIDTHS } from "../layout/city-map-way-width.ts";
-import type { WayKind } from "../layout/city-map-format.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-
-export const backdropWayWidth = (kind: WayKind): number => DECK_WIDTHS[kind];
 
 // Left and right edges of a ribbon of half width `half` around a line, shifted `offset` to the left (one shift, or one
 // per point of a line with no repeated points), with mitred joins (bevel-limited) and, unless closed, ends pushed out

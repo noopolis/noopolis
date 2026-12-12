@@ -34,6 +34,7 @@ import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
 import { cityTreeField } from "./city-tree-field.ts";
+import { drawBridgeStructures } from "./city-bridge-structures.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
@@ -206,6 +207,7 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   drawRailViaducts(sink, map, items.rails, items.cover, index.detail);
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
+  drawBridgeStructures(sink, map, items.ways);
   return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
 }
 

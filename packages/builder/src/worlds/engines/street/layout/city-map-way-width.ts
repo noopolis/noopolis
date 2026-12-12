@@ -12,6 +12,9 @@ export const DECK_WIDTHS: Record<WayKind, number> = {
   main: 3.2, busway: 2.2, street: 2.2, service: 1.4, pedestrian: 2.4, cycleway: 0.9, footway: 0.9, steps: 0.9,
 };
 
+/** Ways enriched by the bridge bake carry the measured width, even on a cycle or pedestrian crossing. */
+export const deckWidth = (way: MapWay): number => way.bridge ? way.width ?? way.bridge.width ?? DECK_WIDTHS[way.kind] : DECK_WIDTHS[way.kind];
+
 /** Drawn sidewalk width outside a carriageway kerb, in scene units. */
 export const SIDEWALK_WIDTH = 0.72;
 /** Cycle lane width drawn on each edge of a way with WAY_CYCLE_LANE. */
@@ -35,7 +38,7 @@ export function wayHalfWidth(way: MapWay): number {
   };
   let width = way.width ?? usual[kind] + 2 * cycle;
   width = Math.max(0.6, Math.min(7, width));
-  if (bridge) width = Math.min(width, DECK_WIDTHS[kind] - 0.3);
+  if (bridge) width = way.bridge && way.width ? way.width : Math.min(width, deckWidth(way) - 0.3);
   return width / 2;
 }
 

@@ -8,9 +8,8 @@ import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { drawnRailPoints, isTramTrack } from "../layout/city-rail-drawn.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
-import { backdropWayWidth } from "./city-backdrop-lines.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
-import { TRAM_BED_HALF } from "../layout/city-map-way-width.ts";
+import { deckWidth, TRAM_BED_HALF } from "../layout/city-map-way-width.ts";
 import { onBridgeArea } from "../layout/city-bridge-decks.ts";
 
 const CELL = 8;
@@ -37,7 +36,7 @@ export function bridgeAndTrackCounts(map: CityMap, markings: readonly Point2[][]
   const decks = new Reach(), beds = new Reach(), walls = new Reach();
   for (const way of map.ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL) continue;
-    for (let i = 0; i + 1 < way.points.length; i++) decks.add(way.points[i]!, way.points[i + 1]!, backdropWayWidth(way.kind) / 2);
+    for (let i = 0; i + 1 < way.points.length; i++) decks.add(way.points[i]!, way.points[i + 1]!, deckWidth(way) / 2);
   }
   for (const rail of map.rails) {
     if (!isTramTrack(rail)) continue;

@@ -5,7 +5,7 @@ import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.t
 import type { CityMap, MapCover } from "./city-map-data.ts";
 import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { projectOnSegment } from "./city-map-plane.ts";
-import { DECK_WIDTHS } from "./city-map-way-width.ts";
+import { deckWidth } from "./city-map-way-width.ts";
 
 const CELL = 8;
 // The cell side bridge areas are filed by.
@@ -23,7 +23,7 @@ function decksOf(map: CityMap): Decks {
   decks = { ways: new Map(), areas: boxCells(map.cover.filter((cover) => cover.kind === "bridge"), (cover) => cover.box, AREA_CELL) };
   for (const way of map.ways) {
     if (!(way.flags & WAY_BRIDGE) || way.flags & WAY_TUNNEL) continue;
-    const half = DECK_WIDTHS[way.kind] / 2;
+    const half = deckWidth(way) / 2;
     for (let k = 0; k + 1 < way.points.length; k++) {
       const a = way.points[k]!, b = way.points[k + 1]!;
       for (let i = Math.floor((Math.min(a[0], b[0]) - half) / CELL); i <= Math.floor((Math.max(a[0], b[0]) + half) / CELL); i++)
