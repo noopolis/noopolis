@@ -1,3 +1,4 @@
+import { roofInk, RoofCover } from "./roof-cover-chunks.ts";
 import { expect, it } from "vitest";
 import type { AxisView } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
@@ -41,4 +42,13 @@ it("merges the far roofs into the wall stream without losing a cutaway boundary"
   const stream = tile.take()!.facades!;
   expect(stream.slice(90, 100)).toEqual(Float32Array.of(1, 1, 1, 1, 1, 1, 0, 0, 0, -1));
   expect(stream.slice(120)).toEqual(facades.slice(60));
+});
+
+it("bakes the roof paint without the material, bearing or slope bits", () => {
+  const paint = [.25, .75, .125] as const;
+  const flats = new Float32Array(18);
+  for (let i = 0; i < 3; i++) flats.set(roofInk(paint, { cover: RoofCover.slate, gx: -2, gz: 3 }), i * 6 + 3);
+  const tile = new MapTile(1, 0, 0, { block: true, flats, facades: new Float32Array(30) });
+  const result = tile.take()!.facades!;
+  for (let i = 0; i < 3; i++) expect([...result.slice(10 * i + 3, 10 * i + 6)]).toEqual(paint);
 });

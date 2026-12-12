@@ -101,6 +101,11 @@ function mergeBlock(data: TileData, walls: Float32Array): TileData {
   function append(a: number, b: number, c: number, d: number): void {
     for (let i = a * 6; i < b * 6; i += 6) {
       for (let j = 0; j < 6; j++) merged[at + j] = data.flats[i + j]!;
+      // At block scale the courses have faded out. roofInk packs the
+      // material and lay as even integers above the three colour channels.
+      if (merged[at + 3]! >= 1.5) {
+        for (let j = at + 3; j < at + 6; j++) merged[j] = merged[j]! % 2;
+      }
       merged[at + 9] = -1;
       at += 10;
     }
