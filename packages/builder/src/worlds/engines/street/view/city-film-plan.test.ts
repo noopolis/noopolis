@@ -71,6 +71,10 @@ test("the facts say why the family is there and what happens there, and a line m
   assert.match(reply.ask, /where you are a church volunteer/);
   assert.equal(groundedMessage("I am waiting here, and I will see you soon.", reply), null);
   assert.equal(groundedMessage("I'm at the church, the organ recitals start soon. See you, Greet!", reply), "I'm at the church, the organ recitals start soon. See you, Greet!");
+  // A guidebook line or the facts read back is no message.
+  for (const line of ["Oude Kerk is the oldest church in the city.", "The oldest church in the city, with services and recitals.",
+    "I am here. The oldest church in the city: services and organ recitals!"])
+    assert.equal(groundedMessage(line, reply), null, line);
 });
 
 test("the pace brings a moment into the seconds left, within a slow and a fast bound", () => {

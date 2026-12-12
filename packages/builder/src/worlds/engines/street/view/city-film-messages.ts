@@ -2,7 +2,7 @@
 // short text in the family's group chat, from the story's facts. A reply is kept only when it names nobody and
 // nothing the facts do not (the storyteller's own check, city-story-voice.ts), none of the names the message must avoid
 // (such as its own sender's, since a small model easily writes about the sender instead of as them), and carries the
-// story: no small talk, and a concrete detail (the meeting place, someone's work there or what happens there, by the
+// story: no small talk, no guidebook line or fact read back, and a concrete detail (the meeting place, someone's work there or what happens there, by the
 // message's detail words). A reply that fails is asked for once more; until
 // one comes, and whenever both fail, are late, or there is no model, the message is the authored line from the same facts.
 import type { FilmMessage } from "./city-film-plan.ts";
@@ -47,6 +47,19 @@ const OPENERS: ReadonlySet<string> = new Set([...PLAIN, ...("leaving heading com
   "sure great see say tell love thanks thank hi hey hello home here ready me my mine you you'll you're be can will can't don't won't " +
   "safe have enjoy wait save sounds glad nice happy bye").split(" ")]);
 
+// A guidebook line rather than a message: it opens on a place or a person as its subject ("Oude Kerk is the oldest...").
+const DESCRIBES = /^(the|a|an)\s|^\p{Lu}[\p{L}']*(\s\p{Lu}[\p{L}']*)*\s(is|are|was|were)\s/u;
+// How many words in a row a line may share with a fact before it is the fact read back, not a message. Names do not
+// count: any line may name the place.
+const COPIED = 5;
+const copies = (line: string, facts: readonly string[]): boolean => {
+  const words = (text: string): string[] => (text.match(/[\p{L}']+/gu) ?? []).filter(w => !/^(\p{Lu}|'t$)/u.test(w)).map(w => w.toLowerCase());
+  const runs = new Set<string>();
+  for (const fact of facts) { const w = words(fact); for (let i = 0; i + COPIED <= w.length; i++) runs.add(w.slice(i, i + COPIED).join(" ")); }
+  const w = words(line);
+  for (let i = 0; i + COPIED <= w.length; i++) if (runs.has(w.slice(i, i + COPIED).join(" "))) return true;
+  return false;
+};
 // Small talk a small model falls back on, which carries no story.
 const BLAND = /\b(hope (you'?re|you are|all is|everyone is)|how are you|have a (nice|good|great) (day|time)|doing well)\b/i;
 
@@ -64,6 +77,7 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   if (!/^\p{Lu}/u.test(line)) return null;
   const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
   if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
+  if (DESCRIBES.test(line) || copies(line, message.facts)) return null;
   // A line with no concrete detail (where, someone's work there, what happens there) is small talk, not the film's.
   if (BLAND.test(line) || !message.details.some(word => said.has(word))) return null;
   const now = wordsOf([...message.facts, message.from.name, ...message.to.map(t => t.name)].join(" "));
