@@ -1,6 +1,7 @@
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks } from "./street-home-walk.ts";
+import { streetPhones } from "./street-phones.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
@@ -87,7 +88,7 @@ export const countRecordedCohortWalkers = (
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
-  const guests = catchUpPreparer(() => lookup.catchUp());
+  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -187,7 +188,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? lookup.housePhase(home, minute, agent.id) : "day";
+        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
         const previous = still && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
@@ -279,8 +280,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get bedtime() { return bedtime; },
     get applause() { return applause.now; }, get shut() { return applause.shut; },
     get housePhase() { return currentPhase; },
-    get lighting() { return layer.lighting; },
-    get motion() { return layer.motion; },
+    get lighting() { return layer.lighting; }, get motion() { return phones.motion(layer.motion); },
     get vitals() { return layer.frame?.vitals; },
     get frame() { return layer.frame; },
     get visibleWalkers() { return visibleWalkers; },

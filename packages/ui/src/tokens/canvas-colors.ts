@@ -126,3 +126,11 @@ export const trafficHeatmapTones: Readonly<Record<"dark" | "light", TrafficHeatm
     plazaGlow: "rgb(199 118 0 / 0.16)",
   },
 };
+
+/** Moltnet's phone colours for the screen painted on a phone in a hand: the same values as the --moltnet-* tokens in
+ * app-colors.css. `tones` colour a room's or a post's avatar, in order. */
+export const moltnetTones = {
+  bg: "#070908", panel: "#0d100e", panel2: "#131714", line: "#2a322c", ink: "#eef3ef", mute: "#8a958d",
+  green: "#3ddc84", greenDim: "#1f6b43", coral: "#ff6a5c",
+  tones: ["#3ddc84", "#8bd3ff", "#f5c451", "#ff6a5c", "#6ef5a7"],
+} as const;

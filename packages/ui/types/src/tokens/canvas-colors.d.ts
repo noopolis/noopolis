@@ -43,3 +43,17 @@ export interface TrafficHeatmapPalette {
 }
 /** Dual-ribbon street traffic heatmap canvas colours, matching Mock 2A and colors.css roles. */
 export declare const trafficHeatmapTones: Readonly<Record<"dark" | "light", TrafficHeatmapPalette>>;
+/** Moltnet's phone colours for the screen painted on a phone in a hand: the same values as the --moltnet-* tokens in
+ * app-colors.css. `tones` colour a room's or a post's avatar, in order. */
+export declare const moltnetTones: {
+    readonly bg: "#070908";
+    readonly panel: "#0d100e";
+    readonly panel2: "#131714";
+    readonly line: "#2a322c";
+    readonly ink: "#eef3ef";
+    readonly mute: "#8a958d";
+    readonly green: "#3ddc84";
+    readonly greenDim: "#1f6b43";
+    readonly coral: "#ff6a5c";
+    readonly tones: readonly ["#3ddc84", "#8bd3ff", "#f5c451", "#ff6a5c", "#6ef5a7"];
+};

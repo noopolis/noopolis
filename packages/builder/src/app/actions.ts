@@ -18,7 +18,7 @@ import { saveView } from "./page-state.ts";
 import type { ActionOptions, Dispatch, Shell } from "./shell.ts";
 
 const views: readonly string[] = ["map", "3d", "split"];
-const tabs: readonly string[] = ["about", "live", "look", "relations", "tools", "simulation", "routine", "memory", "memories", "talk", "place", "members",
+const tabs: readonly string[] = ["about", "live", "look", "relations", "tools", "simulation", "routine", "memory", "memories", "talk", "phone", "place", "members",
   "dynamics"];
 const isView = (id: string): id is CanvasView => views.includes(id);
 const isTab = (id: string): id is InspectorTab => tabs.includes(id);

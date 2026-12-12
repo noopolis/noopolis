@@ -2,18 +2,36 @@
 // on the TV, a meme and a feed on a phone. RGBA rows from the top, as placeFixture's `image` takes them.
 
 export interface Picture { width: number; height: number; data: Uint8Array }
-type Rect = readonly [x: number, y: number, w: number, h: number, hex: string];
+/** A block: x, y, width and height on the layout's grid, and its colour. */
+export type PaintRect = readonly [x: number, y: number, w: number, h: number, hex: string];
 
-function paint(width: number, height: number, rects: readonly Rect[]): Picture {
-  const data = new Uint8Array(width * height * 4);
-  for (const [x0, y0, w, h, hex] of rects) {
-    const v = parseInt(hex.slice(1), 16);
-    for (let y = Math.max(0, y0); y < Math.min(height, y0 + h); y++) {
-      for (let x = Math.max(0, x0); x < Math.min(width, x0 + w); x++) data.set([v >> 16, (v >> 8) & 255, v & 255, 255], (y * width + x) * 4);
+/** Paints `rects`, laid out on a `gridW` by `gridH` grid, over `region` (x, y, width, height in pixels) of `target`. */
+export function paintInto(target: Picture, region: readonly [number, number, number, number], rects: readonly PaintRect[], gridW: number,
+  gridH = gridW): Picture {
+  const [rx, ry, rw, rh] = region, sx = rw / gridW, sy = rh / gridH;
+  for (const [x, y, w, h, hex] of rects) {
+    const v = parseInt(hex.slice(1), 16), x1 = Math.min(rx + rw, target.width, rx + Math.round((x + w) * sx));
+    const y1 = Math.min(ry + rh, target.height, ry + Math.round((y + h) * sy));
+    for (let py = Math.max(0, ry + Math.round(y * sy)); py < y1; py++) {
+      for (let px = Math.max(0, rx + Math.round(x * sx)); px < x1; px++) target.data.set([v >> 16, (v >> 8) & 255, v & 255, 255], (py * target.width + px) * 4);
     }
   }
-  return { width, height, data };
+  return target;
 }
+
+/** Copies `picture` onto `target` with its top left corner at (`x`, `y`). */
+export function pasteInto(target: Picture, x: number, y: number, picture: Picture): Picture {
+  for (let row = 0; row < picture.height && y + row < target.height; row++) {
+    const width = Math.min(picture.width, target.width - x) * 4;
+    target.data.set(picture.data.subarray(row * picture.width * 4, row * picture.width * 4 + width), ((y + row) * target.width + x) * 4);
+  }
+  return target;
+}
+
+/** A new picture `width` by `height` of `rects` laid out on a `gridW` by `gridH` grid (by default its own pixels). */
+export const paintRects = (width: number, height: number, rects: readonly PaintRect[], gridW = width, gridH = gridW === width ? height : gridW): Picture =>
+  paintInto({ width, height, data: new Uint8Array(width * height * 4) }, [0, 0, width, height], rects, gridW, gridH);
+const paint = (width: number, height: number, rects: readonly PaintRect[]): Picture => paintRects(width, height, rects);
 
 const cache = new Map<string, Picture>();
 const once = (key: string, make: () => Picture): Picture => cache.get(key) ?? cache.set(key, make()).get(key)!;

@@ -2,6 +2,8 @@
 // OpenAI-compatible endpoints (Ollama, LM Studio, llama.cpp, vLLM) and models installed in the browser
 // (Transformers.js or WebLLM). Everything here, keys and endpoints included, stays in this browser's storage:
 // nothing reads it into a project, an export or a log. An agent keeps only its chosen model id.
+import { ENDPOINT_PROVIDERS } from "@noopolis/model";
+
 export type ModelKind = "chat" | "embedding";
 export type ProviderType = "hosted" | "endpoint" | "browser" | "test";
 export type BrowserEngine = "transformers" | "webllm";
@@ -46,6 +48,23 @@ const STORE = "noopolis-providers";
 const EVENT = "noopolis-providers";
 const empty = (): ProvidersState => ({ providers: [], memorySearch: "" });
 
+// An endpoint's id becomes the Spawnfile provider of every agent that picks one of its models, so it never takes
+// a name a hosted or browser provider uses, nor one Spawnfile keeps for a declared endpoint ("local", "custom").
+const RESERVED = new Set(["anthropic", "openai", "google", "openrouter", "groq", "mistral", "deepseek", "xai", "together", "cerebras", "fireworks", "transformers-js", "webllm", "faux", ...ENDPOINT_PROVIDERS]);
+const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "endpoint";
+const unreserved = (id: string): string => RESERVED.has(id) ? "custom-" + id : id;
+
+/** A free provider id for a new endpoint named `name`. */
+export function endpointProviderId(name: string, taken: readonly string[]): string {
+  const base = unreserved(slug(name));
+  let id = base;
+  for (let n = 2; taken.includes(id); n += 1) id = base + "-" + n;
+  return id;
+}
+
+// Endpoints saved before "local" and "custom" were kept back read under their free id.
+const readEndpoint = (entry: ProviderEntry): ProviderEntry => entry.type === "endpoint" && ENDPOINT_PROVIDERS.has(entry.id) ? { ...entry, id: unreserved(entry.id) } : entry;
+
 const isModel = (raw: unknown): raw is ProviderModel =>
   !!raw && typeof raw === "object" && typeof (raw as ProviderModel).id === "string" && ((raw as ProviderModel).kind === "chat" || (raw as ProviderModel).kind === "embedding");
 const isProvider = (raw: unknown): raw is ProviderEntry => {
@@ -60,7 +79,7 @@ export function readProviders(): ProvidersState {
     const raw: unknown = JSON.parse(localStorage.getItem(STORE) ?? "null");
     if (!raw || typeof raw !== "object") return empty();
     const state = raw as Partial<ProvidersState>;
-    const providers = Array.isArray(state.providers) ? state.providers.filter(isProvider).map((p) => ({ ...p, models: p.models.filter(isModel) })) : [];
+    const providers = Array.isArray(state.providers) ? state.providers.filter(isProvider).map((p) => readEndpoint({ ...p, models: p.models.filter(isModel) })) : [];
     return { providers, memorySearch: typeof state.memorySearch === "string" ? state.memorySearch : "" };
   } catch {
     return empty();

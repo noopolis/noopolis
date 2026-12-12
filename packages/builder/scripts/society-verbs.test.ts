@@ -109,10 +109,16 @@ describe("the eight verbs in a cafe", () => {
 
   it("writes on a network it reaches and reads it back", async () => {
     const { call, rooms } = cafe();
-    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Internet" })).toBe("Posted on Internet.");
+    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Agora" })).toBe("Posted on Agora.");
     expect(rooms.get(networkRoom("internet"))).toHaveLength(1);
-    expect(await call("gus", "read")).toContain("On Internet:\n- Dev Rao: “Brewed has oat milk again”");
+    expect(await call("gus", "read")).toContain("On Agora:\n- Dev Rao: “Brewed has oat milk again”");
     expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
+  });
+
+  it("sends a phone message over Moltnet, the network everyone knows, and reads it back as such", async () => {
+    const { call } = cafe();
+    expect(await call("dev", "say", { text: "Running late", on: "phone", to: "@gus" })).toBe("Sent to Gus on Moltnet.");
+    expect(await call("gus", "read")).toContain("To your phone, on Moltnet:\n- Dev Rao: “Running late”");
   });
 
   it("prints the wake with fixed headings and the line that named the agent", async () => {

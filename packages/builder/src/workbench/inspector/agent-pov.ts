@@ -312,6 +312,13 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
   for (const fn of listeners) fn();
 }
 
+/** The moment the profile shows (the last live frame, or the replay's): its tick, clock minute and where a person is. */
+export function povMoment(society: Society, personId: string): { live: boolean; replaying: boolean; tick: number; minute: number; agent: FrameAgent | undefined } {
+  const frame = store.projectId === society.id ? replay ?? store.frame : null;
+  return { live: !!frame, replaying: !!replay && frame === replay, tick: frame?.frame.tick ?? 0, agent: frame?.frame.agents.find((a) => a.id === personId),
+    minute: frame?.frame.daylight?.minute ?? frame?.localMinute ?? society.liveSession?.startMinute ?? 540 };
+}
+
 export function getAgentPov(society: Society, person: Person): AgentPovSnapshot {
   const frame = store.projectId === society.id ? replay ?? store.frame : null;
   const input = store.projectId === society.id ? store.input : null;

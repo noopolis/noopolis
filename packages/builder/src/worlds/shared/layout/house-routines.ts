@@ -67,7 +67,7 @@ const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 6
 // Someone with no trips stays home and lives a whole day there (home-day.ts). For the others, while home: a short wash
 // after breakfast, a rest on the bed before sleep, and time in the living room between meals. Members use the bathroom
 // in turn; one cooks before dinner and works at the kitchen table through the day whenever home.
-export function homeActivity(site: LocatedSite | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
   moments: readonly HomeMoment[] = []): HomeActivity {
   const index = site?.kind === "house" ? site.members.findIndex(person => person.id === id) : -1;
   if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && !site.members[index]?.trips?.length)

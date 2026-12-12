@@ -7,7 +7,7 @@ import { momentLook, wornKey, wornLook, type WornLook } from "./worn-look.ts";
 import type { FaceExpression, WornNow } from "../../core/index.ts";
 import { blinking, bodyIdle, bone, idleTickSeconds, packIdle, robotBodyMotion } from "../layout/index.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import type { Point, SceneCamera } from "../layout/index.ts";
+import { isPhoneScreen, type PhoneScreen, type Point, type SceneCamera } from "../layout/index.ts";
 import type { BodyPart, BodyTraffic, RobotBody, SeatedRider } from "./body-parts.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { crowdStride, peopleMotion } from "./people-motion.ts";
@@ -136,6 +136,16 @@ function faceOf(motion: unknown): ((id: string) => FaceExpression) | undefined {
   };
 }
 
+// What each person's phone shows, when the frame's motion knows (phone-screen.ts).
+function phoneOf(motion: unknown): ((id: string) => PhoneScreen | undefined) | undefined {
+  if (!motion || typeof motion !== "object" || !("phone" in motion) || typeof motion.phone !== "function") return undefined;
+  const phone = motion.phone;
+  return (id) => {
+    const shown: unknown = phone(id);
+    return isPhoneScreen(shown) ? shown : undefined;
+  };
+}
+
 // The render tick of the frame's motion, when the viewer allows movement.
 export function motionTick(motion: unknown): number | undefined {
   if (!motion || typeof motion !== "object") return undefined;
@@ -191,7 +201,7 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
         pose[row + 3] = pose[row + 3]! - speech.jaw * (.0013 * pose[row]! + .0065 * pose[row + 1]!);
     }
     const deformation = signals && !pose ? packIdle(signals) : undefined;
-    const things = resting?.props.flatMap((prop) => look.prop(prop) ?? []) ?? [];
+    const things = resting?.props.flatMap((prop) => look.prop(prop, prop === "phone" || prop === "meme" ? acting.phone?.(id) : undefined) ?? []) ?? [];
     return [...meshes, ...things].map((mesh): BodyPart => ({ mesh, id, at, scale: size, turn, step: pose ? 0 : step, ink, palette: look.palette,
       ...(item.roomLight ? { roomLight: item.roomLight } : {}), ...(deformation && { deformation }), ...(pose && { pose }) }));
   }
@@ -276,7 +286,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     ? motion.speech : undefined;
   const close = closest(candidates, speech), face = faceOf(motion);
   const sofas = candidates.filter(c => c.body.rest?.kind === "sofa");
-  const acting: FrameActing = { speech, talking: (id) => speech ? speech.has(id) : face?.(id) === "talking",
+  const acting: FrameActing = { speech, phone: phoneOf(motion), talking: (id) => speech ? speech.has(id) : face?.(id) === "talking",
     mates: matesOf(sofas.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   const tick = motionTick(motion), idleAt = idleTime(motion, tick), frameBudget = buildBudget(budget);
   let pending = false;

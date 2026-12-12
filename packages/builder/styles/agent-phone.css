@@ -1,0 +1,105 @@
+/* An agent's Phone tab: Moltnet in its own colours (green on near-black, the --moltnet-* tokens), inside the inspector. */
+.phone-now { display: flex; align-items: center; gap: var(--space-2); min-width: 0; color: var(--text-strong); font-size: var(--text-md); }
+.phone-now .t-clip { flex: 1; min-width: 0; }
+.agent-phone { display: grid; gap: var(--space-3); }
+
+.moltnet-mark { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--moltnet-green); font-weight: var(--weight-strong); font-size: var(--text-sm); }
+.moltnet-mark svg { width: 16px; height: 16px; flex: none; }
+.moltnet-mark path { fill: none; stroke: var(--moltnet-green); stroke-width: 5; stroke-linejoin: round; }
+.moltnet-mark circle { fill: var(--moltnet-green); }
+.moltnet-mark circle.is-hi { fill: var(--moltnet-green-hi); }
+
+.moltnet-avatar {
+  display: inline-grid; place-items: center; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--avatar-tone, var(--moltnet-green)); color: var(--moltnet-on-green); font-weight: var(--weight-strong); font-size: var(--text-md);
+}
+.moltnet-avatar.is-sm { width: 22px; height: 22px; font-size: var(--text-sm); }
+.moltnet-avatar.is-lg { width: 72px; height: 72px; font-size: var(--text-2xl); }
+.moltnet-avatar[data-tone="1"] { --avatar-tone: var(--moltnet-cyan); }
+.moltnet-avatar[data-tone="2"] { --avatar-tone: var(--moltnet-amber); }
+.moltnet-avatar[data-tone="3"] { --avatar-tone: var(--moltnet-coral); }
+.moltnet-avatar[data-tone="4"] { --avatar-tone: var(--moltnet-green-hi); }
+.moltnet-card { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius-sm); background: var(--moltnet-panel-2); }
+
+/* The mirrored screen: a phone in Moltnet's colours. */
+.phone-mirror { margin: 0; display: grid; justify-items: center; gap: var(--space-2); }
+.phone-frame {
+  width: min(100%, 240px); aspect-ratio: 9 / 17; display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+  border: 6px solid var(--moltnet-panel-2); border-radius: var(--radius-lg); background: var(--moltnet-bg); color: var(--moltnet-ink);
+}
+.phone-status { display: flex; justify-content: space-between; align-items: center; padding: var(--space-1) var(--space-2); background: var(--moltnet-panel); font-size: var(--text-sm); color: var(--moltnet-sub); }
+.phone-screen { min-height: 0; overflow: hidden; padding: var(--space-2); display: grid; align-content: start; gap: var(--space-2); font-size: var(--text-sm); }
+.phone-screen-title { display: flex; align-items: center; gap: var(--space-2); padding-bottom: var(--space-1); border-bottom: 1px solid var(--moltnet-line); }
+.phone-bubbles, .phone-mini-chats { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.phone-bubbles li { justify-self: start; max-width: 85%; padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); background: var(--moltnet-line); line-height: var(--leading-tight); }
+.phone-bubbles li.is-mine { justify-self: end; background: var(--moltnet-green-dim); }
+.phone-bubble-from { display: block; color: var(--moltnet-green-hi); font-size: var(--text-sm); }
+.phone-bubbles li.phone-bubble-empty, .phone-mini-chats li.phone-bubble-empty { background: none; color: var(--moltnet-mute); }
+.phone-mini-chats li { display: flex; gap: var(--space-2); align-items: center; min-width: 0; }
+.phone-mini-chats li > span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--moltnet-sub); }
+.phone-mini-chats strong { display: block; color: var(--moltnet-ink); font-weight: var(--weight-medium); }
+.phone-post { display: grid; gap: var(--space-2); }
+.phone-post p { margin: 0; color: var(--moltnet-sub); }
+.phone-call { display: grid; justify-items: center; align-content: center; gap: var(--space-2); min-height: 220px; text-align: center; }
+.phone-call strong { font-size: var(--text-lg); }
+.phone-call span { color: var(--moltnet-green); }
+.phone-mirror figcaption { display: flex; align-items: center; gap: var(--space-2); color: var(--text-muted); font-size: var(--text-sm); }
+.phone-hold { padding: 0 var(--space-2); border: 1px solid var(--line-subtle); border-radius: var(--radius-pill); color: var(--text-strong); }
+.phone-hold[data-hold="pocket"] { border-style: dashed; color: var(--text-muted); }
+
+/* Browsing: chats, a thread, the feed and the profile. */
+.moltnet-open, .moltnet-back {
+  justify-self: start; padding: var(--space-1) var(--space-3); border: 1px solid var(--moltnet-green-dim); border-radius: var(--radius-pill);
+  background: var(--moltnet-tint); color: var(--text-strong); font-size: var(--text-sm); cursor: pointer;
+}
+.moltnet-rooms, .moltnet-messages, .moltnet-agora, .moltnet-moments, .moltnet-grid { list-style: none; margin: 0; padding: 0; }
+.moltnet-rooms { display: grid; gap: var(--space-1); }
+.moltnet-room {
+  width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: var(--moltnet-panel); color: var(--moltnet-ink); text-align: left; cursor: pointer;
+}
+.moltnet-room:hover { border-color: var(--moltnet-line); }
+.moltnet-room-text { flex: 1; min-width: 0; display: grid; }
+.moltnet-room-text strong { font-weight: var(--weight-medium); font-size: var(--text-md); }
+.moltnet-room-text span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--moltnet-sub); font-size: var(--text-sm); }
+.moltnet-room time, .moltnet-messages time, .moltnet-post-head time { color: var(--moltnet-mute); font-size: var(--text-sm); }
+.moltnet-thread { display: grid; gap: var(--space-3); }
+.moltnet-thread-head { display: flex; align-items: center; gap: var(--space-2); }
+.moltnet-thread-head > div { display: grid; min-width: 0; }
+.moltnet-thread-head span { color: var(--text-muted); font-size: var(--text-sm); }
+.moltnet-messages { display: grid; gap: var(--space-2); }
+.moltnet-messages li { justify-self: start; max-width: 85%; display: grid; gap: var(--space-1); padding: var(--space-2); border-radius: var(--radius-md); background: var(--moltnet-panel-2); color: var(--moltnet-ink); }
+.moltnet-messages li.is-mine { justify-self: end; background: var(--moltnet-green-dim); }
+.moltnet-messages li.is-mine time { color: var(--moltnet-ink); }
+.moltnet-messages p, .moltnet-post p { margin: 0; line-height: var(--leading-normal); }
+.moltnet-messages .moltnet-card { width: 120px; }
+.moltnet-from { color: var(--moltnet-green-hi); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.moltnet-moments { display: flex; gap: var(--space-3); overflow-x: auto; padding-bottom: var(--space-1); }
+.moltnet-moments li { flex: none; width: 52px; }
+.moltnet-moments button { display: grid; justify-items: center; gap: var(--space-1); width: 100%; padding: 0; border: 0; background: none; font: inherit; font-size: var(--text-sm); color: var(--text-muted); cursor: pointer; }
+.moltnet-moments button > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* A Moment's ring drains as it ages: its share of green is the time it has left. */
+.moltnet-ring { display: grid; padding: 3px; border-radius: 50%; background: conic-gradient(var(--moltnet-green) calc(var(--moment-left, 1) * 1turn), var(--moltnet-line) 0); }
+.moltnet-ring .moltnet-avatar { width: 38px; height: 38px; box-shadow: 0 0 0 2px var(--moltnet-bg); }
+.moltnet-agora { display: grid; gap: var(--space-4); }
+.moltnet-post { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--moltnet-panel); color: var(--moltnet-ink); }
+.moltnet-post-head { display: flex; align-items: center; gap: var(--space-2); }
+.moltnet-post-head strong { flex: 1; }
+.moltnet-post .moltnet-reach { color: var(--moltnet-sub); font-size: var(--text-sm); }
+.moltnet-answers { list-style: none; margin: 0; padding: var(--space-2) 0 0; display: grid; gap: var(--space-1); border-top: 1px solid var(--moltnet-line); font-size: var(--text-sm); }
+.moltnet-answers strong { color: var(--moltnet-green-hi); }
+.moltnet-answers time { color: var(--moltnet-sub); }
+.moltnet-profile { display: grid; gap: var(--space-3); }
+.moltnet-profile header { display: flex; align-items: center; gap: var(--space-3); }
+.moltnet-profile header > div { display: grid; }
+.moltnet-profile header span { color: var(--text-muted); font-size: var(--text-sm); }
+.moltnet-counts { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0; }
+.moltnet-counts div { display: grid; padding: var(--space-2); border-radius: var(--radius-sm); background: var(--moltnet-panel); text-align: center; }
+.moltnet-counts dt { order: 2; color: var(--moltnet-sub); font-size: var(--text-sm); }
+.moltnet-counts dd { margin: 0; color: var(--moltnet-ink); font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.moltnet-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--space-2); }
+.moltnet-grid article { display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-muted); }
+.moltnet-room:focus-visible, .moltnet-open:focus-visible, .moltnet-back:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+/* Posts take focus (the feed pattern); the ring shows where the keyboard is. */
+.moltnet-post:focus-visible, .moltnet-grid article:focus-visible, .moltnet-moments button:focus-visible { outline: 2px solid var(--moltnet-green); outline-offset: 2px; }

@@ -25,6 +25,7 @@ export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStre
 export { cityMapLayout, mapSight } from "../engines/street/layout/index.ts";
 export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, onMapLaidOut, placedBuilding, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
+export { cardPicture, phoneActivity, phoneScreen, screenPictureKey, type Picture, type PhoneHold, type PhoneScreen, type PhoneView } from "../shared/layout/index.ts";
 export * from "./services.ts";
 export { skins } from "../core/index.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/index.ts";

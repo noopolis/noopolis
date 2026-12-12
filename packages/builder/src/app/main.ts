@@ -229,7 +229,7 @@ function render(keepWorld = false): void {
     if (!entity(s, ui.selected)) ui.selected = ui.focus;
     if (ui.chatOpen && !hasChat(s, s.teams.find((team) => team.id === ui.chatOpen))) ui.chatOpen = null;
     const selected = entity(s, ui.selected);
-    const agentTab = ["memory", "memories", "talk", "routine", "live", "look"].includes(ui.tab ?? ""),
+    const agentTab = ["memory", "memories", "talk", "phone", "routine", "live", "look"].includes(ui.tab ?? ""),
       groupTab = ui.tab === "place" || ui.tab === "members" || ui.tab === "dynamics";
     if (agentTab ? !(selected && isPerson(selected)) : groupTab && !!selected && isPerson(selected)) ui.tab = "about";
     // A group's tools sit in its How they work tab.

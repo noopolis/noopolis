@@ -56,7 +56,9 @@ export function societyNetworks(s: Society): NetworkSpec[] {
   const local = s.teams.flatMap((t) => placeRecipes(t).filter((r) => r !== "internet").map((recipe): NetworkSpec => ({
     id: recipe + "-" + t.id, recipe, name: t.name + (recipe === "household" ? " home network" : " intranet"), places: [t.id], members: placeMembers(s, t),
   })));
-  return [...(web.length ? [{ id: "internet", recipe: "internet" as const, name: "Internet", places: web, members: null }] : []), ...local];
+  // A phone reaches the internet anywhere, so a city where someone carries one has it even if no place offers it.
+  const online = web.length > 0 || s.people.some(hasPhone);
+  return [...(online ? [{ id: "internet", recipe: "internet" as const, name: "Internet", places: web, members: null }] : []), ...local];
 }
 
 export interface NetworkReach { id: string; name: string; recipe: NetworkRecipe; how: "here" | "item"; item?: string }

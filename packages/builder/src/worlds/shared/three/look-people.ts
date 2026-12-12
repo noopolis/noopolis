@@ -3,7 +3,9 @@
 // A crowd of thousands draws from a few dozen models, each instanced, in each person's own colours.
 import type { CityMesh } from "./city-mesh.ts";
 import { heldMemo, lookPart as sharedPart, type MeshSink } from "./look-kit.ts";
-import { bone, gaitKinds, hasInteriorKit, restSkeleton, robotSeatHeight, type BodyGait, type MeshSkin, type Palette, type Prop } from "../layout/index.ts";
+import { bone, gaitKinds, hasInteriorKit, restSkeleton, robotSeatHeight, screenPictureKey, type BodyGait, type MeshSkin, type Palette, type PhoneScreen,
+  type Prop } from "../layout/index.ts";
+import { phonePicture } from "./phone-picture.ts";
 import { drawProp, kitProp, propBone } from "./look-person-props.ts";
 import { frameKey, frameOf, personOf, seatContact, type PersonPose } from "./look-person-traits.ts";
 import { drawBody, drawSleeper } from "./look-person-body.ts";
@@ -35,8 +37,8 @@ export interface PersonModel {
   readonly close: readonly CityMesh[];
   // `shut`: the eyes closed mid-blink.
   face(expression: FaceExpression, shut?: boolean): CityMesh | undefined;
-  // What the person uses at rest, skinned to the bone that carries it (look-person-props.ts).
-  prop(prop: Prop): CityMesh;
+  // What the person uses at rest, skinned to the bone that carries it (look-person-props.ts); a phone shows `screen`.
+  prop(prop: Prop, screen?: PhoneScreen): CityMesh;
   shirt: string;
   palette: Palette;
   scale: number;
@@ -80,11 +82,14 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     }
     return skins[head ? 1 : 0];
   };
-  const prop = (kind: Prop): CityMesh => {
+  const prop = (kind: Prop, screen?: PhoneScreen): CityMesh => {
     const built = detailOf();
     const { rest, measures } = (built.artClose ?? built.artNear)?.skin ?? skin(false);
     const kit = kitProp(kind) && hasInteriorKit("near") ? "/kit" : "";
-    const mesh = sharedPart(`person/prop/${kind}${kit}/${body}/${pose}/${scale}/${measures.armZ}`, still, (m) => drawProp(m, kind, rest));
+    // A kit phone shows its holder's screen: one mesh per picture, shared by everyone whose screens look the same.
+    const shown = kit && screen && kind !== "controller" ? screen : undefined, face = shown ? "/" + screenPictureKey(shown) : "";
+    const mesh = sharedPart(`person/prop/${kind}${kit}${face}/${body}/${pose}/${scale}/${measures.armZ}`, still,
+      (m) => drawProp(m, kind, rest, shown && phonePicture(shown)));
     mesh.skin = { rest, measures, bone: propBone(kind) };
     return mesh;
   };
