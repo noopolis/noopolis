@@ -3,6 +3,7 @@ import type {
   CitySolids, FootprintInput, InteriorFinish, FloorFixtures, PlaceFrame, VerticalLink,
 } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import type { PlaceWindow } from "./city-map-windows.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
@@ -52,8 +53,11 @@ export interface MapLandmark {
   top?: number;
   // When true, the landmark's roof carries no painted rooftop title (it uses its own facade architecture/signage).
   noRoofName?: boolean;
-  // Draws the exterior (tagged by the caller); returns the top of its highest point.
-  draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
+  // Draws the exterior (tagged by the caller), the glass of the windows a household's `home` in it opens as figures a
+  // view can leave out (city-map-windows.ts windowGlassFigure); returns the top of its highest point.
+  draw(m: CitySolids, map: CityMap, b: MapBuilding, home?: string): number;
+  // The windows a household's flat in it opens, as drawn (city-map-places.ts placeBuildingWindows).
+  windows?(map: CityMap, b: MapBuilding): PlaceWindow[];
   // True when its walls are the masses of its mapped parts: its floors and its cut then stand on their union, not on
   // the outline mapped round them (city-map-parts-outline.ts).
   onParts?: boolean;

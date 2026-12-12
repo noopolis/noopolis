@@ -45,9 +45,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         inLandmark = true;
         yield;
         mesh.tag(place.id);
-        top = landmark.draw(mesh, map, site.building);
+        top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
         noRoofName = ancientCity || !!landmark.noRoofName;
-      } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
+      } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);

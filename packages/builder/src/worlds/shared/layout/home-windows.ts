@@ -1,6 +1,6 @@
-// Where someone stands at a home room's window: inside an outer wall of the building, a step in from it, facing out,
-// clear of the furniture the room recorded, two side by side where the wall is long enough (a couple at the window),
-// and more along the same wall for a larger household, so nobody shares a spot with another.
+// Where someone stands at a home room's window: inside an outer wall of the building, a step in from it (the sill that
+// far ahead), facing out, before one of the wall's windows when the facade's are known, clear of the furniture the room
+// recorded, two side by side where the wall is long enough, and more along the same wall for a larger household.
 // Room metres (plan-furnish-home.ts): x across the room about its middle, z toward its door side. Pure geometry.
 import type { PlacedFixture } from "./city-solids.ts";
 import { homeStand, type HomePlace } from "./home-place.ts";
@@ -10,15 +10,15 @@ type Point2 = readonly [number, number];
 // How far in from the wall one stands, the room kept clear around the feet, the gap between two people, the step along
 // the wall, and how close to the room's door a window spot may be.
 const IN = .5, CLEAR = .28, APART = .62, STEP = .2, DOOR = 1.1;
-// The most people one window wall gives a spot to.
-const MOST = 4;
+// The most people one window wall gives a spot to; either side of a window's middle, in window columns, for two at one
+// window; how far off a wall a window may lie and be its, and the column width taken where a wall has one window.
+const MOST = 4, SHARE = .16, ON_WALL = .35, BAY = 1.1;
 
 /** Places at the windows of a room (two side by side, then up to MOST along the same wall where it is free) `width` by `depth`: `outer` are the building's outer walls and `door` the
  * room's door, in room metres; `fixtures` what the room's furnishing recorded; `street` the way the street front faces,
- * whose windows come first
- * when two can stand there. */
+ * whose windows come first when two can stand there; `windows` the middle of each window column the facade draws. */
 export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], width: number, depth: number,
-  fixtures: readonly PlacedFixture[], door?: Point2, street?: Point2): HomePlace[] {
+  fixtures: readonly PlacedFixture[], door?: Point2, street?: Point2, windows?: readonly Point2[]): HomePlace[] {
   const blocks = fixtures.filter((f) => isFixtureName(f.name))
     .map((f) => fixtureFootprint(f.name as FixtureName, [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0], f.heading, f.scale));
   const inside = (x: number, z: number): boolean => Math.abs(x) <= width / 2 - CLEAR && Math.abs(z) <= depth / 2 - CLEAR;
@@ -37,11 +37,21 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
         if (inside(x, z) && clear(x, z)) run.push([x, z]);
       }
       if (!run.length) continue;
-      // Nearest the middle of what is free, and a second beside the first where it fits.
-      const mid = run[Math.floor(run.length / 2)]!, pair = run.find((p) => Math.hypot(p[0] - mid[0], p[1] - mid[1]) >= APART - 1e-6 &&
-        Math.hypot(p[0] - mid[0], p[1] - mid[1]) <= APART + STEP);
+      // Before the wall's windows (as the facade draws them) where one is free: two at two windows side by side, else both
+      // at one; elsewhere, nearest the middle of what is free and a second beside it.
+      const point = (t: number): [number, number] => [a[0] + ux * t + nx * IN, a[1] + uz * t + nz * IN];
+      const free = (t: number): boolean => { const [x, z] = point(t); return t > 0 && t < length && inside(x, z) && clear(x, z); };
+      const columns = (windows ?? []).filter(([x, z]) => Math.abs((x - a[0]) * uz - (z - a[1]) * ux) < ON_WALL)
+        .map(([x, z]) => (x - a[0]) * ux + (z - a[1]) * uz).filter((t) => t > 0 && t < length).sort((p, q) => p - q);
+      const gap = columns.slice(1).reduce((least, t, c) => Math.min(least, t - columns[c]!), Infinity);
+      const at = beforeWindows(columns.filter(free), gap < Infinity ? gap : BAY, free).map(point);
+      if (!at.length) {
+        const mid = run[Math.floor(run.length / 2)]!, apart = (p: readonly number[]): number => Math.hypot(p[0]! - mid[0], p[1]! - mid[1]);
+        const pair = run.find((p) => apart(p) >= APART - 1e-6 && apart(p) <= APART + STEP);
+        at.push([mid[0], mid[1]], ...pair ? [[pair[0], pair[1]] as [number, number]] : []);
+      }
       const front = street && -nx * street[0] - nz * street[1] > .7 ? 500 : 0;
-      const at = pair ? [mid, pair] : [mid], score = at.length * 1000 + front + run.length;
+      const score = at.length * 1000 + front + run.length;
       if (!best || score > best.score) best = { at, run, heading: Math.atan2(-nz, -nx), score };
     }
   }
@@ -53,5 +63,17 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
     if (chosen.every((q) => away(p, q) >= APART - 1e-6)) chosen.push(p);
   }
   const heading = best?.heading ?? 0;
-  return (best?.at ?? []).map(([x, z]) => ({ ...homeStand(x, z, heading), window: true }));
+  return (best?.at ?? []).map(([x, z]) => ({ ...homeStand(x, z, heading, false, { kind: "stand", sill: IN }), window: true }));
+}
+
+// Along a wall, where two stand before its free windows (at `columns` along it, `gap` apart): the middle one and the next
+// when both are free, else both at the middle one; one alone where only that fits.
+function beforeWindows(columns: readonly number[], gap: number, free: (t: number) => boolean): number[] {
+  const mid = columns[Math.floor(columns.length / 2)];
+  if (mid === undefined) return [];
+  const next = columns.find((t) => t !== mid && Math.abs(t - mid) < gap * 1.05);
+  if (next !== undefined) return [mid, next];
+  // Either side of its middle, or as near that as the furniture lets them stand.
+  const side = SHARE * gap, centre = [0, .5, -.5].map((k) => mid + k * side).find((c) => free(c - side) && free(c + side));
+  return centre === undefined ? [mid] : [centre - side, centre + side];
 }

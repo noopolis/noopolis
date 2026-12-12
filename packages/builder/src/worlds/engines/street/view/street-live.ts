@@ -60,9 +60,9 @@ export interface StreetLive {
   agentPose(id: string): StreetPose | undefined;
   readonly vehicles: ReadonlyMap<string, TrafficPose>;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
-  readonly warning: string;
-  readonly bedtime: boolean;
-  readonly applause: ApplauseNow | undefined; // The neighbourhood applause this frame, for an audio layer (street-applause.ts).
+  readonly warning: string; readonly bedtime: boolean;
+  // The neighbourhood applause this frame, for an audio layer, and the scene figures it leaves out (street-applause.ts).
+  readonly applause: ApplauseNow | undefined; readonly shut: ReadonlySet<string>;
   readonly housePhase: HousePhase;
   readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
@@ -217,7 +217,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const figures = figureMap ? redWindowFigures(figureMap) : [];
       const claimed = new Set<string>();
       poses = staffAtWindows(applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed), figures);
-      poses.push(...crowdWindowPoses(figures, claimed, clock), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60));
+      poses.push(...crowdWindowPoses(figures, claimed, clock), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60, poses));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({
@@ -278,7 +278,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     get warning() { return missing; },
     get bedtime() { return bedtime; },
-    get applause() { return applause.now; },
+    get applause() { return applause.now; }, get shut() { return applause.shut; },
     get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
@@ -370,8 +370,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : prepared.vehicles;
       const transit = transitConsists(combined, city.mapCity, map, renderTick, looks);
       return {
-        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots)),
+        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains, boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+          applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,
         drawnDots: prepared.drawnDots,

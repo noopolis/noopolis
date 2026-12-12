@@ -12,7 +12,7 @@ import { homePlan } from "./city-map-homes.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pickMapBuilding, prismOf, type Vec3 } from "./city-map-pick.ts";
-import { drawMapBuilding, eaveOf } from "./city-map-places.ts";
+import { drawMapBuilding, eaveOf, windowColumns } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
 import { landmarkRings, mapLandmark, type MapLandmark } from "./city-map-landmarks.ts";
 import { drawParts, partEave, standsOn } from "./city-map-parts.ts";
@@ -197,7 +197,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
-    ...(home?.fixtures && { fixtures: home.fixtures }),
+    ...(home?.fixtures && { fixtures: home.fixtures }), ...(home && { windows: windowColumns(map, b) }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);

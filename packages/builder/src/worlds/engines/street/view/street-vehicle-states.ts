@@ -6,10 +6,11 @@ const fields = ["vehicleId", "driver", "service", "parkingPlace", "from", "to", 
   "nextStop", "nextStopName"] as const;
 
 // The vehicles among the traffic bodies as the vehicle panel reads them, keeping only the fields it can use. Walkers
-// are most of the traffic and the panel neither counts nor lists them, so they are passed over unread.
+// are most of the traffic and the panel neither counts nor lists them, so they are passed over unread; so are still
+// props (a cafe's tables, an opened window's room and leaves), parked with no vehicle of their own.
 export function* vehicleStates(traffic: readonly TrafficInstance[]): Generator<VehicleState> {
   for (const item of traffic) {
-    if (item.mode === "walk") continue;
+    if (item.mode === "walk" || (item.fleet?.pose.parked && !item.vehicleId && !item.driver && !item.service)) continue;
     const state: VehicleState = { mode: item.mode };
     for (const key of fields) {
       const value = item[key];

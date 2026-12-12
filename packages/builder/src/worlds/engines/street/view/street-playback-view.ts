@@ -233,7 +233,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open });
+      openWindows: live.applause?.open, shut: live.shut });
     pane.toggleAttribute("data-idle-actors", idle);
     activity.update(painter.posed());
     // The map's tiles build a few a frame: draw again until the tiles in view are in.

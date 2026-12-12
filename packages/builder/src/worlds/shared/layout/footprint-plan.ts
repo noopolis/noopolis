@@ -57,6 +57,8 @@ export interface FootprintInput<R> {
   levelNames?: readonly string[] | undefined;
   // Floors whose rooms share one open space, with no walls between them.
   openFloors?: readonly number[] | undefined;
+  // The middle of each window column on its outer walls, in the world, so someone at a window stands at one.
+  windows?: readonly Point2[] | undefined;
   // Stretches of the outline shared with the next flat, in the world: walls with no window in them.
   party?: readonly (readonly [Point2, Point2])[] | undefined;
 }
@@ -68,6 +70,7 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
   ...(input.ceilings && { ceilings: input.ceilings }),
   ...(input.lifts?.length && { lifts: input.lifts }),
   ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  ...(input.windows?.length && { windows: input.windows.map(local) }),
   ...(input.wells?.length && { wells: input.wells.map(({ centre, half: [hx, hz], ...well }): OpenWell => {
     const [x, z] = local(centre);
     return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };

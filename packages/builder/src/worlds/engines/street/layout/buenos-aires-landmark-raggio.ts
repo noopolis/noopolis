@@ -7,7 +7,7 @@ import { band, cap, edgesOf, lathe, opening, pilaster, polygon, walls, landmarkF
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
-import { FLOOR_Y, frenchBalconies, frenchRows, metres, type FrenchRows } from "./buenos-aires-landmark-kit.ts";
+import { FLOOR_Y, frenchBalconies, frenchPlaceWindows, frenchRows, metres, type FrenchRows } from "./buenos-aires-landmark-kit.ts";
 import { spareProgram } from "./landmark-program.ts";
 import { ALMAGRO_PALETTE as P, RAGGIO_FINISH } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -57,7 +57,7 @@ export function wedgeWing(ring: readonly Point2[], length: number): { ring: Poin
   return { ring: kept, party };
 }
 
-export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number {
+export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding, home?: string): number {
   const outer = b.rings[0] ?? [];
   if (outer.length < 3) return b.top;
   // 1. Rusticated base: courses of stone, tall round-headed arches of the bar and the hall.
@@ -83,7 +83,7 @@ export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number
     if (e.length > 4) for (let at = 1.1; at < e.length - 0.9; at += 2.2) pilaster(m, e, at, BASE + 5 * STEP, 2 * STEP - 0.3, 0.22, 0.08, P.stoneShade);
   }
   // 2. Seven storeys of French windows: a running balcony on the first, fifth and seventh, one a window elsewhere.
-  frenchRows(m, outer, ROWS, edges);
+  frenchRows(m, outer, ROWS, edges, home);
   // 3. Over the rounded tip: a drum of pilasters and round windows, the slate dome, its lantern and finial.
   const tip = wedgeTip(outer), [cx, cz] = tip.at, r = Math.max(1, Math.min(metres(5), tip.width * 0.55));
   walls(m, polygon(cx, cz, r, 16), RAGGIO_CORNICE, DRUM_TOP, P.stone);
@@ -129,6 +129,7 @@ export const PALACIO_RAGGIO: MapLandmark = {
   noRoofName: true,
   draw: drawRaggio,
   balconies: (_map, b) => frenchBalconies(ROWS, edgesOf(b.rings[0] ?? [], 1.2)),
+  windows: (_map, b) => frenchPlaceWindows(ROWS, edgesOf(b.rings[0] ?? [], 1.2)),
   // Its flats stand in the broad end of the wedge, a flat's length of it, each storey behind its row of French windows.
   home: (_map, b) => {
     const wing = wedgeWing(b.rings[0] ?? [], metres(FLAT));

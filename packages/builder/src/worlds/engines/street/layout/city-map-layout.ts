@@ -17,6 +17,7 @@ import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
+import { windowColumns } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
 import { landmarkRings, mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
@@ -196,7 +197,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
-      ...(fixtures && { fixtures }),
+      ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];

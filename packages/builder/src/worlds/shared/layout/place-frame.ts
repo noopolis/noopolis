@@ -98,6 +98,8 @@ export interface PlaceFrame {
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).
   guestFloor?: number | undefined;
+  // The middle of each window column its facade draws (the street's city-map-places.ts windowColumns).
+  windows?: readonly Point2[] | undefined;
   // Outer walls shared with the next flat, where no window opens: a flat planned in part of a larger building.
   party?: readonly (readonly [Point2, Point2])[] | undefined;
   layout: FootprintLayout;
