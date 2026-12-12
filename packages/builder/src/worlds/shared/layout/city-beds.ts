@@ -9,6 +9,7 @@ export interface Bedding {
 }
 export const modernBedding: Bedding = { depth: 2.18, mattress: .40, quilt: .45, pillowInset: .72, pillowDepth: .42, pillowColor: "#fff0ce" };
 export const romanBedding: Bedding = { depth: 1.94, mattress: .76, quilt: .81, pillowInset: .55, pillowDepth: .32, pillowColor: "#e2c393" };
+const foldThickness = .014;
 const sleeper = { width: .74, pillowToAntenna: .32, pillowToToes: .96 };
 
 // A berth belongs to its bedroom's original resident, even if they work in a different room by day.
@@ -17,8 +18,8 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
   // The foot of the duvet stays on the bed when the last person gets up. The moving
   // cloth covers this fold as the sheet is drawn up over the sleepers.
   const fold = z + depth / 2 - .81;
-  mesh.box(x, quilt, fold + .405, width, .014, .81, "#6f9e9c");
-  mesh.box(x, quilt + .014, fold + .037, width, .005, .074, "#e6d9c6");
+  mesh.box(x, quilt, fold + .405, width, foldThickness, .81, "#6f9e9c");
+  mesh.box(x, quilt + foldThickness, fold + .037, width, .005, .074, "#e6d9c6");
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);
   const lane = count === 2 ? Math.min(.74, width / count) : width / count;
@@ -51,7 +52,7 @@ export function projectBeds(beds: readonly Bed[], project: (point: Point3) => Po
 
 export function bedEdges(beds: Bed[]): HomePlace[] {
   return beds.map(({ id, at: [x, top, z], scale, footroom }) => ({
-    at: [x, top, z - robotPillowOffset * scale + footroom - .18], heading: Math.PI / 2, aisleX: x, posture: "seated", resident: id,
+    at: [x, top + foldThickness, z - robotPillowOffset * scale + footroom - .18], heading: Math.PI / 2, aisleX: x, posture: "seated", resident: id,
   }));
 }
 

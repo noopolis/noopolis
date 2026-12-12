@@ -21,7 +21,7 @@ function cloth(double: boolean): CityMesh {
     grid.push(row);
     for (let j = -1; j <= cols + 1; j++) {
       const z = j * 2 / cols - 1, x = head + i / rows * (foot - head);
-      const edge = Math.max(0, (Math.abs(z) - .92) * 9, (x - 1.72) * 6);
+      const edge = Math.max(0, (Math.abs(z) - .92) * 9, (x - 1.77) * 6);
       // The loft follows the shoulders, hips, bent knees and feet. Leave a shallow valley between bodies.
       const offset = double ? Math.hypot(z, .045) - .255 : z * .68;
       const chest = .407 * bell((x - .405) / .33) * bell(offset / .31);

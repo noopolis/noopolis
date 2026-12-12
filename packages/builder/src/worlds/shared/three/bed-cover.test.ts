@@ -55,6 +55,10 @@ test("the waking body sits on the edge with its feet on the floor before it stan
       const pose = sleeperMatrices({ rest, measures }, bedMotion(cover(side), "resident", 410, progress), 1, 0);
       return skinPoint(rest.joints[joint]!, joint, joint, pose);
     };
+    for (let i = 42; i <= 69; i++) for (const foot of bone.foot) {
+      const [, y, z] = at(i / 100, foot);
+      if (z * side + .37 < 1.04) assert.ok(y > .025, "heels clear the mattress during the swing");
+    }
     const hip = at(.74, bone.pelvis);
     assert.ok(Math.abs(hip[2] * side + .37 - .94) < .02);
     assert.ok(at(1, bone.pelvis)[1] > hip[1] + .1);

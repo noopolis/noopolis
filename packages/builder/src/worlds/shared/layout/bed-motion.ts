@@ -70,9 +70,10 @@ export function sleeperMatrices(skin: MeshSkin, motion: BedMotion, scale: number
     const s = i ? 1 : -1;
     const bent = Math.abs(roll) * (.075 + .027 * s * roll);
     const length = hip - rest.joints[bone.foot[i]!]![1];
-    const down = smooth(.53, .69, exit);
+    // Lift both heels clear of the mattress before dropping them to the floor.
+    const down = smooth(.625, .723, exit), lift = .086 * Math.sin(swing * Math.PI);
     p.feet[i] = {
-      at: place(mix(length - .024 - bent, far, swing), mix(-.035 + roll * s * .052, floor + .062 - y, down),
+      at: place(mix(length - .024 - bent, far, swing), mix(-.035 + lift + roll * s * .052, floor + .062 - y, down),
         mix(s * .063 - roll * .055, s * .077, swing)),
       pole: ahead(.23 + swing, 1 - swing, -roll * 1.8 + s * .09),
       turn: [pitch - .28 * (1 - sit), 0, yaw + .09 * s],
