@@ -63,7 +63,9 @@ vec3 celInk(highp sampler2D depth, vec2 uv, vec2 texel, float d, float r) {
   vec3 ink = vec3(0.0);
   vec2 dirs[4] = vec2[4](vec2(1.0, 0.0), vec2(0.0, 1.0), vec2(0.7071, 0.7071), vec2(0.7071, -0.7071));
   for (int i = 0; i < 4; i++) {
-    vec2 o = dirs[i] * texel * r;
+    // Snap once before mirroring. At half-texel boundaries nearest filtering can pick
+    // unequal distances on opposite sides, turning a constant slope into stripes.
+    vec2 o = roundEven(dirs[i] * r) * texel;
     float a = texture(depth, uv - o).r;
     float b = texture(depth, uv + o).r;
     float off = (a + b - 2.0 * d) * sc.x;
