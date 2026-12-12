@@ -128,18 +128,29 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
 // A frame is immutable. A seek or zoom may replace it without changing which people occupy a room.
 const cache = new WeakMap<PopulationDay, ReturnType<typeof indexDay>>();
 function indexDay(day: PopulationDay) {
-  const routes = day.walks.map(walk => {
-    const group = route(walk, day.clock?.seed ?? "");
+  // A tick can have thousands of walks. Only build segments and personal formations for
+  // packets in the observed area. Reuse the shortlist while the camera stays inside it.
+  const packets = day.walks.map(walk => {
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
-    for (const s of group.segments) {
-      const x = s.x + s.dx * (s.end - s.start), z = s.z + s.dz * (s.end - s.start);
-      minX = Math.min(minX, x, s.x); maxX = Math.max(maxX, x, s.x);
-      minZ = Math.min(minZ, z, s.z); maxZ = Math.max(maxZ, z, s.z);
+    for (const points of [walk.path, walk.approach]) for (let i = 0; i < points.length; i += 2) {
+      minX = Math.min(minX, points[i]!); maxX = Math.max(maxX, points[i]!);
+      minZ = Math.min(minZ, points[i + 1]!); maxZ = Math.max(maxZ, points[i + 1]!);
     }
-    return { ...group, minX, minZ, maxX, maxZ };
+    return { walk, minX, minZ, maxX, maxZ, group: undefined as ReturnType<typeof route> | undefined };
   });
-  const visitors = new Map<string, string[]>();
-  return { routes, visitors };
+  const visitors = new Map<string, { ids: string[]; source: Generator<string> }>();
+  const intersects = (p: typeof packets[number], l: number, r: number, t: number, b: number) =>
+    p.maxX >= l - 2 && p.minX <= r + 2 && p.maxZ >= t - 2 && p.minZ <= b + 2;
+  let shortlist = packets, window: Bounds | undefined;
+  function nearby(l: number, r: number, t: number, b: number) {
+    if (!window || l < window[0] || r > window[1] || t < window[2] || b > window[3] ||
+        window[1] - window[0] > (r - l) * 2 + 20 || window[3] - window[2] > (b - t) * 2 + 20) {
+      window = [l - 8, r + 8, t - 8, b + 8];
+      shortlist = packets.filter(p => intersects(p, l - 8, r + 8, t - 8, b + 8));
+    }
+    return shortlist;
+  }
+  return { nearby, intersects, visitors };
 }
 function indexOf(day: PopulationDay) {
   let index = cache.get(day);
@@ -147,33 +158,45 @@ function indexOf(day: PopulationDay) {
   return index;
 }
 
+function* membersAt(day: PopulationDay, place: string) {
+  const code = day.places.indexOf(place) + 1;
+  if (!code) return;
+  const key = String.fromCharCode(code);
+  for (const [group, row] of Object.entries(day.stays)) {
+    for (let i = row.indexOf(key); i >= 0; i = row.indexOf(key, i + 1)) yield group + "." + i;
+  }
+}
+
 export function occupants(day: PopulationDay, place: string, capacity: number): string[] {
   const visitors = indexOf(day).visitors;
-  const code = day.places.indexOf(place) + 1;
-  if (!code) return [];
-  let ids = visitors.get(place);
-  if (!ids) {
-    ids = [];
-    const key = String.fromCharCode(code);
-    for (const [group, row] of Object.entries(day.stays)) {
-      for (let i = row.indexOf(key); i >= 0; i = row.indexOf(key, i + 1)) ids.push(group + "." + i);
-    }
-    visitors.set(place, ids);
+  let row = visitors.get(place);
+  if (!row) {
+    row = { ids: [], source: membersAt(day, place) };
+    visitors.set(place, row);
   }
-  return ids.slice(0, capacity);
+  while (row.ids.length < capacity) {
+    const next = row.source.next();
+    if (next.done) break;
+    row.ids.push(next.value);
+  }
+  return row.ids.slice(0, capacity);
 }
 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
-  emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = []) {
+  emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
+  counts?: Readonly<Record<string, number>>) {
   const space = new Neighbours(), [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
-  for (const group of indexOf(day).routes) {
-    if (group.maxX < left - 2 || group.minX > right + 2 || group.maxZ < top - 2 || group.minZ > bottom + 2) continue;
+  const index = indexOf(day);
+  for (const packet of index.nearby(left, right, top, bottom)) {
+    if (!index.intersects(packet, left, right, top, bottom)) continue;
+    const group = packet.group ??= route(packet.walk, day.clock?.seed ?? "");
     queue(group, progress, (day.clock?.minute ?? 0) * 0.6, space, emit);
   }
   for (const area of areas) {
     if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;
+    if (counts && !counts[area.id]) continue;
     const park = day.clock?.uses[area.id] === "park";
     const pitch = park ? 1.2 : 0.95;
     const cols = Math.max(1, Math.floor(2 * area.halfW / pitch)), rows = Math.max(1, Math.floor(2 * area.halfD / pitch));
