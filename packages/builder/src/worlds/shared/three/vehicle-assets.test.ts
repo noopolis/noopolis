@@ -10,6 +10,7 @@ import { ModelSurfaces } from "./model-surfaces.ts";
 import { trafficInstances } from "./traffic-models.ts";
 import { rollingParts } from "./traffic-rig.ts";
 import { loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
+import type { SceneLighting } from "./scene-frame.ts";
 import { vehicleFrame } from "./vehicle-frame.ts";
 
 afterEach(() => pinQuality(null));
@@ -45,7 +46,7 @@ it("exports matched close and distant variants with seats inside the body", asyn
     await Promise.all(["near","far"].map(detail => loadVehicleFile(name + "-" + detail)));
     const road = ["cart","carriage","ox-wagon","ox-long","sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over","sloep",
       "sloep-wood","tour-boat","tour-boat-green","sailboat","bicycle","omafiets","racer-bike","cargo-bike","e-bike","moped","e-moped","ferry"];
-    const part = { name, unit: 1, section: road.includes(name) ? "body" as const : "cab" as const };
+    const part = { name, unit: 1, section: road.includes(name) || /-(ambulance|police)$/.test(name) ? "body" as const : "cab" as const };
     const close = vehicleAsset(part,true)!, far = vehicleAsset(part,false)!;
     expect(close.body.vertices.length,name).toBeGreaterThan(far.body.vertices.length);
     expect(close.body.surfaceData?.length,name).toBe(close.body.vertices.length / 6 * 4);
@@ -193,4 +194,43 @@ it("keeps outdoor shadow casters when a batch is reused or shared with a cabin",
   expect(cast([true,false])).toBe(true);
   expect(cast([false])).toBe(true);
   draws.dispose();
+});
+
+it("uses the service colour on both ends of each bar and on nearby surfaces", async () => {
+  pinQuality("high");
+  const camera = eyeCamera([0,2,9],0,.1,45,1280,800);
+  const blue = [0x419aff,0x163872,2], green = [0x32ff85,0x12633b,1], red = [0xff3828,0x731a24,0];
+  const fleets = {
+    amsterdam:[blue,blue], berlin:[blue,blue], "buenos-aires":[green,blue], doral:[red,blue],
+    evian:[blue,blue], florence:[blue,blue], "new-york":[red,red], paris:[blue,blue], tokyo:[red,red],
+  };
+  for (const [city,services] of Object.entries(fleets)) {
+    for (const [index,service] of ["ambulance","police"].entries()) {
+      const model = city+"-"+service, [on,off,channel] = services[index]!;
+      await loadVehicleFile(model+"-near");
+      const items = trafficInstances((["port","starboard",null] as const).map((flash,i) => ({
+        id: "unit-"+i, mode:index ? "drive" : "van", at:[i-1,0,0], driver:"driver", riderCount:2,
+        response: { model, siren:!!flash, flash },
+      })));
+      const night: SceneLighting = { gain:[1,1,1],glow:1 };
+      const [left,right,idle] = vehicleFrame(items,camera,night)!;
+      expect(left!.mesh).toBe(right!.mesh);
+      expect(right!.mesh).toBe(idle!.mesh);
+      expect(left!.palette!.slice(5,7),model).toEqual([on,off]);
+      expect(right!.palette!.slice(5,7),model).toEqual([off,on]);
+      expect(idle!.palette!.slice(5,7),model).toEqual([off,off]);
+      expect(left!.riders).toHaveLength(2);
+      expect(left!.canopy).toBeDefined();
+      for (const slot of [0,8]) {
+        expect(night.beacons![slot+3]).toBeGreaterThan(0);
+        const rgb = night.beacons!.slice(slot+4,slot+7);
+        expect(rgb.indexOf(Math.max(...rgb)),model).toBe(channel);
+      }
+      const calm: SceneLighting = { gain:[1,1,1],glow:1 }, day: SceneLighting = { gain:[1,1,1],glow:0 };
+      vehicleFrame(items.slice(2),camera,calm);
+      vehicleFrame(items,camera,day);
+      expect(calm.beacons).toBeUndefined();
+      expect(day.beacons).toBeUndefined();
+    }
+  }
 });

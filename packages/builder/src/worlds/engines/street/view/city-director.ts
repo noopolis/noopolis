@@ -13,7 +13,8 @@ import type { Society } from "@noopolis/model";
 import type { ShotMode } from "../layout/street-shot.ts";
 import { momentWorld, type MomentTransit } from "./city-moment-world.ts";
 import { findMoments, type Moment, type MomentKind, type MomentSubject } from "./city-moments.ts";
-import { storyCard, type StoryChapterBlock } from "./city-story-card.ts";
+import type { CityFilm } from "./city-film.ts";
+import { storyCard, type StoryCard, type StoryChapterBlock } from "./city-story-card.ts";
 import { lifeChapter } from "./city-life-chapter.ts";
 import { storyChapter, type Chapter } from "./city-story-chapter.ts";
 import { storyClock, storyFacts, type StoryFacts } from "./city-story-facts.ts";
@@ -44,6 +45,10 @@ export interface CityDirectorOptions {
   tell?: StoryTeller | undefined;
   /** Asks the camera for a shot of the next subject (before `follow` or `look` takes it there). */
   shot?(mode: ShotMode): void;
+  /** The city's tour as a short film (city-film.ts), when the design has a family story to tell: it plays instead of
+   *  the chapters, on the same card, and calls `ended` when it is over. It moves the camera through `steer`, so the
+   *  follow it starts is the tour's own and does not stop it. */
+  film?: ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm) | undefined;
   signal: AbortSignal;
 }
 export interface CityDirector {
@@ -86,7 +91,7 @@ interface Plan { moment: Moment; lead: string; facts: StoryFacts; told: Narratio
 // The chapter playing: once landed, its block on the card and the caption it opened with.
 interface Playing { chapter: Chapter; plan: Plan; from: number; block?: StoryChapterBlock; opening?: string; last?: string }
 
-export function cityDirector({ pane, ui, project, transit, offer, follow, look, visible, flying, drawn, tell, shot, signal }: CityDirectorOptions): CityDirector {
+export function cityDirector({ pane, ui, project, transit, offer, follow, look, visible, flying, drawn, tell, shot, film: filmOf, signal }: CityDirectorOptions): CityDirector {
   const world = { ...momentWorld(project, transit), drawn }, title = project.name, plot = tourPlot(project.people.map(p => p.id), world);
   const card = el("div", "city-story-card");
   card.setAttribute("role", "dialog");
@@ -98,7 +103,10 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   for (const button of [play, explore]) button.type = "button";
   card.hidden = true;
   pane.append(card);
-  const story = storyCard(pane);
+  const story = storyCard(pane), film = filmOf?.(story, () => finish(), move => {
+    steering = true;
+    try { move(); } finally { steering = false; }
+  });
 
   let raw: unknown, active = false, current: Playing | null = null, ahead: Plan | null = null, following: string | null = null, timer = 0, turn = 0;
   let prefix = "", offered = !offer || !ui.cityTourOffer || !!project.worldFocus, steering = false, unseen = 0, told = 0, part = "";
@@ -276,6 +284,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     fast = false;
     ui.cityTourPlaying = false;
     clearInterval(timer);
+    film?.stop();
     pace(null);
     close();
     ahead?.told.cancel();
@@ -295,6 +304,13 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     // A finished tour starts over; a stopped one goes on from its chapter.
     if (told >= TOUR_CHAPTERS) { told = 0; part = ""; scenes.length = 0; met.clear(); previous = lastShot = undefined; plot.reset(); story.reset(); }
     active = true;
+    if (film) {
+      story.reset();
+      state("playing");
+      ui.cityTourPlaying = true;
+      story.playing();
+      return film.play();
+    }
     current = null;
     gapFrom = clock;
     following = null;
@@ -368,10 +384,11 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   return {
     frame(next) {
       raw = next;
+      film?.frame(next);
       if (ui.cityTourPlaying && !active && !editing) start();
     },
     stop,
-    viewerShot() { if (active) taken = true; },
+    viewerShot() { if (active) { taken = true; film?.viewerShot(); } },
     get active() { return active; },
     get steering() { return steering; },
   };

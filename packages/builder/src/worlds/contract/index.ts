@@ -1,6 +1,6 @@
 // The worlds feature's DOM-free public surface. Code outside worlds/ imports only this file and ../manifest.ts.
 export type {
-  EngineId, LiveFrame, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldMount, WorldPoint, WorldUi, WorldView,
+  EngineId, LiveFrame, WorldCamera, WorldDebug, WorldFacts, WorldPose, WorldProbe, WorldVec, MountSteps, PlaceChoice, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldMount, WorldPoint, WorldUi, WorldView,
 } from "../core/index.ts";
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";

@@ -12,7 +12,7 @@ export interface MemoryRuntime {
 /** Mneme's browser ledger: the same JSONL files a local run writes, by name. */
 export interface MemoryLedger { readText: (name: string) => Promise<string> }
 /** Text files by path: where Daimon keeps each agent's runtime home in the browser. */
-export interface FileStore { list: (prefix: string) => Promise<string[]> }
+export interface FileStore { list: (prefix: string) => Promise<string[]>; read: (path: string) => Promise<string | undefined> }
 export interface RunFile { path: string; text: string }
 export interface WakeResult { text: string }
 /** One Daimon agent on the core turn loop, the loop local agents run. */
@@ -25,7 +25,8 @@ export interface PiSession {
   agent: { state: { tools: AgentTool[] } };
   subscribe: (listener: (event: SessionEvent) => void) => () => void;
 }
-export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void }
+/** Pi's assistant message stream; `result` settles with the finished message (or the failed one). */
+export interface EventStream { push: (event: unknown) => void; end: (message: unknown) => void; result?: () => Promise<unknown> }
 export type StreamFn = (model: unknown, context: { systemPrompt?: string; messages?: { role: string; content: unknown }[]; tools?: { name: string; parameters?: unknown }[] }, options?: unknown) => EventStream;
 
 export interface SocietyModule {

@@ -54,7 +54,8 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
     });
     await hooks?.response(response.status, headerRecord(response.headers));
     if (!response.ok) throw Error("The endpoint answered " + response.status + ": " + (await response.text()).slice(0, 200));
-    const body = await response.json() as { choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
+    const body = await response.json() as { usage?: { prompt_tokens?: number; completion_tokens?: number }; choices?: { message?: { content?: string | null; tool_calls?: { id?: string; function?: { name?: string; arguments?: string } }[] } }[] };
+    const usage = body.usage && { usage: { input: body.usage.prompt_tokens ?? 0, output: body.usage.completion_tokens ?? 0 } };
     const message = body.choices?.[0]?.message;
     const calls = (message?.tool_calls ?? []).flatMap((call, index) => {
       try {
@@ -63,10 +64,10 @@ export function endpointComplete(baseUrl: string, key: string, model: string, se
       } catch { return []; }
     });
     const text = message?.content ?? "";
-    if (calls.length) return { text, calls };
+    if (calls.length) return { text, calls, ...usage };
     // On the closing turn no tool runs, but a model that still writes a call block must not speak it as its line.
     const parsed = parseToolCalls(text, request.tools.map((tool) => tool.function.name), turn);
-    return tools.length ? parsed : { text: parsed.text, calls: [] };
+    return { ...(tools.length ? parsed : { text: parsed.text, calls: [] }), ...usage };
   };
 }
 

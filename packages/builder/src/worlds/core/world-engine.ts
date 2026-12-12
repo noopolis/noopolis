@@ -1,6 +1,7 @@
 // The seam between the editor and a drawing engine. Every engine in ../manifest.ts satisfies
 // WorldEngine; a later engine (React panes, three.js scenes) replaces one entry at a time.
 import type { Steps } from "./steps.ts";
+import type { WorldDebug } from "./world-debug.ts";
 import type { CharacterDressing, EngineId, FurnitureDressing, NetworkDressing, PlaceDressings, SkinDefinition, Society, TransportDressing, TransportKindId, TransportNetwork } from "@noopolis/model";
 
 export type { EngineId };
@@ -75,6 +76,8 @@ export interface WorldView {
   choosePlace?(choice: PlaceChoice | null): void;
   // GPU geometries and textures a WebGL view still holds; both are zero once it is disposed.
   memory?(): { geometries: number; textures: number } | null;
+  // What the debug pointer reads and restores (world-debug.ts), built on the first call.
+  debug?(): WorldDebug;
 }
 
 // A mount split into steps: each `yield` is a point where the page may run other work before the next step, and a

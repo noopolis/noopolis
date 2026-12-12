@@ -3,7 +3,7 @@ import math
 from fleet_mesh import Model, black, glass, rim, rubber, steel, white
 
 
-def car(kind, size, near):
+def car(kind, size, near, service=False):
     body = Model(near)
     half, side, top = size["length"]/2,size["width"]/2,size["height"]
     taxi = kind in ("taxi","tall-taxi")
@@ -59,7 +59,8 @@ def car(kind, size, near):
                     body.tube(rubber,arch(index),arch(index+1),.027,4)
         if near:
             body.side(rubber,0,.28,edge,.96*half,.092)
-            body.side("stripe" if van or taxi else steel,0,belt-.14,edge+hand*.004,
+            if not service:
+                body.side("stripe" if van or taxi else steel,0,belt-.14,edge+hand*.004,
                       half*1.81,.118 if van or taxi else .024)
             for along in [split,base-.12,rear+.12]:
                 body.side(black,along,belt-.315,edge+hand*.006,.015,.47)

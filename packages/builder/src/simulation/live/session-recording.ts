@@ -76,6 +76,12 @@ export class RecordingStore {
     return packed ? { tick: this.ticks[at]!, line: strFromU8(inflateSync(packed)) } : null;
   }
 
+  /** Up to `max` lines recorded after `tick`, oldest first. */
+  scan(tick: number, max: number): { tick: number; line: string }[] {
+    const from = this.firstAtOrAfter(tick + 1);
+    return this.ticks.slice(from, from + max).map((at, index) => ({ tick: at, line: strFromU8(inflateSync(this.lines[from + index]!)) }));
+  }
+
   stats(): RecordingStats {
     return { count: this.ticks.length, bytes: this.size, firstTick: this.ticks[0] ?? -1, lastTick: this.ticks.at(-1) ?? -1 };
   }
@@ -114,8 +120,17 @@ export class RecordingStore {
 export interface RecordingAdd { type: "add"; tick: RecordedTick }
 export type RecordingRequest =
   | { type: "source"; port: MessagePort; project?: string | undefined }
-  | { type: "read"; id: number; tick: number; after?: boolean };
-export interface RecordingReply { id: number; found: { tick: number; line: string } | null }
+  | { type: "read"; id: number; tick: number; after?: boolean }
+  | { type: "scan"; id: number; after: number; max: number };
+/** What happened on one recorded tick, without its frame: the events console reads these. */
+export type ScannedTick = Omit<RecordedTick, "frame"> & { tick: number };
+export interface RecordingReply { id: number; found: { tick: number; line: string } | null; ticks?: ScannedTick[] }
+
+/** A recorded tick's events, messages and act results, read from its line. */
+export function scannedTick(line: string): ScannedTick {
+  const { frame, simTime, localMinute, events, messages, actResults } = readRecordingLine(line);
+  return { tick: frame.tick, simTime, localMinute, events, messages, actResults };
+}
 export interface RecordingPort { onmessage: ((event: { data: RecordingRequest }) => void) | null; postMessage(reply: RecordingReply): void }
 
 /**
@@ -126,6 +141,10 @@ export function attachRecordingPort(port: RecordingPort, store = new RecordingSt
   let source: MessagePort | undefined, ready = Promise.resolve();
   let active: string | undefined, db: IDBDatabase | null = null;
   port.onmessage = ({ data }) => {
+    if (data.type === "scan") {
+      void ready.then(() => port.postMessage({ id: data.id, found: null, ticks: store.scan(data.after, data.max).map((row) => scannedTick(row.line)) }));
+      return;
+    }
     if (data.type === "read") {
       void ready.then(() => port.postMessage({ id: data.id, found: store.read(data.tick, data.after) }));
       return;
