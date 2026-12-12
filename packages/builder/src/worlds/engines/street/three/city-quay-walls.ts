@@ -9,8 +9,10 @@ import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap, MapRings } from "../layout/city-map-data.ts";
 import { BRIDGE_Y, GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
+import { onBridgeDeck } from "./city-bridge-decks.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 
+const STEEL = rgb("#475753");
 const BRICK = rgb("#7a4334"), STAIN = rgb("#3a3a2e"), STONE = rgb("#a19c93"), ARCH = rgb("#6f3c2e"), SOFFIT = rgb("#4a2a22");
 // The wall's top, at the coping (city-ground.ts), the stone band under it, how far under the water the wall reaches and
 // the wall darkens from the stone down to the water's weathering.
@@ -32,6 +34,13 @@ function face(sink: BackdropSink, a: Point2, b: Point2, bottom: number, top: num
   sink.vertex(a[0], bottom, a[1], low, light);
   sink.vertex(b[0], top, b[1], high, light);
   sink.vertex(a[0], top, a[1], high, light);
+}
+
+/** The coping stops at a crossing. Water polygons also meet mid-channel and trace the piers. */
+export function exposedBank(map: CityMap, a: Point2, b: Point2, inward: number): boolean {
+  const x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, dx = b[0] - a[0], dz = b[1] - a[1];
+  const scale = inward * PROBE / (Math.hypot(dx, dz) || 1);
+  return !onBridgeDeck(map, x, z) && !onWater(map, x + dz * scale, z - dx * scale);
 }
 
 /** Each edge of the given water areas with land behind it (a quay), with the unit normal pointing out over the water,
@@ -77,9 +86,9 @@ function drawArch(sink: BackdropSink, arch: BridgeArch): void {
     const dx = points[i + 1]![0] - points[i]![0], dz = points[i + 1]![1] - points[i]![1], len = Math.hypot(dx, dz) || 1;
     for (const [edge, side] of [[left, 1], [right, -1]] as const) {
       const a = edge[i]!, b = edge[i + 1]!, light = wallLight(-dz / len * side, dx / len * side);
-      sink.quad([a[0], under(i), a[1]], [b[0], under(i + 1), b[1]], [b[0], BRIDGE_Y, b[1]], [a[0], BRIDGE_Y, a[1]], ARCH, light);
+      sink.quad([a[0], under(i), a[1]], [b[0], under(i + 1), b[1]], [b[0], BRIDGE_Y, b[1]], [a[0], BRIDGE_Y, a[1]], arch.flat ? STEEL : ARCH, light);
     }
     const l0 = left[i]!, l1 = left[i + 1]!, r0 = right[i]!, r1 = right[i + 1]!;
-    sink.quad([l0[0], under(i), l0[1]], [l1[0], under(i + 1), l1[1]], [r1[0], under(i + 1), r1[1]], [r0[0], under(i), r0[1]], SOFFIT, 0.8);
+    sink.quad([l0[0], under(i), l0[1]], [l1[0], under(i + 1), l1[1]], [r1[0], under(i + 1), r1[1]], [r0[0], under(i), r0[1]], arch.flat ? STEEL : SOFFIT, 0.8);
   }
 }

@@ -13,6 +13,8 @@ import { parisLantern } from "../layout/skin-paris.ts";
 import { tokyoLampPost } from "../layout/skin-tokyo-streetscape.ts";
 import { parkedFiets } from "../layout/amsterdam-fiets.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
+import { onWater } from "../layout/city-bridge-arches.ts";
+import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { rgb, type BackdropSink, type GroundSink } from "./city-backdrop-sink.ts";
 import { Layer } from "./city-ground-layers.ts";
@@ -167,6 +169,9 @@ function barrier(sink: BackdropSink, index: DetailIndex, n: number, segments: re
   const every = kind === "fence" ? 1 : 0.6;
   for (const i of segments) {
     const a = line.points[i]!, b = line.points[i + 1]!;
+    // Bridge rails already follow the deck outline. A barrier spanning open water (a lock or a
+    // shipping channel) must not put a street-level railing across the road above it.
+    if (kind === "railing" && waterLevel(city) < WATER_Y && onWater(index.map, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2)) continue;
     const da = liftAt(a), db = liftAt(b);
     if (railSpan(sink, kind, a, b, WALK_Y + da, WALK_Y + db, height)) continue;
     for (const h of kind === "fence" ? [0.15, 0.45] : [0.38]) beam(sink, [a[0], WALK_Y + da + h, a[1]], [b[0], WALK_Y + db + h, b[1]], 0.025, color);
@@ -191,6 +196,7 @@ function quay(sink: BackdropSink, index: DetailIndex, n: number, segments: reado
   for (const i of segments) {
     const a = line.points[i], b = line.points[i + 1];
     const dh = terrain && a && b ? index.map.groundOffset((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) + terrainLayerLift(Layer.quay) : 0;
+    if (sunken && a && b && !exposedBank(index.map, a, b, water)) continue;
     const topY = COPING_Y + dh;
     stripPiece(sink, left, right, i, 0, 1, topY, coping);
     edgeFace(sink, edge, i, sunken ? GROUND_Y + 0.006 : WATER_Y, topY, quayWall);

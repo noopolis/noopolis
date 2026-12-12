@@ -111,6 +111,8 @@ export class Obstacles {
       if (i % 20 === 19) yield;
       obstacles.file(rings, boat);
     }
+    // A mapped pier can also carry a building tag. Its footprint blocks even the lowest boat.
+    for (const way of map.ways) for (const pier of way.piers ?? []) obstacles.file([pier], true);
     return obstacles;
   }
 

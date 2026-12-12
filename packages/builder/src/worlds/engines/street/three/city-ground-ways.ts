@@ -13,7 +13,8 @@ import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
-import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
+import { deckWidth } from "../layout/city-map-way-width.ts";
+import { ribbonEdges } from "./city-backdrop-lines.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
@@ -172,10 +173,10 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
   const tapered = taperedLine(baseLine, half, adj);
   if (bridge) {
     if (tapered) {
-      const deckExtra = Math.max(0, backdropWayWidth(way.kind) / 2 - half);
+      const deckExtra = Math.max(0, deckWidth(way) / 2 - half);
       variableRibbon(sink, Layer.minor, tapered.points, tapered.halfs, (h) => h + deckExtra, () => 0, BRIDGE_Y + 0.002, palette.deck, undefined, map, true);
     } else {
-      ribbon(sink, Layer.minor, line, backdropWayWidth(way.kind) / 2, 0, BRIDGE_Y + 0.002, palette.deck, undefined, map, true);
+      ribbon(sink, Layer.minor, line, deckWidth(way) / 2, 0, BRIDGE_Y + 0.002, palette.deck, undefined, map, true);
     }
   }
   if (tapered) {
@@ -234,8 +235,13 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
 function path(sink: GroundSink, way: MapWay, coverAt: CoverAt, palette: GroundPalette, map?: CityMap): void {
   const bridge = !!(way.flags & WAY_BRIDGE);
   const profile = wayProfile(way), y = bridge ? profile.y : SIDEWALK_Y - 0.0005;
+  if (bridge && way.bridge) {
+    ribbon(sink, Layer.path, way.points, deckWidth(way) / 2, 0, BRIDGE_Y + 0.002, palette.deck);
+  }
   if (way.kind !== "footway") {
-    ribbon(sink, Layer.path, cleaned(way.points), profile.half, 0, y, pathLook(palette)[way.kind]!, undefined, map, bridge);
+    const surface = way.bridge?.surface;
+    const look = surface === "paving_stones" ? palette.clinker : surface === "wood" ? palette.cover.pier : pathLook(palette)[way.kind]!;
+    ribbon(sink, Layer.path, cleaned(way.points), profile.half, 0, y, look, undefined, map, bridge);
     return;
   }
   const { points } = lineOf(way.points), under = (a: Point2, b: Point2): CoverKind | undefined => coverAt((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)?.kind;

@@ -7,7 +7,7 @@ import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.t
 import type { CityMap } from "./city-map-data.ts";
 import { CITY_UNIT, WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
 import { BRIDGE_Y } from "./city-map-levels.ts";
-import { DECK_WIDTHS } from "./city-map-way-width.ts";
+import { deckWidth } from "./city-map-way-width.ts";
 
 // How thick a deck stands over its arch's crown, how high the arch springs from the water, and how far it reaches into
 // the quay wall at either end.
@@ -17,6 +17,7 @@ const STEP = 1;
 
 export interface BridgeArch {
   way: number;
+  flat?: boolean;
   // The deck's middle line from one quay to the other, in STEP pieces, and how far along it each point lies.
   points: Point2[];
   along: number[];
@@ -44,6 +45,7 @@ export function onWater(map: CityMap, x: number, z: number): boolean {
 
 /** The underside's height over the water at a fraction of the arch's span (0 and 1 at the walls). */
 export function archLift(arch: BridgeArch, t: number): number {
+  if (arch.flat) return arch.rise;
   const u = Math.min(1, Math.abs(2 * t - 1));
   return SPRING + (arch.rise - SPRING) * Math.cbrt(1 - u * u * u);
 }
@@ -72,7 +74,12 @@ export function* bridgeArchSteps(map: CityMap, water: number): Generator<void, B
       let j = i;
       while (j < wet.length && wet[j]) j++;
       const run = extend(pts.slice(i, j + 1));
-      if (run.length >= 3) list.push(archOf(index, run, DECK_WIDTHS[way.kind] / 2, water, rise));
+      if (run.length >= 3) {
+        const arch = archOf(index, run, deckWidth(way) / 2, water, rise);
+        const span = way.bridge;
+        if (span?.movable || span?.structure === "beam" || span?.structure === "truss") arch.flat = true;
+        list.push(arch);
+      }
       i = j;
     }
   }
