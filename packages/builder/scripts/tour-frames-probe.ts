@@ -15,7 +15,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { emptyWorkspace } from "@noopolis/model";
-import { amsterdamSociety } from "../src/simulation/cities/index.ts";
+import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import { armFrames, measure, summary, type Frame, type LongTask } from "./frame-probe-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
@@ -24,7 +24,8 @@ import { openWithWorkspace } from "./workspace-driver.ts";
 const CAP = Number(process.env["PROBE_TOUR_MS"] ?? 300000), SHEET_MS = Number(process.env["PROBE_SHEET_MS"] ?? 3500);
 
 async function open(page: Page, origin: string): Promise<void> {
-  const project = amsterdamSociety();
+  // Amsterdam as the Library opens it, with its mix of bodies.
+  const project = registryDocument("society/amsterdam");
   project.liveSession = { ...project.liveSession, startMinute: 7 * 60, speed: 60 };
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.rootGroupId || project.id,
     outline: false, inspectorOpen: false, cityTourOffer: true };
@@ -50,8 +51,8 @@ const label = (page: Page): Promise<string> => page.evaluate(() => {
   return d["tourShot"] ?? (d["tourChapters"] ? "chapter-" + d["tourChapters"] + "-" + (d["tourChapter"] ?? "") : d["tour"] ?? "none");
 });
 
-async function sheet(page: Page, out: string): Promise<{ shot: string; at: number; card: string; bubbles: string[] }[]> {
-  const shots: { shot: string; at: number; card: string; bubbles: string[] }[] = [];
+async function sheet(page: Page, out: string): Promise<{ shot: string; at: number; card: string; bubbles: string[]; following: string; cutaway: string }[]> {
+  const shots: { shot: string; at: number; card: string; bubbles: string[]; following: string; cutaway: string }[] = [];
   const start = Date.now();
   await play(page);
   let seen = "";
@@ -69,6 +70,9 @@ async function sheet(page: Page, out: string): Promise<{ shot: string; at: numbe
       const text = await page.evaluate(() => ({
         card: document.querySelector(".city-story")?.textContent?.replace(/\s+/g, " ").trim() ?? "",
         bubbles: Array.from(document.querySelectorAll(".tour-message"), (b) => b.textContent?.replace(/\s+/g, " ").trim() ?? ""),
+        // Who the shot follows and which building it has open, to check against the names its words use.
+        following: document.querySelector<HTMLElement>(".orbit-pane")?.dataset["following"] ?? "",
+        cutaway: document.querySelector<HTMLElement>(".orbit-pane")?.dataset["cutaway"] ?? "",
       }));
       shots.push({ shot: now, at: Math.round((Date.now() - start) / 1000), ...text });
       console.log(file, now, JSON.stringify(text));
