@@ -238,8 +238,10 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   });
   const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options.keepPartyWalls);
   const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
-  for (const [i, s] of drawn.entries()) {
-    if (i && i % STEP_BUILDINGS === 0) yield;
+  let work = 0;
+  for (const s of drawn) {
+    if (work >= STEP_BUILDINGS) { work = 0; yield; }
+    work += 1 + (s.model?.pieces.length ?? 0) / PIECES_A_HOUSE;
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
@@ -255,7 +257,9 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   }
 }
 
-const STEP_BUILDINGS = 24;
+// A step draws about STEP_BUILDINGS houses' worth: a real roof of many pieces (a hotel's) counts as one house more for
+// every PIECES_A_HOUSE of them.
+const STEP_BUILDINGS = 24, PIECES_A_HOUSE = 4;
 
 /** The shells of `plain` as the backdrop dresses them, and the party walls they share with each other and `around`. */
 export const dressedShells = (...args: Parameters<typeof dressedShellsInSteps>): { drawn: Shell[]; party: PartyWalls<Shell> } =>
