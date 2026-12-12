@@ -54,3 +54,21 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
     },
   };
 }
+
+// Only where idle slices run can a live frame leave work for later; elsewhere (plain Node) it is done at once.
+export const deferred = "requestIdleCallback" in globalThis;
+
+// Runs work a live frame asked for and would not wait on, in slices, and again whenever more is asked for.
+export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, void>): { ask(): void; dispose(): void } {
+  let running: IdlePreparer | undefined, disposed = false;
+  return {
+    ask() {
+      if (running || disposed) return;
+      const run = running = createIdlePreparer(steps());
+      const done = run.whenPrepared(true);
+      if (done) void done.then(() => { if (running === run) running = undefined; });
+      else running = undefined;
+    },
+    dispose() { disposed = true; running?.dispose(); },
+  };
+}

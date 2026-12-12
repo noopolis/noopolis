@@ -10,7 +10,8 @@
 // every timed stretch (1 by default; 0.1 checks the probe itself), PROBE_LONG the last stretch in seconds (60).
 // PROBE_TRACE=<file> also writes a Chrome trace with CPU samples, which perf-trace-blame.ts reads.
 // NOOPOLIS_CPU_THROTTLE=4 slows the main thread fourfold, standing in for a laptop. Unless PROBE_BERLIN=0 it then
-// opens Berlin and follows the first 20 s of its city tour (map tiles stream in as the camera lands on the street).
+// opens Berlin and follows the first 20 s of its city tour (map tiles stream in as the camera lands on the street),
+// traced to <file>.berlin.json under PROBE_TRACE. PROBE_AMSTERDAM=0 skips Amsterdam and measures Berlin alone.
 import { writeFile } from "node:fs/promises";
 import type { CDPSession, Page } from "playwright-core";
 import { launchChrome } from "./chrome-driver.ts";
@@ -148,16 +149,21 @@ function stats(gaps: number[], tasks: number[]): Record<string, number> {
 
 const take = (page: Page): Promise<State> => page.evaluate(() => (window as unknown as { __lagTake(): State }).__lagTake());
 
+const TRACED = ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-v8.cpu_profiler", "v8.execute", "toplevel", "blink.user_timing"];
+
 // Opens Berlin and follows the first stretch of its city tour from the moment it starts.
 async function berlinTour(browser: Awaited<ReturnType<typeof launchChrome>>, origin: string): Promise<State> {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SCALE });
   await open(page, origin, null, berlinSociety());
   await page.locator(".city-story-resume").waitFor({ state: "attached", timeout: 60000 });
   await page.evaluate(() => document.querySelector<HTMLButtonElement>(".city-story-resume")?.click());
+  const trace = process.env["PROBE_TRACE"];
+  if (trace) await browser.startTracing(page, { path: trace.replace(/(\.json)?$/, ".berlin.json"), screenshots: false, categories: TRACED });
   await page.locator('.orbit-pane[data-tour="playing"]').waitFor({ timeout: 60000 });
   await phase(page, "berlin-tour");
   await idle(page, ms(20000));
   await phase(page, "");
+  if (trace) await browser.stopTracing();
   const state = await take(page);
   await page.close();
   return state;
@@ -173,21 +179,19 @@ function blame(frames: State["frames"]): string[] {
   return [...total].sort((a, b) => b[1] - a[1]).slice(0, 15).map(([key, value]) => value + " ms  " + key);
 }
 
-async function run(origin: string, out: string | undefined): Promise<void> {
-  const site = origin === "dist" ? await serveDist() : null;
-  const browser = await launchChrome();
-  try {
+// Plays Amsterdam through its stretches: the frames, how long it took to load and the heap at the start and the end.
+async function amsterdam(browser: Awaited<ReturnType<typeof launchChrome>>, origin: string) {
+  {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: SCALE });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     const started = Date.now();
-    await open(page, site ? site.origin : origin, OVERVIEW);
+    await open(page, origin, OVERVIEW);
     await settled(page);
     const loadMs = Date.now() - started;
     const cdp = await page.context().newCDPSession(page);
     const trace = process.env["PROBE_TRACE"];
-    if (trace) await browser.startTracing(page, { path: trace, screenshots: false,
-      categories: ["devtools.timeline", "disabled-by-default-devtools.timeline", "disabled-by-default-v8.cpu_profiler", "v8.execute", "toplevel", "blink.user_timing"] });
+    if (trace) await browser.startTracing(page, { path: trace, screenshots: false, categories: TRACED });
     const heapStart = await heap(cdp);
     await play(page);
 
@@ -229,6 +233,17 @@ async function run(origin: string, out: string | undefined): Promise<void> {
     if (trace) await browser.stopTracing();
     const state = await take(page);
     await page.close();
+    return { state, loadMs, heapStart, heapEnd, errors };
+  }
+}
+
+async function run(origin: string, out: string | undefined): Promise<void> {
+  const site = origin === "dist" ? await serveDist() : null;
+  const browser = await launchChrome();
+  try {
+    const { state, loadMs, heapStart, heapEnd, errors } = process.env["PROBE_AMSTERDAM"] === "0"
+      ? { state: { gaps: [], tasks: [], frames: [] } as State, loadMs: 0, heapStart: null, heapEnd: null, errors: [] as string[] }
+      : await amsterdam(browser, site ? site.origin : origin);
     if (process.env["PROBE_BERLIN"] !== "0") {
       const berlin = await berlinTour(browser, site ? site.origin : origin);
       state.gaps.push(...berlin.gaps); state.tasks.push(...berlin.tasks); state.frames.push(...berlin.frames);

@@ -21,6 +21,8 @@ export interface VisitorArea<S extends object> {
   extra?(): Iterable<S>;
   // The heavy part of points() in steps, run before the first frame so booking guests stays short.
   ready?(): WorkSteps<void>;
+  // Whether ready() has run, so points() is cheap.
+  isReady?(): boolean;
   outside?(id: string): S | undefined;
 }
 // A standing place in a furnished room and the walk from the door to it; at a venue's guest place, the way the guest
@@ -377,7 +379,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
       area = { scope: floor, points: () => points ??= seatsFirst(passage),
         // A full room offers the floor's other rooms, never a back room only staff use.
         *extra() { for (const other of passages) if (other !== passage && !other.staffOnly) yield* spotsOf(other); },
-        *ready() { yield* surfaceSteps(); } };
+        *ready() { yield* surfaceSteps(); }, isReady: () => prepared !== undefined };
       rooms.set(passage, area);
     }
     return area;

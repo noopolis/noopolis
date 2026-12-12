@@ -50,6 +50,8 @@ export interface FootprintFloor extends WalkFloor {
 }
 
 const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
+// The faces turned into the world in one step.
+const PLACE_FACES = 3000;
 // The home rooms someone stands at the window of; the street front is the plan's -x (place-frame.ts).
 const WINDOW_ROOMS = new Set(["living", "apartment", "kitchen", "bedroom"]);
 
@@ -58,8 +60,9 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
   return finishSteps(footprintFloorInSteps(place, index, mesh));
 }
 
-/** The same floor in steps: its cut into rooms, then a room a step. */
-export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
+/** The same floor in steps: its cut into rooms, then a room a step. Unless `lit`, a home room's light is not baked, for
+ * callers that read only where the floor is (a room's guest places), as the bake is most of a big floor's cost. */
+export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink, lit = true): WorkSteps<FootprintFloor> {
   const { frame } = place, { layout } = frame, k = bodyScale(layout);
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
   const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.ceilings?.[index] ?? frame.levels[index + 1] ?? base + 1) - .05;
@@ -76,7 +79,10 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   shell.tag(place.id);
   const underground = !!frame.underground;
   if (!underground) for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
+  yield;
+  // A landmark's fixtures (pews, pillars, a vault) are laid out on first ask, a step of their own.
   const fixtures = frame.fixtures?.[index];
+  yield;
   const { pieces, lanes } = floorCut(frame, rooms);
   yield;
   // A floor of fixtures alone (a station's platforms) has no hall to its rooms. A finish paves the ground floor's hall
@@ -120,8 +126,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
     // A home's rooms have their light baked (room-light.ts): the floor is laid once the furniture is known.
-    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), lit = full && !underground && isHomeRoom(place, room);
-    if (!lit) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
+    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), baked = lit && full && !underground && isHomeRoom(place, room);
+    if (!baked) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
     plankSeams(shell, room, rect, k, .132 * k, finish);
     if (!open) wallsOf(walls, piece, k);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
@@ -143,7 +149,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
-    const light = lit ? roomLight(rect, glazed, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
+    const light = baked ? roomLight(rect, glazed, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
     if (light) litFloor(shell, piece.piece, .13 * k, floorColor, light, k);
     const spin = turn > 0 ? 0 : Math.PI, own = (id: string): string => id.startsWith("kit/") ? `${index}.${i}:${id}` : id;
     for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }),
@@ -170,13 +176,26 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   suiteDoors(shell, walls, pieces, k, .62 * k);
   if (rooms.some((room) => room.type === "attic")) hoist(shell, frame, k, ceiling - base, finish);
   walls.draw(shell);
-  if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
-  if (full) furniture.push(...wellView(frame, index, k).map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
+  yield;
+  // Into the world a few thousand faces a step: a landmark's floor holds tens of thousands.
+  function* placed(from: readonly MeshFace[], into: MeshFace[], owner?: string): WorkSteps<void> {
+    for (let i = 0; i < from.length; i++) {
+      if (i && i % PLACE_FACES === 0) yield;
+      const face = from[i]!;
+      into.push({ ...face, ...(owner && { owner }), points: face.points.map(plan) });
+    }
+  }
+  if (full && fixtures) yield* placed(fixtures.faces, furniture, place.id);
+  if (full) yield* placed(wellView(frame, index, k), furniture, place.id);
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
+  yield;
   // The floor above a flight opens over it: the well shows the flights up from below.
   const opened = down ? cutFlat(openWells(shell.faces, frame, index, .14 * k), wellRect(site, down), .14 * k) : openWells(shell.faces, frame, index, .14 * k);
   const stepFaces = "faces" in steps ? steps.faces : [];
-  const faces = [...[...opened, ...stepFaces].map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
+  const faces: MeshFace[] = [];
+  yield* placed([...opened, ...stepFaces], faces);
+  // One at a time: a landmark's furniture is too many faces to pass as arguments.
+  for (const face of furniture) faces.push(face);
   const aisle = wellAisle(frame, index, k);
   const walk = projectWalkFloor(walkable({ hallZ, aisle, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);

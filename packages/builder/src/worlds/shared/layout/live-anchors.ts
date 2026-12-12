@@ -50,14 +50,18 @@ type StreetLocator = Located & {
   // Works out, a room a step, each floor where a place's people stay: what the first frames place them on. A step may
   // yield a promise to wait for (floors a worker is planning).
   prepare(): Steps<void>;
+  // Works out, a step at a time, the guest places asked for while they were not ready (see `deferGuests`).
+  catchUp(): Steps<void>;
 };
 type BuildingScene = WalkFloor & { seats: (DrawnSeat & { room: string })[] };
 
-export function streetLocator(city: StreetCity, project: Society, resolve: ResolveSite): StreetLocator {
+// With `deferGuests`, a guest whose floor's guest places are not worked out yet is `pending` instead of working them
+// out at once (a large floor's furniture is more than one frame), and `catchUp` works them out.
+export function streetLocator(city: StreetCity, project: Society, resolve: ResolveSite, deferGuests = false): StreetLocator {
   const groups = new Map<string, Team>(project.teams.map((t) => [t.id, t]));
   const interiors = new Map<string, GuestFloor<WorldFloor>>(), walks = new WeakMap<LocatedBuilding, ReturnType<typeof indoorWalk>>();
   const beds = new WeakMap<LocatedSite, Map<string, PlacedBedSite>>(), parks = new WeakMap<LocatedBuilding, GuestArea>();
-  const outdoors = outsideVisitorSpaces(city);
+  const outdoors = outsideVisitorSpaces(city), waiting = new Set<GuestArea>();
   function interior(building: LocatedBuilding, floor: number): GuestFloor<WorldFloor> {
     return finishSteps(interiorSteps(building, floor));
   }
@@ -67,9 +71,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     if (!scene) {
       // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
       const drawn = yield* floorInPlanInSteps(building, floor, anchorsOnly);
-      // A floor asked for at once meanwhile keeps the one it got.
+      // A floor asked for at once meanwhile keeps the one it got. Guest places read only where the floor is, not its light.
       scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, function* () {
-        return (yield* floorInPlanInSteps(building, floor, undefined)).faces;
+        return (yield* floorInPlanInSteps(building, floor, undefined, false)).faces;
       }) };
       interiors.set(key, scene);
     }
@@ -141,6 +145,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     const inside = interior(building, floor);
     const seat = common ? undefined : inside.seats.find((s) => s.p.id === agentId && (!room || !s.room || s.room === room.key));
     const area = seat ? undefined : guestArea(site, room, agentId, false, common);
+    if (deferGuests && area?.isReady?.() === false) { waiting.add(area); return { siteId: building.id, offstage: true, pending: true }; }
     const visit = area ? reserve(area, agentId) : undefined;
     if (!seat && !visit) return { siteId: building.id, offstage: true };
     if (visit && isStanding(visit)) return { ...visit, siteId: building.id, door: building.entrance };
@@ -213,6 +218,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
       }
     }
     yield* reserve.ready();
+  };
+  locate.catchUp = function* () {
+    for (const area of waiting) { if (area.ready) yield* area.ready(); waiting.delete(area); yield; }
   };
   return locate;
 }
