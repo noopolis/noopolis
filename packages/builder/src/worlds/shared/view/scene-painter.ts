@@ -241,7 +241,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,
-          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow),
+          focus === undefined ? overlay?.focus : focus, sections, lit.day, lit.glow,
+          quality.shadows !== "none" && lit.sun && lit.sun.shadowStrength > .01 ? lit.sun.shadowDirection : undefined),
         ...(groundCut && { groundCut }), base, districts: titled,
         traffic: moving, ...(dots && dots.count > 0 && { dots }), layers,
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,

@@ -14,6 +14,7 @@ import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
 import { trafficWorldPointShader } from "./shader-chunks.ts";
 
+import { shadowRegion } from "./map-tiles-view.ts";
 import type { Bounds3 } from "./occlusion.ts";
 
 export interface ShadowCaster {
@@ -308,19 +309,7 @@ export class SunShadowPass {
     const ux = Ly * rz - Lz * ry, uy = Lz * rx - Lx * rz, uz = Lx * ry - Ly * rx;
 
     const ceiling = Math.min(48, Math.max(14, reach * 0.05));
-    let [cx0, , cz0] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);
-    const maxRadius = Math.min(reach * 1.4, (Math.max(view.w, view.h) / Math.max(view.scale, 0.01)) * 1.6);
-    // At street level a ray above the horizon reaches the far plane. Fit around
-    // the visible street ahead so nearby buildings and trees still cast shadows.
-    const eye = view.perspective?.eye;
-    if (eye && (eye[1] ?? 0) < ceiling) {
-      const x = eye[0] ?? 0, z = eye[2] ?? 0;
-      const dx = cx0 - x, dz = cz0 - z, distance = Math.hypot(dx, dz);
-      if (distance > maxRadius * .4) {
-        cx0 = x + dx * maxRadius * .4 / distance;
-        cz0 = z + dz * maxRadius * .4 / distance;
-      }
-    }
+    const { cx0, cz0, maxRadius } = shadowRegion(view, ceiling, reach);
 
     let minR = Infinity, maxR = -Infinity, minU = Infinity, maxU = -Infinity, minL = Infinity, maxL = -Infinity;
     const corners: readonly [number, number][] = [[0, 0], [view.w, 0], [view.w, view.h], [0, view.h]];
