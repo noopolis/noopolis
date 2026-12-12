@@ -32,16 +32,17 @@ import { streetFocusLock } from "./street-focus-lock.ts";
 import { streetDebug } from "./street-debug.ts";
 const still = { x: 0, y: 0 };
 // In steps: the drawn scene, the WebGL context and its buffer, then the controls with the first frame (nothing shows before it).
-export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount): MountSteps {
+export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions: shared, dressing }: WorldMount, layoutReady?: Promise<void>): MountSteps {
   const ui = world as StreetUi, actions = shared as StreetActions;
   const skin = sceneLayout(project);
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  yield streetFurniture(skin, art);
+  const furniture = streetFurniture(skin, art);
+  const ready = layoutReady || furniture ? Promise.all([layoutReady, furniture]) : undefined;
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   const { city, navigation, playback, painter, cut, visits, framePeople } =
-    yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui);
+    yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui, ready);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = cityHome;
   const { districts: districtViews, parents, resolve } = navigation;

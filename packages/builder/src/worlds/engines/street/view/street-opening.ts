@@ -48,13 +48,14 @@ function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, s
 
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
-  project: Society, ui: StreetUi) {
+  project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
   const painter = scenePainter(canvas);
   let playback: ReturnType<typeof streetLive> | undefined, ready = false;
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
     const warm = painter.warm();
+    if (layoutReady) yield layoutReady;
     const city = yield* scene;
     const navigation = streetNavigation(city, project);
     playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));

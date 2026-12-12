@@ -14,4 +14,3 @@ export * from "./three/civic-portrait.ts";
 export * from "./three/street-drawing.ts";
 export * from "./three/street-movement.ts";
 export * from "./view/street-finder-map.ts";
-export { streetFurniture } from "./view/street-opening.ts";

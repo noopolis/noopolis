@@ -177,13 +177,10 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       });
       // The engine mounts in slices that yield to the page; its first frame draws in the last one.
       // In a task of its own: starting the worker copies its few megabytes of code into a blob.
-      const laying = yieldToPage().then(() => layOutWorld(project));
-      laying.catch(() => {}); // awaited below, once the engines are in
+      let layoutFailed = false;
+      const laying = yieldToPage().then(() => layOutWorld(project)).then(laidOut, () => { layoutFailed = true; });
       loadWorlds().then(async (worlds) => {
-        if (open) void worlds.preloadSceneAssets(project, ui.focus);
-        await laying;
-        laidOut();
-        const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions), () => open);
+        const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions, laying), () => open && !layoutFailed);
         if (scene) mount(worlds, scene);
         drawn();
       }, drawn);

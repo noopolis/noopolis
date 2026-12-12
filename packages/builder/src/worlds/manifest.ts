@@ -4,7 +4,7 @@ import type { EngineId, WorldEngine, QualityTier } from "./core/index.ts";
 import { buildingEngine } from "./engines/building/index.ts";
 import { hierarchyEngine, LandmarkMeshes } from "./engines/hierarchy/index.ts";
 import {
-  streetEngine, streetFurniture, createFinderMap as finderMap, drawnNeighborhoodMesh, civicPortrait,
+  streetEngine, createFinderMap as finderMap, drawnNeighborhoodMesh, civicPortrait,
 } from "./engines/street/index.ts";
 import {
   createMountScene, type MountScene, type MountSceneInSteps, createSceneThumbnail, type SceneThumbnail,
@@ -18,20 +18,14 @@ import {
 // The lockdown rumor cutaway, painted on a 2D canvas over the world view (workbench/rumor).
 export { drawRumorMoment } from "./shared/view/index.ts";
 import { modelPortrait as portrait, qualityProfile, resolutionScale } from "./shared/three/index.ts";
-import { sceneLayout, worldBranch, type BodyLookId, type PlaceModel, type Society } from "@noopolis/model";
-import { renderLook, skins, type RenderLook } from "./core/index.ts";
+import type { BodyLookId, PlaceModel } from "@noopolis/model";
+import { renderLook, type RenderLook } from "./core/index.ts";
 
 export const worldEngines = {
   street: streetEngine,
   building: buildingEngine,
   hierarchy: hierarchyEngine,
 } as const satisfies Record<EngineId, WorldEngine>;
-
-// Decode the focused street's furniture while its city layout is still being prepared on the worker.
-export function preloadSceneAssets(project: Society, focus: string | null | undefined): Promise<void> | undefined {
-  const branch = worldBranch(project, focus), skin = skins.resolve(branch);
-  return skin.engine === "street" ? streetFurniture(sceneLayout(branch), skin.artSet) : undefined;
-}
 
 // Mounts the engine that draws the focused branch of a project into the world pane.
 // mountSceneInSteps yields to the page between the engine's steps; the world draws in the last one.
