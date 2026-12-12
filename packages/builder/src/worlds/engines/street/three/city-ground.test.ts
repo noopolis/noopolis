@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { cityById, cityIds } from "../layout/city-registry.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../layout/city-map-data.ts";
 import { Surface, groundFloats } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { DetailIndex } from "./city-detail-index.ts";
+import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawGround } from "./city-ground.ts";
 import { coverLookup, junctionsOf } from "./city-ground-ways.ts";
 
@@ -41,13 +43,18 @@ function surfaceAt({ ground: data }: { ground: Float32Array }, x: number, z: num
   return found;
 }
 
-describe("the Amsterdam ground", () => {
-  it("uses the mapped canal level for reflections and keeps the finish local to Amsterdam", () => {
-    const map = mapOf([]);
-    expect(cityBackdrop(map, new Set()).streetSurface?.waterY).toBe(waterLevel("amsterdam"));
-    expect(cityBackdrop({ ...map, city: "berlin" }, new Set()).streetSurface).toBeUndefined();
+it.each(cityIds())("selects the local modern finish and waterline for %s", (city) => {
+  const surface = cityBackdrop({ ...mapOf([]), city }, new Set()).streetSurface;
+  if (cityById(city).definition.era === "ancient") return expect(surface).toBeUndefined();
+  const palette = groundPalette(city);
+  expect(surface).toEqual({
+    waterY: waterLevel(city), waterLayer: Layer.water, quayGreen: palette.quayShadow.color[1],
+    dutchBrick: city === "amsterdam" || city === "amsterdam-ndsm",
   });
+  expect(palette.quayShadow.color[1]).not.toBe(palette.water.color[1]);
+});
 
+describe("the Amsterdam ground", () => {
   it("lets a side street cut through the sidewalk it meets and runs the kerb on round the corner", () => {
     const drawn = ground(mapOf([street([[-20, 0], [20, 0]]), street([[0, 0], [0, 20]])]));
     // A two-way street with no mapped width is 2.1 units wide, its sidewalks 0.72.

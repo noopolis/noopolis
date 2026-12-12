@@ -20,6 +20,8 @@ export class CanalSurface {
   readonly uniforms = {
     streetTile: { value: null as Texture | null },
     streetFinish: { value: false },
+    dutchBrick: { value: false },
+    quayGreen: { value: 0 },
     canalMirror: { value: null as Texture | null },
     mirrorSize: { value: new Vector2() },
     mirrorStrength: { value: 0 },
@@ -33,10 +35,12 @@ export class CanalSurface {
     canalMirror.value = null;
     if (!surface) return;
     streetTile.value ??= streetTexture();
-    const water = frame.backdrop?.sunken;
+    this.uniforms.dutchBrick.value = surface.dutchBrick;
+    this.uniforms.quayGreen.value = surface.quayGreen;
+    const layer = surface.waterLayer;
     const strength = frame.view.perspective ? 1 : Math.min(1, (frame.view.scale - 5) / 10);
-    if (!water || strength <= 0 || qualityProfile().tier === "low") return;
-    if (!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[water.layer + 1] ?? 0) > (layers[water.layer] ?? 0))) return;
+    if (strength <= 0 || qualityProfile().tier === "low") return;
+    if (!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[layer + 1] ?? 0) > (layers[layer] ?? 0))) return;
     for (const draw of draws) if (draw instanceof Mesh && draw.geometry.hasAttribute("facade")) this.scene.add(draw);
     if (!this.scene.children.length) return;
     mirrorProjection(camera.projectionMatrix, surface.waterY, this.camera.projectionMatrix);

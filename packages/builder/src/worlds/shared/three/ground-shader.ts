@@ -1,6 +1,6 @@
 // The ground of a real map drawn by the shader: each flat ground vertex carries its surface (clinker, asphalt, tiles,
 // grass, water...) and the direction it is laid in, and the fragment shader draws the bricks, joints, grain and
-// ripples from the world position, so no texture is needed and the pattern runs on across tiles and pieces. Ground
+// ripples from the world position, so the pattern runs on across tiles and pieces. Ground
 // draws first, layer by layer (scene-renderer.ts), so surfaces meet without fighting for depth. A ground vertex has
 // seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
 // strings and numbers: no three.js import.
@@ -67,6 +67,7 @@ flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
 uniform float nightGlow;
+uniform float quayGreen;
 uniform vec2 viewAway;
 uniform float viewTilt;
 out vec4 fragColor;
@@ -298,7 +299,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   if(code>.5&&code<1.5){
     if(sunShadowParams.x>=-0.5){
       if(streetFinish){
-        float bank=1.-smoothstep(.21,.29,albedo.g);
+        float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
         lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
       }else{
         // The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them.

@@ -158,8 +158,14 @@ export interface BackdropDraw {
   trees?: TreeFrame | null;
 }
 
-// The canal district's masonry and paving, and the plane reflecting its walls.
-export interface StreetSurface { readonly waterY: number }
+// Modern street finishes and the plane reflecting the mapped facades.
+export interface StreetSurface {
+  readonly waterY: number;
+  readonly waterLayer: number;
+  readonly quayGreen: number;
+  readonly dutchBrick: boolean;
+}
+
 /** Windows standing open (someone leaning out): a square grid of `size` cells `cell` wide from `origin` (x, z), each
  * cell's four bytes one bit a storey (bit k - 1 for storey k, up to 32), set where an opened pane lies. `key` names it. */
 export interface OpenWindows { key: string; origin: readonly [number, number]; cell: number; size: number; bits: Uint8Array }

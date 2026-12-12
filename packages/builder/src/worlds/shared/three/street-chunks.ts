@@ -2,19 +2,22 @@
 // mip level follows the surface even across a mortar joint or the repeat of the tile.
 export const streetUniforms = `
 uniform bool streetFinish;
+uniform bool dutchBrick;
 uniform sampler2D streetTile;
 `;
 
 export const masonryChunk = `
-vec3 masonry(vec3 paint,vec2 p,vec2 footprint,float seed){
+vec3 masonry(vec3 paint,vec2 p,vec2 footprint,float seed,bool stucco){
   float nearWall=1.-smoothstep(.05,.2,max(footprint.x,footprint.y));
   vec2 origin=fract(seed*vec2(.31,.53));
   vec4 surface=texture(streetTile,p/vec2(.80,.96)+vec2(origin.x,0.));
   float stain=texture(streetTile,p*vec2(.48,.16)+origin).g;
   float damp=1.-smoothstep(0.,.16+.68*stain,p.y);
   float weather=1.+.21*(stain-.5)-.28*damp;
-  // Pale plaster retains its finish. The Amsterdam brick palette is darker, even in sunlight.
-  float brick=1.-smoothstep(.245,.31,paint.g);
+  // Only Dutch brick includes black paint. Elsewhere pick out fired reds, leaving
+  // stucco fronts and pale stone with just dirt and fine grain.
+  float redClay=smoothstep(.10,.18,paint.r-paint.g)*(1.-smoothstep(.50,.62,paint.g));
+  float brick=stucco?0.:dutchBrick?1.-smoothstep(.245,.31,paint.g):redClay;
   float bond=1.-smoothstep(.012,.049,max(footprint.y,footprint.x*.4));
   vec3 clay=paint*(1.+(surface.b-.5)*vec3(.69,.58,.52));
   vec3 lime=paint*.75+vec3(.26,.23,.19)*shade;
@@ -30,7 +33,7 @@ vec3 paving(vec3 paint,vec2 u,vec2 p,float px,float n){
   float wear=texture(streetTile,p*.163).g;
   float mottling=.21*(grit.g-.5)+.19*(wear-.5)+.24*aggregate;
   float close=sharp(.16,px);
-  if(code>7.5&&code<8.5){
+  if(code>7.5&&(code<8.5||(!dutchBrick&&code<9.5))){
     // Worn tar with rough-edged repairs and an exposed aggregate underneath.
     float repair=smoothstep(.57,.62,wear+.13*(n-.5)+.09*(grit.g-.5));
     return paint*(1.+close*(mottling+.22*aggregate-.22*repair+.045));
