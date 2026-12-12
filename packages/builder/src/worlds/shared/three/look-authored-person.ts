@@ -192,14 +192,16 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       });
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
-        const paint = repaint ? repaint(own, (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3) : own;
+        const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
+        const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;
         const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
         // The canvas reads one paint per face. Keep the precise baked light in the corner shades for the GPU.
         // Rounding light to a different RGB byte on each face otherwise splits almost every smooth vertex.
-        // The heels' stocking band is skin on bare legs.
-        const material = name === "legs-heels" && paint === "lace" ? (underwear?.stockings ? shin : skin) : palette[paint]!;
+        // Stockings run from the shoe up to their band; on bare legs the band is skin.
+        const stocking = name === "legs-heels" && (paint === "lace" || paint === "skin" && height < .334);
+        const material = stocking ? (underwear?.stockings ? shin : skin) : palette[paint]!;
         const light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
         const unit = material === tinted ? 255 : 200;
         const flat = Math.min(1, Math.round(a * light * unit) / unit), ratio = light / flat;
