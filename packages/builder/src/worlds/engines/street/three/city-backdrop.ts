@@ -38,6 +38,7 @@ import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
+import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
@@ -135,7 +136,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
-      }, effectiveDetailCeiling, nearDetails),
+      }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
     ],
   };
   const land = new BackdropSink(1 << 10);

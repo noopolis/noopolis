@@ -3,7 +3,7 @@
 // furniture, barriers and quays as solids, and the paint on the roads in the ground's top layer.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
-import type { TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import type { TileBox, TileLevel, TileSpan } from "../../../shared/three/index.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { LAYERS } from "./city-ground-layers.ts";
 import { TILE, type DetailIndex } from "./city-detail-index.ts";
@@ -17,20 +17,27 @@ export const DETAIL_FROM = 6;
 // The highest a street-level mast reaches. An elevated viaduct deck sits above that.
 const CEILING = GROUND_Y + 3.6;
 
+/** What a city draws into each detail tile besides the map's parts: `box` gives the room it needs there (joined with
+ *  the parts' box), `floor` and `ceiling` how low and high it reaches. */
+export interface DetailExtra {
+  draw(sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>): void;
+  box?(column: number, row: number): TileBox | null;
+  floor?: number;
+  ceiling?: number;
+}
+
 /** The detail level over an index of the map, which `index` hands over once built. */
-export function cityDetail(
-  index: () => DetailIndex,
-  ceiling = CEILING,
-  extra?: (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void,
-): TileLevel {
+export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: DetailExtra): TileLevel {
   return {
     size: TILE,
     from: DETAIL_FROM,
-    floor: Math.min(GROUND_Y, WATER_Y),
-    ceiling,
+    floor: Math.min(GROUND_Y, WATER_Y, extra?.floor ?? Infinity),
+    ceiling: Math.max(ceiling, extra?.ceiling ?? -Infinity),
     box(column, row) {
       const { ways, rails, barriers, quays, furniture, platforms, box } = index().items(column, row);
-      return ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
+      const own = ways.length + rails.length + barriers.length + quays.length + furniture.length + platforms.length ? box : null;
+      const more = extra?.box?.(column, row) ?? null;
+      return own && more ? [Math.min(own[0], more[0]), Math.max(own[1], more[1]), Math.min(own[2], more[2]), Math.max(own[3], more[3])] : own ?? more;
     },
     build(column, row) {
       const detail = index(), items = detail.items(column, row), sink = new BackdropSink(1 << 16, detail.map.city);
@@ -40,7 +47,7 @@ export function cityDetail(
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
       const spans = extra ? new Map<number, TileSpan>() : undefined;
-      if (extra && spans) extra(sink, column, row, spans);
+      if (extra && spans) extra.draw(sink, column, row, spans);
       const props = sink.props.length ? { props: sink.props } : {};
       if (hasStreetscapeDetail(detail.map.city)) {
         const facades = new FacadeSink(1 << 14);

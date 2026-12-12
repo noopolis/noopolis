@@ -126,7 +126,7 @@ export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: r
     if (outer.length < 3) continue;
     const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));
     // From afar a real roof keeps only its main forms.
-    const model = shell.model && simplerRoof(shell.model, size, FAR_MAIN, FAR_PIECE);
+    const model = shell.model && simplerRoof(shell.model, building.rings, FAR_MAIN, FAR_PIECE);
     const flats = sink.floats / 6, walls = facades.floats / 10, light = 0.96 + (hashOf(building.index + 1) % 9) / 100;
     for (const ring of rings) {
       for (let i = 0; i < ring.length; i++) {

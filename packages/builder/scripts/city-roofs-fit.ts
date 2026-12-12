@@ -5,7 +5,7 @@
 // footprint uncovered. All in the footprint's frame (x along its long axis, z across, city-map-roof-model.ts RoofFrame),
 // regions as rectangles of its box and slopes snapped as the file writes them, so what is judged is what ships.
 // Units throughout (2.4 m each), heights above the ground.
-import { pieceAt, planeAt, RECT_STEP, roofHeight, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
+import { pieceAt, planeAt, RECT_STEP, roofHeight, roofRange, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
 
 type P = readonly [number, number];
 /** A roof face: its outer ring with each corner's height. */
@@ -179,7 +179,17 @@ export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[]
   if (!planed.length) return undefined;
   const samples = samplesOf(planed), cs = clusters(planed);
   const one = single(cs, samples);
-  if (one.bad <= ACCEPT || cs.length > 40) return one;
+  if (one.bad <= ACCEPT || cs.length > 40) return floored(one, planed, rings);
   const many = regional(cs, samples, rings, lo);
-  return costOf(many.model, samples) < costOf(one.model, samples) ? many : one;
+  return floored(costOf(many.model, samples) < costOf(one.model, samples) ? many : one, planed, rings);
+}
+
+// Planes fitted to faces over part of a footprint run on over the rest and may fall below every real roof point, even
+// below the ground, along its walls or within: the roof stops on a flat base at its lowest face corner there.
+function floored(fit: Fit, planed: readonly { face: Face }[], rings: readonly (readonly P[])[]): Fit {
+  if (fit.model.base > 0) return fit;
+  const floor = Math.max(0.1, Math.min(...planed.flatMap(({ face }) => face.map((p) => p[2]))));
+  const walls = rings.map((ring) => ring.map(([x, z]): [number, number] => [x, z]));
+  const low = Math.min(roofRange(fit.model, walls)[0], ...footprintPoints(rings).map(([x, z]) => roofHeight(fit.model, x, z)));
+  return low < Math.max(floor - OFF, 0) ? { ...fit, model: { ...fit.model, base: floor } } : fit;
 }

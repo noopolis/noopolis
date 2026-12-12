@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawRoofModel } from "./city-map-roof-draw.ts";
-import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
+import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 // A 4 by 10 unit house along x: a gable whose ridge runs along x at z = 2, eaves at 5 units, ridge at 7.
@@ -33,6 +33,22 @@ describe("real roofs", () => {
     expect(runHeights(gable, end[0]!, end[1]!)).toEqual([expect.closeTo(5, 2), expect.closeTo(7, 2)]);
   });
 
+  it("counts the low side of a step in the roof's range", () => {
+    // The gable over the first 6 units, and behind it a slope rising from 1 unit at the step to 5 at the end wall.
+    const behind: RoofModel = { base: 0, pieces: [stepped.pieces[0]!, { planes: [{ h: 1, x: 6, z: 2, gx: 1, gz: 0 }] }] };
+    expect(roofRange(behind, [house])[0]).toBeCloseTo(1, 2);
+  });
+
+  it("folds a side wall's top where a lean-to rises out of its flat base", () => {
+    // A slope from -1 at the front wall to 3 at the back, stopped on a base at 1: flat to z = 2, then rising.
+    const leanTo: RoofModel = { base: 1, pieces: [{ planes: [{ h: 1, x: 5, z: 2, gx: 0, gz: 1 }] }] };
+    const side = roofBreaks(leanTo, [0, 0], [0, 4]);
+    expect(side).toHaveLength(3);
+    expect(side[1]![1]).toBeCloseTo(2);
+    expect(runHeights(leanTo, side[0]!, side[1]!)).toEqual([expect.closeTo(1, 2), expect.closeTo(1, 2)]);
+    expect(runHeights(leanTo, side[1]!, side[2]!)).toEqual([expect.closeTo(1, 2), expect.closeTo(3, 2)]);
+  });
+
   it("steps down to the flat roof behind and up the dormer's cheeks", () => {
     expect(roofHeight(stepped, 8, 2)).toBeCloseTo(3);
     expect(roofHeight(stepped, 2.5, 0.5)).toBeCloseTo(6.4);
@@ -52,6 +68,23 @@ describe("real roofs", () => {
     drawRoofModel(stepped, [house], 0, { slope: () => undefined, side: () => { sides++; } });
     // The gable's end over the flat roof, and the dormer's front and two cheeks (its back meets the slope above it).
     expect(sides).toBeGreaterThanOrEqual(4);
+  });
+
+  it("stops a slope on its base, near and from afar, never below the real roof's lowest", () => {
+    let low = Infinity;
+    const leanTo: RoofModel = { base: 1, pieces: [{ planes: [{ h: 1, x: 5, z: 2, gx: 0, gz: 1 }] }] };
+    drawRoofModel(leanTo, [house], 0, { slope: (a, b, c) => { for (const p of [a, b, c]) low = Math.min(low, p[1]); }, side: () => undefined });
+    expect(low).toBeCloseTo(1, 5);
+    // A lean-to over the back 6 units, rising along x from 4, and a flat roof at 4 over the first 4: from afar the
+    // lean-to alone would run on down to 2 at the end wall.
+    const wing: RoofModel = { base: 0, pieces: [
+      { planes: [{ h: 4, x: 4, z: 2, gx: 0.5, gz: 0 }], region: [[4, -1], [11, -1], [11, 5], [4, 5]] },
+      { planes: [{ h: 4, x: 0, z: 0, gx: 0, gz: 0 }], region: [[-1, -1], [4, -1], [4, 5], [-1, 5]] },
+    ] };
+    const far = simplerRoof(wing, [house], 0.5, 0.2);
+    expect(far.pieces).toHaveLength(1);
+    expect(roofHeight(far, 0, 2)).toBeCloseTo(4, 5);
+    expect(roofHeight(far, 10, 2)).toBeCloseTo(7, 5);
   });
 
   it("reads back what it writes, in the footprint's frame", () => {

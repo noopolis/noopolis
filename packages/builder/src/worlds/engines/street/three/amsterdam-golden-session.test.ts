@@ -29,8 +29,8 @@ const GOLDEN: Golden = {
   // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
   // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
   // who leave by train. Places furnished as their own kind seat their staff and lay out their guests' places.
-  sessionBytes: 2512945,
-  session: "5695d852f8933844",
+  sessionBytes: 2538632,
+  session: "1ef164a8d6d29793",
 };
 
 describe("Amsterdam golden: session", () => {

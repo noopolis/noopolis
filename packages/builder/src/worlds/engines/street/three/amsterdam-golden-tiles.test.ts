@@ -21,9 +21,10 @@ const GOLDEN: Golden = {
   // it; a bridge's walls end where they come ashore. Squares keep off the water. Where two streets meet almost straight
   // on, the road between them turns at their kerbs' meeting point. Deep blocks pitch as rows of ridges, shops gable,
   // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets. Buildings with a 3D BAG roof
-  // wear it at every level, its main forms only from afar.
-  tileVertices: 6529182,
-  tileHash: "bd7734230fbde669",
+  // wear it at every level, its main forms only from afar, never below their ground. Houseboats float on their hull's
+  // band; its stripe, deck rails and fenders come with the street detail.
+  tileVertices: 8778201,
+  tileHash: "81e7f5f6508f51d6",
   sheds: "3171a402ab0ce3e9",
 };
 
