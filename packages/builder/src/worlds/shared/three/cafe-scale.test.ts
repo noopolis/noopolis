@@ -26,6 +26,9 @@ test("the shared café plan keeps fixture heights in metres in every scene", asy
       expect(h, name).toBeLessThanOrEqual(ranges[name][1]);
     }
   }
+  const ledge = m.faces.find(({ points }) => points.every(p => Math.abs((p[1]! - FLOOR) / MODEL_PER_METRE - 1.05) < .001)
+    && Math.max(...points.map(p => p[0]!)) - Math.min(...points.map(p => p[0]!)) > 4 * MODEL_PER_METRE);
+  expect(ledge, "raised customer ledge").toBeDefined();
   expect(height("counter")[0]).toBeCloseTo(.9);
   expect(height("counter").at(-1)).toBeCloseTo(1.05);
   for (const name of ["espresso", "grinder", "pastry-case"] as const)

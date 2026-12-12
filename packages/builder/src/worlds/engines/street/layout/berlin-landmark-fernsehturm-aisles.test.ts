@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { cafeService, floorInWorld, materialRgb, streetLocator, streetNavigation, type Placed } from "../../../shared/layout/index.ts";
+import { MODEL_PER_METRE, cafeService, floorInWorld, materialRgb, streetLocator, streetNavigation, type Placed } from "../../../shared/layout/index.ts";
 import { CORE_WALK_M, SPHERE_CORE_M } from "./berlin-landmark-fernsehturm-sphere.ts";
 import { SPHERE_CAFE_LOOK as LOOK } from "./skin-berlin-landmarks.ts";
 import { cityMapScene } from "./city-map-scene.ts";
@@ -18,7 +18,7 @@ const anchor = (id: string): Placed => {
   assert.ok(!found.offstage && found.inside?.floor === 2, id + " is in the Sphere café");
   return found;
 };
-const maker = anchor("crema-12"), runner = anchor("max-blackwood"), m = runner.interiorScale ?? 1;
+const maker = anchor("crema-12"), runner = anchor("max-blackwood"), m = (runner.interiorScale ?? 1) * MODEL_PER_METRE;
 // Every guest place in the room: guests one after another, each given its own place by the locator, until the room is
 // full and the next waits elsewhere.
 const guests = new Map<string, Placed>();
@@ -33,7 +33,9 @@ const service = cafeService(maker, runner, [...guests.values()][0]!.at, (id) => 
 // What stands in the way of a walker: every face of the café floor that rises between knee and chest height, seen from
 // above as a convex outline in the floor's plane.
 const floorY = service.maker[1];
-const obstaclesAtFloor = () => floorInWorld(cafe, 2).faces.map((face) => face.points).filter((points) => {
+const obstaclesAtFloor = () => floorInWorld(cafe, 2).faces
+  // The runner's standing placeholder is hidden when she walks.
+  .filter(face => face.figure !== "max-blackwood").map((face) => face.points).filter((points) => {
   const ys = points.map((p) => p[1] ?? 0), low = Math.min(...ys) - floorY, high = Math.max(...ys) - floorY;
   return high > .25 * m && low < 1.2 * m;
 }).map((points) => {
@@ -105,7 +107,8 @@ test("the regulars are shown to tables, not left standing at the counter while a
 
 test("the middle floor round the core is dressed with a rug, standing tables, plants and a pastry case", () => {
   const faces = floorInWorld(cafe, 2).faces, xs = faces.flatMap((f) => f.points.map((p) => p[0] ?? 0)), zs = faces.flatMap((f) => f.points.map((p) => p[2] ?? 0));
-  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const mid = (a: number[]): number => (a.reduce((p, q) => Math.min(p, q)) + a.reduce((p, q) => Math.max(p, q))) / 2;
+  const cx = mid(xs), cz = mid(zs);
   // Faces in a colour, whatever light their side takes: each channel scaled alike.
   const tinted = (rgb: readonly number[], hex: string): boolean => {
     const base = materialRgb(hex), k = (rgb[0] ?? 0) / base[0];
@@ -113,7 +116,7 @@ test("the middle floor round the core is dressed with a rug, standing tables, pl
   };
   const painted = (hex: string): { r: number; top: number }[] => faces.filter((f) => tinted(f.paint.rgb, hex))
     .map((f) => ({ r: Math.min(...f.points.map((p) => Math.hypot((p[0] ?? 0) - cx, (p[2] ?? 0) - cz))) / m, top: (Math.max(...f.points.map((p) => p[1] ?? 0)) - floorY) / m })).filter(({ top }) => top > -.05);
-  const band = (pieces: { r: number }[]): boolean => pieces.filter(({ r }) => r > SPHERE_CORE_M + CORE_WALK_M + .4 && r < 6.7).length >= 4;
+  const band = (pieces: { r: number }[]): boolean => pieces.filter(({ r }) => r > SPHERE_CORE_M + CORE_WALK_M + .4 && r < 6.7 / MODEL_PER_METRE).length >= 4;
   assert.ok(band(painted(LOOK.rug)), "a rug lies on the middle floor");
   assert.ok(band(painted(LOOK.standTop)) && painted(LOOK.standTop).some(({ top }) => top > 1), "standing tables stand there, their tops at bar height");
   assert.ok(band(painted(LOOK.pot)), "plants in pots");

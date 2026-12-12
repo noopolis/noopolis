@@ -14,7 +14,7 @@ import { BAR, CHAIR_OUT, STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
-const PASS_ALONG = BAR.pass, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = STAFF_TO_COUNTER - .21, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .44;
+const PASS_ALONG = BAR.pass, PICK_ALONG = .98, TILL_BACK = .43, OVER_COUNTER = STAFF_TO_COUNTER - .21, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .44;
 
 export interface CafeService extends ServiceSetup {
   /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */

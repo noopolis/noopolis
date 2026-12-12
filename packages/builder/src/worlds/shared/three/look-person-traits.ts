@@ -159,7 +159,7 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
     cane: elder && unitOf(id, 45) < .45,
     scarf: !child && garment !== "hoodie" && unitOf(id, 46) < .16,
     shirt, ownCut: !!picks.topCut,
-    palette: paletteOf([skin, hairColor, lower, accent, shortSleeves ? skin : garment === "jacket" || garment === "coat" ? accent : shirt,
+    palette: paletteOf([skin, hairColor, lower, accent, shortSleeves || diner ? skin : garment === "jacket" || garment === "coat" ? accent : shirt,
       tights ? pickOf(["#2a2a2e", "#5a3a3a", "#3a3f55"] as const, id, 47) : bareShins ? skin : lower,
       picks.shoes ? CLOTHES_COLORS[picks.shoes] : pickOf(shoeColors, id, 48), pickOf(eyeColors, id, 49)]),
     // A child of about seven stands near 1.2 m, seven tenths of an adult; adults grow a little to keep their height

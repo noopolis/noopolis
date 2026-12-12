@@ -135,5 +135,8 @@ export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number)
   liftCore(m, cx, cz, k * MODEL_PER_METRE);
   glazing(m, frame, cx, cz, r, k * MODEL_PER_METRE);
   windowTables(m, frame, cx, cz, r, k * MODEL_PER_METRE);
+  // The landmark finish sits on the same slab as the room kit.
+  const shift = .14 * k - FLOOR;
+  for (const face of m.faces) face.points = face.points.map(([x, y, z]) => [x!, y! + shift, z!]);
   return m.faces;
 }

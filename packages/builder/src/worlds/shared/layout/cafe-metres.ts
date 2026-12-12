@@ -1,6 +1,6 @@
 // The street scales models against a 1.22-unit adult. Café plans and the kit are in
 // metres. Convert once, keeping the slab datum and the seated pelvis in model units.
-import type { MeshSink } from "./city-solids.ts";
+import { anchorsOnly, type MeshSink } from "./city-solids.ts";
 import { FLOOR } from "./furniture.ts";
 import { furnishCafe } from "./plan-furnish-cafe.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
@@ -11,6 +11,7 @@ import type { Person } from "@noopolis/model";
 const up = (y: number): number => FLOOR + (y - FLOOR) * k;
 
 function metricSink(m: MeshSink): MeshSink {
+  if (m.face === anchorsOnly.face && !m.fixture) return m;
   return {
     ...m,
     face: (points, color, light, shade) => m.face(points.map(([x = 0, y = 0, z = 0]) => [x * k, up(y), z * k]), color, light, shade),
@@ -29,7 +30,7 @@ export function cafeInModel(a: VenueArea, people: readonly Person[]): VenueFurni
     seats: cafe.seats.map(s => ({ ...s, x: s.x * k, z: s.z * k, aisleX: s.aisleX * k, at: [s.x * k, 0, s.z * k] })),
     guests: cafe.guests.map(g => {
       const [x, y, z] = g.at;
-      return { ...g, at: [x * k, g.seated ? up(y + robotSeatHeight) - robotSeatHeight : 0, z * k] };
+      return { ...g, unit: k, at: [x * k, g.seated ? up(y + robotSeatHeight) - robotSeatHeight : 0, z * k] };
     }),
   };
 }
