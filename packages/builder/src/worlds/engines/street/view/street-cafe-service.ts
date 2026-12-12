@@ -69,9 +69,12 @@ export function createCafeServices(project: Society): CafeServices {
         const at = (id: string): number => poses.findIndex((p) => p.id === id);
         const maker = at(cafe.maker);
         if (maker >= 0) poses[maker] = { ...poses[maker]!, at: [...service.maker], heading: service.front, seated: false, posture: "standing",
-          moving: false, stride: 1, step: now.phase, task: taskTune(now.task), inside };
+          moving: false, stride: 1, step: now.phase, task: taskTune(now.task), inside,
+          barista: { ...now.brew, origin: service.maker, front: service.front } };
         const runner = at(cafe.runner), walk = now.runner;
         // The runner carries each cup out and back on a tray in the right hand, at the waist (look-person-tray.ts).
+        if (runner >= 0 && !walk && here.has(cafe.runner)) poses[runner] = { ...poses[runner]!,
+          at: [...service.route("post", "post").at(0).at], heading: service.front, seated: false, posture: "standing", inside };
         if (runner >= 0 && walk) poses[runner] = { ...poses[runner]!, at: [...walk.at], heading: walk.heading, seated: false,
           posture: "standing", moving: walk.moving, stride: walk.moving ? walk.walked : 0, step: undefined, inside, tray: walk.carrying };
         const prop = (key: string, model: string, point: Point3, heading = service.front): void => {

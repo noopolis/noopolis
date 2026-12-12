@@ -3,6 +3,7 @@
 // stools down one side; every cafe room fills the rest with small round tables for two, more of them the larger it
 // is, the strip by the door kept clear. Guests queue at the counter, take the stools and sit at the tables. Laid out
 // in the room's metres as plan-furnish.ts describes, about `x` across (0 unless given, as on a grid lot).
+import { pastryShelf } from "./cafe-pastries.ts";
 import { illuminated, type MeshSink } from "./city-solids.ts";
 import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
@@ -22,7 +23,7 @@ const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bf
 const PENDANT = illuminated("#ffcf86");
 // The espresso machine's middle from the counter's left end, and where a maker built into the counter stands from it.
 const MACHINE_X = .7;
-export const BAR = { machine: -.72, grinder: -1.27, work: .9, customer: 1.05, table: .73, pass: .62 } as const;
+export const BAR = { machine: -.72, grinder: -1.27, work: .9, customer: 1.05, table: .73, pass: .62, display: 1.29 } as const;
 // From the room's back wall: the counter's middle and the line the staff stand on, in the middle of the .9 m walk
 // between the back bar's marble top (.44 m deep) and the counter's (.72 m deep), so the runner passes the maker without
 // squeezing and the maker stands clear of the counter.
@@ -71,14 +72,20 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
 // with cups and the menu board on the wall behind, and three warm pendants hanging over it.
 function espressoCounter(m: MeshSink, width: number, z: number, back: number, builtIn: boolean): void {
   const top = FLOOR + BAR.work - .06, half = width / 2;
-  const mx = -half + MACHINE_X, px = half - .65, board = Math.min(width - .4, 2.6);
+  const mx = -half + MACHINE_X, px = builtIn ? mx - BAR.machine + BAR.display : half - .65, board = Math.min(width - .4, 2.6);
   // Raised ledge along the public edge, clear of the drip tray.
   m.box(0, FLOOR + BAR.work, z + .33, width, BAR.customer - BAR.work - .035, .045, WOOD);
   m.box(0, FLOOR + BAR.customer - .035, z + .355, width + .06, .035, .19, MARBLE);
   if (fitFixture(m, "counter", 0, FLOOR, z, width + .1, BAR.work, .72, FACE_DOOR, { wood: WOOD_LIGHT, marble: MARBLE })) {
-    kitAt(m, "espresso", mx, z - .02, FACE_BACK, {}, BAR.work);
+    // The operator brings a removable filter. Keep the second fixed handle.
+    const machine: MeshSink = builtIn ? { ...m, face(points, ...args) {
+      if (points.every(([x = 0, y = 0, depth = 0]) => Math.abs(x - mx - .178) < .09 &&
+        y > FLOOR + BAR.work + .2 && y < FLOOR + BAR.work + .29 && depth < z - .16)) return;
+      m.face(points, ...args);
+    } } : m;
+    kitAt(machine, "espresso", mx, z - .02, FACE_BACK, {}, BAR.work);
     kitAt(m, "grinder", builtIn ? mx + BAR.grinder - BAR.machine : mx + .72, z, FACE_BACK, {}, BAR.work);
-    kitAt(m, "pastry-case", px, z, FACE_DOOR, {}, BAR.work);
+    pastryShelf(m, px, FLOOR + BAR.work, z, kitAt(m, "pastry-case", px, z, FACE_DOOR, {}, BAR.work), builtIn);
     fitFixture(m, "counter", 0, FLOOR, back + .22, width + .06, .96, .44, FACE_DOOR, { wood: WOOD, marble: MARBLE });
     for (const x of along(-half + .4, half - .4, .34)) kitAt(m, "cup", x, back + .2, FACE_DOOR, {}, .96);
     fitFixture(m, "menu", 0, FLOOR + 1.62, back + .065, board + .12, 1.02, .08);
@@ -95,8 +102,7 @@ function espressoCounter(m: MeshSink, width: number, z: number, back: number, bu
   for (const dx of [-.3, -.1, .1, .3]) m.box(mx + dx, top + .57, z - .02, .12, .1, .12, "#f4efe6");
   m.box(builtIn ? mx + BAR.grinder - BAR.machine : mx + .72, top + .06, z, .22, .52, .22, DARK);
   // The pastry case: glass over trays of pastries.
-  m.box(px, top + .06, z, .95, .06, .52, WOOD);
-  for (const dx of [-.28, 0, .28]) m.oval(px + dx, top + .14, z, .1, .1, "#d39a55", 8);
+  pastryShelf(m, px, FLOOR + BAR.work, z, false, builtIn);
   // The back bar, cups along it, and the menu board above.
   m.box(0, FLOOR, back + .22, width, .92, .4, WOOD);
   m.box(0, FLOOR + .92, back + .22, width + .06, .04, .44, MARBLE);

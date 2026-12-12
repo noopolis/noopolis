@@ -1,6 +1,7 @@
 // What a person holds or puts by in a room, in the people look's standing frame (x ahead, y up, +z the right side):
 // a tray carried at the waist on the right hand, the arm bent under it, and the coat and bag left on the chair behind a
 // seated guest. The tray part does not swing with the walk (its arm stays bent under it); both are shared parts.
+import { croissant } from "../layout/index.ts";
 import { accent, ball, limb, skin, sleeve, tinted, trim, type MeshSink } from "./look-kit.ts";
 import { seatContact, type Bag, type Frame, type Garment, type Hat } from "./look-person-traits.ts";
 
@@ -32,6 +33,7 @@ export function drawTrayOnly(m: MeshSink, z: number, full: boolean, near: boolea
   m.oval(cx, ty + .01, cz, .045, .045, china, near ? 12 : 6);
   m.box(cx, ty + .012, cz, .05, .05, .05, china);
   if (full) m.box(cx, ty + .058, cz, .042, .004, .042, coffee);
+  if (full) croissant(m, tx - .052, ty + .01, tz - .042, .51);
   m.box(tx - .06, ty + .01, tz + .05, .035, full ? .075 : .06, .035, water);
 }
 

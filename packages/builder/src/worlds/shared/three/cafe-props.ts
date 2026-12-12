@@ -1,7 +1,7 @@
 // The small things a cafe's service moves about, drawn as parked traffic bodies in the model's metres: a terrace
 // table, a cup of coffee on its saucer (full or drunk), the till on the counter and the receipt a sale prints.
 import { illuminated, type MeshSink } from "./city-mesh.ts";
-import { fitFixture, placeFixture } from "../layout/index.ts";
+import { croissant, fitFixture, placeFixture } from "../layout/index.ts";
 
 const CHINA = "#f6f1e7", COFFEE = "#5a3420", CREMA = "#c58a52", DREGS = "#9c7454";
 
@@ -25,6 +25,7 @@ export function cafeTable(m: MeshSink): void {
 
 /** A cup on its saucer, a little larger than life so it reads across the room; `full` shows the coffee and its crema. */
 export function coffeeCup(m: MeshSink, full: boolean): void {
+  if (full) croissant(m, .002, .003, -.165);
   if (placeFixture(m, full ? "coffee" : "saucer", [0, 0, 0], Math.PI / 2)) return;
   m.oval(0, 0.004, 0, 0.09, 0.09, CHINA, 12);
   m.box(0, 0.008, 0, 0.1, 0.1, 0.1, CHINA);
