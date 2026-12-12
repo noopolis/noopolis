@@ -72,7 +72,7 @@ void main(){
   float red=mod(code,2.);code=floor(code/2.);
   float style=mod(code,8.);code=floor(code/8.);
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
-  kind=vec4(floor(code/16.),style,red,bay);
+  kind=vec4(floor(code/16.),facade.w<0.?-1.:style,red,bay);
   wall=color*daylightGain;
   albedo=color;
   point=position;
@@ -128,6 +128,12 @@ void main(){
   float lenN=length(rawN);
   vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
   float shadowVis=1.;
+  if(style<0.){
+    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
+    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    fragColor=vec4(skyTint(roofLight),opacity);
+    return;
+  }
   float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);

@@ -10,6 +10,7 @@ export type TileSpan = readonly [number, number, number, number];
 // (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
+  block?: boolean;
   props?: readonly TileProp[];
   flats: Float32Array;
   facades?: Float32Array;
@@ -34,6 +35,7 @@ export class MapTile {
   private data: TileData | null;
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
+    if (data.block && data.facades?.length && data.flats.length) data = mergeBlock(data, data.facades);
     this.data = data;
     this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
@@ -82,4 +84,30 @@ export class TileBuilds {
 
   // Drops the builds under way, as when the map they read has changed.
   clear(): void { this.running.clear(); }
+}
+
+// A far block needs one draw, including its pitched roofs. Keep the baked wall colours and window
+// parameters, and mark roofs with a negative code for plain lighting. Each building remains one
+// contiguous span so cutaways, ghosts and shadow casters all see the same mesh.
+function mergeBlock(data: TileData, walls: Float32Array): TileData {
+  const count = data.flats.length / 6, merged = new Float32Array(count * 10 + walls.length);
+  const spans = new Map<number, TileSpan>();
+  let at = 0;
+  function append(a: number, b: number, c: number, d: number): void {
+    for (let i = a * 6; i < b * 6; i += 6) {
+      for (let j = 0; j < 6; j++) merged[at + j] = data.flats[i + j]!;
+      merged[at + 9] = -1;
+      at += 10;
+    }
+    merged.set(walls.subarray(c * 10, d * 10), at);
+    at += (d - c) * 10;
+  }
+  if (data.spans?.size) {
+    for (const [id, span] of data.spans) {
+      const start = at / 10;
+      append(...span);
+      spans.set(id, [0, 0, start, at / 10]);
+    }
+  } else append(0, count, 0, walls.length / 10);
+  return { ...data, flats: new Float32Array(0), facades: merged, spans };
 }

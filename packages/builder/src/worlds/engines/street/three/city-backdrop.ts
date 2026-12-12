@@ -126,7 +126,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
           const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
           drawBlocks(sink, facades, index.blocks.get(index.keyAt(GROUND_TILE, column, row)) ?? [], spans,
             (b) => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
-          return { flats: sink.result(), facades: facades.result(), spans };
+          return { block: true, flats: sink.result(), facades: facades.result(), spans };
         },
       },
       {

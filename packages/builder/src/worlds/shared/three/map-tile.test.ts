@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import type { AxisView } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { MapTiles, type TileData } from "./map-tiles.ts";
+import { MapTile, MapTiles, type TileData } from "./map-tiles.ts";
 
 const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, 1, 0], scale: 2, ox: 100 - 5 * 2, oy: 100 - 5 * 2, w: 200, h: 200 };
 
@@ -27,4 +27,17 @@ it("builds a tile in steps over several frames, spending no frame more than its 
   expect(steps).toBe(12);
   expect(Math.max(...spent)).toBeLessThanOrEqual(SLICE + STEP);
   expect(spent.filter(Boolean).length).toBeGreaterThan(3);
+});
+
+it("merges the far roofs into the wall stream without losing a cutaway boundary", () => {
+  const flats = new Float32Array(36).fill(1), facades = new Float32Array(120).fill(2);
+  const tile = new MapTile(1, 0, 0, { block: true, flats, facades,
+    spans: new Map([[42, [0, 3, 0, 6]], [99, [3, 6, 6, 12]]]) });
+  expect(tile.flats).toBe(0);
+  expect(tile.facades).toBe(18);
+  expect(tile.spans?.get(42)).toEqual([0, 0, 0, 9]);
+  expect(tile.spans?.get(99)).toEqual([0, 0, 9, 18]);
+  const stream = tile.take()!.facades!;
+  expect(stream.slice(90, 100)).toEqual(Float32Array.of(1, 1, 1, 1, 1, 1, 0, 0, 0, -1));
+  expect(stream.slice(120)).toEqual(facades.slice(60));
 });

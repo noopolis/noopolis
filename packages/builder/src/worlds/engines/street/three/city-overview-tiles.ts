@@ -119,7 +119,7 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
         for (const rail of held.rails) band(Layer.track, rail.points, (RAIL_WIDTH[rail.kind] ?? 4) / 2, palette.ballast);
         drawBlocks(sink, facades, held.masses, spans, (b) => b.rings, city);
       }
-      return { flats: sink.result(), facades: facades.result(), ...ground.result() };
+      return { block: true, flats: sink.result(), facades: facades.result(), ...ground.result() };
     },
   };
 }
