@@ -126,3 +126,11 @@ export function dynamicsIssues(d: SceneDynamics, session: LiveSession = {}, plac
   }
   return issues;
 }
+
+/** Counts and FIFO rank bounds from one completed tick, independent of the camera. */
+export interface QueueObservation { id: string; waiting: number; departed: number; before: number; left: number }
+export interface SceneObservation {
+  counts: Record<string, number>;
+  queues: QueueObservation[];
+  probes?: { probeId: string; passed: boolean; count: number; evidence: string[] }[];
+}

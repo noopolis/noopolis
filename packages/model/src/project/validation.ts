@@ -124,7 +124,7 @@ export function validateSociety(input: unknown): Society {
   const teamIds = new Set(s.teams.map((t) => t.id));
   if (s.dynamics !== undefined) {
     s.dynamics = sceneDynamicsSchema.parse(s.dynamics);
-    const problems = dynamicsIssues(s.dynamics, s.liveSession, [...teamIds, ...(s.outdoorPlaces ?? []).map(p => p.id)], [...ids]);
+    const problems = dynamicsIssues(s.dynamics, s.liveSession, [...teamIds, ...(s.outdoorPlaces ?? []).map(p => p.id)], [...ids].filter((id): id is string => typeof id === "string"));
     if (problems.length) throw Error(problems.map(i => i.path + " " + i.message + " " + i.fix).join("\n"));
   }
   checkWorldAxes(s, nodes);

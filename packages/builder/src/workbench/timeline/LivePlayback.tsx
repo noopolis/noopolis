@@ -74,7 +74,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     pendingSeek.current = null;
     worker.current.postMessage({ type: "cancel-seek" });
   };
-  const recorder = React.useRef<Worker | null>(null);
+  const recorder = React.useRef<Pick<Worker, "terminate"> | null>(null);
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({}), sessionOf = React.useRef("");
@@ -363,7 +363,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     recorder.current = startSessionRecording(project.id, prepared?.input && recordedInput(prepared.input, (output?.frame.tick ?? 0) + 1), roads.current.edits, setError, () => {
       recorder.current = null;
       setRecording(false);
-    }, () => mindRunFiles(project.id));
+    }, () => mindRunFiles(project.id), worker.current);
   }
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;
