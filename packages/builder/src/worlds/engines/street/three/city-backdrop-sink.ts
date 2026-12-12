@@ -25,7 +25,7 @@ export const wallLight = (nx: number, nz: number): number => 0.79 + 0.09 * nz + 
 
 // A float array that doubles when full.
 class Floats {
-  private data: Float32Array;
+  data: Float32Array;
   private size = 0;
 
   constructor(capacity = 1 << 20) {
@@ -36,10 +36,10 @@ class Floats {
     return this.size;
   }
 
-  // Room for n more floats: the array to write and where to start.
-  room(n: number): [Float32Array, number] {
+  // Reserve contiguous space and return its offset in the current array.
+  reserve(n: number): number {
     if (this.size + n > this.data.length) {
-      let capacity = this.data.length * 2;
+      let capacity = Math.max(n, this.data.length * 2);
       while (this.size + n > capacity) capacity *= 2;
       const grown = new Float32Array(capacity);
       grown.set(this.data);
@@ -47,7 +47,12 @@ class Floats {
     }
     const at = this.size;
     this.size += n;
-    return [this.data, at];
+    return at;
+  }
+
+  room(n: number): [Float32Array, number] {
+    const offset = this.reserve(n);
+    return [this.data, offset];
   }
 
   // The floats written so far, as their own array.
@@ -59,7 +64,7 @@ class Floats {
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
   vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number): void {
-    const [d, i] = this.room(10);
+    const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
@@ -89,18 +94,19 @@ function tileNormals(sample: (x: number, z: number) => Point3): (x: number, z: n
 // angle its bricks run along; when `normalAt` is provided (DEM terrain maps), each vertex carries a smooth 3D
 // surface normal (10 floats) instead of 7 floats so terrain shades smoothly across triangles.
 export class GroundSink {
-  private readonly layers: Floats[];
+  private readonly layers: (Floats | undefined)[];
   private readonly normalAt: ((x: number, z: number) => readonly [number, number, number]) | undefined;
   private readonly stride: number;
 
-  constructor(layers: number, capacity = 1 << 14, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
-    this.layers = Array.from({ length: layers }, () => new Floats(capacity));
+  constructor(layers: number, private readonly capacity = 1 << 10, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
+    this.layers = new Array(layers);
     this.normalAt = normalAt && tileNormals(normalAt);
     this.stride = normalAt ? 10 : 7;
   }
 
   vertex(layer: number, x: number, y: number, z: number, [r, g, b]: Rgb, surface: number, normal?: readonly [number, number, number]): void {
-    const [d, i] = this.layers[layer]!.room(this.stride);
+    const buffer = this.layers[layer] ??= new Floats(this.capacity);
+    const i = buffer.reserve(this.stride), d = buffer.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
@@ -117,7 +123,9 @@ export class GroundSink {
   }
 
   triangle(layer: number, a: Point3, b: Point3, c: Point3, color: Rgb, surface: number): void {
-    for (const p of [a, b, c]) this.vertex(layer, p[0], p[1], p[2], color, surface);
+    this.vertex(layer, a[0], a[1], a[2], color, surface);
+    this.vertex(layer, b[0], b[1], b[2], color, surface);
+    this.vertex(layer, c[0], c[1], c[2], color, surface);
   }
 
   // Four corners in order around the quad.
@@ -133,11 +141,13 @@ export class GroundSink {
 
   // The layers one after another, and the vertex each starts at, then the end.
   result(): { ground: Float32Array; layers: number[] } {
-    const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + layer.floats, 0)), layers = [0];
+    const ground = new Float32Array(this.layers.reduce((sum, layer) => sum + (layer?.floats ?? 0), 0)), layers = [0];
     let at = 0;
     for (const layer of this.layers) {
-      ground.set(layer.result(), at);
-      at += layer.floats;
+      if (layer) {
+        ground.set(layer.data.subarray(0, layer.floats), at);
+        at += layer.floats;
+      }
       layers.push(at / this.stride);
     }
     return { ground, layers };
@@ -155,7 +165,7 @@ export class BackdropSink extends Floats {
 
   // A roof's vertex carries its cover and the way its plane lies (roof-cover-chunks.ts) in its colour.
   vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, lay?: RoofLay): void {
-    const [d, i] = this.room(6);
+    const i = this.reserve(6), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
