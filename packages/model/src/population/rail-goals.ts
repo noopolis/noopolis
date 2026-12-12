@@ -1,6 +1,6 @@
 // Riders without a planner know their own station. Give each rail trip a direct
 // station leg, so they can take the train and then walk to their actual activity.
-import { lowerTimeSpread } from "./lower.ts";
+import { railTransferTime } from "./lower.ts";
 import { populationWeekdays, type PopulationActivity } from "./schema.ts";
 
 export interface RailConnection {
@@ -32,9 +32,8 @@ export function railGoals(activities: readonly PopulationActivity[], goals: read
       const stations = [...new Set([origin, next].filter(s => s !== undefined).map(s => s.place))];
       const { not_before, ...destination } = goal;
       const takes = typeof activity.takes === "number" ? activity.takes : activity.takes?.about;
-      const lead = takes ?? (origin ?? next)!.headwayMinutes;
       const opening = not_before === undefined
-        ? { by: lowerTimeSpread(activity.start, startMinute + lead) } : { not_before };
+        ? { by: railTransferTime(activity.start, startMinute, takes, (origin ?? next)!.headwayMinutes) } : { not_before };
       return [...stations.map((at, i) => ({ at, ...days, ...(i === 0 ? opening : {}) })), { ...destination, ...days }];
     });
   });

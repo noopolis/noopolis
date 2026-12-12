@@ -38,8 +38,9 @@ const GOLDEN: Golden = {
   // The actual doorway is single file, while the approach has room to queue.
   // The regional rail destination has its own off-map pose, reachable by train.
   // Habitual rail passengers change at their declared station on each cross-boundary trip.
+  // Untimed connecting trips reach the station ahead of the first appointment in the window.
   sessionBytes: 2655875,
-  session: "e70352d126d55b16",
+  session: "c0b820b972b52afe",
 };
 
 describe("Amsterdam golden: session", () => {

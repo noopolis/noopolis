@@ -73,6 +73,20 @@ export function lowerTimeSpread(spread: TimeSpread, offsetMinutes: number): stri
   return spread.sd > 0 ? { normal: [mean, formatDurationMinutes(spread.sd)] } : mean;
 }
 
+// A station and its following appointment are drawn independently. Without an authored
+// trip estimate, finish the transfer window a train headway before appointments begin.
+export function railTransferTime(start: TimeSpread, startMinute: number, takes: number | undefined, headway: number) {
+  const appointment = lowerTimeSpread(start, startMinute);
+  const lead = takes ?? headway;
+  const before = (time: string, minutes: number) => formatClockMinutes(Math.max(0, parseClockMinutes(time) - minutes));
+  if (typeof appointment === "string") return before(appointment, lead);
+  if ("normal" in appointment) return { normal: [before(appointment.normal[0], lead), appointment.normal[1]] };
+  const [first, last] = appointment.uniform;
+  const width = takes === undefined ? parseClockMinutes(last) - parseClockMinutes(first) : 0;
+  const from = before(first, lead + width), to = before(last, lead + width);
+  return from === to ? from : { uniform: [from, to] };
+}
+
 export function lowerDurationSpread(spread: DurationSpread, deltaMinutes = 0): string | { uniform: [string, string] } | { normal: [string, string] } {
   if (typeof spread === "number") return formatDurationMinutes(Math.max(0, spread + deltaMinutes));
   if ("from" in spread) {
