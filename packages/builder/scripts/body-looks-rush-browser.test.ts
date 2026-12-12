@@ -91,7 +91,8 @@ async function rush(society: () => Society, street: boolean): Promise<string> {
     const url = new URL("../dist/offline.html?page=canvas&project=" + project.id + "#world", import.meta.url);
     await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
     await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120000 });
-    await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
+    // Pause before waiting for an idle worker. A running city can start its next tick immediately.
+    await page.getByRole("button", { name: /^(?:Play|Pause) live simulation$/ }).waitFor();
     await jumpToRushTime(page, "07:30");
     await page.getByRole("button", { name: "Close session panel" }).click();
     const play = page.getByRole("button", { name: "Play live simulation" });
