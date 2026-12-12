@@ -2,8 +2,9 @@
 // piece take over from one another and to the piece's region, lifted onto its plane, and the upright sides where a
 // piece stands above the roof beside it (a dormer's cheeks, a raised wing's wall, a penthouse's walls). The walls
 // along the footprint are the caller's, up to `roofBreaks` and `runHeights`. Plain geometry over footprint points.
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { earClip, keyhole } from "../../../shared/layout/index.ts";
-import { inRegion, lowest, planeAt, roofAlong, roofBeside, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
+import { inRegion, lowest, piecesIn, planeAt, roofAlong, roofBeside, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
@@ -110,7 +111,11 @@ function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
 }
 
 /** The roof's faces over `rings` (outer first, then courtyards), `y` units above the heights the model gives. */
-export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): void {
+export const drawRoofModel = (model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): void =>
+  finishSteps(drawRoofModelInSteps(model, rings, y, faces));
+
+/** The same, in steps of about STEP_WORK pieces cut or region edges stood up, so a large roof never holds a frame long. */
+export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): WorkSteps<void> {
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const triangles = convexParts(earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
@@ -125,9 +130,13 @@ export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2
     const at = (i: number): Point3 => [polygon[i]![0], y + lift[i]!, polygon[i]![1]];
     for (let i = 1; i + 1 < polygon.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
   };
+  let work = 0;
   for (const triangle of triangles) {
     if (model.base > 0) emit(triangle, flat(model.base), undefined);
-    for (const piece of model.pieces) {
+    // Only the pieces whose boxes meet the triangle's can cover any of it.
+    const xs = triangle.map((p) => p[0]), zs = triangle.map((p) => p[1]);
+    for (const piece of piecesIn(model, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs))) {
+      if (++work >= STEP_WORK) { work = 0; yield; }
       const region = piece.region, whole = !region || triangle.every((p) => inRegion(region, p[0], p[1], 0));
       const cut = whole ? triangle : toRegion(triangle, region);
       if (cut.length < 3) continue;
@@ -151,8 +160,13 @@ export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2
       });
     }
   }
-  for (const piece of model.pieces) if (piece.region) sides(model, piece, piece.region, rings, y, faces);
+  for (const piece of model.pieces) if (piece.region) {
+    sides(model, piece, piece.region, rings, y, faces);
+    if ((work += piece.region.length) >= STEP_WORK) { work = 0; yield; }
+  }
 }
+// About a third of a millisecond of a large roof's work: pieces cut to the footprint's parts, or region edges stood up.
+const STEP_WORK = 64;
 
 // The upright sides along a piece's region edges inside the footprint, where it stands above the roof beside it.
 function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], rings: readonly (readonly Point2[])[], y: number,
@@ -218,10 +232,14 @@ function straightOn(a: Point2, s: Point2, t: Point2, was: readonly [number, numb
 // `normal`): a side along a wall would only double it, and one just past a wall, across a notch, would stand outside.
 function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[])[], [nx, nz]: Point2): [Point2, Point2][] {
   const dx = b[0] - a[0], dz = b[1] - a[1], cuts = [0, 1];
-  for (const ring of rings) ring.forEach((r, i) => {
-    const s = ring[(i + 1) % ring.length]!, ex = s[0] - r[0], ez = s[1] - r[1], det = dx * ez - dz * ex;
+  const l = Math.min(a[0], b[0]), r = Math.max(a[0], b[0]), n = Math.min(a[1], b[1]), f = Math.max(a[1], b[1]);
+  for (const ring of rings) ring.forEach((p, i) => {
+    const s = ring[(i + 1) % ring.length]!;
+    // A wall whose box misses the segment's cannot cross it.
+    if (Math.max(p[0], s[0]) < l || Math.min(p[0], s[0]) > r || Math.max(p[1], s[1]) < n || Math.min(p[1], s[1]) > f) return;
+    const ex = s[0] - p[0], ez = s[1] - p[1], det = dx * ez - dz * ex;
     if (Math.abs(det) < 1e-12) return;
-    const t = ((r[0] - a[0]) * ez - (r[1] - a[1]) * ex) / det, u = ((r[0] - a[0]) * dz - (r[1] - a[1]) * dx) / det;
+    const t = ((p[0] - a[0]) * ez - (p[1] - a[1]) * ex) / det, u = ((p[0] - a[0]) * dz - (p[1] - a[1]) * dx) / det;
     if (t > 0 && t < 1 && u >= 0 && u <= 1) cuts.push(t);
   });
   cuts.sort((p, q) => p - q);
@@ -229,17 +247,20 @@ function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[
   for (let k = 0; k + 1 < cuts.length; k++) {
     if (cuts[k + 1]! - cuts[k]! < 1e-4) continue;
     const [x, z] = at((cuts[k]! + cuts[k + 1]!) / 2);
-    if (insideRings(rings, [x, z]) && insideRings(rings, [x + nx * CLEAR, z + nz * CLEAR]) && insideRings(rings, [x - nx * CLEAR, z - nz * CLEAR]))
-      out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
+    if (insideRings(rings, [x, z], nx * CLEAR, nz * CLEAR)) out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
   }
   return out;
 }
 
-function insideRings(rings: readonly (readonly Point2[])[], [x, z]: Point2): boolean {
-  let hit = false;
+// Whether (x, z) lies inside the footprint, and with an offset (ox, oz) given, the points that far to either side too.
+function insideRings(rings: readonly (readonly Point2[])[], [x, z]: Point2, ox = 0, oz = 0): boolean {
+  let hit = false, plus = false, minus = false;
+  const xp = x + ox, zp = z + oz, xm = x - ox, zm = z - oz;
   for (const ring of rings) for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
     if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) hit = !hit;
+    if ((zi > zp) !== (zj > zp) && xp < (xj - xi) * (zp - zi) / (zj - zi) + xi) plus = !plus;
+    if ((zi > zm) !== (zj > zm) && xm < (xj - xi) * (zm - zi) / (zj - zi) + xi) minus = !minus;
   }
-  return hit;
+  return hit && plus && minus;
 }

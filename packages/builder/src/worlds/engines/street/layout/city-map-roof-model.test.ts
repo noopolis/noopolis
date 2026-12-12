@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { drawRoofModel } from "./city-map-roof-draw.ts";
+import { drawRoofModel, drawRoofModelInSteps, type RoofFaces } from "./city-map-roof-draw.ts";
 import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
 import { meetWalls } from "./city-map-roof-walls.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -133,5 +133,21 @@ describe("real roofs", () => {
     const [back, next] = readRoofModel(out, 0, frame);
     expect(next).toBe(out.length);
     for (const [x, z] of [[1, 1], [3, 2], [5.5, 3.5], [8, 1]] as const) expect(roofHeight(back, x, z)).toBeCloseTo(roofHeight(framed, x, z), 1);
+  });
+
+  it("draws a large roof in short steps, the same faces as at once", () => {
+    // A hotel's roof of a hundred flat pieces at four heights over a 20 unit square.
+    const square: Point2[] = [[0, 0], [20, 0], [20, 20], [0, 20]], pieces: RoofModel["pieces"] = [];
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++)
+      pieces.push({ planes: [{ h: 3 + (i * 3 + j) % 4, x: 0, z: 0, gx: 0, gz: 0 }], region: [[i * 2, j * 2], [i * 2 + 2, j * 2], [i * 2 + 2, j * 2 + 2], [i * 2, j * 2 + 2]] });
+    const hotel: RoofModel = { base: 0, pieces };
+    const record = (out: string[]): RoofFaces => ({ slope: (...face) => void out.push(JSON.stringify(face)), side: (...face) => void out.push(JSON.stringify(face)) });
+    const whole: string[] = [], stepped: string[] = [];
+    drawRoofModel(hotel, [square], 0, record(whole));
+    const steps = drawRoofModelInSteps(hotel, [square], 0, record(stepped));
+    let yields = 0;
+    while (!steps.next().done) yields++;
+    expect(stepped).toEqual(whole);
+    expect(yields).toBeGreaterThanOrEqual(6);
   });
 });

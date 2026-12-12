@@ -115,6 +115,16 @@ function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) =
   for (const i of cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NONE) each(i);
 }
 
+/** The pieces whose boxes meet the box from l to r and n to f, in order: on a large roof, only those in its grid's cells. */
+export function piecesIn(model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] {
+  const boxes = pieceBoxes(model), { pieces } = model;
+  if (pieces.length <= GRIDDED || (r - l) * (f - n) > CELL * CELL * pieces.length) return pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
+  const { cells, whole } = pieceGrid(model), found = new Set(whole);
+  for (let cx = Math.floor(l / CELL); cx <= Math.floor(r / CELL); cx++) for (let cz = Math.floor(n / CELL); cz <= Math.floor(f / CELL); cz++)
+    for (const i of cells.get(cellKey(cx, cz)) ?? NONE) found.add(i);
+  return [...found].sort((i, j) => i - j).filter((i) => meets(boxes, i, l, r, n, f)).map((i) => pieces[i]!);
+}
+
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
@@ -238,9 +248,7 @@ export function shoelace(ring: readonly Point2[]): number {
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
-  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - REACH, r = Math.max(a[0], b[0]) + REACH;
-  const n = Math.min(a[1], b[1]) - REACH, f = Math.max(a[1], b[1]) + REACH;
-  const near = model.pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
+  const near = piecesIn(model, Math.min(a[0], b[0]) - REACH, Math.max(a[0], b[0]) + REACH, Math.min(a[1], b[1]) - REACH, Math.max(a[1], b[1]) + REACH);
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
   const holds = (piece: RoofPiece, t: number): boolean => !piece.region || inRegion(piece.region, a[0] + dx * t, a[1] + dz * t, 0.02);
@@ -263,8 +271,8 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
   for (const { region } of near) if (region) {
     const edges = regionEdges(region);
     for (let i = 0; i < edges.length; i += 4) {
-      const inside = (p: Point2): number => edges[i + 2]! * (p[1] - edges[i + 1]!) - edges[i + 3]! * (p[0] - edges[i]!) + margin;
-      const d0 = inside(a), d1 = inside(b);
+      const d0 = edges[i + 2]! * (a[1] - edges[i + 1]!) - edges[i + 3]! * (a[0] - edges[i]!) + margin;
+      const d1 = edges[i + 2]! * (b[1] - edges[i + 1]!) - edges[i + 3]! * (b[0] - edges[i]!) + margin;
       if (d0 * d1 >= 0) continue;
       // Only where it crosses near the region's side itself (its slack reaches past the corners on a grazing edge).
       const t = d0 / (d0 - d1), x = a[0] + dx * t - edges[i]!, z = a[1] + dz * t - edges[i + 1]!;

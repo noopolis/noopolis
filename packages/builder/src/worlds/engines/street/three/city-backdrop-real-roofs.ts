@@ -4,7 +4,8 @@
 // ridges and hips. The
 // walls along the footprint follow the same roof line (`realRoofRun`), so walls and roof meet with no gap.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { drawRoofModel, planeLight, type RoofFaces } from "../layout/city-map-roof-draw.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { drawRoofModelInSteps, planeLight, type RoofFaces } from "../layout/city-map-roof-draw.ts";
 import { roofBreaks, runHeights, planeAt, type RoofModel, type RoofPlane } from "../layout/city-map-roof-model.ts";
 import { roofRidges } from "../layout/city-map-roof-ridges.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
@@ -30,9 +31,12 @@ const slopeOf = (plane: RoofPlane): number => Math.hypot(plane.gx, plane.gz);
 export type RealRoofSide = (...side: Parameters<RoofFaces["side"]>) => boolean;
 
 /** The roof's slopes and the upright sides where one part stands over another: what `side` draws, else plain walls. */
-export function drawRealRoof(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], wall: Rgb, covers: RoofCovers,
-  side?: RealRoofSide): void {
-  drawRoofModel(model, rings, GROUND_Y, {
+export const drawRealRoof = (...args: Parameters<typeof drawRealRoofInSteps>): void => finishSteps(drawRealRoofInSteps(...args));
+
+/** The same, in steps (drawRoofModelInSteps). */
+export function* drawRealRoofInSteps(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], wall: Rgb, covers: RoofCovers,
+  side?: RealRoofSide): WorkSteps<void> {
+  yield* drawRoofModelInSteps(model, rings, GROUND_Y, {
     slope: (a, b, c, plane) => {
       const { color, cover } = coverOf(covers, slopeOf(plane));
       sink.slope(a, b, c, color, planeLight(plane), { cover, gx: plane.gx, gz: plane.gz });

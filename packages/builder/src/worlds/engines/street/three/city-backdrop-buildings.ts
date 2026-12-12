@@ -36,7 +36,7 @@ import {
   BERLIN_STATION,
 } from "./city-backdrop-colors.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { drawRealRoof } from "./city-backdrop-real-roofs.ts";
+import { drawRealRoofInSteps } from "./city-backdrop-real-roofs.ts";
 import { covers, heightAt, runOf, splitAtBoth } from "./city-backdrop-roof-line.ts";
 export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
 import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
@@ -249,7 +249,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
-    roof(sink, walled.facades, s, covered);
+    yield* roof(sink, walled.facades, s, covered);
     if (classical) drawClassicalBuildingDetails(sink, s);
     else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.top);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
@@ -352,9 +352,9 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
 
 
 
-function roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOuter?: Uint8Array): void {
+function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOuter?: Uint8Array): WorkSteps<void> {
   const { model } = shell;
-  if (model) return drawRealRoof(sink, model, shell.building.rings, shell.wall, shell.covers ?? plainCovers(shell.roof), raisedSide(facades, shell, model));
+  if (model) return yield* drawRealRoofInSteps(sink, model, shell.building.rings, shell.wall, shell.covers ?? plainCovers(shell.roof), raisedSide(facades, shell, model));
   if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
   const spire = shell.spire;
   if (spire) {
