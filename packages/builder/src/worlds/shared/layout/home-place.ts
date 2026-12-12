@@ -47,6 +47,9 @@ export interface HomePlace {
   use?: KitchenWork | undefined;
   // A place to stand at the window, looking out (home-windows.ts).
   window?: true | undefined;
+  balcony?: { at: Point3; door: Point3; rail: number };
+  // Furniture-clear waypoints stepping out from `at` to a clear aisle, projected alongside `at`.
+  approach?: readonly Point3[] | undefined;
 }
 
 /** Where a cook works: at the stove, at the fridge for what goes on it, or at the sink. */
@@ -65,5 +68,6 @@ export function homeStand(x: number, z: number, heading: number, working = false
 export function projectHomePlace(place: HomePlace, project: (p: Point3) => Point3, spin = 0): HomePlace {
   const [ox, oy, oz] = project([0, 0, 0]), [ux, uy, uz] = project([1, 0, 0]), k = Math.hypot(ux - ox, uy - oy, uz - oz);
   return { ...place, at: project(place.at), aisleX: project([place.aisleX, 0, 0])[0], heading: place.heading + spin,
+    ...(place.approach?.length && { approach: place.approach.map(project) }),
     ...(place.rest && { rest: scaleRest(place.rest, k) }) };
 }

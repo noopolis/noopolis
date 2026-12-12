@@ -128,9 +128,14 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
       : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   const cutBottom = base - 0.55;
+  const clearPanes = frame?.fixtures?.[floor.index]?.balconies?.length;
   let cut = 0;
   for (const face of owner.faces) {
     if (++cut % SECTION_FACES === 0) yield;
+    if (clearPanes && face.figure?.startsWith("glass:") && face.points.every(p => coord(p, 1) > base && coord(p, 1) < ceiling)) {
+      roof.surface(face.points, face.paint, place.id);
+      continue;
+    }
     if (frame && underground) {
       // Underground station shell: clip earth walls cleanly at this level's cut depth, peel camera-facing earth walls
       // down to the cut floor, and keep far earth strata walls, utilities and concrete trims visible up to street level.

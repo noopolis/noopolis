@@ -19,9 +19,9 @@ export const shapeOf = (building: MapBuilding, kind: string, door: Point2, map?:
 };
 
 /** A home's shape: the building's, or in a landmark with flats its own axis and storeys at their true heights. */
-export function homeShape(building: MapBuilding, kind: string, door: Point2, map: CityMap): FootprintShape & Pick<FootprintInput<unknown>, "levels" | "party"> {
+export function homeShape(building: MapBuilding, kind: string, door: Point2, map: CityMap): FootprintShape & Pick<FootprintInput<unknown>, "levels" | "party" | "fixtures"> {
   const shape = shapeOf(building, kind, door, map), flats = mapLandmark(map, building)?.home?.(map, building);
   if (!flats) return shape;
   const lift = shape.base - .34, levels = flats.levels.map((y) => y + lift);
-  return { ...shape, ...(flats.rings && { rings: flats.rings }), ...(flats.party && { party: flats.party }), axis: flats.axis, storeys: levels.length - 1, eave: levels[levels.length - 1]!, levels };
+  return { ...shape, ...(flats.stairHall && { stairHall: flats.stairHall }), ...(flats.fixtures && { fixtures: flats.fixtures }), ...(flats.rings && { rings: flats.rings }), ...(flats.party && { party: flats.party }), axis: flats.axis, storeys: levels.length - 1, eave: levels[levels.length - 1]!, levels };
 }

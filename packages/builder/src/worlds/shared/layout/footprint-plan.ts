@@ -60,6 +60,7 @@ export interface FootprintInput<R> {
   // The middle of each window column on its outer walls, in the world, so someone at a window stands at one.
   windows?: readonly Point2[] | undefined;
   // Stretches of the outline shared with the next flat, in the world: walls with no window in them.
+  stairHall?: readonly Point2[] | undefined;
   party?: readonly (readonly [Point2, Point2])[] | undefined;
 }
 
@@ -77,12 +78,13 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
   }) }),
   ...(input.levelNames && { levelNames: input.levelNames }),
   ...(input.openFloors?.length && { openFloors: input.openFloors }),
+  ...(input.stairHall && { stairHall: input.stairHall.map(local) }),
   ...(input.party?.length && { party: input.party.map(([a, b]): [Point2, Point2] => [local(a), local(b)]) }),
 });
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.
 export type FootprintShape = Pick<FootprintInput<unknown>, "rings" | "door" | "base" | "eave" | "kind" | "scale" | "body" | "storeys" | "rows" | "axis"
-  | "hall">;
+  | "hall" | "stairHall">;
 
 /** How many storeys a building holds from its floor to its eave. */
 export const storeysOf = (base: number, eave: number): number =>
@@ -261,7 +263,7 @@ function layoutOf(input: FootprintShape, { ring, door, width, hallZ: spine }: Fo
   const zs = ring.map((p) => p[1]), deepest = Math.max(hallZ - hallWidth / 2 - Math.min(...zs), Math.max(...zs) - hallZ - hallWidth / 2);
   const k = Math.min(scale, deepest / (NARROW + .05));
   // The stairwell's foot line: its flights and half landing take the hall's far end, or what a short hall leaves.
-  const stairX = Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
+  const stairX = input.stairHall ? hallRun[1] : Math.max(hallRun[0] + .45 * (hallRun[1] - hallRun[0]), hallRun[1] - (STAIR_RUN + .05) * k);
   return { scale: k, ...(input.body !== undefined && { body: k * input.body / input.scale }), room: [rw, rd], rows,
     hall: [hallZ - hallWidth / 2, hallZ + hallWidth / 2], hallRun, stairX };
 }

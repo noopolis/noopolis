@@ -87,6 +87,8 @@ export interface MapLandmark {
 }
 
 export interface LandmarkHome {
+  stairHall?: Point2[];
+  fixtures?: (frame: PlaceFrame) => FloorFixtures[];
   rings?: readonly (readonly Point2[])[];
   // The stretches of that outline shared with the next flat, where no window opens.
   party?: readonly (readonly [Point2, Point2])[];

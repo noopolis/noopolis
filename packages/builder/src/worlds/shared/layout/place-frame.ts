@@ -8,7 +8,9 @@ import type { VerticalLink } from "./vertical-links.ts";
 
 // What a floor holds besides its rooms (a station's platforms and tracks, the stairs up to them): faces and labels
 // about the plan origin, heights above the floor.
-export interface FloorFixtures { faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
+export interface FloorFixtures {
+  balconies?: { door: Point2; out: Point2; depth: number; y: number }[];
+  faces: MeshFace[]; labels: { name: string; at: Point3 }[] }
 
 // How a footprint's floors are laid out, fixed for the whole stack so stairs and halls line up.
 export interface FootprintLayout {
@@ -73,6 +75,7 @@ export interface OpenWell {
 }
 
 export interface PlaceFrame {
+  stairHall?: Point2[];
   // The plan origin in the world, and the world heading of the plan's +x axis.
   x: number;
   z: number;

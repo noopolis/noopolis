@@ -190,6 +190,12 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
       city.definition.anchors[place.id]?.storey) : undefined;
+    // A flat with a separate stair hall puts its service rooms together by the entry.
+    // The living room gets the wider, glazed end of the wedge.
+    if (home && shape?.stairHall) for (const rooms of home.floors) {
+      const living = rooms.findIndex(r => r.type === "living"), kitchen = rooms.findIndex(r => r.type === "kitchen");
+      if (living >= 0 && kitchen > living) [rooms[living], rooms[kitchen]] = [rooms[kitchen]!, rooms[living]!];
+    }
     const fixtures = home && site.building && site.building.rings.length > 1
       && cityStreetscape(map.city)?.buildingDressing === "classical-masonry"
       ? ancientCourtyardFixtures(site.building.rings.slice(1)) : home?.fixtures;

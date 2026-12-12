@@ -6,7 +6,7 @@ import { homeSeat, homeStand, type HomePlace } from "./home-place.ts";
 import type { MeshSink } from "./city-solids.ts";
 import { bedEdges, bedPillows, bedQuilt, modernBedding } from "./city-beds.ts";
 import { furnishRoom, kitchen, living, plant, rug } from "./city-interiors.ts";
-import type { Bed, InteriorPlace, InteriorSeat, PlanRoom } from "./interior-types.ts";
+import type { Bed, InteriorPlace, InteriorSeat, PlanRoom, Point3 } from "./interior-types.ts";
 import type { GuestPlace } from "./indoor-walk.ts";
 import { furnishPeriod, isPeriodRoom } from "./plan-furnish-period.ts";
 import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furniture-detail.ts";
@@ -18,7 +18,7 @@ import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
 // `walk`: the room's door and the walk in from it, in the room's own metres (plan-standing.ts).
-export interface PlanSlot { index: number; i: number; width: number; depth: number; front: number; walk?: RoomWalk }
+export interface PlanSlot { balcony?: boolean; index: number; i: number; width: number; depth: number; front: number; walk?: RoomWalk }
 export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined; homePlaces?: HomePlace[] | undefined }
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
@@ -33,6 +33,50 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
   if (roman && place.kind !== "house") return undefined;
   const { m, w, back, front } = area, deep = front - back;
   if (roman) return furnishRoom(m, place, room, { index: slot.index, i: slot.i, x: 0, z: back + deep / 2, rw: w, far: back, outerRight: w / 2, roman });
+  if (slot.balcony && room.set === "galley") {
+    const homePlaces = kitchenWork(m, sink => {
+      const length = Math.min(3, w - 1.8), left = -w / 2 + .75;
+      fridge(sink, left + .35, back + .06, .7, 1.7, .7);
+      kitchenRun(sink, { x: left + .8 + length / 2, back: back + .06, length, sink: true, hob: true, carcass: "#85a39a", worktop: "#eddfc5" });
+      const z = area.d / 2 - .72;
+      table(sink, 0, z, .84, .85, .77, "#bc936c");
+      tableThings(sink, 0, z, .77, slot.index);
+      return [-1, 1].map(side => {
+        const seat = side * .72, facing = side > 0 ? Math.PI : 0;
+        diningChair(sink, seat, z, facing, "#7a5236", "#b5875b");
+        return homeSeat(seat, .52, z, facing, .22, seat, { kind: "table" });
+      });
+    // Step straight into the clear centre aisle between the counter and the dining table.
+    }).map(p => ({ ...p, approach: [[p.at[0], FLOOR, 0] as Point3] }));
+    return { label: room.name, seats: [], beds: [], homePlaces };
+  }
+  if (slot.balcony && room.type === "living" && w >= 6) {
+    // Keep the seating beside the central doorway and the walk to the balcony open.
+    const x = w / 4, z = area.d / 2 - .54, clearX = x - 2.15 / 2 - .42, laneZ = z - .75;
+    const homePlaces = sofa(m, x, z, 2.15, .54, -Math.PI / 2).map(p => ({
+      ...p, aisleX: clearX, approach: [[p.at[0], FLOOR, laneZ] as Point3, [clearX, FLOOR, laneZ] as Point3],
+    }));
+    rug(m, x, z - 1, 2.3, 1.45, "#91aaa0");
+    table(m, x, z - 1.32, 1.08, .55, .44, "#aa855f");
+    books(m, x - .24, x + .04, .44, z - 1.32, .2, .05, 2);
+    const heading = Math.PI - .56;
+    wallScreen(m, w / 2 - screenInset(heading), z - 1.05, heading);
+    return { label: room.name, seats: [], beds: [], homePlaces };
+  }
+  if (slot.balcony && room.type === "bath" && room.closet && w >= 1.9) {
+    // Line up shower, basin and toilet along the solid back plumbing wall so the side window stays completely open.
+    m.ground(0, 0, w - .1, area.d - .1, .148, "#c9d3d0");
+    m.box(0, FLOOR, back + .006, w - .08, 1.4, .012, "#dfe6e0");
+    const sx = -w / 2 + .48, bx = .16, tx = w / 2 - .34;
+    if (!kitAt(m, "shower", sx, back + .47, Math.PI / 2, { id: "kit/shower" }))
+      m.box(sx, FLOOR, back + .5, .9, .06, .9, "#f1ebd2");
+    if (kitAt(m, "basin", bx, back + .22, Math.PI / 2, { id: "kit/basin", scale: [.75, 1, .8] }))
+      kitAt(m, "basin-water", bx, back + .22, Math.PI / 2, { figure: "kit/basin/on", scale: [.75, 1, .8] });
+    else m.box(bx, .62, back + .22, .46, .2, .38, "#f1ebd2");
+    if (!kitAt(m, "toilet", tx, back + .35, Math.PI / 2, { id: "kit/toilet" }))
+      m.box(tx, FLOOR, back + .36, .4, .4, .62, "#f1ebd2");
+    return { label: room.name, seats: [], beds: [], homePlaces: [homeStand(bx, back + .95, -Math.PI / 2)] };
+  }
   if (isPeriodRoom(room)) {
     // A closet has no strip to keep clear: its door opens straight onto the hall.
     const closet = !!room.closet || room.type === "wc";
@@ -44,7 +88,7 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
     });
     return { label, seats: [], beds: [], homePlaces };
   }
-  if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk);
+  if (room.type === "bedroom") return bedroom(area, room, slot.index + slot.i, slot.walk, slot.balcony);
   let homePlaces: HomePlace[];
   switch (room.type) {
     case "living": case "apartment":
@@ -70,16 +114,17 @@ const TEXTILES = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c6976
 
 // The bed against the back wall, on the side away from the door where there is room for a night stand, a wardrobe and
 // a rug where they fit; its people stand at its foot, or where the room lets each of them walk out past the others.
-function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk): PlanFurnished {
-  const s = walk && walk.door[0] < 0 ? -1 : 1, z = back + 1.27, quilt = TEXTILES[n % TEXTILES.length]!;
+function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk, balcony = false): PlanFurnished {
+  const s = walk && walk.door[0] < 0 ? -1 : 1, z = back + (balcony ? 1.16 : 1.27), quilt = TEXTILES[n % TEXTILES.length]!;
   // Keep even the headboard (frame + 0.04m) inside very narrow bedrooms (e.g. w = 2.20m).
   let bw = room.people.length > 1 ? Math.min(1.86, Math.max(1.2, w - .18)) : 1.35, frame = bw + .13;
   let x = w >= frame + 2 ? s * (-w / 2 + frame / 2 + .6) : 0;
+  if (balcony) x = 0;
   const bedBlocks = (bx: number, bf: number): Block[] => {
     const blocks: Block[] = [[bx - bf / 2, bx + bf / 2, z - 1.145, z + 1.145]];
     const open = s * bx + bf / 2;
-    if (w / 2 - open >= .8) blocks.push([s * (open + .4) - .3, s * (open + .4) + .3, back + .17, back + .73]);
-    if (w / 2 - open >= 1.9) blocks.push([s * (w / 2 - .45) - .34, s * (w / 2 - .45) + .34, back + .16, back + 1.34]);
+    if (!balcony && w / 2 - open >= .8) blocks.push([s * (open + .4) - .3, s * (open + .4) + .3, back + .17, back + .73]);
+    if (!balcony && w / 2 - open >= 1.9) blocks.push([s * (w / 2 - .45) - .34, s * (w / 2 - .45) + .34, back + .16, back + 1.34]);
     return blocks;
   };
   const idealAt = (bx: number, width: number): Spot[] => room.people.map((_, k): Spot =>
@@ -99,7 +144,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   }
   // The kit's bed carries its own bedding; the pillows' places still come from the bedding's measures.
   const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
-  kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
+  if (!balcony) kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
     legs(m, x, z, frame, 2.29, .14, .09, .07, "#7d5a44", .02);
     m.box(x, .23, z, frame, .09, 2.29, "#9a7258");
@@ -115,7 +160,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   }
   // Toward the door: the bed's open side.
   const open = s * x + frame / 2;
-  if (w / 2 - open >= .8) {
+  if (!balcony && w / 2 - open >= .8) {
     if (!kitAt(m, "nightstand", s * (open + .4), back + .38, Math.PI / 2, { scale: [1.2, .94, 1.2] })) {
       m.box(s * (open + .4), .14, back + .45, .6, .49, .55, "#b98f64");
       m.box(s * (open + .4), .4, back + .725, .5, .008, .004, "#8a6a48");
@@ -124,7 +169,7 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     tableLamp(m, s * (open + .4) + .1, .63, back + .4);
     books(m, s * (open + .4) - .25, s * (open + .4) - .08, .63, back + .5, .2, .22, n);
   }
-  if (w / 2 - open >= 1.9)
+  if (!balcony && w / 2 - open >= 1.9)
   {
     const wx = s * (w / 2 - .45);
     if (!kitAt(m, "wardrobe", wx, back + .75, s > 0 ? Math.PI : 0, { scale: [1.18 / 1.04, 1, .67 / .61] })) {
@@ -140,7 +185,8 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
     return { p, x: sx, z: sz, at: [sx, 0, sz], child: room.child, aisleX: sx };
   });
   if (w >= 6) plant(m, s * (w / 2 - .45), front - .2, 0, 1);
-  return { label: room.name, seats, beds, homePlaces: bedEdges(beds) };
+  const homePlaces = balcony ? bedEdges(beds).map(p => ({ ...p, approach: [[p.at[0], FLOOR, p.at[2] + .72] as Point3] })) : bedEdges(beds);
+  return { label: room.name, seats, beds, homePlaces };
 }
 
 // A sofa against the back wall, a low table and rug before it, an armchair and a plant where they fit.
