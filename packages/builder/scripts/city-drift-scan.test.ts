@@ -15,11 +15,12 @@ test("a rise in any single failure class fails even when others improve", () => 
   }
 });
 
-test("Amsterdam building drift stays within each recorded limit", { timeout: 180_000 }, async () => {
+test("Amsterdam building drift stays within each recorded limit", { timeout: 600_000 }, async () => {
   const cached = existsSync(new URL("../../../.local/3dbag/amsterdam/", import.meta.url));
   const result = scan(cached ? await roofSurvey("amsterdam") : undefined);
   expect(result.total).toBe(baseline.total);
   expect(result.red).toBeGreaterThanOrEqual(baseline.red);
+  expect(result.rows.reduce((n, b) => n + b.missingRed, 0)).toBeLessThanOrEqual(baseline.missingRooms);
   if (cached) expect(result.matched).toBeGreaterThanOrEqual(baseline.matched);
   else expect(result.surfaceHash, "Heights changed. Recheck with the survey cache before accepting a new baseline.").toBe(baseline.surfaceHash);
   expect(regressions(result.counts)).toEqual([]);

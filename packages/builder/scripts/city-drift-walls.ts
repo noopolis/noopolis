@@ -1,7 +1,7 @@
 import type { MapBuilding } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { projectOnSegment } from "../src/worlds/engines/street/layout/city-map-plane.ts";
-import { RED_DOOR, redDoorHalf, wallBay } from "../src/worlds/engines/street/layout/facade-bays.ts";
+import { RED_DOOR, redDoorHalf, takesRedDoor, wallBay } from "../src/worlds/engines/street/layout/facade-bays.ts";
 import type { WindowRoom } from "../src/worlds/engines/street/layout/city-map-window-rooms.ts";
 import { heightAt, type Shell } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
 import type { PartyWalls } from "../src/worlds/engines/street/three/city-backdrop-party.ts";
@@ -109,7 +109,7 @@ export function inspectWalls(shell: Shell, walls: Float32Array, roof: (x: number
       }
     }
     if (outer) for (const room of rooms) if (room.edge === i) {
-      const valid = (code: FacadeCode) => code.red && code.style >= 1 && code.style <= 3;
+      const valid = (code: FacadeCode) => code.red && takesRedDoor(code.style);
       const centre = (room.column + 0.5) * room.bay;
       const fits = [0, -1, 1].every(side => {
         const p = at((centre + side * redDoorHalf(room.bay) * 0.98) / length);

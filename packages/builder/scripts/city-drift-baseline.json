@@ -2,6 +2,7 @@
   "total": 17088,
   "matched": 15596,
   "red": 77,
+  "missingRooms": 17,
   "surfaceHash": "a112984c6f0aedfb339c68a50cc236c784b8e72869b4cf75c15452277ee73a5a",
   "counts": {
     "roof-error": 1665,
