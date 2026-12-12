@@ -304,7 +304,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         const points = cutAtColumns(splitAtBoth(shell, twin ?? neighbour, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
-          const [hp, hr] = runOf(shell, p, r), run = shell.model ? [hp, hr] as const : undefined;
+          const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
           const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : open, run);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.

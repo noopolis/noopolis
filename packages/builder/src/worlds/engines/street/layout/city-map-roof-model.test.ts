@@ -114,6 +114,25 @@ describe("real roofs", () => {
     expect(roofHeight(met, 3, 2)).toBe(6);
   });
 
+  it("closes a one-step rounding seam without filling a wider setback", () => {
+    const strip = (left: number, right: number) => ({
+      planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }],
+      region: [[left, 0], [right, 0], [right, 4], [left, 4]] as Point2[],
+    });
+    const model = meetWalls({ base: 2, pieces: [strip(0, 4.9), strip(5, 8)] }, [house]);
+    expect(roofHeight(model, 4.95, 2)).toBe(6);
+    expect(roofHeight(model, 8.1, 2)).toBe(2);
+  });
+
+  it("does not extend the wall beyond a corrected roof edge", () => {
+    const model = meetWalls({ base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0], [5, 0], [5, 4], [0, 4]] },
+    ] }, [house]);
+    const edge = Math.max(...model.pieces[0]!.region!.map(([x]) => x));
+    expect(roofHeight(model, edge + 0.0005, 0)).toBe(2);
+    expect(roofBreaks(model, [0, 0], [10, 0])[1]![0]).toBeCloseTo(edge, 5);
+  });
+
   it("reads back what it writes, in the footprint's frame", () => {
     const frame: RoofFrame = { u: [1, 0], v: [0, 1], lo: [0, 0], hi: [10, 4] };
     const framed: RoofModel = { base: 0, pieces: [stepped.pieces[0]!, stepped.pieces[1]!] };

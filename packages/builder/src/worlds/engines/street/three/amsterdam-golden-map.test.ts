@@ -14,7 +14,8 @@ const GOLDEN: Golden = {
   buildings: 17292,
   hidden: 47,
   // Buildings carry their 3D BAG roofs (roofs.json) and the credit names the 3D BAG.
-  decoded: "13f2f73dd96bbfb6",
+  // Retain the fitted outline and close rounding seams. Complex flat roofs use surveyed median heights.
+  decoded: "e5e8190cded1b932",
 };
 
 describe("Amsterdam golden: map", () => {

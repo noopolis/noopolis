@@ -41,3 +41,25 @@ test("crossing roofs split the exposed wall at the crossing in both directions",
     }
   }
 });
+
+test("the outer wall closes a step too near its edge to get a separate upright side", () => {
+  const b = house(0, 0, 6, 0);
+  b.roofModel = { base: 2, edgeSlack: 1e-6, pieces: [
+    { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0.0004], [2, 0.0004], [2, 6], [0, 6]] },
+  ] };
+  const walls = new FacadeSink(512);
+  drawBuildings(new BackdropSink(128), { facades: walls, red: new Map() }, [b], [], () => undefined);
+  const buffer = walls.result();
+  const top = (x: number) => {
+    let h = 0;
+    for (let i = 0; i < buffer.length; i += 30) {
+      const corners = [i, i + 10, i + 20];
+      if (!corners.every(j => buffer[j + 2] === 0)) continue;
+      const xs = corners.map(j => buffer[j]!);
+      if (Math.min(...xs) <= x && Math.max(...xs) >= x) h = Math.max(h, ...corners.map(j => buffer[j + 1]!));
+    }
+    return h - GROUND_Y;
+  };
+  expect(top(1)).toBeCloseTo(6);
+  expect(top(3)).toBeCloseTo(2);
+});
