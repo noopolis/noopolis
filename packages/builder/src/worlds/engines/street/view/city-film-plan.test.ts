@@ -14,9 +14,9 @@ const GOLDEN = 18 * 60 + 10;
 
 test("the film tells its story in order: the city, the home, setting out, the family waiting, the walk, the meeting", () => {
   assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }).map(s => s.id),
-    ["opening", "home-descent", "home", "leave", "waiting", "beat", "walk", "arrive", "together", "finale"]);
+    ["opening", "home-descent", "home", "leave", "walk", "waiting", "beat", "arrive", "together", "finale"]);
   assert.deepEqual(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN, transit: false }).map(s => s.id),
-    ["opening", "home-descent", "home", "leave", "waiting", "walk", "arrive", "together", "finale"]);
+    ["opening", "home-descent", "home", "leave", "walk", "waiting", "arrive", "together", "finale"]);
 });
 
 test("no shot outlasts its cap: a story moment may hold a shot to the story cap, the transit beat is a glance", () => {
@@ -51,7 +51,7 @@ test("the opening plays in golden light and the story a few minutes before the l
 
 test("the messages go between the family, each from its facts, with an authored line that names no one else", () => {
   const shots = filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN }), said = shots.filter(s => s.message);
-  assert.deepEqual(said.map(s => [s.id, s.message!.from.first]), [["leave", "Fatima"], ["waiting", "Marco"], ["walk", "Yara"], ["together", "Fatima"]]);
+  assert.deepEqual(said.map(s => [s.id, s.message!.from.first]), [["leave", "Fatima"], ["waiting", "Marco"], ["arrive", "Yara"], ["together", "Fatima"]]);
   const facts = storyFacts(BAKKER, "Amsterdam");
   for (const { message } of said) {
     assert.deepEqual(message!.facts, facts);
@@ -59,6 +59,29 @@ test("the messages go between the family, each from its facts, with an authored 
     assert.equal(groundedMessage(message!.authored, message!), message!.authored);
     assert.ok(message!.avoid.includes(message!.from.first));
   }
+});
+
+test("the facts say why the family is there and what happens there, and a line must carry such a detail", () => {
+  const story: FilmStory = { ...BAKKER, leaver: { ...cast("Greet", "Jansen"), role: "Verger" }, waiting: [{ ...cast("Wim", "Jansen"), role: "Church volunteer" }],
+    staying: [], meet: { id: "oude-kerk", name: "Oude Kerk", use: "temple", about: "The oldest church in the city: services and organ recitals. Open daily." } };
+  const facts = storyFacts(story, "Amsterdam");
+  assert.ok(facts.includes("Greet is a verger at Oude Kerk.") && facts.includes("Wim is a church volunteer at Oude Kerk."));
+  assert.ok(facts.includes("Oude Kerk is the oldest church in the city: services and organ recitals."));
+  const reply = filmPlan(story, "Amsterdam", { golden: GOLDEN }).find(s => s.id === "waiting")!.message!;
+  assert.match(reply.ask, /where you are a church volunteer/);
+  // The authored fallback carries the same kind of detail, and passes the same check.
+  const plan = filmPlan(story, "Amsterdam", { golden: GOLDEN }), line = (id: string) => plan.find(s => s.id === id)!.message!;
+  assert.deepEqual(["leave", "waiting", "together"].map(id => line(id).authored), ["Leaving home now for my verger work at Oude Kerk.",
+    "I am here at Oude Kerk for my church volunteer work. See you here, Greet!", "Made it to Oude Kerk. With Wim now, ready for my verger work."]);
+  for (const id of ["leave", "waiting", "together"]) assert.equal(groundedMessage(line(id).authored, line(id)), line(id).authored);
+  assert.equal(groundedMessage("I am waiting here, and I will see you soon.", reply), null);
+  assert.equal(groundedMessage("I'm at the church, the organ recitals start soon. See you, Greet!", reply), "I'm at the church, the organ recitals start soon. See you, Greet!");
+  // A guidebook line or the facts read back is no message.
+  for (const line of ["Oude Kerk is the oldest church in the city.", "The oldest church in the city, with services and recitals.",
+    "I am here. The oldest church in the city: services and organ recitals!", "the oldest church, a quiet nave.",
+    // Nor is someone already there on their way, or a line about another as if from outside.
+    "Walking to Oude Kerk for my church volunteer work.", "I'm at the church. Greet is here, see you!"])
+    assert.equal(groundedMessage(line, reply), null, line);
 });
 
 test("the pace brings a moment into the seconds left, within a slow and a fast bound", () => {

@@ -208,6 +208,21 @@ export function dampPose(from: ShotPose, to: ShotPose, dt: number, tau: number):
   return blendPose(from, to, tau > 0 ? 1 - Math.exp(-Math.max(0, dt) / tau) : 1);
 }
 
+/** Whether an eye may draw a shot of its subject: in the open and seeing it past every wall, as shotPose holds the
+ *  shot's own eye to. */
+export function shotSees(mode: ShotMode, subject: ShotSubject, world: ShotWorld): (eye: Vec3) => boolean {
+  const base = framing(mode, subject, mode === "platform" ? openSide(subject, world) : 1), margin = Math.max(.12, subject.height * .22);
+  return eye => clearView(world, eye, base.pivot, margin);
+}
+
+/** The drawn eye's next pose about its subject (poses relative to the subject at `at`): damped toward the shot's own,
+ *  `aim`, unless the damped eye, trailing round a turn, would stand in a wall or lose the subject behind one; then the
+ *  shot's own at once, which shotPose keeps clear. */
+export function followPose(rel: ShotPose, aim: ShotPose, at: Vec3, dt: number, tau: number, sees: (eye: Vec3) => boolean): ShotPose {
+  const next = dampPose(rel, aim, dt, tau);
+  return sees(add(next.eye, at)) ? next : aim;
+}
+
 /** The next shot in the viewer's cycle, forward or back. */
 export function nextShot(mode: ShotMode, back = false): ShotMode {
   const at = FOLLOW_SHOTS.indexOf(mode), n = FOLLOW_SHOTS.length;

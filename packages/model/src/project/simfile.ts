@@ -87,6 +87,7 @@ export interface SimCohort {
   classes?: string[];
   senses?: string[];
   affordances?: string[];
+  flow_window_seconds?: number;
   group_size?: SimCohortGroupSize;
   cohesion?: number;
   split?: SimGroupSplit;

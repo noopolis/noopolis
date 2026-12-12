@@ -165,8 +165,12 @@ what the other folders use; when a new caller needs a file the facade does not l
   Inset UVs by one texel. Keep colours in the usual vertex and instance paint fields. Use a separate mesh with
   `alpha` for glass. `BodyDraws` shares one shape stream and batches by opacity as before.
 - Only tagged draws on medium and high use the extra shader. It keeps city sun, night lights, shadows and haze,
-  adds a prefiltered mipmapped radiance environment (PMREM) and ACES filmic mapping, and uses a BC1 atlas when
-  S3TC is present or RGBA otherwise. The renderer owns the textures and disposes them with its materials.
+  adds a prefiltered mipmapped radiance environment (PMREM) and ACES filmic mapping. A lazy Basis worker
+  transcodes the model maps and, for the detailed look, both texture arrays. Synchronous draws and blocked workers
+  use the procedural fallback. The renderer owns and disposes the textures.
+  After editing the generators, run `node scripts/bake-material-textures.ts sample <folder>` on a GPU host and
+  `node scripts/bake-material-textures.ts encode <folder>` with Basis Universal 2.50. Check the four KTX2 files
+  against the existing renders before replacing them in `src/worlds/shared/three/`.
   Do not set global renderer tone mapping, exposure or environment: the other shaders already produce display colours.
 
 ## Loading
@@ -266,13 +270,17 @@ pointer opened in full.
   same model (`city-story-voice.ts` through `workbench/shared/tour-storyteller.ts`: one capped call per chapter, asked
   before the camera lands), kept only when it names nothing the chapter's facts do not, else the authored narration of
   those facts (`city-story-facts.ts`). A design with a family story plays the tour as a short film instead (`city-film*.ts`): the story is
-  read from a household's trips (`city-film-story.ts`: someone leaves home for a place where family already is), chosen
-  when the film starts as the one the clock reaches soonest, since a jump runs the whole city ahead (about three seconds
-  an hour). The shot list (`city-film-plan.ts`) opens on aerials in the low sun, jumps the clock (`noopolis:tour-seek`)
-  behind a title card, which also waits while the browser model sets up on the GPU, and cuts between window, street and
-  aerial shots, each held to its cap. The family's
-  messages are written live by Qwen2.5 0.5B Instruct in the browser model worker (`workbench/shared/family-writer.ts`)
-  and kept only when grounded in the story's facts (`city-film-messages.ts`), else the authored line. Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  read from a household's trips (`city-film-story.ts`: someone leaves home for a place where family already is when they
+  set out), cast only from people the design draws as people (`bodyLookResolver`), and chosen when the film starts as the
+  one the clock reaches soonest, since a jump runs the whole city ahead (about three seconds an hour). The shot list
+  (`city-film-plan.ts`) opens on aerials in the low sun, jumps the clock (`noopolis:tour-seek`) behind a title card and
+  cuts between window, street and aerial shots, each held to its cap; a shot following the leaver drops out once they
+  are inside the meeting place, and the chapters are counted again. The family's messages are written live by Qwen2.5
+  0.5B Instruct in the browser model worker (`workbench/shared/family-writer.ts`): the film downloads the model files
+  only (no GPU work, so no frame stalls) and sets the model up on the GPU only behind a dark card or a cut's veil,
+  playing authored lines until then. A line is kept only when grounded in the story's facts and carrying the story
+  (`city-film-messages.ts`: a concrete detail from the facts, such as where, what someone does there or why; no small talk, guidebook lines or facts read back), with one retry, else the authored line, which carries the same detail. A street shot's eye never stands in a building or a drawn vehicle, nor with one between it and its subject (`followPose`, `vehicleObstacles`; `scripts/tour-frames-probe.ts` checks every drawn frame). Each call shows in
+  the events console beside the storyteller's (`recordTourCall`). Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn

@@ -12,7 +12,7 @@ export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
 export { ferryPiers, walkReach } from "../shared/layout/index.ts";
 export { createPlaceIndex } from "../engines/street/layout/index.ts";
-export { bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
+export { populationAddresses, bakedPopulationPlaces, type BakedPopulationPlace } from "../engines/street/layout/index.ts";
 export { installStreetNavigation } from "../engines/street/layout/index.ts";
 export { installStreetService } from "../engines/street/layout/index.ts";
 export { installTransitServices } from "../engines/street/layout/index.ts";
@@ -22,7 +22,7 @@ export { RESIDENT_SCALE } from "../engines/street/layout/index.ts";
 export { cityMapScene } from "../engines/street/layout/index.ts";
 export { resolveCityTransit, type ResolvedTransitNetwork } from "../engines/street/layout/index.ts";
 export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStretch } from "../engines/street/layout/index.ts";
-export { cityMapLayout } from "../engines/street/layout/index.ts";
+export { cityMapLayout, mapSight } from "../engines/street/layout/index.ts";
 export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, onMapLaidOut, placedBuilding, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
 export * from "./services.ts";

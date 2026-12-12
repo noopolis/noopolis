@@ -4,6 +4,7 @@ import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../sh
 import type { Backdrop, TileData } from "../../../shared/three/index.ts";
 import type { AxisView } from "../../../shared/layout/index.ts";
 import { mapBuildingId } from "../layout/city-map-visit.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityBackdrop, skippedBuilding } from "./city-backdrop.ts";
 
 const none = new Set<number>();
@@ -100,6 +101,30 @@ describe("cityBackdrop", () => {
     expect(vertexCount(ground) + vertexCount(houses)).toBeLessThan(2_587_113 * 1.1);
     const only = buildingsOnly(map), bare = cityBackdrop(only, none);
     expect(vertexCount(tilesOf(bare, BLOCKS))).toBeLessThan(vertexCount(tilesOf(bare, HOUSES)) * 0.5);
+  });
+
+  it("hangs houseboats' rails and fenders in the street detail around them, and only their hulls' band in the houses", () => {
+    const detail = full.tiles.levels[3]!, boats = map.buildings.filter((b) => b.use === "houseboat" && !b.hidden).slice(0, 40);
+    const hull = (flats: Float32Array, [l = 0, r = 0, n = 0, f = 0]: readonly number[]): number => {
+      let count = 0;
+      for (let i = 0; i < flats.length; i += 6)
+        if (flats[i + 1]! < GROUND_Y - 0.2 && flats[i]! >= l - 0.2 && flats[i]! <= r + 0.2 && flats[i + 2]! >= n - 0.2 && flats[i + 2]! <= f + 0.2) count++;
+      return count;
+    };
+    for (const boat of boats) {
+      const column = Math.floor((boat.centre[0] - full.tiles.left) / detail.size), row = Math.floor((boat.centre[1] - full.tiles.near) / detail.size);
+      const [l = 0, r = 0, n = 0, f = 0] = detail.box(column, row) ?? [];
+      const { flats, spans } = detail.build(column, row);
+      expect(hull(flats, boat.box)).toBeGreaterThan(boat.rings[0]!.length * 6);
+      expect(spans?.has(boat.index)).toBe(true);
+      for (let i = 0; i < flats.length; i += 6) {
+        expect(flats[i]! >= l - 1e-3 && flats[i]! <= r + 1e-3 && flats[i + 2]! >= n - 1e-3 && flats[i + 2]! <= f + 1e-3).toBe(true);
+        expect(flats[i + 1]!).toBeGreaterThanOrEqual(detail.floor - 1e-3);
+      }
+    }
+    // A house tile draws a band of two triangles a side.
+    const [boat] = boats, alone = tilesOf(cityBackdrop({ ...buildingsOnly(map), buildings: [boat!] }, none), HOUSES);
+    expect(alone.reduce((sum, { flats }) => sum + hull(flats, boat!.box), 0)).toBe(boat!.rings[0]!.length * 6);
   });
 
   it("cuts party walls down to what shows above the neighbour, across tile edges too", () => {

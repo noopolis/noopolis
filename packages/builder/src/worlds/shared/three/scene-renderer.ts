@@ -6,7 +6,8 @@
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type DataTexture, type Material, type Object3D } from "three";
-import { fresh, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
+import { CanalSurface } from "./canal-surface.ts";
+import { fresh, scissored, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
@@ -21,6 +22,7 @@ import type { LightMap, MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
 import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
+import { GroundBatches } from "./ground-batches.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
 import { renderLook } from "../../core/index.ts";
@@ -61,11 +63,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   renderer.sortObjects = false;
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
-  const looks = new LookPipeline(renderer);
-  const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  const looks = new LookPipeline(renderer), canal = new CanalSurface();
+  const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
+  const groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();
   let nextTileId = 1;
@@ -84,9 +87,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     target.push(object);
   }
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
-  function whole(vertices: Vertices): BufferGeometry {
-    return model(vertices).range(0, vertices.length / 6);
-  }
+  const whole = (vertices: Vertices): BufferGeometry => model(vertices).range(0, vertices.length / 6);
   // A backdrop tile's flat and facade ranges, uploaded on first sight; null once its arrays are gone.
   function tileRanges(tile: MapTile): TileRanges | null {
     let held = tiles.get(tile);
@@ -98,8 +99,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         return ranges;
       };
       const isTerrain = tile.groundFloats === terrainGroundFloats;
+      const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        data.ground && load(topFirstGround(data.ground, tile.layers, tile.groundFloats), isTerrain ? terrainGroundLayout : groundLayout)]));
+        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -108,15 +110,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     return held;
   }
-  function scissored(probe: Scene): void {
-    const scissor = renderer.getScissorTest();
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 0, 0);
-    renderer.render(probe, camera);
-    renderer.setScissorTest(scissor);
-  }
   function dropTile(tile: MapTile): void {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
+    groundBatches.drop(tile);
     tiles.delete(tile);
   }
   // The ground of every tile in view, a layer at a time: flat maps use stencil top-layer-first, while hilly terrain
@@ -125,22 +121,22 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   function backdropGround(draws: readonly TileDraw[], hasTerrain = false, sunken?: SunkenWater): void {
     const material = hasTerrain ? materials.groundTerrain(detailedLook) : materials.ground(detailedLook);
     const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1)), sink = hasTerrain ? undefined : sunken;
-    const range = (tile: MapTile, layer: number): BufferGeometry | undefined => {
-      const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
-      return ground && to > from ? ground.range(from, to - from) : undefined;
-    };
-    if (sink) street.makeTranslation(0, sink.lift, 0);
-    for (let layer = layers - 1; layer >= 0; layer--)
+    groundBatches.begin();
+    const enqueue = (mesh: Mesh): void => { list.push(mesh); };
+    const layerDraw = (layer: number, pass: Material, lift = 0): void => {
+      if (lift) street.makeTranslation(0, lift, 0);
       for (const { tile } of draws) {
-        const geometry = range(tile, layer);
-        if (!geometry) continue;
-        if (layer === sink?.layer) emit(geometry, materials.groundHole(), false, street);
-        else emit(geometry, material);
+        const from = tile.layers[layer] ?? 0, count = (tile.layers[layer + 1] ?? from) - from;
+        if (count <= 0) continue;
+        const ground = tileRanges(tile)?.[2];
+        if (!groundBatches.add(tile, from, count, pass, lift, enqueue) && ground)
+          emit(ground.range(from, count), pass, false, lift ? street : identity);
       }
-    if (sink) for (const { tile } of draws) {
-      const geometry = range(tile, sink.layer);
-      if (geometry) emit(geometry, materials.groundSunken(detailedLook));
-    }
+    };
+    for (let layer = layers - 1; layer >= 0; layer--)
+      if (layer === sink?.layer) layerDraw(layer, materials.groundHole(), sink.lift);
+      else layerDraw(layer, material);
+    if (sink) layerDraw(sink.layer, materials.groundSunken(detailedLook));
   }
   // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
   // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
@@ -273,7 +269,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
       if (frame.backdrop) {
-        materials.setFacadeMode(frame.backdrop.facadeMode ?? 0);
+        materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
@@ -297,6 +293,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
+      scene.clear();
+      canal.render(renderer, camera, frame, look, list);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -335,12 +333,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       bodies.end();
     },
-    prepare(width, height, ratio) {
-      surface.resize(width, height, ratio);
-    },
+    prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm() {
-      programs.clear();
-      pendingUse.length = 0;
+      programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
         materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true),
@@ -354,7 +349,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
-      return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
+      const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
+      return Promise.all([renderer.compileAsync(programs, camera), textures])
+        .then(() => { programs.clear(); });
     },
     use() {
       // One warmed program per step through an empty scissor box: each reads its uniforms on first use,
@@ -364,7 +361,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (next) {
         useBatch.clear();
         useBatch.add(next);
-        scissored(useBatch);
+        scissored(renderer, camera, useBatch);
         useBatch.clear();
         return false;
       }
@@ -378,7 +375,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
       const probe = new Scene();
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      scissored(probe);
+      scissored(renderer, camera, probe);
     },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
     uploading: () => (!!light && light.rows < light.map.height && !light.texture.updateRanges.length) || sun.pending(),
@@ -388,10 +385,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const ranges of models.values()) ranges.release();
       models.clear();
       for (const tile of [...tiles.keys()]) dropTile(tile);
-      light?.texture.dispose();
-      light = null;
+      light?.texture.dispose(); light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, props, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

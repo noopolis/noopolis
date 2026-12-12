@@ -7,7 +7,7 @@ import { band, cap, edgesOf, lathe, opening, pilaster, polygon, walls, landmarkF
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
-import { FLOOR_Y, frenchRows, metres } from "./buenos-aires-landmark-kit.ts";
+import { FLOOR_Y, frenchBalconies, frenchRows, metres, type FrenchRows } from "./buenos-aires-landmark-kit.ts";
 import { spareProgram } from "./landmark-program.ts";
 import { ALMAGRO_PALETTE as P, RAGGIO_FINISH } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -17,6 +17,8 @@ export const RAGGIO_CORNICE = BASE + STOREYS * STEP;
 const PARAPET = RAGGIO_CORNICE + metres(1.1);
 const DRUM_TOP = RAGGIO_CORNICE + metres(4.4), DOME_TOP = DRUM_TOP + metres(5), LANTERN_TOP = DOME_TOP + metres(2.4);
 export const RAGGIO_TOP = LANTERN_TOP + metres(1.6);
+const ROWS: FrenchRows = { from: BASE + 0.25, storeys: STOREYS, step: STEP, bay: 1.35, frame: P.cornice, slab: P.stoneShade,
+  balconies: (s) => (s === 0 || s === 4 || s === 6 ? "run" : "each") };
 
 /** The rounded tip of a wedge: the end of its long axis where it is narrowest, and its width there. */
 export function wedgeTip(ring: readonly Point2[]): { at: Point2; out: Point2; width: number } {
@@ -59,8 +61,7 @@ export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number
     if (e.length > 4) for (let at = 1.1; at < e.length - 0.9; at += 2.2) pilaster(m, e, at, BASE + 5 * STEP, 2 * STEP - 0.3, 0.22, 0.08, P.stoneShade);
   }
   // 2. Seven storeys of French windows: a running balcony on the first, fifth and seventh, one a window elsewhere.
-  frenchRows(m, outer, { from: BASE + 0.25, storeys: STOREYS, step: STEP, bay: 1.35, frame: P.cornice, slab: P.stoneShade,
-    balconies: (s) => (s === 0 || s === 4 || s === 6 ? "run" : "each") }, edges);
+  frenchRows(m, outer, ROWS, edges);
   // 3. Over the rounded tip: a drum of pilasters and round windows, the slate dome, its lantern and finial.
   const tip = wedgeTip(outer), [cx, cz] = tip.at, r = Math.max(1, Math.min(metres(5), tip.width * 0.55));
   walls(m, polygon(cx, cz, r, 16), RAGGIO_CORNICE, DRUM_TOP, P.stone);
@@ -105,6 +106,7 @@ export const PALACIO_RAGGIO: MapLandmark = {
   top: RAGGIO_TOP,
   noRoofName: true,
   draw: drawRaggio,
+  balconies: (_map, b) => frenchBalconies(ROWS, edgesOf(b.rings[0] ?? [], 1.2)),
   plan(_map, b, own) {
     const f = landmarkFrame(b.rings[0] ?? []);
     return {

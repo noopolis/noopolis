@@ -28,6 +28,14 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 8.5, 2)).toBeCloseTo(3, 1);
   });
 
+  it("stops a slope fitted over half the footprint on a flat base at its lowest real corner", () => {
+    // A lean-to over the back half, from 1 unit at z = 2 up to 3 at z = 4: carried on to the front wall it would fall to -1.
+    const fit = fitRoof([[[0, 2, 1], [10, 2, 1], [10, 4, 3], [0, 4, 3]]], house, [0, 0])!;
+    expect(fit.model.base).toBeCloseTo(1, 5);
+    expect(roofHeight(fit.model, 5, 0)).toBeCloseTo(1, 5);
+    expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(3, 1);
+  });
+
   it("finds nothing to fit on walls alone", () => {
     expect(fitRoof([[[0, 0, 0], [10, 0, 0], [10, 0, 5], [0, 0, 5]]], house, [0, 0])).toBeUndefined();
   });

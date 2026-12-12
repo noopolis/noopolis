@@ -96,6 +96,12 @@ export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton): void {
       m.oval(.03, .03, 0, .05, .05, "#b9bec4", 12);
       m.box(.08, .04, .07, .06, .01, .015, "#7d8790");
       break;
+    case "saucepan":
+      // A small pan held up to bang: its body, its rim and the handle toward the holder.
+      m.box(0, -.04, 0, .11, .07, .11, "#8d949b");
+      m.box(0, .03, 0, .115, .006, .115, "#b9c0c6");
+      m.box(-.1, .01, 0, .1, .012, .02, "#2b2f33");
+      break;
     case "pot":
       m.box(0, 0, 0, .18, .11, .18, "#40464c");
       m.box(0, .11, 0, .15, .004, .15, "#b5773f");

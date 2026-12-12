@@ -42,15 +42,18 @@ export function dressPerson(person: Person, look: WornLook): Person {
   else if (look.legs === "trousers") palette[SHIN] = palette[LOWER]!;
   if (look.feet === "boots" || look.feet === "sandals") set(SHOES, shoeColors[look.feet]);
   // Underwear: the bra in the top's colour and the briefs in the lower colour, bare arms, the shins bare or stockinged.
-  const underwear = look.top === "bra" || look.legs === "briefs", stockings = look.feet === "stockings";
+  const underwear = look.top === "bra" || look.legs === "briefs", stockings = look.feet === "stockings", outfit = look.outfit;
   if (underwear) {
     if (garment !== "coat") palette[SLEEVE] = palette[SKIN]!;
-    palette[SHIN] = stockings ? packRgb(STOCKINGS) : palette[SKIN]!;
+    palette[SHIN] = stockings ? packRgb(outfit?.stockings ?? STOCKINGS) : palette[SKIN]!;
+    // A window figure's own set: the far models read the top from the instance paint and the briefs from the lower slot.
+    if (outfit) { set(LOWER, outfit.set); set(SHOES, outfit.shoes); }
   }
   const headscarf = look.head === "headscarf";
   const dressed: Person = {
     ...person, garment, palette: palette as Palette,
-    ...(underwear && { lingerie: { stockings }, bag: "none" as const, scarf: false, cane: false, hat: "none" as const }),
+    ...(underwear && { lingerie: { stockings, ...(outfit && { outfit }) }, bag: "none" as const, scarf: false, cane: false, hat: "none" as const }),
+    ...(underwear && outfit && { shirt: outfit.set }),
     ...(look.head && { hat: hats[look.head], ...(headscarf && { hair: "headscarf" as const }) }),
     ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
     ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),

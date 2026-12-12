@@ -16,9 +16,13 @@ export interface ProfileLook {
   key: string;
 }
 
+/** What a window figure's lingerie is made of, as colours: the set and its trim, whether it glows under the window's
+ * black light (white and neon fabric), the stockings and shoes, her lipstick and whether her figure is the fuller one. */
+export interface WindowOutfit { set: string; trim: string; glow: boolean; stockings?: string; shoes: string; lips: string; full: boolean }
+
 /** A crowd figure that wears a body and clothes of its own where it stands (a red-light window's figure): a person of
  * the profile's presentation and age, in the garments given. A pose carries it as `dressed`. */
-export interface DressedFigure { profile: ProfileLook; clothes: Clothes }
+export interface DressedFigure { profile: ProfileLook; clothes: Clothes; outfit?: WindowOutfit }
 
 const her = /\b(she|her|hers|herself)\b/gi, him = /\b(he|him|his|himself)\b/gi;
 

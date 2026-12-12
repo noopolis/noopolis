@@ -87,7 +87,10 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   rectangles of it for wings, dormers and set-backs) and writes them compactly to `roofs.json`, which loads beside
   the map. The view draws each such building with its real roof at every level of detail
   (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from afar; the others keep
-  their guessed roofs. The verifier checks the share of real roofs and the credit.
+  their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest real roof corner, so
+  no roof sinks into the ground. Close up, a dated house whose roof turns a gable end to a road wears the period gable
+  of its year (step, spout, neck or bell; `layout/city-gable-shapes.ts`), a hoisting beam and a chimney
+  (`three/city-canal-gables.ts`). The verifier checks the share of real roofs and the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.

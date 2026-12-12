@@ -1,0 +1,85 @@
+// One allowance across the main thread. All callbacks for a presented frame see the same document
+// timeline timestamp, including multiple repaints, idle callbacks and completions of model downloads.
+import { renderLook } from "./look.ts";
+import { finishSteps, type WorkSteps } from "./steps.ts";
+
+type Work = "tiles" | "bodies" | "labels" | "decode" | "prepare";
+const limits = { tiles: 4, bodies: 3, labels: 2, decode: 4, prepare: 4 };
+
+export class FrameBudget {
+  private last = -Infinity;
+  private room = 4;
+  private spent = 0;
+  private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0 };
+
+  // Allow more streaming behind the reduced pixel buffer, less behind an extra full-screen pass.
+  begin(stamp: number, look: string): void {
+    if (stamp === this.last) return;
+    const gap = stamp - this.last, cap = look === "pixel" ? 7 : look === "current" ? 5 : 4;
+    this.room = Math.min(cap, gap > 150 || gap <= 0 ? 4 : gap > 19 ? Math.max(1, this.room * .55) : this.room + .25);
+    this.last = stamp;
+    this.spent = 0;
+    this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = 0;
+  }
+
+  allowance(work: Work): number {
+    return Math.max(0, Math.min(this.room - this.spent, limits[work] - this.used[work]));
+  }
+
+  // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,
+  // not per file: ten model downloads completing together must not force ten first steps.
+  slice(work: Work): number {
+    return this.allowance(work) || ((work === "decode" || work === "prepare") && !this.used[work] ? .01 : 0);
+  }
+
+  charge(work: Work, ms: number): void {
+    ms = Math.max(.01, ms);
+    this.used[work] += ms;
+    this.spent += ms;
+  }
+}
+
+const shared = new FrameBudget();
+let stamp: number | undefined;
+function current(): FrameBudget | undefined {
+  const time = globalThis.document?.timeline?.currentTime;
+  if (typeof time !== "number" || globalThis.document.hidden) return;
+  if (time !== stamp) {
+    stamp = time;
+    shared.begin(time, renderLook());
+  }
+  return shared;
+}
+
+// A mandatory first unit may overrun. Charge its actual cost so later work cannot spend that time again.
+// Visible labels have to land with the frame. Their layout takes precedence over speculative building.
+export function frameWork<T>(work: Work, run: (ms: number) => T): T {
+  const budget = current();
+  if (!budget) return run(limits[work]);
+  const start = performance.now();
+  try { return run(budget.slice(work)); }
+  finally { budget.charge(work, performance.now() - start); }
+}
+
+// A queue of downloads shares one decode allowance. Do not start a second file on an exhausted frame.
+// Node and workers have no frame loop. A hidden tab must also be able to finish loading.
+export function decodeSteps<T>(steps: WorkSteps<T>): Promise<T>;
+export function decodeSteps<T>(steps: WorkSteps<T>, cancelled: () => boolean): Promise<T | undefined>;
+export async function decodeSteps<T>(steps: WorkSteps<T>, cancelled?: () => boolean): Promise<T | undefined> {
+  if (!current()) return cancelled?.() ? undefined : finishSteps(steps);
+  for (;;) {
+    if (cancelled?.()) return;
+    const next = frameWork("decode", ms => {
+      if (!ms) return;
+      const until = performance.now() + ms;
+      let part = steps.next();
+      while (!part.done && performance.now() < until) part = steps.next();
+      return part;
+    });
+    if (next?.done) return next.value;
+    await new Promise<void>(resolve => {
+      const wake = (): void => { clearTimeout(timer); globalThis.cancelAnimationFrame(id); resolve(); };
+      const id = globalThis.requestAnimationFrame(wake), timer = globalThis.setTimeout(wake, 100);
+    });
+  }
+}

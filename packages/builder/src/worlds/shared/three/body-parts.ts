@@ -51,6 +51,7 @@ export interface BodyTraffic {
   ink: readonly number[];
   palette?: Palette | undefined;
   roomLight?: number | undefined;
+  standsOn?: number | undefined;
   deformation?: readonly number[] | null | undefined;
   alpha?: number | undefined;
   id?: string | undefined;

@@ -58,7 +58,8 @@ function gableEnd(m: CitySolids, e: Edge, from: number, to: number, rise: number
 /** The church and its tower. Returns the vane's tip. */
 export function drawZuiderkerk(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const { hall, ridge, shaft } = zuiderkerkParts(map, b);
-  drawMass(m, [hall], hallStyle(ridge, hall));
+  // The hall's mapped height is its eave: its mass stands to the ridge, so its walls reach that eave under the roof.
+  drawMass(m, [{ ...hall, top: ridge }], hallStyle(ridge, hall));
   return shaft ? tower(m, shaft) : ridge;
 }
 

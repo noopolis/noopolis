@@ -9,12 +9,12 @@ const SETTLED_FILE = new URL("../../../../../../registry/cities/amsterdam/settle
 
 const GOLDEN: Golden = {
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
-  mapFile: "39734d99eb8a50c3",
+  mapFile: "e3f63d096c0b8e3b",
   settledFile: "cf454d9d2e92254f",
   buildings: 17292,
   hidden: 47,
   // Buildings carry their 3D BAG roofs (roofs.json) and the credit names the 3D BAG.
-  decoded: "48abe22338c0b33f",
+  decoded: "f3ce8be32f2cc683",
 };
 
 describe("Amsterdam golden: map", () => {

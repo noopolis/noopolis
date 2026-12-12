@@ -58,6 +58,10 @@ describe("EventFeed", () => {
     await feed.poll();
     expect(store.rows.map((row) => [row.type, row.tick, row.ref.source])).toEqual([["recall", 7, "mneme"], ["model", 7, "tour"]]);
     expect(tourRow(0, { ...call, error: "boom" }, 1).text).toContain("error: boom");
+    // A tour film's family message shows as one, with its tokens and time.
+    const family: TourCall = { ...call, purpose: "family", source: "browser", provider: "webllm", model: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC",
+      ms: 412, reply: "On my way to school.", tokens: { input: 180, output: 9, total: 189 } };
+    expect(tourRow(1, family, 2).text).toBe("Family message · webllm/Qwen2.5-0.5B-Instruct-q4f16_1-MLC · 189 tokens · 412 ms · On my way to school.");
   });
 
   it("reads the run's model calls from its observer record", async () => {
