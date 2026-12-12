@@ -14,17 +14,20 @@ const cloth = {
   coat: "#3a4150", cloak: "#5b4a3c", raincoat: "#e2b43a", jacket: "#6a5640", hat: "#3b3530", band: "#8c2f3a", cap: "#3f5a6e",
   hood: "#5b4a3c", headscarf: "#a8432f", bag: "#6b4a2e", strap: "#2c2622", basket: "#b08a4e", scarf: "#b8475f", apron: "#efe9de",
   umbrella: "#2e4a7a", shaft: "#2a2522", shoes: "#2a2522", boots: "#4a3324",
+  bra: "#2a2024", briefs: "#2a2024", stockings: "#1d191b", robe: "#5b2a3e",
 } as const;
 
 const tops: Readonly<Record<WornTop, Cut>> = {
   shirt: { top: cloth.shirt },
   tunic: { top: cloth.tunic, skirt: cloth.tunic, hem: .25, belt: "#7a4f2e" },
   sweater: { top: cloth.sweater, long: true },
+  bra: { top: cloth.bra },
 };
 const lowers: Readonly<Record<WornLegs, Cut>> = {
   trousers: { trousers: cloth.trousers },
   skirt: { skirt: cloth.skirt, hem: .17 },
   shorts: { trousers: cloth.shorts, shorts: true },
+  briefs: { trousers: cloth.briefs, shorts: true },
 };
 // Outerwear, drawn a size larger than the body so it sits over whatever is under it.
 const outers: Readonly<Record<WornOuter, { cut: Cut; size: number }>> = {
@@ -32,6 +35,7 @@ const outers: Readonly<Record<WornOuter, { cut: Cut; size: number }>> = {
   raincoat: { cut: { top: cloth.raincoat, long: true, skirt: cloth.raincoat, hem: .22 }, size: 1.1 },
   jacket: { cut: { top: cloth.jacket, long: true }, size: 1.08 },
   cloak: { cut: { mantle: cloth.cloak, mantleHem: .16 }, size: 1.05 },
+  robe: { cut: { top: cloth.robe, long: true, skirt: cloth.robe, hem: .2 }, size: 1.08 },
 };
 
 const seatedPose = (posture: Posture): boolean => posture === "seated" || posture === "riding";

@@ -1,6 +1,7 @@
 // The near-camera detail of the Amsterdam map: the finest level of the backdrop's tiles (city-backdrop.ts), over
 // 48-unit tiles, each built on demand from the map parts it owns: platforms and rails, the kerbs' faces, then
-// furniture, barriers and quays as solids, and the paint on the roads in the ground's top layer.
+// furniture, barriers and quays as solids, the furniture of open red-light window rooms, and the paint on the roads in
+// the ground's top layer.
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
 import type { TileLevel, TileSpan } from "../../../shared/three/index.ts";
@@ -11,6 +12,8 @@ import { drawDetailRails } from "./city-detail-rails.ts";
 import { drawDetailWays } from "./city-detail-streets.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
 import { drawStreetscapeDetail } from "./city-streetscape-detail.ts";
+import { drawRedRoomFurniture } from "./red-room-furniture.ts";
+import { mapsWindowRooms } from "../layout/city-map-window-rooms.ts";
 
 // Canvas pixels per unit (2.4 m) from which the detail draws.
 export const DETAIL_FROM = 6;
@@ -39,6 +42,7 @@ export function cityDetail(
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
+      if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
       const spans = extra ? new Map<number, TileSpan>() : undefined;
       if (extra && spans) extra(sink, column, row, spans);
       const props = sink.props.length ? { props: sink.props } : {};

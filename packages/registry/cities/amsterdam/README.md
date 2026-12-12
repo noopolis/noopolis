@@ -19,6 +19,10 @@ fetch and bake it, are in [docs/cities.md](../../../../docs/cities.md). Never ed
   [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/).
 - Trees: Bomen, Gemeente Amsterdam (open data). The register supplies tree kinds and heights where it has them;
   unidentified trees use a seeded garden mix.
+- Red-light windows: they stand only where OpenStreetMap maps a window room, the `amenity=brothel` nodes on
+  Oudezijds Achterburgwal, Oudezijds Voorburgwal and the alleys around them (`night.windows[0].rooms`, each with its
+  node id; © OpenStreetMap contributors, ODbL), read through the Overpass API on 2026-12-12. Trompetterssteeg has no
+  window rooms: its windows have closed ([Atlas Obscura](https://www.atlasobscura.com/places/trompettersteeg)).
 - Roofs: © 3DBAG by tudelft3d and 3DGI, under
   [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/). See the
   [3DBAG copyright page](https://docs.3dbag.nl/en/copyright/).
