@@ -43,6 +43,8 @@ export interface StreetPlayback {
   crown(id: string): Point | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  /** Every vehicle the last frame drew, parked and road traffic included. */
+  drawnVehicles(): readonly TrafficPose[];
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
@@ -264,6 +266,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     crown: (id) => crowns(id),
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
+    drawnVehicles: () => live.drawnVehicles,
     stationOccupancy: live.stationOccupancy,
     get vitals() { return live.vitals; },
     get sentiments() { return live.sentiments; },

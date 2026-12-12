@@ -75,6 +75,8 @@ export interface StreetLive {
   readonly frame: NormalizedLiveFrame | null | undefined;
   readonly visibleWalkers: readonly StreetPose[];
   readonly vehicleTraffic: readonly TrafficPose[];
+  /** The vehicles the last frame drew, parked and road traffic included: a street camera keeps its eye out of them. */
+  readonly drawnVehicles: readonly TrafficPose[];
   /** The sky's streams for this frame; `clearSky` leaves the clouds and the rain out (the city tour's shots). */
   atmosphere(camera: SceneCamera, clearSky?: boolean): Atmosphere;
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
@@ -143,6 +145,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const residents: Parameters<typeof fleet.poses>[1] = new Map();
   let trains: TrafficInstance[] = [];
   let poses: StreetPose[] = [], outside: StreetPose[] = [], visibleWalkers: StreetPose[] = [], vehicleTraffic: TrafficPose[] = [];
+  let drawnVehicles: readonly TrafficPose[] = [];
   let terraceTables: TrafficPose[] = [], cafeProps: StreetPose[] = [];
   const cafes = createCafeServices(project);
   let recordedCohortMoving = 0, missing = "", paths: CityMesh | null = null, bedtime = false, currentPhase: HousePhase = "day";
@@ -274,6 +277,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return p;
     },
     get vehicles() { return vehiclePoses; },
+    get drawnVehicles() { return drawnVehicles; },
     trackingPose(entry) {
       if (entry.type === "vehicle") return entry.vehicleId === undefined ? undefined : vehiclePoses.get(entry.vehicleId);
       return layer.frame ? this.agentPose(entry.id) : locate(undefined, entry.id);
@@ -354,6 +358,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const frameVehicles = openUnderground
         ? baseVehicles.map(v => isVisibleUndergroundVehicle(v, openUnderground, maxDepthMetres) ? { ...v, underground: false } : v)
         : baseVehicles;
+      drawnVehicles = frameVehicles;
       const prepared = walkers.prepare({
         camera,
         walkers: platformFlows(visibleWalkers, frameVehicles, renderTick),

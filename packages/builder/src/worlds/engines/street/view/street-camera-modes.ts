@@ -5,7 +5,7 @@
 import { eyeCamera, floorInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { roomLevels, shotWorld, type ShotObstacle, type ShotRoom } from "../layout/street-shot-world.ts";
+import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
 import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
   blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
@@ -47,6 +47,8 @@ export interface StreetCameraDeps {
   trackingPose(entry: FollowEntry): ActorPose | undefined;
   agentPose(id: string): ActorPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  /** Every vehicle drawn, parked and road traffic included, which the eye keeps out of (the tracked ones when absent). */
+  drawnVehicles?(): readonly TrafficPose[];
   draw(): void;
   /** The viewer picked a shot (the switch or a key), not the tour. */
   chosen?(): void;
@@ -158,20 +160,8 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     }
     return best;
   }
-  // The vehicles near the subject as rows of discs the eye keeps out of; the one followed or ridden is the shot's own.
-  function obstacles(at: Vec3, own: string | undefined): ShotObstacle[] {
-    const out: ShotObstacle[] = [];
-    for (const [id, v] of d.vehicles()) {
-      const size = SIZES[String(v.mode)], p = v.at;
-      if (!size || !p || id === own || Math.hypot((p[0] ?? 0) - at[0], (p[2] ?? 0) - at[2]) > 40) continue;
-      const [length, half, top] = size, c = Math.cos(v.heading ?? 0), s = Math.sin(v.heading ?? 0), steps = Math.max(1, Math.round(length / (half * 1.6)));
-      for (let i = 0; i <= steps; i++) {
-        const k = (i / steps - .5) * length;
-        out.push({ x: (p[0] ?? 0) + c * k, z: (p[2] ?? 0) + s * k, r: half + .25, top: (p[1] ?? 0) + top });
-      }
-    }
-    return out;
-  }
+  // The vehicles near the subject the eye keeps out of, parked cars and road traffic included.
+  const obstacles = (at: Vec3, own: string | undefined) => vehicleObstacles(d.drawnVehicles?.() ?? d.vehicles().values(), at, own, SIZES);
   function offset(): { yaw: number; tilt: number; zoom: number } {
     return { yaw: ui.yaw - entered.yaw, tilt: ui.tilt - entered.tilt, zoom: ui.zoom / Math.max(1e-6, entered.zoom) };
   }
