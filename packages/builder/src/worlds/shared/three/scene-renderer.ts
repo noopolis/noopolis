@@ -1,10 +1,6 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop's ground, layer by layer across all its tiles
-// (each layer over the last whatever its depth: drawn top layer first, each pixel shaded once by the first surface
-// that takes it), the backdrop's tiles (their walls through the facade shader) and its instanced trees, the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
-// in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
-// uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
-// A section below full opacity lays down its depth first and then blends its colour once over exactly
-// that depth, so a fading cover never shows its own trim through a wall.
+// Draw the backdrop, trees, buildings, moving bodies, cutaways, ghosts and weather with a shared
+// depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
+// trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
 import { fresh, NightLight, paintTile, renderList, scissored } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
@@ -16,7 +12,7 @@ import { SkyDraws } from "./sky-draws.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
-import { TreeDraws } from "./tree-draws.ts";
+import { TreeLayer } from "./tree-material.ts";
 import { TileProps } from "./tile-props.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
@@ -70,7 +66,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer), canal = new CanalSurface();
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
-  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
+  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const groundBatches = new GroundBatches(renderer.getContext());
@@ -278,7 +274,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
         order.flush();
-        for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
+        trees.emit(renderer, frame.backdrop.trees, emit, casters);
+        for (const geometry of props.visible(frame.backdrop.tiles, frame.view)) {
           if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
           casters.push({ geometry, instanced: true, still: true });
         }
@@ -345,7 +342,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
-        ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
+        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
         pendingUse.push(probe);
