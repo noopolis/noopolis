@@ -70,6 +70,23 @@ describe("real roofs", () => {
     expect(sides).toBeGreaterThanOrEqual(4);
   });
 
+  it("stands a side on the roof beside it: across a fitted seam, and stepping where that roof steps", () => {
+    const flat = (h: number, region: Point2[]): RoofModel["pieces"][number] => ({ planes: [{ h, x: 0, z: 0, gx: 0, gz: 0 }], region });
+    const feet = (model: RoofModel): [number, number][] => {
+      const out: [number, number][] = [];
+      drawRoofModel(model, [house], 0, { slope: () => undefined, side: (_p, _r, lo) => { out.push([lo[0], lo[1]]); } });
+      return out;
+    };
+    // Two flat roofs with a fitted seam a tenth of a unit wide between them, over a base at 1.
+    const seamed: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [4.95, -1], [4.95, 5], [0, 5]]), flat(7, [[5.05, -1], [10, -1], [10, 5], [5.05, 5]])] };
+    expect(feet(seamed)).toEqual([[expect.closeTo(7), expect.closeTo(7)]]);
+    // A tall roof beside a lower one over half its end and the base over the other half: the side steps, never slants.
+    const stepping: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [6, -1], [6, 5], [0, 5]]), flat(7, [[6, -1], [11, -1], [11, 2], [6, 2]])] };
+    const ends = feet(stepping);
+    for (const [a, b] of ends) expect(a).toBeCloseTo(b, 2);
+    expect(new Set(ends.map(([a]) => Math.round(a)))).toEqual(new Set([1, 7]));
+  });
+
   it("stops a slope on its base, near and from afar, never below the real roof's lowest", () => {
     let low = Infinity;
     const leanTo: RoofModel = { base: 1, pieces: [{ planes: [{ h: 1, x: 5, z: 2, gx: 0, gz: 1 }] }] };

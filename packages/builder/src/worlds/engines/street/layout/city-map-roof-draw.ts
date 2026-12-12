@@ -9,8 +9,8 @@ import type { Point2, Point3 } from "./street-path-types.ts";
 export interface RoofFaces {
   /** A roof triangle on `plane`, wound as the footprint's triangles are. */
   slope(a: Point3, b: Point3, c: Point3, plane: RoofPlane): void;
-  /** An upright side from p to r, from `lo` up to `hi` at each end. */
-  side(p: Point2, r: Point2, lo: readonly [number, number], hi: readonly [number, number]): void;
+  /** An upright side from p to r, from `lo` up to `hi` at each end, along the region of the piece that stands there. */
+  side(p: Point2, r: Point2, lo: readonly [number, number], hi: readonly [number, number], piece: RoofPiece): void;
 }
 
 // A flat plane at the roof's base.
@@ -19,6 +19,13 @@ const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 const HIDDEN = 0.02;
 // How far (units) a piece's side must stand from the footprint's walls to be drawn.
 const CLEAR = 0.15;
+// The widest seam (units) a fit leaves between two pieces that a side bridges: its foot stands on the piece across the
+// seam, not on the base below it, so the seam does not open a storeys-deep wall.
+const SEAM = 0.25;
+// How far along a side (units) its foot may be read, to find the roof beside it over the footprint.
+const ALONG = [0, 0.1, 0.25, 0.5];
+// How far (units) a side's foot may stray from the roof beside it before the side splits, at most SPLITS times over.
+const FOOT_OFF = 0.3, SPLITS = 4;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -162,17 +169,33 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
     if (length < 1e-3) return;
     // Outward is to the right of a counter-clockwise edge.
-    const ox = ez / length * 2e-3, oz = -ex / length * 2e-3;
-    for (const [p, r] of withinFootprint(a, b, rings, [ez / length, -ex / length])) {
-      const points = roofBreaks(model, p, r);
+    const nx = ez / length, nz = -ex / length;
+    for (const [p, r] of withinFootprint(a, b, rings, [nx, nz])) {
+      // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
+      const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
+      const outer = (q: Point2, to: Point2): number => {
+        // Read just past the run's end, moved along it to where the roof beside stands over the footprint (an end at
+        // a light well would read the base below it).
+        const run = Math.hypot(to[0] - q[0], to[1] - q[1]) || 1, at = (f: number, d: number): Point2 =>
+          [q[0] + (to[0] - q[0]) * f + nx * d, q[1] + (to[1] - q[1]) * f + nz * d];
+        const f = ALONG.map((d) => Math.min(d / run, 0.5) + 1e-4).find((f) => insideRings(rings, at(f, 2e-3))) ?? 1e-4;
+        return Math.max(...[2e-3, SEAM].map((d) => besides(model, piece, ...at(f, d))));
+      };
+      // A run whose foot, drawn straight from end to end, misses the roof beside it halfway splits there.
+      const points = [p], footAt = (q: Point2, to: Point2): number => Math.max(outer(q, to), model.base, 0);
+      const split = (s: Point2, t: Point2, depth: number): void => {
+        const m: Point2 = [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2];
+        if (depth < SPLITS && Math.abs((footAt(s, t) + footAt(t, s)) / 2 - footAt(m, t)) > FOOT_OFF) {
+          split(s, m, depth + 1);
+          split(m, t, depth + 1);
+        } else points.push(t);
+      };
+      withOuterBreaks(model, p, r, nx * 2e-3, nz * 2e-3).forEach((t, k, breaks) => k && split(breaks[k - 1]!, t, 0));
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
-      const flush = (): void => { if (run) faces.side(run.s, run.t, run.lo, run.hi); run = undefined; };
+      const flush = (): void => { if (run) faces.side(run.s, run.t, run.lo, run.hi, piece); run = undefined; };
       for (let k = 0; k + 1 < points.length; k++) {
         const s = points[k]!, t = points[k + 1]!;
-        // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
-        const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
-        const outer = (q: Point2, to: Point2): number => besides(model, piece, q[0] + ox + (to[0] - q[0]) * 1e-4, q[1] + oz + (to[1] - q[1]) * 1e-4);
         // A plane sunk below the base or the ground there ends on it, as its slope does.
         const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
         const lo = [outer(s, t), outer(t, s)] as const;
@@ -186,6 +209,16 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
       flush();
     }
   });
+}
+
+// The breaks of the roof line over p to r and of the roof beside it (read `ox`, `oz` across), in order from p, so a
+// side's foot steps where that roof steps rather than slanting from one end's height to the other's.
+function withOuterBreaks(model: RoofModel, p: Point2, r: Point2, ox: number, oz: number): Point2[] {
+  const dx = r[0] - p[0], dz = r[1] - p[1], length2 = dx * dx + dz * dz || 1;
+  const along = (q: Point2): number => ((q[0] - p[0]) * dx + (q[1] - p[1]) * dz) / length2;
+  const ts = [...roofBreaks(model, p, r), ...roofBreaks(model, [p[0] + ox, p[1] + oz], [r[0] + ox, r[1] + oz])]
+    .map((q) => Math.min(1, Math.max(0, along(q)))).sort((a, b) => a - b);
+  return ts.filter((t, i) => i === 0 || t - ts[i - 1]! > 1e-6).map((t) => [p[0] + dx * t, p[1] + dz * t]);
 }
 
 // Whether heights `next` over s to t carry on the line of heights `was` over a to s.
