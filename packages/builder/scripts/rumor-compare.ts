@@ -63,13 +63,17 @@ export async function compareRumor(run: string, baseline: string, out: string): 
   const rows = ["tick,clock,llm_heard,llm_repeating,k1_heard,k1_repeating,k2_heard,k2_repeating"];
   for (let t = 0; t < replay.ticks; t++) rows.push([t, rumorClock(t), ...lines.flatMap(({ curves }) => [curves.heard[t], curves.repeating[t]])].join(","));
   await writeFile(path.join(out, "paired.csv"), rows.join("\n") + "\n");
-  await writeFile(path.join(out, "curves.html"), chart(lines, config.chat, seed));
+  await writeFile(path.join(out, "curves.html"), pairedChart(lines, config.chat, seed));
   console.log(data);
 }
 
-function chart(lines: Series[], chat: string, seed: string): string {
+export function pairedChart(lines: Series[], chat: RumorConfig["chat"], seed: string): string {
   const { heard, people } = lines[0]?.curves ?? { heard: [], people: 0 };
   const count = heard.length, hours = count * RUMOR_TICK_MINUTES / 60;
+  const paired = lines.filter(({ curves }, i) => i && (["heard", "repeating"] as const).every((field) => {
+    return curves[field].every((v, t) => v === lines[0]?.curves[field][t]);
+  }));
+  const note = paired.map(({ label }) => `LLM and ${label} overlap at all ${count} ticks on both charts.`).join(" ");
   const panel = (key: "heard" | "repeating", title: string): string => {
     const y = (v: number): number => 166 - 154 * v / people;
     const series = lines.map(({ curves }, i) => {
@@ -77,14 +81,15 @@ function chart(lines: Series[], chat: string, seed: string): string {
       curves[key].forEach((value, t, a) => {
         if (t && value !== a[t - 1]) d += `H${(t * 640 / count).toFixed(2)}V${y(value).toFixed(2)}`;
       });
-      return `<path class="s${i}" d="${d}H640" fill="none" stroke="currentColor" stroke-width="${i ? 2 : 3}" vector-effect="non-scaling-stroke"/>`;
-    }).reverse();
+      return `<path class="s${i}" d="${d}H640" fill="none" stroke="currentColor" stroke-width="${i ? 2 : 4}" vector-effect="non-scaling-stroke"/>`;
+    });
     return `<h3>${title}</h3><div class="plot">
       ${[people, people / 2, 0].map((n) => `<div class="rule" style="top:${y(n)}px"><span>${n}</span></div>`).join("")}
       ${[0, 1, 2, 3, 4].map((n) => `<span class="time" style="left:${25 * n}%">${hours * n / 4}h</span>`).join("")}
       <svg viewBox="0 0 640 178" preserveAspectRatio="none" role="img" aria-label="${title} per five minutes">${series.join("")}</svg>
       <div class="marker"></div></div>`;
   };
+  assert.match(seed, /^[a-zA-Z0-9_-]+$/u);
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Palacio Raggio | ${chat} | ${seed}</title><style>
 body{margin:0;color:var(--foreground,#20282c);font:14px/1.45 var(--font-sans,system-ui)}
@@ -103,6 +108,7 @@ table{font:inherit;width:100%;border-collapse:collapse;font-variant-numeric:tabu
 th:first-child{text-align:left}footer{margin-top:9px}
 </style><main><header>Palacio Raggio · ${chat} · ${seed}<small>${people} residents · Wed 07:00 start</small></header>
 <div class="legend">${lines.map(({ label }, i) => `<span class="s${i}">${label}</span>`).join("")}</div>
+${note ? `<small>${note}</small>` : ""}
 ${panel("heard", "Heard the rumor")}${panel("repeating", "Currently repeating")}
 <input aria-label="Five-minute tick" type="range" min="0" max="${count - 1}" value="${Math.min(72, count - 1)}">
 <table><thead><tr><th id="when"></th>${lines.map(({ label }) => `<th>${label}</th>`).join("")}</tr></thead>
