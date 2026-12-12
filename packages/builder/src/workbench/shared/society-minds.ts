@@ -2,7 +2,7 @@
 // The body, rules and voice are saved in the project (person.mind); memories live in Mneme inside the worker; messages in its Moltnet.
 // The live dock reports each frame here; the minds see the clock and places, and their moves go back to the city.
 import {
-  placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
+  dailyMemory, placeWindows, householdMeals, clockTime, jobOf, type Meal, CASH, CREDIT_CARD, DEBIT_CARD, agentBody, innerParts, clothesOf, defaultBundles, isStationary, livesAt, postOf, worksAt, tripsOf, defaultDressRules, installedPackages, mindPlaceTeams, openingBank, placeMembers, readAgentModel, readBanking, readClothing, societyNetworks, supportedItems, teamSetup,
   type AgentBody, type AgentRules, type AttachedBundle, type CivicMoment, type CivicView, type DressRules, type LiveEdit, type Person, type Society, type Trip, type WeatherNow,
 } from "@noopolis/model";
 import { deedOf, noteDeed } from "./agent-lines.ts";
@@ -353,10 +353,16 @@ export function clothingRules(project: Society): DressRules | undefined {
   const settings = readClothing(project);
   return settings && { coatBelowC: settings.coatBelowC ?? defaultDressRules.coatBelowC, umbrellaFrom: settings.umbrellaFrom ?? defaultDressRules.umbrellaFrom };
 }
-
 /** Every agent's starting memory (MEMORY.md) by agent id, planted in its Mneme bank when a run starts. */
 export const startingMemoryOf = (project: Society): Record<string, string> =>
-  Object.fromEntries(project.people.flatMap((person) => (person.seed?.trim() ? [[person.id, person.seed]] : [])));
+  Object.fromEntries(project.people.flatMap((person) => {
+    const source = person["promotedFrom"];
+    if (project.population !== "population/amsterdam-centre" || typeof source !== "string" || !person.mind
+      || agentBody(project, person) !== "llm") return person.seed?.trim() ? [[person.id, person.seed]] : [];
+    const moment = frames.get(project.id)?.moment;
+    const memory = dailyMemory(project.populationSettings?.seed ?? "amsterdam-centre", source, moment ? moment.day * 1440 + moment.minute : 0);
+    return [[person.id, [person.seed, `Yesterday: ${memory.yesterday}. I remember a ${memory.memory}.`].filter(Boolean).join("\n")]];
+  }));
 
 /** Wakes every agent whose mind was set in its profile, except a model body with no model. The city clock never
  * waits for them. Returns how many woke and who has no model. */

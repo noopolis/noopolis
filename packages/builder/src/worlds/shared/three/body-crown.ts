@@ -156,7 +156,10 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
     const look = looks && lookModel(looks(body.id), body.id, lookPose(body.posture), false, undefined, looks.profile?.(body.id));
     if (look) return placedCrown(modelCrown(shape(look, body.at, body.scale)),
       { ...placement, mesh: look.mid, scale: restingSize(look, body.scale), ...bend(look, body.id, true) }, camera);
-    const parts = detailedRobotParts(body.hardware, body.posture, floor.outfits?.get(body.id));
+    // The robot the painter draws at this size: its close model only once it may be close, so a floor of small seated
+    // robots reads the far parts already built for drawing instead of building close ones for their names alone.
+    const close = !camera || drawnNear(camera, body.at, body.scale, true);
+    const parts = detailedRobotParts(body.hardware, body.posture, floor.outfits?.get(body.id), false, undefined, close);
     return placedCrown(modelCrown(parts, body.posture === "sleeping" ? "auto" : "up"), { ...placement, scale: body.scale }, camera);
   };
   return (id) => {

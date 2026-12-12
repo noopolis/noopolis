@@ -36,6 +36,7 @@ export function SessionSystemsTab({
 }: SessionSystemsTabProps): React.JSX.Element {
   const [open, setOpen] = React.useState("");
   const bodies = output.frame.vehicles ?? [];
+  const pendingScene = !!input.settings.sceneDesign && !output.done;
   const transitActive = bodies.length > 0 || Boolean(input.settings.publicTransport?.buses?.count || input.settings.publicTransport?.rail);
   const daylight = output.frame.daylight;
   const rooms = [...(project.networks ?? []).map((network) => ({ team: "", network })),
@@ -91,7 +92,8 @@ export function SessionSystemsTab({
         </ul>
       </section>
       <div className="activity-systems-actions">
-        <button className="button outline" type="button" disabled={recording} onClick={onDownload} title={technical ? "Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records" : "Save a recording of this session from the start, with what each thinking agent did and remembered"}>
+        <button className="button outline" type="button" disabled={recording || pendingScene} onClick={onDownload}
+          title={pendingScene ? "Finish the simulation to download its run" : input.settings.sceneDesign ? "Save the observed run, input tape and probe evidence" : technical ? "Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records" : "Save a recording of this session from the start, with what each thinking agent did and remembered"}>
           <Icon name="export" /><span>{recording ? "Recording…" : "Download session"}</span>
         </button>
       </div>

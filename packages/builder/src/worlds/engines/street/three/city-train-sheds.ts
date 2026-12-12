@@ -46,7 +46,7 @@ function purlin(m: MeshSink, frame: ShedFrame, s: number, origin: Corner): void 
 }
 
 // The glass: one strip along the shed for each step of the arch, and the end screens closing the arch.
-function glass(m: MeshSink, frame: ShedFrame, origin: Corner): void {
+export function shedGlass(m: MeshSink, frame: ShedFrame, origin: Corner): void {
   for (let i = 0; i < ARCH_STEPS; i++) {
     const s0 = -1 + 2 * i / ARCH_STEPS, s1 = -1 + 2 * (i + 1) / ARCH_STEPS;
     const p = [vaultPoint(frame, frame.from, s0), vaultPoint(frame, frame.to, s0), vaultPoint(frame, frame.to, s1), vaultPoint(frame, frame.from, s1)];
@@ -131,12 +131,12 @@ export function* trainShedBodiesInSteps(map: CityMap): WorkSteps<TrafficItem[]> 
       butterflyCanopy(frame, map, shed, origin);
     } else {
       steel(frame, map, shed, origin);
-      glass(pane, shed, origin);
+      shedGlass(pane, shed, origin);
     }
     yield;
   }
   for (const shed of landmarkGlass) {
-    glass(pane, shed, origin);
+    shedGlass(pane, shed, origin);
     yield;
   }
   const body = (mesh: CityMesh, alpha: number): TrafficItem => {

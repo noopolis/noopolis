@@ -1,5 +1,5 @@
 // A live frame is the whole input of a preview picture. Nothing here keeps time or draws chance.
-import type { Clothes, WeatherReading } from "@noopolis/model";
+import type { Clothes, QueueObservation, WeatherReading } from "@noopolis/model";
 import { normalizeWorn } from "./live-worn.ts";
 import { liveWeather } from "./live-weather.ts";
 import { normalizeCrowdSample, normalizeFidelity, normalizeFlows, normalizeSeekState, normalizeWalkLinks, normalizeCycleLinks, type FlowSample, type LiveCrowdSample, type LiveFidelity, type LiveSeekState } from "./live-flows.ts";
@@ -36,7 +36,13 @@ export interface NormalizedCrowd {
   byProfile?: Record<string, number>; byCorridor?: Record<string, number>;
 }
 export interface NormalizedFlows { byProfile: Record<string, number>; byCorridor: Record<string, number> }
+function validQueue(raw: unknown): raw is QueueObservation {
+  const { id, seed, waiting, departed, before, left } = fields(raw);
+  return typeof seed === "string" && !!text(id) && [waiting, departed, before, left].every(n => num(n) && Number.isSafeInteger(n) && n >= 0);
+}
+
 export interface NormalizedLiveFrame {
+  queues?: QueueObservation[];
   tick: number;
   physicalWalk?: true;
   localMinute?: number;
@@ -159,6 +165,7 @@ function normalizeEconomy(raw: unknown): LiveEconomySummary | undefined {
 export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
   if (!input || typeof input !== "object") return null;
   const frame = fields(input);
+  const queues = fields(frame.scene).queues;
   const seen = new Set<string>(),
     agents: LiveAgent[] = [];
   for (const entry of Array.isArray(frame.agents) ? frame.agents : []) {
@@ -190,6 +197,7 @@ export function normalizeLiveFrame(input: unknown): NormalizedLiveFrame | null {
     if (Object.keys(out).length) parkedAt = out;
   }
   return {
+    ...(Array.isArray(queues) && { queues: queues.filter(validQueue) }),
     tick: num(frame.tick) ? frame.tick : 0,
     ...(frame.physicalWalk ? { physicalWalk: true } : {}),
     ...(num(frame.localMinute) ? { localMinute: wrap(frame.localMinute, 1440) } : {}),

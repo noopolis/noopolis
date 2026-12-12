@@ -1,11 +1,15 @@
 // Fits a building's real roof (city-map-roof-model.ts) to the 3D BAG's LoD2.2 roof faces over it. Faces that lie in
 // one plane join; then the smallest roof that stays within a hand's breadth of the faces wins: one piece whose lowest
 // plane is the roof (gable, hip, mansard, pyramid, flat), its planes taken greedily while they help, else a piece per
-// plane, each over the convex hull of its faces, merged where that costs nothing, over a flat base where they leave the
-// footprint uncovered. All in the footprint's frame (x along its long axis, z across, city-map-roof-model.ts RoofFrame),
-// regions as rectangles of its box and slopes snapped as the file writes them, so what is judged is what ships.
+// plane over the convex hull of its faces (or one per convex part of each face where the hull would reach over other
+// faces), merged where that costs nothing, over a flat base where they leave the footprint uncovered. A region never
+// reaches past the faces it was fitted to, so a flat piece never stands over a slope beside it. All in the footprint's
+// frame (x along its long axis, z across, city-map-roof-model.ts RoofFrame), corners and slopes snapped as the file
+// writes them, so what is judged is what ships.
 // Units throughout (2.4 m each), heights above the ground.
-import { pieceAt, planeAt, RECT_STEP, roofHeight, roofRange, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
+import { inRegion, pieceAt, planeAt, REGION_STEP, roofHeight, roofRange, SLOPE_STEP, type RoofModel, type RoofPiece, type RoofPlane } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
+import { convexParts } from "../src/worlds/engines/street/layout/city-map-roof-draw.ts";
+import { earClip } from "../src/worlds/shared/layout/index.ts";
 
 type P = readonly [number, number];
 /** A roof face: its outer ring with each corner's height. */
@@ -64,8 +68,12 @@ function samplesOf(faces: readonly { face: Face; plane: RoofPlane }[]): Sample[]
   return out;
 }
 
+const wrong = (model: RoofModel, s: Sample): boolean => Math.abs(roofHeight(model, s.x, s.z) - s.h) > OFF;
 const badShare = (model: RoofModel, samples: readonly Sample[]): number =>
-  samples.reduce((n, s) => n + (Math.abs(roofHeight(model, s.x, s.z) - s.h) > OFF ? 1 : 0), 0) / Math.max(1, samples.length);
+  samples.reduce((n, s) => n + (wrong(model, s) ? 1 : 0), 0) / Math.max(1, samples.length);
+// How many samples a roof stands over: a slab over a slope shows from every side, so no join or prune may add one.
+const overCount = (model: RoofModel, samples: readonly Sample[]): number =>
+  samples.reduce((n, s) => n + (roofHeight(model, s.x, s.z) - s.h > OFF ? 1 : 0), 0);
 
 // Faces in one plane beside one another join, the largest face's plane theirs.
 function clusters(faces: readonly { face: Face; plane: RoofPlane; area: number }[]): Cluster[] {
@@ -80,8 +88,8 @@ function clusters(faces: readonly { face: Face; plane: RoofPlane; area: number }
 }
 
 // What a number in the file must earn: a roof keeps a number only while it puts this share of its samples right.
-const WORTH = 0.003;
-const numbers = (m: RoofModel): number => 2 + m.pieces.reduce((n, p) => n + 2 + (p.region ? 3 : 0) + 3 * p.planes.length, 0);
+const WORTH = 0.0015;
+const numbers = (m: RoofModel): number => 2 + m.pieces.reduce((n, p) => n + 2 + 2 * (p.region?.length ?? 0) + 3 * p.planes.length, 0);
 const costOf = (m: RoofModel, samples: readonly Sample[]): number => badShare(m, samples) + WORTH * numbers(m);
 
 // One piece: planes taken greedily, largest first, while each pays for itself.
@@ -103,62 +111,99 @@ function single(cs: readonly Cluster[], samples: readonly Sample[]): Fit {
   return { model: model(chosen), bad: badShare(model(chosen), samples), kind: "single" };
 }
 
-// The rectangle round some points, grown a little and snapped outward to whole RECT_STEPs from the box's corner `lo`.
-function rectOf(points: readonly P[], lo: P): [number, number][] {
-  const out = (v: number, o: number, dir: number): number => o + (dir < 0 ? Math.floor : Math.ceil)((v - o + dir * 0.08) / RECT_STEP - dir * 1e-6) * RECT_STEP;
-  const u0 = out(Math.min(...points.map((p) => p[0])), lo[0], -1), u1 = out(Math.max(...points.map((p) => p[0])), lo[0], 1);
-  const v0 = out(Math.min(...points.map((p) => p[1])), lo[1], -1), v1 = out(Math.max(...points.map((p) => p[1])), lo[1], 1);
-  return [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+// The convex hull of some points (Andrew's monotone chain), counter-clockwise, its corners snapped to whole REGION_STEPs
+// from the box's corner `lo` (the hull of the snapped points, so it stays convex).
+function hullOf(points: readonly P[], lo: P): [number, number][] {
+  const snap = (v: number, o: number): number => o + Math.round((v - o) / REGION_STEP) * REGION_STEP;
+  const keyed = new Map(points.map(([x, z]) => { const q: P = [snap(x, lo[0]), snap(z, lo[1])]; return [q.join(), q] as const; }));
+  const sorted = [...keyed.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  if (sorted.length < 3) return [];
+  const cross = (o: P, a: P, b: P): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const half = (list: readonly P[]): P[] => {
+    const out: P[] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 1e-9) out.pop();
+      out.push(p);
+    }
+    return out.slice(0, -1);
+  };
+  return [...half(sorted), ...half([...sorted].reverse())].map(([x, z]) => [x, z]);
 }
-const regionOf = (faces: readonly Face[], lo: P): [number, number][] => rectOf(faces.flatMap((f) => f.map(([x, z]) => [x, z] as const)), lo);
-const rectArea = (r: readonly P[]): number => (r[1]![0] - r[0]![0]) * (r[2]![1] - r[1]![1]);
+const ringOf = (face: Face): P[] => face.map(([x, z]) => [x, z] as const);
+// The convex parts of a face's ring: itself when convex, else its triangles merged while they stay convex.
+function convexPartsOf(face: Face): P[][] {
+  const ring = ringOf(face), turn = Math.sign(shoelace(ring));
+  const convex = ring.every((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, c = ring[(i + 2) % ring.length]!;
+    return turn * ((b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])) >= -1e-9;
+  });
+  return convex ? [ring] : convexParts(earClip(ring.map(([x, z]) => [x, z])));
+}
 
-// A piece per plane over its faces' rectangle, merged where the merged piece fits as well, the smallest dropped
-// while that costs little, over a flat base where they leave the footprint bare.
+// A piece per face cluster over the convex hull of its faces where that hull is no bigger than they are, else a piece
+// per convex part of each face, so no piece's region reaches over another face. Then pieces join where the joined piece,
+// over the hull of both, fits as well, and a hull covering the footprint becomes the whole of it.
 function regional(cs: readonly Cluster[], samples: readonly Sample[], footprint: readonly (readonly P[])[], lo: P): Fit {
   let pieces: RoofPiece[] = [];
   for (const c of cs) {
-    const whole: RoofPiece = { planes: [c.plane], region: regionOf(c.faces, lo) };
-    const over = samples.filter((s) => pieceAt(whole, s.x, s.z) > s.h + OFF).length;
-    const within = samples.filter((s) => pieceAt(whole, s.x, s.z) > -Infinity).length;
-    if (c.faces.length > 1 && over > 0.1 * within) for (const f of c.faces) pieces.push({ planes: [c.plane], region: regionOf([f], lo) });
-    else pieces.push(whole);
+    const hull = hullOf(c.faces.flatMap(ringOf), lo), faces = c.faces.reduce((n, f) => n + Math.abs(shoelace(ringOf(f))), 0);
+    if (hull.length >= 3 && Math.abs(shoelace(hull)) <= faces * (1 + LOOSE) + REGION_STEP) pieces.push({ planes: [c.plane], region: hull });
+    else for (const f of c.faces) for (const part of convexPartsOf(f)) {
+      const region = hullOf(part, lo);
+      if (region.length >= 3) pieces.push({ planes: [c.plane], region });
+    }
   }
-  const heights = samples.map((s) => s.h).sort((a, b) => a - b);
-  const low = Math.max(0.1, heights[Math.floor(heights.length * 0.05)] ?? 0.1), points = footprintPoints(footprint);
+  const heights = samples.map((s) => s.h).sort((a, b) => a - b), points = footprintPoints(footprint);
+  const low = Math.max(0.1, heights[Math.floor(heights.length * 0.05)] ?? 0.1);
+  const whole = (piece: RoofPiece): RoofPiece => piece.region && points.every(([x, z]) => inRegion(piece.region!, x, z, 0.02)) ? { planes: piece.planes } : piece;
   const model = (list: RoofPiece[]): RoofModel =>
     ({ pieces: list, base: points.some(([x, z]) => list.every((p) => pieceAt(p, x, z) === -Infinity)) ? low : 0 });
-  let cost = costOf(model(pieces), samples);
+  let cost = costOf(model(pieces), samples), over = overCount(model(pieces), samples);
   const accept = (next: RoofPiece[]): boolean => {
-    const nextCost = costOf(model(next), samples);
-    if (nextCost > cost) return false;
-    [pieces, cost] = [next, nextCost];
+    const nextCost = costOf(model(next), samples), nextOver = overCount(model(next), samples);
+    if (nextCost > cost || nextOver > over) return false;
+    [pieces, cost, over] = [next, nextCost, nextOver];
     return true;
   };
-  for (let merged = true; merged && pieces.length > 1;) {
+  const few = pieces.length <= MERGE_UP_TO;
+  for (let merged = true; few && merged && pieces.length > 1;) {
     merged = false;
     for (let i = 0; i < pieces.length && !merged; i++) for (let j = i + 1; j < pieces.length && !merged; j++) {
-      const a = pieces[i]!, b = pieces[j]!;
-      const joined: RoofPiece = { planes: [...a.planes, ...b.planes], region: rectOf([...a.region!, ...b.region!], lo) };
+      const a = pieces[i]!, b = pieces[j]!, planes = [...a.planes, ...b.planes.filter((q) => !a.planes.includes(q))];
+      const joined = whole({ planes, region: hullOf([...a.region ?? footprint[0]!, ...b.region ?? footprint[0]!], lo) });
       merged = accept(pieces.filter((p) => p !== a && p !== b).concat(joined));
     }
   }
-  // Then whatever does not pay for itself goes: a piece, a plane of one, a region (the piece then covers all).
-  for (let pruned = true; pruned;) {
+  // Then whatever does not pay for itself goes: a piece, or a plane of one.
+  for (let pruned = few; pruned;) {
     pruned = false;
     for (const piece of [...pieces].sort((a, b) => area(a) - area(b))) {
       if (pruned) break;
       const others = pieces.filter((p) => p !== piece), at = pieces.indexOf(piece);
       const swap = (next: RoofPiece): RoofPiece[] => pieces.map((p, i) => i === at ? next : p);
       pruned = (pieces.length > 1 && accept(others)) ||
-        (!!piece.region && accept(swap({ planes: piece.planes }))) ||
         piece.planes.some((plane) => piece.planes.length > 1 && accept(swap({ ...piece, planes: piece.planes.filter((q) => q !== plane) })));
+    }
+  }
+  // And whatever corner of a region does not pay for itself: the region without it is smaller, so it reaches over no
+  // more than before.
+  for (let cut = few; cut;) {
+    cut = false;
+    for (let i = 0; i < pieces.length && !cut; i++) {
+      const piece = pieces[i]!, region = piece.region;
+      if (!region || region.length <= 3) continue;
+      for (let k = 0; k < region.length && !cut; k++)
+        cut = accept(pieces.map((p, j) => j === i ? { ...piece, region: region.filter((_, c) => c !== k) } : p));
     }
   }
   return { model: model(pieces), bad: badShare(model(pieces), samples), kind: "pieces" };
 }
 
-const area = (p: RoofPiece): number => p.region ? rectArea(p.region) : Infinity;
+const area = (p: RoofPiece): number => p.region ? Math.abs(shoelace(p.region)) : Infinity;
+// A cluster's hull may be this much bigger than its faces and still stand for them.
+const LOOSE = 0.04;
+// Past this many pieces, joining them costs more time than the file saves.
+const MERGE_UP_TO = 48;
 
 function footprintPoints(rings: readonly (readonly P[])[]): P[] {
   const outer = rings[0] ?? [], xs = outer.map((p) => p[0]), zs = outer.map((p) => p[1]), out: P[] = [];
@@ -170,8 +215,8 @@ function footprintPoints(rings: readonly (readonly P[])[]): P[] {
 }
 
 /** The roof that fits `faces` over the footprint `rings`, both in the footprint's frame whose box starts at `lo`, or
- *  undefined when no face is a roof. */
-export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[], lo: P): Fit | undefined {
+ *  undefined when no face is a roof. A unique BAG reference ties the full height distribution to one footprint. */
+export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[], lo: P, uniqueMatch = false): Fit | undefined {
   const planed = faces.flatMap((face) => {
     const plane = planeOf(face), area = Math.abs(shoelace(face.map(([x, z]) => [x, z] as const)));
     return plane && area > 0.05 ? [{ face, plane, area }] : [];
@@ -179,9 +224,22 @@ export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[]
   if (!planed.length) return undefined;
   const samples = samplesOf(planed), cs = clusters(planed);
   const one = single(cs, samples);
-  if (one.bad <= ACCEPT || cs.length > 40) return floored(one, planed, rings);
+  if (one.bad <= ACCEPT) return floored(one, planed, rings);
   const many = regional(cs, samples, rings, lo);
-  return floored(costOf(many.model, samples) < costOf(one.model, samples) ? many : one, planed, rings);
+  if (costOf(many.model, samples) < costOf(one.model, samples)) return floored(many, planed, rings);
+  // A low annex can be the largest individual face on a complex building. When the
+  // file budget leaves one flat plane, the median minimizes absolute vertical error.
+  // Never pool heights across uncertain registrations or neighbouring BAG buildings.
+  const planes = one.model.pieces[0]!.planes, p = planes[0]!;
+  if (uniqueMatch && planes.length === 1 && !p.gx && !p.gz) {
+    const heights = samples.filter(({ x, z }) => rings.filter(ring => inRing(ring, x, z)).length % 2).map(s => s.h).sort((a, b) => a - b);
+    const h = heights[Math.floor(heights.length / 2)];
+    if (h !== undefined && h > 0 && Math.abs(h - p.h) > OFF) {
+      const model = { base: 0, pieces: [{ planes: [{ ...p, h }] }] };
+      return { kind: "single", model, bad: badShare(model, samples) };
+    }
+  }
+  return floored(one, planed, rings);
 }
 
 // Planes fitted to faces over part of a footprint run on over the rest and may fall below every real roof point, even

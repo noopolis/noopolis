@@ -26,14 +26,14 @@ const camera = (view: string, anchor: string, zoom: string, tilt: string, yaw: s
 
 // Each view's camera; yaw = atan2(out x, out z) faces a wall whose outward normal is `out` head on.
 const VIEWS: Record<string, CaptureCamera> = {
-  // From the street up at the tower across Rivadavia's corner, its windows head on.
-  street: camera("street", "-253.7,6,309.1", "2.6", ".3", ".22"),
-  // Along the balconied block west of the flat, from the side.
-  side: camera("side", "-303.5,8,316.3", "3", ".25", "1.4"),
-  // Over the flat's block.
-  above: camera("above", "-262,4,297", "1.5", ".5", ".4"),
-  // Mara and Julián at their living room window, from outside it.
-  close: camera("close", "-268.6,5.3,291", "6", ".18", ".46"),
+  // From the street up at Palacio Raggio's broad east end, its French windows head on.
+  street: camera("street", "-273.3,6.2,313", "2.4", ".28", "2.04"),
+  // Along Raggio's balconied side, from its broad end.
+  side: camera("side", "-276,8,313.8", "2.8", ".25", "-1.5"),
+  // Over the palace and its dome.
+  above: camera("above", "-276,4,316", "1.4", ".5", "-2.68"),
+  // Mara and Julián at their kitchen window on the third floor, from outside it, over the opened flat.
+  close: camera("close", "-273.3,5.3,313", "4", ".35", "2.04"),
 };
 
 // Frame gaps over `ms` of the page's own animation frames.
@@ -87,9 +87,10 @@ async function strip(browser: Browser, origin: string, view: string, out: string
       if (minute === measureAt) timing = await frameGaps(page, 2500);
     }
     const tiled = path.join(out, `${view}-strip.png`), count = to - from + 1;
-    await run("ffmpeg", ["-y", "-loglevel", "error", "-pattern_type", "glob", "-i", path.join(out, `${view}-[0-9]*.png`),
-      "-vf", `scale=480:-1,tile=4x${Math.ceil(count / 4)}`, tiled]);
-    return { view, strip: tiled, frames, ...(timing && { frameGaps: timing }) };
+    // Tiled where ffmpeg is installed; the frames stand on their own where it is not.
+    const tiledOk = await run("ffmpeg", ["-y", "-loglevel", "error", "-pattern_type", "glob", "-i", path.join(out, `${view}-[0-9]*.png`),
+      "-vf", `scale=480:-1,tile=4x${Math.ceil(count / 4)}`, tiled]).then(() => true, () => false);
+    return { view, ...(tiledOk && { strip: tiled }), frames, ...(timing && { frameGaps: timing }) };
   } finally {
     await page.close();
   }
@@ -105,9 +106,9 @@ async function video(browser: Browser, origin: string, view: string, out: string
     let n = 0;
     while (await shown(page) < to) await page.screenshot({ path: path.join(dir, `${String(n++).padStart(5, "0")}.jpg`), quality: 85 });
     const fps = n / ((performance.now() - started) / 1000), file = path.join(out, `${view}-buildup.mp4`);
-    await run("ffmpeg", ["-y", "-loglevel", "error", "-framerate", fps.toFixed(2), "-i", path.join(dir, "%05d.jpg"),
-      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-vf", "scale=960:-2", file]);
-    return { view, video: file, frames: n, fps: Math.round(fps * 10) / 10 };
+    const encoded = await run("ffmpeg", ["-y", "-loglevel", "error", "-framerate", fps.toFixed(2), "-i", path.join(dir, "%05d.jpg"),
+      "-c:v", "libx264", "-pix_fmt", "yuv420p", "-vf", "scale=960:-2", file]).then(() => true, () => false);
+    return { view, ...(encoded ? { video: file } : { dir }), frames: n, fps: Math.round(fps * 10) / 10 };
   } finally {
     await page.close();
   }

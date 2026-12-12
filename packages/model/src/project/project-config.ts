@@ -2,7 +2,8 @@
 // so type changes here must not change the emitted JavaScript.
 import { exportedRuntime } from "./agent-execution.ts";
 import { wireTools, type AgentManifest } from "./tool-wiring.ts";
-import { stringify } from "yaml";
+import { installSceneDynamics } from "./scene-compile.ts";
+import { parse, stringify } from "yaml";
 import { cityEnvironment, generatedCityWorld } from "./city-environment.ts";
 import type { Person, Society, Team } from "./schema.ts";
 import { CURRENT_SIMFILE_VERSION, upgradeSimfileSource, type SimWorld } from "./simfile.ts";
@@ -22,9 +23,12 @@ export function tripPlace(label: string | null | undefined, person: Person, site
 }
 export const yamlText = (value: unknown): string => stringify(value, { lineWidth: 0 });
 export function simulationSource(s: Society): string {
-  if (s.worldFiles?.Simfile !== undefined) return upgradeSimfileSource(s.worldFiles.Simfile);
+  if (s.worldFiles?.Simfile !== undefined) {
+    const text = upgradeSimfileSource(s.worldFiles.Simfile);
+    return s.dynamics ? yamlText(installSceneDynamics(s, parse(text) as SimWorld)) : text;
+  }
   const source: SimWorld = { simfile_version: CURRENT_SIMFILE_VERSION, name: s.id, spawnfile: "./Spawnfile", clock: { seed: s.id, tick: "1s" } };
-  return yamlText(cityEnvironment(s) ? generatedCityWorld(s, source) : source);
+  return yamlText(installSceneDynamics(s, cityEnvironment(s) ? generatedCityWorld(s, source) : source));
 }
 export function teamDirectory(s: Society, id: string): string {
   const teams = new Map<string | null, Team>(s.teams.map((t) => [t.id, t]));
@@ -63,7 +67,7 @@ export function worldFiles(s: Society): Record<string, string> {
       throw Error("Unsupported world project file.");
     files[path] = path === "Simfile" || path === "board/Simfile" ? upgradeSimfileSource(body) : body;
   }
-  files.Simfile ??= simulationSource(s);
+  if (!files.Simfile || s.dynamics) files.Simfile = simulationSource(s);
   const receiver: Record<string, unknown> = {
     version: "moltnet.v1",
     network: { id: s.id, name: s.name },

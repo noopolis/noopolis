@@ -1,8 +1,8 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
-import type { Steps } from "../../core/index.ts";
+import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
+import { frameWork, type Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
@@ -33,10 +33,13 @@ export interface PaintInput {
   districts?: DistrictScene | null | undefined;
   // Windows standing open this frame (the facade shader leaves their panes out).
   openWindows?: OpenWindows | null | undefined;
+  // Figures of the scene mesh left out this frame: the glass of a home's window standing open.
+  shut?: ReadonlySet<string> | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
   paint(input: PaintInput): boolean;
+  surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
@@ -49,13 +52,19 @@ export interface ScenePainter {
   // while any are).
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
+  // What each body posed at home was drawn doing in the last paint, by body id.
+  posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
 }
 
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
-interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean }
+interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
+  acts: Map<string, PosedBody> }
+/** A body drawn doing something at home: the act, its height on screen in CSS pixels, its place in the scene and the
+ *  way it faces there (x, z). */
+export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
-interface Software { draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
+interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
@@ -122,6 +131,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
+  let posed: ReadonlyMap<string, PosedBody> = new Map();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
@@ -167,7 +177,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -176,14 +186,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(standing, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion, bodyBuildBudget);
+      const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
+      posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = mesh.vertices.length / 6, baseHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = mesh.vertices.length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
       const figures = sectionSpans.length ? [...mesh.figures.values()].flat() : [];
@@ -239,6 +252,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
       return bodies.idleVisible || bodies.pending;
     },
+    surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,
     use: renderer.use,
@@ -252,6 +266,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
     },
     memory: renderer.memory,
+    posed: () => posed,
     dispose() {
       backdrop.clear();
       order.clear();
@@ -294,12 +309,14 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots, input.sections);
     },
+    surfaceAt: (view, x, y) => painter?.surfaceAt(view, x, y) ?? null,
     prepare: () => {},
     warm: () => {},
     use: () => true,
     load: () => {},
     tiles: () => null,
     memory: () => null,
+    posed: () => new Map(),
     dispose: () => painter?.dispose(),
   };
 }

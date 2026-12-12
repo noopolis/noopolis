@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { applausesOn } from "@noopolis/model";
 import type { WindowSpot } from "../three/facade-window-spots.ts";
-import { neighbourPose, neighboursFor, type Neighbour } from "./street-applause.ts";
+import { neighbourPose, neighboursFor, neighbourStage, type Neighbour } from "./street-applause.ts";
+import { windowLeaves, type OpenedWindow } from "./window-leaves.ts";
 
 const almagro = { timeZone: "America/Argentina/Buenos_Aires", city: "buenos-aires-almagro" };
 const spot = (i: number): WindowSpot => ({ id: `b${i}`, building: i, at: [i, 3, 0], heading: 0, out: [1, 0], balcony: i % 2 === 0, storey: 2,
-  reach: i * .2, wall: [i, 3, 0], half: .25, head: 1.12, tight: false });
+  reach: i * .2, wall: [i, 3, 0], half: .25, sill: .3, head: 1.12, slide: false, tight: false });
 const spots = Array.from({ length: 200 }, (_, i) => spot(i));
 const joined = (people: readonly Neighbour[], t: number): number => people.filter((n) => n.join <= t && t <= n.leave).length;
 
@@ -28,18 +29,37 @@ test("one or two start, the block joins within a minute or so, claps at a peak, 
   assert.ok(!people.some((n) => n.act === "pots"), "Buenos Aires clapped and cheered; pots were for the cacerolazos");
 });
 
-test("a neighbour steps from the room to the window, looks out, claps, and steps back in", () => {
+test("a neighbour steps from the room to the window, opens it, leans out to clap, shuts it and steps back in", () => {
   const people = neighboursFor(spots, applausesOn(almagro, "2020-03-25")[0]!);
   const framed = people.find((n) => !n.spot.balcony && n.join > 10)!;
   assert.equal(neighbourPose(framed, framed.appear - .1, 1), undefined, "indoors before");
-  assert.equal(neighbourPose(framed, framed.leave + 2, 1), undefined, "indoors after");
+  assert.equal(neighbourPose(framed, framed.leave + 3, 1), undefined, "indoors after");
   const act = (t: number): string => (neighbourPose(framed, t, 1)!["rest"] as { act: string }).act;
   assert.equal(act(framed.join - .5), "window", "looks out before joining");
   assert.ok(["applaud", "cheer"].includes(act((framed.join + framed.leave) / 2)));
   const mid = neighbourPose(framed, (framed.join + framed.leave) / 2, 1)!;
-  assert.deepEqual(mid.at, framed.spot.at, "at the window");
+  assert.deepEqual(mid.at?.map((n) => +n.toFixed(6)), [framed.spot.at[0] + .12, framed.spot.at[1], framed.spot.at[2]], "up at the open window's sill");
   assert.ok((neighbourPose(framed, framed.appear + .3, 1)!.at?.[0] ?? 0) < framed.spot.at[0], "comes from the back of the room");
   assert.ok((mid.scale ?? 1) * 1.22 <= framed.spot.head, "the head clears the window's top");
+  // The window opens once they reach it, before they join, and they lean out over the sill; then it shuts behind them.
+  const stage = (t: number) => neighbourStage(framed, t)!, sill = (t: number) => (neighbourPose(framed, t, 1)!["rest"] as { sill?: number }).sill;
+  assert.deepEqual([stage(framed.appear + .5).open, sill(framed.appear + .5)], [0, undefined], "shut while they come to it");
+  assert.equal(stage(framed.join - .2).open, 1, "open before they clap");
+  assert.ok(sill((framed.join + framed.leave) / 2)! > 0, "leaning out over the sill");
+  assert.ok(stage(framed.leave + 1.6).open < 1 && stage(framed.leave + 1.6).open > 0, "shutting it after");
+  assert.equal(sill(framed.leave + .1), undefined, "back in from the sill to shut it");
+});
+
+test("a window's casements swing out from the wall, a block's sash slides behind its fixed half", () => {
+  const w: OpenedWindow = { wall: [0, 3, 0], out: [1, 0], half: .3, lo: .3, hi: 1.12, slide: false };
+  const shut = windowLeaves("w", w, 0), open = windowLeaves("w", w, 1);
+  assert.equal(shut.length, 2);
+  // Shut, each leaf runs along the wall from its jamb; open, it points out from the wall.
+  for (const leaf of shut) assert.ok(Math.abs(Math.cos(leaf.heading ?? 0)) < 1e-9);
+  for (const leaf of open) assert.ok(Math.cos(leaf.heading ?? 0) > .75, "swung out from the wall");
+  assert.ok(open.every((leaf) => (leaf.at?.[1] ?? 0) >= 3.3 - .1), "hung in the window, not below it");
+  const sash = windowLeaves("b", { ...w, slide: true }, 1);
+  assert.ok(sash.every((leaf) => (leaf.at?.[2] ?? 0) <= 0), "the sash slid over to the fixed half");
 });
 
 test("a custom with pots gives some neighbours a pan", () => {

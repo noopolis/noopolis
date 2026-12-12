@@ -58,6 +58,7 @@
 @import "./world-hud-docks.css";
 @import "./clock-panel.css";
 @import "./events-console.css";
+@import "./rumor.css";
 @import "./world-vitals.css";
 @import "./world-speech.css";
 @import "./world-builder-dock.css";

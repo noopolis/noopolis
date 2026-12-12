@@ -25,7 +25,7 @@ export const seatAll = (society: Society): Society => !isSimulation(society) ? s
 
 /** The files the browser compiles its live session from: every person seated in one organization. */
 export const compileBrowserSession = (society: Society, liveSession: LiveSessionFiles): ProjectFiles =>
-  compileOrganization(seatAll(society), liveSession);
+  compileOrganization(seatAll(society), society.dynamics ? (_seated, files) => liveSession(society, files) : liveSession);
 
 const unlink = (simfile: string): string => simfile.replace(/^spawnfile:.*\n/mu, "");
 const isWorld = (path: string): boolean => path === "Simfile" || path.endsWith("/Simfile");

@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { BodyLookId } from "@noopolis/model";
 import { robotHardware, trafficPoint, type Point, type TrafficPlacement } from "../layout/index.ts";
-import { bodyCrowns } from "./body-crown.ts";
+import { bodyCrowns, modelCrown, placedCrown } from "./body-crown.ts";
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
+import { preloadBodyModels } from "./body-models.ts";
 import { cityMesh, type CityMesh } from "./city-mesh.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 
@@ -71,6 +72,20 @@ test("a robot's name stands over its head, seated at its place and walking", () 
   const whole = headBox(parts, placement), head = headBox(parts.slice(1, 5), placement);
   assert.ok(flat(crown, head.centre) < .08, "centred over the robot's head");
   assert.ok(Math.abs(crown[1] - whole.top) < .02, "at its top");
+});
+
+test("a small seated robot's name reads the far parts drawn for it and builds no close ones", async () => {
+  await preloadBodyModels(["robot", "robot-far"]);
+  const body = { id: "nube", hardware: robotHardware("nube"), ink: [1, 1, 1], heading, scale: 1, at, posture: "seated" as const };
+  const floor = cityMesh();
+  floor.robotBodies.push(body);
+  // Looking down from far off: the robot is some 12 pixels tall, past the near swap and far short of a close-up.
+  const camera = { down: [0, -1, 0] as const, scale: 10, perspective: undefined, project: (p: Point) => ({ x: p[0] ?? 0, y: -(p[1] ?? 0), depth: 0 }) };
+  const far = detailedRobotParts(body.hardware, "seated", undefined, false, undefined, false);
+  const close = detailedRobotParts(body.hardware, "seated"), placement = { at, scale: 1, turn, step: 0 };
+  const read = (parts: readonly CityMesh[]): Point => placedCrown(modelCrown(parts, "up"), placement, camera);
+  assert.notDeepEqual(read(far), read(close), "the two models' heads read apart");
+  assert.deepEqual(bodyCrowns([], [floor], undefined, undefined, camera)("nube"), read(far), "the far head the painter draws");
 });
 
 test("a seated person at their place takes the same anchor as the drawn body, sized to the furniture", () => {

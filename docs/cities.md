@@ -84,11 +84,17 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   BAG; `tiles`, its tile index; `idTag`, the OpenStreetMap tag naming each building's id in it, `ref:bag`; and the
   `attribution` its licence asks for). The bake matches each building by that tag, else by footprint overlap, fits a
   few roof planes to the model's LoD2.2 roof faces (`city-roofs-fit.ts`: one piece over the footprint, or pieces over
-  rectangles of it for wings, dormers and set-backs) and writes them compactly to `roofs.json`, which loads beside
-  the map. The view draws each such building with its real roof at every level of detail
-  (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from afar; the others keep
-  their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest real roof corner, so
-  no roof sinks into the ground. Close up, a dated house whose roof turns a gable end to a road wears the period gable
+  convex hulls of the faces for wings, dormers and set-backs, never joined so as to stand over a real face) and writes
+  them compactly to `roofs.json`, which loads beside the map. The view draws each such building with its real roof at
+  every level of detail (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from
+  afar; the others keep their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest
+  real roof corner, so no roof sinks into the ground. Each real roof is laid by its pitch and its house
+  (`three/city-roof-covers.ts`): red or glazed black pantiles or slate on pitched slopes, slate on a mansard's sides,
+  zinc on low slopes and bitumen on flat ones, each house a little off its neighbour's colour. The scene shader draws
+  the courses from the plane each vertex carries (`shared/three/roof-cover-chunks.ts`), fading them out with
+  distance. The street detail adds caps on the ridges (`layout/city-map-roof-ridges.ts`) and an overhang, fascia and
+  gutter on open eaves (`three/city-roof-trim.ts`, `three/city-roof-eaves.ts`); a party wall follows the roof lines on both its sides, so where neighbours step it
+  closes the gap (`three/city-backdrop-roof-line.ts`, `three/city-roof-joins.test.ts`). Close up, a dated house whose roof turns a gable end to a road wears the period gable
   of its year (step, spout, neck or bell; `layout/city-gable-shapes.ts`), a hoisting beam and a chimney
   (`three/city-canal-gables.ts`). The verifier checks the share of real roofs and the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
@@ -169,6 +175,34 @@ to it.
 
 The app never calls OpenStreetMap, a tree register or the 3D BAG. Keep the ODbL credit, the 3D BAG's and the register's credit (`attribution` in
 the baked file) shown over the view.
+
+### Detecting building drift in Amsterdam
+
+Run `pnpm city:drift` after fetching the survey tiles and building the builder. The command writes
+`ranked.csv`, `summary.json`, and `index.html` with headless views of the first 50 to
+`.local/building-drift/`. An optional first argument sets the directory. Use `--only=0,1,11352` for
+a pilot, `--extra=123,456` to capture the same buildings on a later run, or `--no-shots` for measurements only.
+
+Each row represents one rendered house tile span or station vault. Landmarks drawn as one model get
+one row. Outlines, hidden duplicates and parts replaced by a landmark have no separate geometry.
+Coordinates are WGS84. The map index identifies the building even without a matched way or survey.
+OSM way ids come from the cached tagged outlines. A part uses its parent's survey, excluding samples
+under a higher roof of the same building. The bake and
+detector share registration and matching. The detector measures the original LoD2.2 triangles.
+
+- Compare the highest roof hits on a grid inside the settled OSM rings. Report mean absolute error
+  above 0.6 m and uncovered or excess area above 0.5% of the footprint. A blank mean means no
+  common samples. Fitted roof trim and street decorations are outside the house mesh.
+- Sample the wall triangles about every 38 cm. Allow 15 cm of vertical mismatch, accounting for
+  material hidden by neighbours. Check facade coordinates, backing across window and door bays,
+  shopfronts and the mapped red doors. Custom landmarks and open station vaults have no facade shader.
+- Check zero-area triangles and adapt [val3dity shell checks](https://github.com/tudelft3d/val3dity/blob/main/docs/errors.rst)
+  302, 303 and 307 to surfaces with open bottoms. Flag edges with more than two faces, wrong winding
+  and exposed internal roof steps longer than 25 cm. This is a sampled audit, not a solid certification.
+
+Each count is the number of affected rows. A row can fail several checks. The nightly drift test
+checks every class against the recorded baseline. With no survey cache it checks a digest of sampled
+roof heights instead of the survey error. Run the full comparison before accepting changed heights.
 
 ## General rules
 

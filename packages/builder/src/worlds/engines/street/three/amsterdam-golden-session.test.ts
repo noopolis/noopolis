@@ -29,8 +29,13 @@ const GOLDEN: Golden = {
   // through a carriageway step out to the kerb, keeping only the points that turn. Export-only agent fields leave the
   // session (5b4f6cdf7). The crowd adds up to its cited 230,000: 84,000 commuters, and residents counting the 3,200
   // who leave by train. Places furnished as their own kind seat their staff and lay out their guests' places.
-  sessionBytes: 2538632,
-  session: "1ef164a8d6d29793",
+  // The centre requests v1 member observations. Retail and bank staff have workplaces, and local errands
+  // use mapped shops. Broader shopping hours and staggered arrivals match four weekday morning counters.
+  // Local errands use multiple doors, two-way demand and shorter departure windows.
+  // Six weekday counters and the walking time budget now govern errands and departures.
+  // Retaken with the bridge piers and building drift fixes in the map.
+  sessionBytes: 2647418,
+  session: "63924ce90305d956",
 };
 
 describe("Amsterdam golden: session", () => {

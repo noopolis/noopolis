@@ -6,6 +6,7 @@ import type { Society } from "@noopolis/model";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
+import { homeSite } from "./city-map-home-shape.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
@@ -44,9 +45,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         inLandmark = true;
         yield;
         mesh.tag(place.id);
-        top = landmark.draw(mesh, map, site.building);
+        top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
         noRoofName = ancientCity || !!landmark.noRoofName;
-      } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at);
+      } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
@@ -64,8 +65,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);
     building.shell.end = mesh.vertexCount;
-    // A household up the stair lives on its flat's floor (the home's guest floor); every other site starts on the ground.
-    const streetSite: StreetSite = { ...building, building, floor: !inLandmark && footprint?.frame.guestFloor || 0 };
+    // A household up the stair, a landmark's included, lives on its flat's floor (the home's guest floor); every other
+    // site starts on the ground.
+    const streetSite: StreetSite = { ...building, building, floor: (!inLandmark || homeSite(place)) && footprint?.frame.guestFloor || 0 };
     building.unitSites = [streetSite];
     buildings.set(place.id, building);
     siteOf.set(place.id, streetSite);

@@ -119,10 +119,10 @@ export class EventFeed {
   }
 }
 
-/** A row for one tour storyteller call. */
+/** A row for one tour model call: the storyteller's or a family message's. */
 export function tourRow(n: number, call: TourCall, tick: number): EventDraft {
   const tokens = call.tokens ? call.tokens.total.toLocaleString("en") + " tokens" : "tokens not reported";
   const outcome = call.error ? "error: " + call.error : call.reply;
-  return { type: "model", kind: "model", tick, text: ("Tour storyteller · " + call.provider + "/" + call.model + " · " + tokens + " · " + call.ms + " ms · " + outcome).slice(0, 200),
+  return { type: "model", kind: "model", tick, text: ((call.purpose === "family" ? "Family message" : "Tour storyteller") + " · " + call.provider + "/" + call.model + " · " + tokens + " · " + call.ms + " ms · " + outcome).slice(0, 200),
     ref: { source: "tour", at: n } };
 }

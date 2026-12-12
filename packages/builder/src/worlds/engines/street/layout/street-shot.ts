@@ -5,11 +5,11 @@
 export type Vec3 = readonly [number, number, number];
 /** The eye in the sky is the axis camera of today; the others put a real eye in the street. A placed shot stands
  *  still on a platform or at a stop and watches what happens there. */
-export type ShotMode = "sky" | "shoulder" | "street" | "closeup" | "platform";
+export type ShotMode = "sky" | "shoulder" | "street" | "closeup" | "platform" | "walk" | "eyes";
 /** The shots the viewer cycles through while following someone, in order. */
-export const FOLLOW_SHOTS: readonly ShotMode[] = ["sky", "shoulder", "street", "closeup"];
+export const FOLLOW_SHOTS: readonly Exclude<ShotMode, "walk" | "eyes">[] = ["sky", "shoulder", "street", "closeup"];
 export const SHOT_NAMES: Readonly<Record<ShotMode, string>> = {
-  sky: "Sky", shoulder: "Shoulder", street: "Street level", closeup: "Close-up", platform: "Platform",
+  sky: "Sky", shoulder: "Shoulder", street: "Street level", closeup: "Close-up", platform: "Platform", walk: "Free walk", eyes: "Their eyes",
 };
 
 export interface ShotPose { eye: Vec3; look: Vec3; fov: number }
@@ -208,8 +208,23 @@ export function dampPose(from: ShotPose, to: ShotPose, dt: number, tau: number):
   return blendPose(from, to, tau > 0 ? 1 - Math.exp(-Math.max(0, dt) / tau) : 1);
 }
 
+/** Whether an eye may draw a shot of its subject: in the open and seeing it past every wall, as shotPose holds the
+ *  shot's own eye to. */
+export function shotSees(mode: ShotMode, subject: ShotSubject, world: ShotWorld): (eye: Vec3) => boolean {
+  const base = framing(mode, subject, mode === "platform" ? openSide(subject, world) : 1), margin = Math.max(.12, subject.height * .22);
+  return eye => clearView(world, eye, base.pivot, margin);
+}
+
+/** The drawn eye's next pose about its subject (poses relative to the subject at `at`): damped toward the shot's own,
+ *  `aim`, unless the damped eye, trailing round a turn, would stand in a wall or lose the subject behind one; then the
+ *  shot's own at once, which shotPose keeps clear. */
+export function followPose(rel: ShotPose, aim: ShotPose, at: Vec3, dt: number, tau: number, sees: (eye: Vec3) => boolean): ShotPose {
+  const next = dampPose(rel, aim, dt, tau);
+  return sees(add(next.eye, at)) ? next : aim;
+}
+
 /** The next shot in the viewer's cycle, forward or back. */
 export function nextShot(mode: ShotMode, back = false): ShotMode {
-  const at = FOLLOW_SHOTS.indexOf(mode), n = FOLLOW_SHOTS.length;
+  const at = FOLLOW_SHOTS.findIndex(shot => shot === mode), n = FOLLOW_SHOTS.length;
   return FOLLOW_SHOTS[((at < 0 ? 0 : at) + (back ? n - 1 : 1)) % n] ?? "sky";
 }

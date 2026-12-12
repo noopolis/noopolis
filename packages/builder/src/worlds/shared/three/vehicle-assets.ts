@@ -1,5 +1,5 @@
 import { loadModelFile } from "#body-models";
-import { readGlb, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
 import { attachVehicleWheels } from "./traffic-rig.ts";
 import type { Vec3 } from "../layout/index.ts";
@@ -48,7 +48,7 @@ export const fleetPart = (mesh: CityMesh): FleetPart | undefined => sources.get(
 export function loadVehicleFile(key: string): Promise<void> {
   const request = loading.get(key);
   if (request) return request;
-  const job = loadModelFile("vehicles/" + key).then(bytes => { files.set(key, readGlb(bytes)); });
+  const job = loadModelFile("vehicles/" + key).then(async bytes => { files.set(key, await readGlbSliced(bytes)); });
   loading.set(key, job);
   return job;
 }

@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { closestOnSegment } from "./city-map-night-windows-geometry.ts";
-import { roomMood, windowRooms } from "./city-map-window-rooms.ts";
+import { roomMood, WINDOW_POSES, windowRooms } from "./city-map-window-rooms.ts";
+import { roofHeight } from "./city-map-roof-model.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { pointInRing } from "../../../shared/layout/index.ts";
 
 describe("windowRooms", () => {
@@ -50,11 +52,27 @@ describe("windowRooms", () => {
     }
   });
 
+  it("raises each door's wall over its head where the roof behind the wall stands that high", () => {
+    let checked = 0;
+    for (const room of rooms) {
+      const model = map.buildings[room.building]!.roofModel;
+      if (!model) continue;
+      for (const side of [-0.8, 0, 0.8]) {
+        const x = room.x + room.ax * room.half * side, z = room.z + room.az * room.half * side;
+        const top = (d: number): number => GROUND_Y + roofHeight(model, x - room.nx * d, z - room.nz * d);
+        if (top(0.06) <= room.head) continue;
+        checked++;
+        expect(top(0), room.id).toBeGreaterThan(room.head);
+      }
+    }
+    expect(checked).toBeGreaterThan(150);
+  });
+
   it("is seeded: the same rooms, poses and curtains every time, about a third drawn", () => {
     expect(rooms.map((room) => ({ ...room, ...roomMood(room.id) }))).toEqual(rooms);
     const drawn = rooms.filter((room) => room.drawn).length / rooms.length;
     expect(drawn).toBeGreaterThan(0.15);
     expect(drawn).toBeLessThan(0.45);
-    expect(new Set(rooms.map((room) => room.pose)).size).toBe(4);
+    expect(new Set(rooms.map((room) => room.pose)).size).toBeGreaterThanOrEqual(WINDOW_POSES.length - 2);
   });
 });

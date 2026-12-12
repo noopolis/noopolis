@@ -6,6 +6,7 @@ import { edgesOf, facing, onEdge, opening, polygon, type Edge } from "./city-lan
 import type { CityMap } from "./city-map-data.ts";
 import type { LandmarkBalcony } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
+import { windowGlassFigure, type PlaceWindow } from "./city-map-windows.ts";
 import { ALMAGRO_PALETTE as P } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
@@ -66,33 +67,44 @@ export interface FrenchRows {
 
 /** One French window of a `FrenchRows`: its edge and middle along it, its storey's floor `y`, whether it lights at night
  *  and the balcony before it (a running one, one of its own, or none) and that balcony's depth. */
-export interface FrenchWindow { e: Edge; at: number; y: number; lit: boolean; kind: "each" | "run" | "none"; depth: number }
+export interface FrenchWindow { e: Edge; at: number; y: number; storey: number; key: number; lit: boolean; kind: "each" | "run" | "none"; depth: number }
 
 /** The French windows `frenchRows` draws on `edges`. */
 export function frenchWindows(o: FrenchRows, edges: readonly Edge[]): FrenchWindow[] {
   const windows: FrenchWindow[] = [];
-  for (const e of edges) {
+  for (const [k, e] of edges.entries()) {
     const count = Math.max(1, Math.floor(e.length / o.bay));
     for (let s = 0; s < o.storeys; s++) {
       const y = o.from + s * o.step, kind = o.balconies?.(s) ?? "none";
       const depth = kind === "each" ? 0.34 : kind === "run" && e.length > 1.6 ? 0.42 : 0;
       for (let i = 0; i < count; i++)
-        windows.push({ e, at: ((i + 0.5) * e.length) / count, y, lit: (s + i + Math.round(e.length)) % 3 === 0, kind, depth });
+        windows.push({ e, at: ((i + 0.5) * e.length) / count, y, storey: s, key: i + k * 64, lit: (s + i + Math.round(e.length)) % 3 === 0, kind, depth });
     }
   }
   return windows;
 }
 
-/** Rows of tall French windows a storey on every edge of `ring` long enough to hold one, with iron balconies. */
-export function frenchRows(m: CitySolids, ring: readonly Point2[], o: FrenchRows, edges = edgesOf(ring, 1.2)): void {
+// A French window's glass: how wide and how tall.
+const paneOf = (o: FrenchRows): { width: number; height: number } => ({ width: Math.min(0.62, o.bay * 0.5), height: o.step * 0.62 });
+
+/** Rows of tall French windows a storey on every edge of `ring` long enough to hold one, with iron balconies; a `home`'s
+ * panes are figures a view can leave out (windowGlassFigure). */
+export function frenchRows(m: CitySolids, ring: readonly Point2[], o: FrenchRows, edges = edgesOf(ring, 1.2), home?: string): void {
   for (const e of edges) for (let s = 0; s < o.storeys; s++)
     if (o.balconies?.(s) === "run" && e.length > 1.6) ironBalcony(m, e, e.length / 2, e.length - 0.5, o.from + s * o.step, 0.42, o.slab);
-  for (const { e, at, y, lit, kind } of frenchWindows(o, edges)) {
-    opening(m, e, { at, y: y + 0.05, width: Math.min(0.62, o.bay * 0.5), height: o.step * 0.62, head: o.head ?? "square",
-      glass: illuminated(P.glass, lit), frame: o.frame, mullions: 1 });
+  for (const w of frenchWindows(o, edges)) {
+    const { e, at, y, lit, kind } = w;
+    opening(m, e, { at, y: y + 0.05, ...paneOf(o), head: o.head ?? "square", glass: illuminated(P.glass, lit), frame: o.frame, mullions: 1,
+      figure: home && windowGlassFigure(home, w) });
     if (kind === "each") ironBalcony(m, e, at, Math.min(0.95, o.bay * 0.72), y, 0.34, o.slab);
   }
 }
+
+/** The French windows `frenchRows` draws, as the windows a household's flat behind them opens. */
+export const frenchPlaceWindows = (o: FrenchRows, edges: readonly Edge[]): PlaceWindow[] => frenchWindows(o, edges).map(({ e, at, y, storey, key }) => {
+  const { width, height } = paneOf(o);
+  return { at: onEdge(e, at, 0), u: e.u, n: e.n, y0: y + 0.05, y1: y + 0.05 + height, hw: width / 2, storey, arch: o.head === "round", share: 0, key, slide: false };
+});
 
 /** Where someone can stand on the balcony before each lit window of a `FrenchRows`: feet, and the way out. */
 export const frenchBalconies = (o: FrenchRows, edges: readonly Edge[]): LandmarkBalcony[] =>

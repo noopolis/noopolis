@@ -3,16 +3,18 @@
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs).
 import type { CityMap } from "../layout/city-map-data.ts";
-import { leafState, plantTrees, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
-import { TREE_FORMS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, TREE_MID, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
-import { treeModel, type TreeLod } from "./city-tree-models.ts";
+import { leafState, plantTrees, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
+import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
+import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
+import { treeModel } from "./city-tree-models.ts";
 
 export const TREE_CELL = 32;
 // The tree flag of an instance (shader-chunks.ts treePointShader).
 const TREE_ROOM = 8;
 const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
-const LODS: readonly TreeLod[] = ["near", "mid", "far"];
+// city-map-bake-tree-models.ts writes two views per variant followed by the species leaf mask.
+const kinds = TREE_KINDS.filter(kind => kind !== "unknown");
+const layers = TREE_VARIANTS * 2 + 1;
 
 const rgbOf = (hex: string): [number, number, number] =>
   [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
@@ -25,10 +27,12 @@ export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, 
   const form = TREE_FORMS[tree.kind], state = leafState(tree, day);
   const blossom = state.blossom && form.leaves.blossom ? rgbOf(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
-  out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], 0, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
+  const base = kinds.indexOf(tree.kind) * layers;
+  out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], tree.width, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / form.trunk, form.trunk, tree.lean[0], tree.lean[1],
     packed(rgbOf(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(rgbOf(form.bark[1])), packed(blossom ?? leaf),
-    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), packed(leaf), 0, 0, 0, tree.density, 0, 0, 0], at);
+    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), packed(leaf), base + layers - 1, 0, 0,
+    tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
   return state.stage;
 }
 
@@ -64,7 +68,7 @@ export function cityTreeField(map: CityMap): TreeSource | null {
     model(tree, lod, on) {
       settle(on);
       const t = planted[tree]!;
-      return treeModel(t.kind, STAGES[stages[tree]!]!, LODS[lod === TREE_MID ? 1 : lod === TREE_FAR ? 2 : 0]!, t.variant);
+      return treeModel(t.kind, STAGES[stages[tree]!]!, lod === TREE_FAR ? "far" : "near", t.variant);
     },
     instances(on) {
       settle(on);

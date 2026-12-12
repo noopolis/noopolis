@@ -6,13 +6,13 @@ import { homeActOf, type HomeAct } from "./home-acts.ts";
 /** What a home place's sitter rests on (body-acting.ts): a sofa (with the side its arm is on, in the sitter's frame), a
  * chair, a table, a desk, a bed or the stove; and its measures from the place, in the place's units (rest-poses.ts
  * RestPlace): the backrest's face behind and its top over the seat, the arm's inner face across and its top, a table's
- * or counter's top; and what the hands do there (home-acts.ts), where it is more than resting. */
+ * or counter's top, an open window's sill ahead; and what the hands do there (home-acts.ts), where it is more than resting. */
 export interface RestTag {
   kind: RestKind; armrest?: -1 | 1 | undefined; act?: HomeAct | undefined;
   back?: number | undefined; backTop?: number | undefined; front?: number | undefined; arm?: number | undefined; armTop?: number | undefined;
-  top?: number | undefined;
+  top?: number | undefined; sill?: number | undefined;
 }
-const lengths = ["back", "backTop", "front", "arm", "armTop", "top"] as const;
+const lengths = ["back", "backTop", "front", "arm", "armTop", "top", "sill"] as const;
 
 /** A rest tag with its measures scaled by `k` (a place projected into a room or a floor). */
 export function scaleRest(tag: RestTag, k: number): RestTag {

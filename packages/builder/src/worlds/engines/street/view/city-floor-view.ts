@@ -1,5 +1,5 @@
 import { CITY_UNIT } from "@noopolis/model";
-import { cutawayAmount, cutawayBuilder, type CutawayOwners } from "../../../shared/three/index.ts";
+import { cutawayAmount, cutawayBuilder, forgetClosed, type CutawayOwners } from "../../../shared/three/index.ts";
 import { floorNavigation, cityWallContours, iconNode } from "../../../shared/view/index.ts";
 import {
   floorSection, screenToPlane, type SceneCamera, inFootprint, fromOrigin, toPlan, toWorld, levelHeightAt,
@@ -7,7 +7,9 @@ import {
 import type { LocalStairs } from "../../../shared/layout/index.ts";
 import type { BackdropFocus, Span } from "../../../shared/three/index.ts";
 import { drawIcons } from "@noopolis/ui";
-import type { StreetBuilding } from "../layout/street-scene.ts";
+import { floorLining } from "../three/city-floor-lining.ts";
+import { cityMapFor } from "../layout/city-map-crop.ts";
+import type { StreetBuilding, StreetScene } from "../layout/street-scene.ts";
 import type { StreetUi } from "./street-view-types.ts";
 
 // The mesh builder numbers a floor's stairs, though the walking layout does not name the index.
@@ -97,10 +99,10 @@ export type StreetOverlay = NonNullable<ReturnType<ReturnType<typeof cityFloorVi
   ghostIds?: ReadonlySet<string>;
 };
 
-export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, draw: () => void, signal: AbortSignal,
+export function cityFloorView(space: HTMLElement, state: StreetUi, street: CutawayOwners, city: StreetScene, draw: () => void, signal: AbortSignal,
   onChange?: (place: StreetBuilding, index: number) => void, onClose?: () => void,
   fixed: (place: StreetBuilding | null | undefined) => boolean = () => false) {
-  const cut = cutawayBuilder(street),
+  const cut = cutawayBuilder(street), closing = forgetClosed(cut.forget),
     outlines = cityWallContours(space);
   const labels = space.querySelector<HTMLElement>(".orbit-nodes");
   // A big floor builds a slice a frame (cutawayBuilder's ready): the cut drawn last stays until it is in.
@@ -198,13 +200,22 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, street: Cutaw
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
       .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan);
     if (waiting) drawAgain();
+    closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
       outlines(camera, []);
       if (labels) labels.style.opacity = "1";
       return last = null;
     }
     if (!waiting || !last) last = opened(target, amount, agent);
-    outlines(camera, last.walls);
+    const inside = camera.perspective?.walkingTo && camera.perspective.eye[1]! <= last.inside.ceiling;
+    outlines(camera, inside ? [] : last.walls);
+    // Keep the front walls and roof around an eye inside the cutaway. Leave the floor mesh and its hidden seats intact.
+    if (inside) {
+      const layers = last.layers.map(part => part.floor === undefined ? { ...part, alpha: 1 } : part);
+      const lining = city.mapCity && floorLining(last.inside, cityMapFor(city.mapCity, city.mapArea));
+      if (lining) layers.push({ mesh: lining, alpha: 1, indoor: true });
+      return { ...last, layers };
+    }
     if (labels) labels.style.opacity = String(nav.labelOpacity);
     return last;
   }

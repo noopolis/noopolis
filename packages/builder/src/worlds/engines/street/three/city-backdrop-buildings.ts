@@ -25,7 +25,7 @@ import { typologyOf } from "../layout/city-map-homes.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { zincRise } from "../layout/city-roof-style.ts";
 import { seedAt } from "./city-detail-parts.ts";
-import { drawRidges, gableOf, ridgeHeight, ridgesOf, splitAtFolds, type Gable } from "./city-backdrop-ridges.ts";
+import { drawRidges, gableOf, ridgesOf, type Gable } from "./city-backdrop-ridges.ts";
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { layRedRooms } from "./red-room-boxes.ts";
 import {
@@ -36,17 +36,20 @@ import {
   BERLIN_STATION,
 } from "./city-backdrop-colors.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
-import { roofHeight, roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
+import { drawRealRoof } from "./city-backdrop-real-roofs.ts";
+import { covers, heightAt, runOf, splitAtBoth } from "./city-backdrop-roof-line.ts";
+export { heightAt, splitAtRidge } from "./city-backdrop-roof-line.ts";
+import { roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
 import { drawHull } from "./city-houseboat-hull.ts";
+import { plainCovers, roofCovers, type RoofCovers } from "./city-roof-covers.ts";
 import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/three/index.ts";
 
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
-  // Its real roof (from the city's 3D building model) and the colour its flat stretches take; it then has no gable.
-  model?: RoofModel; flatRoof?: Rgb;
+  // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
+  model?: RoofModel; covers?: RoofCovers;
   style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -139,7 +142,7 @@ function shellFor(building: MapBuilding, outline: MapBuilding, city: string, max
   delete real.spire;
   delete real.platform;
   return { ...real, model, top: GROUND_Y + roofRange(model, building.rings)[1],
-    roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, flatRoof: plain ? pick(FLATS, shell.seed >>> 5) : shell.roof };
+    roof: plain ? pick(SLATES, shell.seed >>> 5) : shell.roof, covers: plain ? roofCovers(building) : plainCovers(shell.roof) };
 }
 
 function guessedShell(building: MapBuilding, outline: MapBuilding, city: string, maxTop?: number): Shell {
@@ -195,14 +198,6 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
             : gable || spire || rows ? pick(SLATES, seed >>> 5) : pick(FLATS, seed >>> 5),
     band: lower ? floor + STOREY : -Infinity,
   };
-}
-
-// Height of a shell's wall top (its roof line) over a point of its footprint.
-export function heightAt(shell: Shell, x: number, z: number): number {
-  if (shell.model) return GROUND_Y + roofHeight(shell.model, x, z);
-  if (shell.platform) return shell.platform.eave;
-  if (shell.spire) return shell.spire.eave;
-  return shell.gable ? ridgeHeight(shell.gable, x, z) : shell.top;
 }
 
 export interface BuildingOptions {
@@ -306,17 +301,17 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
         const peer = coveredOuter && ri === 0 ? twin ?? neighbour : undefined;
         if (peer && tallest(peer, [a[0] + dx * (from + to) / 2, a[1] + dz * (from + to) / 2]) >= platformEave!) covered += to - from;
-        const points = cutAtColumns(splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
+        const points = cutAtColumns(splitAtBoth(shell, twin ?? neighbour, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
-          const [hp, hr] = runOf(shell, p, r), run = shell.model ? [hp, hr] as const : undefined;
+          const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
           const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : open, run);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.
-            const tp = Math.max(shell.floor, heightAt(twin, p[0], p[1])), tr = Math.max(shell.floor, heightAt(twin, r[0], r[1]));
+            const [tp, tr] = runOf(twin, p, r).map((h) => Math.max(shell.floor, h)) as [number, number];
             if (twin.floor > shell.floor)
               piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
-            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, face, p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
+            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, face, p, r, tp, tr, hp, hr);
             continue;
           }
           if (!neighbour) {
@@ -327,8 +322,8 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           // What the neighbour does not cover: under its raised floor, and above its roof line.
           if (neighbour.floor > shell.floor)
             piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
-          const np = Math.max(shell.floor, heightAt(neighbour, p[0], p[1])), nr = Math.max(shell.floor, heightAt(neighbour, r[0], r[1]));
-          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
+          const [np, nr] = runOf(neighbour, p, r).map((h) => Math.max(shell.floor, h)) as [number, number];
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run), p, r, np, nr, hp, hr);
         }
       }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;
@@ -342,23 +337,9 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
   return coveredOuter;
 }
 
-// Whether a twin part's wall stands over this one's between p and r: it is taller there, or as tall and drawn first.
-export function covers(twin: Shell, shell: Shell, p: Point2, r: Point2): boolean {
-  const mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2, mine = heightAt(shell, mx, mz), theirs = heightAt(twin, mx, mz);
-  return theirs > mine + 1e-3 || (theirs > mine - 1e-3 && twin.building.index < shell.building.index);
-}
 
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
 interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number] }
-
-// An edge, split where it crosses a ridge or a valley so the wall top follows each gable.
-export const splitAtRidge = (shell: Shell, a: Point2, b: Point2): Point2[] =>
-  shell.model ? realRoofBreaks(shell.model, a, b) : splitAtFolds(shell.gable, a, b);
-
-// The roof line at either end of a run between two splits: a real roof's read just inside the run, so a step at an end
-// belongs to the run it bounds.
-const runOf = (shell: Shell, p: Point2, r: Point2): [number, number] =>
-  shell.model ? realRoofRun(shell.model, p, r) : [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
 
 // A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
 // above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
@@ -366,22 +347,38 @@ const runOf = (shell: Shell, p: Point2, r: Point2): [number, number] =>
 function piece(sink: FacadeSink, shell: Shell, { a, wall, shade, roof }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
   hiR: number): void {
   if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
+  // A party wall spans the positive difference between two straight roof lines. Where
+  // they cross, the exposed triangle ends there, not at the taller neighbour's far corner.
+  const dp = hiP - loP, dr = hiR - loR;
+  if (dp < 0 || dr < 0) {
+    const t = dp / (dp - dr), h = hiP + t * (hiR - hiP);
+    const at: Point2 = [p[0] + t * (r[0] - p[0]), p[1] + t * (r[1] - p[1])];
+    if (dp < 0) { p = at; loP = hiP = h; }
+    else { r = at; loR = hiR = h; }
+    if (roof) roof = [hiP, hiR];
+  }
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
     sink.vertex(q[0], y, q[1], shell.wall, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
       roof - shell.floor, wall.code);
   // A real roof's run brings its own roof line.
   const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
-  vertex(p, loP, foot(loP), roofP);
-  vertex(r, loR, foot(loR), roofR);
-  vertex(r, hiR, shade, roofR);
-  vertex(p, loP, foot(loP), roofP);
-  vertex(r, hiR, shade, roofR);
-  vertex(p, hiP, shade, roofP);
+  // A tapered panel has just one triangle. Test its area at the buffer's precision.
+  const length = Math.hypot(Math.fround(r[0]) - Math.fround(p[0]), Math.fround(r[1]) - Math.fround(p[1]));
+  if ((Math.fround(hiR) - Math.fround(loR)) * length > 1e-8) {
+    vertex(p, loP, foot(loP), roofP);
+    vertex(r, loR, foot(loR), roofR);
+    vertex(r, hiR, shade, roofR);
+  }
+  if ((Math.fround(hiP) - Math.fround(loP)) * length > 1e-8) {
+    vertex(p, loP, foot(loP), roofP);
+    vertex(r, hiR, shade, roofR);
+    vertex(p, hiP, shade, roofP);
+  }
 }
 
 function roof(sink: BackdropSink, shell: Shell, coveredOuter?: Uint8Array): void {
-  if (shell.model) return drawRealRoof(sink, shell.model, shell.building.rings, shell.wall, shell.roof, shell.flatRoof ?? shell.roof);
+  if (shell.model) return drawRealRoof(sink, shell.model, shell.building.rings, shell.wall, shell.covers ?? plainCovers(shell.roof));
   if (shell.platform) return drawPlatformRoof(sink, shell, coveredOuter);
   const spire = shell.spire;
   if (spire) {

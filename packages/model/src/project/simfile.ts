@@ -1,10 +1,10 @@
 // The parts of a Simfile world document that Noopolis reads and writes. Authored worlds may hold more.
 import { isAlias, isMap, isScalar, parseDocument, stringify, visit, type Document, type Pair, type YAMLMap } from "yaml";
 
-export const SIMFILE_VERSIONS = ["0.1", "0.2"] as const;
+export const SIMFILE_VERSIONS = ["0.1", "0.2", "0.3"] as const;
 export type SimfileVersion = (typeof SIMFILE_VERSIONS)[number];
 export const CURRENT_SIMFILE_VERSION: SimfileVersion = "0.2";
-export const isSimfileVersion = (value: unknown): value is SimfileVersion => value === "0.1" || value === "0.2";
+export const isSimfileVersion = (value: unknown): value is SimfileVersion => value === "0.1" || value === "0.2" || value === "0.3";
 
 export interface SimClock { seed?: string; tick?: string; sim_per_tick?: string; speed?: number; [key: string]: unknown }
 export interface SimAccessSet {
@@ -87,6 +87,7 @@ export interface SimCohort {
   classes?: string[];
   senses?: string[];
   affordances?: string[];
+  flow_window_seconds?: number;
   group_size?: SimCohortGroupSize;
   cohesion?: number;
   split?: SimGroupSplit;
@@ -176,6 +177,7 @@ export interface SimWorld {
   presence?: Record<string, string>;
   routes?: Record<string, SimRoute>;
   rules?: Record<string, SimRule>;
+  probes?: Record<string, Record<string, unknown>>;
   world?: { id?: string; [key: string]: unknown };
   navigation?: SimNavigation;
   [key: string]: unknown;

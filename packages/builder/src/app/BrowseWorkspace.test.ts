@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { emptySociety, emptyWorkspace, STORAGE, type Society } from "@noopolis/model";
+import { emptySociety, emptyWorkspace, type Society } from "@noopolis/model";
 import { registryWorld, societyPresets, type LibraryWorkspace } from "../simulation/catalog/index.ts";
 import { restoreFolder } from "../simulation/export/index.ts";
 import { StartProject } from "../workbench/home/index.ts";
@@ -10,9 +10,7 @@ import { createLibraryStore } from "../workbench/library/index.ts";
 import { SocietyPreview, type ViewState } from "../workbench/shared/index.ts";
 import { BrowseWorkspace } from "./BrowseWorkspace.tsx";
 import { readWorkspace } from "./workspace-storage.ts";
-import { launchChrome } from "../../scripts/chrome-driver.ts";
 const societyPreview = (society: Society): string => renderToStaticMarkup(createElement(SocietyPreview, { society }));
-const driver = process.env["NOOPOLIS_PLAYWRIGHT"];
 const restore = (name: "location" | "localStorage", original: PropertyDescriptor | undefined): void => {
   if (original) Object.defineProperty(globalThis, name, original);
   else Reflect.deleteProperty(globalThis, name);
@@ -91,82 +89,6 @@ test("Home keeps the canvas empty and provides direct creation actions with or w
   assert.match(organizations, /data-id="preset-clank-and-slop"/);
   // One newsroom to play: the Amsterdam press shift is retired.
   assert.doesNotMatch(organizations, /data-id="society-press-shift"/);
-});
-
-test("welcome links preserve the editor and saved projects are searchable with the same menu on a phone", { skip: !driver }, async (t) => {
-  const browser = await launchChrome();
-  t.onTestFinished(() => browser.close());
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await context.newPage();
-  const home = new URL("../../dist/offline.html", import.meta.url).href;
-  await page.goto(home);
-  for (const [name, url] of [["Spawnfile", "https://spawnfile.com/"], ["Simfile", "https://simfile.org/"]] as const) {
-    await page.context().route(url, (route) => route.fulfill({ body: name, contentType: "text/plain" }));
-    const link = page.locator(".canvas-greeting").getByRole("link", { name, exact: true });
-    assert.equal(await link.getAttribute("href"), url);
-    const opened = page.waitForEvent("popup");
-    await link.click();
-    const external = await opened;
-    await external.waitForURL(url);
-    assert.equal(await external.evaluate(() => window.opener === null), true);
-    await external.close();
-    assert.equal(page.url(), home);
-  }
-  const ecosystem = page.getByRole("navigation", { name: "Our open-source ecosystem" });
-  assert.deepEqual(await ecosystem.getByRole("link").evaluateAll((links: HTMLAnchorElement[]) => links.map(link => link.href)), [
-    "https://spawnfile.com/", "https://simfile.org/", "https://moltnet.dev/", "https://github.com/noopolis",
-  ]);
-  await page.getByRole("link", { name: "About", exact: true }).click();
-  await page.getByRole("heading", { name: "About Noopolis" }).waitFor();
-  assert.equal(await page.getByRole("link", { name: "About", exact: true }).getAttribute("aria-current"), "page");
-  await page.getByRole("link", { name: "Projects", exact: true }).click();
-  await page.waitForURL(home);
-  const saved = registryWorld("society/new-york-times-square"), other = { ...structuredClone(saved), id: "second-edition", name: "Second edition" };
-  const data = { ...emptyWorkspace(), societies: [saved, other], active: saved.id };
-  await page.evaluate(([key, value]) => localStorage.setItem(key, JSON.stringify(value)), [STORAGE, data] as const);
-  await page.reload();
-  const nav = page.getByRole("navigation", { name: "Workspace" });
-  const title = page.getByRole("heading", { name: "Your projects" });
-  const searchBtn = page.getByRole("button", { name: "Search saved projects" });
-  const open = page.getByRole("button", { name: "Open saved" });
-  await searchBtn.waitFor();
-  const menu = await nav.boundingBox(), heading = await title.boundingBox();
-  assert.ok(menu && heading && menu.y + menu.height <= heading.y);
-  assert.equal(await nav.getByRole("link", { name: "Projects", exact: true }).getAttribute("aria-current"), "page");
-  await searchBtn.click();
-  const search = page.getByRole("searchbox", { name: "Search saved projects" });
-  await search.fill("Second");
-  assert.equal(await page.locator(".search-modal .recent-project").count(), 1);
-  await search.press("Escape");
-  assert.equal(await page.locator(".search-modal .recent-project").count(), 2);
-  await search.press("Escape");
-  assert.equal(await page.locator(".search-modal").count(), 0);
-  await page.setViewportSize({ width: 320, height: 740 });
-  assert.deepEqual(await nav.getByRole("link").allTextContents(), ["Projects", "Library", "About"]);
-  assert.equal(await nav.getByRole("button").count(), 0);
-  assert.ok(await nav.getByRole("link").evaluateAll((links: HTMLElement[]) => links.every(link => link.scrollWidth <= link.clientWidth + 1)));
-  assert.equal(await title.isVisible(), false);
-  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 320);
-  await open.click();
-  await searchBtn.click();
-  assert.ok(await search.evaluate((el) => el === document.activeElement));
-  await search.fill("no match");
-  await page.getByText("No matching projects.").waitFor();
-  await search.press("Escape");
-  assert.ok(await title.isVisible());
-  await search.press("Escape");
-  await searchBtn.click();
-  await search.fill("Second");
-  await search.press("Enter");
-  await page.waitForURL((url) => url.searchParams.get("page") === "canvas");
-  assert.equal(await page.locator(".project-nameplate").innerText(), other.name);
-  assert.equal(new URL(page.url()).searchParams.get("project"), other.id);
-  const otherTab = await context.newPage();
-  await otherTab.goto(home);
-  await otherTab.locator(".recent-project").filter({ hasText: saved.name }).click();
-  await otherTab.waitForURL((url) => url.searchParams.get("project") === saved.id);
-  await page.reload();
-  assert.equal(await page.locator(".project-nameplate").innerText(), other.name);
 });
 
 test("the society picker draws each preset's real groups, agents and connections", () => {

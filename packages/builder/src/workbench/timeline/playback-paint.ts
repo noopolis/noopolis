@@ -24,7 +24,7 @@ export function usePlaybackPaint(target: HTMLElement | null, shown: FrameReply |
       state.fraction = 0;
       state.blend = !reducedMotion() && frameTransition(previous, shown.frame,
         !!target.closest(".map-panel")?.querySelector("[data-idle-actors]"));
-    } else if (!running && state.shown) {
+    } else if (!running && state.shown && !(shown.done && shown.frame.scene)) {
       show(state.shown);
       markBlend(target, state.fraction);
       return;

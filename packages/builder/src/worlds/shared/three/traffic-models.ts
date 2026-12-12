@@ -5,6 +5,7 @@ import {
   animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
 } from "../layout/index.ts";
 import { windowRoom } from "./window-room.ts";
+import { windowLeafModels, type WindowLeafModel } from "./window-leaves.ts";
 import { simpleSleepingRobot } from "./robot-body-sleep.ts";
 import { robot, seatedRobotMesh } from "./robot-stand-in.ts";
 import { bodyModels } from "./body-models.ts";
@@ -38,7 +39,7 @@ import { vehicleOccupants } from "./vehicle-occupants.ts";
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
-export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table" | "cup" | "cup-empty" | "till" | "sale" | "window-room" | "window-room-narrow";
+export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table" | "cup" | "cup-empty" | "till" | "sale" | "window-room" | "window-room-narrow" | WindowLeafModel;
 // The vehicle model each transport kind is drawn as, from the skin's dressing.
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
@@ -247,7 +248,7 @@ function smallBus(m: MeshSink): void {
 
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking, s.signal); },
   table: (m) => { cafeTable(m); }, cup: (m) => { coffeeCup(m, true); }, "cup-empty": (m) => { coffeeCup(m, false); },
-  till: (m) => { cafeTill(m); }, sale: (m) => { cafeSale(m); }, "window-room": (m) => { windowRoom(m); }, "window-room-narrow": (m) => { windowRoom(m, true); }, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
+  till: (m) => { cafeTill(m); }, sale: (m) => { cafeSale(m); }, "window-room": (m) => { windowRoom(m); }, "window-room-narrow": (m) => { windowRoom(m, true); }, ...windowLeafModels, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking, s.signal); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
   "signal-amber": (m) => { trafficSignalPost(m, "amber"); }, "signal-red": (m) => { trafficSignalPost(m, "red"); },
   bus: (m, s) => { if (s.roadVehicles?.bus) cityBus(m, s.roadVehicles, s.braking, s.signal); else smallBus(m); }, tram: railcar, train: railcar, bicycle: cycle, robot, cart, boat: (m) => { boat(m, false); }, sailboat: (m) => { boat(m, true); }, carriage, ferry,
@@ -325,7 +326,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing", dressed = pose.dressed;
-      const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture) }
+      const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
+        ...(dressed.outfit && { outfit: dressed.outfit }) }
         : momentLook(pose.tray, !!pose.inside, posture);
       const look = looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
         dressed?.profile ?? looks.profile?.(poseId), pose.task);
@@ -376,7 +378,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (riders?.length) instance.riders = riders;
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode, roadVehicles), alpha: .20 };
     }
-    if (pose.roomLight || pose.inside || pose.windowLit) instance.roomLight = (pose.roomLight ? 1 : 0) + (pose.inside || pose.windowLit ? 4 : 0); // lamp-lit 1, indoors 4
+    // Lamp-lit 1, indoors 4: a pose may give both (a red-light window's figure, 5) without settling as indoors does.
+    if (pose.roomLight || pose.inside || pose.windowLit) instance.roomLight = (pose.roomLight ?? 0) | (pose.inside || pose.windowLit ? 4 : 0);
     if (pose.underground) instance.underground = true;
     if (pose.standsOn !== undefined) instance.standsOn = pose.standsOn;
     if (pose.footFlow) instance.footFlow = pose.footFlow;

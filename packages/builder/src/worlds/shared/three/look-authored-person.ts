@@ -2,17 +2,18 @@ import { bone, gaitKinds, restSkeleton, robotSeatHeight, type MeshSkin, type Poi
 import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type MeshSink } from "./look-kit.ts";
+import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
-import { seatContact, type Frame, type Person, type PersonPose } from "./look-person-traits.ts";
+import { seatContact, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
 import { drawPortrait, portraitGlasses } from "./look-portrait.ts";
 import { finishPerson } from "./person-surface.ts";
 import { lingeriePaint } from "./look-lingerie.ts";
+import { selfLit } from "../layout/index.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
@@ -20,14 +21,38 @@ const still = [gaitKinds.person, 1] as const;
 type Joint = readonly [string, Triple, number];
 type Weights = Map<readonly number[], readonly [number, number]>;
 
+// Morph the same rings on the torso, its clothes and the thigh openings. The
+// width also sets the stance and identifies the cached build. Heads, bags and
+// hand contacts keep the original rig dimensions.
+interface BuildFit { width: number; hip: number; waist: number; chest: number; belly: number }
+
+function fitBuild(point: Triple, build: BuildFit): void {
+  const [x, y, z] = point;
+  const hip = Math.max(0, 1 - Math.abs(y - .445) / .117);
+  const waist = Math.max(0, 1 - Math.abs(y - .555) / .1);
+  const chest = Math.max(0, 1 - Math.abs(y - .682) / .108);
+  point[2] = z * (1 + build.hip * hip + build.waist * waist + build.chest * chest);
+  point[0] = x * (1 + build.hip * hip + build.chest * chest + build.belly * waist * (x > 0 ? 1 : .25));
+}
+
+// The standing skeleton uses a longer leg than the compact seat frame.
+// Move the joint and its weighted loops together. Keep the sole and palm contacts.
+function stature(y: number, arm = false): number {
+  if (arm) return y + .02 + .013 * Math.max(0, 1 - Math.abs(y - .572) / .193);
+  if (y < .24) return y + .042 * Math.max(0, (y - .055) / .185);
+  if (y < .45) return y + .042 + .02 * (y - .24) / .21;
+  return y + .062 - .04 * Math.min(1, (y - .45) / .315);
+}
+
 function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: number): MeshSkin {
   const measures = { armZ: .118 * width, legZ: .051 * width, legR: .049 * width, tune: .095 * width };
   const raised = pose === "seated" ? robotSeatHeight / scale - (.42 - measures.legR * 1.2) : 0;
   const rest = restSkeleton(pose === "sleeping" ? "lying" : pose, measures, raised);
   if (pose !== "standing") return { rest, measures };
-  const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]]): Triple => [ahead, height, across * width]);
+  const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]], i): Triple =>
+    [ahead, stature(height, i >= 3 && i < 9), across * width]);
   joints.unshift([0, 0, 0]);
-  joints.push([0, .875, 0]);
+  joints.push([0, .898, 0]);
   return { rest: { ...rest, joints }, measures };
 }
 
@@ -113,7 +138,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   umbrella: boolean | undefined): AuthoredPerson | undefined {
   const level = peopleFile(close), file = bodyModels(level);
   if (!file) return undefined;
-  const width = { slim: .89, average: 1, tall: 1, short: .92, heavy: 1.23, broad: 1.14 }[person.build];
+  const builds = file.extras["builds"] as Record<Physique, BuildFit>;
+  const build = builds[person.physique], { width } = build;
+  const depth = 1 + (width - 1) * .65;
   const base = modelSkin(file, pose, width, scale), { rest, measures } = base;
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
@@ -121,15 +148,17 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const untucked = cut === "tee" || cut === "hoodie";
   const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
-  const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
+  const palette: Record<string, Material> = { top, lower: skirt ? shin : lower, sleeve: !close || long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   // Keep the crown fixed while fitting the face, hair, hats and spectacles as a unit.
-  const fit = person.age === "child" || person.shape === "round" ? 1 : person.shape === "long" ? .9 : .93;
+  const fit = person.age === "child" ? 1 : person.shape === "round" ? .99 : person.shape === "long" ? .87 : .905;
+  const breadth = person.age === "child" ? 1 : .81;
+  const crown = sitting || person.age === "child" ? .954 : .983;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
-    ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * fit, .954 + (height - .954) * fit + offset, across * (.6 + .4 * fit)];
+    ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * breadth, crown + (height - .954) * fit + offset, across * breadth];
   const portrait = (expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
     drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point, weight) => {
       const fitted = headMap(skull(person, point));
@@ -137,12 +166,22 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (weight) jaw?.set(fitted, weight);
       return fitted;
     });
-  const underwear = person.lingerie;
+  const underwear = person.lingerie, outfit = underwear?.outfit;
+  // A window figure's set in its own colours; white and neon glow after dusk under the window's black light.
+  if (outfit) {
+    const fabric = (hex: string): Material => outfit.glow ? selfLit(hex) : hex;
+    Object.assign(palette, { top: fabric(outfit.set), lower: fabric(outfit.set), lips: outfit.lips, shoe: outfit.shoes });
+  }
+  // The authored figure in its lingerie and heels, where the kit has it; a robe keeps the plain torso it is cut for.
+  const figure = !!outfit && !coat && file.meshes.has("figure"), heels = !!outfit && file.meshes.has("legs-heels");
+  const outfitKey = outfit ? "/" + [outfit.set, outfit.glow].join(",") : "";
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
-    const repaint = underwear && lingeriePaint(name, underwear.stockings);
+    const authored = name.startsWith("figure") || name === "legs-heels";
+    const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
+    const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (repaint ? "/lingerie" + underwear.stockings : ""), base, (sink, weights) => {
+      + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -163,7 +202,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[0] *= 1 + .59 * cuff;
           raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .59 * cuff;
         }
-        let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
+        if (fitted && person.physique !== "average") fitBuild(raw, build);
+        let value: Triple = [raw[0] * depth, raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
         else if (onHead) {
           const factor = person.age === "child" ? .82 * 1.14 : .75;
@@ -172,6 +212,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         else if (sitting) {
           const primary = seated(value, first, base), other = seated(value, second, base);
           value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
+        }
+        else if (!lying) {
+          const y = value[1];
+          if (name === "shoulder") value[1] += .022 * Math.max(0, Math.min(1, (y - .52) / .23));
+          else if (name === "tote" || name === "briefcase") value[1] += .02;
+          else value[1] = stature(y, name.startsWith("arms"));
         }
         if (close && name === "head" && !lying && raw[1] < .874) {
           const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
@@ -182,13 +228,15 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       });
       for (let index = 0; index < indices.length; index += 3) {
         const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
-        const paint = repaint ? repaint(own, (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3) : own;
+        const height = (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3;
+        const paint = repaint ? repaint(own, height) : own;
         if (lying && paint === "eye") continue;
         const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
         // The canvas reads one paint per face. Keep the precise baked light in the corner shades for the GPU.
         // Rounding light to a different RGB byte on each face otherwise splits almost every smooth vertex.
-        const material = palette[paint]!, light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
+        const material = palette[paint]!;
+        const light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
         const unit = material === tinted ? 255 : 200;
         const flat = Math.min(1, Math.round(a * light * unit) / unit), ratio = light / flat;
         sink.face(triangle, material, flat, [a * ratio, b * ratio, c * ratio]);
@@ -203,7 +251,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     return mesh;
   };
   const shape = person.age === "adult" ? person.presents : person.age;
-  const parts = lying ? [part("quilt")] : [part(shape, top + untucked), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+  const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
+  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
@@ -215,11 +265,19 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     parts.push(fixed(name, bone.head, remapped((sink) => portraitGlasses(sink, glasses),
       ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
   }
-  if (!skirt && !coat) parts.push(part(untucked ? "untucked" : "waist"));
+  if (!skirt && !coat && !figure) parts.push(part(untucked ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
-  if (person.scarf) parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, frame, coat, true),
-    ([ahead = 0, height = 0, across = 0]) => [ahead * .83, height + offset, across * .76])));
+  if (person.scarf) {
+    // Start in the shirt's rest frame so the tails expand with the chest.
+    const wrap = { ...frame, depth: .092, shoulder: .115, belly: 0 };
+    parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, wrap, coat, true),
+      ([ahead = 0, height = 0, across = 0]) => {
+        const point: Triple = [ahead, height, across * .76];
+        fitBuild(point, build);
+        return [point[0] * depth, sitting ? height + offset : stature(height), point[2] * width];
+      })));
+  }
   const { bag, putBy, tray } = person;
   if (!sitting && bag !== "none") {
     parts.push(part(bag));

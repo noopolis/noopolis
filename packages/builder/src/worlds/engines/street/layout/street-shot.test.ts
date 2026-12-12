@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { blendPose, clearView, dampPose, liftedPose, nextShot, NO_OFFSET, poseAngles, shotPose, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
+import { blendPose, clearView, dampPose, followPose, liftedPose, nextShot, NO_OFFSET, poseAngles, shotPose, shotSees, type ShotSubject, type ShotWorld, type Vec3 } from "./street-shot.ts";
 
 const open: ShotWorld = { open: (_x, y) => y > 0 };
 // A walker at the origin heading along +z, one unit tall.
@@ -33,6 +33,20 @@ test("a wall where the eye would stand turns the eye round the subject or brings
   assert.ok(pose.turn !== 0 || pose.reach < 1);
   // The last clear pick holds while it stays clear, so the eye does not hop between equal choices.
   assert.deepEqual(shotPose("shoulder", walker, wall, NO_OFFSET, { turn: pose.turn, reach: pose.reach }).eye, pose.eye);
+});
+
+test("the drawn eye trails the shot's own round a turn, but never into a wall or behind one", () => {
+  // A building filling x > 1, z < -1: the corner the walker has just turned.
+  const corner: ShotWorld = { open: (x, y, z) => y > 0 && !(x > 1 && z < -1) };
+  const aim = shotPose("shoulder", walker, corner), sees = shotSees("shoulder", walker, corner);
+  assert.ok(sees(aim.eye), "the shot's own eye is clear");
+  // Still trailing where the walk came from, its damped step stands in the building.
+  const behind = { ...aim, eye: [3, aim.eye[1], -3] as Vec3 };
+  assert.ok(!sees(dampPose(behind, aim, .05, .35).eye), "damping alone leaves the eye in the building");
+  assert.deepEqual(followPose(behind, aim, [0, 0, 0], .05, .35, sees), aim, "so it takes the shot's own eye");
+  // In the open it keeps damping, so the eye does not hop.
+  const open = { ...aim, eye: [-1, aim.eye[1], -3] as Vec3 }, next = followPose(open, aim, [0, 0, 0], .05, .35, sees);
+  assert.ok(sees(open.eye) && dist(next.eye, aim.eye) > 0 && dist(next.eye, aim.eye) < dist(open.eye, aim.eye));
 });
 
 test("indoors the eye stays inside the room; boxed in all round it looks down from just above the subject", () => {

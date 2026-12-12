@@ -1,6 +1,6 @@
 // Tracks live browser session metrics (tick rate, agents awake, sim time) from EditorSurface frames
 // without modifying LivePlayback.tsx. Updates only when frame.tick changes, keeping animation frames free.
-import type { Society } from "@noopolis/model";
+import type { SceneObservation, Society } from "@noopolis/model";
 
 export interface BrowserSessionStats {
   projectId: string;
@@ -12,9 +12,11 @@ export interface BrowserSessionStats {
   simTime: string;
   phase: string;
   updatedAt: number;
+  scene?: SceneObservation;
 }
 
 interface FrameLike {
+  scene?: SceneObservation;
   tick?: unknown;
   loop?: unknown;
   agents?: unknown;
@@ -137,9 +139,10 @@ export function recordSessionFrame(project: Pick<Society, "id" | "people" | "liv
     tickRate,
     agentsAwake: awake,
     agentsTotal: total,
-    simTime: formatSimClock(minute),
+    simTime: formatSimClock(f.scene?.minute ?? minute),
     phase,
     updatedAt: now,
+    ...(f.scene && { scene: f.scene }),
   };
   for (const fn of listeners) fn();
 }

@@ -25,14 +25,20 @@ function lit(seed: number, column: number, storey: number, share: number): boole
   return ((h ^ (h >>> 16)) >>> 0) % 1000 < share * 1000;
 }
 
-/** Windows on every outer wall of `pieces` (a building, or the parts it is mapped in, each with the height of its walls),
- * on the storeys at `levels` (as many 1.3-unit storeys as the walls hold without them), none by the street door. */
-export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[],
-  levels: readonly number[] | undefined, seed: number, door?: Point2): void {
+/** One window of a place's building: its middle on the wall, the wall's way along (`u`) and out (`n`), its pane from
+ * `y0` to `y1`, `hw` either side, on storey `storey`; whether it is arched, the share of its kind lit at night, the
+ * column `key` its light is drawn for, and whether its sash slides (a block's) rather than swinging. */
+export interface PlaceWindow {
+  at: Point2; u: Point2; n: Point2; y0: number; y1: number; hw: number; storey: number; arch: boolean; share: number; key: number; slide: boolean;
+}
+
+/** The windows on every outer wall of `pieces` (a building, or the parts it is mapped in, each with the height of its
+ * walls), on the storeys at `levels` (as many 1.3-unit storeys as the walls hold without them), none by the street
+ * door; `edge` hears of each outer wall with the height of what stands against it. */
+export function placeWindows(map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[], levels: readonly number[] | undefined,
+  door?: Point2, edge?: (a: Point2, c: Point2, n: Point2, eave: number, party: number) => void): PlaceWindow[] {
   const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry";
-  const style = styleOf(b), own = new Set([b.index, ...pieces.map(({ piece }) => piece.index)]);
-  const trim: Material = classical ? "#cfc2a8" : style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
-  const glassBase: Material = classical ? "#281e17" : GLASS;
+  const style = styleOf(b), own = new Set([b.index, ...pieces.map(({ piece }) => piece.index)]), out: PlaceWindow[] = [];
   const lift = map.hasTerrain ? GROUND_Y : 0;
   // How high the building against a wall stands just outside it.
   const neighbourTop = (p: Point2): number => Math.max(0, ...map.buildingsNear(p[0], p[1])
@@ -58,9 +64,7 @@ export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces:
         const party = neighbourTop([at[0] + nx * .25, at[1] + nz * .25]);
         const pane = (y0: number, y1: number, hw: number, storey: number, arch: boolean, share: number): void => {
           if (y0 < party + .05 || y1 > eave - (style === "church" ? .5 : .15) || y1 - y0 < .2) return;
-          const glass: Material = lit(seed, column + i * 64, storey, share) ? illuminated(glassBase) : glassBase;
-          window(m, at, [ux, uz], [nx, nz], y0, y1, hw, arch, trim, glass);
-          if (style === "house" && !arch) sill(m, at, [ux, uz], [nx, nz], y0, hw, trim);
+          out.push({ at, u: [ux, uz], n: [nx, nz], y0, y1, hw, storey, arch, share, key: column + i * 64, slide: style === "block" });
         };
         const foot = Math.max(storeys[0]!, piece.base + lift);
         if (style === "church") { pane(foot + 1, Math.min(eave - .8, foot + 8), Math.min(.4, .28 * bay), 0, true, .3); continue; }
@@ -80,8 +84,28 @@ export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces:
           }
         }
       }
-      if (style === "house" || style === "shop") cornice(m, a, c, [nx, nz], eave, trim, neighbourTop([mid[0] + nx * .25, mid[1] + nz * .25]));
+      edge?.(a, c, [nx, nz], eave, neighbourTop([mid[0] + nx * .25, mid[1] + nz * .25]));
     });
+  }
+  return out;
+}
+
+/** The figure a place's window glass is drawn as (`place` the place's id), which a view leaves out while it stands open. */
+export const windowGlassFigure = (place: string, w: Pick<PlaceWindow, "key" | "storey">): string => `glass:${place}:${w.key}.${w.storey}`;
+
+/** Windows on every outer wall of `pieces` (placeWindows), framed, with a sill and a cornice on a house, a share lit
+ * after dusk by `seed`, each pane drawn as its figure for `place` (windowGlassFigure). */
+export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[],
+  levels: readonly number[] | undefined, seed: number, door?: Point2, place?: string): void {
+  const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry", style = styleOf(b);
+  const trim: Material = classical ? "#cfc2a8" : style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
+  const glassBase: Material = classical ? "#281e17" : GLASS;
+  const windows = placeWindows(map, b, pieces, levels, door, (a, c, n, eave, party) => {
+    if (style === "house" || style === "shop") cornice(m, a, c, n, eave, trim, party);
+  });
+  for (const { at, u, n, y0, y1, hw, storey, arch, share, key } of windows) {
+    window(m, at, u, n, y0, y1, hw, arch, trim, lit(seed, key, storey, share) ? illuminated(glassBase) : glassBase, place && windowGlassFigure(place, { key, storey }));
+    if (style === "house" && !arch) sill(m, at, u, n, y0, hw, trim);
   }
 }
 
@@ -92,11 +116,14 @@ const quad = (m: CitySolids, at: Point2, [ux, uz]: Point2, [nx, nz]: Point2, out
 };
 
 // A framed window: its frame, then its glass inset over it; an arched one ends in a pointed head.
-function window(m: CitySolids, at: Point2, u: Point2, n: Point2, y0: number, y1: number, hw: number, arch: boolean, trim: Material, glass: Material): void {
+function window(m: CitySolids, at: Point2, u: Point2, n: Point2, y0: number, y1: number, hw: number, arch: boolean, trim: Material, glass: Material,
+  figure?: string): void {
   const frame = .055;
   if (!arch) {
     quad(m, at, u, n, OUT, -hw, hw, y0, y1, trim);
+    if (figure) m.figure(figure);
     quad(m, at, u, n, OUT + .01, -hw + frame, hw - frame, y0 + frame, y1 - frame, glass);
+    if (figure) m.figure(null);
     return;
   }
   const head = (w: number, bottom: number, top: number, out: number, paint: Material): void => {

@@ -26,9 +26,7 @@ import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint
 import { useDebugSeek } from "./debug-seek.ts";
 import { readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
-
 export type { LiveView } from "./playback-paint.ts";
-
 export interface LivePlaybackProps {
   project: Society;
   // A new live revision restarts the session.
@@ -39,7 +37,6 @@ export interface LivePlaybackProps {
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
 }
-
 type Frame = FrameReply["frame"];
 
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
@@ -74,7 +71,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     pendingSeek.current = null;
     worker.current.postMessage({ type: "cancel-seek" });
   };
-  const recorder = React.useRef<Worker | null>(null);
+  const recorder = React.useRef<Pick<Worker, "terminate"> | null>(null);
   const [recording, setRecording] = React.useState(false);
   const frameRef = React.useRef<Frame | null>(null), previousFrame = React.useRef<Frame | null>(null), stepSentAt = React.useRef(0), skyEpoch = React.useRef(0);
   const playback = React.useRef<Playback>({}), sessionOf = React.useRef("");
@@ -219,7 +216,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
               ? { ...data.frame, localMinute: data.localMinute ?? 0 }
               : data.frame, input.walkNodes, input.settings);
             setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
-            show(coarseFrame);
+            show(coarseFrame, true); // drawn on the next frame, not in this message: jump frames come faster than frames
           }
           return;
         }
@@ -333,8 +330,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error || composedActive || replayed) return;
     if (output.done) {
-      if (!busy.current) setRunning(false);
-      return;
+      if (busy.current) return;
+      if (!output.frame.scene || reducedMotion()) return setRunning(false);
+      const stop = setTimeout(() => setRunning(false), stepMs);
+      return () => clearTimeout(stop);
     }
     // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
     const previous = previousFrame.current;
@@ -363,7 +362,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     recorder.current = startSessionRecording(project.id, prepared?.input && recordedInput(prepared.input, (output?.frame.tick ?? 0) + 1), roads.current.edits, setError, () => {
       recorder.current = null;
       setRecording(false);
-    }, () => mindRunFiles(project.id));
+    }, () => mindRunFiles(project.id), worker.current);
   }
   if (!target || (prepared ? !prepared.input && !prepared.error : !hasSession(project))) return null;
   const input = prepared?.input;

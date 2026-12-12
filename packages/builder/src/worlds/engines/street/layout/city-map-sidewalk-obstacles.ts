@@ -4,7 +4,7 @@ import type { CityMap, MapBox, MapRings, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import {
-  DECK_WIDTHS, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth,
+  deckWidth, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth,
 } from "./city-map-way-width.ts";
 import { ELEVATED_CANOPY_BASE } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -215,7 +215,7 @@ export function mitredPoints(points: readonly Point2[], signedOffset: number): P
 }
 
 export function bridgeOffset(way: MapWay, half: number): number {
-  const deckHalf = DECK_WIDTHS[way.kind] / 2;
+  const deckHalf = deckWidth(way) / 2;
   return Math.min(deckHalf - 0.06, Math.max(half + 0.12, deckHalf - 0.12));
 }
 

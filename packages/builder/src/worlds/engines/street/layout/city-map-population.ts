@@ -330,3 +330,23 @@ export function bakedPopulationPlaces(
 
   return out;
 }
+
+/** Explicitly selected addresses stay out of the statistical city-wide pool. */
+export function populationAddresses(cityId: string | undefined, names: ReadonlySet<string>, area?: MapArea): BakedPopulationPlace[] {
+  if (!cityId || !cityMapLoaded(cityId)) return [];
+  const selected: BakedPopulationPlace[] = [];
+  for (const id of names) {
+    const index = /^osm-building-([0-9]+)$/.exec(id)?.[1];
+    if (!index) continue;
+    const full = cityMapFor(cityId), map = cityMapFor(cityId, area);
+    const target = full.buildings[Number(index)];
+    if (!target) throw Error("No mapped address for " + id);
+    const site = full === map ? target : map.buildings.filter(b => b.use === target.use)
+      .sort((a, b) => dist2(a.centre[0], a.centre[1], target.centre[0], target.centre[1]) - dist2(b.centre[0], b.centre[1], target.centre[0], target.centre[1]))[0];
+    if (!site) throw Error("No eligible " + target.use + " for " + id);
+    const [x, z] = site.centre;
+    selected.push({ id, label: site.name ?? id, at: [x, map.groundOffset(x, z), z], use: site.use, kind: site.use,
+      isHome: site.use === "house", affordances: site.use === "shop" ? [{ kind: "shopping", satisfies: ["shopping"] }] : [] });
+  }
+  return selected;
+}

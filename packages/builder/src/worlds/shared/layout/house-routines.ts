@@ -136,6 +136,9 @@ export function houseRoomSpot(
 const withAct = (place: HomePlace, act: HomeAct): HomePlace =>
   ({ ...place, rest: { ...place.rest ?? { kind: place.posture === "seated" ? "chair" : "stand" }, act } });
 
+// What is done out of an open window (home-poses.ts), and how much of the step in from the wall is left to the sill there.
+const OUT: ReadonlySet<HomeAct> = new Set(["applaud", "cheer", "pots"]), SILL = .3;
+
 // A member's place at a home room's window (home-windows.ts), the household side by side: the living room's first.
 export function windowSpot(site: LocatedSite, personId: string, readFloor: (building: LocatedBuilding, floor: number) => WalkFloor,
   act: HomeAct): HouseRoutineSpot | undefined {
@@ -147,7 +150,12 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
     const floor = readFloor(site.building, target.floor);
     const windows = passageOf(floor, target.roomIndex)?.homePlaces?.filter(p => p.window) ?? [];
     const place = windows[memberIndex % Math.max(1, windows.length)];
-    if (place) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);
+    if (!place) continue;
+    // Out at the open window for the applause: a step up to the sill, to lean out over it.
+    const sill = place.rest?.sill;
+    if (!sill || !OUT.has(act)) return spotOf(site, memberIndex, floor, target.floor, { ...place, rest: { kind: "stand", act } }, roomType);
+    const step = sill * (1 - SILL), at: Point3 = [place.at[0] + Math.cos(place.heading) * step, place.at[1], place.at[2] + Math.sin(place.heading) * step];
+    return spotOf(site, memberIndex, floor, target.floor, { ...place, at, rest: { kind: "stand", act, sill: sill * SILL } }, roomType);
   }
   return undefined;
 }

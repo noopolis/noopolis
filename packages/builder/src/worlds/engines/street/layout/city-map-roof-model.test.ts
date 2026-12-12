@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { drawRoofModel } from "./city-map-roof-draw.ts";
-import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
+import { meetWalls, readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 // A 4 by 10 unit house along x: a gable whose ridge runs along x at z = 2, eaves at 5 units, ridge at 7.
@@ -33,6 +33,16 @@ describe("real roofs", () => {
     expect(runHeights(gable, end[0]!, end[1]!)).toEqual([expect.closeTo(5, 2), expect.closeTo(7, 2)]);
   });
 
+  it("starts a wall run at the region box when a sharp corner extends past it", () => {
+    const model: RoofModel = { base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[2, 0], [10, 0], [10, 0.4]] },
+    ] };
+    const wall = roofBreaks(model, [0, 0], [10, 0]);
+    const start = wall.at(-2)!;
+    expect(start[0]).toBeCloseTo(1.999, 5);
+    expect(runHeights(model, start, [10, 0])).toEqual([6, 6]);
+  });
+
   it("counts the low side of a step in the roof's range", () => {
     // The gable over the first 6 units, and behind it a slope rising from 1 unit at the step to 5 at the end wall.
     const behind: RoofModel = { base: 0, pieces: [stepped.pieces[0]!, { planes: [{ h: 1, x: 6, z: 2, gx: 1, gz: 0 }] }] };
@@ -52,9 +62,9 @@ describe("real roofs", () => {
   it("steps down to the flat roof behind and up the dormer's cheeks", () => {
     expect(roofHeight(stepped, 8, 2)).toBeCloseTo(3);
     expect(roofHeight(stepped, 2.5, 0.5)).toBeCloseTo(6.4);
-    // The long wall breaks where the gable's region ends: the gable's eave before, the flat roof after.
+    // The long wall breaks where the gable's region ends, past its slack: the gable's eave before, the flat roof after.
     const wall = roofBreaks(stepped, [0, 0], [10, 0]);
-    const at6 = wall.findIndex((p) => Math.abs(p[0] - 6) < 1e-6);
+    const at6 = wall.findIndex((p) => p[0] > 6 && p[0] < 6.002);
     expect(at6).toBeGreaterThan(0);
     expect(runHeights(stepped, wall[at6 - 1]!, wall[at6]!)[1]).toBeCloseTo(5, 2);
     expect(runHeights(stepped, wall[at6]!, wall[at6 + 1]!)[0]).toBeCloseTo(3, 2);
@@ -85,6 +95,42 @@ describe("real roofs", () => {
     expect(far.pieces).toHaveLength(1);
     expect(roofHeight(far, 0, 2)).toBeCloseTo(4, 5);
     expect(roofHeight(far, 10, 2)).toBeCloseTo(7, 5);
+  });
+
+  it("meets its footprint's walls where a snapped region stops short of one or cuts off a jog", () => {
+    // A front wall with a jog at its end: one flat piece stops 0.05 short of the front, the other cuts off the jog.
+    const jogged: Point2[] = [[0, 0], [10, 0], [10.1, 0.1], [10.1, 4], [0, 4]];
+    const snapped: RoofModel = {
+      base: 2,
+      pieces: [
+        { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0.05], [5, 0.05], [5, 4], [0, 4]] },
+        { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[5, 0], [10.1, 0.1], [10.1, 4], [5, 4]] },
+      ],
+    };
+    const walls: Point2[] = [[0.5, 0], [2.5, 0], [4.9, 0], [7.5, 0], [9.9, 0], [10.05, 0.05], [10.1, 2], [0, 2], [3, 4]];
+    expect(walls.map(([x, z]) => roofHeight(snapped, x, z))).toContain(2);
+    const met = meetWalls(snapped, [jogged]);
+    for (const [x, z] of walls) expect(roofHeight(met, x, z), `${x},${z}`).toBe(6);
+    expect(roofHeight(met, 3, 2)).toBe(6);
+  });
+
+  it("closes a one-step rounding seam without filling a wider setback", () => {
+    const strip = (left: number, right: number) => ({
+      planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }],
+      region: [[left, 0], [right, 0], [right, 4], [left, 4]] as Point2[],
+    });
+    const model = meetWalls({ base: 2, pieces: [strip(0, 4.9), strip(5, 8)] }, [house]);
+    expect(roofHeight(model, 4.95, 2)).toBe(6);
+    expect(roofHeight(model, 8.1, 2)).toBe(2);
+  });
+
+  it("does not extend the wall beyond a corrected roof edge", () => {
+    const model = meetWalls({ base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0], [5, 0], [5, 4], [0, 4]] },
+    ] }, [house]);
+    const edge = Math.max(...model.pieces[0]!.region!.map(([x]) => x));
+    expect(roofHeight(model, edge + 0.0005, 0)).toBe(2);
+    expect(roofBreaks(model, [0, 0], [10, 0])[1]![0]).toBeCloseTo(edge, 5);
   });
 
   it("reads back what it writes, in the footprint's frame", () => {

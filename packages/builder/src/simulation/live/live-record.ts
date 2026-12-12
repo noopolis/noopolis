@@ -1,6 +1,6 @@
 // A recording pass over the live session: the playback lines the timeline replays, and the Simfile run record the
 // same run writes with `simfile run --local`, beside the inputs that command needs to write it again.
-import type { RecordFile, SessionInput } from "./live-types.ts";
+import type { LiveStep, RecordFile, SessionInput } from "./live-types.ts";
 
 const CHUNK = 65536;
 
@@ -34,4 +34,14 @@ export function recordRun<S extends { actions: unknown[] }>(
   }
   if (chunk) post({ type: "chunk", chunk });
   post({ type: "complete", files: edited ? [] : runRecordBundle(input, take.runRecord(), acts) });
+}
+
+export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
+  // A recording keeps where each vehicle is, not how it moved there.
+  const vehicles = frame.vehicles?.map((car) => {
+    const vehicle = { ...car };
+    for (const key of ["at", "trail", "motion", "arrivalMotion"] as const) delete vehicle[key];
+    return vehicle;
+  });
+  return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
 }

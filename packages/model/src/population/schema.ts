@@ -87,6 +87,7 @@ export const traitCategorySchema = z.strictObject({
 export type TraitCategory = z.infer<typeof traitCategorySchema>;
 
 export const anchorSpecSchema = z.strictObject({
+  places: z.array(populationIdSchema).min(1).optional(),
   affordance: z.string().min(1),
   kinds: z.array(z.string().min(1)).min(1).optional(),
   districts: z.array(populationIdSchema).min(1).optional(),
@@ -233,6 +234,7 @@ export const populationGroupSchema = z.strictObject({
   work: anchorSpecSchema.optional(),
   routine: groupRoutineSchema.optional(),
   dress: populationIdSchema.optional(),
+  flowWindowSeconds: z.number().int().positive().max(600).optional(),
   walkSpeed: speedSpreadSchema.optional(),
   marginMinutes: durationSpreadSchema.optional(),
   learn: z.number().finite().min(0).max(1).optional(),
@@ -283,6 +285,16 @@ export const populationOutingSchema = z.strictObject({
 });
 export type PopulationOuting = z.infer<typeof populationOutingSchema>;
 
+export const walkingDaySchema = z.strictObject({
+  walkingMinutes: z.array(z.number().nonnegative()).length(6),
+  flexible: z.array(populationIdSchema),
+  streets: z.array(z.strictObject({
+    sensor: z.string().min(1), estimated: z.boolean().optional(), approachSeconds: z.number().nonnegative().optional(), groups: z.array(populationIdSchema).min(1),
+    line: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+    crossings: z.array(z.number().nonnegative()).length(24),
+  })).min(1),
+});
+
 export const populationSettingsSchema = z.strictObject({
   seed: z.string().min(1).optional(),
   scale: z.number().finite().positive().optional(),
@@ -290,6 +302,7 @@ export const populationSettingsSchema = z.strictObject({
   footDetail: z.enum(["adaptive", "full"]).optional(),
   /** Move unsensed people as link counts. The camera does not change the run. */
   flowGroups: z.boolean().optional(),
+  walkingDay: walkingDaySchema.optional(),
   categories: z.array(traitCategorySchema).optional(),
   groups: z.array(populationGroupSchema).optional(),
   visitors: z.array(visitorStreamSchema).optional(),

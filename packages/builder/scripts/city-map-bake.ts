@@ -7,6 +7,7 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import { MAP_QUANTUM } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { convexHull, grow, signedArea, type P } from "./city-map-geometry.ts";
+import { bakeBridges } from "./city-map-bake-bridges.ts";
 import { bakeMapFile } from "./city-map-bake-core.ts";
 import { elementGeometry, readElements, type LatLon } from "./city-map-bake-elements.ts";
 
@@ -46,6 +47,7 @@ if (city.terrain) {
   file.terrain = await bakeDemTerrain(id, proj, [b0!, b1!, b2!, b3!], file.water.rings);
 }
 
+if (city.canals) file.bridges = bakeBridges(file, all);
 const json = JSON.stringify(file);
 await writeFile(target, json + "\n");
 console.log(`buildings ${counts.buildings}, water ${file.water.rings.length}, cover ${file.cover.kind.length}, ways ${file.ways.kind.length}, ` +

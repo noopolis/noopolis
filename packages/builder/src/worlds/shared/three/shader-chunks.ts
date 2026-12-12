@@ -5,6 +5,7 @@ import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SK
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
+import { roofCoverChunk, roofCoverInk } from "./roof-cover-chunks.ts";
 
 // Model-space breathing, wrist and sleep motion of a robot body (robotMotionPoint in canvas2d, on the GPU).
 export const robotMotionShader = `
@@ -110,6 +111,7 @@ out vec3 inkBase;
 out vec4 leafPoint;
 flat out float lampFlag;
 flat out vec3 roomLampDir;
+${roofCoverInk}
 vec3 paletteRgb(float slot) {
   float k=floor(slot+.5);
   float v=k<4.5?(k<2.5?(k<1.5?itemPaletteA.x:itemPaletteA.y):(k<3.5?itemPaletteA.z:itemPaletteA.w))
@@ -117,6 +119,7 @@ vec3 paletteRgb(float slot) {
   return vec3(floor(v/65536.),mod(floor(v/256.),256.),mod(v,256.))/255.;
 }
 void sceneInk(vec3 color) {
+  roofCover=roofInk(color);
   bool ownGlow=color.b<-2.5;
   float blue=ownGlow?-3.-color.b:(color.b<0.?-1.-color.b:color.b);
   bool view=!trafficPass && color.g<0.;
@@ -185,6 +188,7 @@ const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
 ${roomLightChunk}
 ${lodFadeChunk}
+${roofCoverChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
@@ -206,25 +210,36 @@ void main(){
   }
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
+  vec3 ink=roofCover>.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
-  vec3 shaded=lampFlag>2.5 ? inkBase*outlookLight() : room ? inkBase*roomLight(lightPoint,N)
-    : indoorLit>0.5 && sunReceive>0.5 ? inkBase*indoorLight(N) : sunReceive>0.5 ? sunShade(inkBase,N,false,shadowVis) : inkBase*daylightGain;
+  vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
+    : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
   if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
-    c+=inkBase*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
-  if(lampFlag<0.5 && roomLampDir.y>0.1){
+    c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // A figure in a red-light window (lamp-lit and inside): the soft warm light of the room's lamp from above, wrapped
+    // round her so skin reads as skin, and the red neon of the frame in front, rising toward the glass.
+    vec3 lamp=normalize(roomLampDir+vec3(0.,.9,0.)),neon=normalize(vec3(roomLampDir.x,-.15,roomLampDir.z));
+    float key=clamp(dot(N,lamp)*.5+.5,0.,1.),front=clamp(dot(N,neon)*.5+.5,0.,1.);
+    c=ink*(vec3(.68,.45,.39)*(.18+.6*key*key)+vec3(.5,.08,.11)*front*front*.45+vec3(.04,.02,.05));
+  }else if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
     float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
     vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
     c=shaded*warm+vec3(.28,.05,.06)*ndl;
+  }else if(lampFlag>1.5 && lampFlag<2.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // White and neon fabric under the window's black light glows its own colour, its folds still showing.
+    c=mix(shaded,emit*(.62+.38*clamp(dot(N,normalize(roomLampDir+vec3(0.,.5,0.)))*.5+.5,0.,1.)),nightGlow);
   }
   // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
-  if(smoothLit>0.5 && lampFlag<0.5){
+  // A window figure has the neon in front instead.
+  if(smoothLit>0.5 && lampFlag<0.5 && !(roomLampDir.y>0.1 && indoorLit>0.5)){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
-    c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
+    c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
   if(lampFlag<-.5){
     // Break the near sprays into leaf-sized flecks in the model's frame.

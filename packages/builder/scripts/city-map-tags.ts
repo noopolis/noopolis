@@ -51,7 +51,8 @@ export function heights(t: Tags, use: BuildingUse, areaUnits = 0, hasCourtyard =
 // Above-ground buildings that also declare underground levels (like Firenze SMN) are kept.
 export const underground = (t: Tags): boolean =>
   (t["location"] === "underground" && !((metres(t["building:levels"]) ?? 0) > 0)) || (Number.parseInt(t["layer"] ?? "0", 10) || 0) < 0;
-export const skipBuilding = (t: Tags): boolean => underground(t) || t["man_made"] === "stele" || t["memorial"] === "stele";
+export const skipBuilding = (t: Tags): boolean => underground(t) || ["pier", "pivot_pier", "abutment"].includes(t["bridge:support"] ?? "") ||
+  t["man_made"] === "stele" || t["memorial"] === "stele";
 // Water under a vault (a canal run underground, as the Canal Saint-Martin beneath Boulevard Richard-Lenoir) is not
 // open water: the street or square over it is the ground.
 export const isWater = (t: Tags): boolean =>

@@ -95,6 +95,7 @@ export interface SessionTrafficMeta {
 }
 
 export interface LiveFrame {
+  scene?: import("@noopolis/model").SceneObservation;
   tick: number;
   loop: number;
   agents: FrameAgent[];
@@ -189,6 +190,7 @@ export interface SimEvent {
 export type WorkerCommand =
   | { type: "record"; input: SessionInput; roadChanges?: RoadChange[] }
   | { type: "open"; input: SessionInput }
+  | { type: "scene-record"; port: MessagePort }
   | { type: "road"; id: string; closed: boolean }
   | { type: "act"; acts: BodyAct[] }
   | { type: "seek"; tick: number; restart?: boolean; fidelity?: LiveFidelity; targetMinute?: number }
@@ -214,7 +216,7 @@ export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
-  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  step(actions: unknown[], observation?: "full" | "summary"): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
@@ -231,7 +233,7 @@ export interface BrowserOrganization {
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; inputTape?: readonly unknown[]; flowDetail?: "v1"; record?: boolean }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
   simfileEngine?: SimfileEngine;
 }
@@ -261,6 +263,7 @@ export interface SessionTransport {
 
 // live-session.json as the builder writes it.
 export interface SessionSettings {
+  sceneDesign?: string;
   version: number;
   world: string;
   /** The session's length when the design sets one; otherwise how long its first pass plays at least. */
@@ -291,6 +294,8 @@ export interface SessionSettings {
   transitLines?: Record<string, SessionTransitLineMeta>;
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
+  flowDetail?: "v1";
+  populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
@@ -308,6 +313,7 @@ export interface SessionGroupMeta {
 
 // What the worker needs to open one session.
 export interface SessionInput {
+  inputTape?: readonly unknown[];
   settings: SessionSettings;
   world: string;
   worldFiles?: Record<string, string>;
@@ -343,7 +349,8 @@ export interface LiveStep {
 }
 export interface LiveSession {
   step(loop?: number): LiveStep;
-  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean,
+    onEvents?: (events: readonly SimEvent[]) => void): LiveStep;
   readonly wasmCoreActive: boolean;
   readonly supportsCoarseSeek: boolean;
   warnings: string[];
@@ -355,4 +362,5 @@ export interface LiveSession {
   act(acts: readonly BodyAct[]): void;
   /** On a session opened to record, after its last step: the Simfile run record, as `simfile run --local` writes it. */
   runRecord(): RecordFile[];
+  sceneRecord?(): RecordFile[];
 }

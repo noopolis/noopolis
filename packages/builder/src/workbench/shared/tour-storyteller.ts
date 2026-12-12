@@ -22,17 +22,25 @@ async function completion(url: string, headers: Record<string, string>, body: ob
   return response.ok ? response.json() : null;
 }
 
-/** One storyteller call as the events console reads it: the same fields a mind run's `model` entry carries. */
+/** One tour model call (the storyteller's, or a family message's in the film) as the events console reads it: the
+ *  same fields a mind run's `model` entry carries. */
 export interface TourCall {
-  at: string; purpose: "tour"; source: string; provider: string; model: string; ms: number; stop: string; error?: string;
+  at: string; purpose: "tour" | "family"; source: string; provider: string; model: string; ms: number; stop: string; error?: string;
   system: string; messages: { role: string; content: string }[]; reply: string; tokens?: { input: number; output: number; total: number };
 }
-// The storyteller's calls, the only record of them: the last few hundred, numbered from the first.
+// The tour's model calls, the only record of them: the last few hundred, numbered from the first.
 const CALLS_KEPT = 200;
 const calls: TourCall[] = [];
 let callCount = 0;
 
-/** The storyteller calls numbered `since` and later that are still kept, and the number the next call takes. */
+/** Keeps one tour model call for the events console. */
+export function recordTourCall(call: TourCall): void {
+  calls.push(call);
+  callCount += 1;
+  if (calls.length > CALLS_KEPT) calls.shift();
+}
+
+/** The tour model calls numbered `since` and later that are still kept, and the number the next call takes. */
 export function tourCalls(since: number): { next: number; calls: { n: number; call: TourCall }[] } {
   const first = callCount - calls.length;
   return { next: callCount, calls: calls.slice(Math.max(0, since - first)).map((call, index) => ({ n: Math.max(since, first) + index, call })) };
@@ -75,9 +83,7 @@ export async function tellTour(ask: TourAsk, signal: AbortSignal, state: Provide
   }
   const text = typeof reply === "string" && reply.trim() ? reply : null, tokens = tokensOf(body);
   if (!error && body === null) error = "The provider answered with an error.";
-  calls.push({ at, purpose: "tour", source: run.source, provider: run.provider, model: run.model, ms: Math.round(performance.now() - started),
+  recordTourCall({ at, purpose: "tour", source: run.source, provider: run.provider, model: run.model, ms: Math.round(performance.now() - started),
     stop: error ? "error" : "stop", ...(error && { error }), system: ask.system, messages: messages.slice(1), reply: text ?? "", ...(tokens && { tokens }) });
-  callCount += 1;
-  if (calls.length > CALLS_KEPT) calls.shift();
   return text;
 }

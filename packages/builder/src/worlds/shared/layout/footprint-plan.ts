@@ -57,20 +57,27 @@ export interface FootprintInput<R> {
   levelNames?: readonly string[] | undefined;
   // Floors whose rooms share one open space, with no walls between them.
   openFloors?: readonly number[] | undefined;
+  // The middle of each window column on its outer walls, in the world, so someone at a window stands at one.
+  windows?: readonly Point2[] | undefined;
+  // Stretches of the outline shared with the next flat, in the world: walls with no window in them.
+  party?: readonly (readonly [Point2, Point2])[] | undefined;
 }
 
-// What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells and floor names.
+// What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells, floor names and
+// party walls.
 const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceFrame> => ({
   ...(input.levels && { customLevels: true }),
   ...(input.ceilings && { ceilings: input.ceilings }),
   ...(input.lifts?.length && { lifts: input.lifts }),
   ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  ...(input.windows?.length && { windows: input.windows.map(local) }),
   ...(input.wells?.length && { wells: input.wells.map(({ centre, half: [hx, hz], ...well }): OpenWell => {
     const [x, z] = local(centre);
     return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };
   }) }),
   ...(input.levelNames && { levelNames: input.levelNames }),
   ...(input.openFloors?.length && { openFloors: input.openFloors }),
+  ...(input.party?.length && { party: input.party.map(([a, b]): [Point2, Point2] => [local(a), local(b)]) }),
 });
 
 // What fixes a footprint's grid: its outline, door, height, kind and scale, and a landmark's axis and hall.

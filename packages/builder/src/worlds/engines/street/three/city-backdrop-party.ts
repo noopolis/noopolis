@@ -41,14 +41,20 @@ export class PartyWalls<T> {
         const ex = edge.b[0] - edge.a[0], ez = edge.b[1] - edge.a[1], el = Math.hypot(ex, ez), dot = el < 1e-6 ? 0 : (ex * ux + ez * uz) / el;
         const twin = group >= 0 && edge.group === group && dot > -ANTIPARALLEL;
         if (dot > ANTIPARALLEL && !twin) continue;
-        const across = (p: Point2): number => Math.abs((p[0] - a[0]) * uz - (p[1] - a[1]) * ux);
+        const across = (p: Point2): number => (p[0] - a[0]) * uz - (p[1] - a[1]) * ux;
         const along = (p: Point2): number => ((p[0] - a[0]) * ux + (p[1] - a[1]) * uz) / length;
         const [p, q] = twin ? [edge.a, edge.b] : [edge.b, edge.a], tp = along(p), tq = along(q);
         const from = Math.max(0, tp), to = Math.min(1, tq);
         if ((to - from) * length <= MIN_SHARE) continue;
         // Only the stretch both edges cover must lie on the line: a long edge a little askew still runs along a short one.
         const on = (t: number): Point2 => { const k = (t - tp) / (tq - tp); return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k]; };
-        if (across(on(from)) > ON_LINE || across(on(to)) > ON_LINE) continue;
+        const start = across(on(from)), end = across(on(to));
+        if (Math.abs(start) > ON_LINE || Math.abs(end) > ON_LINE) continue;
+        // A near-parallel edge entirely outside this wall cannot cover it. Clipping
+        // to the other roof across the gap would expose the inside of both houses.
+        // Mapped parts are subdivisions of an outline. Their seams still need the
+        // full tolerance, including where a row of parts faces another building.
+        if (group < 0 && edge.group < 0 && Math.min(start, end) > 1e-4) continue;
         shares.push({ from, to, other: edge.owner, twin });
       }
     });
@@ -70,6 +76,19 @@ export class PartyWalls<T> {
       result.push(stretch);
     }
     return result;
+  }
+
+  // Whether another building's wall passes within ON_LINE of q (a neighbour meeting `owner` at a corner only).
+  touches(owner: T, q: Point2): boolean {
+    let near = false;
+    this.visit(q, q, (key) => {
+      for (const { owner: other, a, b } of this.cells.get(key) ?? []) {
+        if (near || other === owner) continue;
+        const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+        near = Math.hypot(a[0] + ex * t - q[0], a[1] + ez * t - q[1]) <= ON_LINE;
+      }
+    });
+    return near;
   }
 
   // The cells within ON_LINE of the segment a→b: per column of cells, the rows the segment crosses there. A long

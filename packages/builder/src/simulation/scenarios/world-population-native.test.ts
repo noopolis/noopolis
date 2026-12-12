@@ -6,7 +6,7 @@ import { cityLayout } from "../../worlds/contract/index.ts";
 import { designFiles, projectFiles } from "../export/index.ts";
 import { sessionInput } from "../live/index.ts";
 import { populationInfo, resizeWorldPopulation } from "../world/world-population.ts";
-import type { Society } from "@noopolis/model";
+import { readDesign, type Society } from "@noopolis/model";
 import { at, loadEngine, must, readWorld, textFile } from "../world/world-test-support.ts";
 import { pressShiftWorld } from "../catalog/press-shift-test-support.ts";
 
@@ -21,7 +21,7 @@ test("a new desk worker appears in the authored press simulation without changin
   assert.deepEqual(expanded.liveDecisions, press.liveDecisions);
   const worker = at(expanded.people, -1), workplace = at(worker.teamIds, 0);
   const files = designFiles(expanded), input = sessionInput(files);
-  const reopened: Society = JSON.parse(textFile(files, "noopolis.json")).society;
+  const reopened: Society = readDesign(textFile(files, "noopolis.json"));
   assert.deepEqual(reopened.worldFiles, press.worldFiles);
   assert.deepEqual(resizeWorldPopulation(reopened, { agents: 2 }), press);
   const world = readWorld(input.world);

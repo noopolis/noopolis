@@ -1,7 +1,7 @@
 import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
-import type { LiveFrame, LiveAgentVitals, LiveAgentSentiment } from "../../../core/index.ts";
+import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
 import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
@@ -20,6 +20,7 @@ import { bodyCrowns } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
+import { streetActivity } from "./street-activity.ts";
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -43,6 +44,8 @@ export interface StreetPlayback {
   crown(id: string): Point | undefined;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  /** Every vehicle the last frame drew, parked and road traffic included. */
+  drawnVehicles(): readonly TrafficPose[];
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
@@ -92,6 +95,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     onSentimentsChange: () => paint(true),
   });
   const heatmap = createStreetTrafficHeatmap(canvas, city, ui, () => layersPicker.sync());
+  const activity = streetActivity(pane, project);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -162,9 +166,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
 
   function paint(changedCamera = false): void {
     if (!camera) return;
-    live.prepare(cut);
+    const viewer = camera.perspective?.viewer;
+    live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);
-    traffic = drawn.items;
+    traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
     const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
     crowns = bodyCrowns(traffic, [...floors, city.mesh], city.mesh.looks, live.motion, camera);
@@ -214,7 +219,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     for (const [key,count] of Object.entries(counts))
       if (pane.dataset[key] !== String(count)) pane.dataset[key] = String(count);
     canInspect = parked + driving + waiting + counts.liveBuses + counts.liveTrams + counts.liveTrains + counts.liveFerries > 0;
-    const names = districts.prepare(camera, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing);
+    const view = camera, names = frameWork("labels", () => districts.prepare(view, cut, !!detail || (cut?.amount ?? 0) > .72, roads.editing));
     const visible = hiddenCaptureActors ? surfaceTraffic.filter(item => !hiddenCaptureActors?.has(item.id)) : surfaceTraffic;
     const figures = ui.showWalkways ? pedestrianFlow(visible) : visible;
     // The train sheds' glass goes over the trains and platforms under it: drawn with the traffic, after the solid bodies.
@@ -228,8 +233,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open });
+      openWindows: live.applause?.open, shut: live.shut });
     pane.toggleAttribute("data-idle-actors", idle);
+    activity.update(painter.posed());
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {
@@ -265,6 +271,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     crown: (id) => crowns(id),
     trackingPose: entry => live.trackingPose(entry),
     vehicles: () => live.vehicles,
+    drawnVehicles: () => live.drawnVehicles,
     stationOccupancy: live.stationOccupancy,
     get vitals() { return live.vitals; },
     get sentiments() { return live.sentiments; },
@@ -302,7 +309,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       live.set(frame);
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
-      const tracked = changed || (sections !== undefined && performance.now() - lastFraming >= 100);
+      const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {
@@ -320,6 +327,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       layersPicker.dispose();
       heatmap.dispose();
       warning.remove();
+      activity.dispose();
       delete fleet.inspect;
       fleet.clear();
       live.dispose();

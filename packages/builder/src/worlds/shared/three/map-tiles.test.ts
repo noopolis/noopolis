@@ -39,6 +39,22 @@ describe("MapTiles", () => {
     expect(tiles.frame(plan(10, 55, 55)).tiles.every((tile) => tile.level === 1)).toBe(true);
   });
 
+  it("builds the walking destination on approach and keeps detail behind the eye for a turn", () => {
+    const log: string[] = [], tiles = new MapTiles(square([level("detail", 10, 20, log)]), { slice: 1e9, idle: 0 });
+    const eye: AxisView = { ...plan(1, 0, 0), perspective: { eye: [55, 80, 55], focal: 100, near: .1, far: 90, walkingTo: [55, 1, 55] } };
+    settle(tiles, eye);
+    expect(log).toContain("detail:5,4");
+    expect(tiles.frame(eye).tiles).toHaveLength(0);
+    eye.perspective!.eye = [55, 1, 55];
+    eye.front = [0, 0, -1];
+    eye.down = [0, -1, 0];
+    settle(tiles, eye);
+    expect(tiles.frame(eye).tiles.every(tile => tile.row >= 5)).toBe(true);
+    eye.front = [0, 0, 1];
+    expect(tiles.frame(eye).tiles.some(tile => tile.row === 4 && tile.column === 5)).toBe(true);
+    expect(log.filter(key => key === "detail:5,4")).toHaveLength(1);
+  });
+
   it("gives a real eye fine tiles only near it, where their zoom range holds, and the coarse level out to its far plane", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("ground", 10, 0, log, 10), level("detail", 10, 20, log)]), { slice: 1e9 });
     // At (5, 1, 4) looking along +z, 100 pixels of focal length: detail (20 pixels a unit) holds within 5 units of it.

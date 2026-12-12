@@ -138,6 +138,7 @@ const NIEUWE_KERK: MapLandmark = {
 
 const ZUIDERKERK: MapLandmark = {
   draw: drawZuiderkerk,
+  onParts: true,
   top: ZUIDERTOREN_TOP + 1,
   plan(map, b, own) {
     const { hall, ridge } = zuiderkerkParts(map, b);

@@ -3,7 +3,7 @@
 // piece stands above the roof beside it (a dormer's cheeks, a raised wing's wall, a penthouse's walls). The walls
 // along the footprint are the caller's, up to `roofBreaks` and `runHeights`. Plain geometry over footprint points.
 import { earClip, keyhole } from "../../../shared/layout/index.ts";
-import { inRegion, pieceAt, planeAt, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
+import { inRegion, lowest, planeAt, roofBreaks, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
@@ -17,8 +17,9 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
-// How far (units) a piece's side must stand from the footprint's walls to be drawn.
-const CLEAR = 0.15;
+// Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
+// falls less than one grid cell inside the footprint. Its cheek must still close the roof.
+export const ROOF_WALL_BAND = 0.001;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -60,7 +61,7 @@ function toRegion(points: readonly Point2[], region: readonly Point2[]): Point2[
 }
 
 // Triangles merged across their shared edges while the union stays convex (Hertel and Mehlhorn), counter-clockwise.
-function convexParts(triangles: readonly (readonly Point2[])[]): Point2[][] {
+export function convexParts(triangles: readonly (readonly Point2[])[]): Point2[][] {
   const parts: (Point2[] | undefined)[] = triangles.map((t) => [...t]), owner = new Map<Point2, Map<Point2, number>>();
   const own = (part: readonly Point2[], k: number): void => part.forEach((a, i) => {
     let to = owner.get(a);
@@ -103,25 +104,21 @@ function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
   return best;
 }
 
-// The roof of every piece but `skip` over (x, z).
-function besides(model: RoofModel, skip: RoofPiece, x: number, z: number): number {
-  let h = model.base > 0 ? model.base : -Infinity;
-  for (const piece of model.pieces) if (piece !== skip) h = Math.max(h, pieceAt(piece, x, z));
-  return h;
-}
-
 /** The roof's faces over `rings` (outer first, then courtyards), `y` units above the heights the model gives. */
 export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): void {
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const triangles = convexParts(earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
-    // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof).
-    const ground = Math.max(model.base, 0), sinks = piece && !alone && cell.some((p) => planeAt(plane, p[0], p[1]) < ground);
+    // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
+    // down to the ground).
+    const ground = piece && !alone ? Math.max(model.base, 0) : 0, sinks = cell.some((p) => planeAt(plane, p[0], p[1]) < ground);
     const polygon = sinks ? keep(cell, plane.gx, plane.gz, plane.h - plane.gx * plane.x - plane.gz * plane.z - ground) : cell;
     if (polygon.length < 3 || Math.abs(area(polygon)) < 1e-4) return;
-    // A piece wholly under another there is hidden: leave it out (a lone piece over the whole footprint never is).
+    // A single higher convex piece must cover every vertex to hide the whole face.
+    // Different pieces can hide all corners while leaving the middle exposed.
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
-    if (!alone && polygon.every((p, i) => lift[i]! < (piece ? besides(model, piece, p[0], p[1]) : roofHeight(model, p[0], p[1])) - HIDDEN)) return;
+    if (!alone && model.pieces.some(other => other !== piece && polygon.every(([x, z], i) =>
+      (!other.region || inRegion(other.region, x, z, 0)) && lift[i]! < lowest(other.planes, x, z) - HIDDEN))) return;
     const at = (i: number): Point3 => [polygon[i]![0], y + lift[i]!, polygon[i]![1]];
     for (let i = 1; i + 1 < polygon.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
   };
@@ -161,25 +158,47 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
     if (length < 1e-3) return;
     // Outward is to the right of a counter-clockwise edge.
-    const ox = ez / length * 2e-3, oz = -ex / length * 2e-3;
+    const ox = ez / length * 1e-6, oz = -ex / length * 1e-6;
     for (const [p, r] of withinFootprint(a, b, rings, [ez / length, -ex / length])) {
-      const points = roofBreaks(model, p, r);
+      const points = roofBreaks(model, p, r, true);
+      // Runs that carry straight on (both their foot and their top) draw as one side.
+      let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
+      const flush = (): void => { if (run) faces.side(run.s, run.t, run.lo, run.hi); run = undefined; };
       for (let k = 0; k + 1 < points.length; k++) {
         const s = points[k]!, t = points[k + 1]!;
-        const inner = (q: Point2, to: Point2): number => pieceAt(piece, q[0] - ox + (to[0] - q[0]) * 1e-4, q[1] - oz + (to[1] - q[1]) * 1e-4);
-        const outer = (q: Point2, to: Point2): number => besides(model, piece, q[0] + ox + (to[0] - q[0]) * 1e-4, q[1] + oz + (to[1] - q[1]) * 1e-4);
-        const hi = [inner(s, t), inner(t, s)] as const, lo = [outer(s, t), outer(t, s)] as const;
-        if (!(hi[0] > lo[0] + HIDDEN || hi[1] > lo[1] + HIDDEN)) continue;
-        // A side stands on the roof beside it, never below the base or the ground.
+        // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
+        const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
+        // Each run has one neighbouring surface. A patch meeting just its endpoint must
+        // not lift that end of the side. Select the neighbour midway, then read both ends.
+        const mx = (s[0] + t[0]) / 2 + ox, mz = (s[1] + t[1]) / 2 + oz;
+        let lowS = model.base > 0 ? model.base : -Infinity, lowT = lowS;
+        for (const other of model.pieces) {
+          if (other === piece || (other.region && !inRegion(other.region, mx, mz, 0))) continue;
+          lowS = Math.max(lowS, lowest(other.planes, s[0], s[1]));
+          lowT = Math.max(lowT, lowest(other.planes, t[0], t[1]));
+        }
+        // A plane sunk below the base or the ground there ends on it, as its slope does.
+        const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
+        // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
-        faces.side(s, t, [y + floor(lo[0], hi[0]), y + floor(lo[1], hi[1])], [y + hi[0], y + hi[1]]);
+        const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
+        if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
+        if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
+        else { flush(); run = { s, t, lo: foot, hi: top }; }
       }
+      flush();
     }
   });
 }
 
+// Whether heights `next` over s to t carry on the line of heights `was` over a to s.
+function straightOn(a: Point2, s: Point2, t: Point2, was: readonly [number, number], next: readonly [number, number]): boolean {
+  const before = Math.hypot(s[0] - a[0], s[1] - a[1]), after = Math.hypot(t[0] - s[0], t[1] - s[1]);
+  return before > 1e-6 && Math.abs(was[1] - next[0]) < 1e-3 && Math.abs(was[1] + (was[1] - was[0]) * after / before - next[1]) < 1e-3;
+}
+
 // The stretches of the segment from a to b that lie inside the footprint, clear of its walls on both sides (across
-// `normal`): a side along a wall would only double it.
+// `normal`): a side along a wall would only double it, and one just past a wall, across a notch, would stand outside.
 function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[])[], [nx, nz]: Point2): [Point2, Point2][] {
   const dx = b[0] - a[0], dz = b[1] - a[1], cuts = [0, 1];
   for (const ring of rings) ring.forEach((r, i) => {
@@ -193,7 +212,8 @@ function withinFootprint(a: Point2, b: Point2, rings: readonly (readonly Point2[
   for (let k = 0; k + 1 < cuts.length; k++) {
     if (cuts[k + 1]! - cuts[k]! < 1e-4) continue;
     const [x, z] = at((cuts[k]! + cuts[k + 1]!) / 2);
-    if (insideRings(rings, [x + nx * CLEAR, z + nz * CLEAR]) && insideRings(rings, [x - nx * CLEAR, z - nz * CLEAR])) out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
+    if (insideRings(rings, [x, z]) && insideRings(rings, [x + nx * ROOF_WALL_BAND, z + nz * ROOF_WALL_BAND]) && insideRings(rings, [x - nx * ROOF_WALL_BAND, z - nz * ROOF_WALL_BAND]))
+      out.push([at(cuts[k]!), at(cuts[k + 1]!)]);
   }
   return out;
 }

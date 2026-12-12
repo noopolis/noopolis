@@ -39,7 +39,25 @@ Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body face
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
 fits the parts to the build and seat before instancing them. The head frame carries hats, hair and expressions.
 The renderer adds a jaw under the head after the last exported joint. It weights the lower lip and chin at fit time.
-The close kit uses lossless EXT_meshopt_compression via scripts/pack-people.mjs. Run pnpm install before rebuilding.
+The close kit uses EXT_meshopt_compression via scripts/pack-people.mjs. Triangle indices can rotate cyclically.
+`people_arms.py` shares hands between sleeves and bare arms. `people_figure.py` joins the leg openings,
+briefs and pumps at identical positions and skin weights. Run pnpm install before rebuilding.
+
+Both people GLBs use original Noopolis faces, clothing, colours, animation rig and mesh topology (MIT).
+The body dimensions and five build presets derive from [MakeHuman hm08](https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/makehuman/data)
+under [CC0 1.0](https://github.com/makehumancommunity/makehuman/blob/a8bc2d54ff0ac92e78ff71431b1023eda42bf482/LICENSE.ASSETS.md).
+The inputs are `3dobjs/base.obj`, the female and male young adult African, Asian and Caucasian macro targets,
+ideal proportions at average muscle and weight, minimum and maximum weight at average muscle, maximum muscle at
+average weight, and the hip width and depth increase targets. The reference sheets also use the CC0
+`rigs/default_weights.mhw`. No MakeHuman application code is used.
+
+`sample_human.py` intersects the original mesh with planes perpendicular to the limbs and across the trunk.
+`people_anatomy.py` fits the sections to our rig and keeps the original joint order, garment edges and seams.
+Build ratios come from measuring the same sections again with the targets applied. Both levels store these
+ratios in GLB extras. To refresh the checked-in table, use Python with NumPy and pass the pinned checkout's
+`makehuman/data` directory to `sample_human.py`. Its standard output is `people_sections.py`. Routine Blender
+rebuilds use that table offline.
+
 Close meshes use the right edge of atlas tile 0 for grain. Negative surface W selects skin, hair, cloth, eyes or lips in person-surface.ts.
 `look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
 check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.
@@ -102,10 +120,12 @@ Rules:
 ## City trees
 
 From the builder folder, run `blender -b --factory-startup --python-exit-code 1 -P blender/build_trees.py`.
-Append `-- elm linden` to build just those species. Commit the script and its GLBs together.
+Append `-- oak birch` to build just those species. Commit the script and its GLBs together.
 Each kind has three seeded scaffold arrangements with a flared base, bark, fine twigs and
 three groups of leaf sprays. The tree shader fits them to the planted width, fork and height.
-Keep near models below 2,800 triangles. Mid and far stand-ins need no file.
+Keep Blender models below 2,800 triangles. Elm, plane, linden, maple and blossom use the
+Mobile preset from ProcThreeTree. Rebuild them and the distance atlas after any Blender bake
+as described in `src/worlds/shared/three/trees/AGENTS.md`.
 
 ## Vehicles
 

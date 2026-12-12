@@ -3,14 +3,19 @@
 // stands at. A wall a cut drops there shows the street through the building. Test support for the cutaway's walls.
 import { cutawayBuilder } from "../../../shared/three/index.ts";
 import { frameBox, fromOrigin, inFootprint, toWorld, wallEdges, type MeshFace, type Point2 } from "../../../shared/layout/index.ts";
-import type { MapVisit } from "../layout/city-map-visit.ts";
+import { mapLandmark } from "../layout/city-map-landmarks.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
+import { mapVisits, type MapVisit } from "../layout/city-map-visit.ts";
 
-/** A spot on the outline with no wall, and the heading (radians) the camera looked from. */
-export interface WallGap { at: Point2; y: number; yaw: number }
+/** A spot on the outline with no wall, the heading (radians) the camera looked from, whether the uncut building has a
+ *  wall standing there at that height, and whether that wall runs on a metre or more along the outline: a dropped
+ *  wall, not a gate, an arch or a column the outline passes. */
+export interface WallGap { at: Point2; y: number; yaw: number; uncut: boolean; wall: boolean }
 
 // How far apart the outline is tried, how close a wall must stand to count, the heights tried above the sill, and the
-// heights above them the building is looked for.
-const STEP = .2, NEAR = .35, HEIGHTS = [.25, .6, 1, 1.5], OVER = [2.5, 4, 7];
+// heights above them the building is looked for, and the narrowest slot between two parts of a footprint that is
+// outside it rather than a seam between those parts.
+const STEP = .2, NEAR = .35, HEIGHTS = [.25, .6, 1, 1.5], OVER = [2.5, 4, 7], SLOT = .5;
 
 // Whether a face stands upright: a wall, not a roof however steep.
 function upright(points: readonly (readonly number[])[]): boolean {
@@ -62,7 +67,7 @@ export function landmarkWallGaps({ building: place, shell }: MapVisit): WallGap[
     const spansAt = (from: readonly MeshFace[], y: number): [Point2, Point2][] => from.flatMap((face) => { const span = spanAt(face.points, y); return span ? [span] : []; });
     const heights = HEIGHTS.map((h) => base + .12 + h), whole = [...heights, ...OVER.map((h) => base + h)].map((y) => ({ y, spans: spansAt(shell.faces, y) }));
     for (const y of heights.filter((y) => y < cap - .1)) {
-      const spans = spansAt(faces, y), standing = whole.filter((level) => level.y >= y).flatMap((level) => level.spans);
+      const spans = spansAt(faces, y), standing = whole.filter((level) => level.y >= y).flatMap((level) => level.spans), level = whole.find((l) => l.y === y)!.spans;
       for (const [pa, pb] of wallEdges(frame.rings[0] ?? [])) {
         const a = world(pa), b = world(pb), length = Math.hypot(b[0] - a[0], b[1] - a[1]);
         if (length < STEP || length > reach) continue;
@@ -75,12 +80,38 @@ export function landmarkWallGaps({ building: place, shell }: MapVisit): WallGap[
         if (nx * toward[0] + nz * toward[1] > -.2) continue;
         // A wall of the building along this stretch of its outline, not one meeting it at a corner.
         const along = ([p, q]: [Point2, Point2]): boolean => Math.abs((q[0] - p[0]) * (b[0] - a[0]) + (q[1] - p[1]) * (b[1] - a[1])) > .9 * gapOf(p, q) * length;
+        // The runs of uncut wall along the edge at this height, merged, a metre or more long.
+        const runs: [number, number][] = [];
+        const onLine = (p: Point2): number => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / length;
+        const param = (p: Point2): number => ((p[0] - a[0]) * (b[0] - a[0]) + (p[1] - a[1]) * (b[1] - a[1])) / length;
+        for (const [p, q] of level.filter((span) => along(span) && onLine(span[0]) < NEAR && onLine(span[1]) < NEAR).map(([p, q]) => [param(p), param(q)].sort((u, v) => u - v) as [number, number]).sort((u, v) => u[0] - v[0])) {
+          const last = runs.at(-1);
+          if (last && p <= last[1] + .1) last[1] = Math.max(last[1], q); else runs.push([p, q]);
+        }
+        const walled = (t: number): boolean => runs.some(([p, q]) => q - p >= 1 && t >= p && t <= q);
         for (let t = STEP / 2; t < length; t += STEP) {
           const at: Point2 = [a[0] + (b[0] - a[0]) * t / length, a[1] + (b[1] - a[1]) * t / length];
-          if (standing.some((span) => distance(at, span) < NEAR && along(span)) && !spans.some((span) => distance(at, span) < NEAR)) gaps.push({ at, y, yaw });
+          // A slot between parts is no outside, and a strip of footprint thinner than a slot is one wall: the cut
+          // gives it the face away from the plan centre.
+          const [sx, sz] = [pa[0] + (pb[0] - pa[0]) * t / length, pa[1] + (pb[1] - pa[1]) * t / length], [ux, uz] = inward ? [out, outZ] : [-out, -outZ];
+          if (inFootprint([sx + ux * SLOT, sz + uz * SLOT], frame.rings)) continue;
+          if (!inFootprint([sx - ux * SLOT, sz - uz * SLOT], frame.rings) && sx * ux + sz * uz < 0) continue;
+          if (standing.some((span) => distance(at, span) < NEAR && along(span)) && !spans.some((span) => distance(at, span) < NEAR)) gaps.push({ at, y, yaw, uncut: level.some((span) => distance(at, span) < NEAR && along(span)), wall: walled(t) });
         }
       }
     }
   }
   return gaps;
+}
+
+/** The landmarks on a city's map (or a page of it) whose opened ground floor drops a metre or more of the wall along
+ *  its outline, each with the first spots, to a tenth, where it shows the street. */
+export function landmarkWallFaults(map: CityMap): string[] {
+  const visits = mapVisits(map, new Set());
+  return map.buildings.filter((b) => b.partOf === undefined && mapLandmark(map, b)).flatMap((b) => {
+    const visit = visits.open(`map/${b.index}`);
+    if (!visit) return [`map/${b.index} does not open`];
+    const spots = [...new Set(landmarkWallGaps(visit).filter((gap) => gap.wall).map((gap) => gap.at.map((n) => n.toFixed(1)).join(",")))];
+    return spots.length ? [`${b.name ?? `map/${b.index}`} at ${spots.slice(0, 4).join(" ")}`] : [];
+  });
 }

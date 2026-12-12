@@ -28,12 +28,37 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 8.5, 2)).toBeCloseTo(3, 1);
   });
 
+  it("never stands a flat roof over the slope beside it", () => {
+    // A gable over the front, a flat roof at 6 units behind it wrapping round the back of its slope in an L: a flat
+    // piece over the L's box would stand over the front slope's lower half, which rises from 5 to 7.
+    const fit = fitRoof([
+      [[0, 0, 5], [6, 0, 5], [6, 2, 7], [0, 2, 7]],
+      [[0, 2, 7], [3, 2, 7], [3, 4, 5], [0, 4, 5]],
+      [[3, 2, 7], [6, 2, 7], [6, 3, 6], [3, 3, 6]],
+      [[6, 0, 6], [10, 0, 6], [10, 4, 6], [3, 4, 6], [3, 3, 6], [6, 3, 6]],
+    ], house, [0, 0])!;
+    for (const x of [0.5, 2, 3.5, 5.5]) expect(roofHeight(fit.model, x, 0.5)).toBeCloseTo(5.5, 1);
+    expect(roofHeight(fit.model, 8, 2)).toBeCloseTo(6, 1);
+    expect(roofHeight(fit.model, 4.5, 3.5)).toBeCloseTo(6, 1);
+  });
+
   it("stops a slope fitted over half the footprint on a flat base at its lowest real corner", () => {
     // A lean-to over the back half, from 1 unit at z = 2 up to 3 at z = 4: carried on to the front wall it would fall to -1.
     const fit = fitRoof([[[0, 2, 1], [10, 2, 1], [10, 4, 3], [0, 4, 3]]], house, [0, 0])!;
     expect(fit.model.base).toBeCloseTo(1, 5);
     expect(roofHeight(fit.model, 5, 0)).toBeCloseTo(1, 5);
     expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(3, 1);
+  });
+
+  it("uses the median surveyed height when one flat plane must stand for a complex roof", () => {
+    // The largest single face is a low annex. The higher terraces cover twice as much ground.
+    const strip = (x: number, end: number, y: number): Face => [[x, 0, y], [end, 0, y], [end, 4, y], [x, 4, y]];
+    const faces = [strip(0, 30, 2), ...Array.from({ length: 60 }, (_, i) => strip(30 + i, 31 + i, 6 + (i % 2)))];
+    const footprint = [[[0, 0], [90, 0], [90, 4], [0, 4]] as [number, number][]];
+    const fit = fitRoof(faces, footprint, [0, 0], true)!;
+    expect(fit.kind).toBe("single");
+    expect(roofHeight(fit.model, 45, 2)).toBeCloseTo(6);
+    expect(roofHeight(fitRoof(faces, footprint, [0, 0])!.model, 45, 2)).toBeCloseTo(2);
   });
 
   it("finds nothing to fit on walls alone", () => {

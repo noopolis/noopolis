@@ -7,6 +7,7 @@ import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/e
 import type { WorldDebug } from "../worlds/contract/index.ts";
 import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
 import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
+import { RumorOverlay, rumorOptions } from "../workbench/rumor/index.ts";
 import { LivePlayback } from "../workbench/timeline/index.ts";
 
 type Pane = "world" | "canvas";
@@ -111,6 +112,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
     };
   }, [editor, onMount]);
   const worldHidden = hidden(ui.view, "world"), canvasHidden = hidden(ui.view, "canvas");
+  const rumor = React.useMemo(() => rumorOptions(location.search), []);
   return <>
     <div className="editor-deck" data-view={ui.view}>
       <section className="map-panel" data-pane="world" aria-label="World view" hidden={worldHidden}>
@@ -118,6 +120,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
         {!worldHidden && <WorldPane key={deck} project={project} ui={ui} revision={revision} keepWorld={keepWorld} inspect={inspect}
           actions={tools} onMount={onWorld} />}
         {!worldHidden && overlay}
+        {!worldHidden && rumor && <RumorOverlay options={rumor} />}
       </section>
       <section className="map-panel" data-pane="canvas" aria-label="Canvas view" hidden={canvasHidden}>
         {!canvasHidden && <CanvasPane key={deck} project={project} ui={ui} revision={revision} actions={tools} onGraph={onCanvas} />}

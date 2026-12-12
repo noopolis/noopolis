@@ -40,7 +40,8 @@ const ENTRY_POINTS = [
   "^packages/noopolis/server/[a-z-]+-test-support\\.ts$", // helpers shared by the live-run server tests
   "^packages/noopolis/e2e/[^/]+\\.ts$", // helpers shared by the launcher browser tests
   "^packages/builder/scripts/[^/]+\\.(mjs|ts)$", // command-line tools, test drivers and harness files copied into exports
-  "^scripts/(generated-setup|verify)\\.ts$",
+  "^scripts/(generated-setup|test-focus|verify|design-schema|manage-skills)\\.ts$", // repo commands; install.mjs and uninstall.mjs load manage-skills
+  "^packages/noopolis/scripts/(check-simulation|agent-smoke)\\.ts$", // the skill's check and the agent smoke run, run with node
   "(^|/)[^/]+\\.config\\.(js|mjs|cjs|ts)$",
   "^website/src/content\\.config\\.ts$",
   "^website/src/(data|scripts)/[^/]+\\.ts$",
@@ -55,8 +56,9 @@ const PRODUCTION = ["^packages/model/src/", "^packages/builder/src/", "^packages
 const WORLDS = `${SRC}worlds/`;
 // The one-time OpenStreetMap bake reads and writes the city map format (scripts/city-map-bake.ts, docs/cities.md),
 // the roof bake (scripts/city-roofs-*.ts) fits the 3D roof model to it, and the city verifier
-// (scripts/city-verify-checks.ts) measures what the layout makes of it.
-const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle(-pages)?|map-overview|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|roofs-[a-z.-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks)|crowd-flow-shots)\\.ts$";
+// (scripts/city-verify-checks.ts) measures what the layout makes of it. The drift checks
+// also need the exact per-house buffers, which are private to the renderer.
+const MAP_BAKE = "^packages/builder/scripts/(city-(map-bake[^/]*|map-dem|map-settle(-pages)?|map-overview|map-tags|map-generate-[a-z0-9-]+|map-blocks-[a-z0-9-]+|roofs-[a-z.-]+|transit-bake[^/]*|transit-timetables|transit-timetable-types|traffic-bake|verify-checks|drift-(mesh(\\.test)?|scan|walls))|crowd-flow-shots)\\.ts$";
 const WORLD_ENTRIES = `${WORLDS}(contract/index\\.ts|manifest\\.ts)$`;
 // The folders inside worlds/, and their facades: each one's index.ts, and for an engine also layout/index.ts, so code
 // that reads an engine's geometry never loads its meshes.

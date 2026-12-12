@@ -8,6 +8,7 @@ import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { Surface, surfaceOf } from "../../../shared/three/index.ts";
+import { exposedBank } from "./city-quay-walls.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { GroundSink } from "./city-backdrop-sink.ts";
 import type { DetailIndex } from "./city-detail-index.ts";
@@ -47,11 +48,12 @@ const signedArea = (ring: readonly Point2[]): number => {
 
 // A band along a line (closed or not) at an offset, each piece laid along its segment.
 function band(sink: GroundSink, layer: number, line: readonly Point2[], half: number, offset: number, y: number, look: Look,
-  closed = false, elev?: (x: number, z: number) => number): void {
+  closed = false, elev?: (x: number, z: number) => number, keep?: (a: Point2, b: Point2) => boolean): void {
   const [left, right] = ribbonEdges(line, half, offset, closed), points = closed ? [...line, line[0]!] : line;
   const h = (p: Point2): number => y + (elev ? elev(p[0], p[1]) : 0);
   for (let i = 0; i + 1 < left.length; i++) {
     const a = points[i] ?? left[i]!, b = points[i + 1] ?? left[i + 1]!, angle = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    if (keep && !keep(a, b)) continue;
     const l0 = left[i]!, l1 = left[i + 1]!, r1 = right[i + 1]!, r0 = right[i]!;
     sink.quad(layer, [l0[0], h(l0), l0[1]], [l1[0], h(l1), l1[1]], [r1[0], h(r1), r1[1]], [r0[0], h(r0), r0[1]], look.color, surfaceOf(look.surface, angle));
   }
@@ -68,7 +70,8 @@ function canals(sink: GroundSink, water: readonly MapRings[], palette: GroundPal
       // The left of a ring with positive area is its inside; water is inside the outline and outside its islands.
       const inward = (signedArea(ring) > 0) === (i === 0) ? 1 : -1;
       band(sink, Layer.water, ring, QUAY_SHADOW_WIDTH / 2, inward * QUAY_SHADOW_WIDTH / 2, level, palette.quayShadow, true);
-      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev);
+      band(sink, Layer.quay, ring, COPING_WIDTH / 2, -inward * COPING_WIDTH / 2, GROUND_Y + 0.006, palette.coping, true, elev,
+        level < WATER_Y ? (a, b) => exposedBank(map, a, b, inward) : undefined);
     });
   }
 }

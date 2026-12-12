@@ -7,8 +7,11 @@ import { restPose, type BodyPose } from "./body-pose.ts";
 import { beat, pulse, swing } from "./idle-signals.ts";
 import { chairPose, counterPose, sofaPose, type HandGoal, type HeldPose, type RestPlace } from "./rest-poses.ts";
 import type { HomeAct } from "./home-acts.ts";
+import { windowActMotion, windowActPose } from "./window-acts.ts";
 
 type Vec3 = Triple;
+// What someone does leaning out of an open window, when its sill is ahead of them.
+const OUT_ACTS: ReadonlySet<HomeAct> = new Set(["applaud", "cheer", "pots", "window"]);
 const at = (offset: Vec3, pole: Vec3, turn: Vec3 = [0, 0, 0], on: "chest" | "head" = "chest"): HandGoal => ({ on, offset, pole, turn });
 
 // Standing straight, arms down: the rest pose with its own hands and feet.
@@ -24,7 +27,12 @@ const seated = (r: RestSkeleton, place: RestPlace, v: number): HeldPose =>
 export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: number): HeldPose | undefined {
   const m = place.mate?.side ?? 0;
   if (place.kind === "stand") {
-    const p = standing(r);
+    const p = standing(r), out = place.sill !== undefined && OUT_ACTS.has(act);
+    if (out) {
+      // At an open window (the sill a step ahead): the chest leans out over it, the head up to the street and across.
+      p.chest = [-.32, 0, 0];
+      p.head = [.3, 0, 0];
+    }
     switch (act) {
       case "call":
         // The phone at the right ear, the left hand on the hip, the head tipped to the phone.
@@ -33,27 +41,28 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.props = ["phone"];
         return p;
       case "applaud":
-        // Hands up before the chest, palms facing; the motion claps them.
+        // Hands up before the chest, palms facing; the motion claps them (out past the sill when leaning out).
         p.hands = [at([.25, .14, -.05], [0, -1, -1], [0, 0, 1.2]), at([.25, .14, .05], [0, -1, 1], [0, 0, -1.2])];
-        p.head = [.12, 0, 0];
+        if (!out) p.head = [.12, 0, 0];
         return p;
       case "cheer":
         // Both arms up over the head, ready to wave; the head back to the street and the windows across.
         p.hands = [at([.06, .62, -.2], [0, 0, -1], [0, 0, 1.4]), at([.06, .62, .2], [0, 0, 1], [0, 0, -1.4])];
+        if (out) p.chest = [-.18, 0, 0];
         p.head = [.25, 0, 0];
         return p;
       case "pots":
         // A saucepan held out before the chest in the left hand, a spoon in the right to bang it.
         p.hands = [at([.26, .02, -.06], [0, -1, -1], [0, 0, .4]), at([.3, .1, .06], [0, -1, 1], [0, 0, -.8])];
         p.place = [.36, (r.joints[bone.pelvis]?.[1] ?? .45) + .38, -.05];
-        p.head = [.1, 0, 0];
+        if (!out) p.head = [.1, 0, 0];
         p.props = ["saucepan", "spoon"];
         return p;
       case "window":
-        // Hands on the sill, leaning out a little to look up and down the street.
-        p.chest = [-.12, 0, 0];
+        // Hands on the sill, leaning out a little to look up and down the street (further over an open one).
+        p.chest = [out ? -.36 : -.12, 0, 0];
         p.hands = [at([.26, -.1, -.17], [-.3, -1, -.6]), at([.26, -.1, .17], [-.3, -1, .6])];
-        p.head = [.15, 0, 0];
+        p.head = [out ? .35 : .15, 0, 0];
         return p;
       case "curtain":
         // The right hand up at the side at shoulder height, holding the curtain's edge; the left hangs.
@@ -64,9 +73,11 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.hands = [at([.2, -.04, -.025], [-.4, -1, -.6], [.2, 0, .3]), at([.2, -.03, .045], [-.4, -1, .6], [.2, 0, -.3])];
         p.head = [-.45, 0, 0];
         p.props = ["phone"];
+        // Her weight on one hip, the other knee eased.
+        p.pelvis = [0, 0, (v < .5 ? -1 : 1) * .06];
         return p;
       default:
-        return undefined;
+        return windowActPose(act, p, v);
     }
   }
   switch (act) {
@@ -101,8 +112,16 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       p.props = ["controller"];
       return p;
     }
-    case "scroll":
-      return place.kind === "sofa" ? sofaPose("phone", r, place, v) : undefined;
+    case "scroll": {
+      if (place.kind === "sofa") return sofaPose("phone", r, place, v);
+      // Rest both feet on the floor and hold the phone above the lap.
+      const p = chairPose("settled", r, v, place.top);
+      p.hands = [at([.205, .054, -.027], [-.55, -1, -.86], [.3, 0, .3]), at([.205, .062, .043], [-.55, -1, .86], [.3, 0, -.3])];
+      p.head = [-.5, 0, 0];
+      p.chest = [-.06, 0, 0];
+      p.props = ["phone"];
+      return p;
+    }
     case "meme": {
       // The phone held out toward the partner, screen to them, the head turned to watch them see it.
       const p = place.kind === "sofa" ? sofaPose("phone", r, place, v) : seated(r, place, v);
@@ -194,5 +213,7 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       // Holding it steady for the partner, a small nudge to make them look.
       right.at[1] += .015 * Math.max(0, beat(t, .8, seed));
       return;
+    default:
+      windowActMotion(act, t, out, seed, chest);
   }
 }

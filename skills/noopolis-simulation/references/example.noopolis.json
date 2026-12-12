@@ -1,0 +1,39 @@
+{
+  "format": "noopolis.design.v1",
+  "society": {
+    "id": "evening",
+    "worldLayout": "buenos-aires-almagro",
+    "liveSession": {
+      "date": "2020-03-25",
+      "startMinute": 1258,
+      "simSecondsPerTick": 60,
+      "ticks": 12
+    },
+    "teams": [
+      {
+        "id": "home-mara-julian",
+        "groupType": "Household",
+        "homeDay": {
+          "moments": [
+            {
+              "at": "21:00",
+              "minutes": 5,
+              "act": "applaud"
+            }
+          ]
+        }
+      }
+    ],
+    "people": [
+      {
+        "id": "mara"
+      },
+      {
+        "id": "julian"
+      },
+      {
+        "id": "ines"
+      }
+    ]
+  }
+}
