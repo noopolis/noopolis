@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { sceneCamera } from "../layout/index.ts";
 import { keepPanOver, panBackInside, panKeeper } from "./pan-bounds.ts";
 
 // A flat top-down camera: one world unit is one pixel, shifted by the pan.
@@ -47,5 +48,35 @@ describe("dragging stays over the area the view may show", () => {
     pan.x = -400;
     keep(area, pan, () => camera(pan));
     expect(pan).toEqual({ x: -100, y: 0 });
+  });
+
+  it("keeps a high floor under the same pixel when a low orbit looks past the map edge", () => {
+    const focus = [85, 86, 20] as const;
+    const pan = { x: 22, y: -12 }, keep = panKeeper();
+    for (const yaw of [0, 1.5, 3, 4.5]) {
+      const pose = { yaw, tilt: .14, zoom: 2, orbitPan: pan };
+      const build = () => sceneCamera([75, 95, 10, 30], 2, pose, 1080, 720, false, focus);
+      const view = keep(area, pan, build);
+      expect(view.project(focus).x).toBeCloseTo(562);
+      expect(view.project(focus).y).toBeCloseTo(348);
+    }
+  });
+
+  it("uses ground level for an overview even when the skyline lifts its centre", () => {
+    const pose = { yaw: 0, tilt: .2, zoom: 1, orbitPan: { x: 0, y: 0 } };
+    const build = () => sceneCamera(area, 80, pose, 800, 600);
+    const view = keepPanOver(area, pose.orbitPan, build);
+    expect(view.project([100, 0, 0]).y).toBeCloseTo(300);
+  });
+
+  it("limits a drag at the map edge on the focused floor, including after a flight", () => {
+    const pan = { x: 0, y: 0 }, keep = panKeeper();
+    const pose = { yaw: 0, tilt: .2, zoom: 2, orbitPan: pan };
+    const build = () => sceneCamera(area, 12, pose, 800, 600, false, [100, 80, 20]);
+    const edge = [100, 80, 0];
+    const start = keep(area, pan, build, true);
+    expect(keep(area, pan, build).project(edge)).toEqual(start.project(edge));
+    pan.y += 500;
+    expect(keep(area, pan, build).project(edge).y).toBeCloseTo(300);
   });
 });
