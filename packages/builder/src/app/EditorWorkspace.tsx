@@ -40,7 +40,7 @@ export function EditorWorkspace({ data, project, ui, editor, onAction }: EditorW
   // Session activity grows up from the clock inside the world pane, so it is not an aside.
   const aside = palette || inspector || worldBuilder || government;
   // The outline docks beside the work area on the project canvas, so the render keeps clear of it.
-  const outline = ui.page === "map" && !!ui.outline;
+  const outline = ui.page === "map" && (ui.outline ?? !!project.dynamics);
   return (
     <div
       className={

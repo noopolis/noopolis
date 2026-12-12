@@ -17,8 +17,8 @@ export function sceneCapture(input: SessionInput, engine: SimfileEngine | undefi
     add(step: LiveStep): void {
       const vars = step.sample.variables;
       const counts = Object.fromEntries(counters.map(id => [id, vars[sceneCount(id)] ?? 0]));
-      const observation: SceneObservation = { counts, queues: queues.map(id => ({
-        id, waiting: counts[id] ?? 0, departed: vars[sceneDeparted(id)] ?? 0,
+      const observation: SceneObservation = { minute: (vars.scene_seconds ?? 0) / 60, counts, queues: queues.map(id => ({
+        id, seed: input.seed ?? "", waiting: counts[id] ?? 0, departed: vars[sceneDeparted(id)] ?? 0,
         before: previous?.counts[id] ?? 0, left: previous?.queues.find(q => q.id === id)?.departed ?? 0,
       })) };
       previous = observation;

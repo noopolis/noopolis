@@ -123,7 +123,7 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     : undefined;
   const session: SessionSettings = {
     version: 1,
-    ...(declared.dynamics && { sceneDesign: writeDesign(declared) }),
+    ...(declared.dynamics && { sceneDesign: writeDesign(declared), speed: Math.max(1, tickMinutes(world.clock) * 30) }),
     world: path,
     ticks,
     ...(!limited && { passTicks: sessionPassTicks(ticks, tickMinutes(world.clock)) }),

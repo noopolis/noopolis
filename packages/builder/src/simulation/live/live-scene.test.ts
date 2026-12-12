@@ -32,6 +32,7 @@ test("all seven samples, FIFO, balances, native probe evidence and exact tape re
   const { steps, files, receipt, tape } = play(project);
   expect(steps.map(({ frame, sample }) => {
     const { door, line, bread, sold, stockouts, van } = frame.scene?.counts ?? {};
+    expect(frame.scene?.minute).toBe(538 + sample.tick);
     expect(door).toBe(Number(sold) + Number(line));
     expect(Number(bread) + Number(sold)).toBe(4 + Number(van));
     expect(frame.scene?.queues[0]?.departed).toBe(sold);
@@ -67,4 +68,16 @@ test("credit persists across midnight and five-minute ticks, and moves are stage
   const { steps, tape, files } = play(project);
   expect(steps.map(s => s.frame.scene?.counts.next)).toEqual([1, 2, 2, 1, 2, 2]);
   expect(play(project, tape).files).toEqual(files);
+});
+
+test("aligned hours, weekday factors and hyphenated counters round-trip over midnight", () => {
+  const project = readDesign(design);
+  project.liveSession = { ticks: 5, startMinute: 1438, date: "2026-12-11", simSecondsPerTick: 60 };
+  project.dynamics = {
+    sources: { "side-door": { people: "bread-line", perHour: { "00:00": 60 }, days: { sat: 2 } } },
+    queues: { "bread-line": { at: "grocer", open: ["23:59", "00:02"] } }, stocks: {}, probes: {}, rules: [],
+  };
+  const { steps } = play(project);
+  expect(steps.map(s => s.frame.scene?.counts["bread-line"])).toEqual([0, 1, 3, 5, 0]);
+  expect(steps.map(s => s.frame.scene?.counts["side-door"])).toEqual([1, 2, 4, 6, 8]);
 });

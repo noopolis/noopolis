@@ -177,7 +177,7 @@ export interface SimWorld {
   presence?: Record<string, string>;
   routes?: Record<string, SimRoute>;
   rules?: Record<string, SimRule>;
-  probes?: Record<string, unknown>;
+  probes?: Record<string, Record<string, unknown>>;
   world?: { id?: string; [key: string]: unknown };
   navigation?: SimNavigation;
   [key: string]: unknown;

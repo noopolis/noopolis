@@ -1,6 +1,6 @@
 import { z } from "zod";
-import type { LiveSession } from "./schema.ts";
 import { clockMinute } from "./run-clock.ts";
+interface SceneClock { ticks?: number | undefined; simSecondsPerTick?: number | undefined; startMinute?: number | undefined; date?: string | undefined }
 
 const id = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/u).max(64);
 const time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u, "Use a 24-hour time such as 09:02.");
@@ -43,7 +43,7 @@ export function supply(s: SceneSource, ticks: number, seconds: number): { peak: 
 }
 
 export interface DynamicsIssue { path: string; code: string; message: string; fix: string; choices?: string[]; value?: string }
-export function dynamicsIssues(d: SceneDynamics, session: LiveSession = {}, places: string[] = [], ids: string[] = []): DynamicsIssue[] {
+export function dynamicsIssues(d: SceneDynamics, session: SceneClock = {}, places: string[] = [], ids: string[] = []): DynamicsIssue[] {
   const issues: DynamicsIssue[] = [];
   const issue = (path: string, code: string, message: string, fix: string): void => { issues.push({ path, code, message, fix }); };
   const ref = (path: string, value: string | undefined, kind: string, choices: string[]): void => {
@@ -128,8 +128,9 @@ export function dynamicsIssues(d: SceneDynamics, session: LiveSession = {}, plac
 }
 
 /** Counts and FIFO rank bounds from one completed tick, independent of the camera. */
-export interface QueueObservation { id: string; waiting: number; departed: number; before: number; left: number }
+export interface QueueObservation { id: string; seed: string; waiting: number; departed: number; before: number; left: number }
 export interface SceneObservation {
+  minute: number;
   counts: Record<string, number>;
   queues: QueueObservation[];
   probes?: { probeId: string; passed: boolean; count: number; evidence: string[] }[];

@@ -26,9 +26,7 @@ import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint
 import { useDebugSeek } from "./debug-seek.ts";
 import { readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
-
 export type { LiveView } from "./playback-paint.ts";
-
 export interface LivePlaybackProps {
   project: Society;
   // A new live revision restarts the session.
@@ -39,7 +37,6 @@ export interface LivePlaybackProps {
   persist(placesChanged?: boolean, options?: { keepPlaying?: boolean }): void;
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
 }
-
 type Frame = FrameReply["frame"];
 
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
@@ -333,8 +330,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   React.useEffect(() => {
     if (!visible || !target || !running || !output || error || composedActive || replayed) return;
     if (output.done) {
-      if (!busy.current) setRunning(false);
-      return;
+      if (busy.current) return;
+      if (!output.frame.scene || reducedMotion()) return setRunning(false);
+      const stop = setTimeout(() => setRunning(false), stepMs);
+      return () => clearTimeout(stop);
     }
     // On opening or restart, step tick 1 right away so smooth tick 0 -> tick 1 interpolation begins immediately.
     const previous = previousFrame.current;
