@@ -97,9 +97,11 @@ export class GroundSink {
   private readonly layers: (Floats | undefined)[];
   private readonly normalAt: ((x: number, z: number) => readonly [number, number, number]) | undefined;
   private readonly stride: number;
+  private readonly capacity: number;
 
-  constructor(layers: number, private readonly capacity = 1 << 10, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
+  constructor(layers: number, capacity = 1 << 10, normalAt?: (x: number, z: number) => readonly [number, number, number]) {
     this.layers = new Array(layers);
+    this.capacity = capacity;
     this.normalAt = normalAt && tileNormals(normalAt);
     this.stride = normalAt ? 10 : 7;
   }
