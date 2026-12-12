@@ -98,6 +98,23 @@ function convex(ring: readonly Point2[]): boolean {
   return true;
 }
 
+// How near (units) two pieces' roofs stand over a face's corners to count as one plane there.
+const COPLANAR = 1e-4;
+
+// The parts of a convex polygon outside a convex region (counter-clockwise), each convex.
+function outside(polygon: readonly Point2[], region: readonly Point2[]): Point2[][] {
+  const out: Point2[][] = [];
+  let rest: Point2[] = [...polygon];
+  for (let i = 0; i < region.length && rest.length >= 3; i++) {
+    const [ax, az] = region[i]!, [bx, bz] = region[(i + 1) % region.length]!, ex = bx - ax, ez = bz - az, c = ez * ax - ex * az;
+    // Inside is left of the edge: -ez x + ex z + c >= 0.
+    const part = keep(rest, ez, -ex, -c);
+    if (part.length >= 3 && Math.abs(area(part)) >= 1e-6) out.push(part);
+    rest = keep(rest, -ez, ex, c);
+  }
+  return out;
+}
+
 // Which plane of a piece is lowest over a point (the first of equals): the plane the roof follows there.
 function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
   let best = 0, low = Infinity;
@@ -116,6 +133,7 @@ export const drawRoofModel = (model: RoofModel, rings: readonly (readonly Point2
 export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): WorkSteps<void> {
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const triangles = convexParts(earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
+  const order = new Map(model.pieces.map((piece, i) => [piece, i]));
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
     // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
     // down to the ground).
@@ -125,13 +143,27 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
     // A single higher convex piece must cover every vertex to hide the whole face.
     // Different pieces can hide all corners while leaving the middle exposed.
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
+    let parts = [polygon];
     if (!alone) {
       const xs = polygon.map((p) => p[0]), zs = polygon.map((p) => p[1]);
-      if (piecesIn(model, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)).some((other) => other !== piece && polygon.every(([x, z], i) =>
+      const near = piecesIn(model, Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs));
+      if (near.some((other) => other !== piece && polygon.every(([x, z], i) =>
         (!other.region || inRegion(other.region, x, z, 0)) && lift[i]! < lowest(other.planes, x, z) - HIDDEN))) return;
+      // Where an earlier piece (or the base) lies in the same plane, it has drawn the roof already: two pieces a seam's
+      // closing made overlap would draw it twice, folding the mesh along their shared edges.
+      if (piece) {
+        if (model.base > 0 && lift.every((h) => Math.abs(h - model.base) < COPLANAR)) return;
+        const index = order.get(piece)!;
+        for (const other of near) if (order.get(other)! < index && polygon.every(([x, z], i) => Math.abs(lowest(other.planes, x, z) - lift[i]!) < COPLANAR)) {
+          if (!other.region) return;
+          parts = parts.flatMap((part) => outside(part, other.region!));
+        }
+      }
     }
-    const at = (i: number): Point3 => [polygon[i]![0], y + lift[i]!, polygon[i]![1]];
-    for (let i = 1; i + 1 < polygon.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
+    for (const part of parts) {
+      const at = (i: number): Point3 => [part[i]![0], y + planeAt(plane, part[i]![0], part[i]![1]), part[i]![1]];
+      for (let i = 1; i + 1 < part.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
+    }
   };
   let work = 0;
   for (const triangle of triangles) {
