@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "vitest";
 import { bin, changedFiles, repo } from "./changed-files.ts";
-import { smoke, testPlan, type TestFile } from "./test-plan.ts";
+import { regressions, smoke, testPlan, type TestFile } from "./test-plan.ts";
 
 test("a task compares with the integration branch, including renames and untracked files", t => {
   const cwd = mkdtempSync(path.join(tmpdir(), "noopolis-changes-"));
@@ -55,11 +55,29 @@ test("every smoke check is in the fast tier and the full run includes every quic
   assert.equal(full.length, all.size);
   assert.deepEqual(all, new Set(files("vitest.config.ts")));
   for (const file of quick) assert.ok(all.has(file) && !file.includes("-browser.test."), file);
-  for (const [, file] of smoke) assert.ok(quick.has(file), file);
+  for (const [, file] of [...smoke, ...regressions]) assert.ok(quick.has(file), file);
   assert.ok(all.has("packages/builder/scripts/render-snapshots-browser.test.ts"));
   const tests = full.map(file => ({ file, fast: quick.has(file), source: "" }));
   const slow = "packages/builder/src/simulation/scenarios/live-wasm.test.ts";
   const plan = testPlan([slow, "packages/builder/styles/agent-editor.css"], tests);
   assert.deepEqual(plan.selected, ["packages/builder/src/simulation/scenarios/live-wasm-smoke.test.ts", "packages/builder/styles/stylesheets.test.ts"]);
   assert.deepEqual(plan.deferred, [slow]);
+});
+
+test("indirect regressions run alongside a direct fast match for each isolated edit", () => {
+  const worlds = "packages/builder/src/worlds/", street = worlds + "engines/street/";
+  const trips = street + "layout/indoor-navigation.test.ts";
+  const cases = [
+    [street + "layout/berlin-landmark-fernsehturm", street + "three/city-backdrop-landmarks.test.ts"],
+    [worlds + "shared/layout/plan-furnish-home", street + "layout/city-floors.test.ts"],
+    [worlds + "shared/layout/kit-furnish", street + "layout/city-floors.test.ts"],
+    ["packages/builder/src/simulation/catalog/world-starts", trips],
+    [worlds + "shared/layout/city-layout", trips],
+    [street + "layout/street-paths", trips],
+  ] as const;
+  for (const [source, regression] of cases) {
+    const files = [source + ".test.ts", regression].map(file => ({ file, source: "", fast: true }));
+    const plan = testPlan([source + ".ts"], files);
+    assert.deepEqual(plan.selected, files.map(t => t.file).sort(), source);
+  }
 });
