@@ -1,5 +1,11 @@
+import type { TileDraw, Span } from "./scene-frame.ts";
+import type { ShadowCaster } from "./sun-shadow-pass.ts";
+import type { TileOrder } from "./tile-order.ts";
+import type { TileOcclusion } from "./tile-occlusion.ts";
+import { around, type VertexRanges } from "./vertex-ranges.ts";
+import type { SceneMaterials } from "./scene-material.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type Camera, type Object3D, type Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, type Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 
 // Texels of the night light uploaded a frame (about 1 MB).
@@ -19,10 +25,87 @@ export function fresh<T extends Object3D>(object: T): T {
   return object;
 }
 
+export class NightLight {
+  private light: { map: LightMap; texture: DataTexture; rows: number } | null = null;
+
+  pending(): boolean {
+    const { light } = this;
+    return !!light && light.rows < light.map.height && !light.texture.updateRanges.length;
+  }
+
+  dispose(): void {
+    this.light?.texture.dispose();
+    this.light = null;
+  }
+
+  // The baked night light, uploaded once per map, a band of rows a frame: the whole map (some 16 MB) in one upload is
+  // a long task. A band goes up once the one before it has (the texture is only uploaded in frames that sample it).
+  apply(materials: SceneMaterials, map: LightMap | null | undefined): void {
+    let light = this.light;
+    if (light?.map !== map) {
+      light?.texture.dispose();
+      light = map ? { map, texture: lightTexture(map), rows: 0 } : null;
+    }
+    if (light && light.rows < light.map.height && !light.texture.updateRanges.length) {
+      const { width, height } = light.map, end = Math.min(height, light.rows + Math.max(1, Math.floor(LIGHT_BAND / width)));
+      // One range a row: an update range never spans rows.
+      for (let row = light.rows; row < end; row++) light.texture.addUpdateRange(row * width * 4, width * 4);
+      light.rows = end;
+      light.texture.needsUpdate = true;
+    }
+    this.light = light;
+    materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
+      ...(light.map.accent && { accent: light.map.accent }) });
+  }
+}
+
+// Keep the full set of shadow casters, even when only part of a building
+// draws in the camera pass. Share a single geometry for the common case.
+export function paintTile(
+  draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
+  visibility: TileOcclusion, casters: ShadowCaster[] | null,
+  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
+  order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
+): void {
+  const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
+  if (!count) return;
+  if (ghost) {
+    for (const [from, to] of spans) emit(ranges.range(from, to - from), material, false, ghost);
+    return;
+  }
+  const holes = visibility.active ? visibility.holes(draw, kind, spans) : spans;
+  const bounds = visibility.casterBounds(draw.tile, kind);
+  if (!spans.length && !holes.length) {
+    const geometry = ranges.range(0, count);
+    if (casters) casters.push({ geometry, instanced: false, bounds });
+    reflect?.(geometry, material);
+    if (order) order.wall(geometry, material, bounds);
+    else emit(geometry, material);
+    return;
+  }
+  const parts = around(ranges, count, spans);
+  for (const geometry of parts) {
+    if (casters) casters.push({ geometry, instanced: false, bounds });
+    reflect?.(geometry, material);
+  }
+  for (const part of holes === spans ? parts : around(ranges, count, holes)) {
+    if (order) order.wall(part, material, bounds);
+    else emit(part, material);
+  }
+}
+
 export function scissored(renderer: WebGLRenderer, camera: Camera, probe: Scene): void {
   const scissor = renderer.getScissorTest();
   renderer.setScissorTest(true);
   renderer.setScissor(0, 0, 0, 0);
   renderer.render(probe, camera);
   renderer.setScissorTest(scissor);
+}
+
+// The lists are ordered, parentless leaves in world space. Attach each
+// for one render without unlinking and reparenting every leaf.
+export function renderList(renderer: WebGLRenderer, camera: Camera, scene: Scene, objects: Object3D[]): void {
+  const children = scene.children;
+  scene.children = objects;
+  try { renderer.render(scene, camera); } finally { scene.children = children; }
 }

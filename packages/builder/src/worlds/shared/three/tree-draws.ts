@@ -1,3 +1,4 @@
+import type { InstanceOcclusion } from "./instance-occlusion.ts";
 // The trees a frame picks (tree-field.ts), one instanced geometry per model in the body format (shader-chunks.ts), so
 // the scene shader and the sun's shadow pass draw them like any instanced body. A group whose trees and day are the
 // ones it already holds is drawn again as it is: a still camera uploads nothing.
@@ -28,14 +29,23 @@ export class TreeDraws {
   // Counts the frames whose pick changed what is drawn, for the shadow pass's key.
   generation = 0;
 
+  visibility?: InstanceOcclusion;
+  private restricted = false;
+
   draw(frame: InstanceFrame | null): readonly InstancedBufferGeometry[] {
-    if (frame === this.frame) return this.drawn;
+    if (frame === this.frame && !this.restricted && !this.visibility?.active) return this.drawn;
+    this.restricted = !!this.visibility?.active;
+    if (frame !== this.frame) this.generation++;
     this.frame = frame;
-    this.generation++;
     const used = new Set<Vertices>();
     this.drawn = (frame?.groups ?? []).map((group) => {
       used.add(group.model);
-      return this.fill(group, frame!.instances, frame!.source.stride);
+      const { instances, source } = frame!;
+      if (!this.visibility) return this.fill(group, instances, source.stride);
+      const [ordered, visible] = this.visibility.trees(group, instances, source.stride);
+      const geometry = this.fill(ordered, instances, source.stride);
+      this.visibility.record(geometry, group.trees.length, visible);
+      return geometry;
     });
     for (const [model, entry] of this.entries) if (!used.has(model)) {
       entry.geometry.dispose();

@@ -164,9 +164,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
 
   function paint(changedCamera = false): void {
     if (!camera) return;
-    live.prepare(cut);
+    const viewer = camera.perspective?.viewer;
+    live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);
-    traffic = drawn.items;
+    traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
     const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
     crowns = bodyCrowns(traffic, [...floors, city.mesh], city.mesh.looks, live.motion, camera);
@@ -305,7 +306,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       live.set(frame);
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
-      const tracked = changed || (sections !== undefined && performance.now() - lastFraming >= 100);
+      const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {

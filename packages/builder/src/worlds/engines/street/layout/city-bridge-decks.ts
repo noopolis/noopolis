@@ -2,10 +2,10 @@
 // beside it (a cycle path or footpath mapped as a bridge of its own, or the wide deck a bridge's area maps, a square
 // built over the water) instead of standing in the middle.
 import { boxCells, ringsHold, type Point2 } from "../../../shared/layout/index.ts";
-import type { CityMap, MapCover } from "../layout/city-map-data.ts";
-import { WAY_BRIDGE, WAY_TUNNEL } from "../layout/city-map-format.ts";
-import { projectOnSegment } from "../layout/city-map-plane.ts";
-import { DECK_WIDTHS } from "../layout/city-map-way-width.ts";
+import type { CityMap, MapCover } from "./city-map-data.ts";
+import { WAY_BRIDGE, WAY_TUNNEL } from "./city-map-format.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
+import { DECK_WIDTHS } from "./city-map-way-width.ts";
 
 const CELL = 8;
 // The cell side bridge areas are filed by.

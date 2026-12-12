@@ -15,25 +15,51 @@ export interface TileProp {
   widthScale?: number;
 }
 
-/** The distance from a perspective eye to the nearest corner of a box between two heights, or undefined off view.
- * Plain numbers throughout: every tile in reach is asked each frame. */
+/** A linear projection reaches its extremes at the corners selected by the
+ * signs of the axis. Keep the same dot products as the corner walk, so ties
+ * still break in tile order at the edge of a level. */
+function extreme(axis: AxisView["right"], box: TileBox, floor: number, ceiling: number, max: boolean): number {
+  return ((axis[0] >= 0) === max ? box[1] : box[0]) * axis[0]
+    + ((axis[1] >= 0) === max ? ceiling : floor) * axis[1]
+    + ((axis[2] >= 0) === max ? box[3] : box[2]) * axis[2];
+}
+
+export function parallelDistance(view: AxisView, box: TileBox, floor: number, ceiling: number, sort: boolean): number | undefined {
+  const { right, down, scale, ox, oy, w, h } = view;
+  const x0 = ox + extreme(right, box, floor, ceiling, false) * scale;
+  if (x0 > w) return undefined;
+  const x1 = ox + extreme(right, box, floor, ceiling, true) * scale;
+  if (x1 < 0) return undefined;
+  const y0 = oy + extreme(down, box, floor, ceiling, false) * scale;
+  if (y0 > h) return undefined;
+  const y1 = oy + extreme(down, box, floor, ceiling, true) * scale;
+  if (y1 < 0) return undefined;
+  return sort ? Math.hypot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2) : 0;
+}
+
+/** Test the most favourable corner for each plane. A plane can only reject
+ * the box if even that corner is outside. Return the nearest depth for LOD. */
 export function eyeTileDistance(view: AxisView, box: TileBox, floor: number, ceiling: number): number | undefined {
   const { eye, focal, near, far } = view.perspective!;
-  const { right, down, front } = view;
-  const rx = view.w / (2 * focal), ry = view.h / (2 * focal);
+  const { right: r, down: d, front: f } = view;
   const ex = eye[0] ?? 0, ey = eye[1] ?? 0, ez = eye[2] ?? 0;
-  const fx = front[0] ?? 0, fy = front[1] ?? 0, fz = front[2] ?? 0, rgx = right[0] ?? 0, rgy = right[1] ?? 0, rgz = right[2] ?? 0;
-  const dx = down[0] ?? 0, dy = down[1] ?? 0, dz = down[2] ?? 0;
-  // A bit per plane stays set while every corner so far lies beyond it: near, far, left, right, top, bottom.
-  let outside = 63, nearest = Infinity;
-  for (let corner = 0; corner < 8; corner++) {
-    const x = (corner & 1 ? box[1] : box[0]) - ex, z = (corner & 2 ? box[3] : box[2]) - ez, y = (corner & 4 ? ceiling : floor) - ey;
-    const depth = -(x * fx + y * fy + z * fz), px = x * rgx + y * rgy + z * rgz, py = x * dx + y * dy + z * dz;
-    nearest = Math.min(nearest, Math.max(near, depth));
-    outside &= (depth < near ? 1 : 0) | (depth > far ? 2 : 0) | (px < -rx * depth ? 4 : 0) | (px > rx * depth ? 8 : 0)
-      | (py < -ry * depth ? 16 : 0) | (py > ry * depth ? 32 : 0);
+  const x = box[0] - ex, u = box[1] - ex, y = floor - ey, v = ceiling - ey;
+  const z = box[2] - ez, w = box[3] - ez;
+  const fx = f[0], fy = f[1], fz = f[2];
+  const nearest = -((fx > 0 ? u : x)*fx + (fy > 0 ? v : y)*fy + (fz > 0 ? w : z)*fz);
+  if (nearest > far || -((fx > 0 ? x : u)*fx + (fy > 0 ? y : v)*fy + (fz > 0 ? z : w)*fz) < near) return undefined;
+  const rx = view.w / (2 * focal), ry = view.h / (2 * focal);
+  for (let side = 0; side < 4; side++) {
+    const axis = side < 2 ? r : d, slope = (side < 2 ? rx : ry) * (side & 1 ? -1 : 1);
+    const positive = slope > 0;
+    const a = (axis[0] > slope*fx) === positive ? u : x;
+    const b = (axis[1] > slope*fy) === positive ? v : y;
+    const c = (axis[2] > slope*fz) === positive ? w : z;
+    const limit = slope * (a*fx + b*fy + c*fz);
+    const p = a*axis[0] + b*axis[1] + c*axis[2];
+    if (positive ? p < limit : p > limit) return undefined;
   }
-  return outside ? undefined : nearest;
+  return Math.max(near, nearest);
 }
 
 /** The canvas pixels per unit a real eye's view has at a distance: what a level's zoom range is measured in there. */
@@ -72,4 +98,41 @@ export function viewFootprint(view: AxisView, floor: number, ceiling: number): T
     }
   }
   return [Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs)];
+}
+
+// A street camera used to visit every grid slot, even empty ones. Cache
+// short runs in row order, including all overhangs in their union. Reject
+// whole runs before testing individual tiles. Rebuild when boxes change.
+interface Slot { key: number; box: TileBox }
+interface Run { box: TileBox; slots: Slot[] }
+export class EyeTiles {
+  private readonly runs: Run[] = [];
+
+  constructor(start: number, columns: number, rows: number, get: (key: number) => TileBox | null) {
+    for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col += 16) {
+      const slots: Slot[] = [];
+      let x = Infinity, z = Infinity, u = -Infinity, v = -Infinity;
+      for (let c = col; c < Math.min(columns, col + 16); c++) {
+        const key = start + row * columns + c, box = get(key);
+        if (!box) continue;
+        slots.push({ key, box });
+        x = Math.min(x, box[0]); u = Math.max(u, box[1]);
+        z = Math.min(z, box[2]); v = Math.max(v, box[3]);
+      }
+      if (slots.length) this.runs.push({ box: [x, u, z, v], slots });
+    }
+  }
+
+  visible(view: AxisView, floor: number, ceiling: number, from: number): number[] {
+    const found: [number, number][] = [];
+    for (const run of this.runs) {
+      const near = eyeTileDistance(view, run.box, floor, ceiling);
+      if (near === undefined || eyeScale(view, near) < from) continue;
+      for (const { key, box } of run.slots) {
+        const distance = eyeTileDistance(view, box, floor, ceiling);
+        if (distance !== undefined && eyeScale(view, distance) >= from) found.push([key, distance]);
+      }
+    }
+    return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
+  }
 }

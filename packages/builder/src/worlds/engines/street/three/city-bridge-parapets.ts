@@ -9,7 +9,7 @@ import { BRIDGE_Y } from "../layout/city-map-levels.ts";
 import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { rgb, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { backdropWayWidth, ribbonEdges } from "./city-backdrop-lines.ts";
-import { onBridgeDeck } from "./city-bridge-decks.ts";
+import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { railSpan } from "./street-kit.ts";
 
