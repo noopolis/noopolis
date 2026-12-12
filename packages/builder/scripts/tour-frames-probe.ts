@@ -5,8 +5,9 @@
 // Writes <out-dir>/tour.json: the whole tour, the tour after its first shot and each shot on its own (frame gaps p95,
 // p99 and max, frames over 20 and 33 ms, long tasks, shader compile time, GPU uploads, garbage collections, worker
 // messages), what ran in each frame over 33 ms (by the sampled profile), and the long tasks. PROBE_SHEET=1 instead
-// takes a screenshot PROBE_SHEET_MS (3.5 s) into each shot once its veil lifts (sheet-<n>.png) and records the story
-// card and message bubbles shown.
+// takes a screenshot PROBE_SHEET_MS (3.5 s) into each shot once its veil lifts (sheet-<n>.png), records the story
+// card and message bubbles shown, and lists every visible frame whose street eye stood in a wall or lost its subject
+// behind one (tour-shot-sight.ts).
 // PROBE_TOUR_MS caps the tour (default five minutes); PROBE_PROFILE=0 samples no profile; PROBE_LIGHT=1 leaves WebGL
 // unwrapped (no draw, upload or GPU counts) for frame times undisturbed by the probe. `visible` leaves out the frames
 // behind a cut's veil; `slow` lists the long animation frames with the scripts that ran in them. PROBE_NO_GPU=1 hides
@@ -20,6 +21,7 @@ import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { launchChrome } from "./chrome-driver.ts";
 import { armFrames, measure, summary, type Frame, type LongTask } from "./frame-probe-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
+import { blockedEyes, sampleEyes } from "./tour-shot-sight.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 
 const CAP = Number(process.env["PROBE_TOUR_MS"] ?? 300000), SHEET_MS = Number(process.env["PROBE_SHEET_MS"] ?? 3500);
@@ -55,6 +57,7 @@ const label = (page: Page): Promise<string> => page.evaluate(() => {
 async function sheet(page: Page, out: string): Promise<{ shot: string; at: number; card: string; bubbles: string[]; following: string; cutaway: string }[]> {
   const shots: { shot: string; at: number; card: string; bubbles: string[]; following: string; cutaway: string }[] = [];
   const start = Date.now();
+  await page.evaluate(sampleEyes);
   await play(page);
   let seen = "";
   while (Date.now() - start < CAP) {
@@ -102,7 +105,11 @@ async function main(origin: string, out: string): Promise<void> {
     await open(page, site ? site.origin : origin);
     if (process.env["PROBE_SHEET"]) {
       const shots = await sheet(page, out);
-      await writeFile(path.join(out, "sheet.json"), JSON.stringify({ shots, errors }, null, 2));
+      // Every visible frame with the street eye in a wall or a wall hiding its subject.
+      const eyes = await page.evaluate(() => window.eyeSamples ?? []);
+      const blocked = blockedEyes(eyes, "amsterdam");
+      console.log("eye frames", eyes.length, "blocked", blocked.length, JSON.stringify(blocked.slice(0, 5)));
+      await writeFile(path.join(out, "sheet.json"), JSON.stringify({ shots, eyeFrames: eyes.length, blocked, errors }, null, 2));
       return;
     }
     const cdp = await page.context().newCDPSession(page);
