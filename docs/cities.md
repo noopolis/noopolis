@@ -17,6 +17,8 @@ packages/registry/cities/<id>/
   map.json          the baked OpenStreetMap extract, written by the bake; never edited by hand
   settled.json      what settling the map's overlapping buildings changes, written by the bake
   transit.json      optional baked real public transport lines and ordered stops, written by the transit bake
+  roofs.json        optional baked roof shapes from the city's 3D building model, written by the bake (map.roofModel)
+  README.md         optional: the city's sources and the credits their licences ask for
 ```
 
 Cities sit beside the registry's entry kinds but are not Library entries: a city is reached through its layout.
@@ -78,6 +80,14 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   `layers` by layer: Berlin's Baumbestand, its street and park trees). The bake then takes every register tree inside
   the outline with its species and height (the metres a WFS gives, else the height class), keeps the mapped trees the
   register lacks, and the view draws each tree as its species (`city-tree-*.ts`). The verifier checks the credit.
+- `map.roofModel` (optional): the city's 3D building model with real roof shapes (`source: "3dbag"`, the Dutch 3D
+  BAG; `tiles`, its tile index; `idTag`, the OpenStreetMap tag naming each building's id in it, `ref:bag`; and the
+  `attribution` its licence asks for). The bake matches each building by that tag, else by footprint overlap, fits a
+  few roof planes to the model's LoD2.2 roof faces (`city-roofs-fit.ts`: one piece over the footprint, or pieces over
+  rectangles of it for wings, dormers and set-backs) and writes them compactly to `roofs.json`, which loads beside
+  the map. The view draws each such building with its real roof at every level of detail
+  (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from afar; the others keep
+  their guessed roofs. The verifier checks the share of real roofs and the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number
   from (Amsterdam numbers from the IJ). `quarters`: where a society's districts settle, in the order they are met,
   when the city has no area of their id. Points in the configuration snap to the map's tenth-of-a-unit grid.
@@ -142,6 +152,8 @@ node --conditions=noopolis-source packages/builder/scripts/city-map-bake.ts <id>
 node --conditions=noopolis-source packages/builder/scripts/city-map-settle.ts <id>   # settled.json alone
 node --conditions=noopolis-source packages/builder/scripts/city-trees-fetch.ts <id>      # the tree register into .local/trees/<id>/ (once)
 node --conditions=noopolis-source packages/builder/scripts/city-map-bake-trees.ts <id>  # its trees into map.json (city-map-bake.ts runs it too)
+node --conditions=noopolis-source packages/builder/scripts/city-roofs-fetch.ts <id>     # 3D BAG tiles and OSM ids into .local/3dbag/<id>/ (once)
+node --conditions=noopolis-source packages/builder/scripts/city-map-bake-roofs.ts <id>  # writes roofs.json (city-map-bake.ts runs it too)
 node packages/builder/scripts/city-transit-fetch.ts <id> # Overpass OSM route relations into .local/osm/<id>/transit.json
 node --conditions=noopolis-source packages/builder/scripts/city-transit-bake.ts <id> # writes transit.json and syncs transport.lines
 pnpm city:verify <id> [--browser]                        # the fidelity checklist, pass or fail per line
@@ -152,7 +164,7 @@ with references) or `[run]` (the city's `<id>-load-budget-browser.test.ts` and `
 which `--browser` runs against the static build). It exits 1 on any failure; `city-verify.test.ts` holds Amsterdam
 to it.
 
-The app never calls OpenStreetMap or a tree register. Keep the ODbL credit and the register's credit (`attribution` in
+The app never calls OpenStreetMap, a tree register or the 3D BAG. Keep the ODbL credit, the 3D BAG's and the register's credit (`attribution` in
 the baked file) shown over the view.
 
 ## General rules

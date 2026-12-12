@@ -7,7 +7,7 @@ import { cityTransit } from "./city-transit-data.ts";
 import type { DecodedUndergroundStation } from "./city-transit-format.ts";
 import { platformRailY } from "./city-transit-underground-track.ts";
 import type { CityMap } from "./city-map-data.ts";
-import { GROUND_Y, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import type { StreetBuilding, StreetRoom } from "./street-scene.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { buildUndergroundFixtures, stationMezzanineBox, UNDERGROUND_PLATFORM_RISE } from "./underground-station-fixtures.ts";
@@ -131,6 +131,7 @@ export function buildUndergroundStationVisit(
     underground,
     layout: {
       scale: RESIDENT_SCALE,
+      body: PEOPLE_SCALE,
       room: [4, 4],
       rows: 1,
       hall: [minV * 0.4, maxV * 0.4],

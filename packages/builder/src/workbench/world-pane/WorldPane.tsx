@@ -6,7 +6,7 @@ import { skinOwner, validateSociety, type Society } from "@noopolis/model";
 import { layOutWorld } from "../../simulation/live/index.ts";
 import { DIRECT_BUILDING_KINDS, placeCityBuilding, type DirectBuildingKind } from "../../simulation/world/index.ts";
 import { LOOK_EVENT, streetDrawnProject, streetLayoutHeavy } from "../../worlds/contract/index.ts";
-import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
+import { chatPlace, useOpenInterior, loadedWorlds, loadWorlds, placeChoice, runInSlices, tellTour, familyWriter, trackLayer, yieldToPage, type InspectNode, type ProjectView, type Worlds } from "../shared/index.ts";
 import { holdShownView, holdView, showHeldView } from "./held-view.ts";
 import { pendingGraph, worldGraph, type WorldGraph } from "./world-graph.ts";
 import { previewPose, showWorldPreview, type WorldPreview } from "./world-preview.ts";
@@ -127,7 +127,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
     const release = showHeldView(surface, project.id);
     type Scene = ReturnType<Worlds["mountScene"]>;
     // The city tour tells its chapters on the chat model set up in Settings > Providers.
-    const sceneActions = { ...actions, previousOwner, tell: tellTour };
+    const sceneActions = { ...actions, previousOwner, tell: tellTour, writer: familyWriter };
     function mount(worlds: Worlds, scene?: Scene): void {
       if (!open || !panel || !surface || !canvas) return void scene?.dispose();
       worlds.drawRobotAvatars(panel);

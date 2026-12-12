@@ -127,7 +127,9 @@ export function drawGlasses(m: MeshSink, age: Age, kind: Exclude<Glasses, "none"
     m.box(x, y + t / 2 - .004, at, .008, .006, w + .004, frame);
     m.box(x, y - t / 2, at, .008, .005, w + .004, frame);
     for (const edge of [-1, 1]) m.box(x, y - t / 2, at + edge * w / 2, .008, t, .005, frame);
-    m.box(h.x, y + t / 2 - .006, side * h.rz * .99, h.rx * 1.6, .005, .005, frame);
+    const edge = z + w / 2, temple = h.rz * .99;
+    m.box(x, y + t / 2 - .006, side * (edge + temple) / 2, .006, .004, temple - edge, frame);
+    m.box((h.x + x) * .5, y + t / 2 - .006, side * temple, x - h.x, .004, .004, frame);
   }
   m.box(x + .002, y + .004, 0, .006, .005, z * 2 - w, frame);
 }

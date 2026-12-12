@@ -48,6 +48,7 @@ interface Style {
 
 // One moving body as the street's live frame describes it: a walker, rider, vehicle or passenger.
 export interface TrafficPose {
+  response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
   mode?: string | undefined;
   at?: Point | undefined;
@@ -295,7 +296,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
   const rides = new Set<string>(), instances: TrafficInstance[] = [];
   for (const pose of poses) {
     const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
-    if (!mode || !poseId || pose.offstage || at?.length !== 3 || !at.every(Number.isFinite)) continue;
+    if (!mode || !poseId || pose.offstage || at?.length !== 3 || !Number.isFinite(at[0]) || !Number.isFinite(at[1]) || !Number.isFinite(at[2])) continue;
     const ride = mode !== "walk" ? pose.rideId : undefined;
     const heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
     const turn: readonly [number, number] = [Math.cos(heading), Math.sin(heading)];
@@ -323,10 +324,15 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing", moment = momentLook(pose.tray, !!pose.inside, posture);
       const look = looks && lookModel(looks(poseId), poseId, lookPose(posture), !!pose.child, moment, looks.profile?.(poseId), pose.task);
-      const rest = restTagOf(pose.rest);
-      body = { id: poseId, hardware, posture, ...(pose.guide && { guide: true }), ...(look && { look }), ...(rest && { rest }), ...(pose.tray && { tray: pose.tray }),
-        ...(posture === "standing" && !pose.moving && isBodyActivity(pose.activity) && { activity: pose.activity }),
+      const rest = restTagOf(pose.rest), walker: TrafficBody = { id: poseId, hardware, posture,
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
+      // Set field by field: a crowd builds thousands of these a frame, and a literal with spreads takes the slow path.
+      if (pose.guide) walker.guide = true;
+      if (look) walker.look = look;
+      if (rest) walker.rest = rest;
+      if (pose.tray) walker.tray = pose.tray;
+      if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;
+      body = walker;
       if (look) scale *= look.scale; // a body look draws its own model, size and paint
     }
     else if (saddle && !pose.parked) {

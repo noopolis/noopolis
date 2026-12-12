@@ -6,7 +6,7 @@
 import {
   AlwaysDepth, AlwaysStencilFunc, CustomBlending, DoubleSide, EqualDepth, EqualStencilFunc, FrontSide, GLSL3, KeepStencilOp, LessEqualDepth,
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
-  type ShaderMaterialParameters, type Texture,
+  type BufferGeometry, type ShaderMaterialParameters, type Texture,
 } from "three";
 import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
@@ -96,6 +96,7 @@ export class SceneMaterials {
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
+    beacons: { value: new Float32Array(16) },
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
@@ -116,6 +117,8 @@ export class SceneMaterials {
     this.light.viewEye.value = eye ? [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0, 1] : [0, 0, 0, 0];
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
+    this.light.beacons.value.fill(0);
+    if (lighting.beacons) this.light.beacons.value.set(lighting.beacons);
     this.light.viewAway.value = [...away];
     this.light.viewTilt.value = tilt;
     if (front) this.detail.viewFront.value = [...front];
@@ -228,27 +231,40 @@ export class SceneMaterials {
 
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity. Models of a
   // room's inside (`indoor`) take the daylight through its windows (shader-chunks.ts indoorLight).
-  model(traffic: boolean, pass: ModelPass, alpha = 1, indoor = false): RawShaderMaterial {
+  model(traffic: boolean, pass: ModelPass, alpha = 1, indoor = false, skin = false): RawShaderMaterial {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
-    return this.cached(traffic + "/" + pass + (indoor ? "/indoor" : ""), () => {
+    return this.cached(traffic + "/" + pass + (indoor ? "/indoor" : "") + (skin ? "/skin" : ""), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
+      if (traffic && pass === "solid" && !skin) material.defines = { UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor ? 1 : 0 });
       return material;
     });
   }
 
-  surface(pass: ModelPass, alpha = 1, compressed?: boolean): RawShaderMaterial {
-    if (pass === "depth" || qualityProfile().tier === "low") return this.model(true, pass, alpha);
+  // Only solid skinned draws need a dedicated variant. Blends and depth keep the shared pose shader.
+  instances(pass: ModelPass, alpha: number, compressed: boolean): (part: BufferGeometry) => RawShaderMaterial {
+    const plain = this.model(true, pass, alpha);
+    let authored: RawShaderMaterial | undefined, posed: RawShaderMaterial | undefined, portrait: RawShaderMaterial | undefined;
+    return (part) => {
+      if (pass === "solid" && part.hasAttribute("bones")) return part.hasAttribute("surface")
+        ? portrait ??= this.surface(pass, alpha, compressed, true) : posed ??= this.model(true, pass, alpha, false, true);
+      return part.hasAttribute("surface") ? authored ??= this.surface(pass, alpha, compressed) : plain;
+    };
+  }
+
+  surface(pass: ModelPass, alpha = 1, compressed?: boolean, skin = false): RawShaderMaterial {
+    if (pass === "depth" || qualityProfile().tier === "low") return this.model(true, pass, alpha, false, skin);
     if (compressed !== undefined) this.surfaces.prepare(compressed);
     const make = (): RawShaderMaterial => {
       const material = this.create(pass === "blend" ? { ...GHOST_BLEND, depthFunc: EqualDepth, depthWrite: true } : {});
       material.defines = { AUTHORED_SURFACE: 1 };
+      if (pass === "solid") material.defines[skin ? "PORTRAIT" : "UNSKINNED"] = 1;
       material.fragmentShader = "precision highp float;\n" + surfaceFragment + sceneFragmentShader;
       Object.assign(material.uniforms, this.surfaces.uniforms);
       this.set(material, { trafficPass: true });
       return material;
     };
-    if (pass === "solid") return this.cached("authored", make);
+    if (pass === "solid") return this.cached(skin ? "portrait" : "authored", make);
     const material = this.surfaceBlends[this.usedSurfaces++] ??= make();
     this.set(material, { opacity: alpha });
     return material;

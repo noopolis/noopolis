@@ -3,7 +3,7 @@
 // fronts, a gold rule over the shopfronts, and the rounded corner rises a storey above the eaves with the house's name on
 // its roof, as the Zeitungsviertel's houses carried their papers'. Inside: the front desk, the studio and the smaller
 // desks below; above, the conference room, the board wall and the biggest desk on the open floor of the far wing.
-import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
 import { GOLD, INK, INK_SOFT, masthead, NEWSPRINT as PAPER, readingFrame } from "./clank-and-slop-board.ts";
 import { band, cap, edgesOf, onEdge, opening, polygon, walls, type Edge } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
@@ -95,7 +95,7 @@ export function drawMossehaus(m: CitySolids, _map: CityMap, b: MapBuilding): num
 // Desk rows down the newsroom floor, screens on the wall at its head and the day's front pages pinned along it; above,
 // the board wall where the lineup is planned. Furniture is at the building's interior scale (`k` units a metre).
 function mossehausFixtures(frame: PlaceFrame): FloorFixtures[] {
-  const { layout } = frame, k = layout.scale;
+  const { layout } = frame, k = bodyScale(layout);
   const [z0, z1] = layout.hall;
   const [x0, x1] = layout.hallRun;
   const mid = (z0 + z1) / 2, cx = (x0 + x1) / 2;

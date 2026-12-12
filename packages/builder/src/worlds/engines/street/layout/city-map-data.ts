@@ -15,6 +15,7 @@ import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
+import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
@@ -91,7 +92,7 @@ async function decodeSliced(id: string): Promise<void> {
 export async function decodeCityMapSliced(id: string, files: CityMapFiles, done: () => boolean = () => false): Promise<CityMap | undefined> {
   // In a worker or Node (no browser main thread), decode directly without 4 ms setTimeout timer clamps between slices.
   if ("importScripts" in globalThis || !("addEventListener" in globalThis)) return decodeCityMap(id, files, "kept");
-  const steps = decodeInSteps(id, files.map, "kept", files.settled);
+  const steps = decodeInSteps(id, files.map, "kept", files.settled, files.roofs);
   for (;;) {
     await new Promise((resolve) => setTimeout(resolve));
     if (done()) return undefined;
@@ -188,9 +189,20 @@ function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U): G
  *  from this map), by settling them here, or not at all (to work out what settling changes). */
 export type Settling = "kept" | "here" | "none";
 
+// The real roofs the bake gave buildings, read in each one's frame as baked (before any settling).
+function readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): void {
+  let index = 0, at = 0;
+  for (const step of roofs.buildings) {
+    index += step;
+    const building = buildings[index];
+    if (!building) return;
+    [building.roofModel, at] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+  }
+}
+
 /** A city's map decoded at once, settled as `settling` says (scripts/city-map-settle.ts). */
 export function decodeCityMap(id: string, files: CityMapFiles, settling: Settling): CityMap {
-  const steps = decodeInSteps(id, files.map, settling, files.settled);
+  const steps = decodeInSteps(id, files.map, settling, files.settled, files.roofs);
   for (;;) {
     const next = steps.next();
     if (next.done) return next.value;
@@ -198,7 +210,7 @@ export function decodeCityMap(id: string, files: CityMapFiles, settling: Settlin
 }
 
 // The map decoded in steps a few hundred shapes long.
-function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept: SettledMap): Generator<void, CityMap, void> {
+function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile): Generator<void, CityMap, void> {
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / CITY_UNIT;
   const named = new Map<number, string>();
@@ -217,6 +229,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       ...(label && { name: label }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
+  if (roofs) readRoofs(roofs, buildings);
   for (const index of file.buildings.outline) {
     const outline = buildings[index];
     if (outline) Object.assign(outline, { outline: true, parts: [] });
@@ -331,7 +344,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   }
   const map = {
     city: id,
-    attribution: file.attribution,
+    attribution: roofs ? file.attribution + "; " + roofs.attribution : file.attribution,
     bounds,
     outline: runs(file.outline)[0] ?? [],
     buildings,

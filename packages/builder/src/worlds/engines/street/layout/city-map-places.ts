@@ -5,6 +5,8 @@ import { parcelSeed, earClip, orientedBox, ringArea } from "../../../shared/layo
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
+import { drawRoofModel } from "./city-map-roof-draw.ts";
+import { roofBreaks, roofRange, runHeights } from "./city-map-roof-model.ts";
 import { findCityById } from "./city-registry.ts";
 import { cityRoofStyle, mansardProfile, zincRise } from "./city-roof-style.ts";
 import { typologyOf } from "./city-map-homes.ts";
@@ -53,6 +55,7 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   if (outer.length < 3) return;
   const lift = map?.hasTerrain ? GROUND_Y : 0;
   const base = b.base + lift, top = b.top + lift;
+  if (drawRealPlaceRoof(m, b, wall, roof, base, lift, city)) return;
   const rise = gable(b, city), eave = top - (rise ?? 0);
   for (const ring of b.rings) for (let i = 0; i < ring.length; i++) {
     const [ax, az] = ring[i]!, [bx, bz] = ring[(i + 1) % ring.length]!;
@@ -82,6 +85,25 @@ export function drawMapBuilding(m: CitySolids, b: MapBuilding, wall: Material, r
   const placeLook = cityPlaceLook(city);
   const trim = placeLook ? placeLook.colors(b, b.index).trim : city === "florence" ? FLORENCE_PIETRA_SERENA : stone;
   drawRidgeRoof(m, b.rings, ridgeOver(outer, eave, rise), wall, roof, trim);
+}
+
+// A building with a real roof (city-map-roof-model.ts) wears it as a place too, when it stands clear of the storeys
+// planned under the guessed eave: its walls up to the roof line and the roof's slopes and sides.
+function drawRealPlaceRoof(m: CitySolids, b: MapBuilding, wall: Material, roof: Material, base: number, lift: number, city: string): boolean {
+  const model = b.roofModel;
+  if (!model || model.pieces.length === 0 || roofRange(model, b.rings)[0] + lift < eaveOf(b, city) + lift - 0.25) return false;
+  for (const ring of b.rings) ring.forEach((a, i) => {
+    const points = roofBreaks(model, a, ring[(i + 1) % ring.length]!);
+    for (let k = 0; k + 1 < points.length; k++) {
+      const p = points[k]!, r = points[k + 1]!, [hp, hr] = runHeights(model, p, r);
+      m.face([[p[0], base, p[1]], [r[0], base, r[1]], [r[0], lift + hr, r[1]], [p[0], lift + hp, p[1]]], wall);
+    }
+  });
+  drawRoofModel(model, b.rings, lift, {
+    slope: (a, c, d) => m.face([a, c, d], roof),
+    side: (p, r, lo, hi) => m.face([[p[0], lo[0], p[1]], [r[0], lo[1], r[1]], [r[0], hi[1], r[1]], [p[0], hi[0], p[1]]], wall),
+  });
+  return true;
 }
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)

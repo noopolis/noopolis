@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { roofHeight } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
+import { bagId, rdToWgs84 } from "./city-roofs-bag.ts";
+import { fitRoof, type Face } from "./city-roofs-fit.ts";
+
+// A 4 by 10 unit house along x in its own frame: a gable with its ridge along x at z = 2, eaves at 5 units, ridge at 7.
+const house = [[[0, 0], [10, 0], [10, 4], [0, 4]] as [number, number][]];
+const slopes = (to: number): Face[] => [
+  [[0, 0, 5], [to, 0, 5], [to, 2, 7], [0, 2, 7]],
+  [[0, 2, 7], [to, 2, 7], [to, 4, 5], [0, 4, 5]],
+];
+
+describe("roof fitting", () => {
+  it("fits a gable as one piece of two planes with its real ridge", () => {
+    const fit = fitRoof(slopes(10), house, [0, 0])!;
+    expect(fit.kind).toBe("single");
+    expect(fit.bad).toBe(0);
+    expect(fit.model.pieces[0]!.planes).toHaveLength(2);
+    expect(roofHeight(fit.model, 5, 2)).toBeCloseTo(7, 1);
+    expect(roofHeight(fit.model, 5, 0)).toBeCloseTo(5, 1);
+  });
+
+  it("fits a canal house's gable in front and flat roof behind as pieces that step down", () => {
+    const fit = fitRoof([...slopes(6), [[6, 0, 3], [10, 0, 3], [10, 4, 3], [6, 4, 3]]], house, [0, 0])!;
+    expect(fit.kind).toBe("pieces");
+    expect(fit.bad).toBeLessThan(0.06);
+    expect(roofHeight(fit.model, 3, 2)).toBeCloseTo(7, 1);
+    expect(roofHeight(fit.model, 8.5, 2)).toBeCloseTo(3, 1);
+  });
+
+  it("finds nothing to fit on walls alone", () => {
+    expect(fitRoof([[[0, 0, 0], [10, 0, 0], [10, 0, 5], [0, 0, 5]]], house, [0, 0])).toBeUndefined();
+  });
+
+  it("turns the Dutch grid into latitude and longitude, and mapped ids into the 3D BAG's", () => {
+    const [lat, lon] = rdToWgs84(155000, 463000);
+    expect(lat).toBeCloseTo(52.1551744, 6);
+    expect(lon).toBeCloseTo(5.38720621, 6);
+    expect(bagId("363100012061429")).toBe("NL.IMBAG.Pand.0363100012061429");
+  });
+});

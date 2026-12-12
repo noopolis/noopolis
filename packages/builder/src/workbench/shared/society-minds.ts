@@ -185,7 +185,8 @@ export function onMindEvent(listener: (projectId: string, event: MindEvent) => v
 }
 
 type Ask =
-  | { op: "export" }
+  | { op: "export" } | { op: "record"; at: number; list: "world" | "calls" }
+  | { op: "records"; cursor: { world: number; calls: number; memory: Record<string, number>; causal: Record<string, number> } }
   | { op: "history" | "memories" | "councils"; agent: string }
   | { op: "line"; agent: string; beat: number; text?: string }
   | { op: "edit-memory"; agent: string; memoryId: string; text: string }
@@ -203,6 +204,8 @@ export function askMind(projectId: string, request: Ask): Promise<unknown> {
   });
 }
 
+/** Whether a society has a mind worker, so its run's records can be read without starting one. */
+export const hasMindWorker = (projectId: string): boolean => workers.has(projectId);
 /** Whether a society's minds run, awake or paused. */
 export const mindRunning = (projectId: string): boolean => running.has(projectId);
 

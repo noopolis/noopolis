@@ -155,6 +155,14 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     cohortIds: input.cohortIds, liveAgentIds: new Set(agentsById.keys()),
   });
   const sentimentMemory = new Map<string, SentimentMemoryLike>();
+  // Read once per frame, not once per person: a city's frame carries thousands of agents and, at rush hour, hundreds
+  // of events, so scanning them for each person cost tens of milliseconds on the main thread every tick.
+  const ids = new Set(project.people.map((person) => person.id)), here = new Map<string, number>(), selfHere = new Map<string, number>();
+  for (const a of data.frame.agents) if (a.place) {
+    here.set(a.place, (here.get(a.place) ?? 0) + 1);
+    if (ids.has(a.id)) selfHere.set(a.id + "\n" + a.place, (selfHere.get(a.id + "\n" + a.place) ?? 0) + 1);
+  }
+  const noticed = data.events.filter((ev) => ev.kind === "navigation.closed" || ((ev.kind === "presence.arrived" || ev.kind === "presence.left") && ids.has(ev.actor ?? "")));
   for (const person of project.people) {
     let mem = store.agents.get(person.id);
     if (!mem) {
@@ -172,9 +180,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
     const fa = agentsById.get(person.id);
     const { activity, activityParts, mode, place, placePart } = describeActivity(fa, input, resolver);
     const waitingTransit = Boolean(fa && isWaitingTransit(fa));
-    const nearbyCount = fa?.place
-      ? data.frame.agents.filter((a) => a.id !== person.id && a.place && a.place === fa.place).length
-      : 0;
+    const nearbyCount = fa?.place ? (here.get(fa.place) ?? 0) - (selfHere.get(person.id + "\n" + fa.place) ?? 0) : 0;
 
     const prevWaitTicks = mem.waitTicks;
     if (waitingTransit) {
@@ -260,7 +266,7 @@ export function recordLiveFrame(data: FrameReply, project: Society, input: PovIn
       mem.highHungerNoted = false;
     }
 
-    for (const ev of data.events) {
+    for (const ev of noticed) {
       if (ev.actor === person.id && (ev.kind === "presence.arrived" || ev.kind === "presence.left")) {
         const target = resolvePlacePart(resolver, input, ev.target ?? ev.payload.place) ?? "";
         const parts: FeedPart[] = [ev.kind === "presence.arrived" ? "Arrived at " : "Left ", target, "."];

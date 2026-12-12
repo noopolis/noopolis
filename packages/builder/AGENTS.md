@@ -21,7 +21,7 @@ The design system is its own package, `@noopolis/ui` (`packages/ui/`): import `@
 |---|---|
 | `worlds/` | The drawing engines behind a typed seam (see Worlds). Other folders import only `worlds/contract/index.ts` (also skins and live-frame helpers) and `worlds/manifest.ts`. |
 | `simulation/` | The in-browser bridge to the Simfile and Spawnfile engines, one feature per folder, in order: `live/` (engine payload, session input and runtime, bundled into the engine worker), `export/` (`projectFiles`, downloads, folder saves, export checks), `world/` (population, activities, transport, routines), `summit/` (archive, replay, evaluation), `cities/` (each built-in city's society, places and households, and the grid sample), `catalog/` (registry entries through `#registry`, world generators, templates, project catalog, Library listings), then `scenarios/` (tests only: a preset built, exported and run through the live session). Each imports only earlier ones, tests included. |
-| `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`. Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
+| `workbench/` | React feature slices: `editor/` (canvas pane, wires, Add palette), `inspector/` (inspector tabs built on `kit.tsx`, node forms, editing actions; agents are edited inline in the tabs, see `docs/agent-config-map.md`), `library/`, `world-pane/` (hosts a WorldEngine, World builder), `timeline/` (live playback, the law history, replay), `outline/` (the project outline: skin, behavior and contents, with rename and organization removal; other features render sections into it through the app), `civics/` (the Government section, role and rulebook editors, loaded lazily behind a skeleton), `home/`, `agents/`, `debug/` (the debug pointer, loaded only behind `?debug`). Features never import each other; `shared/` holds what two need: routes and navigation, `ViewState`, the `#dialog` host, the Library agent form, the long-text editor, inline project edits (`editProject`), portraits, world covers. |
 | `app/` | The shell: boot (`entry.ts`, `main.ts`), the on-demand workbench chunk, the action dispatcher that composes features, page state, workspace storage and events, top bar, the editor deck. |
 | `assets/` | Images referenced by `styles/` and `index.html`. |
 
@@ -154,6 +154,11 @@ what the other folders use; when a new caller needs a file the facade does not l
 - Vehicles use paired Blender assets (`blender/build_vehicles.py`). The WebGL painter calls `vehicleFrame` before
   expanding body parts. It requests only the visible model and detail level. The original mesh remains the software
   and loading fallback. `bindFleetPart` ties a train section, door or boat to the mesh the simulation already places.
+- Emergency patrols are scenery on the session's directed traffic graph. A home-only world can use the map's
+  baked roads. Named hospitals and police stations take priority over projected approaches. The render tick
+  drives the patrol, dispatch cycle, yielding, wheels and flashes. The optional fifth argument to `streetLive`
+  is a siren mixer callback `(seconds, activeVehicles)`. Use each pose's stable id, at and response.model for
+  spatial sound. Replace all sources every call and clear on an empty list. No audio backend is installed.
 - To texture another instanced model, set `CityMesh.surfaceData` once before its first draw. Supply four floats for
   each vertex, in the same order as `vertices`: atlas u, v, roughness, metalness. Reuse the mesh across instances.
   The shared atlas in `model-surfaces.ts` has 4 by 4 cells, numbered from zero at the bottom left. Cell 0 is white.
@@ -210,6 +215,27 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   pins one; automated browsers default to high, and golden renders pin it. The tier is chosen once per page;
   dynamic resolution steps one size at a time, at most once per 4 s, and back up only after 8 s.
 
+## Debug pointer
+
+`?debug` (or `?debug=1`) docks a panel over the world so the owner can point an engineer at an exact spot or object
+(`workbench/debug/`, its own guide). Without the flag `app/main.ts` loads none of it. The panel shows the project,
+camera, cutaway and floor, tick and clock, and the ground under the cursor (latitude and longitude on a real map).
+Alt+click (or Pick) selects anything the engine can probe: person, robot, animal, vehicle, building, fixture, tree,
+street piece. Copy (Alt+Shift+C) puts a text block and a link on the clipboard; the link's `dbg` value opens the same
+project, camera, cutaway, floor, tick (and the blend between ticks when paused) and selection. The engine side is
+the optional `WorldView.debug()` (`worlds/core/world-debug.ts`; the street engine's is `street-debug.ts`); the dock
+side is `workbench/timeline/debug-seek.ts`.
+
+To see a pointer someone pasted, open it headless against a dev server:
+
+```sh
+node scripts/open-debug-pointer.ts @pointer.txt --server http://127.0.0.1:5199 --out .local/debug-pointer
+```
+
+The pointer may be the copied block, its link, a bare `dbg` value, `-` for stdin or `@file`. It writes `page.png`,
+`world.png` (the world without the panel) and `selection.json`, prints the panel's rows and exits 1 unless the
+pointer opened in full.
+
 ## Rules
 
 - Strict TypeScript: no `any`, no `@ts-nocheck`, no casts through `unknown` (street and shared world tests
@@ -239,7 +265,14 @@ The page loads in layers ([docs/loading.md](../../docs/loading.md)); nothing hea
   model set up in Providers. The real-map city tour tells each chapter on a story card (`city-story-card.ts`) in the words of a storyteller on that
   same model (`city-story-voice.ts` through `workbench/shared/tour-storyteller.ts`: one capped call per chapter, asked
   before the camera lands), kept only when it names nothing the chapter's facts do not, else the authored narration of
-  those facts (`city-story-facts.ts`). Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  those facts (`city-story-facts.ts`). A design with a family story plays the tour as a short film instead (`city-film*.ts`): the story is
+  read from a household's trips (`city-film-story.ts`: someone leaves home for a place where family already is), chosen
+  when the film starts as the one the clock reaches soonest, since a jump runs the whole city ahead (about three seconds
+  an hour). The shot list (`city-film-plan.ts`) opens on aerials in the low sun, jumps the clock (`noopolis:tour-seek`)
+  behind a title card, which also waits while the browser model sets up on the GPU, and cuts between window, street and
+  aerial shots, each held to its cap. The family's
+  messages are written live by Qwen2.5 0.5B Instruct in the browser model worker (`workbench/shared/family-writer.ts`)
+  and kept only when grounded in the story's facts (`city-film-messages.ts`), else the authored line. Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn

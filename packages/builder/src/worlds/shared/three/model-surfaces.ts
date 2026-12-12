@@ -3,6 +3,8 @@ import {
   type Texture,
 } from "three";
 
+import { personFragment } from "./person-surface.ts";
+
 const glyphs: Record<string, string> = {
   "0": "75557", "1": "26227", "2": "71747", "3": "71717", "4": "55711", "5": "74717", "6": "74757",
   "7": "71111", "8": "75757", "9": "75717", A: "25755", B: "65656", C: "74447", D: "65556", E: "74647",
@@ -16,6 +18,7 @@ const width = 256, height = 128;
 
 function texel(column: number, row: number): number {
   const tile = Math.floor(column / 64) + 4 * Math.floor(row / 32), local = column % 64, line = row % 32;
+  if (tile === 0 && local >= 40) return ((local * 83 + line * 131 + local * line * 31) ^ (local * 7 + line * 61)) & 255;
   if (tile === 1) {
     if (local >= 16) {
       const x = local - 16, y = line;
@@ -137,8 +140,17 @@ uniform sampler2D surfaceAtlas;
 uniform sampler2D radianceMap;
 uniform vec4 viewEye;
 in vec4 finish;
+#ifndef UNSKINNED
+${personFragment}
+#endif
 vec3 surfaceColour(vec3 shaded,vec3 normal,vec3 point,vec3 view,float glow){
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-point):view;
+#ifdef PORTRAIT
+  return personColour(shaded,normal,eye,finish,surfaceAtlas,glow);
+#else
+#ifndef UNSKINNED
+  if(finish.w<0.) return personColour(shaded,normal,eye,finish,surfaceAtlas,glow);
+#endif
   vec3 reflected=reflect(-eye,normal);
   vec2 uv=vec2(atan(reflected.z,reflected.x)*.15915494,asin(clamp(reflected.y,-1.,1.))*.31830989)+.5;
   float rough=finish.z;
@@ -150,6 +162,7 @@ vec3 surfaceColour(vec3 shaded,vec3 normal,vec3 point,vec3 view,float glow){
   vec3 spec=mix(f0,vec3(1.),grazing)*(1.-rough*.78);
   vec3 result=base*(1.-finish.w*.36)+spec*light*light*(1.-glow*.84);
   return sqrt(ACESFilmicToneMapping(result));
+#endif
 }
 #endif
 `;

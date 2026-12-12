@@ -144,16 +144,18 @@ async function offlineCityMaps(): Promise<string> {
     const mapPath = path.join(citiesDir, id, "map.json"), settledPath = path.join(citiesDir, id, "settled.json");
     if (!existsSync(mapPath) || !existsSync(settledPath)) continue;
     const transitPath = path.join(citiesDir, id, "transit.json");
-    const trafficPath = path.join(citiesDir, id, "traffic.json");
-    const [mapRaw, settledRaw, transitRaw, trafficRaw] = await Promise.all([
+    const trafficPath = path.join(citiesDir, id, "traffic.json"), roofsPath = path.join(citiesDir, id, "roofs.json");
+    const [mapRaw, settledRaw, transitRaw, trafficRaw, roofsRaw] = await Promise.all([
       readFile(mapPath, "utf8"),
       readFile(settledPath, "utf8"),
       existsSync(transitPath) ? readFile(transitPath, "utf8") : Promise.resolve(null),
       existsSync(trafficPath) ? readFile(trafficPath, "utf8") : Promise.resolve(null),
+      existsSync(roofsPath) ? readFile(roofsPath, "utf8") : Promise.resolve(null),
     ]);
     tag(id, '{"map":' + mapRaw.trim() + ',"settled":' + settledRaw.trim()
       + (transitRaw ? ',"transit":' + transitRaw.trim() : "")
-      + (trafficRaw ? ',"traffic":' + trafficRaw.trim() : "") + "}");
+      + (trafficRaw ? ',"traffic":' + trafficRaw.trim() : "")
+      + (roofsRaw ? ',"roofs":' + roofsRaw.trim() : "") + "}");
   }
   return tags.length ? tags.join("\n") + "\n" : "";
 }

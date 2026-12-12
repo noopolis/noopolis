@@ -6,7 +6,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded, type MapCover } from "../layout/city-map-data.ts";
 import { PLATFORM_OVER_TRACK } from "../layout/city-map-levels.ts";
-import type { StreetScene } from "../layout/street-scene.ts";
+import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import { fleetDoors } from "./street-transit-consists.ts";
 
 /** How many riders each way one stopped train draws at most. */
@@ -95,7 +95,7 @@ export function platformFlowWalkers(vehicles: readonly TrafficPose[], platforms:
 }
 
 /** Adds the riders stepping off and on stopped trains to a frame's walkers, once the city's map has loaded. */
-export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "transit" | "residentScale">):
+export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea" | "transit" | "residentScale" | "bodyScale">):
   (walkers: StreetPose[], vehicles: readonly TrafficPose[], renderTick: number) => StreetPose[] {
   let platforms: Platforms | undefined;
   const sides = new Map<string, PlatformSide | null>(), hubs = [...(city.transit?.hubs?.values() ?? [])];
@@ -107,7 +107,7 @@ export function createPlatformFlows(city: Pick<StreetScene, "mapCity" | "mapArea
   return (walkers, vehicles, renderTick) => {
     if (!vehicles.some((vehicle) => Number((vehicle as FlowVehicle).alighting ?? 0) + Number((vehicle as FlowVehicle).boarding ?? 0) > 0)) return walkers;
     if (!platforms && city.mapCity && cityMapLoaded(city.mapCity)) platforms = cityMapFor(city.mapCity, city.mapArea).cover.filter((c) => c.kind === "platform");
-    const flows = platformFlowWalkers(vehicles, platforms ?? [], renderTick, city.residentScale ?? 1, sides, exit,
+    const flows = platformFlowWalkers(vehicles, platforms ?? [], renderTick, drawScale(city), sides, exit,
       (vehicle) => fleetDoors(vehicle, city.mapCity));
     return flows.length ? [...walkers, ...flows] : walkers;
   };

@@ -8,7 +8,7 @@ import { restingPose } from "./body-rest-acting.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { peopleMotion } from "./people-motion.ts";
+import { crowdStride, peopleMotion } from "./people-motion.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 
@@ -223,15 +223,17 @@ test("the tray stays level on the right palm, including during idle gestures", (
   }
 });
 
-test("the supporting shin clears the cushion when the other foot tucks under a thigh", () => {
+test("both shins clear the cushion with the feet down at the start of the couple's conversation", () => {
   const model = lookModel("person", "mara", "seated")!, skin = model.close[0]!.skin!;
   const place = { kind: "sofa", back: .24, front: .23, armrest: -1 } as const;
   const mate = { id: "julian", side: 1, gap: .98 } as const;
   const { pose } = restingPose(skin, "mara", place, 6, mate, () => false, false)!;
   const down = [0, 1].filter((side) => joint(skin, pose, bone.foot[side]!)[1]! < skin.rest.seat - .15);
-  assert.equal(down.length, 1);
-  const knee = joint(skin, pose, bone.shin[down[0]!]!);
-  assert.ok(knee[0]! > place.front + .035, "supporting knee at " + knee[0]);
+  assert.equal(down.length, 2);
+  for (const index of down) {
+    const knee = joint(skin, pose, bone.shin[index]!);
+    assert.ok(knee[0]! > place.front + .035, "supporting knee at " + knee[0]);
+  }
 });
 
 test("the seated hips land on the seat, a sleeper on the pillow and the cook reaches the counter", () => {
@@ -249,4 +251,51 @@ test("the seated hips land on the seat, a sleeper on the pillow and the cook rea
   const work = act({ rest: cook.rest, measures: cook.measures, id: "mara", t: 6, place: { kind: "stove", top: .61, front: .23 } });
   assert.ok(work.solved.at[bone.hand[1]!]![0] > .13);
   assert.ok(work.props.length);
+});
+
+test("the crowd's interpolated stride follows the wrists and ankles to less than a pixel", () => {
+  for (const id of ["walk-29", "walk-2", "walk-186"]) {
+    const person = lookModel("person", id)!, skin = person.near[0]!.skin!, carry = person.carry!;
+    assert.equal(crowdStride(skin, .4, .4, carry), undefined);
+    for (const t of cycle) {
+      const step = Math.sin(t + .098), passing = Math.cos(t + .098);
+      const full = peopleMotion(skin, step, passing, [], carry), small = crowdStride(skin, step, passing, carry)!;
+      for (const b of [...bone.hand, ...bone.foot, bone.head, bone.prop])
+        assert.ok(gap(joint(skin, full, b), joint(skin, small, b)) * 64 < 1, id + " joint " + b);
+    }
+  }
+});
+
+test("distant walkers keep their stride and colours in one instanced silhouette", () => {
+  const people = trafficInstances(Array.from({ length: 256 }, (_, i) =>
+    ({ id: "walk-" + i, at: [0, 0, 0] as const, mode: "walk", moving: true, step: Math.sin(i) })), "modern", {}, undefined, () => "person");
+  const camera = { w: 800, h: 800, scale: 5, down: [0, -1, 0] as const, project: () => ({ x: 400, y: 400, depth: 0 }) };
+  const items = robotBodyFrame(camera, people[0]!.mesh, null, people, Infinity).traffic!;
+  assert.equal(items.length, people.length);
+  assert.ok(new Set(items.map(item => item.mesh)).size <= 2);
+  for (const [i, item] of items.entries()) {
+    assert.equal(item.step, people[i]!.step);
+    assert.equal(item.palette, people[i]!.body!.look!.palette);
+    assert.ok(item.mesh.vertexCount < 600);
+  }
+});
+
+test("adults keep the same proportions, loose cuffs and extended backswing at both detail levels", () => {
+  for (const id of ["walk-29", "walk-186"]) {
+    const look = lookModel("person", id)!;
+    for (const level of [look.near, look.close]) {
+      const [, arms, legs, head] = level;
+      const ys = points(head!).map(p => p[1]!), crown = Math.max(...ys);
+      const heads = crown / (crown - Math.min(...ys));
+      assert.ok(heads > 7.3 && heads < 7.8, id + " heads " + heads);
+      const shoulder = points(arms!).filter(p => p[1]! > .72);
+      assert.ok(Math.max(...shoulder.map(p => p[1]!)) > .81 * crown);
+      assert.ok(Math.max(...shoulder.map(p => p[2]!)) < .145 * crown);
+      const hem = points(legs!).filter(p => Math.abs(p[1]! - .046) < .0001 && p[2]! > 0);
+      assert.ok(Math.max(...hem.map(p => p[2]!)) > .08);
+      const skin = arms!.skin!, pose = peopleMotion(skin, 1, 0, [], {});
+      const elbow = joint(skin, pose, bone.forearm[1]!), wrist = joint(skin, pose, bone.hand[1]!);
+      assert.ok(wrist[0]! < elbow[0]!, "the trailing wrist must stay behind the elbow");
+    }
+  }
 });
