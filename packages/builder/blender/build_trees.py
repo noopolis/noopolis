@@ -234,7 +234,7 @@ out.mkdir(exist_ok=True)
 args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 for kind in args or HABIT:
     if kind in ("elm", "plane", "linden", "maple", "blossom"):
-        print(kind, "uses scripts/bake-street-trees.mjs")
+        print(kind, "uses scripts/city-map-bake-tree-models.ts")
         continue
     models = [(str(i), grow(kind, i)) for i in range(3)]
     total = write_glb(out / (kind + ".glb"), models, {"kind": kind}, reach=1, generator="noopolis blender/build_trees.py")

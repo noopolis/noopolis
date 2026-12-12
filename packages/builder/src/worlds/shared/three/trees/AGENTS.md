@@ -12,7 +12,7 @@ From packages/builder, run the following with a checkout at that revision, three
 in it, Python 3 and Basis Universal 2.50 on PATH. The generator is an offline input only.
 
 ```sh
-node --conditions=noopolis-source scripts/bake-street-trees.mjs /path/to/ProcThreeTree
+node --conditions=noopolis-source scripts/city-map-bake-tree-models.ts /path/to/ProcThreeTree
 ```
 
 This rebuilds the five GLBs and all layers of crowns.ktx2. Each kind has a side and overhead
