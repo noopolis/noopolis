@@ -13,6 +13,8 @@ const crumbs = (page: Page): Promise<string[]> => page.locator(".inside-crumbs l
 
 test("one click goes inside a head, a face drills into a part, two heads sit side by side, and Back steps out", { skip: !driver, timeout: 300000 }, async (t) => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  // At the authored breakfast both residents are awake and can answer each other.
+  project.liveSession = { ...project.liveSession, startMinute: 8 * 60 + 15 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
