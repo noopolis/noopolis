@@ -1,7 +1,7 @@
 // Small parts the Phone tab shares: names on a phone, clock times, room avatars in Moltnet's tones, Moltnet's mark and
 // a painted card drawn into a canvas from the same blocks the phone in a hand paints.
 import * as React from "react";
-import { MOLTNET, seededDraw, type MoltnetCard, type MoltnetInbox, type Society } from "@noopolis/model";
+import { MOLTNET, seededDraw, type AgoraCard, type MoltnetInbox, type Society } from "@noopolis/model";
 import { cardPicture } from "../../worlds/contract/index.ts";
 
 /** A name on a phone: the person's, a contact's, or the id. */
@@ -33,13 +33,13 @@ export function MoltnetMark({ label = true }: { label?: boolean }): React.JSX.El
   );
 }
 
-const SCENE_WORDS: Readonly<Record<MoltnetCard["scene"], string>> = {
+const SCENE_WORDS: Readonly<Record<AgoraCard["scene"], string>> = {
   street: "a street", cafe: "a café table", park: "a park", water: "the water", home: "a room at home", food: "a plate of food",
   sky: "the sky", work: "a desk at work", meme: "a meme of a laughing cat",
 };
 
 /** A painted card, as large as its box: painted from the same blocks as the card on the phone in a hand. */
-export function CardImage({ card, size = 48 }: { card: MoltnetCard; size?: number }): React.JSX.Element {
+export function CardImage({ card, size = 48 }: { card: AgoraCard; size?: number }): React.JSX.Element {
   const ref = React.useRef<HTMLCanvasElement>(null);
   React.useEffect(() => {
     const canvas = ref.current, context = canvas?.getContext("2d");

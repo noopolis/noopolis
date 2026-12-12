@@ -1,14 +1,14 @@
 // What is on a person's phone at a minute: whether it is in their hand, at their ear, held out to show someone or in a
-// pocket, and which part of Moltnet it shows (the chats, one thread, the feed or a call). It is worked out from what
+// pocket, and which part of Moltnet it shows (the chats, one thread, a post in the Agora or a call). It is worked out from what
 // the person does at home (home-day.ts, the same reading the street view acts on) and their seeded Moltnet, so the
 // phone drawn in a hand and the sidebar's Phone tab read one state. Pure: the same person and minute give one screen.
-import { cardOf, householdMeals, isPost, phoneInbox, seededDraw, type MoltnetCard, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
+import { cardOf, householdMeals, phoneInbox, seededDraw, type AgoraCard, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
 import { cityPlaces } from "./city-layout.ts";
 import { homeActivity, type HomeActivity } from "./house-routines.ts";
 import { cardLight } from "./moltnet-card.ts";
 
 export type PhoneHold = "hand" | "ear" | "show" | "pocket";
-export type PhoneView = "chats" | "thread" | "feed" | "call";
+export type PhoneView = "chats" | "thread" | "agora" | "call";
 export interface PhoneScreen {
   person: string;
   /** What the person does now, as the street view reads it; undefined while away from home. */
@@ -17,8 +17,9 @@ export interface PhoneScreen {
   view: PhoneView;
   /** The room a thread or a call shows. */
   room?: string | undefined;
-  /** The picture on top of the feed. */
-  card?: MoltnetCard | undefined;
+  /** The Agora post on screen, and its picture (or the meme held out to show). */
+  post?: string | undefined;
+  card?: AgoraCard | undefined;
   /** A colour for the room or post on screen, 0 to 4, and a pattern for its lines, 0 to 3. */
   tone: number;
   pattern: number;
@@ -51,11 +52,12 @@ export function phoneActivity(s: Society, personId: string, place: string | unde
 const toneOf = (key: string): number => Math.floor(seededDraw("phone-tone", key) * 5);
 const patternOf = (key: string): number => Math.floor(seededDraw("phone-pattern", key) * 4);
 
-/** The screen a person's phone shows at `minute`, given what they do now; `inbox` is their seeded Moltnet then. */
+/** The screen a person's phone shows at `minute`, given what they do now; `inbox` is their seeded Moltnet then. A meme
+ * held out to show comes from their chats; a post in hand from the Agora. */
 export function screenOf(inbox: MoltnetInbox, person: string, activity: HomeActivity | undefined, minute: number): PhoneScreen {
   const hold = (activity && HOLD[activity]) ?? "pocket", slot = Math.floor(minute / DWELL), draw = (key: string): number => seededDraw(person, `${key}/${slot}`);
   const base = { person, activity, hold, minute };
-  const posts = inbox.messages.filter((m) => isPost(m, inbox.rooms));
+  const posts = inbox.agora.filter((post) => post.card);
   if (hold === "ear") {
     const calls = inbox.rooms.filter((room) => room.kind === "dm" && room.members.some((id) => id.startsWith("contact:")));
     const room = calls[Math.floor(seededDraw(person, `call/${Math.floor(minute / 30)}`) * calls.length)];
@@ -64,13 +66,13 @@ export function screenOf(inbox: MoltnetInbox, person: string, activity: HomeActi
   if (hold === "show") {
     const meme = [...inbox.messages].reverse().map(cardOf).find((card) => card?.scene === "meme");
     const card = meme ?? { scene: "meme", minute, seed: Math.floor(draw("meme") * 1e9) };
-    return { ...base, view: "feed", card, tone: toneOf(String(card.seed)), pattern: card.seed % 4 };
+    return { ...base, view: "agora", card, tone: toneOf(String(card.seed)), pattern: card.seed % 4 };
   }
   if (hold === "hand") {
     const pick = draw("view"), latest = posts.at(-1 - Math.floor(draw("post") * Math.min(3, posts.length)));
-    const card = latest && cardOf(latest);
-    if (pick < .4 && card) return { ...base, view: "feed", card, tone: toneOf(latest.id), pattern: card.seed % 4 };
-    const talked = [...new Set(inbox.messages.filter((m) => !isPost(m, inbox.rooms)).map((m) => m.target.id))];
+    const card = latest?.card;
+    if (pick < .4 && latest && card) return { ...base, view: "agora", post: latest.id, card, tone: toneOf(latest.id), pattern: card.seed % 4 };
+    const talked = [...new Set(inbox.messages.map((m) => m.target.id))];
     const room = talked[Math.floor(draw("room") * talked.length)];
     if (pick < .85 && room) return { ...base, view: "thread", room, tone: toneOf(room), pattern: patternOf(room) };
   }

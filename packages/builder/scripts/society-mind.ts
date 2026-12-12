@@ -2,7 +2,7 @@
 // through the eight verbs (society-verbs.ts) over the world layer (society-world.ts); a go to another place becomes a
 // Simfile `affordance:go` act on the city's own walker. The run never holds the city clock.
 // Model turns run on Daimon's browser session.
-import { phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
+import { networkName, phoneRoom as roomOf, placeRoom, reachableNetworks, tillOf, wakeParts, type AttachedBundle, type CivicView, type Clothes, type DressRules, type Holding, type LiveEdit, type NetworkSpec, type WeatherNow } from "@noopolis/model";
 import { bodyPrompt, mechanicalAction, narratorPrompt, narratorSystem, placeName, type AgentMindSpec, type BodyAction, type MindPlace, type Whereabouts, type WorldView } from "./society-bodies.ts";
 import { agentMemory, memoryLedgerText, openBanks } from "./society-memory.ts";
 import { runCapture } from "./society-capture.ts";
@@ -228,7 +228,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       return page.messages.slice(world.cursor(id, room)).filter((message) => message.from?.id !== id).length;
     };
     const posts = [];
-    for (const net of reach) posts.push({ network: net.name, count: await count(networkRoom(net.id)) });
+    for (const net of reach) posts.push({ network: networkName(net), count: await count(networkRoom(net.id)) });
     let messages = 0;
     for (const other of agents) if (other.id !== id) messages += await count(roomOf(id, other.id));
     return { posts, messages };
@@ -243,7 +243,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       me.waitingFor = undefined;
       const reach = reachableNetworks(networks, { id: spec.id, items: me.items }, here);
       const news = await unread(spec.id, reach);
-      const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => n.name + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
+      const parts = wakeParts(world.wakeInput(spec.id, { reach: reach.map((n) => networkName(n) + (n.how === "item" ? " (" + (n.item ?? "phone") + ")" : "")), ...news }));
       parts.where = [parts.where, cast(spec.id)].filter(Boolean).join(" ");
       const ask = mind.formatWorldWake(parts);
       world.log("wake", { agent: spec.id, beat: at, text: ask });

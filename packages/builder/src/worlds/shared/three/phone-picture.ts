@@ -1,5 +1,5 @@
 // The picture a phone in a hand shows: Moltnet's screen (phone-screen.ts) painted in Moltnet's own colours on the
-// phone's 16 by 32 screen. The chats list, a thread's bubbles, a post on the feed with its painted card, or a call.
+// phone's 16 by 32 screen. The chats list, a thread's bubbles, a post in the Agora with its painted card, or a call.
 // Built from the same PhoneScreen the sidebar's Phone tab renders, kept once per picture key.
 import { moltnetTones as t } from "@noopolis/ui";
 import { cardRects, CARD_GRID, paintInto, paintRects, screenPictureKey, type Picture, type PhoneScreen, type PaintRect } from "../layout/index.ts";
@@ -25,7 +25,7 @@ function thread(screen: PhoneScreen): PaintRect[] {
   return [...out, [1, 28, 14, 3, t.panel], [12, 29, 2, 1, t.green]];
 }
 
-function feed(screen: PhoneScreen): PaintRect[] {
+function agora(screen: PhoneScreen): PaintRect[] {
   const stories = [0, 1, 2, 3].flatMap((k): PaintRect[] => [[1 + k * 4, 4, 3, 3, t.green], [2 + k * 4, 5, 1, 1, tone(screen, k)]]);
   return [...stories, [1, 8, 2, 2, tone(screen, 0)], [4, 8, 6, 1, t.ink], [1, 26, 10, 1, t.ink], [1, 28, 6, 1, t.mute], [13, 26, 2, 1, t.coral]];
 }
@@ -41,9 +41,9 @@ const kept = new Map<string, Picture>();
 export function phonePicture(screen: PhoneScreen): Picture {
   const key = screenPictureKey(screen), found = kept.get(key);
   if (found) return found;
-  const body = screen.view === "chats" ? chats(screen) : screen.view === "thread" ? thread(screen) : screen.view === "call" ? call(screen) : feed(screen);
+  const body = screen.view === "chats" ? chats(screen) : screen.view === "thread" ? thread(screen) : screen.view === "call" ? call(screen) : agora(screen);
   const picture = paintRects(W, H, [[0, 0, W, H, t.bg], ...(screen.view === "call" ? [] : bar), ...body]);
-  if (screen.view === "feed" && screen.card) paintInto(picture, [1, 11, 14, 14], cardRects(screen.card), CARD_GRID);
+  if (screen.view === "agora" && screen.card) paintInto(picture, [1, 11, 14, 14], cardRects(screen.card), CARD_GRID);
   if (kept.size > 128) kept.clear();
   kept.set(key, picture);
   return picture;

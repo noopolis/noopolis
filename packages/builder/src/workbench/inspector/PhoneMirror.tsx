@@ -1,8 +1,8 @@
 // The phone's screen as it is now: the same PhoneScreen the phone in the person's hand is painted from (phone-screen.ts),
-// drawn here at full size with its words. The chats list, the thread they read, the post on top of their feed, or the
+// drawn here at full size with its words. The chats list, the thread they read, the Agora post they look at, or the
 // call at their ear. Read-only; the sections below browse the phone.
 import * as React from "react";
-import { cardOf, isPost, MOLTNET, textOf, type MoltnetInbox, type MoltnetMessage, type Person, type Society } from "@noopolis/model";
+import { AGORA, MOLTNET, textOf, type MoltnetInbox, type MoltnetMessage, type Person, type Society } from "@noopolis/model";
 import { screenPictureKey, type PhoneScreen } from "../../worlds/contract/index.ts";
 import { Avatar, CardImage, clock, MoltnetMark, phoneName } from "./moltnet-parts.tsx";
 import type { PhoneNow } from "./phone-now.ts";
@@ -13,9 +13,9 @@ const HOLDS: Readonly<Record<PhoneScreen["hold"], string>> = { hand: "In hand", 
 export function phoneLine(now: PhoneNow): string {
   const { screen, inbox } = now, room = inbox.rooms.find((r) => r.id === screen.room);
   if (screen.hold === "ear") return "On a call with " + (room?.name ?? "someone");
-  if (screen.hold === "show") return "Showing a meme on the feed";
+  if (screen.hold === "show") return "Showing a meme";
   if (screen.hold === "pocket") return now.live ? "Phone in a pocket" : "Phone idle, the world is not running";
-  if (screen.view === "feed") return "Scrolling the feed";
+  if (screen.view === "agora") return "Looking at the " + AGORA;
   if (screen.view === "thread") return "Reading " + (room?.name ?? "a chat");
   return "Looking through the chats";
 }
@@ -40,7 +40,7 @@ function Thread({ s, inbox, room, self }: { s: Society; inbox: MoltnetInbox; roo
 
 function Chats({ s, inbox }: { s: Society; inbox: MoltnetInbox }): React.JSX.Element {
   const latest = new Map<string, MoltnetMessage>();
-  for (const m of inbox.messages) if (!isPost(m, inbox.rooms)) latest.set(m.target.id, m);
+  for (const m of inbox.messages) latest.set(m.target.id, m);
   const rooms = [...latest.values()].reverse().slice(0, 4);
   return (
     <ul className="phone-mini-chats">
@@ -53,14 +53,15 @@ function Chats({ s, inbox }: { s: Society; inbox: MoltnetInbox }): React.JSX.Ele
   );
 }
 
-function Feed({ s, inbox, screen }: { s: Society; inbox: MoltnetInbox; screen: PhoneScreen }): React.JSX.Element {
-  const post = [...inbox.messages].reverse().find((m) => isPost(m, inbox.rooms) && cardOf(m)?.seed === screen.card?.seed);
-  const author = post ? phoneName(s, inbox, post.from.id) : "A friend";
+// A post in the Agora, or the meme held out to show (which has no post).
+function Post({ s, inbox, screen }: { s: Society; inbox: MoltnetInbox; screen: PhoneScreen }): React.JSX.Element {
+  const post = inbox.agora.find((p) => p.id === screen.post);
+  const author = post ? phoneName(s, inbox, post.author) : "A friend";
   return (
     <div className="phone-post">
-      <div className="phone-screen-title"><Avatar name={author} id={post?.from.id ?? "friend"} size="sm" /><strong>{author}</strong></div>
+      <div className="phone-screen-title"><Avatar name={author} id={post?.author ?? "friend"} size="sm" /><strong>{author}</strong></div>
       {screen.card && <CardImage card={screen.card} size={48} />}
-      <p>{post ? textOf(post).replace(/^\s+/u, "") : "This is us"}</p>
+      <p>{post ? post.text : "This is us"}</p>
     </div>
   );
 }
@@ -85,7 +86,7 @@ export function PhoneMirror({ society, person, now }: { society: Society; person
         <div className="phone-status"><span>{clock(now.minute)}</span><MoltnetMark label={screen.view !== "call"} /></div>
         <div className="phone-screen">
           {screen.view === "call" ? <Call inbox={inbox} screen={screen} />
-            : screen.view === "feed" ? <Feed s={society} inbox={inbox} screen={screen} />
+            : screen.view === "agora" ? <Post s={society} inbox={inbox} screen={screen} />
               : screen.view === "thread" && screen.room ? <Thread s={society} inbox={inbox} room={screen.room} self={person.id} />
                 : <Chats s={society} inbox={inbox} />}
         </div>

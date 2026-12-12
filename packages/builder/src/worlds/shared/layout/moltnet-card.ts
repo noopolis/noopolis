@@ -2,7 +2,7 @@
 // a street, a café, a park, the water, a room, a plate, the sky, a desk or a meme, lit for the minute they were taken.
 // Never a photo and never a real person. The same card paints the same at any size, so the phone in a hand and the
 // sidebar show one picture.
-import type { CardScene, MoltnetCard } from "@noopolis/model";
+import type { AgoraCard, CardScene } from "@noopolis/model";
 import { paintRects, type Picture, type PaintRect } from "./home-pictures.ts";
 
 // Cards are laid out on a 24 by 24 grid.
@@ -19,7 +19,7 @@ const PLATES = ["#c98a4b", "#d9483b", "#7da05a", "#e8c25a"] as const;
 const tint = <T>(list: readonly T[], seed: number, k: number): T => list[(seed >>> (k * 3)) % list.length]!;
 
 /** The blocks of one card on the 24 grid, back to front. */
-export function cardRects({ scene, minute, seed }: MoltnetCard): PaintRect[] {
+export function cardRects({ scene, minute, seed }: AgoraCard): PaintRect[] {
   const sky = SKY[cardLight(minute)], lit = sky === SKY.night ? "#ffd36b" : "#2c3440";
   const front = (k: number): string => tint(FACADES, seed, k);
   const scenes: Record<CardScene, () => PaintRect[]> = {
@@ -48,7 +48,7 @@ export function cardRects({ scene, minute, seed }: MoltnetCard): PaintRect[] {
 const cards = new Map<string, Picture>();
 
 /** A card painted `size` pixels square, kept once painted. */
-export function cardPicture(card: MoltnetCard, size: number): Picture {
+export function cardPicture(card: AgoraCard, size: number): Picture {
   const key = `${card.scene}/${cardLight(card.minute)}/${card.seed}/${size}`;
   const kept = cards.get(key);
   if (kept) return kept;

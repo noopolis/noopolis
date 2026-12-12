@@ -23,8 +23,8 @@ test("the tab draws the very screen the phone in the hand is painted from, view 
     const room = inbox.rooms.find((r) => r.id === screen.room);
     if (screen.view === "call") assert.ok(html.includes("On a call with " + room!.name), html);
     if (screen.view === "thread") assert.ok(html.includes(">" + room!.name.replace("'", "&#x27;") + "<"), html);
-    if (screen.view === "feed") assert.match(html, /role="img" aria-label="A painted picture of/);
+    if (screen.view === "agora") assert.match(html, /role="img" aria-label="A painted picture of/);
     seen.add(screen.view);
   }
-  assert.deepEqual([...seen].sort(), ["call", "chats", "feed", "thread"]);
+  assert.deepEqual([...seen].sort(), ["agora", "call", "chats", "thread"]);
 });

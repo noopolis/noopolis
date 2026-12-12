@@ -52,7 +52,7 @@
   justify-self: start; padding: var(--space-1) var(--space-3); border: 1px solid var(--moltnet-green-dim); border-radius: var(--radius-pill);
   background: var(--moltnet-tint); color: var(--text-strong); font-size: var(--text-sm); cursor: pointer;
 }
-.moltnet-rooms, .moltnet-messages, .moltnet-feed, .moltnet-moments, .moltnet-grid { list-style: none; margin: 0; padding: 0; }
+.moltnet-rooms, .moltnet-messages, .moltnet-agora, .moltnet-moments, .moltnet-grid { list-style: none; margin: 0; padding: 0; }
 .moltnet-rooms { display: grid; gap: var(--space-1); }
 .moltnet-room {
   width: 100%; display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2); border: 1px solid transparent; border-radius: var(--radius-sm);
@@ -81,10 +81,14 @@
 /* A Moment's ring drains as it ages: its share of green is the time it has left. */
 .moltnet-ring { display: grid; padding: 3px; border-radius: 50%; background: conic-gradient(var(--moltnet-green) calc(var(--moment-left, 1) * 1turn), var(--moltnet-line) 0); }
 .moltnet-ring .moltnet-avatar { width: 38px; height: 38px; box-shadow: 0 0 0 2px var(--moltnet-bg); }
-.moltnet-feed { display: grid; gap: var(--space-4); }
+.moltnet-agora { display: grid; gap: var(--space-4); }
 .moltnet-post { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--radius-md); background: var(--moltnet-panel); color: var(--moltnet-ink); }
 .moltnet-post-head { display: flex; align-items: center; gap: var(--space-2); }
 .moltnet-post-head strong { flex: 1; }
+.moltnet-post .moltnet-reach { color: var(--moltnet-sub); font-size: var(--text-sm); }
+.moltnet-answers { list-style: none; margin: 0; padding: var(--space-2) 0 0; display: grid; gap: var(--space-1); border-top: 1px solid var(--moltnet-line); font-size: var(--text-sm); }
+.moltnet-answers strong { color: var(--moltnet-green-hi); }
+.moltnet-answers time { color: var(--moltnet-sub); }
 .moltnet-profile { display: grid; gap: var(--space-3); }
 .moltnet-profile header { display: flex; align-items: center; gap: var(--space-3); }
 .moltnet-profile header > div { display: grid; }

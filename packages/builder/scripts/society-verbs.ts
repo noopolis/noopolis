@@ -2,7 +2,7 @@
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
-import { findItem, isVolume, MOLTNET, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { findItem, isVolume, MOLTNET, networkName, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
@@ -82,11 +82,11 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         if (signs.length) out.push("Signs:", ...signs.map((sign) => "- " + sign));
       }
       for (const net of reach()) {
-        if (from && from !== net.name.toLowerCase() && from !== net.id) continue;
+        if (from && from !== net.name.toLowerCase() && from !== networkName(net).toLowerCase() && from !== net.id) continue;
         const cursor = world.cursor(agentId, networkRoom(net.id));
         const { lines, total } = await roomLines(networkRoom(net.id), from ? Math.max(0, cursor - READ) : cursor);
         world.setCursor(agentId, networkRoom(net.id), total);
-        if (lines.length) { out.push("On " + net.name + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + net.name + ": " + (lines.at(-1) ?? "")); }
+        if (lines.length) { out.push("On " + networkName(net) + ":", ...lines.slice(-READ).map((line) => "- " + line)); options.acted(agentId, "reads " + networkName(net) + ": " + (lines.at(-1) ?? "")); }
       }
       if (!from || from === "phone") {
         for (const other of world.state.keys()) {
@@ -120,12 +120,12 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
       }
       if (on) {
         const nets = reach();
-        const net = nets.find((n) => n.name.toLowerCase() === on || n.id === on);
-        if (!net) return "You do not reach " + on + " from here. You reach: " + (nets.map((n) => n.name).join(", ") || "no network") + ".";
+        const net = nets.find((n) => n.name.toLowerCase() === on || networkName(n).toLowerCase() === on || n.id === on);
+        if (!net) return "You do not reach " + on + " from here. You reach: " + (nets.map(networkName).join(", ") || "no network") + ".";
         await transport.send({ from: { type: "agent", id: agentId }, target: { kind: "room", room_id: networkRoom(net.id) }, parts: [{ kind: "text", text: said }] }, token);
         world.log("post", { agent: agentId, network: net.id, text: said });
-        options.acted(agentId, "posts on " + net.name + ": “" + said + "”");
-        return "Posted on " + net.name + ".";
+        options.acted(agentId, "posts on " + networkName(net) + ": “" + said + "”");
+        return "Posted on " + networkName(net) + ".";
       }
       const place = world.placeOf(agentId);
       if (!place) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";

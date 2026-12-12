@@ -1,18 +1,18 @@
 // An agent's Phone tab: their Moltnet, the network everything in the world runs on. Screen mirrors the phone as it is
-// now (the same state the phone in their hand is painted from); Chats, Feed and Profile browse it. It shows the moment
+// now (the same state the phone in their hand is painted from); Chats, Agora and Profile browse it. It shows the moment
 // the timeline shows, so a paused world or a replay reads that tick's phone. Loaded only when the tab opens.
 import * as React from "react";
-import type { Person, Society } from "@noopolis/model";
+import { AGORA, type Person, type Society } from "@noopolis/model";
 import { Chip, Note, PanelBody, SegmentedTabs, type TabOption } from "@noopolis/ui/react";
 import { MoltnetChats } from "./MoltnetChats.tsx";
-import { MoltnetFeed, MoltnetProfile } from "./MoltnetFeed.tsx";
+import { MoltnetAgora, MoltnetProfile } from "./MoltnetAgora.tsx";
 import { clock, MoltnetMark } from "./moltnet-parts.tsx";
 import { phoneLine, PhoneMirror } from "./PhoneMirror.tsx";
 import { usePhoneNow } from "./phone-now.ts";
 
-type Section = "screen" | "chats" | "feed" | "profile";
+type Section = "screen" | "chats" | "agora" | "profile";
 const SECTIONS: readonly TabOption[] = [
-  { value: "screen", label: "Screen" }, { value: "chats", label: "Chats" }, { value: "feed", label: "Feed" }, { value: "profile", label: "Profile" },
+  { value: "screen", label: "Screen" }, { value: "chats", label: "Chats" }, { value: "agora", label: AGORA }, { value: "profile", label: "Profile" },
 ];
 const isSection = (value: string): value is Section => SECTIONS.some((s) => s.value === value);
 
@@ -44,7 +44,7 @@ export function PhoneTab({ society, person }: { society: Society; person: Person
           </>
         )}
         {section === "chats" && <MoltnetChats s={society} inbox={now.inbox} self={person.id} open={room} onOpen={setRoom} />}
-        {section === "feed" && <MoltnetFeed s={society} inbox={now.inbox} minute={now.minute} />}
+        {section === "agora" && <MoltnetAgora s={society} inbox={now.inbox} minute={now.minute} />}
         {section === "profile" && <MoltnetProfile s={society} person={person} inbox={now.inbox} />}
       </div>
     </PanelBody>

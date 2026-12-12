@@ -60,7 +60,11 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await page.locator("#mind-model").selectOption("local/" + MODEL);
   await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
   await page.reload();
-  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 });
+  await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 }).catch(async (error: unknown) => {
+    if (shots) await page.screenshot({ path: join(shots, "debug-amsterdam-reload.png") });
+    const dock = await page.locator(".live-dock").evaluate((el) => JSON.stringify(el.dataset)).catch(() => "no dock");
+    throw Error(String(error) + " " + dock + " " + await page.locator("body").innerText().then((t) => t.slice(0, 600)));
+  });
 
   // Her Phone tab while the world plays: the run's own messages land in her Moltnet chats.
   await select(page);

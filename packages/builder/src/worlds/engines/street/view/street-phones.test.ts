@@ -27,7 +27,7 @@ test("the phone drawn in a hand and the Phone tab read one screen state, minute 
     views.add(tab.view + "/" + tab.hold);
   }
   // A whole day at home holds the phone to scroll, to call and to show a meme, and pockets it otherwise.
-  for (const seen of ["call/ear", "feed/show", "chats/pocket"]) assert.ok(views.has(seen), [...views].join());
+  for (const seen of ["call/ear", "agora/show", "chats/pocket"]) assert.ok(views.has(seen), [...views].join());
   assert.ok([...views].some((v) => v.endsWith("/hand")), [...views].join());
 });
 
@@ -43,7 +43,7 @@ test("equal screens paint one picture, and each view paints its own", () => {
   const pictures = (["chats", "thread", "call"] as const).map((view) => phonePicture({ ...base, view, room: "r" }));
   assert.equal(phonePicture({ ...base }), phonePicture({ ...base, minute: 601 }));
   assert.equal(new Set(pictures.map((p) => Buffer.from(p.data).toString("base64"))).size, 3);
-  const feed = { ...base, view: "feed" as const, card: { scene: "park" as const, minute: 600, seed: 42 } };
-  assert.notEqual(screenPictureKey(feed), screenPictureKey({ ...feed, card: { ...feed.card, scene: "water" } }));
-  assert.deepEqual([phonePicture(feed).width, phonePicture(feed).height], [16, 32]);
+  const post = { ...base, view: "agora" as const, card: { scene: "park" as const, minute: 600, seed: 42 } };
+  assert.notEqual(screenPictureKey(post), screenPictureKey({ ...post, card: { ...post.card, scene: "water" } }));
+  assert.deepEqual([phonePicture(post).width, phonePicture(post).height], [16, 32]);
 });

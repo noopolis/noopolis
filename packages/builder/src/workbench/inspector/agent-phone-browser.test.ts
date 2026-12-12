@@ -1,6 +1,6 @@
 // The Phone tab in the built app, on the Covid 2020 couple in Almagro: the tab mirrors the screen of the phone the
-// person holds in the world (the same state paints both), its Chats open a group and a 1:1 thread, its Feed and
-// Profile show painted posts, and every section passes axe-core. NOOPOLIS_SHOTS=<folder> saves the shots.
+// person holds in the world (the same state paints both), its Chats open a group and a 1:1 thread, its Agora and
+// Profile show painted posts with answers and reach, and every section passes axe-core. NOOPOLIS_SHOTS=<folder> saves the shots.
 import assert from "node:assert/strict";
 import { mkdir, readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -106,7 +106,7 @@ async function worldScreen(page: Page, project: Society, id: string): Promise<st
   return screenPictureKey(phoneScreen(project, person, phoneActivity(project, id, HOME, minute), minute));
 }
 
-test("the Phone tab mirrors the held phone and browses Moltnet chats, feed and profile", { skip: !driver, timeout: 400000 }, async (t) => {
+test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora and the profile", { skip: !driver, timeout: 400000 }, async (t) => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
@@ -160,11 +160,12 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, feed and p
   await page.locator(".moltnet-rooms").waitFor();
   await shot(page, "08-chats-list", true);
 
-  // Feed and Profile: painted posts, never photos.
-  await phoneSection(page, "Feed");
-  await page.locator(".moltnet-feed .moltnet-post canvas").first().waitFor();
-  assert.deepEqual(await axeViolations(page), [], "Feed passes axe-core");
-  await shot(page, "09-feed", true);
+  // Agora and Profile: the public square's painted posts (never photos), each with its reach.
+  await phoneSection(page, "Agora");
+  await page.locator(".moltnet-agora .moltnet-post canvas").first().waitFor();
+  assert.match(await page.locator(".moltnet-agora .moltnet-reach").first().innerText(), /^Seen by \d+ /);
+  assert.deepEqual(await axeViolations(page), [], "Agora passes axe-core");
+  await shot(page, "09-agora", true);
   const moment = page.locator(".moltnet-moments button").first();
   if (await moment.count()) {
     await moment.focus();

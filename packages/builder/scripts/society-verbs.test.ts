@@ -109,9 +109,9 @@ describe("the eight verbs in a cafe", () => {
 
   it("writes on a network it reaches and reads it back", async () => {
     const { call, rooms } = cafe();
-    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Internet" })).toBe("Posted on Internet.");
+    expect(await call("dev", "say", { text: "Brewed has oat milk again", on: "Agora" })).toBe("Posted on Agora.");
     expect(rooms.get(networkRoom("internet"))).toHaveLength(1);
-    expect(await call("gus", "read")).toContain("On Internet:\n- Dev Rao: “Brewed has oat milk again”");
+    expect(await call("gus", "read")).toContain("On Agora:\n- Dev Rao: “Brewed has oat milk again”");
     expect(await call("gus", "say", { text: "hi", on: "phone", to: "@dev" })).toBe("You have no phone.");
   });
 

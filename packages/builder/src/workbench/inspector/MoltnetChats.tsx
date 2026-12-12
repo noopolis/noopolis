@@ -2,7 +2,7 @@
 // in place (no dialog) with its messages, who wrote them and when, and a painted picture where one was sent. Each
 // message carries where it came from: the run's in-browser Moltnet, the person's seeded day, or another source.
 import * as React from "react";
-import { cardOf, isPost, textOf, type MoltnetInbox, type MoltnetRoom, type Society } from "@noopolis/model";
+import { cardOf, textOf, type MoltnetInbox, type MoltnetRoom, type Society } from "@noopolis/model";
 import { Empty } from "@noopolis/ui/react";
 import { Avatar, CardImage, clock, phoneName } from "./moltnet-parts.tsx";
 
@@ -44,8 +44,7 @@ export function MoltnetChats({ s, inbox, self, open, onOpen }: { s: Society; inb
   onOpen: (room: string | null) => void }): React.JSX.Element {
   const room = open ? inbox.rooms.find((r) => r.id === open) : undefined;
   if (room) return <Thread s={s} inbox={inbox} room={room} self={self} back={() => onOpen(null)} />;
-  const talk = inbox.messages.filter((m) => !isPost(m, inbox.rooms));
-  const last = new Map(talk.map((m) => [m.target.id, m]));
+  const last = new Map(inbox.messages.map((m) => [m.target.id, m]));
   const rooms = inbox.rooms.filter((r) => r.visibility === "private")
     .sort((a, b) => (last.get(b.id)?.minute ?? -1) - (last.get(a.id)?.minute ?? -1));
   return (

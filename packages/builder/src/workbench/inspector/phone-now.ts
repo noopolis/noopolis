@@ -2,7 +2,7 @@
 // replay's tick) and everything on their Moltnet then. The screen comes from the same reading the street view draws
 // the phone in a hand with (phone-screen.ts); the messages are their seeded day plus the run's own, cut at the tick.
 import * as React from "react";
-import { phoneInbox, runMessages, type ChatMessage, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
+import { phoneInbox, type ChatMessage, type MoltnetInbox, type Person, type Society } from "@noopolis/model";
 import { phoneActivity, phoneScreen, type PhoneScreen } from "../../worlds/contract/index.ts";
 import { chatMessages, onChat, onLiveFrame, onReplayTick } from "../shared/index.ts";
 import { povMoment, subscribeAgentPov } from "./agent-pov.ts";
@@ -15,7 +15,7 @@ export function phoneNow(s: Society, person: Person, moment: Moment, chat: reado
   const where = moment.agent, still = where?.place !== undefined && !where.offstage;
   const activity = moment.live && still ? phoneActivity(s, person.id, where.place?.split("/")[0], moment.minute) : undefined;
   return { live: moment.live, replaying: moment.replaying, tick: moment.tick, minute: moment.minute,
-    screen: phoneScreen(s, person, activity, moment.minute), inbox: phoneInbox(s, person, moment.minute, runMessages(chat)) };
+    screen: phoneScreen(s, person, activity, moment.minute), inbox: phoneInbox(s, person, moment.minute, chat) };
 }
 
 /** The phone now, worked out again on each live frame, replay step and run message, only while the tab is open. */
