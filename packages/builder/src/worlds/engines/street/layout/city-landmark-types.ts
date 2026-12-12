@@ -51,6 +51,9 @@ export interface MapLandmark {
   noRoofName?: boolean;
   // Draws the exterior (tagged by the caller); returns the top of its highest point.
   draw(m: CitySolids, map: CityMap, b: MapBuilding): number;
+  // True when its walls are the masses of its mapped parts: its floors and its cut then stand on their union, not on
+  // the outline mapped round them (city-map-parts-outline.ts).
+  onParts?: boolean;
   // Where people may stand on this landmark (bleacher treads). Drawing only.
   seats?(b: MapBuilding): readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
   // Optional dynamic night lighting (hourly facade sparkles, rotating summit beacon) rendered after dusk.
