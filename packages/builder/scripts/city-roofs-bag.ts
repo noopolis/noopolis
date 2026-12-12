@@ -11,7 +11,7 @@ export interface BagBuilding {
   // Ground level, metres above NAP.
   ground: number;
   // The outer ring of each roof face, in grid metres with NAP heights.
-  roofs: Xyz[][];
+  roofs: { outer: Xyz[]; holes: Xyz[][] }[];
 }
 
 interface CityObject {
@@ -49,7 +49,7 @@ export function readBagTile(file: CityJson): BagBuilding[] {
     const surfaces = lod0?.boundaries as number[][][] | undefined;
     const footprint = (surfaces?.[0]?.[0] ?? []).map((i) => vertex(i)).map(([x, y]): [number, number] => [x, y]);
     const ground = Number(object.attributes?.["b3_h_maaiveld"] ?? NaN);
-    const roofs: Xyz[][] = [];
+    const roofs: BagBuilding["roofs"] = [];
     for (const child of object.children ?? []) {
       const lod22 = file.CityObjects[child]?.geometry?.find((g) => g.lod === "2.2" && g.type === "Solid");
       if (!lod22?.semantics) continue;
@@ -57,7 +57,7 @@ export function readBagTile(file: CityJson): BagBuilding[] {
       shells.forEach((shell, s) => shell.forEach((surface, f) => {
         const kind = lod22.semantics!.surfaces[values[s]?.[f] ?? -1]?.type;
         const ring = surface[0];
-        if (kind === "RoofSurface" && ring && ring.length >= 3) roofs.push(ring.map(vertex));
+        if (kind === "RoofSurface" && ring && ring.length >= 3) roofs.push({ outer: ring.map(vertex), holes: surface.slice(1).map((hole) => hole.map(vertex)) });
       }));
     }
     if (footprint.length >= 3 && Number.isFinite(ground)) out.push({ id, footprint, ground, roofs });
