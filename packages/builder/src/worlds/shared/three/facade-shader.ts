@@ -252,13 +252,15 @@ void main(){
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
   float f=curtain&&!classical?.032:(classical?.048:.055);
-  float outer=0.,pane=0.,sill=0.,shutterSide=0.;
+  float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.;
   if(shows){
     if(arch){
       float r=length(vec2(x,max(y-(hi-hw),0.)));
       outer=span(y,lo,1e3,wy)*clamp((hw-r)/wx+.5,0.,1.);
       pane=span(y,lo+f,1e3,wy)*clamp((hw-f-r)/wx+.5,0.,1.);
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
+    // The pane without its glazing bars: all of it opens.
+    clear=pane;
     if(house&&!door&&!classical){
       float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
       pane*=(k<.5&&style>1.5)||redLit?1.:bars;
@@ -370,8 +372,8 @@ void main(){
   vec3 colour=mix(far,detail,cell);
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6) discard;
-  // A window someone has opened: the lit room drawn behind it shows through.
-  if(openArea.w>0.&&k>.5&&k<32.5&&pane>.6){
+  // A window someone has opened, its leaves drawn swung out: the lit room drawn behind it shows through, bars and all.
+  if(openArea.w>0.&&k>.5&&k<32.5&&clear>.6){
     vec2 g=(point.xz-openArea.xy)/openArea.z;
     if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
       vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
