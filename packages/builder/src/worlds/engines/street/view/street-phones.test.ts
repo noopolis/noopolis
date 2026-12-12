@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { teamFields, type Person, type Society } from "@noopolis/model";
 import { phoneActivity, phoneScreen, screenPictureKey, type PhoneScreen } from "../../../shared/layout/index.ts";
-import { phonePicture } from "../../../shared/three/phone-picture.ts";
+import { phonePicture } from "../../../shared/three/index.ts";
 import { streetPhones } from "./street-phones.ts";
 
 const person = (id: string, name: string): Person =>

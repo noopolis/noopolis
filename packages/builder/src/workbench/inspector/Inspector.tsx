@@ -32,6 +32,7 @@ const MindProfile = React.lazy(() => import("./MindProfile.tsx").then((module) =
 const MemoryTab = React.lazy(() => import("./MemoryTab.tsx").then((module) => ({ default: module.MemoryTab })));
 const InsideHead = React.lazy(() => import("./InsideHead.tsx").then((module) => ({ default: module.InsideHead })));
 const TalkTab = React.lazy(() => import("./MindActivity.tsx").then((module) => ({ default: module.TalkTab })));
+const PhoneTab = React.lazy(() => import("./PhoneTab.tsx").then((module) => ({ default: module.PhoneTab })));
 const loading = (what: string): React.JSX.Element => <PanelBody><p aria-busy="true">{"Loading " + what}</p></PanelBody>;
 
 interface SavedEntry { source?: unknown }
@@ -49,6 +50,7 @@ function Content({ s, n, ui, type, relations, data }: ContentProps): React.JSX.E
   if (ui.tab === "memory" && person) return <React.Suspense fallback={loading("mind")}><MindProfile society={s} person={person} data={data} /></React.Suspense>;
   if (ui.tab === "memories" && person) return <React.Suspense fallback={loading("memories")}><MemoryTab society={s} person={person} ui={ui} data={data} /></React.Suspense>;
   if (ui.tab === "talk" && person) return <React.Suspense fallback={loading("conversations")}><TalkTab society={s} person={person} /></React.Suspense>;
+  if (ui.tab === "phone" && person) return <React.Suspense fallback={loading("the phone")}><PhoneTab society={s} person={person} /></React.Suspense>;
   if ((ui.tab === "look" || ui.tab === "tools") && person) return <LookTab society={s} person={person} data={data} />;
   if (person) return <ProfileTab society={s} person={person} />;
   const group = type === "team" && n.id !== s.rootGroupId ? n as Team : null;
@@ -119,9 +121,9 @@ export function Inspector({ data, project, ui }: { data: LibraryWorkspace; proje
   // A place people talk in opens its chat window over the world.
   const chat = hasChat(project, group);
   const chatOpen = chat && ui.chatOpen === group.id;
-  // An agent's tabs: who they are, what they see now, their body and things, ties, day, mind, memories and talk.
+  // An agent's tabs: who they are, what they see now, talk, their phone in a world, their body and things, ties, day, mind and memories.
   const tabs: [InspectorTab, string][] = agent
-    ? [["about", "Profile"], ["live", "Live"], ["talk", "Talk"], ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
+    ? [["about", "Profile"], ["live", "Live"], ["talk", "Talk"], ...(isSimulation(project) ? [["phone", "Phone"] as [InspectorTab, string]] : []), ["look", isSimulation(project) ? "Look" : "Tools"], ["relations", "Ties"], ["memory", "Mind"],
       ["memories", "Memory"], ["routine", "Routine"]]
     : [
       ["about", "Overview"],
