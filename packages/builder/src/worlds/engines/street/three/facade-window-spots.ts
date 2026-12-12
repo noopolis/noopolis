@@ -3,14 +3,13 @@
 // rand), and on fronts the Porteno dressing gives balconies (city-backdrop-porteno.ts) the balcony before it. A spot
 // stands inside the opened window (in the lit room behind it) or on the balcony, facing out. DOM-free; looks only.
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { inFootprint } from "../../../shared/layout/index.ts";
+import { facadeRand as rand, inFootprint } from "../../../shared/layout/index.ts";
 import type { OpenWindows } from "../../../shared/three/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { nightWindowFronts } from "../layout/city-map-night-windows.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { shaderRand as rand } from "../layout/red-window-figures.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { covers, dressedShells, heightAt, skippedBuilding, type Shell } from "./city-backdrop-buildings.ts";
 import type { PartyWalls } from "./city-backdrop-party.ts";

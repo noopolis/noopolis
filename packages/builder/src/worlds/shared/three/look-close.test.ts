@@ -109,3 +109,27 @@ test("an idle look comes alive only at detail size, every part on one pose of it
   // Held still, nothing breathes.
   assert.ok(parts(40, { ...alive, reducedMotion: true }).every((part) => !isIdlePacked(part.deformation)));
 });
+
+test("a crowd coming close builds its new parts a few a frame, drawing the rest plainer until they are in", () => {
+  const poses = Array.from({ length: portraitLimit }, (_, i) => ({ id: "budget" + i, mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
+  const walkers = trafficInstances(poses, "modern", {}, undefined, bodyLookResolver({ id: "w", people: poses.map((p) => ({ id: p.id, bodyLook: "person" as const })) }));
+  const scale = (portraitHeight * 1.6) / (1.2 * (walkers[0]?.scale ?? 1));
+  const camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> = { w: 4000, h: 4000, scale, down: [0, -1, 0],
+    project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }) };
+  const faced = (parts: readonly { mesh: CityMesh }[]): number =>
+    parts.filter((part) => walkers.some((w) => w.body?.look?.face("neutral") === part.mesh)).length;
+  const first = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0);
+  assert.ok(first.pending, "a frame with no budget left leaves bodies waiting");
+  let frames = 1, frame = first;
+  while (frame.pending && frames < 2000) { frame = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0); frames++; }
+  assert.ok(!frame.pending && frames > 2, "each frame builds at least one part until all are in (" + frames + " frames)");
+  assert.equal(faced(frame.traffic ?? []), portraitLimit);
+});
+
+test("close-up parts are let go once many people have been seen close, and built again when seen again", () => {
+  const close = (id: string) => lookModel("person", id)!.close;
+  const first = close("memo-first");
+  assert.equal(close("memo-first"), first, "held while the cache keeps it");
+  for (let i = 0; i < 400; i++) close("memo-" + i);
+  assert.notEqual(close("memo-first"), first, "rebuilt after the cache let it go");
+});

@@ -12,9 +12,15 @@ test("the 32-bit facade hash keeps its high bits for Caminito paint, persianas a
 
 test("current facade and ground shaders remain free of detailed texture samplers", () => {
   assert.equal(facadeFragmentShader.includes("detailAlb"), false);
-  assert.equal(facadeFragmentShader.includes("interiorWindow"), false);
+  assert.equal(facadeFragmentShader.includes("sampleWallSurface"), false);
   assert.equal(groundFragmentShader.includes("detailAlb"), false);
   assert.equal(groundFragmentShader.includes("sampleGroundSurface"), false);
+});
+
+test("every look's facades draw the rooms behind their windows, with no texture reads", () => {
+  for (const shader of [facadeFragmentShader, facadeDetailedFragmentShader]) assert.ok(shader.includes("interiorWindow("));
+  const body = facadeFragmentShader.slice(facadeFragmentShader.indexOf("vec3 interiorWindow("), facadeFragmentShader.indexOf("// How much of a pixel"));
+  assert.equal(/texture\(/.test(body), false);
 });
 
 test("detailed shaders include observer-gated surface relief, interior rooms, SSAO, bloom and ACES curve", () => {

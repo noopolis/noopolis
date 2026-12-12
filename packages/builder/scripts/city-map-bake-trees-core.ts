@@ -9,9 +9,11 @@ import { MAP_QUANTUM } from "../src/worlds/engines/street/layout/city-map-format
 export interface RegisterTree { id: number | string; lon: number; lat: number; species: string; height: string; year: number; heightM?: number }
 type P = readonly [number, number];
 
-// A mapped tree this near a register tree (units) is that tree surveyed twice: the register's place wins. So a second
-// bake, whose mapped trees are the first's, drops the register trees it put there and keeps the rest.
-export const SAME_TREE = 2;
+// A mapped tree this near a register tree (units, 8.4 m) is that tree surveyed twice: the register's place wins. So a
+// second bake, whose mapped trees are the first's, drops the register trees it put there and keeps the rest. Amsterdam's
+// mapped trees lie up to about 8 m from the register's, in every direction: under a 2 unit cut, 760 of them stood 2 to
+// 3.5 units off a register tree, against about 20 per quarter unit farther out, each drawn again as a garden kind.
+export const SAME_TREE = 3.5;
 
 export interface BakedTrees {
   trees: [number, number][];

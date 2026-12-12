@@ -61,9 +61,9 @@ export class TreeDraws {
     }
     const data = entry.stream.array;
     let at = 0;
+    // A plain copy: a view per instance would make tens of thousands of short-lived objects a frame.
     for (const tree of group.trees) {
-      data.set(instances.subarray(tree * stride, tree * stride + trafficInstanceFloats), at);
-      at += trafficInstanceFloats;
+      for (let from = tree * stride, end = from + trafficInstanceFloats; from < end; ) data[at++] = instances[from++]!;
     }
     entry.trees = group.trees;
     entry.instances = instances;

@@ -112,7 +112,7 @@ const SEEK_WORKER_SHIM = `\n;(() => {
 // "record-to", port }): the copy is made on the worker's thread, so recording costs the page nothing. The recording
 // keeps every event; the page's frames and jump progress leave out the riders' (RIDE_EVENTS), which only the worker
 // reads: a jump's progress held tens of megabytes of them, decoded on the page's main thread.
-const RECORD_WORKER_SHIM = `\n;(() => {
+export const RECORD_WORKER_SHIM = `\n;(() => {
   const orig = self.onmessage;
   if (typeof orig !== "function") return;
   const post = self.postMessage.bind(self);

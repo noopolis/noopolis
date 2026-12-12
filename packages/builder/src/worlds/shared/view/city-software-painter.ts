@@ -2,7 +2,7 @@ import {
   trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS, unpackRgb,
 } from "../layout/index.ts";
 import type { AtmosphereSource, SceneCamera } from "../layout/index.ts";
-import { drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
+import { bodyBuildBudget, drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
 import { sectionFaces } from "./section-faces.ts";
 import type { BuildingSection, DotDraw, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
 import {
@@ -15,7 +15,7 @@ export type { PixelImage };
 
 // The same adapters the scene painter makes for the shared robot code.
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
-  limit: number, selected: string | null | undefined, motion: unknown) => BodyFrame = robotBodyFrame;
+  limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
 const byOpacity: (traffic: readonly TrafficItem[] | undefined, draw: (items: TrafficItem[], alpha: number) => void) => void = drawTrafficOpacity;
 
 export interface SoftwarePainter {
@@ -67,7 +67,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
       previous = null;
     }
     const buf = buffers, { image, depth, basePixels, baseDepth, emission, baseEmission } = buf;
-    const bodies = bodyFrame(cam, mesh, overlay ?? undefined, traffic ?? undefined, robotDetailBudget.software, selectedId, motion);
+    const bodies = bodyFrame(cam, mesh, overlay ?? undefined, traffic ?? undefined, robotDetailBudget.software, selectedId, motion, bodyBuildBudget);
     const baseHidden = !overlay?.replaceAll && mesh.figures?.size ? bodies.base?.hidden ?? overlay?.hidden : null;
     const baseTick = bodies.base && !motion?.reducedMotion ? motion?.tick : undefined;
     function paintFace(face: PaintedFace, alpha = 1, backdrop?: Uint8ClampedArray | null, item?: PaintItem | null, behindEmission?: Uint8Array | null) {
@@ -136,7 +136,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     const sky = weather.prepare(atmosphere, cam, ratio, w, h, sameStreet);
     const hasDots = Boolean(dots && dots.count > 0);
     if (!full && !traffic?.length && !hasDots && !previousTraffic && !sky.changed && lighting === previousLight &&
-      preview === priorPreview && boundary === districtBase.current && previousTick === baseTick) return bodies.idleVisible;
+      preview === priorPreview && boundary === districtBase.current && previousTick === baseTick) return bodies.idleVisible || bodies.pending;
     if (!sameStreet) {
       image.data.fill(0);
       depth.fill(-Infinity);
@@ -268,7 +268,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
     previousTick = baseTick;
     previousTitles = titles;
     previousRatio = ratio;
-    return bodies.idleVisible;
+    return bodies.idleVisible || bodies.pending;
   }
   return {
     draw,

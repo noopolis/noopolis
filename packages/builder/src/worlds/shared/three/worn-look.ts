@@ -5,10 +5,10 @@ import type { Clothes } from "@noopolis/model";
 import type { Posture } from "./city-mesh.ts";
 
 export type WornHead = "hat" | "cap" | "hood" | "headscarf";
-export type WornTop = "shirt" | "tunic" | "sweater";
-export type WornLegs = "trousers" | "skirt" | "shorts";
-export type WornFeet = "shoes" | "boots" | "sandals";
-export type WornOuter = "coat" | "cloak" | "raincoat" | "jacket";
+export type WornTop = "shirt" | "tunic" | "sweater" | "bra";
+export type WornLegs = "trousers" | "skirt" | "shorts" | "briefs";
+export type WornFeet = "shoes" | "boots" | "sandals" | "stockings";
+export type WornOuter = "coat" | "cloak" | "raincoat" | "jacket" | "robe";
 export type WornCarry = "bag" | "basket" | "scarf" | "apron" | "umbrella-open" | "umbrella-furled";
 /** A tray carried at the waist in the right hand, its cups full or empty. */
 export type Tray = "full" | "empty";
@@ -27,10 +27,10 @@ export interface WornLook {
 }
 
 const heads: readonly string[] = ["hat", "cap", "hood", "headscarf"];
-const tops: readonly string[] = ["shirt", "tunic", "sweater"];
-const legs: readonly string[] = ["trousers", "skirt", "shorts"];
-const feet: readonly string[] = ["shoes", "boots", "sandals"];
-const outers: readonly string[] = ["coat", "cloak", "raincoat", "jacket"];
+const tops: readonly string[] = ["shirt", "tunic", "sweater", "bra"];
+const legs: readonly string[] = ["trousers", "skirt", "shorts", "briefs"];
+const feet: readonly string[] = ["shoes", "boots", "sandals", "stockings"];
+const outers: readonly string[] = ["coat", "cloak", "raincoat", "jacket", "robe"];
 const carried: readonly string[] = ["bag", "basket", "scarf", "apron"];
 const one = <T extends string>(list: readonly string[], id: string | undefined): T | undefined =>
   (id && list.includes(id) ? (id as T) : undefined);

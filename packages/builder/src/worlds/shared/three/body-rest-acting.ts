@@ -52,13 +52,13 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   const speech = voices?.get(id), listener = mate && voices?.get(mate.id);
   const at = coarse && !speech && !listener ? Math.floor(t / coarseStep) * coarseStep : t;
   const key = [id, place.kind, place.act, place.front, place.back, place.backTop, place.arm, place.armrest, place.armTop, place.top,
-    mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.weights].join("|");
+    mate?.id, mate?.side, mate?.gap, skin.rest.kind, skin.measures.armZ, skin.rest.seat, !!skin.buffer].join("|");
   const kept = cache.get(key);
   if (kept && kept.t === at && !speech && !listener) return kept;
   const full: RestPlace = mate ? { ...place, mate: { side: mate.side, gap: mate.gap } } : place;
   const acted = act({ id, t: at, rest: skin.rest, measures: skin.measures, place: full, mateId: mate?.id, talking: talking(id),
     mateTalking: !!mate && talking(mate.id), speech, listening: listener?.attention });
-  if (skin.weights && place.kind === "sofa" && place.front !== undefined) {
+  if (skin.buffer && place.kind === "sofa" && place.front !== undefined) {
     const joints = acted.solved.at, clearance = skin.measures.legR * 1.8;
     let slide = 0;
     for (const side of [0, 1]) {
@@ -71,7 +71,7 @@ export function restingPose(skin: MeshSkin | undefined, id: string, place: RestP
   if (cache.size > 256) cache.clear();
   const pose = kept?.pose ?? new Float32Array(poseFloats), entry = { t: speech || listener ? NaN : at, pose, props: acted.props };
   skinMatrices(skin.rest, acted.solved, pose);
-  if (skin.weights && place.kind === "sofa") {
+  if (skin.buffer && place.kind === "sofa") {
     const seat = skin.rest.seat, front = place.front ?? sofaMeasures.front, back = place.back ?? sofaMeasures.back;
     // The cushion rises 15 mm from the seat contact to its welt. Scale the profile with the seat tag.
     const rise = .015 * (front + back) / fixtureSheet("sofa-seat").seatDepth!;

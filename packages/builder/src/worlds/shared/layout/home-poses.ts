@@ -1,5 +1,5 @@
 // The held poses of what people do with their hands at home (home-acts.ts), and the motion over them: on their feet at a
-// window (a call, applause, a phone, the view), washing up at the sink, and seated with a book, a repair on the table, a
+// window (a call, applause, a phone, the view, a curtain set straight), washing up at the sink, and seated with a book, a repair on the table, a
 // game controller, a phone held out to show a meme, or leaning in to laugh at it. Built on the resting poses
 // (rest-poses.ts) in the same body frame and model units: +X ahead, +Z to the right, hands left (-Z) first. Looks only.
 import { bone, type RestSkeleton, type Triple } from "./body-skeleton.ts";
@@ -54,6 +54,11 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.chest = [-.12, 0, 0];
         p.hands = [at([.26, -.1, -.17], [-.3, -1, -.6]), at([.26, -.1, .17], [-.3, -1, .6])];
         p.head = [.15, 0, 0];
+        return p;
+      case "curtain":
+        // The right hand up at the side at shoulder height, holding the curtain's edge; the left hangs.
+        p.hands = [p.hands[0], at([.1, .13, .3], [-.3, -1, .8], [0, 0, -.6])];
+        p.head = [-.05, 0, 0];
         return p;
       case "scroll":
         p.hands = [at([.2, -.04, -.025], [-.4, -1, -.6], [.2, 0, .3]), at([.2, -.03, .045], [-.4, -1, .6], [.2, 0, -.3])];
@@ -177,6 +182,12 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       out.chest[0] += bout * (.1 + .04 * shake);
       out.head[0] += bout * (.35 + .05 * shake);
       left.at = [left.at[0], left.at[1] + .02 * bout * shake, left.at[2]];
+      return;
+    }
+    case "curtain": {
+      // Now and then a small tug to set the fold straight.
+      const tug = pulse(t, [5, 12], 1.2, seed + 6);
+      right.at = [right.at[0] - .03 * tug, right.at[1] - .015 * tug, right.at[2] + .02 * tug];
       return;
     }
     case "meme":

@@ -93,3 +93,5 @@ export * from "./cafe-service-route.ts";
 export * from "./vehicle-rig.ts";
 export * from "./vehicle-motion.ts";
 export * from "./vehicle-sizes.ts";
+export * from "./window-room-kinds.ts";
+export * from "./red-door.ts";
