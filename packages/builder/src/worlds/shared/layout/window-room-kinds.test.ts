@@ -9,13 +9,21 @@ describe("windowRoomKind", () => {
       expect(windowRoomKind(seed, col, k, HOUSE)).toBe(windowRoomKind(seed, col, k, HOUSE));
   });
 
-  it("puts offices on the ground floor of shops and blocks, never a home's", () => {
+  it("puts shops and offices on the ground floor of shops and blocks, never a home's", () => {
+    const work: number[] = [WindowRoomKind.office, WindowRoomKind.shop];
+    let shops = 0, total = 0;
     for (let seed = 0; seed < 512; seed++) for (let col = 0; col < 3; col++) {
-      expect(windowRoomKind(seed, col, 0, SHOP)).toBe(WindowRoomKind.office);
-      expect(windowRoomKind(seed, col, 0, BLOCK)).toBe(WindowRoomKind.office);
-      expect(windowRoomKind(seed, col, 0, HOUSE)).not.toBe(WindowRoomKind.office);
-      expect(windowRoomKind(seed, col, 2, SHOP)).not.toBe(WindowRoomKind.office);
+      for (const style of [SHOP, BLOCK]) {
+        const kind = windowRoomKind(seed, col, 0, style);
+        expect(work).toContain(kind);
+        shops += kind === WindowRoomKind.shop ? 1 : 0;
+        total++;
+      }
+      expect(work).not.toContain(windowRoomKind(seed, col, 0, HOUSE));
+      expect(work).not.toContain(windowRoomKind(seed, col, 2, SHOP));
     }
+    expect(shops / total).toBeGreaterThan(ROOM_SHARE.shop - 0.05);
+    expect(shops / total).toBeLessThan(ROOM_SHARE.shop + 0.05);
   });
 
   it("runs a stairwell up one column of a house, the same on every upper floor", () => {

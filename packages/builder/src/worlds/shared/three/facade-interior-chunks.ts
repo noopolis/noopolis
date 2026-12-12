@@ -24,7 +24,7 @@ mat3 wallFrame(vec3 N, vec3 p, float along) {
 }
 
 float roomKind(float seed,float col,float k,float style){
-  if(k<.5&&style>1.5)return 4.;
+  if(k<.5&&style>1.5)return rand(seed,col,${f(ROOM_SALT.shop)})<${f(ROOM_SHARE.shop)}?5.:4.;
   if(style>.5&&style<3.5&&k>.5&&rand(seed,${f(ROOM_SALT.stairPick[0])},${f(ROOM_SALT.stairPick[1])})<${f(STAIR.share)}
     &&col==floor(rand(seed,${f(ROOM_SALT.stairColumn[0])},${f(ROOM_SALT.stairColumn[1])})*${f(STAIR.columns)}))return 3.;
   float r=rand(seed,col,k+${f(ROOM_SALT.room)});
@@ -58,7 +58,7 @@ vec3 interiorWindow(
   if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
   float h2=rand(seed,col,k+19.),h3=rand(seed,col,k+43.),h4=rand(seed,col,k+67.);
   float kind=redLit?0.:roomKind(seed,col,k,style);
-  bool berlin=facadeMode>1.5&&facadeMode<2.5,porteno=facadeMode>2.5;
+  bool berlin=facadeMode>1.5&&facadeMode<2.5,porteno=facadeMode>2.5,office=kind>3.5&&kind<4.5,shop=kind>4.5;
   float D=kind>3.5?2.4:(k<.5?1.85:1.4),hx=max(bay*.48,hf.x+.04);
   vec3 ro=vec3(pin.x,y,0.),rd=-vt;
   rd.z=min(rd.z,-.06);
@@ -75,10 +75,31 @@ vec3 interiorWindow(
   vec3 floorC=vec3(.28,.17,.10)*(.85+.25*step(.5,fract(hp.x*5.5)));
   if(berlin){paper=mix(vec3(.86,.85,.82),vec3(.74,.78,.80),step(.7,h3));floorC=vec3(.56,.40,.24)*(.85+.2*step(.5,fract((hp.x+hp.z)*4.)));}
   if(porteno){paper=mix(vec3(.84,.66,.42),vec3(.78,.52,.40),step(.55,h3));floorC=mix(vec3(.16),vec3(.82,.80,.74),step(.5,fract(floor(hp.x*4.)*.5+floor(hp.z*4.)*.5)));}
-  if(kind>3.5){paper=vec3(.62,.64,.64);floorC=vec3(.26,.27,.29);}
+  if(office){
+    // Pale panels with a dark skirting and a picture rail; a pinboard or a print on some.
+    float seam=abs(hp.x+hp.z)*1.6;
+    paper=vec3(.70,.71,.69)*(1.-.1*(1.-step(.04,fract(seam)))*(1.-smoothstep(.02,.08,fwidth(seam))));
+    paper=mix(paper,vec3(.30,.31,.33),step(hp.y,.07)+step(abs(hp.y-h*.7),.012));
+    paper=mix(paper,mix(vec3(.62,.48,.34),vec3(.28,.40,.52),step(.5,h4)),step(abs(abs(hp.x+hp.z)-.9*h3-.3),.2)*step(abs(hp.y-h*.5),.13));
+    floorC=vec3(.26,.27,.29)*(.9+.1*step(.5,fract(hp.z*3.)));
+  }
+  if(shop){paper=mix(vec3(.80,.77,.70),vec3(.56,.62,.60),step(.6,h3));floorC=vec3(.62,.60,.56)*(.86+.14*step(.5,fract(floor(hp.x*3.)*.5+floor(hp.z*3.)*.5)));}
+  // A shop's walls are shelves of goods: a dark board every fifth of a unit, the stock on it in short runs of colour.
+  vec3 goods=vec3(0.);float shelved=0.;
+  if(shop){
+    float row=hp.y/.2,run=abs(hp.x+hp.z)*11.;
+    float stock=rand(seed,floor(run)+floor(row)*13.,h3*50.);
+    goods=mix(mix(vec3(.66,.30,.24),vec3(.30,.40,.54),step(.3,stock)),mix(vec3(.80,.70,.42),vec3(.86,.84,.78),step(.78,stock)),step(.52,stock));
+    goods*=(.7+.3*step(.12,fract(run)))*(.75+.25*smoothstep(.0,.6,fract(row)));
+    goods=mix(goods,vec3(.22,.16,.12),step(.86,fract(row)));
+    // Where a run of stock is under a pixel or two, it settles to the shelves' mean instead of shimmering.
+    goods=mix(goods,vec3(.50,.42,.36),smoothstep(.15,.5,fwidth(run)+fwidth(row)));
+    shelved=step(.06,hp.y)*step(hp.y,h*.84)*step(.2,stock+.3);
+  }
   vec3 rc;
   if(th==tz){
     rc=paper*(.92+.08*step(.5,fract(hp.x*4.5)));
+    if(shop)rc=mix(rc,goods,shelved);
     float pic=step(abs(hp.x+(h2-.5)*hx),.16)*step(abs(hp.y-h*.62),.14);
     if(kind<.5)rc=mix(rc,vec3(.82,.72,.52),pic);
     if(kind>.5&&kind<1.5)rc=mix(rc,vec3(.86,.84,.78)*(.8+.2*h4),step(.6,hp.y/h)*step(hp.y/h,.86)*step(.12,fract(hp.x*2.6)));
@@ -88,6 +109,7 @@ vec3 interiorWindow(
     if(kind>3.5&&rd.y>0.)rc=mix(rc,vec3(1.4),step(.82,fract(hp.z*1.2))*step(abs(hp.x),hx*.5));
   }else{
     rc=paper*.7;
+    if(shop)rc=mix(rc,goods*.8,shelved);
     if(kind>2.5&&kind<3.5){
       // The stair rising along the side wall, its banister above it.
       float rise=hp.y-(-hp.z/D)*h*.8;
@@ -105,24 +127,36 @@ vec3 interiorWindow(
   else if(kind<2.5){
     t0=roomBox(ro,rd,vec3(c-.3,0.,-D),vec3(c+.3,.22,-D+.85),n0);c0=mix(vec3(.82,.80,.76),vec3(.56,.62,.70),step(.6,h2));
     t1=roomBox(ro,rd,vec3(s*hx-.26,0.,-D),vec3(s*hx+.26,.95,-D+.24),n1);
-  }else if(kind>3.5){
+  }else if(office){
     t0=roomBox(ro,rd,vec3(-.42,0.,-D*.5-.22),vec3(.42,.3,-D*.5+.22),n0);c0=vec3(.46,.44,.42);
     t1=roomBox(ro,rd,vec3(-.14,.3,-D*.5-.04),vec3(.14,.5,-D*.5),n1);c1=vec3(.12,.14,.18);
+  }else if(shop){
+    // The counter to one side and a display table down the middle.
+    t0=roomBox(ro,rd,vec3(s*hx*.55-.3,0.,-D*.62),vec3(s*hx*.55+.3,.42,-D*.62+.26),n0);c0=mix(vec3(.40,.27,.18),vec3(.82,.80,.76),step(.5,h2));
+    t1=roomBox(ro,rd,vec3(-s*hx*.2-.24,0.,-D*.34-.2),vec3(-s*hx*.2+.24,.3,-D*.34+.2),n1);c1=mix(vec3(.72,.22,.16),vec3(.20,.36,.58),step(.5,h4));
   }
   float tf=min(t0,t1);
+  bool onWall=tf>=th;
   if(tf<th){
     th=tf;hp=ro+rd*th;
     rc=t0<=t1?c0*faceLight(n0):c1*faceLight(n1);
-    if(kind>3.5&&t1<t0&&n1.z>.5)rc=vec3(.42,.58,.72);
+    if(office&&t1<t0&&n1.z>.5)rc=vec3(.42,.58,.72);
   }
 
   // The lamp: a pool under the ceiling, offices lit evenly from their strips.
   vec3 lampPos=vec3((h2-.5)*hx*.6,h*.78,-D*.48);
   vec3 dl=hp-lampPos;
   float lamp=kind>3.5?.32+.18*step(.5,fract(hp.x*1.5+.25)):1./(1.+dot(dl,dl)*1.35);
-  vec3 tone=kind>3.5||(berlin&&h4<.25)?vec3(.82,.9,1.):warm;
+  vec3 tone=office||(berlin&&h4<.25)?vec3(.82,.9,1.):(shop?vec3(1.,.94,.84):warm);
   vec3 roomTint=redLit?vec3(1.,.10,.22)*tint:tone;
   float depth=max(-hp.z,0.);
+  // The room's corners and its floor's edges darken, so the box reads as a space and slides as the eye moves.
+  if(onWall){
+    vec4 gap=vec4(hx-abs(hp.x),hp.y,h-hp.y,D-depth);
+    if(th==tx)gap.x=1.;else if(th==tz)gap.w=1.;else if(rd.y>0.)gap.z=1.;else gap.y=1.;
+    vec4 near=smoothstep(vec4(0.),vec4(.34),gap);
+    rc*=(.55+.45*near.x)*(.55+.45*near.y)*(.7+.3*near.z)*(.55+.45*near.w);
+  }
   // Lit rooms stay readable: the light is shaped, then rolled off before it reaches white.
   vec3 litRoom=rc*roomTint*(.38+1.05*lamp)*(k<.5?1.1:1.);
   litRoom=litRoom/(1.+.55*litRoom);
@@ -150,14 +184,27 @@ vec3 interiorWindow(
     }
   }
 
-  // By day the room is dim behind the glass and the glass reflects the sky (classical openings stay unglazed).
-  vec3 dayRoom=rc*(classical?(.09+.22/(1.+.9*depth)):(.1+.24/(1.+.75*depth)));
+  // By day the room takes the light through its window, brightest near the glass, darker than the street outside.
+  // Over it the glass mirrors what the eye's reflected ray meets: the fronts across the way about four units off, their
+  // windows sliding past as the eye moves, the paving below them and the sky above, a share that grows toward grazing
+  // angles. Classical openings stay unglazed and shadowed.
+  vec3 dayRoom=rc*(classical?(.09+.22/(1.+.9*depth)):(.12+.4/(1.+.7*depth)))*vec3(.86,.9,.94);
   vec3 dayPane=dayRoom;
   if(!classical){
     float ndv=clamp(dot(N,V),0.,1.);
-    float fresnel=.12+.4*pow(1.-ndv,3.);
-    vec3 skyRefl=mix(dayGlass,sunSkyTint*.95+vec3(.08),.55);
-    dayPane=mix(dayRoom,skyRefl,fresnel);
+    float fresnel=.2+.55*pow(1.-ndv,2.5);
+    vec3 R=reflect(-V,N);
+    float rn=max(dot(R,N),.05);
+    vec3 across=point+R*(4./rn);
+    float far=dot(across,frame[0]);
+    float pane=step(.28,fract(far*.9))*step(.35,fract(across.y/1.3));
+    vec3 front=mix(mix(wallBase*1.2,vec3(.40,.26,.21),.6),dayGlass*.8,pane);
+    vec3 sky=sunSkyTint*1.05+vec3(.12);
+    vec3 mirror=across.y<.3?vec3(.2,.2,.21):mix(front,sky,smoothstep(3.6,4.6,across.y));
+    // A soft sheen sweeps the pane as the reflected ray turns.
+    float sweep=fract(dot(R,frame[0])*1.4+R.y*.8+pin.x*.6+pin.y*.4);
+    mirror+=sky*(smoothstep(0.,.05,sweep)*smoothstep(.24,.16,sweep)*.55+smoothstep(.32,.35,sweep)*smoothstep(.4,.37,sweep)*.35);
+    dayPane=mix(dayRoom,mirror,fresnel);
     if(sunShadowParams.x>=-0.5&&shadowVis>.05){
       vec3 H=normalize(V+sunDir);
       dayPane+=sunColor*pow(max(dot(N,H),0.),28.)*shadowVis*(1.-nightGlow)*.45;
