@@ -1,8 +1,9 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
+import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
-import { frameWork, type Steps } from "../../core/index.ts";
+import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
@@ -295,7 +296,9 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
   try {
     yield;
     painter.prepare(...size());
-    yield painter.warm();
+    const warm = painter.warm();
+    if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
+    yield warm;
     while (!painter.use()) yield;
     yield;
     painter.load(mesh);

@@ -46,3 +46,4 @@ export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
 
 export { paintWithBodyBudget } from "./body-build-budget.ts";
+export { prepareStreetTexture } from "./street-texture.ts";
