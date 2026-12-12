@@ -10,6 +10,7 @@ import { RUMOR_TICK_MINUTES, type RumorChannel, type RumorConfig, type RumorPlac
 import { rumorEncounters } from "./encounters.ts";
 import { rumorSchedule, placeOf, type RumorSchedule } from "./schedule.ts";
 
+// rumor.stop falls on the first tick someone no longer repeats it.
 export type RumorEventKind = "rumor.plant" | "rumor.exposure" | "rumor.adopt" | "rumor.stop" | "rumor.chat-post"
   | "rumor.move" | "rumor.shop" | "rumor.shelves-empty";
 
@@ -84,7 +85,7 @@ export class RumorWorld {
     this.shop(t, events);
     for (const h of heard) this.hear(h, t, events);
     this.minds.forEach((mind, who) => {
-      if (mind.adopted > NEVER && t === mind.adopted + this.repeatTicks) events.push({ kind: "rumor.stop", source: this.id(who), target: this.id(who), payload: {} });
+      if (mind.adopted > NEVER && t === mind.adopted + this.repeatTicks + 1) events.push({ kind: "rumor.stop", source: this.id(who), target: this.id(who), payload: {} });
     });
     this.tick = t + 1;
     return events;
