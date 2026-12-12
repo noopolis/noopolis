@@ -1,6 +1,6 @@
 ---
 name: noopolis-simulation
-description: Build and prove a Noopolis simulation scene from a plain request, such as "Show Mara, Julian and Ines applauding at 21:00 in their Almagro flat." Writes one compact noopolis.json in a new folder, validates it, compiles it, plays it in the local editor in headless Chrome, proves the event with images and checks, and returns a reopen command. Use when the user asks to show, simulate or stage people doing something at a time and place in Noopolis.
+description: Build and prove a Noopolis simulation scene from a plain request, such as "Show Mara, Julian and Ines applauding at 21:00 in their Almagro flat." Writes one compact noopolis.json in a new folder, validates it, compiles it, plays it in the local editor in headless Chrome, proves the event with images and checks, and returns a reopen command. Use for Noopolis scenes and requests to add or verify simulation instruments for queues, stock or arrivals.
 ---
 
 # Noopolis simulation
@@ -27,6 +27,8 @@ and show its message to the user.
 
 ## 3. Write the design
 
+For a measurement request, read the project probes section of `references/authoring.md`.
+Declare the requested checks in `society.dynamics.probes` before compiling. Preserve existing checks.
 For a queue and a delivery, copy `references/supermarket.noopolis.json` as `noopolis.json`.
 Validate it, then use `<NOOPOLIS> open <folder>` and play the seven ticks.
 Check the sidebar for four waiting at 09:01 and ten sold at 09:04.
@@ -59,6 +61,9 @@ Fix each issue at its `pointer` with its `fix`, then validate again. Continue on
 
 ## 5. Prove it
 
+For project probes, follow the recording and verification instructions in `references/authoring.md`.
+Use the following browser check only for household applause.
+
 ```sh
 <CHECK> <folder> --out <folder>-proof
 ```
@@ -68,7 +73,10 @@ Every line must start with `PASS`. Look at `<folder>-proof/before.png`, `<folder
 
 ## 6. Answer
 
-Reply with:
+For measurements, report each probe, its result, match count and evidence from the verified receipt.
+Include the design and receipt locations. Distinguish a failed expectation from a failed run.
+
+For household applause, reply with:
 
 - The folder and the `Reopen:` command, copied exactly as the check printed it. Keep its absolute paths, so it works
   from any directory.
