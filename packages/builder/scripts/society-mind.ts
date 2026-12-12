@@ -91,7 +91,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // Every message any room takes reaches the observer's chat, with the moment and, said aloud, the spot.
   const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
-    if (!stopped) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
+    if (!stopped && !view.where(message.agent).sleeping) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   });
   const networks = options.networks ?? [];
   /** Keeps a line said aloud in its place's room, the run's transcript. */
@@ -205,7 +205,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const system = narratorSystem(spec), prompt = [narratorPrompt(view.time, spec, from, action), cast(spec.id)].filter(Boolean).join("\n"), time = view.time;
     const said = await narratorLine(spec.id, system, prompt);
     const line = inWorld(spokenLine(said, spec.name));
-    if (stopped || !line) return;
+    if (stopped || !line || view.where(spec.id).sleeping) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
     post({ kind: "voice", agent: spec.id, text: line, beat: at });
     // The line joins the room of the place it was said at, so the chat holds what the bubbles showed.
@@ -219,7 +219,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const act_id = "mind-" + spec.id + "-" + at;
     const go: BodyGo | undefined = action.kind === "go" ? { to: action.to, act_id } : action.kind === "board" ? { action: "board", line: action.line, act_id } : undefined;
     post({ kind: "act", agent: spec.id, body: spec.body, text: action.text, reason: action.reason, beat: at, time: view.time, ...(go && { go }) });
-    if (spec.voice) void narrate(spec, action, at, from, place).catch((error: unknown) => state(scrub(error)));
+    if (spec.voice && !view.where(spec.id).sleeping) void narrate(spec, action, at, from, place).catch((error: unknown) => state(scrub(error)));
   };
   /** What is new on the networks and phone an agent reaches, as counts for its wake. */
   const unread = async (id: string, reach: readonly { id: string; name: string }[]) => {
@@ -311,7 +311,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
         dress(spec, at);
         acted(spec, mechanicalAction(spec, view, at, options.seed), at);
       }
-      else if (!busy.has(spec.id) && (wakeNext.has(spec.id) || (at % 4 === 0 && !waitingTooLong(spec.id, at)))) {
+      else if (!view.where(spec.id).sleeping && !busy.has(spec.id) && (wakeNext.has(spec.id) || (at % 4 === 0 && !waitingTooLong(spec.id, at)))) {
         wakeNext.delete(spec.id);
         busy.add(spec.id);
         void think(spec, at).catch((error: unknown) => state(scrub(error))).finally(() => busy.delete(spec.id));

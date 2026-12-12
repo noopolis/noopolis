@@ -58,6 +58,10 @@ export function dressPerson(person: Person, look: WornLook): Person {
     ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
     ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),
   };
+  if (look.settled === "bed") {
+    set(SHOES, "#ded6c9");
+    return { ...dressed, glasses: "none", hat: "none", bag: "none", cane: false, apron: false, scarf: false };
+  }
   // A brimmed hat or a flat cap comes off indoors with the coat; a cap, beanie or headscarf stays on.
   const hat = !!look.settled && (dressed.hat === "brim" || dressed.hat === "flatcap");
   if (!look.settled || (!coat && !hat && dressed.bag === "none")) return dressed;
