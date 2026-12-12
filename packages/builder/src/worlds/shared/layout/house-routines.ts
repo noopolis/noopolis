@@ -131,6 +131,16 @@ function findRoom(site: LocatedSite, type: HouseRoomType, personId: string): { f
   return undefined;
 }
 
+// The shared rooms a household routine can use. Bedrooms are already covered by their assigned sleepers.
+export function sharedHomeFloors(site: LocatedSite): number[] {
+  const member = site.members[0];
+  if (!member || site.kind !== "house") return [];
+  return (["kitchen", "living", "bath"] as const).flatMap(type => {
+    const room = findRoom(site, type, member.id);
+    return room ? [room.floor] : [];
+  });
+}
+
 // Place a household member at a furniture-aligned spot inside the house's kitchen or living room: a seat by member, or
 // for `task` the stove or the fridge (a seat where the kitchen has neither), or their kitchen seat made a desk.
 export function houseRoomSpot(
