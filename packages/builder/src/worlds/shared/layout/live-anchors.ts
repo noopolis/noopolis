@@ -67,9 +67,9 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
     if (!scene) {
       // Floors, seats and guest places are worked out in the building's plan; anchors leave it turned into the world.
       const drawn = yield* floorInPlanInSteps(building, floor, anchorsOnly);
-      // A floor asked for at once meanwhile keeps the one it got.
+      // A floor asked for at once meanwhile keeps the one it got. Guest places read only where the floor is, not its light.
       scene = interiors.get(key) ?? { ...drawn, guestArea: floorVisitorSpaces(drawn, function* () {
-        return (yield* floorInPlanInSteps(building, floor, undefined)).faces;
+        return (yield* floorInPlanInSteps(building, floor, undefined, false)).faces;
       }) };
       interiors.set(key, scene);
     }

@@ -80,9 +80,9 @@ export interface WorldFloor extends WalkFloor {
 }
 export type FullWorldFloor = WorldFloor & { robotBodies: SeatedBody[] };
 
-// The same floor in steps: a footprint's room a step, any other at once.
-export function floorInPlanInSteps(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorkSteps<WorldFloor> {
-  return isFramed(place) ? footprintFloorInSteps(place, index, mesh) : inOneStep(() => floorInPlan(place, index, mesh));
+// The same floor in steps: a footprint's room a step, any other at once. Unless `lit`, home rooms skip their baked light.
+export function floorInPlanInSteps(place: CutawayPlace, index: number, mesh: MeshSink | undefined, lit = true): WorkSteps<WorldFloor> {
+  return isFramed(place) ? footprintFloorInSteps(place, index, mesh, lit) : inOneStep(() => floorInPlan(place, index, mesh));
 }
 
 // A floor in its building's plan: the world itself for a grid building, the footprint's frame for one at an angle.

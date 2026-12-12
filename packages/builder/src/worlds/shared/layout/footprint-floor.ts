@@ -58,8 +58,9 @@ export function footprintFloor(place: FramedPlace, index: number, mesh?: MeshSin
   return finishSteps(footprintFloorInSteps(place, index, mesh));
 }
 
-/** The same floor in steps: its cut into rooms, then a room a step. */
-export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink): WorkSteps<FootprintFloor> {
+/** The same floor in steps: its cut into rooms, then a room a step. Unless `lit`, a home room's light is not baked, for
+ * callers that read only where the floor is (a room's guest places), as the bake is most of a big floor's cost. */
+export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?: MeshSink, lit = true): WorkSteps<FootprintFloor> {
   const { frame } = place, { layout } = frame, k = bodyScale(layout);
   const full = !mesh || hasBodies(mesh), shell = full ? citySolids() : anchorsOnly;
   const base = (frame.levels[index] ?? 0) + .014, ceiling = (frame.ceilings?.[index] ?? frame.levels[index + 1] ?? base + 1) - .05;
@@ -120,8 +121,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     const { room, rect, door, doorX, doorZ } = piece, [l, r, n, f] = rect;
     shell.tag(place.id);
     // A home's rooms have their light baked (room-light.ts): the floor is laid once the furniture is known.
-    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), lit = full && !underground && isHomeRoom(place, room);
-    if (!lit) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
+    const floorColor = finish?.floors?.[room.type ?? ""] ?? planFloorColor(place.kind, room.type), baked = lit && full && !underground && isHomeRoom(place, room);
+    if (!baked) for (const part of piece.piece) shell.face(flat(part, .13 * k), floorColor);
     plankSeams(shell, room, rect, k, .132 * k, finish);
     if (!open) wallsOf(walls, piece, k);
     // The room's own frame: x across it about the middle of its clear rectangle, +z toward its door side. A room whose
@@ -143,7 +144,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
-    const light = lit ? roomLight(rect, outer, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
+    const light = baked ? roomLight(rect, outer, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
     if (light) litFloor(shell, piece.piece, .13 * k, floorColor, light, k);
     const spin = turn > 0 ? 0 : Math.PI, own = (id: string): string => id.startsWith("kit/") ? `${index}.${i}:${id}` : id;
     for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }),
