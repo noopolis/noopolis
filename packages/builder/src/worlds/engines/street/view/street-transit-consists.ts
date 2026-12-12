@@ -7,7 +7,7 @@ import { materialRgb, type TrafficInstance, type TrafficPose } from "../../../sh
 import type { CityMap } from "../layout/city-map-data.ts";
 import { railFollower } from "../layout/city-rail-follow.ts";
 import { placeOnRails, type PlacedCar } from "../three/train-consist.ts";
-import { carKind, doorLeafMesh, doorPositions, setCarMesh } from "../three/train-car-mesh.ts";
+import { doorLeafMesh, doorPositions } from "../three/train-car-mesh.ts";
 import { carCount, carLength, setLength, type TrainSet } from "../three/train-sets.ts";
 import { transitSetOf } from "../three/transit-sets.ts";
 
@@ -65,12 +65,6 @@ export function fleetDoors(pose: TrafficPose, cityId: string | undefined): numbe
   return doors;
 }
 
-// A car of a set with sliding leaves, its doors shut.
-const shutCar = (set: TrainSet, index: number): ReturnType<typeof setCarMesh> => {
-  const { role, raised } = carKind(set, index);
-  return setCarMesh(set, role, raised, true);
-};
-
 /** The poses left to draw as plain models, and the cars of those drawn as a fleet. */
 export function transitConsists(poses: readonly TrafficPose[], cityId: string | undefined, map: CityMap | undefined, renderTick = 0, looks?: LiveLooks):
   { rest: TrafficPose[]; cars: TrafficInstance[] } {
@@ -81,10 +75,10 @@ export function transitConsists(poses: readonly TrafficPose[], cityId: string | 
     const draw = kind && !pose.underground && at?.length === 3 ? transitSetOf(cityId, pose.vehicleModel, pose.mode, pose.scale ?? 1) : undefined;
     if (!draw || !at || !pose.id) { rest.push(pose); continue; }
     const open = draw.set.leaves ? doorsOpen(pose, renderTick) : 0;
-    for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id))) {
+    for (const car of placeOnRails(draw.set, railFollower(map, kind!), at, pose.heading ?? 0, draw.unit, String(pose.vehicleId ?? pose.id), !!draw.set.leaves && open <= 0)) {
       cars.push({ id: car.id, consist: pose, mode: kind === "tram" ? "tram" : "train", model: kind === "tram" ? "tram" : "train", at: car.at,
         heading: car.heading, turn: [Math.cos(car.heading), Math.sin(car.heading)], scale: draw.unit, step: 0, ink: INK,
-        mesh: draw.set.leaves && open <= 0 ? shutCar(draw.set, car.index) : car.mesh,
+        mesh: car.mesh,
         fleet: { pose, index: car.index, count: draw.set.cars, looks },
         ...(pose.service ? { service: pose.service, vehicleId: pose.vehicleId } : {}) });
       if (draw.set.leaves && open > 0) leaves(car, pose, draw.unit, open, cars);
