@@ -72,7 +72,10 @@ test("the editor's Export ZIP and noopolis compile write the same bytes for the 
   const browser = await launch();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 }, reducedMotion: "reduce" });
-  await page.goto(launcher.link);
+  // The canvas view never draws the street, so its city map is not loaded unless Export waits for it.
+  const canvasOnly = new URL(launcher.link);
+  canvasOnly.hash = "canvas";
+  await page.goto(canvasOnly.href);
   const exportButton = page.getByRole("button", { name: "Export", exact: true });
   await exportButton.waitFor();
   const download = page.waitForEvent("download");

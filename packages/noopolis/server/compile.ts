@@ -9,7 +9,7 @@ import { loadWorkspace } from "./workspace.ts";
 /** Everything the editor's Export writes for a society. The checks and engines load first, as in the editor. */
 export async function exportFiles(society: Society): Promise<ProjectFiles> {
   const { designFiles, loadExportTools } = await import("@noopolis/builder/export");
-  await loadExportTools();
+  await loadExportTools(society);
   return designFiles(society);
 }
 

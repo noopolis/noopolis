@@ -47,7 +47,7 @@ export async function fileAction(
       const project = opened(s);
       try {
         // The checks and engines an export carries load on first use.
-        await loadExportTools();
+        await loadExportTools(project);
         download(project);
         toast("Spawnfile project exported.");
       } catch (error) {
