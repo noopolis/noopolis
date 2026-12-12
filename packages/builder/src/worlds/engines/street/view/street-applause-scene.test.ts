@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { sceneCamera } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
 import { streetApplause } from "./street-applause.ts";
 
@@ -27,6 +28,17 @@ test("Almagro's block claps at 21:00 on 25 March 2020 from opened windows and ba
   const rooms = of("window-room"), landmark = poses.filter((p) => p.mode === "walk" && p.id.includes(".lm.")).length;
   assert.ok(landmark > 0 && rooms.length <= peak - landmark && rooms.length > (peak - landmark) * .9 && rooms.every((room) => room.standsOn !== undefined));
   assert.equal(of("window-leaf").length, 2 * rooms.length);
+  // Seen from afar, only the rooms draw; framed close, a window's leaves draw too.
+  const leaf = of("window-leaf")[0]!, [x, , z] = leaf.at!, built: string[] = [];
+  const view = (zoom: number) => sceneCamera([x - 50, x + 50, z - 50, z + 50], 10, { yaw: .3, tilt: .3, zoom, orbitPan: { x: 0, y: 0 } }, 1280, 800, false, leaf.at);
+  const drawn = (zoom: number): string[] => {
+    built.length = 0;
+    applause.poses(...run(21 * 60 + 1.6));
+    applause.instances((props) => { built.push(...props.map((p) => String(p.vehicleModel))); return []; }, undefined, view(zoom));
+    return built.filter((model) => model.startsWith("window-leaf"));
+  };
+  assert.equal(drawn(1).length, 0, "no leaves on far windows");
+  assert.ok(drawn(4).length > 0, "leaves on a window framed close");
   applause.poses(...run(20 * 60 + 59.95));
   assert.equal(of("window-room").length, starting);
   assert.ok(poses.every((p) => p.mode === "walk"), "only the neighbours walk with the street's people; their windows are props");

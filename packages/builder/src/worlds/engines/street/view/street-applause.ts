@@ -9,8 +9,8 @@
 // Sound: the engine has no audio path. `now` is the hook an audio layer reads each frame: how many clap, cheer and bang
 // pots, and whether a car horn sounds.
 import { applauseNear, sceneDate, type ApplauseOccasion, type ApplauseStyle, type Society } from "@noopolis/model";
-import type { HomeAct, Point2 } from "../../../shared/layout/index.ts";
-import type { OpenWindows, TrafficInstance } from "../../../shared/three/index.ts";
+import type { HomeAct, Point, Point2, SceneCamera } from "../../../shared/layout/index.ts";
+import { drawnNear, type OpenWindows, type TrafficInstance } from "../../../shared/three/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
@@ -90,6 +90,12 @@ export function neighbourPose(n: Neighbour, t: number, scale: number): StreetPos
   offstage: false, scale: size, windowLit: true, standsOn: n.spot.building, rest: { kind: "stand", act, ...(lean && { sill: STAND_INSIDE - SILL }) } };
 }
 
+// Whether a point is on the canvas, give or take a window's width.
+const onScreen = (camera: SceneCamera, at: Point): boolean => {
+  const { x, y } = camera.project(at), m = 40;
+  return x > -m && x < camera.w + m && y > -m && y < camera.h + m;
+};
+
 /** The lit room behind an opened window (window-room.ts), standing on its storey's floor. */
 const roomPose = (spot: WindowSpot): StreetPose => ({ id: "applause.room." + spot.id, at: [spot.wall[0] - spot.out[0] * .02, spot.wall[1], spot.wall[2] - spot.out[1] * .02],
   heading: spot.heading, mode: "cart", vehicleModel: spot.tight ? "window-room-narrow" : "window-room", parked: true, moving: false, offstage: false, posture: "standing", scale: 1, windowLit: true, standsOn: spot.building });
@@ -98,11 +104,12 @@ export interface StreetApplause {
   /** The neighbours out at their windows and the rooms behind them at local `minute` (after midnight), `elapsed` minutes
    * into the run, and the leaves of the windows the society's own `people` open at home (street-home-windows.ts). */
   poses(minute: number | undefined, elapsed: number, people?: readonly StreetPose[]): StreetPose[];
-  /** The still props of the last frame posed: the lit rooms and the window leaves, outside the walkers and vehicles. */
+  /** The still props of the last frame posed: the lit rooms and every window leaf, outside the walkers and vehicles. */
   readonly props: readonly StreetPose[];
   /** The props drawn as instances by `build`, each built again only when it moves (street-prop-instances.ts), with the
-   * home windows open where `cut` leaves their walls up (street-home-windows.ts wallsUp). */
-  instances(build: (poses: readonly StreetPose[]) => TrafficInstance[], cut?: Cutaway): TrafficInstance[];
+   * home windows open where `cut` leaves their walls up (street-home-windows.ts wallsUp). Seen through `camera`, a
+   * neighbour's leaves draw only where they would draw a person near: farther off, the open pane alone reads. */
+  instances(build: (poses: readonly StreetPose[]) => TrafficInstance[], cut?: Cutaway, camera?: SceneCamera): TrafficInstance[];
   /** The figures of the scene mesh left out as of the last instances: an open home window's glass. */
   readonly shut: ReadonlySet<string>;
   readonly now: ApplauseNow | undefined;
@@ -117,23 +124,24 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
   const timeZone = city.mapCity ? cityById(city.mapCity).definition.timeZone : undefined, start = project.liveSession?.date;
   const homes: Point2[] = [...city.places.values()].filter((site) => site.kind === "house").map((site) => [site.building.x, site.building.z]);
   let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined, props: StreetPose[] = [];
-  let drawn: TrafficInstance[] | undefined, shut: ReadonlySet<string> = new Set();
+  let drawn: TrafficInstance[] | undefined, shut: ReadonlySet<string> = new Set(), leaves: StreetPose[] = [];
   const centre = homes[0], home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
   const opened = (minute: number | undefined, people?: readonly StreetPose[]): StreetPose[] =>
     home && people && minute !== undefined ? home.poses(people, minute * 60) : [];
   const applause: StreetApplause = {
     poses(minute, elapsed, people) {
-      props = [];
+      props = []; leaves = [];
       const out = neighbours(minute, elapsed);
       props.push(...opened(minute, people));
       drawn = undefined;
       return out;
     },
-    get props() { return props; },
-    instances(build, cut) {
+    get props() { return props.concat(leaves); },
+    instances(build, cut, camera) {
       const up = home?.wallsUp(cut);
       shut = up?.shut ?? shut;
-      drawn ??= kept(up?.props.length ? props.concat(up.props) : props, build);
+      const near = camera ? leaves.filter((leaf) => leaf.at && drawnNear(camera, leaf.at, 1) && onScreen(camera, leaf.at)) : leaves;
+      drawn ??= kept(props.concat(near, up?.props ?? []), build);
       return up?.people.length ? drawn.concat(build(up.people)) : drawn;
     },
     get shut() { return shut; },
@@ -158,7 +166,7 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     }
     const t = (minute - occasion.start) * 60;
     if (t < night.from || t > night.to) return [];
-    const out: StreetPose[] = [], rooms: StreetPose[] = [], present: WindowSpot[] = [];
+    const out: StreetPose[] = [], rooms: StreetPose[] = [], opened: StreetPose[] = [], present: WindowSpot[] = [];
     let clapping = 0, cheering = 0, pots = 0, shown = 0;
     for (const [i, n] of night.people.entries()) {
       const pose = neighbourPose(n, t, scale), room = night.rooms[i], stage = neighbourStage(n, t);
@@ -170,7 +178,7 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
         shown += i;
         if (room) rooms.push(room);
         const { wall, out: side, half, sill: lo, head: hi, slide, building } = n.spot;
-        rooms.push(...windowLeaves(n.spot.id, { wall, out: side, half, lo, hi, slide, building }, stage.open));
+        opened.push(...windowLeaves(n.spot.id, { wall, out: side, half, lo, hi, slide, building }, stage.open));
       }
       const act = (pose["rest"] as { act: HomeAct }).act;
       if (act === "applaud") clapping++;
@@ -186,6 +194,7 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     now = { custom: occasion.custom.id, styles: occasion.custom.styles, clapping, cheering, pots, open: night.open,
       horn: occasion.custom.styles.includes("horns") && HORNS.some((h) => t >= h && t < h + 1.2) };
     props = rooms;
+    leaves = opened;
     return out;
   }
 }
