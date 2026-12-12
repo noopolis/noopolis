@@ -6,7 +6,7 @@ import { cityMesh, type CityMesh } from "./city-mesh.ts";
 import { lookModel } from "./body-look-models.ts";
 import { folded } from "./look-tube.ts";
 import { smoothLookMesh } from "./look-smooth.ts";
-import { closeBodies, closeHeight, robotBodyFrame } from "./robot-body-render.ts";
+import { portraitLimit, portraitHeight, robotBodyFrame } from "./robot-body-render.ts";
 import { trafficInstances } from "./traffic-models.ts";
 
 const faces = (meshes: readonly CityMesh[]): number => meshes.reduce((n, mesh) => n + mesh.faces.length, 0);
@@ -61,9 +61,9 @@ test("up close a person is drawn afresh: more detail, smooth, and one face per e
   assert.ok(dog && dog.close === dog.near || dog?.close.every((mesh, i) => mesh === dog.near[i]));
 });
 
-test("a walker draws near past 24 px, closest past 64 px with the face its motion shows, for the largest few", () => {
+test("a walker draws near past 24 px, closest past 144 px with the face its motion shows, for the largest few", () => {
   const looks = bodyLookResolver({ id: "w", people: [{ id: "a", bodyLook: "person" }] });
-  const poses = Array.from({ length: closeBodies + 6 }, (_, i) => ({ id: i ? "p" + i : "a", mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
+  const poses = Array.from({ length: portraitLimit + 6 }, (_, i) => ({ id: i ? "p" + i : "a", mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
   const walkers = trafficInstances(poses, "modern", {}, undefined, bodyLookResolver({ id: "w", people: poses.map((p) => ({ id: p.id, bodyLook: "person" as const })) }));
   const [one] = trafficInstances(poses.slice(0, 1), "modern", {}, undefined, looks);
   const look = one?.body?.look;
@@ -72,15 +72,18 @@ test("a walker draws near past 24 px, closest past 64 px with the face its motio
     project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }) });
   const meshes = (scale: number, motion?: unknown): CityMesh[] =>
     (robotBodyFrame(camera(scale), look.mid, null, [one], Infinity, null, motion).traffic ?? []).map((part) => part.mesh);
-  const nearScale = 40 / (1.2 * one.scale), closeScale = (closeHeight + 10) / (1.2 * one.scale);
+  const nearScale = 40 / (1.2 * one.scale), closeScale = (portraitHeight + 10) / (1.2 * one.scale);
   assert.deepEqual(meshes(nearScale), [...look.near]);
+  assert.deepEqual(meshes(100 / (1.2 * one.scale)), [...look.near]);
+  const selected = robotBodyFrame(camera(100 / (1.2 * one.scale)), look.mid, null, [one], Infinity, "a");
+  assert.ok(selected.traffic?.some(part => part.mesh === look.face("neutral")));
   assert.deepEqual(meshes(closeScale), [...look.close, look.face("neutral")]);
   const talking = { tick: 1, reducedMotion: false, face: (id: string) => id === "a" ? "talking" : "neutral" };
   assert.deepEqual(meshes(closeScale, talking), [...look.close, look.face("talking")]);
-  // A crowd up close: only the largest `closeBodies` draw their closest model, the rest stay near.
+  // A crowd up close: only the largest `portraitLimit` draw their closest model, the rest stay near.
   const crowd = robotBodyFrame(camera(closeScale), look.mid, null, walkers, Infinity).traffic ?? [];
   const closest = new Set(crowd.filter((part) => walkers.some((w) => w.body?.look?.face("neutral") === part.mesh)).map((part) => "id" in part ? part.id : ""));
-  assert.equal(closest.size, closeBodies);
+  assert.equal(closest.size, portraitLimit);
 });
 
 test("an idle look comes alive only at detail size, every part on one pose of its clock, and still under reduced motion", () => {
@@ -98,7 +101,7 @@ test("an idle look comes alive only at detail size, every part on one pose of it
   assert.ok(far.length > 0 && far.every((part) => !detail.has(part.mesh) && !isIdlePacked(part.deformation)));
   // Near and close, every part carries the same pose: the one its id and clock give.
   const pose = packIdle(bodyIdle("person", "a", "standing", 31.5));
-  for (const pixels of [40, closeHeight + 10]) {
+  for (const pixels of [40, portraitHeight + 10]) {
     const drawn = parts(pixels, alive);
     assert.ok(drawn.length > 1);
     for (const part of drawn) assert.deepEqual([...part.deformation ?? []], pose, `${pixels} px`);
@@ -108,9 +111,9 @@ test("an idle look comes alive only at detail size, every part on one pose of it
 });
 
 test("a crowd coming close builds its new parts a few a frame, drawing the rest plainer until they are in", () => {
-  const poses = Array.from({ length: closeBodies }, (_, i) => ({ id: "budget" + i, mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
+  const poses = Array.from({ length: portraitLimit }, (_, i) => ({ id: "budget" + i, mode: "walk", at: [i * .01, 0, 0] as [number, number, number], moving: true, stride: .4 }));
   const walkers = trafficInstances(poses, "modern", {}, undefined, bodyLookResolver({ id: "w", people: poses.map((p) => ({ id: p.id, bodyLook: "person" as const })) }));
-  const scale = (closeHeight + 10) / (1.2 * (walkers[0]?.scale ?? 1));
+  const scale = (portraitHeight * 1.6) / (1.2 * (walkers[0]?.scale ?? 1));
   const camera: Pick<SceneCamera, "scale" | "project" | "down" | "w" | "h"> = { w: 4000, h: 4000, scale, down: [0, -1, 0],
     project: ([x = 0, y = 0, z = 0]) => ({ x: 2000 + x * scale, y: 2000 - y * scale, depth: z }) };
   const faced = (parts: readonly { mesh: CityMesh }[]): number =>
@@ -120,13 +123,13 @@ test("a crowd coming close builds its new parts a few a frame, drawing the rest 
   let frames = 1, frame = first;
   while (frame.pending && frames < 2000) { frame = robotBodyFrame(camera, cityMesh(), null, walkers, Infinity, null, undefined, 0); frames++; }
   assert.ok(!frame.pending && frames > 2, "each frame builds at least one part until all are in (" + frames + " frames)");
-  assert.equal(faced(frame.traffic ?? []), closeBodies);
+  assert.equal(faced(frame.traffic ?? []), portraitLimit);
 });
 
 test("close-up parts are let go once many people have been seen close, and built again when seen again", () => {
   const close = (id: string) => lookModel("person", id)!.close;
   const first = close("memo-first");
   assert.equal(close("memo-first"), first, "held while the cache keeps it");
-  for (let i = 0; i < 120; i++) close("memo-" + i);
+  for (let i = 0; i < 400; i++) close("memo-" + i);
   assert.notEqual(close("memo-first"), first, "rebuilt after the cache let it go");
 });

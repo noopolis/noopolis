@@ -154,6 +154,11 @@ what the other folders use; when a new caller needs a file the facade does not l
 - Vehicles use paired Blender assets (`blender/build_vehicles.py`). The WebGL painter calls `vehicleFrame` before
   expanding body parts. It requests only the visible model and detail level. The original mesh remains the software
   and loading fallback. `bindFleetPart` ties a train section, door or boat to the mesh the simulation already places.
+- Emergency patrols are scenery on the session's directed traffic graph. A home-only world can use the map's
+  baked roads. Named hospitals and police stations take priority over projected approaches. The render tick
+  drives the patrol, dispatch cycle, yielding, wheels and flashes. The optional fifth argument to `streetLive`
+  is a siren mixer callback `(seconds, activeVehicles)`. Use each pose's stable id, at and response.model for
+  spatial sound. Replace all sources every call and clear on an empty list. No audio backend is installed.
 - To texture another instanced model, set `CityMesh.surfaceData` once before its first draw. Supply four floats for
   each vertex, in the same order as `vertices`: atlas u, v, roughness, metalness. Reuse the mesh across instances.
   The shared atlas in `model-surfaces.ts` has 4 by 4 cells, numbered from zero at the bottom left. Cell 0 is white.
@@ -260,7 +265,14 @@ pointer opened in full.
   model set up in Providers. The real-map city tour tells each chapter on a story card (`city-story-card.ts`) in the words of a storyteller on that
   same model (`city-story-voice.ts` through `workbench/shared/tour-storyteller.ts`: one capped call per chapter, asked
   before the camera lands), kept only when it names nothing the chapter's facts do not, else the authored narration of
-  those facts (`city-story-facts.ts`). Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
+  those facts (`city-story-facts.ts`). A design with a family story plays the tour as a short film instead (`city-film*.ts`): the story is
+  read from a household's trips (`city-film-story.ts`: someone leaves home for a place where family already is), chosen
+  when the film starts as the one the clock reaches soonest, since a jump runs the whole city ahead (about three seconds
+  an hour). The shot list (`city-film-plan.ts`) opens on aerials in the low sun, jumps the clock (`noopolis:tour-seek`)
+  behind a title card, which also waits while the browser model sets up on the GPU, and cuts between window, street and
+  aerial shots, each held to its cap. The family's
+  messages are written live by Qwen2.5 0.5B Instruct in the browser model worker (`workbench/shared/family-writer.ts`)
+  and kept only when grounded in the story's facts (`city-film-messages.ts`), else the authored line. Mind lines show in the Feed of the clock's Session activity panel. Providers (`workbench/providers/`, the store in `workbench/shared/model-providers.ts`)
   holds hosted keys, OpenAI-compatible endpoints and browser models in this browser's storage only; a project keeps
   just the provider and model id. Hosted models go through Daimon's own catalog; endpoints and browser models go
   through `scripts/chat-adapter.ts` (Pi context to OpenAI chat). Browser models fill in one decision per turn

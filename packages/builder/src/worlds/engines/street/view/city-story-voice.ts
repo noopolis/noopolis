@@ -52,7 +52,7 @@ export function storyAsk(facts: StoryFacts, city: string, earlier: readonly stri
 
 // Words that name nobody: the guide's own, and the common words a sentence opens with. Any other capital word must
 // come from the facts, so a name the model makes up at the head of a sentence is caught too.
-const PLAIN = new Set(("i i'm i'll i'd ok let's let a an the it it's its this that these those there here they their them we we're we'll " +
+export const PLAIN: ReadonlySet<string> = new Set(("i i'm i'll i'd ok let's let a an the it it's its this that these those there here they their them we we're we'll " +
   "now then meanwhile and but so as at in on by for from with without into inside outside nearby near across along around over under " +
   "above below behind beyond before after while when where who what how why just still soon today tonight every each some many most " +
   "all both few several one two three no not only even also yet watch look see follow join listen hear step take stay keep come go " +
@@ -62,7 +62,7 @@ const PLAIN = new Set(("i i'm i'll i'd ok let's let a an the it it's its this th
 
 const SELF = new Set(["i", "i'm", "i'll", "i'd", "ok"]);
 // The words of a text, lower case, apostrophes straightened and a closing 's dropped: "Ana’s 7:04" is ana, 7, 04.
-const wordsOf = (text: string): Set<string> =>
+export const wordsOf = (text: string): Set<string> =>
   new Set(text.toLowerCase().replace(/’/g, "'").split(/[^\p{L}\p{N}']+/u).map(w => w.replace(/^'+|'+$/g, "").replace(/'s$/, "")).filter(Boolean));
 
 /** A model reply as the card shows it: no thinking, markup or quotes, at most four sentences; null when it is empty, too
@@ -80,16 +80,23 @@ export function groundedStory(reply: string, facts: StoryFacts, city: string, ea
   const story = sentences.slice(0, 4).join(" ");
   if (story.length > LONGEST) return null;
   const now = wordsOf([facts.title, facts.scene, ...facts.facts, city].join(" ")), before = wordsOf(earlier.join(" "));
-  for (const [k, sentence] of sentences.slice(0, 4).entries()) {
+  return backed(sentences.slice(0, 4), now, before) ? story : null;
+}
+
+/** Whether every name and number in the sentences is a word of `now` (the facts), or for the opening sentence of
+ *  `before`. A capital word in the middle of a sentence is a name; at the head of one, only a word outside `openers`. */
+export function backed(sentences: readonly string[], now: ReadonlySet<string>, before: ReadonlySet<string> = new Set(),
+  openers: ReadonlySet<string> = PLAIN): boolean {
+  for (const [k, sentence] of sentences.entries()) {
     for (const [i, token] of sentence.split(/\s+/).entries()) {
       const head = token.replace(/^[^\p{L}\p{N}]+/u, ""), parts = [...wordsOf(token)];
       // A name in the middle of a sentence, or any number, must be a word of this chapter's facts; only the opening
       // sentence, the link, may name what an earlier scene showed.
-      const named = /^\p{Lu}/u.test(head) && !parts.every(part => (i === 0 ? PLAIN : SELF).has(part));
-      for (const part of parts) if ((named || /\d/.test(part)) && !now.has(part) && !(k === 0 && before.has(part))) return null;
+      const named = /^\p{Lu}/u.test(head) && !parts.every(part => (i === 0 ? openers : SELF).has(part));
+      for (const part of parts) if ((named || /\d/.test(part)) && !now.has(part) && !(k === 0 && before.has(part))) return false;
     }
   }
-  return story;
+  return true;
 }
 
 /** Starts the chapter's call (when there is a storyteller) and hands back its narration. */

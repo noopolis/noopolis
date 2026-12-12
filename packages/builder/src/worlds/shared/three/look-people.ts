@@ -18,8 +18,10 @@ import type { WornLook } from "./worn-look.ts";
 import { drawCloseBody } from "./look-person-torso.ts";
 import { drawCloseFace } from "./look-person-face.ts";
 import type { FaceExpression, ProfileLook } from "../../core/index.ts";
+import type { Point } from "../layout/index.ts";
 import { authoredPerson, type AuthoredPerson } from "./look-authored-person.ts";
 import type { Carry } from "./people-motion.ts";
+import { finishPerson } from "./person-surface.ts";
 
 export type { PersonPose };
 
@@ -50,7 +52,8 @@ const headSized = (draw: (m: MeshSink) => void, k: number): ((m: MeshSink) => vo
   remapped(draw, ([x = 0, y = 0, z = 0]) => [.01 + (x - .01) * k, .8 + (y - .8) * k, z * k]);
 
 // Seated people are drawn in steps of height, so a crowd on chairs still shares its parts.
-// A person's near and close parts once built (the authored models, or the drawn ones while those load).
+// A person's near and close parts, built when first drawn and held by the look cache (look-kit.ts heldMemo), which lets
+// them go when close-up bodies outgrow it.
 interface Detail { near?: CityMesh[]; close?: CityMesh[]; artNear?: AuthoredPerson | undefined; artClose?: AuthoredPerson | undefined; faces: Map<string, CityMesh> }
 
 const seatedScale = (scale: number): number => Math.round(scale * 20) / 20;
@@ -78,7 +81,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     return skins[head ? 1 : 0];
   };
   const prop = (kind: Prop): CityMesh => {
-    const built = detail();
+    const built = detailOf();
     const { rest, measures } = (built.artClose ?? built.artNear)?.skin ?? skin(false);
     const kit = kitProp(kind) && hasInteriorKit("near") ? "/kit" : "";
     const mesh = sharedPart(`person/prop/${kind}${kit}/${body}/${pose}/${scale}/${measures.armZ}`, still, (m) => drawProp(m, kind, rest));
@@ -138,14 +141,14 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   const face = (expression: FaceExpression, shut: boolean): CityMesh =>
     shared(`person/close-face/${head}/${p.presents}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}/${expression}${shut ? "/shut" : ""}`,
       still, headSized((m) => drawCloseFace(m, p.age, p, expression, shut), headScale(kid, true)), true, true);
-  // The near and close parts built so far, held by the look cache (look-kit.ts heldMemo), which may let them go.
   const held: { memo?: WeakRef<Detail> } = {};
-  const detail = (): Detail => heldMemo(held, () => ({ faces: new Map() }));
-  const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void, fitted = false): CityMesh => {
+  const detailOf = (): Detail => heldMemo(held, () => ({ faces: new Map() }));
+  const headDetail = (art: AuthoredPerson, name: string, draw: (sink: MeshSink) => void, coordinates?: WeakMap<Point, Point>): CityMesh => {
     const fit = pose === "seated" ? art.skin.rest.seat + "/" + art.skin.measures.legR : pose;
-    const mesh = sharedPart(`art/head/${fit}/${head}/${p.shape}/${soft}/${name}`, still,
-      fitted ? draw : remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
+    const mesh = sharedPart(`art/head/${fit}/${coordinates ? p.age : head}/${p.shape}/${soft}/${name}`, still,
+      coordinates ? draw : remapped(headSized(draw, headScale(kid, true)), art.headMap), true);
     mesh.skin ??= { ...art.skin, bone: bone.head };
+    if (coordinates || name.startsWith("hair/true")) finishPerson(mesh, coordinates ? "face" : "hair", coordinates);
     return mesh;
   };
   const authored = (fine: boolean): AuthoredPerson | undefined => {
@@ -154,7 +157,10 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft };
     const detail = (name: string, draw: (sink: MeshSink) => void): void => { art.parts.push(headDetail(art, name, draw)); };
     if (pose === "sleeping") {
-      if (fine) art.parts.push(headDetail(art, "sleep/" + p.eyes + p.brows + p.nose + p.mouth, art.portrait("neutral", true), true));
+      if (fine) {
+        const points = new WeakMap<Point, Point>();
+        art.parts.push(headDetail(art, "sleep/" + p.eyes + p.brows + p.nose + p.mouth, art.portrait("neutral", true, points), points));
+      }
       if (hair !== "bald") detail("sleep/hair", (sink) => drawHair(sink, skull, "short", "none"));
       return art;
     }
@@ -162,22 +168,42 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
     if (simple) detail("mid/" + simple, (sink) => drawFarHair(sink, p.age, simple, true));
     else if (hair !== "bald") detail("hair/" + fine + hair + hat, (sink) => drawHair(sink, skull, hair, hat, fine));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
-    if (glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
+    if (!fine && glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
     return art;
   };
   return {
     mid: parts(false), shirt: p.shirt, palette: p.palette, scale, prop,
-    get carry() { const d = detail(); return (d.artClose ?? d.artNear)?.carry; },
-    get near() { const d = detail(); return (d.artNear ??= authored(false))?.parts ?? (d.near ??= parts(true)); },
-    get close() { const d = detail(); return (d.artClose ??= authored(true))?.parts ?? (d.close ??= closeParts(d.near ??= parts(true))); },
+    get carry() { const d = detailOf(); return (d.artClose ?? d.artNear)?.carry; },
+    get near() { const d = detailOf(); return (d.artNear ??= authored(false))?.parts ?? (d.near ??= parts(true)); },
+    get close() { const d = detailOf(); return (d.artClose ??= authored(true))?.parts ?? (d.close ??= closeParts(d.near ??= parts(true))); },
     face: (expression, shut = false) => {
       if (pose === "sleeping") return undefined;
-      const d = detail(), art = d.artClose ??= authored(true);
-      if (art) return headDetail(art, "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut,
-        art.portrait(expression, shut), true);
+      const d = detailOf(), { faces } = d, artClose = d.artClose ??= authored(true);
+      if (artClose) {
+        const key = "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut;
+        const held = faces.get(key);
+        if (held) return held;
+        const jaw = new WeakMap<Point, number>(), points = new WeakMap<Point, Point>();
+        const mesh = headDetail(artClose, key, artClose.portrait(expression, shut, points, jaw), points);
+        if (expression === "talking" && !mesh.skin?.buffer) {
+          const weights = new WeakMap<Point, readonly [number, number]>(), buffer = new Float32Array(mesh.vertexCount * 2);
+          let cursor = 0;
+          for (const { points } of mesh.faces) for (let i = 1; i + 1 < points.length; i++) {
+            for (const point of [points[0]!, points[i]!, points[i + 1]!]) {
+              const pair = [bone.head, bone.jaw + .995 * (jaw.get(point) ?? 0)] as const;
+              weights.set(point, pair);
+              buffer.set(pair, cursor);
+              cursor += 2;
+            }
+          }
+          mesh.skin = { ...artClose.skin, weights, buffer };
+        }
+        faces.set(key, mesh);
+        return mesh;
+      }
       const key = shut ? expression + "/shut" : expression;
-      let mesh = d.faces.get(key);
-      if (!mesh) d.faces.set(key, mesh = face(expression, shut));
+      let mesh = faces.get(key);
+      if (!mesh) faces.set(key, mesh = face(expression, shut));
       return mesh;
     },
   };

@@ -1,5 +1,5 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame } from "../../core/index.ts";
+import { crowdCounts, faceNow, liveSummary, liveWorn, normalizeLiveFrame, speechAt, type SpeechPose } from "../../core/index.ts";
 import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
@@ -47,7 +47,7 @@ export interface LiveLayer {
   // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
   // `idle` is the idle bodies' clock in seconds (body-idle.ts idleSeconds).
   readonly motion: { tick: number; idle: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
-    face(id: string): FaceExpression } | null;
+    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression } | null;
   dispose(): void;
 }
 
@@ -264,10 +264,13 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
       if (!frame) return null;
       const worn = dressed(frame), now = performance.now(), sentiments = frame.sentiments;
       // A speaker's mouth moves while their line is up (still, with reduced motion); otherwise the face shows the mood.
-      const talking = new Set(reduced.matches ? [] : shownLines(now).filter((line) => line.until > now).map((line) => line.agent));
-      const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, talking.has(id), now);
+      const speech = new Map<string, SpeechPose>();
+      if (!reduced.matches) for (const line of shownLines(now)) {
+        if (!line.note && line.until > now) speech.set(line.agent, speechAt(line, now));
+      }
+      const face = (id: string): FaceExpression => faceNow(id, sentiments?.[id]?.sentiment, speech.has(id), now);
       const idle = idleSeconds(frame.renderTick, frame.tickSeconds, frame.playbackSecondsPerTick);
-      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face };
+      return { tick: frame.renderTick, idle, minute: frame.daylight?.minute ?? frame.localMinute, reducedMotion: reduced.matches, ...(worn && { worn }), face, speech };
     },
     dispose() {
       clear();
