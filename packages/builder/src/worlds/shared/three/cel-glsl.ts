@@ -78,6 +78,13 @@ vec3 celInk(highp sampler2D depth, vec2 uv, vec2 texel, float d, float r) {
 }
 `;
 
+/** How strong ink and rim light are at `scale` CSS pixels per world unit: thinner as the camera pulls back, so a
+ * whole city seen from afar never turns dark with lines. The pixel look's own linework fades the same way. */
+export function celInkWeight(scale: number): number {
+  const t = Math.max(0, Math.min(1, (scale - 2.5) / 8.5));
+  return 0.32 + 0.68 * t * t * (3 - 2 * t);
+}
+
 export interface CelLens {
   readonly lens: readonly [number, number, number];
   readonly range: number;

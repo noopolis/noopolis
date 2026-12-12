@@ -12,7 +12,7 @@ import {
   WebGLRenderTarget, type RawShaderMaterial, type Texture, type WebGLRenderer,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
-import { celLens, celLensUniforms, setCelLens } from "./cel-glsl.ts";
+import { celInkWeight, celLens, celLensUniforms, setCelLens } from "./cel-glsl.ts";
 import { PIXEL_BLIT_FS, PIXEL_QUANTIZE_FS } from "./pixel-post-shaders.ts";
 import { ScreenPass, screenMaterial } from "./post-pass.ts";
 
@@ -126,7 +126,7 @@ export class PixelPostPass {
     qu["tDepth"]!.value = this.depthTex;
     qu["uLowSize"]!.value = [snapped.lowW, snapped.lowH];
     qu["uDitherOrigin"]!.value = [snapped.ditherOriginX, snapped.ditherOriginY];
-    qu["uEdgeWeight"]!.value = 0.32 + 0.68 * smoothstep(2.5, 11.0, view.scale);
+    qu["uEdgeWeight"]!.value = celInkWeight(view.scale);
     qu["uReach"]!.value = Math.max(reach, 1);
     qu["uNightGlow"]!.value = nightGlow;
     qu["uToneSteps"]!.value = 12 - 3 * zoomMix;

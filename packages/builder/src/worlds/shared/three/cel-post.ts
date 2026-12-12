@@ -10,7 +10,7 @@ import {
   WebGLRenderTarget, type RawShaderMaterial, type Texture, type WebGLRenderer,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
-import { CEL_GLSL, celLens, celLensUniforms, setCelLens } from "./cel-glsl.ts";
+import { CEL_GLSL, celInkWeight, celLens, celLensUniforms, setCelLens } from "./cel-glsl.ts";
 import { ScreenPass, screenMaterial } from "./post-pass.ts";
 
 /** Ink line width in CSS pixels, the same at every zoom and pixel ratio. */
@@ -21,6 +21,7 @@ uniform sampler2D tColor;
 uniform highp sampler2D tDepth;
 uniform vec2 uTexel;
 uniform float uLine;
+uniform float uInk;
 uniform float uNightGlow;
 ${CEL_GLSL}
 in vec2 vUv;
@@ -42,9 +43,9 @@ void main() {
     vec3 wide = celInk(tDepth, vUv, uTexel, d, uLine);
     vec3 thin = celInk(tDepth, vUv, uTexel, d, 0.5 * uLine);
     // Two radii give the outline a soft outer half; creases use the thin radius so they read as wide as outlines.
-    float ink = max(0.5 * (wide.x + thin.x), 0.45 * thin.z) * (1.0 - 0.85 * emissive);
+    float ink = max(0.5 * (wide.x + thin.x), 0.45 * thin.z) * uInk * (1.0 - 0.85 * emissive);
     col = mix(col, col * 0.16, ink);
-    col += (col * 0.32 + 0.02) * thin.y * (1.0 - ink) * (1.0 - 0.6 * uNightGlow);
+    col += (col * 0.32 + 0.02) * thin.y * uInk * (1.0 - ink) * (1.0 - 0.6 * uNightGlow);
   }
   fragColor = vec4(clamp(col, 0.0, 1.0), src.a);
 }`;
@@ -65,6 +66,7 @@ export class CelPostPass {
       tDepth: { value: null as Texture | null },
       uTexel: { value: [1, 1] },
       uLine: { value: CEL_LINE_CSS },
+      uInk: { value: 1 },
       uNightGlow: { value: 0 },
       ...celLensUniforms(),
     }, { depthTest: true, depthWrite: true, depthFunc: AlwaysDepth });
@@ -90,6 +92,7 @@ export class CelPostPass {
     u["tDepth"]!.value = this.depth;
     u["uTexel"]!.value = [1 / this.target.width, 1 / this.target.height];
     u["uLine"]!.value = CEL_LINE_CSS * ratio;
+    u["uInk"]!.value = celInkWeight(view.scale);
     u["uNightGlow"]!.value = nightGlow;
     setCelLens(u, celLens(view, reach, 1 / ratio));
     this.screen.draw(this.material, null, true);
