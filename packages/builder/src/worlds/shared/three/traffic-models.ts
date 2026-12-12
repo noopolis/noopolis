@@ -108,7 +108,6 @@ export interface TrafficPose {
 export interface TrafficBody extends RobotBody {
   id: string;
 }
-
 export interface FleetState {
   pose: TrafficPose;
   looks?: LiveLooks | undefined;
@@ -263,7 +262,6 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   "jr-e235": (m) => { jrCommuterCar(m, "jr-e235"); }, "jr-e233": (m) => { jrCommuterCar(m, "jr-e233"); },
   "jr-e233-kt": (m) => { jrCommuterCar(m, "jr-e233-kt"); }, "jr-e231-sobu": (m) => { jrCommuterCar(m, "jr-e231-sobu"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
-
 const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {

@@ -33,9 +33,9 @@ const GOLDEN: Golden = {
   // use mapped shops. Broader shopping hours and staggered arrivals match four weekday morning counters.
   // Local errands use multiple doors, two-way demand and shorter departure windows.
   // Six weekday counters and the walking time budget now govern errands and departures.
-  // Retaken with the bridge piers, building drift fixes and cafes furnished in metres.
-  sessionBytes: 2647744,
-  session: "30f856f521b10d53",
+  // Retaken with the bridge piers, building drift fixes and cafes furnished in metres, and no talk while asleep.
+  sessionBytes: 2647167,
+  session: "467deceb08becdb7",
 };
 
 describe("Amsterdam golden: session", () => {
