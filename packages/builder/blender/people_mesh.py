@@ -3,11 +3,12 @@ import bpy
 from mathutils import Vector
 from people_tailoring import light
 
-# Lengthen the rib cage up to the shoulder line. Move sleeves, straps and pivots
-# with the same profile, easing out at the jaw and leaving the seat fit fixed.
+# Carry the neckline up the trapezius, leaving a sloping deltoid cap.
+# The same deformation applies to straps and pivots.
 def shoulder_line(x, y, z):
     lift = min(1, max(0, (y - .57) / .175), max(0, (.837 - y) / .059))
-    return x, y + .014 * lift, z
+    slope = min(1, max(0, (abs(z) - .026) / .08))
+    return x, y + lift * (.028 - .022 * slope), z
 
 
 JOINTS = [
@@ -62,7 +63,10 @@ class Model:
     def build(self, paint, positions, triangles, weights, shade):
         mesh = bpy.data.meshes.new(self.name)
         if self.name not in ("head", "quilt"):
-            positions = [shoulder_line(*point) for point in positions]
+            # Body seams share a four-unit grid in the GLB's signed 16-bit space.
+            # Keep full precision on the face for eyelid and lip contacts.
+            grid = 1.6 * 4 / 32767
+            positions = [tuple(round(c / grid) * grid for c in shoulder_line(*point)) for point in positions]
         mesh.from_pydata(positions, [], triangles)
         mesh.update()
         assert not mesh.validate(), self.name

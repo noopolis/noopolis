@@ -66,7 +66,7 @@ test("the five adult builds vary hip and chest proportions at both distances", (
         const torso = lookModel("person", samples.get(shape)!, "standing", false, undefined, profile)![level][0]!;
         const points = torso.faces.flatMap(face => face.points);
         const width = (y: number): number => Math.max(...points.filter(p => Math.abs(p[1]! - y) < .012).map(p => p[2]!));
-        return width(.461) / width(.683);
+        return width(.513) / width(.711);
       };
       assert.ok(ratio("curvy") > ratio("average") * 1.05);
       assert.ok(ratio("broad") < ratio("average") * .94);
@@ -92,10 +92,32 @@ test("the two scarf tails stay outside each fitted chest", () => {
       Object.assign(person, { physique, scarf: true, bag: "none", tray: undefined, cane: false });
       const { parts } = authoredPerson(person, frameOf(person.build, person.age, presents), "standing", 1, close, undefined)!;
       const chest = (mesh: CityMesh): number[] => mesh.faces.flatMap(face => face.points)
-        .filter(p => p[1]! > .63 && p[1]! < .71).map(p => p[0]!);
+        .filter(p => p[1]! > .658 && p[1]! < .738).map(p => p[0]!);
       const shirt = chest(parts[0]!), scarf = chest(parts.at(-1)!);
       assert.ok(shirt.length && scarf.length);
       assert.ok(Math.min(...scarf) > Math.max(...shirt), physique + " " + presents + " " + close);
     }
+  }
+});
+
+test("the pelvis, knee and shoulder slope follow the standing proportions on both kits", () => {
+  const outfit = { set: "#17151a", glow: false, shoes: "#141215", lips: "#a8283a", full: false };
+  const model = lookModel("person", "win.11584.2.0", "standing", false, { top: "bra", legs: "briefs", outfit },
+    { presents: "woman", years: 31, picks: {}, key: "shoulder" })!;
+  for (const [body, arms, legs, head] of [model.near, model.close]) {
+    const points = (part: CityMesh): Point[] => part.faces.flatMap(f => f.points);
+    const crown = Math.max(...points(head!).map(p => p[1]!));
+    const { joints } = body!.skin!.rest;
+    assert.ok(joints[bone.pelvis]![1] > .50 * crown);
+    assert.ok(joints[bone.shin[0]!]![1] > .27 * crown);
+    const shoulder = Math.max(...points(arms!).map(p => p[1]!));
+    const neck = points(body!).filter(p => p[1]! > shoulder + .02 && p[1]! < shoulder + .05);
+    assert.ok(neck.length && Math.max(...neck.map(p => Math.abs(p[2]!))) < .078);
+    const width = (y: number): number => {
+      const z = points(legs!).filter(p => p[2]! > 0 && Math.abs(y - p[1]!) < .012).map(p => p[2]!);
+      assert.ok(z.length);
+      return Math.max(...z) - Math.min(...z);
+    };
+    assert.ok(width(.208) > 1.5 * width(.077), "the calf must taper into the ankle");
   }
 });
