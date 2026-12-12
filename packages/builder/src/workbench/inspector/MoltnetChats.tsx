@@ -28,7 +28,7 @@ function Thread({ s, inbox, room, self, back }: { s: Society; inbox: MoltnetInbo
             return (
               <li key={m.id} className={mine ? "is-mine" : ""} data-source={m.source}>
                 {!mine && <span className="moltnet-from">{phoneName(s, inbox, m.from.id)}</span>}
-                {card && <CardImage card={card} size={48} />}
+                {card && <CardImage card={card} size={120} />}
                 <p>{textOf(m)}</p>
                 <time>{clock(m.minute)}{m.source === "run" ? " · from the run" : ""}</time>
               </li>

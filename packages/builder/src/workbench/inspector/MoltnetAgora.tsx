@@ -23,7 +23,7 @@ function Post({ s, inbox, post, at, of, keep }: PostProps): React.JSX.Element {
     <article ref={keep} className="moltnet-post" data-source={post.source} tabIndex={0} aria-posinset={at} aria-setsize={of}
       aria-label={`${author}, ${clock(post.minute)}`}>
       <div className="moltnet-post-head"><Avatar name={author} id={post.author} size="sm" /><strong>{author}</strong><time>{clock(post.minute)}</time></div>
-      {post.card && <CardImage card={post.card} size={48} />}
+      {post.card && <CardImage card={post.card} size={192} />}
       <p>{post.text}</p>
       <p className="moltnet-reach">{seenBy(post.reach)}</p>
       {post.replies.length > 0 && (
@@ -85,7 +85,7 @@ export function MoltnetProfile({ s, person, inbox }: { s: Society; person: Perso
       </dl>
       {mine.length ? <div className="moltnet-grid" role="feed" aria-label={`Posts in the ${AGORA}`}>{mine.map((p, i) => (
         <article key={p.id} tabIndex={0} aria-posinset={i + 1} aria-setsize={mine.length} aria-label={`Post at ${clock(p.minute)}, ${seenBy(p.reach)}`}>
-          {p.card && <CardImage card={p.card} size={48} />}<span>{p.text}</span>
+          {p.card && <CardImage card={p.card} size={64} />}<span>{p.text}</span>
         </article>
       ))}</div> : <Empty icon="phone">{person.name} has not posted in the {AGORA} yet today.</Empty>}
     </section>

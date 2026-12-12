@@ -2,7 +2,7 @@
 // phone's 16 by 32 screen. The chats list, a thread's bubbles, a post in the Agora with its painted card, or a call.
 // Built from the same PhoneScreen the sidebar's Phone tab renders, kept once per picture key.
 import { moltnetTones as t } from "@noopolis/ui";
-import { cardRects, CARD_GRID, paintInto, paintRects, screenPictureKey, type Picture, type PhoneScreen, type PaintRect } from "../layout/index.ts";
+import { cardPicture, pasteInto, paintRects, screenPictureKey, type Picture, type PhoneScreen, type PaintRect } from "../layout/index.ts";
 
 const W = 16, H = 32;
 const tone = (screen: PhoneScreen, k: number): string => t.tones[(screen.tone + k) % t.tones.length]!;
@@ -43,7 +43,7 @@ export function phonePicture(screen: PhoneScreen): Picture {
   if (found) return found;
   const body = screen.view === "chats" ? chats(screen) : screen.view === "thread" ? thread(screen) : screen.view === "call" ? call(screen) : agora(screen);
   const picture = paintRects(W, H, [[0, 0, W, H, t.bg], ...(screen.view === "call" ? [] : bar), ...body]);
-  if (screen.view === "agora" && screen.card) paintInto(picture, [1, 11, 14, 14], cardRects(screen.card), CARD_GRID);
+  if (screen.view === "agora" && screen.card) pasteInto(picture, 1, 11, cardPicture(screen.card, 14));
   if (kept.size > 128) kept.clear();
   kept.set(key, picture);
   return picture;

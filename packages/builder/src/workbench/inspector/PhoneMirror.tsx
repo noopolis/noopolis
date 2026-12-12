@@ -60,7 +60,7 @@ function Post({ s, inbox, screen }: { s: Society; inbox: MoltnetInbox; screen: P
   return (
     <div className="phone-post">
       <div className="phone-screen-title"><Avatar name={author} id={post?.author ?? "friend"} size="sm" /><strong>{author}</strong></div>
-      {screen.card && <CardImage card={screen.card} size={48} />}
+      {screen.card && <CardImage card={screen.card} size={160} />}
       <p>{post ? post.text : "This is us"}</p>
     </div>
   );

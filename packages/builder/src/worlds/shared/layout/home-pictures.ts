@@ -19,6 +19,15 @@ export function paintInto(target: Picture, region: readonly [number, number, num
   return target;
 }
 
+/** Copies `picture` onto `target` with its top left corner at (`x`, `y`). */
+export function pasteInto(target: Picture, x: number, y: number, picture: Picture): Picture {
+  for (let row = 0; row < picture.height && y + row < target.height; row++) {
+    const width = Math.min(picture.width, target.width - x) * 4;
+    target.data.set(picture.data.subarray(row * picture.width * 4, row * picture.width * 4 + width), ((y + row) * target.width + x) * 4);
+  }
+  return target;
+}
+
 /** A new picture `width` by `height` of `rects` laid out on a `gridW` by `gridH` grid (by default its own pixels). */
 export const paintRects = (width: number, height: number, rects: readonly PaintRect[], gridW = width, gridH = gridW === width ? height : gridW): Picture =>
   paintInto({ width, height, data: new Uint8Array(width * height * 4) }, [0, 0, width, height], rects, gridW, gridH);

@@ -38,7 +38,7 @@ const SCENE_WORDS: Readonly<Record<AgoraCard["scene"], string>> = {
   sky: "the sky", work: "a desk at work", meme: "a meme of a laughing cat",
 };
 
-/** A painted card, as large as its box: painted from the same blocks as the card on the phone in a hand. */
+/** A painted card, as large as its box: painted like the card on the phone in a hand. */
 export function CardImage({ card, size = 48 }: { card: AgoraCard; size?: number }): React.JSX.Element {
   const ref = React.useRef<HTMLCanvasElement>(null);
   React.useEffect(() => {

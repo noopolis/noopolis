@@ -19,7 +19,7 @@
 .moltnet-avatar[data-tone="2"] { --avatar-tone: var(--moltnet-amber); }
 .moltnet-avatar[data-tone="3"] { --avatar-tone: var(--moltnet-coral); }
 .moltnet-avatar[data-tone="4"] { --avatar-tone: var(--moltnet-green-hi); }
-.moltnet-card { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius-sm); image-rendering: pixelated; background: var(--moltnet-panel-2); }
+.moltnet-card { display: block; width: 100%; aspect-ratio: 1; border-radius: var(--radius-sm); background: var(--moltnet-panel-2); }
 
 /* The mirrored screen: a phone in Moltnet's colours. */
 .phone-mirror { margin: 0; display: grid; justify-items: center; gap: var(--space-2); }
