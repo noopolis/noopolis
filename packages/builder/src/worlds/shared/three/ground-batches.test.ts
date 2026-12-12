@@ -12,7 +12,7 @@ it.each([true, false])("preserves layer order through the water pass and overflo
     for (let i = 0; i < size; i++) draw(mode, starts[a + i]!, counts[b + i]!);
   }) };
   const gl = { getExtension: () => multi ? extension : null, drawArrays: draw, TRIANGLES: 4 } as unknown as WebGLRenderingContext;
-  const batches = new GroundBatches(gl, 12), land = new MeshBasicMaterial(), hole = new MeshBasicMaterial();
+  const batches = new GroundBatches(gl, 12, 1), land = new MeshBasicMaterial(), hole = new MeshBasicMaterial();
   const a = tile(6), b = tile(6), c = tile(3);
   for (const t of [a, b, c]) expect(batches.store(t, new Float32Array(t.ground * 7))).toBe(t !== c);
   batches.begin();
@@ -52,6 +52,23 @@ it("reverses triangles only inside each tile layer at its allocated offset", () 
     const data = mesh.geometry.getAttribute("position");
     expect([0, 3, 6, 9].map(i => data.getX(i))).toEqual([100, 22, 1, 43]);
   })).toBe(true);
+  batches.dispose();
+  material.dispose();
+});
+
+it("breaks a run at page boundaries and rebinds pooled runs to the next frame's data", () => {
+  const batches = new GroundBatches({ getExtension: () => null } as unknown as WebGLRenderingContext, 6, 2);
+  const a = tile(6), b = tile(6), material = new MeshBasicMaterial();
+  expect(batches.store(a, new Float32Array(42).fill(1))).toBe(true);
+  expect(batches.store(b, new Float32Array(42).fill(2))).toBe(true);
+  const order: number[] = [];
+  for (const tiles of [[a, b, a], [b, a]]) {
+    batches.begin();
+    for (const t of tiles) batches.add(t, 0, 3, material, 0, mesh => {
+      order.push(mesh.geometry.getAttribute("position").getX(0));
+    });
+  }
+  expect(order).toEqual([1, 2, 1, 2, 1]);
   batches.dispose();
   material.dispose();
 });
