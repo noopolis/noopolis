@@ -53,6 +53,8 @@ const STEP_MS = 100, DIP_MS = 320, SETTLE_MS = 1600, SEEK_WAIT_MS = 45000;
 const CALM_FRAMES = 3, CALM_FRAME_MS = 20;
 // When a message's bubble shows it is being typed, and how long it waits for the model's words before the authored ones.
 const TYPING_S = 1, MODEL_WAIT_S = 4.5;
+// How long the opening card waits for the browser model to load: a model in the browser's cache loads well within it.
+const MODEL_HOLD_MS = 10000;
 // The clock's pace while it jumps (its last steps land near the minute asked for), before the story and after the
 // family meets, and how far a new pace must differ from the last to be asked for.
 const JUMP = 1, CALM = 6, PACE_STEP = 1.25, PACE_EVERY_MS = 1500;
@@ -60,9 +62,10 @@ const JUMP = 1, CALM = 6, PACE_STEP = 1.25, PACE_EVERY_MS = 1500;
 const LATE = 3;
 const SLOW_DRIFT: Drift = { yaw: .02, zoom: .99 }, OPEN_DRIFT: Drift = { yaw: .03, zoom: .985 };
 
-function el(className: string): HTMLDivElement {
+function el(className: string, text = ""): HTMLDivElement {
   const node = document.createElement("div");
   node.className = className;
+  node.textContent = text;
   return node;
 }
 const clockText = (minute: number): string => Math.floor(minute / 60) % 24 + ":" + String(Math.floor(minute % 60)).padStart(2, "0");
@@ -181,19 +184,22 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     index = next;
     const shot = shots[index];
     if (!shot) return finish();
-    if (shot.at && !near(shot.at.minute)) {
+    // The opening also waits behind its card while the browser model loads: setting it up on the GPU holds frames back.
+    const hold = index === 0 && !!d.writer?.loading();
+    if (shot.at && (hold || !near(shot.at.minute))) {
       // Behind the veil, the title card names the time while the clock jumps there. The jump starts once the veil is
       // dark: the page takes the jumped world in at once, which on some GPUs holds frames back for a second or more.
       jumping = cutting = true;
-      title.textContent = shot.at.label + ", " + clockText(shot.at.minute);
+      title.replaceChildren(shot.at.label + ", " + clockText(shot.at.minute));
+      if (hold) title.append(el("city-film-title-note", "Loading the small model in your browser…"));
       title.hidden = false;
       title.dataset["state"] = "in";
       shade(true);
-      const minute = shot.at.minute;
+      const minute = shot.at.minute, jump = !near(minute);
       waitFrom = performance.now() + DIP_MS;
       window.setTimeout(() => {
         if (!playing || !jumping) return;
-        d.seek(minute);
+        if (jump) d.seek(minute);
         d.pace(paced = JUMP);
       }, DIP_MS);
       return;
@@ -260,7 +266,8 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const shot = shots[index];
     if (!shot) return;
     if (jumping) {
-      if (!near(shot.at?.minute ?? 0) && performance.now() - waitFrom < SEEK_WAIT_MS) return;
+      const waited = performance.now() - waitFrom;
+      if (!near(shot.at?.minute ?? 0) && waited < SEEK_WAIT_MS || index === 0 && d.writer?.loading() && waited < MODEL_HOLD_MS) return;
       jumping = false;
       title.dataset["state"] = "out";
       return run(shot);
