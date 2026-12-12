@@ -1,8 +1,10 @@
-// Cel shading over the current look: the scene draws into a full-resolution target (multisampled like the canvas)
-// with a depth texture, and one screen pass lays it on the canvas with ink outlines from depth, light folded into
-// flat bands that keep each surface's own colour, a highlight band and rim light on ridges. The pass writes the scene's
-// depth, so names, signs and walker dots drawn after it land sharp on top with exact occlusion, as in the pixel look.
+// Cel shading over the current look: the scene draws into a full-resolution target with a depth texture, and one
+// screen pass lays it on the canvas with ink outlines from depth, light folded into flat bands that keep each
+// surface's own colour, a highlight band and rim light on ridges. The pass writes the scene's depth, so names, signs
+// and walker dots drawn after it land sharp on top with exact occlusion, as in the pixel look.
 // Nothing is allocated until cel shading first draws; with it off the current look draws straight to the canvas.
+// The target is not multisampled: resolving four samples of colour and depth cost about 1 ms a frame at DPR 2 on a
+// desktop GPU against nothing measurable for the pass itself, and the ink already covers the silhouettes.
 import {
   AlwaysDepth, DepthStencilFormat, DepthTexture, NearestFilter, UnsignedByteType, UnsignedInt248Type, Vector2,
   WebGLRenderTarget, type RawShaderMaterial, type Texture, type WebGLRenderer,
@@ -104,10 +106,9 @@ export class CelPostPass {
     const depth = new DepthTexture(width, height, UnsignedInt248Type);
     depth.format = DepthStencilFormat;
     depth.minFilter = depth.magFilter = NearestFilter;
-    const antialias = this.renderer.getContext().getContextAttributes()?.antialias ?? false;
     this.depth = depth;
     this.target = new WebGLRenderTarget(width, height, {
-      type: UnsignedByteType, depthBuffer: true, stencilBuffer: true, depthTexture: depth, samples: antialias ? 4 : 0,
+      type: UnsignedByteType, depthBuffer: true, stencilBuffer: true, depthTexture: depth,
       minFilter: NearestFilter, magFilter: NearestFilter,
     });
   }

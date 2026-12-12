@@ -56,11 +56,12 @@ void main() {
   if (d < 0.9999) {
     float emissive = smoothstep(0.62, 0.92, lum) * uNightGlow;
     vec3 ink = celInk(tDepth, vUv, 1.0 / uLowSize, d, 1.0);
-    float dark = max(ink.x, 0.45 * ink.z) * (1.0 - 0.85 * emissive);
+    // Ink thins out as the camera pulls back, like the pixel look's own linework, so the whole city never turns dark.
+    float dark = max(ink.x, 0.45 * ink.z) * uEdgeWeight * (1.0 - 0.85 * emissive);
     float v = max(col.r, max(col.g, col.b));
     col = mix(celTone(col, celBand(v, mix(1.0, 2.0, uNightGlow), 0.1)), col, emissive);
     col = mix(col, col * 0.16, dark);
-    col += (col * 0.32 + 0.02) * ink.y * (1.0 - dark) * (1.0 - 0.6 * uNightGlow);
+    col += (col * 0.32 + 0.02) * ink.y * uEdgeWeight * (1.0 - dark) * (1.0 - 0.6 * uNightGlow);
     col = clamp(col, 0.0, 1.0);
   }
 #else
