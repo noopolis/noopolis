@@ -1,4 +1,5 @@
-// Lossless EXT_meshopt_compression for the close body kit. Keep index order for the per-corner shade and skin data.
+// EXT_meshopt_compression for the close kit. Triangle coding can rotate a face's three corners
+// together. Paint is constant per face, shade and skin follow the vertex indices.
 import { readFileSync, writeFileSync } from "node:fs";
 import { MeshoptEncoder } from "meshoptimizer";
 
@@ -10,6 +11,8 @@ const doc = JSON.parse(bytes.toString("utf8", 20, end));
 const bin = bytes.subarray(end + 8);
 const extension = "EXT_meshopt_compression";
 const packed = [];
+// Several builds have the same topology, part labels or skin weights.
+const shared = new Map();
 let length = 0;
 await MeshoptEncoder.ready;
 for (const view of doc.bufferViews) {
@@ -17,11 +20,17 @@ for (const view of doc.bufferViews) {
   const index = view.target === 34963;
   const byteStride = index ? 2 : view.byteStride ?? 4;
   const count = view.byteLength / byteStride;
-  const mode = index ? "INDICES" : "ATTRIBUTES";
+  const mode = index ? "TRIANGLES" : "ATTRIBUTES";
   const source = bin.subarray(offset, offset + view.byteLength);
-  const data = MeshoptEncoder.encodeGltfBuffer(source, count, byteStride, mode, 0);
+  const key = mode + byteStride + ":" + source.toString("base64");
   view.buffer = 1;
+  if (shared.has(key)) {
+    view.extensions = shared.get(key);
+    continue;
+  }
+  const data = MeshoptEncoder.encodeGltfBuffer(source, count, byteStride, mode, 0);
   view.extensions = { [extension]: { buffer: 0, byteOffset: length, byteLength: data.length, byteStride, count, mode } };
+  shared.set(key, view.extensions);
   const padding = (4 - data.length % 4) % 4;
   packed.push(data, Buffer.alloc(padding));
   length += data.length + padding;

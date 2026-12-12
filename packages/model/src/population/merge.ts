@@ -36,6 +36,7 @@ export interface ResolvedLeafGroup {
   work?: AnchorSpec;
   activities: PopulationActivity[];
   dress?: string;
+  flowWindowSeconds?: number;
   walkSpeed?: SpeedSpread;
   marginMinutes?: DurationSpread;
   learn?: number;
@@ -256,6 +257,7 @@ export function resolvePopulationGroups(input: PopulationSettings): ResolvedLeaf
       ...(!railOrigin && (group.home ?? inherited.home) ? { home: group.home ?? inherited.home } : {}),
       ...(group.work ?? inherited.work ? { work: group.work ?? inherited.work } : {}),
       ...(group.dress ?? inherited.dress ? { dress: group.dress ?? inherited.dress } : {}),
+      ...((group.flowWindowSeconds ?? inherited.flowWindowSeconds) !== undefined && { flowWindowSeconds: group.flowWindowSeconds ?? inherited.flowWindowSeconds }),
       ...(group.walkSpeed ?? inherited.walkSpeed ? { walkSpeed: group.walkSpeed ?? inherited.walkSpeed } : {}),
       ...(group.marginMinutes ?? inherited.marginMinutes ? { marginMinutes: group.marginMinutes ?? inherited.marginMinutes } : {}),
       ...(group.learn ?? inherited.learn !== undefined ? { learn: group.learn ?? inherited.learn } : {}),

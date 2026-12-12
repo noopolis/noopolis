@@ -8,6 +8,7 @@ import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { masonryChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const facadeFloats = 10;
@@ -100,6 +101,9 @@ uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float opacity;
 uniform float facadeMode;
+// Opened windows (scene-frame.ts OpenWindows): origin x and z, cell and size (0 for none), and their storey bits.
+uniform vec4 openArea;
+uniform sampler2D openGrid;
 out vec4 fragColor;
 ${skyFragmentChunk(true)}
 ${lightChunk(true)}
@@ -111,6 +115,8 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
+${streetUniforms}
+${masonryChunk}
 ${facadeInteriorChunk}
 ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
@@ -122,6 +128,11 @@ void main(){
 #endif
   if(lodHidden()) discard;
   float seed=kind.x,style=kind.y,bay=kind.w;
+  // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
+  // windows, a string course at each floor, a cornice band over a rusticated ground floor.
+  bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
+  bool zinc=localFront&&seed>=256.;
+  bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
   vec3 rawN=cross(dFdx(point),dFdy(point));
@@ -146,18 +157,13 @@ void main(){
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
   }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);
-  vec3 wallAlbedo=albedo;
-  vec3 color=sunShade(albedo,N,false,shadowVis);`}
+  vec3 wallAlbedo=streetFinish&&style<4.5&&!zinc?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed,stucco):albedo;
+  vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5&&facadeMode<1.5;
-  // Gruenderzeit stucco (mode 2): house and shop fronts get tall windows in stucco surrounds, hoods over the upper
-  // windows, a string course at each floor, a cornice band over a rusticated ground floor.
-  bool localFront=facadeMode>2.5&&style>.5&&style<3.5;
-  bool zinc=localFront&&seed>=256.;
-  bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
   bool house=style<3.5;
   bool curtain=style>6.5;
   float ground=classical?1.55:(style>5.5&&!curtain?1.6:1.65),storey=classical?1.18:(style>5.5&&!curtain?1.6:1.3);
@@ -305,6 +311,15 @@ void main(){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
+  if(streetFinish&&shows&&house&&!redLit&&!zinc&&!stucco){
+    float reach=span(x,-hw-.056,hw+.056,wx)*obs;
+    float lintel=reach*span(y,hi,hi+.078,wy);
+    float under=reach*span(y,lo-.135,lo-.07,wy);
+    detail*=1.-.26*under;
+    detail=mix(detail,trim*.77,lintel);
+    detail*=1.-.31*reach*span(y,hi,hi+.017,wy);
+    trim*=1.-.21*span(y,lo-.07,lo-.046,wy)*obs;
+  }
   if(localFront){
     float wear=rand(seed,col,8.);
     float width=along*bay;
@@ -373,6 +388,15 @@ void main(){
   vec3 colour=mix(far,detail,cell);
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6) discard;
+  // A window someone has opened: the lit room drawn behind it shows through.
+  if(openArea.w>0.&&k>.5&&k<32.5&&pane>.6){
+    vec2 g=(point.xz-openArea.xy)/openArea.z;
+    if(min(g.x,g.y)>=0.&&max(g.x,g.y)<openArea.w){
+      vec4 b=floor(texelFetch(openGrid,ivec2(g),0)*255.+.5);
+      float s=k-1.,c=floor(s/8.),v=c<.5?b.x:c<1.5?b.y:c<2.5?b.z:b.w;
+      if(mod(floor(v/exp2(mod(s,8.))),2.)>.5) discard;
+    }
+  }
   fragColor=vec4(skyTint(colour),opacity);
 }`;
 }

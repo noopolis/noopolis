@@ -51,24 +51,26 @@ def shape_rings(rings, step=.012):
     yield rings[-1]
 
 
-def shirt(kind):
+def shirt(kind, fine):
     def shape(x, y, z, angle):
         c, s = math.cos(angle), math.sin(angle)
         front, back = max(0, c), max(0, -c)
         side = abs(z)
-        pec = .009 if kind == "woman" else .002 if kind == "child" else .006
-        x += pec * front * mound(side, .038, .034) * mound(y, .659, .038)
+        pec = .018 if kind == "woman" else .002 if kind == "child" else .009
+        x += pec * front * mound(side, .04, .044) * mound(y, .665, .043)
         x -= .005 * back * mound(side, .04, .028) * mound(y, .693, .048)
-        x += (.011 if kind == "elder" else .004) * front * mound(y, .539, .048)
+        x += (.013 if kind == "elder" else .004) * front * mound(y, .539, .048)
         x -= .004 * front * mound(y, .746 - side * .14, .01)
         x += .002 * front * mound(y, .755 - side * .14, .014)
-        tension = math.sin(angle * 5 + y * 18) * .004 * mound(y, .59, .093)
+        if not fine:
+            return x, z
+        tension = math.sin(angle * 5 + y * 18) * .002 * mound(y, .59, .093)
         pit = y - .42 * side
         tension += mound(side, .088, .042) * (.004 * mound(pit, .655, .009) - .004 * mound(pit, .643, .009))
         tension += .002 * math.sin(136 * y - 2 * s) * mound(y, .563, .067)
         tension += .0018 * mound(c, .025, .09)
         waist = y - .021 * s - .009 * math.cos(angle * 3)
-        fold = .007 * mound(waist, .515, .012) - .004 * mound(waist, .534, .011)
+        fold = .004 * mound(waist, .515, .012) - .004 * mound(waist, .534, .011)
         fold += .005 * mound(y + .018 * s, .494, .01)
         return x + c * (fold + tension), z + s * (fold + tension)
     return shape
@@ -138,9 +140,9 @@ def shoes(model, across, ankle):
         return x, across + (z - across) * (1 - .16 * mound(x, .014, .03))
 
     model.loft("shoe", [edge(.0005, .032, .067, .029), edge(.002, .033, .071, .032),
-                        edge(.007, .033, .072, .0325), edge(.014, .033, .071, .032)], 24, .73, .54, sculpt=sole)
+                        edge(.007, .033, .072, .0325), edge(.014, .033, .071, .032)], 24, .73, .54, sculpt=sole, cap_top=False)
     model.loft("shoe", [edge(.014, .033, .071, .032), edge(.017, .033, .071, .032),
-                        edge(.0185, .033, .07, .0315)], 24, .73, .8, sculpt=sole)
+                        edge(.0185, .033, .07, .0315)], 24, .73, .8, sculpt=sole, cap_bottom=False)
     model.loft("shoe", [edge(.017, .033, .07, .031), edge(.022, .033, .069, .031),
                         edge(.029, .031, .065, .03), edge(.034, .028, .06, .029),
                         edge(.038, .021, .051, .029), edge(.046, .01, .04, .028),

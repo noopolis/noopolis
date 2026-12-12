@@ -74,7 +74,9 @@ export const passStart = (tick: number, settings: Pick<SessionSettings, "passTic
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   const passInput = (pass: number): SessionInput =>
-    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks } });
+    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks, ...(input.settings.populationDay && {
+      populationDay: { ...input.settings.populationDay, offset: pass * passTicks * tickSeconds / 60 },
+    }) } });
   let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
   // The pass that plays the next tick: once one has played all its ticks, the next starts with the roads as they were left.

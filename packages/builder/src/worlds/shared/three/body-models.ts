@@ -3,13 +3,13 @@
 // so the caller draws its stand-in this frame; once the file is in, `bodyModelsVersion` moves on and the look models
 // built from then on use it. Looks only: a model never changes what a body does.
 import { loadBodyFile } from "#body-models";
-import { readGlb, type GlbMesh, type GlbModels } from "./body-glb.ts";
+import { readGlbSliced, type GlbMesh, type GlbModels } from "./body-glb.ts";
 
 async function readBody(name: string): Promise<GlbModels> {
-  if (name !== "people-near") return readGlb(await loadBodyFile(name));
+  if (name !== "people-near") return readGlbSliced(await loadBodyFile(name));
   const [bytes, { MeshoptDecoder }] = await Promise.all([loadBodyFile(name), import("three/examples/jsm/libs/meshopt_decoder.module.js")]);
   await MeshoptDecoder.ready;
-  return readGlb(bytes, MeshoptDecoder.decodeGltfBuffer);
+  return readGlbSliced(bytes, MeshoptDecoder.decodeGltfBuffer);
 }
 
 const loaded = new Map<string, GlbModels>(), asked = new Set<string>();

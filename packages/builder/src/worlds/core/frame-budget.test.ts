@@ -1,0 +1,65 @@
+import { expect, it, vi } from "vitest";
+import { decodeSteps, FrameBudget } from "./frame-budget.ts";
+
+it("shares the allowance across tasks and repaints without starving the next frame", () => {
+  const budget = new FrameBudget();
+  budget.begin(10, "current");
+  budget.charge("labels", 1);
+  budget.charge("bodies", 2);
+  budget.begin(10, "current");
+  expect(budget.allowance("tiles")).toBe(1);
+  budget.charge("tiles", 2);
+  expect(budget.allowance("decode")).toBe(0);
+  budget.begin(44, "current");
+  expect(budget.allowance("decode")).toBeCloseTo(2.2);
+  budget.begin(61, "current");
+  expect(budget.allowance("decode")).toBeCloseTo(2.45);
+});
+
+it("reserves time for postprocessing and never awards a fresh slice on the same frame", () => {
+  const left = (look: string): number => {
+    const budget = new FrameBudget();
+    for (let i = 0; i < 20; i++) budget.begin(i * 16.7, look);
+    budget.charge("tiles", 4);
+    expect(budget.allowance("tiles")).toBe(0);
+    return budget.allowance("bodies");
+  };
+  expect(["pixel", "current", "detailed", "cel"].map(left)).toEqual([3, 1, 0, 0]);
+});
+
+it("makes progress once per queue on busy frames and shares the exception between files", () => {
+  const budget = new FrameBudget();
+  for (let frame = 0; frame < 5; frame++) {
+    budget.begin(frame * 33, "pixel");
+    budget.charge("labels", 8);
+    for (const kind of ["decode", "prepare"] as const) {
+      expect(budget.slice(kind)).toBeGreaterThan(0);
+      budget.charge(kind, 0);
+      expect(budget.slice(kind)).toBe(0);
+    }
+  }
+});
+
+it("resumes a busy decoder next frame and cancels superseded files before reading them", async () => {
+  const timeline = { currentTime: 50 };
+  let callback: (() => void) | undefined, now = 0, count = 0;
+  vi.stubGlobal("document", { timeline });
+  vi.stubGlobal("requestAnimationFrame", (run: () => void) => { callback = run; return 1; });
+  vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  vi.stubGlobal("performance", { now: () => now });
+  function* file(): Generator<void, number> {
+    count++;
+    now += 10;
+    yield;
+    return 17;
+  }
+  try {
+    expect(await decodeSteps(file(), () => true)).toBeUndefined();
+    const result = decodeSteps(file());
+    expect(count).toBe(1);
+    expect(callback).toBeDefined();
+    timeline.currentTime += 17;
+    callback!();
+    expect(await result).toBe(17);
+  } finally { vi.unstubAllGlobals(); }
+});

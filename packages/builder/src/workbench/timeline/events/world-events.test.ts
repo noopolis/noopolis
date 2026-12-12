@@ -42,5 +42,6 @@ describe("world record events", () => {
     expect(worldRow(entry("model", { purpose: "body", provider: "p", model: "m", ms: 5, asked: 12, error: "timeout" }), 0, name).text).toContain("tokens not reported · 5 ms · ticks 13→13 · error: timeout");
     expect(modelPurpose({ purpose: "narrator" })).toBe("Narrator");
     expect(modelPurpose({ purpose: "tour" })).toBe("Tour storyteller");
+    expect(modelPurpose({ purpose: "family" })).toBe("Family message");
   });
 });

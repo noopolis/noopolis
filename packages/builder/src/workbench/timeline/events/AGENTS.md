@@ -8,7 +8,7 @@ beside it. It reads records; it keeps no log of its own.
 | `simfile-events.ts` | The session recording, one `noopolis.world-live-frame.v1` line per tick (`session-recording.ts`, read off the main thread with `scan`) | ticks, arrivals, departures, transit, rule firings, acts and their results, roads, world messages, organization messages, other Simfile events |
 | `world-events.ts` | The mind run's world record, `world.jsonl` (`scripts/society-world.ts`), and its observer record's model calls (`scripts/society-lines.ts`), read through the mind worker's `records` ask | world verbs (`verb`), world changes, purchases, wages, talk, wakes, decisions, model calls (`model` entries) |
 | `ledger-events.ts` | Each LLM body's Mneme ledger (`memory/events.jsonl`) and Daimon causal ledger (`telemetry/causal.jsonl`, `noopolis.causal-event.v1`) | memory writes, recalls, turns |
-| `event-feed.ts` (`tourRow`) | The tour storyteller's calls (`workbench/shared/tour-storyteller.ts`, `tourCalls`) | model calls |
+| `event-feed.ts` (`tourRow`) | The tour storyteller's and the tour film's family message calls (`workbench/shared/tour-storyteller.ts`, `tourCalls`) | model calls |
 
 - Every model call of a mind run is recorded once, as a `model` entry in the run's observer record beside its councils
   and line traces (`scripts/society-model-calls.ts`, `society-lines.ts`), never in the world record, which agents read

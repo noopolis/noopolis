@@ -5,10 +5,10 @@
 import { eyeCamera, floorInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { roomLevels, shotWorld, type ShotObstacle, type ShotRoom } from "../layout/street-shot-world.ts";
+import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
 import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
-  blendPose, dampPose, FOLLOW_SHOTS, nextShot, poseAngles, shotPose, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
+  blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
 import type { StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
@@ -47,6 +47,8 @@ export interface StreetCameraDeps {
   trackingPose(entry: FollowEntry): ActorPose | undefined;
   agentPose(id: string): ActorPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  /** Every vehicle drawn, parked and road traffic included, which the eye keeps out of (the tracked ones when absent). */
+  drawnVehicles?(): readonly TrafficPose[];
   draw(): void;
   /** The viewer picked a shot (the switch or a key), not the tour. */
   chosen?(): void;
@@ -158,20 +160,8 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     }
     return best;
   }
-  // The vehicles near the subject as rows of discs the eye keeps out of; the one followed or ridden is the shot's own.
-  function obstacles(at: Vec3, own: string | undefined): ShotObstacle[] {
-    const out: ShotObstacle[] = [];
-    for (const [id, v] of d.vehicles()) {
-      const size = SIZES[String(v.mode)], p = v.at;
-      if (!size || !p || id === own || Math.hypot((p[0] ?? 0) - at[0], (p[2] ?? 0) - at[2]) > 40) continue;
-      const [length, half, top] = size, c = Math.cos(v.heading ?? 0), s = Math.sin(v.heading ?? 0), steps = Math.max(1, Math.round(length / (half * 1.6)));
-      for (let i = 0; i <= steps; i++) {
-        const k = (i / steps - .5) * length;
-        out.push({ x: (p[0] ?? 0) + c * k, z: (p[2] ?? 0) + s * k, r: half + .25, top: (p[1] ?? 0) + top });
-      }
-    }
-    return out;
-  }
+  // The vehicles near the subject the eye keeps out of, parked cars and road traffic included.
+  const obstacles = (at: Vec3, own: string | undefined) => vehicleObstacles(d.drawnVehicles?.() ?? d.vehicles().values(), at, own, SIZES);
   function offset(): { yaw: number; tilt: number; zoom: number } {
     return { yaw: ui.yaw - entered.yaw, tilt: ui.tilt - entered.tilt, zoom: ui.zoom / Math.max(1e-6, entered.zoom) };
   }
@@ -210,7 +200,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
     const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
     last = now;
-    if (mode === "sky" && !glide) { pose = null; sky = undefined; shown(); return undefined; }
+    if (mode === "sky" && !glide) { pose = null; sky = undefined; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
     sky = makeSky();
     const target = mode === "sky" ? undefined : subject(dt);
     if (!target && mode !== "sky") { set("sky"); return view(w, h, makeSky); }
@@ -233,7 +223,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       if (boxedAt !== undefined && now - boxedAt > BOXED_MS) { boxedAt = undefined; set("sky"); return view(w, h, makeSky); }
       prefer = shot.reach ? { turn: shot.turn, reach: shot.reach, ...(shot.level && { level: true }) } : undefined;
       const at = target.shot.at, aim: ShotPose = { eye: minus(shot.eye, at), look: minus(shot.look, at), fov: shot.fov };
-      rel = rel ? dampPose(rel, aim, dt, .35) : aim;
+      rel = rel ? followPose(rel, aim, at, dt, .35, shotSees(mode, target.shot, world)) : aim;
       goal = { eye: plus(rel.eye, at), look: plus(rel.look, at), fov: rel.fov };
       if (Math.hypot(...minus(rel.eye, aim.eye)) > SETTLED || Math.hypot(...minus(rel.look, aim.look)) > SETTLED) tick();
     }
@@ -243,7 +233,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       else { pose = blendPose(glide.from, goal, ease(t)); tick(); }
     }
     if (!glide) {
-      if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; shown(); return undefined; }
+      if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
       pose = goal;
     }
     d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
@@ -253,6 +243,9 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     lift += (want - lift) * (1 - Math.exp(-dt / .35));
     if (Math.abs(want - lift) > .5) tick();
     const drawn = liftedPose(pose!, h, lift);
+    // Where the eye stands as drawn, for tests and captures (data-follow-at has the subject).
+    const eye = drawn.eye.map(n => n.toFixed(2)).join(" ");
+    if (d.pane.dataset["cameraEye"] !== eye) d.pane.dataset["cameraEye"] = eye;
     const { yaw, tilt } = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
     return eyeCamera(drawn.eye, yaw, tilt, drawn.fov, w, h, Math.max(FAR, reach + FAR));
   }
@@ -265,7 +258,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     if (!d.touring?.()) e.stopPropagation();
   }, { capture: true, signal });
   function escape(): boolean { if (mode === "sky" && !glide) return false; set("sky"); return true; }
-  signal.addEventListener("abort", () => { cancelAnimationFrame(frame); delete d.pane.dataset["cameraShot"]; delete d.pane.dataset["cameraGlide"]; d.pane.removeAttribute("data-camera-low"); }, { once: true });
+  signal.addEventListener("abort", () => { cancelAnimationFrame(frame); delete d.pane.dataset["cameraShot"]; delete d.pane.dataset["cameraGlide"]; delete d.pane.dataset["cameraEye"]; d.pane.removeAttribute("data-camera-low"); }, { once: true });
   return {
     view,
     shot: set,

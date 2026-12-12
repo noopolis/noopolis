@@ -22,7 +22,8 @@ export default defineConfig({
   // The authored body models (blender/build_bodies.py), each loaded inline in a lazy chunk of its own (body-files-browser.ts).
   assetsInclude: ["**/*.glb"],
   // The models worker first runs on Install. Late dependency optimization would reload the page mid-download.
-  optimizeDeps: { include: ["@huggingface/transformers", "@mlc-ai/web-llm"] },
+  // KTX2Loader finds its Basis transcoder beside itself (new URL with import.meta.url); prebundling would move it away.
+  optimizeDeps: { include: ["@huggingface/transformers", "@mlc-ai/web-llm"], exclude: ["three/examples/jsm/loaders/KTX2Loader.js"] },
   resolve: {
     alias: [{ find: /^@noopolis\/model$/, replacement: path.join(model, "src/index.ts") }],
     // Transformers.js loads ONNX Runtime's 27 MB WebAssembly from its pinned CDN path when a browser model first
@@ -49,6 +50,8 @@ export default defineConfig({
   },
   build: {
     target: "es2022",
+    // The lazy Basis chunk must also work in the single-file offline build without fetching siblings.
+    assetsInlineLimit: file => /\/libs\/basis\/basis_transcoder\.(js|wasm)$|\.ktx2$/.test(file) ? true : undefined,
     cssCodeSplit: false,
     modulePreload: false,
     rollupOptions: { output: [{}, offlineOutput], treeshake: { moduleSideEffects: actsOnLoad } },

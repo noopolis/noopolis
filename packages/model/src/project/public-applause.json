@@ -1,0 +1,401 @@
+{
+  "format": "noopolis.public-applause.v1",
+  "customs": [
+    {
+      "id": "ar-aplauso-21",
+      "name": "Aplauso de las 21 a los trabajadores de la salud",
+      "region": "Argentina",
+      "timeZones": [
+        "America/Argentina/Buenos_Aires",
+        "America/Argentina/Cordoba",
+        "America/Argentina/Salta",
+        "America/Argentina/Jujuy",
+        "America/Argentina/Tucuman",
+        "America/Argentina/Catamarca",
+        "America/Argentina/La_Rioja",
+        "America/Argentina/San_Juan",
+        "America/Argentina/Mendoza",
+        "America/Argentina/San_Luis",
+        "America/Argentina/Rio_Gallegos",
+        "America/Argentina/Ushuaia"
+      ],
+      "from": "2020-03-19",
+      "to": "2020-05-21",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "21:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer",
+        "horns"
+      ],
+      "notes": "First night Thursday 19 March 2020, the day isolation was announced, at 21:00 (not 20:00). Over two minutes of applause from balconies and windows, with car horns. Nightly through April; it faded in May: on 31 May neighbours told La Nacion nobody had clapped for about ten days. Pots were banged at separate political cacerolazos, not at the applause.",
+      "sources": [
+        {
+          "title": "Infobae, 20 March 2020: Con un emocionante aplausazo, miles de personas agradecieron el trabajo de los medicos",
+          "url": "https://www.infobae.com/sociedad/2020/03/20/con-un-emocionante-aplausazo-miles-de-personas-agradecieron-el-trabajo-de-los-medicos-para-combatir-el-coronavirus/"
+        },
+        {
+          "title": "Infobae, 20 April 2020: 37 fotos del mes que nos cambio a los argentinos",
+          "url": "https://www.infobae.com/fotos/2020/04/20/coronavirus-y-cuarentena-37-fotos-del-mes-que-nos-cambio-a-los-argentinos/"
+        },
+        {
+          "title": "La Nacion, 31 May 2020: Balcones vacios, por que dejaron de aplaudir",
+          "url": "https://www.lanacion.com.ar/sociedad/coronavirus-argentina-balcones-vacios-por-que-dejaron-nid2371463"
+        }
+      ]
+    },
+    {
+      "id": "es-aplauso-primera",
+      "name": "Aplauso a los sanitarios, first night",
+      "region": "Spain",
+      "timeZones": [
+        "Europe/Madrid",
+        "Africa/Ceuta",
+        "Atlantic/Canary"
+      ],
+      "from": "2020-03-14",
+      "to": "2020-03-14",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "22:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer"
+      ],
+      "notes": "The first night, Saturday 14 March 2020, was at 22:00, the evening the state of alarm was declared.",
+      "sources": [
+        {
+          "title": "The Local Spain, 14 March 2020: the whole of Spain shows gratitude to health workers",
+          "url": "https://www.thelocal.es/20200314/watch-the-whole-of-spain-shows-gratitude-to-coronavirus-health-workers"
+        }
+      ]
+    },
+    {
+      "id": "es-aplauso-20",
+      "name": "Aplauso de las 20:00 a los sanitarios",
+      "region": "Spain",
+      "timeZones": [
+        "Europe/Madrid",
+        "Africa/Ceuta",
+        "Atlantic/Canary"
+      ],
+      "from": "2020-03-15",
+      "to": "2020-06-21",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "20:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer",
+        "pots",
+        "horns"
+      ],
+      "notes": "Nightly at 20:00 from 15 March. No single last night: a 17 May 'final applause' came from an anonymous chain, not organisers; it was still heard, much reduced, on 14 June. The range ends with the state of alarm on 21 June 2020.",
+      "sources": [
+        {
+          "title": "Maldita, 23 May 2020: what we know about the chain calling to end the 20:00 applause",
+          "url": "https://maldita.es/malditateexplica/20200523/que-sabemos-sobre-la-cadena-que-pide-el-fin-de-los-aplausos-de-las-2000-este-domingo/"
+        },
+        {
+          "title": "Moncloa.com, 14 June 2020: the applause persists three months into the state of alarm",
+          "url": "https://www.moncloa.com/2020/06/14/los-aplausos-de-agradecimiento-a-los-sanitarios-persisten-al-cumplirse-tres-meses-del-estado-de-alarma-211059/"
+        }
+      ]
+    },
+    {
+      "id": "it-flashmob-18",
+      "name": "Flash mob sonoro alle 18 dai balconi",
+      "region": "Italy",
+      "timeZones": [
+        "Europe/Rome"
+      ],
+      "from": "2020-03-13",
+      "to": "2020-04-06",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "18:00",
+      "minutes": 10,
+      "styles": [
+        "singing",
+        "clap",
+        "cheer"
+      ],
+      "notes": "From Friday 13 March 2020, singing, instruments and the national anthem from balconies at 18:00, with a song set for each day in Rome. By 6 April reports said people had stopped joining.",
+      "sources": [
+        {
+          "title": "Sky TG24, 13 March 2020: flash mob sonoro",
+          "url": "https://tg24.sky.it/cronaca/2020/03/13/flashmob-sonoro"
+        },
+        {
+          "title": "Arab News, 6 April 2020: Italians stop singing from balconies",
+          "url": "https://www.arabnews.com/node/1654371/world"
+        }
+      ]
+    },
+    {
+      "id": "it-applauso-12",
+      "name": "Applauso dai balconi per medici e infermieri",
+      "region": "Italy",
+      "timeZones": [
+        "Europe/Rome"
+      ],
+      "from": "2020-03-14",
+      "to": "2020-03-14",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "12:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer"
+      ],
+      "notes": "A long applause for doctors and nurses at noon on Saturday 14 March 2020.",
+      "sources": [
+        {
+          "title": "AGI, 14 March 2020: applausi dai balconi a mezzogiorno",
+          "url": "https://www.agi.it/cronaca/news/2020-03-14/coronavirus-applausi-balconi-mezzogiorno-7519424/"
+        }
+      ]
+    },
+    {
+      "id": "uk-clap-for-carers",
+      "name": "Clap for Our Carers",
+      "region": "United Kingdom",
+      "timeZones": [
+        "Europe/London"
+      ],
+      "from": "2020-03-26",
+      "to": "2020-05-28",
+      "weekdays": [
+        "thu"
+      ],
+      "at": "20:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer",
+        "pots"
+      ],
+      "notes": "Ten Thursdays at 20:00, from 26 March to 28 May 2020, started by Annemarie Plas.",
+      "sources": [
+        {
+          "title": "Wikipedia: Clap for Our Carers",
+          "url": "https://en.wikipedia.org/wiki/Clap_for_Our_Carers"
+        },
+        {
+          "title": "ITV News, 28 May 2020: the nation gathers for what might be the final Clap for Carers",
+          "url": "https://www.itv.com/news/2020-05-28/nation-gathers-for-what-for-might-be-final-clap-for-carers"
+        }
+      ]
+    },
+    {
+      "id": "uk-clap-for-heroes",
+      "name": "Clap for Heroes",
+      "region": "United Kingdom",
+      "timeZones": [
+        "Europe/London"
+      ],
+      "from": "2021-01-07",
+      "to": "2021-01-07",
+      "weekdays": [
+        "thu"
+      ],
+      "at": "20:00",
+      "minutes": 2,
+      "styles": [
+        "clap"
+      ],
+      "notes": "A muted revival on Thursday 7 January 2021.",
+      "sources": [
+        {
+          "title": "BBC News, 7 January 2021: Clap for Heroes",
+          "url": "https://www.bbc.co.uk/news/uk-55579680"
+        }
+      ]
+    },
+    {
+      "id": "nyc-clap-7pm",
+      "name": "The 7 pm clap for health care workers",
+      "region": "New York City",
+      "timeZones": [
+        "America/New_York"
+      ],
+      "cities": [
+        "new-york"
+      ],
+      "from": "2020-03-27",
+      "to": "2020-06-18",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "19:00",
+      "minutes": 2,
+      "styles": [
+        "clap",
+        "cheer",
+        "pots"
+      ],
+      "notes": "Nightly at 19:00 from Friday 27 March 2020, two minutes planned, with cheers, pots and whistles. Still going on 18 June; it ran out of steam as the crisis in the city eased, with some Brooklyn streets keeping it through August.",
+      "sources": [
+        {
+          "title": "West Side Rag, 27 March 2020: clap because you care tonight at 7 pm",
+          "url": "https://www.westsiderag.com/2020/03/27/clap-because-you-care-tonight-at-7-pm-when-global-movement-reaches-new-york-city"
+        },
+        {
+          "title": "NPR, 10 April 2020: every night New York City salutes its health care workers",
+          "url": "https://www.npr.org/2020/04/10/832131816/every-night-new-york-city-salutes-its-health-care-workers"
+        },
+        {
+          "title": "NY1, 16 August 2020: Brooklyn residents continue to clap for frontline workers",
+          "url": "https://ny1.com/nyc/all-boroughs/news/2020/08/16/brooklyn-residents-continue-to-clap-for-frontline-workers"
+        }
+      ]
+    },
+    {
+      "id": "nl-applaus-voor-de-zorg",
+      "name": "Applaus voor de zorg",
+      "region": "Netherlands",
+      "timeZones": [
+        "Europe/Amsterdam"
+      ],
+      "from": "2020-03-17",
+      "to": "2020-03-17",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "20:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer"
+      ],
+      "notes": "One evening, Tuesday 17 March 2020 at 20:00, joined by the royal family; no regular repeat is documented.",
+      "sources": [
+        {
+          "title": "NL Times, 17 March 2020: royal family joins thousands applauding healthcare workers",
+          "url": "https://nltimes.nl/2020/03/17/royal-family-joins-thousands-applauding-healthcare-workers-first-responders"
+        }
+      ]
+    },
+    {
+      "id": "de-klatschen-21",
+      "name": "Klatschen fuer die Helfer",
+      "region": "Germany",
+      "timeZones": [
+        "Europe/Berlin"
+      ],
+      "from": "2020-03-17",
+      "to": "2020-03-18",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "21:00",
+      "minutes": 3,
+      "styles": [
+        "clap",
+        "cheer"
+      ],
+      "notes": "Minutes of applause at 21:00 in Hamburg and Leipzig on 17 March and Berlin on 18 March 2020; calls to make it nightly are not documented as kept.",
+      "sources": [
+        {
+          "title": "echo24, March 2020: Deutschland klatscht vom Balkon",
+          "url": "https://www.echo24.de/welt/coronavirus-deutschland-klatschen-balkon-trend-danke-zusammenhalt-zr-13605311.html"
+        }
+      ]
+    },
+    {
+      "id": "fr-applaudissements-20h",
+      "name": "Applaudissements de 20 heures pour les soignants",
+      "region": "France",
+      "timeZones": [
+        "Europe/Paris"
+      ],
+      "from": "2020-03-17",
+      "to": "2020-05-11",
+      "weekdays": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat",
+        "sun"
+      ],
+      "at": "20:00",
+      "minutes": 4,
+      "styles": [
+        "clap",
+        "cheer",
+        "pots"
+      ],
+      "notes": "Nightly at 20:00 from 17 March 2020, long minutes at the windows; still a tradition on 11 May, the end of lockdown, the last date this calendar keeps. By mid June nurses said it was over.",
+      "sources": [
+        {
+          "title": "Aleteia, 18 March 2020: every day at 20:00 from your window",
+          "url": "https://fr.aleteia.org/2020/03/18/si-vous-souhaitez-dire-merci-aux-soignants-cest-tous-les-jours-a-20h-depuis-votre-fenetre/"
+        },
+        {
+          "title": "Ville de Paris: rendez-vous tous les soirs pour applaudir les personnels soignants",
+          "url": "https://www.paris.fr/pages/coronavirus-rendez-vous-tous-les-soirs-pour-applaudir-les-personnels-soignants-7699"
+        }
+      ]
+    }
+  ]
+}

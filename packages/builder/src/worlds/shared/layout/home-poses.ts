@@ -7,6 +7,7 @@ import { restPose, type BodyPose } from "./body-pose.ts";
 import { beat, pulse, swing } from "./idle-signals.ts";
 import { chairPose, counterPose, sofaPose, type HandGoal, type HeldPose, type RestPlace } from "./rest-poses.ts";
 import type { HomeAct } from "./home-acts.ts";
+import { windowActMotion, windowActPose } from "./window-acts.ts";
 
 type Vec3 = Triple;
 const at = (offset: Vec3, pole: Vec3, turn: Vec3 = [0, 0, 0], on: "chest" | "head" = "chest"): HandGoal => ({ on, offset, pole, turn });
@@ -37,6 +38,18 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.hands = [at([.25, .14, -.05], [0, -1, -1], [0, 0, 1.2]), at([.25, .14, .05], [0, -1, 1], [0, 0, -1.2])];
         p.head = [.12, 0, 0];
         return p;
+      case "cheer":
+        // Both arms up over the head, ready to wave; the head back to the street and the windows across.
+        p.hands = [at([.06, .62, -.2], [0, 0, -1], [0, 0, 1.4]), at([.06, .62, .2], [0, 0, 1], [0, 0, -1.4])];
+        p.head = [.25, 0, 0];
+        return p;
+      case "pots":
+        // A saucepan held out before the chest in the left hand, a spoon in the right to bang it.
+        p.hands = [at([.26, .02, -.06], [0, -1, -1], [0, 0, .4]), at([.3, .1, .06], [0, -1, 1], [0, 0, -.8])];
+        p.place = [.36, (r.joints[bone.pelvis]?.[1] ?? .45) + .38, -.05];
+        p.head = [.1, 0, 0];
+        p.props = ["saucepan", "spoon"];
+        return p;
       case "window":
         // Hands on the sill, leaning out a little to look up and down the street.
         p.chest = [-.12, 0, 0];
@@ -52,9 +65,11 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
         p.hands = [at([.2, -.04, -.025], [-.4, -1, -.6], [.2, 0, .3]), at([.2, -.03, .045], [-.4, -1, .6], [.2, 0, -.3])];
         p.head = [-.45, 0, 0];
         p.props = ["phone"];
+        // Her weight on one hip, the other knee eased.
+        p.pelvis = [0, 0, (v < .5 ? -1 : 1) * .06];
         return p;
       default:
-        return undefined;
+        return windowActPose(act, p, v);
     }
   }
   switch (act) {
@@ -89,8 +104,16 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
       p.props = ["controller"];
       return p;
     }
-    case "scroll":
-      return place.kind === "sofa" ? sofaPose("phone", r, place, v) : undefined;
+    case "scroll": {
+      if (place.kind === "sofa") return sofaPose("phone", r, place, v);
+      // Rest both feet on the floor and hold the phone above the lap.
+      const p = chairPose("settled", r, v, place.top);
+      p.hands = [at([.205, .054, -.027], [-.55, -1, -.86], [.3, 0, .3]), at([.205, .062, .043], [-.55, -1, .86], [.3, 0, -.3])];
+      p.head = [-.5, 0, 0];
+      p.chest = [-.06, 0, 0];
+      p.props = ["phone"];
+      return p;
+    }
     case "meme": {
       // The phone held out toward the partner, screen to them, the head turned to watch them see it.
       const p = place.kind === "sofa" ? sofaPose("phone", r, place, v) : seated(r, place, v);
@@ -119,10 +142,23 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
   const [left, right] = out.hands;
   switch (act) {
     case "applaud": {
-      // About two and a half claps a second: the hands meet and part.
-      const open = .5 + .5 * Math.cos(t * 2 * Math.PI * 2.4 + seed * 6);
+      // Two to three claps a second, each person at their own pace and now and then a short rest.
+      const rest = pulse(t, [6, 14], 1.2, seed + 6), open = rest > .5 ? 1 : .5 + .5 * Math.cos(t * 2 * Math.PI * (2 + .9 * seed) + seed * 6);
       for (const [g, s] of [[left, -1], [right, 1]] as const) g.at = chest([.25, .14 + .01 * open, s * (.012 + .05 * open)]);
       out.head[1] += .04 * swing(t, .2, seed, .3, .3);
+      return;
+    }
+    case "cheer": {
+      // Waving both arms over the head, out of step with each other and with everyone else.
+      const rate = .9 + .7 * seed;
+      for (const [g, s] of [[left, -1], [right, 1]] as const) g.at = [g.at[0], g.at[1] + .03 * Math.sin(t * 7 * rate + s), g.at[2] + s * .1 * swing(t, rate, seed + s, .2, .5)];
+      out.head[1] += .1 * swing(t, .3, seed, .3, .5);
+      return;
+    }
+    case "pots": {
+      // The spoon comes down on the pan about three times a second.
+      const hit = Math.max(0, Math.sin(t * 2 * Math.PI * (2.6 + .8 * seed)));
+      right.at = [right.at[0], right.at[1] + .07 * hit, right.at[2]];
       return;
     }
     case "wash": {
@@ -169,5 +205,7 @@ export function homeActMotion(act: string, t: number, out: BodyPose, seed: numbe
       // Holding it steady for the partner, a small nudge to make them look.
       right.at[1] += .015 * Math.max(0, beat(t, .8, seed));
       return;
+    default:
+      windowActMotion(act, t, out, seed, chest);
   }
 }

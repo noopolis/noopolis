@@ -103,11 +103,13 @@ export function weatherMap(domain: readonly number[], centre: readonly number[],
       let deck = r.deck ?? smooth(.55, .95, cover), tower = 0;
       if (r.front) {
         part.front = r.front; part.cells = undefined;
-        deck = Math.max(deck, clamp((weatherAt(part, x, z, spot).cover - background) / room));
+        const shield = cells ? weatherAt(part, x, z, spot).cover : cover;
+        deck = Math.max(deck, clamp((shield - background) / room));
       }
       if (cells) {
         part.front = undefined; part.cells = cells;
-        tower = clamp((weatherAt(part, x, z, spot).cover - background) / room);
+        const cloud = r.front ? weatherAt(part, x, z, spot).cover : cover;
+        tower = clamp((cloud - background) / room);
       }
       target[o] = cover;
       target[o + 1] = rain;

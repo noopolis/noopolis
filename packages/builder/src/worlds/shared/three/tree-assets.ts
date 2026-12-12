@@ -1,7 +1,7 @@
 // A species file is requested only at street distance. The field includes this
 // revision in its cache key so even a stationary camera replaces its stand-ins.
 import { loadModelFile } from "#body-models";
-import { readGlb, type GlbMesh } from "./body-glb.ts";
+import { readGlbSliced, type GlbMesh } from "./body-glb.ts";
 
 const files = new Map<string, ReadonlyMap<string, GlbMesh>>();
 const requests = new Map<string, Promise<void>>();
@@ -13,8 +13,8 @@ export function loadTreeAsset(kind: string): Promise<void> {
   let request = requests.get(kind);
   if (!request) {
     pending++;
-    request = loadModelFile("trees/" + kind).then((bytes) => {
-      files.set(kind, readGlb(bytes).meshes);
+    request = loadModelFile("trees/" + kind).then(async (bytes) => {
+      files.set(kind, (await readGlbSliced(bytes)).meshes);
     }).finally(() => { pending--; });
     requests.set(kind, request);
   }

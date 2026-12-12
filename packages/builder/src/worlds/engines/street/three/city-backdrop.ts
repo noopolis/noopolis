@@ -15,6 +15,7 @@ import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { BRIDGE_Y, GROUND_Y, VIADUCT_TRACK_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
+import { findCityById } from "../layout/city-registry.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { cityMonumentTop } from "../layout/city-monument-builders.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
@@ -42,7 +43,7 @@ import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGround } from "./city-ground.ts";
-import { groundPalette, Layer } from "./city-ground-layers.ts";
+import { AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -142,8 +143,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ],
   };
   const land = new BackdropSink(1 << 10);
-  if (map.hasTerrain) drawTerrainFallbackLand(land, map, groundPalette(map.city).land.color);
-  else land.polygon([map.outline], GROUND_Y, groundPalette(map.city).land.color);
+  const palette = groundPalette(map.city), city = findCityById(map.city);
+  if (map.hasTerrain) drawTerrainFallbackLand(land, map, palette.land.color);
+  else land.polygon([map.outline], GROUND_Y, palette.land.color);
   let builtHorizon: ReturnType<typeof buildHorizonDraw> | undefined, trees: ReturnType<typeof cityTreeField> | undefined;
   return {
     tiles,
@@ -151,6 +153,10 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(sunken && { sunken }),
+    ...(city && city.definition.era !== "ancient" && { streetSurface: {
+      waterY: map.hasTerrain ? WATER_Y : water, waterLayer: Layer.water,
+      quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND,
+    } }),
     ...(facadeMode && { facadeMode }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),

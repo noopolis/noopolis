@@ -41,6 +41,7 @@ const pointAcross = ([ux, uz]: Point2, at: Point2, v: number): Point2 => {
 
 const OUDE_KERK: MapLandmark = {
   draw: drawOudeKerk,
+  onParts: true,
   plan(map, b, own) {
     const { ground, shaft } = oudeKerkParts(map, b);
     // The three parallel aisles under the long roofs are the hall: from the tower to the choir.
@@ -75,6 +76,7 @@ const PALEIS_ROOMS: readonly (readonly (readonly [string, string])[])[] = [
 
 const PALEIS: MapLandmark = {
   draw: drawPaleis,
+  onParts: true,
   plan(_map, b, own) {
     // The Burgerzaal runs between the two courtyards, across the line joining them.
     const [c1, c2] = [centreOf(b.rings[1] ?? []), centreOf(b.rings[2] ?? [])], d = Math.hypot(c2[0] - c1[0], c2[1] - c1[1]) || 1;
@@ -110,6 +112,7 @@ export function hallChurch(pieces: readonly MapBuilding[], b: MapBuilding, eave:
 
 const WESTERKERK: MapLandmark = {
   draw: drawWesterkerk,
+  onParts: true,
   plan(map, b, own) {
     const pieces = piecesOf(map, b);
     return hallChurch(pieces, b, Math.max(...pieces.map((p) => p.top)) - 2, {
@@ -121,6 +124,7 @@ const WESTERKERK: MapLandmark = {
 
 const NIEUWE_KERK: MapLandmark = {
   draw: drawNieuweKerk,
+  onParts: true,
   top: 23,
   plan(map, b, own) {
     const { high, low } = nieuweKerkParts(map, b);
@@ -134,6 +138,7 @@ const NIEUWE_KERK: MapLandmark = {
 
 const ZUIDERKERK: MapLandmark = {
   draw: drawZuiderkerk,
+  onParts: true,
   top: ZUIDERTOREN_TOP + 1,
   plan(map, b, own) {
     const { hall, ridge } = zuiderkerkParts(map, b);
