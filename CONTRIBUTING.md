@@ -4,20 +4,20 @@
 
 Use Node.js 22.18 or later and the pnpm version in `packageManager`
 (`corepack enable` installs it). Install once at the root; pnpm links the
-workspaces.
+workspaces with `pnpm install`.
 
-```sh
-pnpm install
-pnpm verify        # the full check (build, dependency rules, ESLint, types, tests); CI on pull requests type-checks and runs the fast tests
-pnpm verify:fast   # only the files changed on your branch
-```
+## Choosing checks
 
-Browser tests and golden render snapshots drive headless Chrome through
-`playwright-core`:
+- While editing, use `pnpm test:focus`. It selects matching test names and tests that import your files directly by relative path.
+- Use `pnpm test:focus --list` to see the selection. A smoke check samples nearby behavior. It cannot prove a particular fix.
+- Pass a source or test file to narrow the check. For example, `pnpm test:focus packages/builder/src/worlds/shared/view/camera-flight.ts` checks camera math.
+- To check the same interaction in headless Chrome, build with `pnpm build` and add `--deferred` to that command. This selects matching browser and heavier tests. Some files contain both kinds of check.
+- Before handoff, use `pnpm verify:fast`. It checks types and changed-file lint, then follows imports with Vitest. Registry, configuration and deletion changes can trigger the entire fast tier.
+- Add a small regression test for new behavior. Keep the full scenario when it checks timing, a whole city or rendered output. Use `-browser.test.ts` for browser-only tests.
 
-```sh
-pnpm test:browser
-```
+Both quick commands use the nearest common ancestor with the local integration branch or main. They include staged, unstaged and untracked files. Use `--base HEAD^` to check the latest commit or specify a branch point with `--base <ref>`. Explicit file paths work without Git history.
+
+Pull requests run types and the fast tier. Run `pnpm verify` before pushing. The nightly job runs `pnpm verify --browser`, which builds, checks dependencies, lints, checks types and runs all tests with headless Chrome enabled. Use `pnpm test:browser` on an existing build to run that test step alone.
 
 After an intended visual change, refresh the snapshots with
 `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the images and commit

@@ -35,14 +35,15 @@ export function drawRealRoof(sink: BackdropSink, model: RoofModel, rings: readon
   drawRoofModel(model, rings, GROUND_Y, {
     slope: (a, b, c, plane) => {
       const { color, cover } = coverOf(covers, slopeOf(plane));
-      sink.triangle(a, b, c, color, planeLight(plane), { cover, gx: plane.gx, gz: plane.gz });
+      sink.slope(a, b, c, color, planeLight(plane), { cover, gx: plane.gx, gz: plane.gz });
     },
     side: (p, r, lo, hi, piece) => {
-      if (side?.(p, r, lo, hi, piece)) return;
+      if (side?.(p, r, lo, hi, piece) || (Math.fround(p[0]) === Math.fround(r[0]) && Math.fround(p[1]) === Math.fround(r[1]))) return;
       const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, light = 0.9 * wallLight(dz / length, -dx / length);
       const p0 = [p[0], lo[0], p[1]] as const, r0 = [r[0], lo[1], r[1]] as const, r1 = [r[0], hi[1], r[1]] as const, p1 = [p[0], hi[0], p[1]] as const;
-      sink.triangle(p0, r0, r1, wall, light);
-      sink.triangle(p0, r1, p1, wall, light);
+      // At a taper only the triangle on the tall end has area.
+      if (Math.fround(hi[1]) > Math.fround(lo[1])) sink.triangle(p0, r0, r1, wall, light);
+      if (Math.fround(hi[0]) > Math.fround(lo[0])) sink.triangle(p0, r1, p1, wall, light);
     },
   });
 }

@@ -74,8 +74,14 @@ export async function restorePointer(host: DebugHost, pointer: DebugPointer, sig
   const chosen = pointer.selection;
   let selection: WorldProbe | null = null;
   if (chosen) {
+    // A legacy link needs a fresh surface reading. Camera motion can stop before its tiles finish drawing.
+    await until(() => (worldPane()?.dataset["mapTilesPending"] ?? "0") === "0", SETTLE_MS, signal);
     const at = chosen.point && view.probe({ x: chosen.point[0], y: chosen.point[1] });
     selection = at && at.id === chosen.id ? at : view.find(chosen.id);
+    if (chosen.surface && chosen.at) {
+      if (selection) selection = { ...selection, at: chosen.at };
+      else if (chosen.kind === "ground") selection = { kind: chosen.kind, id: chosen.id, at: chosen.at };
+    }
     if (!selection) problems.push("The selected " + chosen.kind + " " + chosen.id + " is not in the world.");
   }
   return { problems, selection };

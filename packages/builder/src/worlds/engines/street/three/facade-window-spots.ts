@@ -18,17 +18,20 @@ import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
 
 /** A place to stand at a lit window: feet `at`, facing `heading` (out along `out`), on a balcony or inside the window.
- * The window's middle on the wall at its storey's floor is `wall`, its pane `half` wide each side and `head` high. */
+ * The window's middle on the wall at its storey's floor is `wall`, its pane `half` wide each side from `sill` to `head`
+ * high, its sash sliding on a block's window (else two casements). */
 export interface WindowSpot {
   id: string; building: number; at: [number, number, number]; heading: number; out: Point2; balcony: boolean; storey: number; reach: number;
-  wall: [number, number, number]; half: number; head: number;
+  wall: [number, number, number]; half: number; sill: number; head: number; slide: boolean;
   // Near a corner of its front, where only a narrow room fits behind it; a landmark's own glass, which stays shut.
   tight: boolean; shut?: boolean;
 }
 
-// The Porteno balconies' storeys (city-backdrop-porteno.ts), a front's narrowest length, and how far inside the wall
-// someone at an opened window stands.
-const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY, FRONT = 1.4, INSIDE = .2, NONE: ReadonlySet<number> = new Set();
+/** How far inside the wall someone at an opened window stands. */
+export const STAND_INSIDE = .2;
+
+// The Porteno balconies' storeys (city-backdrop-porteno.ts) and a front's narrowest length.
+const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY, FRONT = 1.4, NONE: ReadonlySet<number> = new Set();
 
 interface Window { lit: boolean; y0: number; lo: number; hi: number; hw: number }
 
@@ -67,25 +70,30 @@ function openWalls(shell: Shell, party: PartyWalls<Shell>): OpenWall[] {
   return walls;
 }
 
+/** A home the view opens: a point in its building, and the floor its household lives on, in world height. */
+export interface OpenedHome { at: Point2; floorY: number }
+
 /** Every spot at a lit window on the open walls of the buildings within `reach` of `centre`, nearest first, leaving
- * out the buildings `skip` holds a point of (a home the view opens, which still covers its neighbours' walls). */
-export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: readonly Point2[] = []): WindowSpot[] {
+ * out the buildings `skip` holds a home in (the view opens it, and it still covers its neighbours' walls). */
+export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: readonly OpenedHome[] = []): WindowSpot[] {
   const streetscape = cityStreetscape(map.city), mode = streetscape?.buildingDressing === "classical-masonry" ? 1
     : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   if (mode === 1) return [];
   const drawn = (b: MapBuilding): boolean => !skippedBuilding(b, NONE) && (b.rings[0]?.length ?? 0) >= 3;
   const byIndex = new Map(map.buildings.map((b) => [b.index, b]));
   const outlineOf = (part: MapBuilding): MapBuilding | undefined => part.partOf === undefined ? undefined : byIndex.get(part.partOf);
-  const near = map.buildingsNear(centre[0], centre[1], reach).filter((b) => drawn(b) && !skip.some((p) => inFootprint(p, [b.rings[0]!])));
+  const homesIn = (b: MapBuilding): OpenedHome[] => skip.filter((home) => inFootprint(home.at, [b.rings[0]!]));
   const spots: WindowSpot[] = [], plain: MapBuilding[] = [];
-  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass.
-  for (const b of near) {
-    const whole = landmarkOwner(map, b, outlineOf(b));
-    if (!whole) { plain.push(b); continue; }
+  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass. One a household
+  // lives in (Palacio Raggio's flats) keeps the balconies below the household's floor: the view cuts the rest away.
+  for (const b of map.buildingsNear(centre[0], centre[1], reach).filter(drawn)) {
+    const whole = landmarkOwner(map, b, outlineOf(b)), homes = homesIn(b);
+    if (!whole) { if (!homes.length) plain.push(b); continue; }
     if (!drawsLandmark(b, whole)) continue;
-    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => spots.push({ id: `${whole.index}.lm.${i}`,
+    const below = Math.min(Infinity, ...homes.map((home) => home.floorY));
+    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => y >= below || spots.push({ id: `${whole.index}.lm.${i}`,
       building: b.index, at: [x, Math.max(GROUND_Y, y), z], heading: Math.atan2(out[1], out[0]), out, balcony: true, storey: 1,
-      reach: Math.hypot(x - centre[0], z - centre[1]), wall: [x, y, z], half: .3, head: 1.2, tight: false, shut: true }));
+      reach: Math.hypot(x - centre[0], z - centre[1]), wall: [x, y, z], half: .3, sill: .2, head: 1.2, slide: false, tight: false, shut: true }));
   }
   const { drawn: shells, party } = dressedShells(plain, map.buildingsNear(centre[0], centre[1], reach + 30).filter(drawn), outlineOf, map);
   const avenues = nightWindowFronts(map);
@@ -115,10 +123,10 @@ export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: r
           const pane = w.hw / length, stretch = open.find(([from, to]) => t - pane >= from && t + pane <= to);
           if (!w.lit || !stretch) continue;
           const on = spans.some(([s0, s1]) => t > s0 + .04 && t < s1 - .04);
-          const level = on ? GROUND + (k - 1) * STOREY + .06 : w.y0, step = on ? depth * .55 : -INSIDE;
+          const level = on ? GROUND + (k - 1) * STOREY + .06 : w.y0, step = on ? depth * .55 : -STAND_INSIDE;
           if (on && level - .06 + STOREY >= heightAt(shell, wx, wz) - shell.floor - .2) continue;
           spots.push({ id: `${building.index}.${edge}.${k}.${col}`, building: building.index, at: [wx + out[0] * step, shell.floor + level, wz + out[1] * step],
-            heading, out, balcony: on, storey: k, reach: Math.hypot(wx - centre[0], wz - centre[1]), wall: [wx, shell.floor + w.y0, wz], half: w.hw, head: w.hi,
+            heading, out, balcony: on, storey: k, reach: Math.hypot(wx - centre[0], wz - centre[1]), wall: [wx, shell.floor + w.y0, wz], half: w.hw, sill: w.lo, head: w.hi, slide: style === 3,
             tight: Math.min(t - stretch[0], stretch[1] - t) * length < .46 });
         }
         if (!shown) break;

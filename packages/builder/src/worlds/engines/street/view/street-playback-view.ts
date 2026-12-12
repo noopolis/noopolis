@@ -20,6 +20,7 @@ import { bodyCrowns } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
+import { streetActivity } from "./street-activity.ts";
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -94,6 +95,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     onSentimentsChange: () => paint(true),
   });
   const heatmap = createStreetTrafficHeatmap(canvas, city, ui, () => layersPicker.sync());
+  const activity = streetActivity(pane, project);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -164,9 +166,10 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
 
   function paint(changedCamera = false): void {
     if (!camera) return;
-    live.prepare(cut);
+    const viewer = camera.perspective?.viewer;
+    live.prepare(cut, viewer);
     const drawn = live.traffic(cut, camera, ui.selected);
-    traffic = drawn.items;
+    traffic = viewer ? drawn.items.filter(item => item.id !== viewer && item.body?.id !== viewer) : drawn.items;
     // The open floor's figures, then the city's own: where a seated or sleeping body's name stands this frame.
     const floors = (cut?.layers ?? []).filter((l) => l.alpha > 0 && (l.floor === undefined || l.floor === cut?.inside?.index)).map((l) => l.mesh);
     crowns = bodyCrowns(traffic, [...floors, city.mesh], city.mesh.looks, live.motion, camera);
@@ -230,8 +233,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       ...(activeFocus !== undefined && { focus: activeFocus }), ...(activeGhostSpans?.length ? { ghostSpans: activeGhostSpans } : {}),
       sections, traffic: extras, ...(drawn.dots && { dots: drawn.dots }), lighting: live.lighting,
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
-      openWindows: live.applause?.open });
+      openWindows: live.applause?.open, shut: live.shut });
     pane.toggleAttribute("data-idle-actors", idle);
+    activity.update(painter.posed());
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {
@@ -305,7 +309,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       live.set(frame);
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
-      const tracked = changed || (sections !== undefined && performance.now() - lastFraming >= 100);
+      const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
       if (animate) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {
@@ -323,6 +327,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       layersPicker.dispose();
       heatmap.dispose();
       warning.remove();
+      activity.dispose();
       delete fleet.inspect;
       fleet.clear();
       live.dispose();

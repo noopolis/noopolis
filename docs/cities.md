@@ -176,6 +176,34 @@ to it.
 The app never calls OpenStreetMap, a tree register or the 3D BAG. Keep the ODbL credit, the 3D BAG's and the register's credit (`attribution` in
 the baked file) shown over the view.
 
+### Detecting building drift in Amsterdam
+
+Run `pnpm city:drift` after fetching the survey tiles and building the builder. The command writes
+`ranked.csv`, `summary.json`, and `index.html` with headless views of the first 50 to
+`.local/building-drift/`. An optional first argument sets the directory. Use `--only=0,1,11352` for
+a pilot, `--extra=123,456` to capture the same buildings on a later run, or `--no-shots` for measurements only.
+
+Each row represents one rendered house tile span or station vault. Landmarks drawn as one model get
+one row. Outlines, hidden duplicates and parts replaced by a landmark have no separate geometry.
+Coordinates are WGS84. The map index identifies the building even without a matched way or survey.
+OSM way ids come from the cached tagged outlines. A part uses its parent's survey, excluding samples
+under a higher roof of the same building. The bake and
+detector share registration and matching. The detector measures the original LoD2.2 triangles.
+
+- Compare the highest roof hits on a grid inside the settled OSM rings. Report mean absolute error
+  above 0.6 m and uncovered or excess area above 0.5% of the footprint. A blank mean means no
+  common samples. Fitted roof trim and street decorations are outside the house mesh.
+- Sample the wall triangles about every 38 cm. Allow 15 cm of vertical mismatch, accounting for
+  material hidden by neighbours. Check facade coordinates, backing across window and door bays,
+  shopfronts and the mapped red doors. Custom landmarks and open station vaults have no facade shader.
+- Check zero-area triangles and adapt [val3dity shell checks](https://github.com/tudelft3d/val3dity/blob/main/docs/errors.rst)
+  302, 303 and 307 to surfaces with open bottoms. Flag edges with more than two faces, wrong winding
+  and exposed internal roof steps longer than 25 cm. This is a sampled audit, not a solid certification.
+
+Each count is the number of affected rows. A row can fail several checks. The nightly drift test
+checks every class against the recorded baseline. With no survey cache it checks a digest of sampled
+roof heights instead of the survey error. Run the full comparison before accepting changed heights.
+
 ## General rules
 
 What the street engine does for every city, from `layout/city-map-*.ts`:

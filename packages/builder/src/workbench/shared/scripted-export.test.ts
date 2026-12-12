@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { parse } from "yaml";
 import { readAgentSettings } from "./agent-settings.ts";
 import { designFiles } from "../../simulation/export/index.ts";
-import { validateSociety } from "@noopolis/model";
+import { readDesign, validateSociety } from "@noopolis/model";
 import type { ProjectFiles, Society } from "@noopolis/model";
 import { projectFromTemplate, registryTemplate, templateType } from "../../simulation/catalog/index.ts";
 import { amsterdamAssembly } from "../../simulation/cities/index.ts";
@@ -70,7 +70,7 @@ test("the assembly is one editable organization with 38 Amsterdam speakers and s
   const voice = parse(text(files, "agents/" + speaker.id + "/Spawnfile")) as { runtime: { options: { lines: string[] } } };
   assert.deepEqual(voice.runtime.options.lines, ["I checked the sign.", "Please move it to the crossing."]);
   assert.notDeepEqual(voice.runtime, preset.people[0]?.runtime);
-  assert.deepEqual((JSON.parse(text(files, "noopolis.json")) as { society: unknown }).society, project);
+  assert.deepEqual(readDesign(text(files, "noopolis.json")), project);
 
   const largeFiles = designFiles(largeAssembly());
   const large = JSON.parse(text(largeFiles, "rehearsal.json")) as Rehearsal;

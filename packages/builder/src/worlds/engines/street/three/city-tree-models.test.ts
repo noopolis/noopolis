@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { TREE_KINDS, TREE_FORMS } from "../layout/city-tree-species.ts";
 import { TREE_VARIANTS } from "../layout/city-tree-plan.ts";
-import { loadTreeAsset, treeAsset } from "../../../shared/three/index.ts";
+import { loadTreeAsset, treeAsset, TREE_CARD } from "../../../shared/three/index.ts";
 import { treeModel } from "./city-tree-models.ts";
 
 test("every drawable register kind has distinct branching variants inside the cell budget", async () => {
@@ -16,7 +16,12 @@ test("every drawable register kind has distinct branching variants inside the ce
       assert.ok(mesh.parts.includes("wood") && mesh.parts.includes("leaf"));
       const near = treeModel(kind, "full", "near", v);
       assert.equal(near.length, mesh.indices.length * 6);
-      assert.ok(near.length <= 2800 * 18 && near.length > 700 * 18);
+      const mobile = ["elm", "plane", "linden", "maple", "blossom"].includes(kind);
+      assert.ok(near.length <= (mobile ? 11500 : 2800) * 18 && near.length > (mobile ? 5000 : 700) * 18);
+      if (mobile) {
+        const spray = near.findIndex((value, i) => i % 6 === 5 && value >= 2);
+        assert.ok(spray > 0 && near[spray - 1]! > 0 && near[spray - 1]! < 1 && near[spray]! < 3, kind);
+      }
       assert.equal(treeModel(kind, "full", "near", v), near);
       let top = 0, reach = 0, low = 0, high = 0, nLow = 0, nHigh = 0;
       for (let i = 0; i < near.length; i += 6) {
@@ -40,12 +45,6 @@ test("every drawable register kind has distinct branching variants inside the ce
       }
     }
     assert.equal(outlines.size, TREE_VARIANTS, kind);
-    const mid = treeModel(kind, "full", "mid", 0);
-    assert.ok(mid.length <= 60 * 18);
-    for (let i = 0; i < mid.length; i += 6) {
-      assert.ok(mid[i + 1]! <= 1 && mid[i + 1]! >= 0, kind);
-      assert.ok(Math.hypot(mid[i]!, mid[i + 2]!) < TREE_FORMS[kind].width * .61, kind);
-    }
-    assert.ok(treeModel(kind, "full", "far", 0).length <= 8 * 18);
+    assert.equal(treeModel(kind, "full", "far", 0), TREE_CARD);
   }
 });

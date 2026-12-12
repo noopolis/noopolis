@@ -6,6 +6,7 @@ import {
   SrcAlphaFactor, Uint16BufferAttribute, Float32BufferAttribute,
 } from "three";
 import type { AxisView } from "./axis-camera.ts";
+import type { Occlusion } from "./occlusion.ts";
 import type { DotDraw, SceneLighting } from "./scene-frame.ts";
 import { DOT_INSTANCE_FLOATS, PEDESTRIAN_SHAPE_OFFSET } from "../layout/index.ts";
 
@@ -147,8 +148,8 @@ export class DotDraws {
   }
 
   /** Uploads `dots` into the single instanced buffer and returns the mesh for rendering. */
-  prepare(dots: DotDraw, view: AxisView, reach: number, lighting: SceneLighting): Mesh | null {
-    const count = dots.count;
+  prepare(dots: DotDraw, view: AxisView, reach: number, lighting: SceneLighting, test?: Occlusion | null): Mesh | null {
+    let count = dots.count;
     if (count <= 0) return null;
     if (count > this.capacity) {
       this.capacity = 2 ** Math.ceil(Math.log2(Math.max(INITIAL_CAPACITY, count)));
@@ -157,8 +158,26 @@ export class DotDraws {
       this.geometry = makeGeometry(this.stream);
       this.mesh.geometry = this.geometry;
     }
-    const floats = count * DOT_INSTANCE_FLOATS;
-    (this.stream.array as Float32Array).set(dots.data.subarray(0, floats), 0);
+    const data = this.stream.array, step = DOT_INSTANCE_FLOATS;
+    if (test) {
+      // The quad in dotVertexShader expands along world X and Y, offset
+      // by -.04 in Z. Account for both the pixel padding and camera yaw.
+      const p = view.perspective, scale = p?.focal ?? view.scale;
+      const sx = Math.max(Math.abs(view.right[0]) * scale, .00005 * view.w);
+      const sy = Math.max(Math.abs(view.down[1]) * scale, .00005 * view.h);
+      const f = view.front, src = dots.data;
+      count = 0;
+      for (let i = 0; i < dots.count * step; i += step) {
+        const x = src[i]!, y = src[i+1]!, z = src[i+2]!;
+        const w = p ? (p.eye[0]!-x)*f[0] + (p.eye[1]!-y)*f[1] + (p.eye[2]!-z)*f[2] : 1;
+        const pad = (Math.abs(w) + .01) * (src[i+3]! * .5 + 1.25);
+        if (test.box(x,y,z-.04,pad/sx,pad/sy,0)) continue;
+        for (let j = 0; j < step; j++) data[count*step+j] = src[i+j]!;
+        count++;
+      }
+      if (!count) return null;
+    } else data.set(dots.data.subarray(0, count * step), 0);
+    const floats = count * step;
     this.stream.clearUpdateRanges();
     this.stream.addUpdateRange(0, floats);
     this.stream.needsUpdate = true;

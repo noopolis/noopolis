@@ -61,7 +61,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const project = amsterdamSociety();
-  const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, offline: true });
+  // Shorter viewports hide the minimap while the interior controls are open.
+  const page = await browser.newPage({ viewport: { width: 1280, height: 920 }, offline: true });
   const errors: string[] = [];
   page.on("pageerror", (err) => errors.push(err.message));
   t.onTestFinished(async () => { await page.close(); assert.deepEqual(errors, []); });
@@ -77,8 +78,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   await page.locator('.city-minimap[data-minimap-ready="true"]').waitFor();
 
   // The map dock holds the minimap, Layers, Street plan, fit, zoom and the map credit in the bottom-left corner,
-  // clear of every other panel: fit, zoom and camera mode lie over the minimap's top edge, the credit over its
-  // bottom edge, and Street plan and Layers below it. The gesture hint sits alone at the bottom center.
+  // clear of other panels. Camera, layers and credit each have their own row below the minimap.
   const dockCheck = await page.evaluate(() => {
     const paneRect = document.querySelector(".orbit-pane")!.getBoundingClientRect();
     const dock = document.querySelector(".map-dock")!;
@@ -86,7 +86,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
     const overlaps = (a: DOMRect, b: DOMRect): boolean =>
       !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
     const docked = [".city-minimap", "[data-map-layers-trigger]", "[data-city-plan]", '[data-action="fit"][aria-label]',
-      '[data-action="zoom-in"]', "[data-zoom]", ".orbit-tools", ".map-credit"].filter((sel) => !dock.querySelector(sel));
+      '[data-action="zoom-in"]', "[data-zoom]", ".orbit-tools", ".first-person", ".map-credit"].filter((sel) => !dock.querySelector(sel));
     const collisions = [".live-strip", ".world-hud", ".gesture-hint", ".add-wrap"].filter((sel) => {
       const r = document.querySelector(sel)?.getBoundingClientRect();
       return r && r.width > 0 && r.height > 0 && overlaps(dockRect, r);
@@ -95,14 +95,17 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
     const map = document.querySelector(".city-minimap-stage")!.getBoundingClientRect();
     const camera = document.querySelector(".map-dock-camera")!.getBoundingClientRect();
     const layers = document.querySelector(".map-dock .view-layers")!.getBoundingClientRect();
-    const inside = (r: DOMRect): boolean => r.left >= map.left && r.right <= map.right && r.top >= map.top && r.bottom <= map.bottom;
+    const fpv = dock.querySelector(".map-dock-camera .first-person")!.getBoundingClientRect();
+    const inside = (r: DOMRect): boolean => r.left >= dockRect.left && r.right <= dockRect.right &&
+      r.top >= dockRect.top && r.bottom <= dockRect.bottom;
     const hint = document.querySelector(".gesture-hint")!.getBoundingClientRect();
     return {
       isLeft: dockRect.left < paneRect.left + paneRect.width * 0.35,
       isBottom: dockRect.bottom > paneRect.top + paneRect.height * 0.9,
       docked, collisions,
-      overlaid: inside(camera) && camera.top - map.top < 8 && inside(credit) && map.bottom - credit.bottom < 4,
-      layersBelow: layers.top >= map.bottom,
+      inOrder: [map, camera, layers, credit].every(inside) && map.bottom <= camera.top &&
+        camera.bottom <= layers.top && layers.bottom <= credit.top,
+      fpvFits: fpv.width > 0 && fpv.left >= camera.left && fpv.right <= camera.right,
       creditShown: document.elementFromPoint(credit.x + credit.width / 2, credit.y + credit.height / 2)?.closest(".map-dock") === dock,
       hintCenter: Math.round(hint.left + hint.width / 2 - (paneRect.left + paneRect.width / 2)),
       hintBottom: Math.round(paneRect.bottom - hint.bottom) === Math.round(paneRect.bottom - dockRect.bottom),
@@ -113,8 +116,8 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   assert.deepEqual(dockCheck.docked, [], "the minimap, layers, street plan, fit, zoom, camera and credit sit in the map dock");
   assert.deepEqual(dockCheck.collisions, [], "the map dock must not overlap other HUD controls");
   assert.equal(dockCheck.creditShown, true, "nothing covers the map credit");
-  assert.equal(dockCheck.overlaid, true, "the camera row lies along the minimap's top and the credit along its bottom");
-  assert.equal(dockCheck.layersBelow, true, "Street plan and Layers sit below the minimap");
+  assert.equal(dockCheck.inOrder, true, "the minimap, camera, layers and credit stack inside the dock");
+  assert.equal(dockCheck.fpvFits, true, "the first-person control fits the camera row");
   assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered, off by " + dockCheck.hintCenter);
   assert.equal(dockCheck.hintBottom, true, "the gesture hint shares the dock's baseline");
 

@@ -130,6 +130,19 @@ export function roofBeside(model: RoofModel, skip: RoofPiece, x: number, z: numb
   return h;
 }
 
+/** The roof beside `skip` along a run from s to t: the pieces whose regions hold the run's middle `m`, read at both
+ *  ends, so a piece that meets the run only at an end does not lift it. The base where none holds it. */
+export function roofAlong(model: RoofModel, skip: RoofPiece, m: Point2, s: Point2, t: Point2): [number, number] {
+  let hs = model.base > 0 ? model.base : -Infinity, ht = hs;
+  forPiecesAt(model, m[0], m[1], (i) => {
+    const other = model.pieces[i]!;
+    if (other === skip || (other.region && !inRegion(other.region, m[0], m[1], 0))) return;
+    hs = Math.max(hs, lowest(other.planes, s[0], s[1]));
+    ht = Math.max(ht, lowest(other.planes, t[0], t[1]));
+  });
+  return [hs, ht];
+}
+
 /** The piece whose roof stands highest over (x, z), or -1 where only the flat base does. */
 export function pieceOver(model: RoofModel, x: number, z: number): number {
   let best = -1, h = model.base > 0 ? model.base : -Infinity;
@@ -214,7 +227,7 @@ const simpler = new WeakMap<RoofModel, RoofModel>();
 // How far (units) a roof carried on may fall below the real one's lowest before a base stops it.
 const FLOOR = 0.15;
 
-function shoelace(ring: readonly Point2[]): number {
+export function shoelace(ring: readonly Point2[]): number {
   let sum = 0;
   ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
   return sum / 2;
@@ -222,7 +235,7 @@ function shoelace(ring: readonly Point2[]): number {
 
 /** The segment from a to b split wherever the roof over it may fold or step: where two planes cross over it or one
  *  crosses the base, and where it crosses a region's edge. Each piece between two neighbours is one straight run of the roof (or a step's side). */
-export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
+export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
   const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - REACH, r = Math.max(a[0], b[0]) + REACH;
@@ -243,12 +256,14 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
     const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
+  // Inside the footprint a step follows the exact clipped polygon. Along exterior walls allow slack.
+  const margin = side ? 0 : EDGE;
   // And where the edge leaves a region as inRegion reads it, past its slack: an edge that grazes a region's side
   // crosses that slack far from where it crosses the side itself. Crossings off the region fall to the check below.
   for (const { region } of near) if (region) {
     const edges = regionEdges(region);
     for (let i = 0; i < edges.length; i += 4) {
-      const inside = (p: Point2): number => edges[i + 2]! * (p[1] - edges[i + 1]!) - edges[i + 3]! * (p[0] - edges[i]!) + EDGE;
+      const inside = (p: Point2): number => edges[i + 2]! * (p[1] - edges[i + 1]!) - edges[i + 3]! * (p[0] - edges[i]!) + margin;
       const d0 = inside(a), d1 = inside(b);
       if (d0 * d1 >= 0) continue;
       // Only where it crosses near the region's side itself (its slack reaches past the corners on a grazing edge).
@@ -263,7 +278,8 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
   ts.push(1);
   // A lone piece of one or two planes over the whole footprint folds at every crossing.
   const [only] = model.pieces;
-  if (model.pieces.length === 1 && !only!.region && only!.planes.length <= 2 && model.base <= 0) return ts.map((t) => [a[0] + dx * t, a[1] + dz * t]);
+  // An upright side needs the folds of the lower roof too, even where the upper roof stays straight.
+  if (side || (model.pieces.length === 1 && !only!.region && only!.planes.length <= 2 && model.base <= 0)) return ts.map((t) => [a[0] + dx * t, a[1] + dz * t]);
   // Keep only the breaks where the roof line really folds or steps: most crossings are of planes hidden there. Each
   // run is read a hair inside its ends, as runHeights reads it, and the run before is carried on to compare.
   const height = (t: number): number => roofHeight(model, a[0] + dx * t, a[1] + dz * t), nudge = 3 * EDGE / length;

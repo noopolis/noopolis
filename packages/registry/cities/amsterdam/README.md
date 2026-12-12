@@ -48,3 +48,20 @@ node --conditions=noopolis-source packages/builder/scripts/city-map-bake-roofs.t
 
 The fetch downloads the 3DBAG tiles over the map and the mapped `ref:bag` ids into `.local/3dbag/amsterdam/`,
 which git ignores.
+
+## Bridge structures
+
+The bridge bake uses OpenStreetMap ways for traffic, outlines for deck edges and pier footprints for boat clearance.
+A bascule tag can describe either an overhead balance beam or a counterweight below the road.
+The bake identifies the visible forms by their mapped outlines. Cross sections set the lateral scale.
+Beam heights and counterweights are estimates. Movable spans appear closed.
+
+The [Magere Brug](https://monumentenregister.cultureelerfgoed.nl/monumenten/518383) and
+[Walter Süskindbrug](https://brugbericht.nl/bruggen/amsterdam/walter-suskindbrug-brug-237) have double lifting frames.
+The [Staalmeestersbrug](https://amsterdamopdekaart.nl/1850-1940/Staalstraat/Staalmeestersbrug) and
+[Aluminiumbrug](https://amsterdamopdekaart.nl/1850-1940/Staalstraat/Aluminiumbrug) use single frames.
+Photographs show the yellow frame on the
+[Nijlpaardenbrug](https://www.amsterdamopdekaart.nl/1966-1990/Plantage_Kerklaan/Nijlpaardenbrug),
+separate weights on the [Pelikaanbrug](https://www.amsterdamopdekaart.nl/1966-1990/Overhaalsgang/Pelikaanbrug)
+and the two side arches on the
+[Mr. J.J. van der Veldebrug](https://amsterdamlightfestival.com/nl/kunstwerken/mr-j-j-van-der-veldebrug).

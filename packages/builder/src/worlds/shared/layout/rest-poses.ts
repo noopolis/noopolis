@@ -26,6 +26,8 @@ export interface RestPlace {
   // A table's top over the seat, or a counter's over the floor.
   top?: number | undefined;
   mate?: { side: -1 | 1; gap: number } | undefined;
+  // How far ahead an open window's sill is, for someone standing at it to lean out over it.
+  sill?: number | undefined;
 }
 
 /** Where a hand goes: a goal of its own, or a contact on the posed body: along a thigh (0 hip, 1 knee), or a point

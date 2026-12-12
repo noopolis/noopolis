@@ -9,6 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { launchChrome } from "./chrome-driver.ts";
+import { captureWorld } from "./world-capture-driver.ts";
 import { findPointer, pointerUrl } from "../src/workbench/debug/index.ts";
 
 interface Options { pointer: string; server: string; out: string; timeoutMs: number }
@@ -53,10 +54,8 @@ async function main(): Promise<void> {
       rows: Array.from(el.querySelectorAll("dt")).map((dt) => [dt.textContent, dt.nextElementSibling?.textContent]),
     }));
     const world = path.join(out, "world.png"), whole = path.join(out, "page.png"), details = path.join(out, "selection.json");
-    await page.screenshot({ path: whole });
     // The world alone: the panel steps aside for the shot, the ring over the selection stays.
-    await page.locator(".debug-pointer").evaluate((el: HTMLElement) => { el.style.visibility = "hidden"; });
-    await page.locator('.map-panel[data-pane="world"]').screenshot({ path: world });
+    await captureWorld(page, { page: whole, world }, [".debug-pointer"]);
     writeFileSync(details, JSON.stringify({ url, ...state, pageErrors: errors }, null, 2) + "\n");
     console.log(`Opened ${url}\nRestore: ${state.restore}${state.problems ? " (" + state.problems + ")" : ""}`);
     for (const [label, value] of state.rows) console.log(`  ${(label ?? "") + ":"} ${value ?? ""}`);

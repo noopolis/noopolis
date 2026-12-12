@@ -9,6 +9,7 @@ import type { StreetBuilding, StreetDistrict, StreetScene, StreetSite } from "..
 import type { StreetOverlay } from "./city-floor-view.ts";
 import { insideCutaway } from "./city-floor-view.ts";
 import { pivotForOrbit } from "./street-pivot.ts";
+import type { StreetCamera } from "./street-camera-modes.ts";
 import type { Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 
 const still = { x: 0, y: 0 };
@@ -57,7 +58,7 @@ export interface StreetWorldInputDeps {
   // Whether a real map's tour plays: a press on the world then waits to see whether it becomes a drag (city-director.ts).
   touring?(): boolean;
   // Whether a street eye shoots the followed body: a drag turns it round them, never pans.
-  lowCamera?(): boolean;
+  shots: Pick<StreetCamera, "mode" | "firstPerson" | "look" | "escape" | "low">;
   floorIndex(building?: StreetBuilding | null): number;
   setScope(id: string): void;
   go(id: string, personId?: string | null): boolean;
@@ -80,6 +81,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
   };
 
   function zoom(delta: number, pivot?: WorldPoint): void {
+    if (d.shots.firstPerson) return;
     d.getTour()?.stop();
     const camera = d.getCamera();
     if (!camera) return;
@@ -134,11 +136,12 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
 
   const syncTools = bindOrbitInput(space, ui, tools, {
     draw: live.moveCamera, open: d.open, up: d.up, zoom, fit: d.fit, interrupt: () => { if (!d.touring?.()) flight.cancel(); }, pan: follow.stop, orbitStart, minTilt: .14, panOnly: () => !!ui.cityPlan,
-    orbitOnly: () => !!d.lowCamera?.(),
+    orbitOnly: () => d.shots.low, look: d.shots.look,
   }, signal);
   tools.hidden = !!ui.cityPlan;
 
   planToggle.addEventListener("click", () => {
+    d.shots.escape();
     follow.stop();
     if (d.getLandmark()) d.setScope(project.id);
     flight.cancel();
@@ -157,6 +160,10 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     if (nav) { d.go(nav.dataset["cityGo"] ?? "", nav.dataset["cityPerson"]); return; }
     const camera = d.getCamera();
     if (event.defaultPrevented || !camera || hit.closest("button") || !space.contains(hit)) return;
+    if (d.shots.firstPerson) {
+      if (d.shots.mode === "eyes") d.shots.escape();
+      return;
+    }
     const { x, y } = localPoint(event);
     if (live.roadTap(x, y)) return;
     const neighborhood = live.districtAt(x, y);

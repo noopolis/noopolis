@@ -1,3 +1,4 @@
+import type { InstanceOcclusion } from "./instance-occlusion.ts";
 // Instanced robot bodies and walkers. Every draw of a body shape in a frame gets its own geometry: the
 // shape's vertices plus a stream of 28 floats per instance (place and size, heading and stride, paint,
 // room light, breathing or idle signals, the look's gait, its palette and its model's idle frame), and the shape's smooth normals when it has them.
@@ -39,6 +40,8 @@ export class BodyDraws {
   // The frame's bone matrices, shared by the scene and shadow materials.
   readonly uniforms = { bodyPoses: { value: poseTexture(this.poses) } };
 
+  visibility?: InstanceOcclusion;
+
   begin(): void {
     this.frame++;
     this.used.clear();
@@ -54,7 +57,12 @@ export class BodyDraws {
       if (group) group.push(body);
       else groups.set(body.shape, [body]);
     }
-    return [...groups].map(([shape, items]) => this.fill(shape, items));
+    return [...groups].map(([shape, items]) => {
+      const visible = this.visibility?.bodies(items) ?? items.length;
+      const geometry = this.fill(shape, items);
+      this.visibility?.record(geometry, items.length, visible);
+      return geometry;
+    });
   }
 
   // Disposes the geometries no draw has used for `idleFrames` frames.

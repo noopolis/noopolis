@@ -29,6 +29,9 @@ export interface BodyFrame<K> {
   idleVisible: boolean;
   // Bodies drawn plainer this frame while their detailed parts wait for a later frame's build budget.
   pending: boolean;
+  // What each body posed doing something at home was drawn doing this frame, by body id: the act ("applaud"), its
+  // height on screen in CSS pixels, where it stands in the scene and the way it faces there (x, z).
+  acts: Map<string, { act: string; pixels: number; at: Point; facing: readonly number[] }>;
 }
 
 export interface FrameLayer {
@@ -89,9 +92,10 @@ function bodyUnit(camera: Pick<SceneCamera, "scale" | "perspective">, p: { depth
   return (eye ? eye.focal / Math.max(eye.near, -(p.depth ?? 0)) : camera.scale) * scale;
 }
 
-/** Whether a body this size at this place draws its near model (the painters' detail swap). */
-export function drawnNear(camera: Pick<SceneCamera, "scale" | "perspective" | "project">, at: Point, scale: number): boolean {
-  return bodyUnit(camera, camera.project(at), scale) * 1.2 >= detailHeight;
+/** Whether a body this size at this place draws its near model (the painters' detail swap), or (`close`) may draw its
+ *  closest one. */
+export function drawnNear(camera: Pick<SceneCamera, "scale" | "perspective" | "project">, at: Point, scale: number, close = false): boolean {
+  return bodyUnit(camera, camera.project(at), scale) * 1.2 >= (close ? closeHeight : detailHeight);
 }
 
 function inSection(mesh: CityMesh, id: string, layer: FrameLayer | undefined): boolean {
@@ -276,6 +280,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     mates: matesOf(sofas.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   const tick = motionTick(motion), idleAt = idleTime(motion, tick), frameBudget = buildBudget(budget);
   let pending = false;
+  const acts: BodyFrame<L>["acts"] = new Map();
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(frameBudget, () =>
@@ -289,6 +294,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       if (!parts) continue;
     }
     idleVisible ||= candidate.idle;
+    if (body.rest?.act) acts.set(candidate.id, { act: body.rest.act, pixels: candidate.pixels, at: candidate.at, facing: turnOf(candidate) });
     if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
     if (rider) {
       detailedRiders ??= new Map();
@@ -318,7 +324,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   }
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
-  const frame = { ...(base && { base }), layers: keyed, idleVisible, pending };
+  const frame = { ...(base && { base }), layers: keyed, idleVisible, pending, acts };
   const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.travel !== undefined));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];

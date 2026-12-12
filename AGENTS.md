@@ -14,10 +14,12 @@ A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 | `packages/model/` | `@noopolis/model` | The project document: schema and types, validation, skin registry, Simfile packages, Spawnfile export and the Node-only folder reader. DOM-free strict TypeScript. |
 | `packages/ui/` | `@noopolis/ui` | The design system: tokens, icons and React components on Base UI. No domain imports. |
 | `packages/builder/` | `@noopolis/builder` | The web app, its build scripts and golden render snapshots. Its guide has the source folder map. |
-| `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
+| `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, `validate`, `compile`, `open`, the headless simulation check and `exports/` harness files. TypeScript built with tsup. |
 | `packages/registry/` | `@noopolis/registry` | Societies, organizations, teams, skins and behavior presets as hand-edited data, indexed by `registry.json`, which `pnpm install` generates and git ignores. |
 | `website/` | `@noopolis/website` | The static Astro site: builder at `/`, docs at `/docs`, blog at `/blog`. |
-| `scripts/` | (repo) | Registry index writer and `verify.ts`. |
+| `scripts/` | (repo) | Registry index writer, `verify.ts`, `design-schema.ts` (the design JSON Schema and the skill's copies) and `manage-skills.ts` (behind `install.mjs` and `uninstall.mjs`). |
+| `schemas/` | (repo) | The published `noopolis.design.v1` JSON Schema, generated. |
+| `skills/` | (repo) | Agent skills installed from this checkout: `noopolis-simulation`. |
 
 Each package has one `AGENTS.md` (with a `CLAUDE.md` symlink). Read it before
 working there.
@@ -27,14 +29,21 @@ working there.
 ```sh
 pnpm install
 pnpm verify          # the one pass/fail check; run it before pushing (pull request CI type-checks and runs the fast tier; "Full verify" runs it all nightly and by hand)
-pnpm verify:fast     # changed files only: types, ESLint and related tests
+pnpm test:focus      # while editing, run the closest quick checks for this worktree
+pnpm verify:fast     # types, changed-file lint and related tests from the fast tier
 pnpm test:fast       # the fast tier CI runs on every pull request: no browser, no whole city, about a minute
-pnpm test:browser    # every test plus headless Chrome tests and golden renders
+pnpm test:browser    # every test with headless Chrome enabled. Pass file paths to narrow it
 pnpm build           # model, builder, CLI and website
 pnpm dev             # Vite dev server for the builder
 pnpm start [folder]  # dev server editing a project folder
 pnpm generate        # bring registry.json and the project check payload up to date (pnpm registry is the same)
 ```
+
+Start with `pnpm test:focus`. Use `--list` to see which paths only have smoke tests.
+Pass one or more files to narrow the selection or `--base <ref>` to set the comparison.
+For changed browser behavior, build and run the relevant browser checks. Use
+`pnpm test:focus --deferred` for the slower matches. See CONTRIBUTING.md.
+Keep new fast tests beside the code. Give browser-only tests the suffix `-browser.test.ts`.
 
 `pnpm verify` runs, in order: build, dependency rules (`pnpm lint:deps`),
 ESLint (`pnpm lint`), types (`tsc -b`) and Vitest, whose suite includes the

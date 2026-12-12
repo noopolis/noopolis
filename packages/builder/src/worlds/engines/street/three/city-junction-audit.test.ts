@@ -20,7 +20,7 @@ type City = "amsterdam" | "berlin" | "paris" | "florence" | "tokyo" | "rome";
 const CAPS: Record<City, Partial<Record<Count, number>>> = {
   amsterdam: { kerbReturnBreaks: 40, kerbFacesAcrossCorner: 10, cycleLanesInJunction: 9, crosswalksInJunction: 2,
     crosswalksOffRoad: 3, crosswalksSkewed: 5, crosswalksMissing: 67, stopLinesInJunction: 2, kerbKinks: 75,
-    tramKinks: 62, tramSwitchKinks: 32, parapetsInDecks: 3, bridgeRimsOpen: 1, linesOnTracks: 1 },
+    tramKinks: 62, tramSwitchKinks: 32, linesOnTracks: 1 },
   berlin: { kerbReturnBreaks: 18, cycleLanesInJunction: 14, crosswalksInJunction: 1, crosswalksOffRoad: 5,
     crosswalksSkewed: 9, crosswalksMissing: 43, kerbKinks: 147, tramKinks: 13, tramSwitchKinks: 12, linesOnTracks: 1 },
   paris: { kerbReturnBreaks: 45, kerbFacesAcrossCorner: 4, cycleLanesInJunction: 14, crosswalksInJunction: 1,

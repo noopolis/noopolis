@@ -16,6 +16,8 @@ const V1 = "eyJ2IjoxLCJwIjoiYW1zdGVyZGFtLXgxIiwibiI6IkFtc3RlcmRhbSIsInRwIjoic29j
 
 test("a pointer round-trips through its packed form", () => {
   assert.deepEqual(decodePointer(encodePointer(full)), full);
+  const hit: DebugPointer = { ...full, selection: { ...full.selection!, surface: true, at: [147.281377, 8.341855, 34.185014] } };
+  assert.deepEqual(decodePointer(encodePointer(hit)), hit);
   const paused: DebugPointer = { ...full, blend: 0.6234 };
   assert.deepEqual(decodePointer(encodePointer(paused)), paused);
   const bare: DebugPointer = { version: 1, project: "p" };

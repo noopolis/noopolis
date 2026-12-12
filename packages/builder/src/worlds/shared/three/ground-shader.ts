@@ -317,12 +317,16 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
-    // Keep reflected lamp colour on stone below the brightness of the windows.
+    // Keep reflected lamp colour on stone below the brightness of the windows. A red-light window's glow keeps its red:
+    // cooled with the lamps it would vanish from the paving.
+    vec3 accent=code!=1.?c*accentLight(lamp)*nightGlow:vec3(0.);
+    lit-=accent;
     if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);
     lit/=1.+max(0.,peak-knee);
+    lit+=accent/(1.+max(0.,max(accent.r,max(accent.g,accent.b))-knee));
   }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
   fragColor=vec4(skyTint(lit),1.);

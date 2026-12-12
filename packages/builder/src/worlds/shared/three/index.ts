@@ -1,6 +1,7 @@
 // shared/three/'s public surface for the other worlds folders.
 export * from "./building-mesh.ts";
 export * from "./city-cutaway.ts";
+export * from "./cutaway-forget.ts";
 export * from "./city-mesh.ts";
 export * from "./city-sign-native.ts";
 export * from "./city-sign-type.ts";
@@ -41,3 +42,4 @@ export * from "./vehicle-interiors.ts";
 export * from "./vehicle-parts.ts";
 // Two files name a Surface; other folders use the ground shader's.
 export { Surface } from "./ground-shader.ts";
+export * from "./window-leaves.ts";

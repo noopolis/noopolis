@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { coverKind, isWater } from "./city-map-tags.ts";
+import { coverKind, isWater, skipBuilding } from "./city-map-tags.ts";
+
+it("keeps a bridge keeper's cabin but never bakes a pier as a service building", () => {
+  expect(skipBuilding({ building: "service", "bridge:support": "pier" })).toBe(true);
+  expect(skipBuilding({ building: "service", "bridge:support": "pivot_pier" })).toBe(true);
+  expect(skipBuilding({ building: "service" })).toBe(false);
+});
 
 describe("isWater", () => {
   it("takes open water and leaves water under a vault to the ground over it", () => {

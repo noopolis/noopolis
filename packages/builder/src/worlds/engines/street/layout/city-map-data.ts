@@ -5,7 +5,7 @@ import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
   eachRingGroup, eachRun,
-  type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
+  type BridgeSpan, type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
@@ -17,11 +17,12 @@ import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } f
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
 import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
+import { meetWalls } from "./city-map-roof-walls.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
 // A mapped way; width (units, 0 when unmapped) and lanes (0 when unmapped) where the map gives them.
-export interface MapWay { kind: WayKind; flags: number; layer: number; name?: string; width?: number; lanes?: number; points: Point2[] }
+export interface MapWay { bridge?: BridgeSpan; piers?: Point2[][]; kind: WayKind; flags: number; layer: number; name?: string; width?: number; lanes?: number; points: Point2[] }
 export interface MapFurniture { kind: FurnitureKind; at: Point2 }
 export interface MapBarrier { kind: BarrierKind; points: Point2[] }
 export interface MapRail { kind: RailKind; flags: number; points: Point2[] }
@@ -185,7 +186,8 @@ function readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): voi
     index += step;
     const building = buildings[index];
     if (!building) return;
-    [building.roofModel, at] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    const [model, next] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    [building.roofModel, at] = [meetWalls(model, building.rings), next];
   }
 }
 
@@ -263,6 +265,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       area.role === "landmark" && cityMeta.definition.landmarks[area.id]).map(area => area.name)) : undefined;
     yield* settleBuildings(buildings, inBox, landmarks);
   }
+  for (const i of file.bridges?.hidden ?? []) buildings[i]!.hidden = true;
   // Nothing finds a hidden building by where it stands.
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
@@ -276,6 +279,10 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     flags: file.ways.flags[i] ?? 0, layer: file.ways.layer[i] ?? 0, ...(name(file.ways.name[i]) && { name: name(file.ways.name[i])! }),
     ...(file.ways.width[i] && { width: metres(file.ways.width[i]!) }), ...(file.ways.lanes[i] && { lanes: file.ways.lanes[i] }), points }));
   yield;
+  if (file.bridges) {
+    for (const [i, span] of Object.entries(file.bridges.ways)) ways[Number(i)]!.bridge = span;
+    for (const [i, piers] of Object.entries(file.bridges.piers)) ways[Number(i)]!.piers = decodeRuns(piers);
+  }
   const runs = decodeRuns;
   const bounds: MapBox = [file.bounds[0] ?? 0, file.bounds[1] ?? 0, file.bounds[2] ?? 0, file.bounds[3] ?? 0];
   const plateaus: TerrainPlateauSpec[] = (cityMeta?.definition.terrain?.plateaus ?? []).map((p) => {

@@ -10,7 +10,8 @@
     "preview": "vite preview",
     "prepack": "cd ../.. && pnpm generate",
     "test": "vitest run",
-    "gallery": "vite --configLoader native --config gallery/vite.config.ts"
+    "gallery": "vite --configLoader native --config gallery/vite.config.ts",
+    "rumor:batch": "node --conditions=noopolis-source scripts/rumor-batch.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

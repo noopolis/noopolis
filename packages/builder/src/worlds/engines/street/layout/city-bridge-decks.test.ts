@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { cityMap } from "../layout/city-map-data.ts";
-import { projectOnSegment } from "../layout/city-map-plane.ts";
+import { cityMap } from "./city-map-data.ts";
+import { projectOnSegment } from "./city-map-plane.ts";
 import { ringsHold } from "../../../shared/layout/index.ts";
 import { onBridgeArea } from "./city-bridge-decks.ts";
 

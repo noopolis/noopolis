@@ -1,0 +1,62 @@
+import { expect, test } from "vitest";
+import type { Point2 } from "../layout/street-path-types.ts";
+import type { RoofModel, RoofPlane } from "../layout/city-map-roof-model.ts";
+import { drawRealRoof } from "./city-backdrop-real-roofs.ts";
+import { BackdropSink } from "./city-backdrop-sink.ts";
+import { plainCovers } from "./city-roof-covers.ts";
+
+const rings: Point2[][] = [[[0, 0], [4, 0], [4, 6], [0, 6]]];
+const flat = (h: number): RoofPlane => ({ x: 0, z: 0, h, gx: 0, gz: 0 });
+function mesh(model: RoofModel) {
+  const sink = new BackdropSink(128);
+  drawRealRoof(sink, model, rings, [1, 0, 0], plainCovers([0, 0, 1]));
+  return sink.result();
+}
+
+function sideArea(data: Float32Array, x: number) {
+  let area = 0;
+  for (let i = 0; i < data.length; i += 18) {
+    if (![0, 6, 12].every(j => data[i + j] === Math.fround(x))) continue;
+    const dy = (j: number) => data[i + j + 1]! - data[i + 1]!, dz = (j: number) => data[i + j + 2]! - data[i + 2]!;
+    area += Math.abs(dy(6) * dz(12) - dz(6) * dy(12)) / 2;
+  }
+  return area;
+}
+
+test("a raised roof just inside the facade has a side down to the lower roof", () => {
+  const data = mesh({ base: 2, pieces: [{ region: [[0.08, -1], [5, -1], [5, 7], [0.08, 7]], planes: [flat(6)] }] });
+  expect(sideArea(data, 0.08)).toBeCloseTo(24);
+});
+
+test("a roof side tapering to a point only emits triangles with area", () => {
+  const data = mesh({ base: 2, pieces: [{ region: [[1, -1], [5, -1], [5, 7], [1, 7]], planes: [{ ...flat(2), gz: 1 }] }] });
+  let sides = 0;
+  for (let i = 0; i < data.length; i += 18) {
+    const points = [0, 6, 12].map(j => data.subarray(i + j, i + j + 3).join(","));
+    if (data[i + 3]! > 0) sides++;
+    expect(new Set(points).size).toBe(3);
+  }
+  expect(sides).toBe(1);
+});
+
+test("a neighbouring piece across only part of the step sets the floor there", () => {
+  const data = mesh({ base: 2, pieces: [
+    { region: [[2, -1], [5, -1], [5, 7], [2, 7]], planes: [flat(6)] },
+    { region: [[-1, -1], [2, -1], [2, 2], [-1, 2]], planes: [flat(4)] },
+  ] });
+  expect(sideArea(data, 2)).toBeCloseTo(2 * 2 + 4 * 4);
+});
+
+test("clipping a slope at a footprint corner leaves no collapsed fan triangles", () => {
+  const data = mesh({ base: 0, pieces: [{ planes: [{ ...flat(4), gx: 1 }, { ...flat(4), gz: 1 }] }] });
+  for (let i = 0; i < data.length; i += 18) {
+    const points = [0, 6, 12].map(j => data.subarray(i + j, i + j + 3).join(","));
+    expect(new Set(points).size).toBe(3);
+  }
+});
+
+test("an ear of a flat roof that rounds to a line contributes no triangle", () => {
+  const sink = new BackdropSink(128);
+  sink.polygon([[[300, 100], [301, 99.9999999], [302, 100]]], 4, [1, 0, 0]);
+  expect(sink.floats).toBe(0);
+});

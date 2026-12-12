@@ -61,7 +61,8 @@ export interface Placed {
   posture?: "seated" | undefined;
   outside?: boolean;
 }
-export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?: undefined }
+// `pending`: not placed yet, since the guest places it needs are still worked out; ask again on a later frame.
+export interface Offstage { offstage: true; at?: Point3; siteId?: string; door?: undefined; pending?: true }
 // Where a key puts an agent: a spot with its door and walk, or nowhere on stage.
 export type Anchor = Placed | Offstage;
 

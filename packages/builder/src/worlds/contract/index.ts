@@ -29,14 +29,19 @@ export * from "./services.ts";
 export { skins } from "../core/index.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/index.ts";
 export {
+  CEL_STORAGE_KEY,
+  celShading,
+  celShadingFor,
   isRenderLook,
   LOOK_EVENT,
   LOOK_STORAGE_KEY,
   lookChoices,
   onLookChange,
+  pinCelShading,
   pinLook,
   pinnedLook,
   renderLook,
+  setCelShading,
   setRenderLook,
   type LookOption,
   type RenderLook,

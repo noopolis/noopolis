@@ -33,7 +33,7 @@ import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
-import { createIdlePreparer } from "./street-idle-prepare.ts";
+import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-prepare.ts";
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 import { streetApplause, type ApplauseNow } from "./street-applause.ts";
@@ -60,9 +60,9 @@ export interface StreetLive {
   agentPose(id: string): StreetPose | undefined;
   readonly vehicles: ReadonlyMap<string, TrafficPose>;
   trackingPose(entry: TrackEntry): TrackedPose | undefined;
-  readonly warning: string;
-  readonly bedtime: boolean;
-  readonly applause: ApplauseNow | undefined; // The neighbourhood applause this frame, for an audio layer (street-applause.ts).
+  readonly warning: string; readonly bedtime: boolean;
+  // The neighbourhood applause this frame, for an audio layer, and the scene figures it leaves out (street-applause.ts).
+  readonly applause: ApplauseNow | undefined; readonly shut: ReadonlySet<string>;
   readonly housePhase: HousePhase;
   readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
@@ -78,7 +78,7 @@ export interface StreetLive {
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
-  prepare(overlay: StreetCut | undefined): void;
+  prepare(overlay: StreetCut | undefined, viewer?: string): void;
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
 }
@@ -88,7 +88,8 @@ export const countRecordedCohortWalkers = (
 ): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
-  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
+  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
+  const guests = catchUpPreparer(() => lookup.catchUp());
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -153,7 +154,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
     let anchor = byPlace.get(key);
-    if (!anchor) byPlace.set(key, anchor = lookup(key, id));
+    if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
     return anchor;
   }
   return {
@@ -216,7 +217,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const figures = figureMap ? redWindowFigures(figureMap) : [];
       const claimed = new Set<string>();
       poses = staffAtWindows(applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed), figures);
-      poses.push(...(layer.frame?.crowd?.detail ? [] : crowdWindowPoses(figures, claimed, clock)), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60));
+      poses.push(...crowdWindowPoses(figures, claimed, clock), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60, poses));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({
@@ -277,7 +278,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     get warning() { return missing; },
     get bedtime() { return bedtime; },
-    get applause() { return applause.now; },
+    get applause() { return applause.now; }, get shut() { return applause.shut; },
     get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
     get motion() { return layer.motion; },
@@ -369,8 +370,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : prepared.vehicles;
       const transit = transitConsists(combined, city.mapCity, map, renderTick, looks);
       return {
-        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains,
-          boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots)),
+        items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains, boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
+          applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),
         dots: prepared.dots,
         drawnWalkers: prepared.drawnWalkers + interior.length + stationRiders.length,
         drawnDots: prepared.drawnDots,
@@ -378,7 +379,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.
-    prepare(overlay) { syncAbsentSeats(overlay, layer.frame, byId, seats); },
+    prepare(overlay, viewer) { syncAbsentSeats(overlay, layer.frame, byId, seats, viewer); },
     paint(overlay) {
       if (!layer.frame) return;
       const open = overlay ? smooth(0.35, 0.8, overlay.amount || 0) : 0;
@@ -387,7 +388,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     dispose() {
       sirens?.(0, []);
-      preparer.dispose();
+      preparer.dispose(); guests.dispose();
       walkGait.reset();
       sentimentTracker.reset();
       cachedSentimentFrame = null;

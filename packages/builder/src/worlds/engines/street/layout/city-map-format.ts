@@ -35,9 +35,20 @@ export type BarrierKind = typeof BARRIER_KINDS[number];
 export const WAY_BRIDGE = 1, WAY_TUNNEL = 2, WAY_ONEWAY = 4, WAY_AREA = 8, WAY_PASSAGE = 16, WAY_SIDING = 32,
   WAY_SIDEWALK_LEFT = 64, WAY_SIDEWALK_RIGHT = 128, WAY_CYCLE_LANE = 256;
 
+// Sparse bridge data by baked way index. Pier rings use the same encoding as ways.
+export interface BridgeSpan {
+  surface?: string; overhead?: "single" | "double"; structure?: string; movable?: string; name?: string;
+  // Width from the deck polygon in scene units, where the way has no explicit measurement.
+  width?: number; festoon?: true;
+  // Portal placement across the whole bridge, including any sidewalk beside a mapped bike lane.
+  edges?: number[]; paint?: "iron" | "yellow" | "split"; bowstring?: true;
+}
+export interface BridgeData { ways: Record<number, BridgeSpan>; hidden: number[]; piers: Record<number, number[]> }
+
 /** The file. Every coordinate list is a delta-coded run of quantised x, z pairs; `rings` lists hold one run per
  *  ring with its point count first. */
 export interface CityMapFile {
+  bridges?: BridgeData;
   version: number;
   attribution: string;
   unit: number;

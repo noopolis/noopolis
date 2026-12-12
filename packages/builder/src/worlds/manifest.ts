@@ -15,6 +15,8 @@ import type { CityMesh } from "./shared/three/index.ts";
 import {
   placeAt as pickPlace, drawRobotAvatar as paintRobotAvatar, drawRobotAvatars as paintRobotAvatars,
 } from "./shared/view/index.ts";
+// The lockdown rumor cutaway, painted on a 2D canvas over the world view (workbench/rumor).
+export { drawRumorMoment } from "./shared/view/index.ts";
 import { modelPortrait as portrait, qualityProfile, resolutionScale } from "./shared/three/index.ts";
 import type { BodyLookId, PlaceModel } from "@noopolis/model";
 import { renderLook, type RenderLook } from "./core/index.ts";

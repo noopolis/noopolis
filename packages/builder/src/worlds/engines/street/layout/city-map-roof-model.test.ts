@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { drawRoofModel } from "./city-map-roof-draw.ts";
 import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
+import { meetWalls } from "./city-map-roof-walls.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 // A 4 by 10 unit house along x: a gable whose ridge runs along x at z = 2, eaves at 5 units, ridge at 7.
@@ -102,6 +103,26 @@ describe("real roofs", () => {
     expect(far.pieces).toHaveLength(1);
     expect(roofHeight(far, 0, 2)).toBeCloseTo(4, 5);
     expect(roofHeight(far, 10, 2)).toBeCloseTo(7, 5);
+  });
+
+  it("meets its footprint's walls where a snapped region stops short of one or cuts off a jog", () => {
+    // A front wall with a jog at its end: one flat piece stops 0.05 short of the front, the other cuts off the jog.
+    const jogged: Point2[] = [[0, 0], [10, 0], [10.1, 0.1], [10.1, 4], [0, 4]];
+    const snapped: RoofModel = {
+      base: 2,
+      pieces: [
+        { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0.05], [5, 0.05], [5, 4], [0, 4]] },
+        { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[5, 0], [10.1, 0.1], [10.1, 4], [5, 4]] },
+      ],
+    };
+    const walls: Point2[] = [[0.5, 0], [2.5, 0], [4.9, 0], [7.5, 0], [9.9, 0], [10.05, 0.05], [10.1, 2], [0, 2], [3, 4]];
+    expect(walls.map(([x, z]) => roofHeight(snapped, x, z))).toContain(2);
+    const met = meetWalls(snapped, [jogged]);
+    for (const [x, z] of walls) expect(roofHeight(met, x, z), `${x},${z}`).toBe(6);
+    expect(roofHeight(met, 3, 2)).toBe(6);
+    // A sliver of a region at a corner snaps down to that corner and covers nothing: its steep plane stays off the roof.
+    const sliver: RoofModel = { base: 2, pieces: [...snapped.pieces, { planes: [{ h: 6, x: 0, z: 0, gx: 3, gz: 0 }], region: [[0, 3.95], [0.05, 3.95], [0.05, 4]] }] };
+    expect(meetWalls(sliver, [jogged]).pieces).toHaveLength(2);
   });
 
   it("reads back what it writes, in the footprint's frame", () => {

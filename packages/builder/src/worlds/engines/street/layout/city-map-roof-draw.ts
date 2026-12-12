@@ -3,7 +3,7 @@
 // piece stands above the roof beside it (a dormer's cheeks, a raised wing's wall, a penthouse's walls). The walls
 // along the footprint are the caller's, up to `roofBreaks` and `runHeights`. Plain geometry over footprint points.
 import { earClip, keyhole } from "../../../shared/layout/index.ts";
-import { inRegion, lowest, planeAt, roofBeside, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
+import { inRegion, lowest, planeAt, roofAlong, roofBeside, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
@@ -17,13 +17,12 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
-// How far (units) a piece's side must stand from the footprint's walls to be drawn.
-const CLEAR = 0.15;
+// Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
+// falls less than one grid cell inside the footprint. Its cheek must still close the roof.
+const CLEAR = 0.001;
 // The widest seam (units) a fit leaves between two pieces that a side bridges: its foot stands on the piece across the
 // seam, not on the base below it, so the seam does not open a storeys-deep wall.
 const SEAM = 0.25;
-// How far along a side (units) its foot may be read, to find the roof beside it over the footprint.
-const ALONG = [0, 0.1, 0.25, 0.5];
 // A side narrower than this (units) is a sliver between two breaks a hair apart: it draws nothing one could see.
 const SLIVER = 0.05;
 
@@ -166,16 +165,6 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
     for (const [p, r] of withinFootprint(a, b, rings, [nx, nz])) {
       // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
       const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
-      const outer = (q: Point2, to: Point2): number => {
-        // Read just past the run's end. Where no piece stands there, read again across a seam, moved along the run to
-        // where the roof beside stands over the footprint (an end at a light well would read the base below it).
-        const run = Math.hypot(to[0] - q[0], to[1] - q[1]) || 1, at = (f: number, d: number): Point2 =>
-          [q[0] + (to[0] - q[0]) * f + nx * d, q[1] + (to[1] - q[1]) * f + nz * d];
-        const near = roofBeside(model, piece, ...at(1e-4, 2e-3));
-        if (near > Math.max(model.base, 0)) return near;
-        const f = ALONG.map((d) => Math.min(d / run, 0.5) + 1e-4).find((f) => insideRings(rings, at(f, 2e-3))) ?? 1e-4;
-        return Math.max(...[2e-3, SEAM].map((d) => roofBeside(model, piece, ...at(f, d))));
-      };
       const points = sideBreaks(model, piece, p, r, nx * 2e-3, nz * 2e-3);
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
@@ -187,10 +176,13 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         const s = points[k]!, t = points[k + 1]!;
         // A plane sunk below the base or the ground there ends on it, as its slope does.
         const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
-        const lo = [outer(s, t), outer(t, s)] as const;
+        // The roof beside: the pieces across the run's middle, read at both ends. Where none stands there, read across
+        // the widest seam a fit leaves, so the seam does not open a storeys-deep wall.
+        const across = (d: number): [number, number] => roofAlong(model, piece, [(s[0] + t[0]) / 2 + nx * d, (s[1] + t[1]) / 2 + nz * d], s, t);
+        const near = across(2e-3), [lowS, lowT] = Math.max(...near) > sunk ? near : across(SEAM);
         // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
-        const foot: [number, number] = [y + floor(lo[0], hi[0]), y + floor(lo[1], hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
+        const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
         if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
         if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
         else { flush(); run = { s, t, lo: foot, hi: top }; }
@@ -211,7 +203,7 @@ function sideBreaks(model: RoofModel, piece: RoofPiece, p: Point2, r: Point2, ox
     const d0 = f(p) - g(p), d1 = f(r) - g(r);
     if (d0 * d1 < 0) own.push(d0 / (d0 - d1));
   }));
-  const ts = [0, 1, ...own, ...roofBreaks(model, [p[0] + ox, p[1] + oz], [r[0] + ox, r[1] + oz]).map((q) => Math.min(1, Math.max(0, along(q))))]
+  const ts = [0, 1, ...own, ...roofBreaks(model, [p[0] + ox, p[1] + oz], [r[0] + ox, r[1] + oz], true).map((q) => Math.min(1, Math.max(0, along(q))))]
     .sort((a, b) => a - b);
   return ts.filter((t, i) => i === 0 || t - ts[i - 1]! > 1e-6).map((t) => [p[0] + dx * t, p[1] + dz * t]);
 }
