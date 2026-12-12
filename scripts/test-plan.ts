@@ -9,6 +9,7 @@ const worlds = src + "worlds/";
 const street = worlds + "engines/street/";
 // Public barrels hide these dependencies from the direct import scan.
 export const regressions: [RegExp, string][] = [
+  [/^(schemas|skills\/noopolis-simulation\/references)\/noopolis\.design\.v1\.schema\.json$/, "scripts/design-schema.test.ts"],
   [/\/(berlin-landmark-fernsehturm(?:-\w+)?|skin-berlin-landmarks|city-backdrop-landmarks)\.ts$/, street + "three/city-backdrop-landmarks.test.ts"],
   [/\/shared\/layout\/(plan-furnish(?:-\w+)?|kit-furnish|kit-use|interior-kit|home-screen|home-windows|city-floors)\.ts$/,
     street + "layout/city-floors.test.ts"],

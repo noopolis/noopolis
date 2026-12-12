@@ -81,3 +81,12 @@ test("indirect regressions run alongside a direct fast match for each isolated e
     assert.deepEqual(plan.selected, files.map(t => t.file).sort(), source);
   }
 });
+
+test("the design schema and its skill copy each select the drift check", () => {
+  const file = "scripts/design-schema.test.ts";
+  for (const dir of ["schemas", "skills/noopolis-simulation/references"]) {
+    const plan = testPlan([dir + "/noopolis.design.v1.schema.json"], [{ file, fast: true, source: "" }]);
+    assert.deepEqual(plan.selected, [file]);
+    assert.deepEqual(plan.uncovered, []);
+  }
+});
