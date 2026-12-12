@@ -38,6 +38,7 @@ test("a model line is dropped when it invents, names the sender or someone it av
     "Fatima is leaving home now.",
     "See you there, Yara!",
     "ok",
+    "heading out now, see you soon Marco!",
     "Leaving home now and walking to Café 't Mandje where Marco and Jesse are already waiting for me, I will be there very soon, see you all!",
   ]) assert.equal(groundedMessage(reply, LEAVE), null, reply);
 });

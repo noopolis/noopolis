@@ -57,6 +57,8 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   const sentences = (text.match(/[^.!?]+[.!?]+["”']?|[^.!?]+$/g) ?? []).map(s => s.trim()).filter(Boolean).slice(0, 2);
   const line = sentences.join(" ");
   if (line.length < 8 || line.length > LONGEST || line.split(" ").length > WORDS) return null;
+  // A line that starts in lower case is a fragment the model picked up mid-thought.
+  if (!/^\p{Lu}/u.test(line)) return null;
   const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
   if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
   // A line that says nothing of the story (where, who is where, what happens next) is small talk, not the film's.
