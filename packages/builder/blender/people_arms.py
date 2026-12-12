@@ -1,4 +1,5 @@
 """Sleeves, bare arms and hands bound to the same wrist and shoulder pivots."""
+from people_anatomy import arm_section
 from people_tailoring import shape_rings, sleeve, forearm
 
 
@@ -39,11 +40,12 @@ def arms(model, long=False):
                               (.43, .013, .02, (elbow, wrist, .4)), (.432, .013, .018, (elbow, wrist, .3))]
             lower = list(shape_rings(lower, .012))
         fore = [(height, ahead, across - side * .006 * max(0, (height - .57) / .07),
-                 radius, radius * .9, joint) for height, ahead, radius, joint in lower]
+                 *(arm_section(height, .002 if long else 0) if .435 <= height < .64 else (radius, radius * .9)),
+                 joint) for height, ahead, radius, joint in lower]
         if long:
             # One long sleeve, without a second cuff halfway up the biceps.
             below, above = forearm(side, True), sleeve(side)
-            model.loft("top", fore[:-1] + upper, 16,
+            model.loft("top", fore[:-1] + upper, 14,
                        sculpt=lambda x, y, z, a: (below if y < .64 else above)(x, y, z, a))
         else:
             if model.fine:
@@ -51,8 +53,8 @@ def arms(model, long=False):
                               (.639, -.018, shoulder, .033, .03, arm),
                               (.646, -.018, shoulder, .033, .03, arm),
                               (.648, -.018, shoulder, .032, .029, arm)]
-            model.loft("top", upper, 16 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
-            model.loft("sleeve", fore, 16 if model.fine else 6, sculpt=forearm(side, False) if model.fine else None)
+            model.loft("top", upper, 14 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
+            model.loft("sleeve", fore, 14 if model.fine else 6, sculpt=forearm(side, False) if model.fine else None)
         hand(model, across, side, wrist)
 
 
@@ -82,23 +84,23 @@ def bare_arms(model):
         # One surface from the wrist to the deltoid. The elbow sits behind
         # the biceps and the forearm tapers toward the base of the palm.
         rings = [
-            (.416, .016, .118, .014, .011, wrist),
-            (.443, .011, .12, .016, .013, (elbow, wrist, .18)),
-            (.485, .001, .122, .02, .017, elbow),
-            (.521, -.009, .121, .025, .022, elbow),
-            (.544, -.015, .118, .024, .022, (elbow, arm, .08)),
-            (.57, -.025, .116, .021, .02, (elbow, arm, .5)),
-            (.595, -.021, .115, .022, .021, (arm, elbow, .13)),
-            (.638, -.014, .113, .027, .024, arm),
-            (.675, -.011, .109, .027, .024, arm),
-            (.699, -.01, .106, .028, .025, arm),
-            (.725, -.007, .104, .034, .03, (arm, 2, .14)),
-            (.743, -.005, .102, .034, .03, (arm, 2, .38)),
-            (.757, -.005, .097, .029, .027, (arm, 2, .69)),
-            (.766, -.005, .091, .019, .019, 2),
+            (.416, .016, .118, *arm_section(.416), wrist),
+            (.443, .011, .12, *arm_section(.443), (elbow, wrist, .18)),
+            (.485, .001, .122, *arm_section(.485), elbow),
+            (.521, -.009, .121, *arm_section(.521), elbow),
+            (.544, -.015, .118, *arm_section(.544), (elbow, arm, .08)),
+            (.57, -.025, .116, *arm_section(.57), (elbow, arm, .5)),
+            (.595, -.021, .115, *arm_section(.595), (arm, elbow, .13)),
+            (.638, -.014, .113, *arm_section(.638), arm),
+            (.675, -.011, .109, *arm_section(.675), arm),
+            (.699, -.01, .106, .027, .024, arm),
+            (.725, -.007, .104, .034, .032, (arm, 2, .14)),
+            (.743, -.005, .102, .034, .031, (arm, 2, .38)),
+            (.757, -.005, .097, .029, .026, (arm, 2, .69)),
+            (.766, -.005, .091, .019, .018, 2),
             (.77, -.004, .086, .011, .009, 2),
         ]
         rows = shape_rings(rings) if model.fine else [rings[i] for i in (0, 3, 5, 7, 9, 11, 13)]
         model.loft("skin", [(y, x, side * z, d, w, j) for y, x, z, d, w, j in rows],
-                   18 if model.fine else 6)
+                   14 if model.fine else 6, sculpt=forearm(side, False))
         hand(model, side * .118, side, wrist)

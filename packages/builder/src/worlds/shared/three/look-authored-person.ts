@@ -24,15 +24,9 @@ type Weights = Map<readonly number[], readonly [number, number]>;
 // Morph the same rings on the torso, its clothes and the thigh openings. The
 // width also sets the stance and identifies the cached build. Heads, bags and
 // hand contacts keep the original rig dimensions.
-const builds: Record<Physique, { width: number; hip: number; waist: number; chest: number; belly: number }> = {
-  slim:    { width: .89, hip: -.02, waist: -.06, chest: -.02, belly: -.04 },
-  average: { width: 1, hip: 0, waist: 0, chest: 0, belly: 0 },
-  curvy:   { width: 1.05, hip: .105, waist: -.075, chest: .015, belly: .025 },
-  heavy:   { width: 1.23, hip: .035, waist: .16, chest: .02, belly: .235 },
-  broad:   { width: 1.14, hip: -.075, waist: -.11, chest: .055, belly: -.04 },
-};
+interface BuildFit { width: number; hip: number; waist: number; chest: number; belly: number }
 
-function fitBuild(point: Triple, build: typeof builds[Physique]): void {
+function fitBuild(point: Triple, build: BuildFit): void {
   const [x, y, z] = point;
   const hip = Math.max(0, 1 - Math.abs(y - .445) / .117);
   const waist = Math.max(0, 1 - Math.abs(y - .555) / .1);
@@ -41,14 +35,24 @@ function fitBuild(point: Triple, build: typeof builds[Physique]): void {
   point[0] = x * (1 + build.hip * hip + build.chest * chest + build.belly * waist * (x > 0 ? 1 : .25));
 }
 
+// The standing skeleton uses a longer leg than the compact seat frame.
+// Move the joint and its weighted loops together. Keep the sole and palm contacts.
+function stature(y: number, arm = false): number {
+  if (arm) return y + .02 + .013 * Math.max(0, 1 - Math.abs(y - .572) / .193);
+  if (y < .24) return y + .042 * Math.max(0, (y - .055) / .185);
+  if (y < .45) return y + .042 + .02 * (y - .24) / .21;
+  return y + .062 - .04 * Math.min(1, (y - .45) / .315);
+}
+
 function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: number): MeshSkin {
   const measures = { armZ: .118 * width, legZ: .051 * width, legR: .049 * width, tune: .095 * width };
   const raised = pose === "seated" ? robotSeatHeight / scale - (.42 - measures.legR * 1.2) : 0;
   const rest = restSkeleton(pose === "sleeping" ? "lying" : pose, measures, raised);
   if (pose !== "standing") return { rest, measures };
-  const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]]): Triple => [ahead, height, across * width]);
+  const joints = (file.extras["joints"] as Joint[]).map(([, [ahead, height, across]], i): Triple =>
+    [ahead, stature(height, i >= 3 && i < 9), across * width]);
   joints.unshift([0, 0, 0]);
-  joints.push([0, .875, 0]);
+  joints.push([0, .898, 0]);
   return { rest: { ...rest, joints }, measures };
 }
 
@@ -134,6 +138,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   umbrella: boolean | undefined): AuthoredPerson | undefined {
   const level = peopleFile(close), file = bodyModels(level);
   if (!file) return undefined;
+  const builds = file.extras["builds"] as Record<Physique, BuildFit>;
   const build = builds[person.physique], { width } = build;
   const depth = 1 + (width - 1) * .65;
   const base = modelSkin(file, pose, width, scale), { rest, measures } = base;
@@ -149,9 +154,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   // Keep the crown fixed while fitting the face, hair, hats and spectacles as a unit.
-  const fit = person.age === "child" || person.shape === "round" ? 1 : person.shape === "long" ? .9 : .93;
+  const fit = person.age === "child" ? 1 : person.shape === "round" ? .99 : person.shape === "long" ? .87 : .905;
+  const breadth = person.age === "child" ? 1 : .81;
+  const crown = sitting || person.age === "child" ? .954 : .983;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
-    ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * fit, .954 + (height - .954) * fit + offset, across * (.6 + .4 * fit)];
+    ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * breadth, crown + (height - .954) * fit + offset, across * breadth];
   const portrait = (expression: FaceExpression, shut: boolean, coordinates: WeakMap<Point, Point>, jaw?: WeakMap<Point, number>) => (sink: MeshSink) =>
     drawPortrait(sink, file.meshes.get("head")!, person, expression, shut, (point, weight) => {
       const fitted = headMap(skull(person, point));
@@ -205,6 +212,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         else if (sitting) {
           const primary = seated(value, first, base), other = seated(value, second, base);
           value = primary.map((coord, axis) => coord + blend * (other[axis]! - coord)) as Triple;
+        }
+        else if (!lying) {
+          const y = value[1];
+          if (name === "shoulder") value[1] += .022 * Math.max(0, Math.min(1, (y - .52) / .23));
+          else if (name === "tote" || name === "briefcase") value[1] += .02;
+          else value[1] = stature(y, name.startsWith("arms"));
         }
         if (close && name === "head" && !lying && raw[1] < .874) {
           const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));
@@ -262,7 +275,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       ([ahead = 0, height = 0, across = 0]) => {
         const point: Triple = [ahead, height, across * .76];
         fitBuild(point, build);
-        return [point[0] * depth, height + offset, point[2] * width];
+        return [point[0] * depth, sitting ? height + offset : stature(height), point[2] * width];
       })));
   }
   const { bag, putBy, tray } = person;

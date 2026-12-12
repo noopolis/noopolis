@@ -28,9 +28,9 @@ test("the glasses bridge each lens rim to its temple without a gap", () => {
     for (const level of ["near", "close"] as const) {
       const frames = worn[level].find(part => !plain[level].includes(part));
       assert.equal(frames?.skin?.bone, bone.head);
-      for (const sign of [-1, 1]) for (let z = .035; z < .049; z += .001) {
+      for (const sign of [-1, 1]) for (let z = .029; z < .041; z += .0008) {
         assert.ok(frames!.faces.some(({ points }) =>
-          points.some(p => p[2]! * sign <= z && p[0]! > .046) && points.some(p => p[2]! * sign >= z && p[0]! > .046)),
+          points.some(p => p[2]! * sign <= z && p[0]! > .04) && points.some(p => p[2]! * sign >= z && p[0]! > .04)),
         glasses + " missing a hinge at " + z);
       }
     }
