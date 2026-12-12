@@ -15,7 +15,7 @@ export interface TreeCell {
 
 export const TREE_NEAR = 0, TREE_FAR = 1, TREE_LIMIT = 128;
 // Canvas pixels per world unit. Start loading a little ahead of the transition.
-const LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
+const CROWD_START = 100, LOAD_SCALE = 6, FADE_START = 7, FADE_END = 12, FAR_SCALE = .55;
 export const TREE_CARD = new Float32Array([-.5, 0, 0, 0, 0, -1, .5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1,
   -.5, 0, 0, 0, 0, -1, .5, 1, 0, 0, 0, -1, -.5, 1, 0, 0, 0, -1]);
 
@@ -85,7 +85,7 @@ function nearest(source: TreeSource, data: Float32Array, bands: number[], view: 
       if (scale >= LOAD_SCALE) candidates.push({ tree, distance, scale });
     }
   }
-  return candidates.sort((a, b) => a.distance - b.distance);
+  return candidates;
 }
 
 const keys = new WeakMap<TreeFrame, string>(), looks = new WeakMap<TreeFrame, string>();
@@ -100,12 +100,19 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   const close = nearest(source, instances, bands, view, hidden);
   // Ease the outer ring back in as a crowded view empties. Dropping the 129th tree
   // must not switch every tree at the edge from card to full mesh in the same frame.
-  const radius = Math.max(.001, close[TREE_LIMIT]?.distance ?? close.at(-1)?.distance ?? 0);
-  const crowd = Math.min(1, Math.max(0, (close.length - 100) / (TREE_LIMIT - 100)));
+  const crowd = Math.min(1, Math.max(0, (close.length - CROWD_START) / (TREE_LIMIT - CROWD_START)));
+  let radius = Infinity;
+  if (crowd) {
+    close.sort((a, b) => a.distance - b.distance);
+    radius = Math.max(.001, (close[TREE_LIMIT] ?? close.at(-1)!).distance);
+    close.length = Math.min(close.length, TREE_LIMIT);
+    // Keep the frame key independent of distance order when the same trees stay in view.
+    close.sort((a, b) => a.tree - b.tree);
+  }
   const selected = new Map<number, { model: Vertices; share: number }>();
   let fading = false, key = bands.join("") + state;
-  for (let i = 0; i < Math.min(TREE_LIMIT, close.length); i++) {
-    const { tree, scale, distance } = close[i]!, model = source.model(tree, TREE_NEAR, day);
+  for (const { tree, scale, distance } of close) {
+    const model = source.model(tree, TREE_NEAR, day);
     if (model === TREE_CARD) continue;
     if (!firstSeen.has(model)) firstSeen.set(model, now);
     const age = (now - firstSeen.get(model)!) / 220;

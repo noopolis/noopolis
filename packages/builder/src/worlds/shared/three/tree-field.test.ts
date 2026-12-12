@@ -110,3 +110,11 @@ test("street perspective selects by eye distance within a cell, even when the ma
   assert.equal(cards.coverage![1], mesh.coverage![0]);
   assert.ok(mesh.coverage![0]! > 0 && mesh.coverage![0]! < 16);
 });
+
+test("turning past the same trees keeps the buffers and shadow key when only their order of distance changes", () => {
+  const source = field(), eye = view(15);
+  const loaded = pickTrees(source, eye, new Set(), 200, null, 0);
+  const drawn = pickTrees(source, eye, new Set(), 200, loaded, 300);
+  const moved = pickTrees(source, { ...eye, ox: 25 }, new Set(), 200, drawn, 320);
+  assert.equal(moved, drawn);
+});
