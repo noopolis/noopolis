@@ -317,7 +317,9 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
     float peak=max(lit.r,max(lit.g,lit.b));
-    lit/=1.+max(0.,peak-.76);
+    // Night bloom adds the lamp halo later. Leave it room on lit paving.
+    float knee=code==1.?.76:mix(.76,.48,nightGlow);
+    lit/=1.+max(0.,peak-knee);
   }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
   fragColor=vec4(skyTint(lit),1.);
