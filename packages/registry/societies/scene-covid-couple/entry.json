@@ -21,7 +21,7 @@
     "order": 3,
     "line": "A couple stuck at home in Almagro, Buenos Aires, in the 2020 lockdown."
   },
-  "bodyLooks": { "mix": [{ "look": "people", "share": 0.97 }, { "look": "robot", "share": 0.03 }] },
+  "bodyLooks": { "mix": [{ "look": "people", "share": 1 }] },
   "world": {
     "file": "project.json"
   }

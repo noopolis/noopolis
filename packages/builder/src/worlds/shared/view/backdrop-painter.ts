@@ -18,6 +18,8 @@ export interface BackdropPainter {
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
     day?: number, glow?: number): BackdropDraw | null;
   stats(): TileStats | null;
+  // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
+  hidden(): ReadonlySet<number>;
   clear(): void;
 }
 
@@ -36,7 +38,7 @@ function spansIn(tile: MapTile, buildings: ReadonlySet<number>): { flats: Span[]
 
 export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
-  let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [];
+  let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
@@ -65,7 +67,8 @@ export function backdropPainter(): BackdropPainter {
         asked = focus && backdrop.ghosts ? backdrop.ghosts(focus, view, inside) : [];
       }
       const ghosts = new Set(asked);
-      const hidden = new Set([...inside, ...ghosts]), draws: TileDraw[] = [], faint: TileDraw[] = [];
+      const hidden = new Set([...inside, ...ghosts]); left = hidden;
+      const draws: TileDraw[] = [], faint: TileDraw[] = [];
       const cuts = new Map<number, number>();
       for (const { building, height } of sections ?? []) if (typeof building.key === "number") {
         for (const part of building.whole?.parts ?? [{ key: building.key, floor: building.floor }]) {
@@ -114,6 +117,7 @@ export function backdropPainter(): BackdropPainter {
       };
     },
     // A frame that hid the backdrop leaves nothing to build.
+    hidden: () => left,
     stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && treeAssetsPending()) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();

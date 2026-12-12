@@ -4,6 +4,7 @@ import { bodyScale, citySolids, fitFixture, illuminated, inFootprint } from "../
 import type { CitySolids, FloorFixtures, Material, PlaceFrame } from "../../../shared/layout/index.ts";
 import { edgesOf, facing, onEdge, opening, polygon, type Edge } from "./city-landmark-kit.ts";
 import type { CityMap } from "./city-map-data.ts";
+import type { LandmarkBalcony } from "./city-landmark-types.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { ALMAGRO_PALETTE as P } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
@@ -63,22 +64,42 @@ export interface FrenchRows {
   head?: "round" | "square";
 }
 
-/** Rows of tall French windows a storey on every edge of `ring` long enough to hold one, with iron balconies. */
-export function frenchRows(m: CitySolids, ring: readonly Point2[], o: FrenchRows, edges = edgesOf(ring, 1.2)): void {
+/** One French window of a `FrenchRows`: its edge and middle along it, its storey's floor `y`, whether it lights at night
+ *  and the balcony before it (a running one, one of its own, or none) and that balcony's depth. */
+export interface FrenchWindow { e: Edge; at: number; y: number; lit: boolean; kind: "each" | "run" | "none"; depth: number }
+
+/** The French windows `frenchRows` draws on `edges`. */
+export function frenchWindows(o: FrenchRows, edges: readonly Edge[]): FrenchWindow[] {
+  const windows: FrenchWindow[] = [];
   for (const e of edges) {
     const count = Math.max(1, Math.floor(e.length / o.bay));
     for (let s = 0; s < o.storeys; s++) {
-      const y = o.from + s * o.step, kind = o.balconies?.(s) ?? "none", h = o.step * 0.62;
-      if (kind === "run" && e.length > 1.6) ironBalcony(m, e, e.length / 2, e.length - 0.5, y, 0.42, o.slab);
-      for (let i = 0; i < count; i++) {
-        const at = ((i + 0.5) * e.length) / count;
-        opening(m, e, { at, y: y + 0.05, width: Math.min(0.62, o.bay * 0.5), height: h, head: o.head ?? "square",
-          glass: illuminated(P.glass, (s + i + Math.round(e.length)) % 3 === 0), frame: o.frame, mullions: 1 });
-        if (kind === "each") ironBalcony(m, e, at, Math.min(0.95, o.bay * 0.72), y, 0.34, o.slab);
-      }
+      const y = o.from + s * o.step, kind = o.balconies?.(s) ?? "none";
+      const depth = kind === "each" ? 0.34 : kind === "run" && e.length > 1.6 ? 0.42 : 0;
+      for (let i = 0; i < count; i++)
+        windows.push({ e, at: ((i + 0.5) * e.length) / count, y, lit: (s + i + Math.round(e.length)) % 3 === 0, kind, depth });
     }
   }
+  return windows;
 }
+
+/** Rows of tall French windows a storey on every edge of `ring` long enough to hold one, with iron balconies. */
+export function frenchRows(m: CitySolids, ring: readonly Point2[], o: FrenchRows, edges = edgesOf(ring, 1.2)): void {
+  for (const e of edges) for (let s = 0; s < o.storeys; s++)
+    if (o.balconies?.(s) === "run" && e.length > 1.6) ironBalcony(m, e, e.length / 2, e.length - 0.5, o.from + s * o.step, 0.42, o.slab);
+  for (const { e, at, y, lit, kind } of frenchWindows(o, edges)) {
+    opening(m, e, { at, y: y + 0.05, width: Math.min(0.62, o.bay * 0.5), height: o.step * 0.62, head: o.head ?? "square",
+      glass: illuminated(P.glass, lit), frame: o.frame, mullions: 1 });
+    if (kind === "each") ironBalcony(m, e, at, Math.min(0.95, o.bay * 0.72), y, 0.34, o.slab);
+  }
+}
+
+/** Where someone can stand on the balcony before each lit window of a `FrenchRows`: feet, and the way out. */
+export const frenchBalconies = (o: FrenchRows, edges: readonly Edge[]): LandmarkBalcony[] =>
+  frenchWindows(o, edges).filter((w) => w.lit && w.depth > 0).map(({ e, at, y, depth }) => {
+    const [x, z] = onEdge(e, at, depth * 0.55);
+    return { at: [x, y, z], out: e.n };
+  });
 
 /** A mansard storey round `ring`: walls leaning in by `inset` up to `rise` over the eave, a flat top over it. */
 export function mansard(m: CitySolids, ring: readonly Point2[], eave: number, rise: number, inset: number, roof: Material, top: Material): void {

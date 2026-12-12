@@ -4,7 +4,7 @@
 import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
   visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
@@ -31,6 +31,8 @@ export interface PaintInput {
   selected?: string | null | undefined;
   motion?: unknown;
   districts?: DistrictScene | null | undefined;
+  // Windows standing open this frame (the facade shader leaves their panes out).
+  openWindows?: OpenWindows | null | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -165,14 +167,16 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
-      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
+      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity, ghosted = backdrop.hidden();
+      // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
+      const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion, bodyBuildBudget);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(standing, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion, bodyBuildBudget);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -230,6 +234,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
       };
+      if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
       // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
       return bodies.idleVisible || bodies.pending;

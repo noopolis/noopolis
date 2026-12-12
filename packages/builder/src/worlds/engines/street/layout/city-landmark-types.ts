@@ -9,6 +9,9 @@ import type { StreetRoom } from "./street-scene.ts";
 /** A shed's frame: along `u` from `from` to `to`, across `v` about `mid` by `half`, its eaves and crown heights. */
 export interface ShedFrame { building: MapBuilding; u: Point2; v: Point2; from: number; to: number; mid: number; half: number; eave: number; crown: number }
 
+/** A place to stand on a landmark's balcony before a lit window: feet `at`, facing out along `out`. */
+export interface LandmarkBalcony { at: Point3; out: Point2 }
+
 /** Dynamic night-time light animation declared by a landmark (pure geometry, drawn by the view after dusk). */
 export interface LandmarkNightEffect {
   /** World-space anchor [x, y, z] for the effect meshes. */
@@ -56,6 +59,8 @@ export interface MapLandmark {
   onParts?: boolean;
   // Where people may stand on this landmark (bleacher treads). Drawing only.
   seats?(b: MapBuilding): readonly { x: number; y: number; z: number; heading?: number; kind?: string }[];
+  // Where someone can come out onto a balcony at one of its lit windows (a city's evening applause). Drawing only.
+  balconies?(map: CityMap, b: MapBuilding): readonly LandmarkBalcony[];
   // Optional dynamic night lighting (hourly facade sparkles, rotating summit beacon) rendered after dusk.
   nightEffect?(map: CityMap, b: MapBuilding): LandmarkNightEffect | undefined;
   // Additional backdrop building indices this landmark replaces (e.g. separate OSM platform roof polygons).
