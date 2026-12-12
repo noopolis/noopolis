@@ -1,7 +1,7 @@
 // Compiles a project's population rules into Simfile 0.2 cohorts, policies, access sets and route planner
 // instruments, and binds each used place's `at` node on the pedestrian navigation graph.
 import {
-  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePlaceAffordances, worldUnitsPerMeter,
+  CITY_UNIT, compilePopulation, isHousehold, projectPopulation, resolvePopulationGroups, resolvePlaceAffordances, worldUnitsPerMeter,
   type PopulationPlace, type Society,
 } from "@noopolis/model";
 import { bakedPopulationPlaces, ferryPiers, populations, resolveCityTransit, walkReach, type BakedPopulationPlace } from "../../worlds/contract/index.ts";
@@ -238,6 +238,9 @@ function reuseTransitGateways(baked: readonly BakedPopulationPlace[], world: Liv
   return { places, aliases };
 }
 
+export const observesPopulation = (preset: string | undefined, map: string | undefined): boolean =>
+  preset === "population/amsterdam-centre" && map === "amsterdam";
+
 /** Installs compiled population cohorts, policies, access sets and route planner onto `world`. */
 export function installPopulationCohorts(
   project: Society,
@@ -248,6 +251,7 @@ export function installPopulationCohorts(
   const settings = projectPopulation(project, populations.preset);
   if (!settings) return;
   const streets = getStreets();
+  if (observesPopulation(project.population, streets?.city.mapCity)) session.flowDetail = "v1";
   const observers = observerPoints(world);
   const baked = bakedPopulationPlaces(
     streets?.city.mapCity,
@@ -258,6 +262,9 @@ export function installPopulationCohorts(
   );
   const { places: bakedById, aliases } = reuseTransitGateways(baked, world, session);
   const outdoorIds = new Set((project.outdoorPlaces ?? []).map((p) => p.id));
+  const leaves = resolvePopulationGroups(settings);
+  const named = new Set(leaves.flatMap(leaf => [...leaf.home?.places ?? [], ...leaf.work?.places ?? []]));
+  const assignedPlaces = baked.length ? societyPlaces(project).filter(p => named.has(p.id) && !outdoorIds.has(p.id)) : [];
   const basePlaces: PopulationPlace[] = baked.length
     ? [...societyPlaces(project).filter((p) => outdoorIds.has(p.id)), ...bakedById.values()]
     : societyPlaces(project);
@@ -298,7 +305,7 @@ export function installPopulationCohorts(
   const compiled = compilePopulation({
     settings,
     places,
-    railBoardPlaces: boards,
+    railBoardPlaces: boards, assignedPlaces,
     seed: settings.seed ?? world.clock.seed ?? project.id,
     availableModes: availableWorldModes(world),
     startMinute: session.startMinute,
@@ -306,6 +313,15 @@ export function installPopulationCohorts(
     staggerWakeMinutes: 20,
   });
   if (!compiled.memberCount) return;
+  if (session.flowDetail) {
+    const ids = leaves.map(leaf => leaf.id).sort((a, b) => b.length - a.length);
+    session.populationDay = {
+      seed: settings.seed ?? world.clock.seed ?? project.id,
+      roles: Object.fromEntries(Object.keys(compiled.cohorts).map(group => [group, ids.find(id => group === id || group.startsWith(id + "-")) ?? group])),
+      uses: Object.fromEntries([...places, ...assignedPlaces].map(p => [p.id, p.use ?? p.kind ?? "place"])),
+      offset: 0,
+    };
+  }
 
   const teamNames = new Map(project.teams.map((t) => [t.id, t.name]));
   const outdoorNames = new Map((project.outdoorPlaces ?? []).map((p) => [p.id, p.name]));

@@ -86,6 +86,7 @@ export * from "./population/validate.ts";
 export * from "./population/merge.ts";
 export * from "./population/draws.ts";
 export * from "./population/compile.ts";
+export * from "./population/day.ts";
 export * from "./population/catalog.ts";
 export * from "./registry/entries.ts";
 export * from "./registry/picks.ts";

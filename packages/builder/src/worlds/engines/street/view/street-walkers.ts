@@ -12,6 +12,7 @@ import {
   buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
+import { resolvePeople } from "../layout/street-crowd-lives.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -40,6 +41,8 @@ export interface WalkerFrameInput {
   readonly walkLinks?: ArrayLike<number> | undefined;
   /** Riders per cycle link from the live frame (`LiveFrame.cycleLinks`). */
   readonly cycleLinks?: ArrayLike<number> | undefined;
+  readonly progress?: number;
+  readonly tickSeconds?: number | undefined;
   readonly recordedCohortMoving: number;
   readonly renderTick: number;
   readonly overlay: StreetCut | undefined;
@@ -166,7 +169,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   };
 
   return {
-    prepare({ camera, walkers, vehicles, crowd, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
+    prepare({ camera, walkers, vehicles, crowd, progress = 1, tickSeconds, walkLinks, cycleLinks, recordedCohortMoving, renderTick, overlay, selectedId }) {
       // How tall a body or a car stands on the canvas picks how it draws. A parallel view sees everything at one size; a
       // real eye sees each at its own depth, so near bodies keep their detail while the far end of the street is dots.
       const eye = camera.perspective, robotPx = 1.2 * scale * camera.scale;
@@ -239,7 +242,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         if (!pose.moving && !pose.inside && typeof pose["siteId"] === "string" && outdoorIds.has(pose["siteId"])) staying.set(pose.id, pose);
       }
       const squareBounds = visibleGroundBounds(camera, outdoor[0]?.y ?? 0.33, 12);
-      squareOccupants(outdoor, staying.values(), crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
+      squareOccupants(outdoor, staying.values(), crowd?.detail ? undefined : crowd?.at, seed, renderTick, street, squareBounds, (square, existing) => {
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
         const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
           stride: square.stride, step: undefined, activity: square.activity };
@@ -339,7 +342,15 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);
-      if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
+      if (crowd?.detail) {
+        const areas = openArea && !outdoorIds.has(openArea.id) ? [...outdoor, openArea] : outdoor;
+        resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
+          const { id, x, y, z, heading, moving, activity } = person;
+          const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
+          const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
+          pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
+        }, offCarriageway, tickSeconds);
+      } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;
         const bounds = visibleGroundBounds(camera, groundY, 12);

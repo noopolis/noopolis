@@ -1,0 +1,56 @@
+// Scheduled work is part of the playback record. Cameras only expand the saved decisions.
+// A shift draw is constant for fifteen minutes, including when seeking across a boundary.
+import { memberTask, SHIFT_MINUTES, shiftOutcome, type PopulationDay } from "@noopolis/model";
+import type { SessionInput, SimEvent, SimSample } from "./live-types.ts";
+
+export function populationDay(input: SessionInput, sample: SimSample, events: SimEvent[]): void {
+  const settings = input.settings.populationDay, day = sample.crowd?.detail;
+  if (!settings || !day) return;
+  const { seed, roles, uses, offset } = settings;
+  const dt = input.minutesPerTick ?? 1;
+  const minute = input.settings.startMinute + offset + sample.tick * dt;
+  day.clock = { seed, roles, uses, minute };
+  const slot = Math.floor(minute / SHIFT_MINUTES);
+  if (slot !== Math.floor((minute - dt) / SHIFT_MINUTES)) {
+    for (const [place, value] of workBatches(day, slot)) {
+      events.push({ kind: "population.work", payload: { place, tick: sample.tick, value } });
+    }
+  }
+  // One event stores a deterministic decision stream for all the occupied places. The sample
+  // carries the membership, clock and anchors. This keeps observation independent of camera edits.
+  events.push({ kind: "population.decisions", payload: { tick: sample.tick, value: { version: 1, seed, minute, seconds: dt * 60 } } });
+}
+
+export function workBatches(day: PopulationDay, slot: number) {
+  const result = new Map<string, { success: number; failure: number; sales: number }>();
+  for (const [group, row] of Object.entries(day.stays)) {
+    const work = day.bindings[group]?.["work"];
+    if (!work) continue;
+    for (let i = 0; i < row.length; i++) {
+      const code = row.charCodeAt(i);
+      if (!code || code !== work.charCodeAt(i)) continue;
+      const place = day.places[code - 1]!, use = day.clock?.uses[place];
+      if (use === "portal" || use === "school" || use === "park") continue;
+      let batch = result.get(place);
+      if (!batch) result.set(place, batch = { success: 0, failure: 0, sales: 0 });
+      const outcome = shiftOutcome(day.clock?.seed ?? "", group + "." + i, slot);
+      if (outcome === "failure") batch.failure++;
+      else batch.success++;
+      if (outcome === "sale" && (use === "market" || use === "cafe")) batch.sales++;
+    }
+  }
+  return result;
+}
+
+/** Expand one recorded actor's decisions without starting another run or a model. */
+export function* recordedMemberDecisions(sample: SimSample, actor: string, seconds: number): Generator<SimEvent> {
+  const day = sample.crowd?.detail;
+  if (!day?.clock) return;
+  const [group, member] = actor.split(".");
+  const place = day.places[(day.stays[group!]?.charCodeAt(Number(member)) ?? 0) - 1];
+  if (!place) return;
+  for (let elapsed = 0; elapsed < seconds; elapsed += 5) {
+    const task = memberTask(day, actor, day.clock.minute + elapsed / 60);
+    yield { kind: "population.action", actor, payload: { place, tick: sample.tick, value: { elapsed, ...task } } };
+  }
+}

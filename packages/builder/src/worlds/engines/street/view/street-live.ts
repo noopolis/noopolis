@@ -357,11 +357,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : baseVehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick),
+        walkers: layer.frame?.crowd?.detail ? visibleWalkers : platformFlows(visibleWalkers, frameVehicles, renderTick),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,
-        recordedCohortMoving,
+        recordedCohortMoving, progress: 1 + renderTick - (layer.frame?.tick ?? renderTick), tickSeconds: layer.frame?.tickSeconds,
         renderTick: crowdClock(renderTick, layer.frame?.tickSeconds),
         overlay,
         selectedId,

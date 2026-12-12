@@ -87,6 +87,7 @@ export const traitCategorySchema = z.strictObject({
 export type TraitCategory = z.infer<typeof traitCategorySchema>;
 
 export const anchorSpecSchema = z.strictObject({
+  places: z.array(populationIdSchema).min(1).optional(),
   affordance: z.string().min(1),
   kinds: z.array(z.string().min(1)).min(1).optional(),
   districts: z.array(populationIdSchema).min(1).optional(),

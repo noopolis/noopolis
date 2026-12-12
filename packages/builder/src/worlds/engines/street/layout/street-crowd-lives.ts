@@ -1,0 +1,161 @@
+// Social force model (Helbing and Molnar). Keep right, repel approaching discs and enforce
+// a hard contact limit by queuing along the incoming path. The camera never advances a journey.
+import { CITY_UNIT, memberTask, type PopulationDay, type PopulationWalk } from "@noopolis/model";
+import type { CrowdPlaceArea } from "./street-crowd-index.ts";
+import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
+import { WALK_Y } from "./city-map-levels.ts";
+
+export const CLEARANCE = 0.60 / CITY_UNIT;
+const GAP = CLEARANCE * 1.12;
+const LANE = SIDEWALK_WIDTH / 4;
+const REACH = CLEARANCE * 2;
+type Bounds = readonly [number, number, number, number];
+export interface PersonPosition {
+  id: string;
+  to: string;
+  x: number;
+  z: number;
+  y: number;
+  heading: number;
+  activity: string;
+  moving: boolean;
+}
+
+interface Segment {
+  x: number; z: number; dx: number; dz: number; start: number; end: number;
+}
+
+function route(walk: PopulationWalk) {
+  const segments: Segment[] = [];
+  let length = 0;
+  let x = walk.path[0]!, z = walk.path[1]!;
+  const add = (a: number, b: number, backwards: boolean) => {
+    const d = Math.hypot(a - x, b - z);
+    if (!d) return;
+    const sign = backwards ? -1 : 1;
+    const start = backwards ? length - d : length;
+    segments.push({ x: backwards ? a : x, z: backwards ? b : z, dx: sign * (a - x) / d, dz: sign * (b - z) / d, start, end: start + d });
+    length += sign * d;
+    x = a; z = b;
+  };
+  for (let i = 0; i < walk.approach.length; i += 2) add(walk.approach[i]!, walk.approach[i + 1]!, true);
+  segments.reverse();
+  x = walk.path[0]!; z = walk.path[1]!; length = 0;
+  for (let i = 2; i < walk.path.length; i += 2) add(walk.path[i]!, walk.path[i + 1]!, false);
+  return { segments, length, walk };
+}
+
+const key = (x: number, z: number) => x + z * 1048576;
+class Neighbours {
+  cells = new Map<number, PersonPosition[]>();
+  add(person: PersonPosition) {
+    const cell = key(Math.floor(person.x / REACH), Math.floor(person.z / REACH));
+    const list = this.cells.get(cell);
+    if (list) list.push(person);
+    else this.cells.set(cell, [person]);
+  }
+  // Project repulsion onto the path tangent. A hard contact disallows the position even at rest.
+  brake(x: number, z: number, dx: number, dz: number): number {
+    const a = Math.floor(x / REACH), b = Math.floor(z / REACH);
+    let force = 0;
+    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
+      const row = this.cells.get(key(i, j));
+      if (!row) continue;
+      for (const other of row) {
+        const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
+        if (d2 < CLEARANCE * CLEARANCE) return GAP;
+        const ahead = u * dx + v * dz;
+        if (ahead > 0 && d2 < REACH * REACH) {
+          const d = Math.sqrt(d2);
+          force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
+        }
+      }
+    }
+    return Math.min(force, GAP / 2);
+  }
+}
+
+function queue(group: ReturnType<typeof route>, amount: number, space: Neighbours, emit: (p: PersonPosition) => void) {
+  const { walk, segments, length } = group;
+  let index = segments.length - 1, distance = length * amount;
+  // A full door holds the remainder inside. Never spill into a road or continue beyond a destination.
+  for (const id of walk.members) {
+    let braking = false;
+    while (index >= 0) {
+      const s = segments[index]!;
+      if (distance < s.start) { index--; continue; }
+      const x = s.x + (distance - s.start) * s.dx - s.dz * LANE;
+      const z = s.z + (distance - s.start) * s.dz + s.dx * LANE;
+      const correction = space.brake(x, z, s.dx, s.dz);
+      if (correction >= GAP || (!braking && correction > 0)) { distance -= correction; braking = true; continue; }
+      const person = { x, z, y: WALK_Y, id, to: walk.to, heading: Math.atan2(s.dz, s.dx),
+        moving: length > 0, activity: length ? "walking" : "waiting" };
+      space.add(person);
+      emit(person);
+      distance -= GAP;
+      break;
+    }
+    if (index < 0) break;
+  }
+}
+
+// A frame is immutable. A seek or zoom may replace it without changing which people occupy a room.
+const cache = new WeakMap<PopulationDay, ReturnType<typeof indexDay>>();
+function indexDay(day: PopulationDay) {
+  const routes = day.walks.map(route);
+  const visitors = new Map<string, string[]>();
+  return { routes, visitors };
+}
+function indexOf(day: PopulationDay) {
+  let index = cache.get(day);
+  if (!index) cache.set(day, index = indexDay(day));
+  return index;
+}
+
+export function occupants(day: PopulationDay, place: string, capacity: number): string[] {
+  const visitors = indexOf(day).visitors;
+  const code = day.places.indexOf(place) + 1;
+  if (!code) return [];
+  let ids = visitors.get(place);
+  if (!ids) {
+    ids = [];
+    const key = String.fromCharCode(code);
+    for (const [group, row] of Object.entries(day.stays)) {
+      for (let i = row.indexOf(key); i >= 0; i = row.indexOf(key, i + 1)) ids.push(group + "." + i);
+    }
+    visitors.set(place, ids);
+  }
+  return ids.slice(0, capacity);
+}
+
+export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
+  emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15) {
+  const space = new Neighbours(), [left, right, top, bottom] = bounds;
+  const progress = Math.max(0, Math.min(1, amount));
+  for (const group of indexOf(day).routes) {
+    if (!group.segments.some(s => {
+      const x = s.x + s.dx * (s.end - s.start), z = s.z + s.dz * (s.end - s.start);
+      return Math.max(x, s.x) >= left - 2 && Math.min(x, s.x) <= right + 2
+        && Math.max(z, s.z) >= top - 2 && Math.min(z, s.z) <= bottom + 2;
+    })) continue;
+    queue(group, progress, space, emit);
+  }
+  for (const area of areas) {
+    if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;
+    const park = day.clock?.uses[area.id] === "park";
+    const pitch = park ? 1.2 : 0.95;
+    const cols = Math.max(1, Math.floor(2 * area.halfW / pitch)), rows = Math.max(1, Math.floor(2 * area.halfD / pitch));
+    const ids = occupants(day, area.id, cols * rows);
+    let next = 0;
+    for (let slot = 0; slot < cols * rows && next < ids.length; slot++) {
+      const x = area.x + (slot % cols - (cols - 1) / 2) * pitch;
+      const z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch;
+      if ((park && blocked?.(x, z)) || space.brake(x, z, 0, 0)) continue;
+      const id = ids[next++]!, minute = (day.clock?.minute ?? 0) + Math.min(progress * tickSeconds, Math.max(0, tickSeconds - 5)) / 60;
+      const { activity, phase } = memberTask(day, id, minute);
+      const person = { id, to: area.id, x, z, y: area.y, heading: (slot % 2 ? Math.PI : 0) + (phase - 1.5) * 0.18, moving: false, activity };
+      space.add(person);
+      emit(person);
+    }
+  }
+}

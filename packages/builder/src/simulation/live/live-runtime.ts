@@ -4,6 +4,7 @@ import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./li
 import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
+import { populationDay } from "./live-population-day.ts";
 import { recordRun } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
@@ -11,7 +12,6 @@ import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFideli
   SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 
-// sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
 
 /** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
@@ -25,7 +25,7 @@ export function playLiveSession(input: SessionInput, engines: BrowserEngines, fr
 // The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
@@ -61,6 +61,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
     actResults: unknown[],
     loop: number,
   ): LiveStep {
+    populationDay(input, sample, events);
     const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();

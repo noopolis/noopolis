@@ -4,6 +4,7 @@ import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts"
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 
 export interface CrowdSnapshot {
+  readonly detail?: import("@noopolis/model").PopulationDay;
   readonly at: Readonly<Record<string, number>>;
   readonly travelling: number;
   readonly groups?: number | undefined;

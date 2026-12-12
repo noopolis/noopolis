@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { clothesOf, defaultDressRules, emptySociety, jungianParts, setAgentMind, setInnerModel, setInnerParts, type Person, type Society } from "@noopolis/model";
 import type { ProvidersState } from "./model-providers.ts";
-import { agentMind, clothingRules, innerRunModel, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
+import { startingMemoryOf, agentMind, clothingRules, innerRunModel, profileRunAgents, runsInWorld, withSteeredAgents } from "./society-minds.ts";
 
 const person = (id: string): Person => ({ id, name: id, role: "", portrait: -1, traits: [], story: "", goal: "", instructions: "", tools: [], teamIds: [] });
 const society = (): Society => ({ ...emptySociety("S"), people: [person("a"), person("b"), person("c")] });
@@ -105,4 +105,21 @@ test("talk keeps to a person's duties: where they work, the organization it belo
   assert.equal(brass?.duties, "You work at Editors' desk, part of Clank & Slop. A newsroom that ships one paper a day. The lineup and every review verdict."
     + " Commission a defensible lineup. Hear the pitches.");
   assert.match(brass?.brief ?? "", /09:28 to Clank & Slop\b/, "a room on the schedule goes by its place's name");
+});
+
+
+test("automatic memories enter the existing seed path only on promotion", () => {
+  const s = society();
+  s.population = "population/amsterdam-centre";
+  const worker = s.people[0]!;
+  worker["promotedFrom"] = "cashiers.5";
+  setAgentMind(worker, { body: "mechanical" });
+  assert.deepEqual(startingMemoryOf(s), {});
+  worker.seed = "Keep the counter clear.";
+  setAgentMind(worker, { body: "llm" });
+  const hydrated = startingMemoryOf(s);
+  assert.match(hydrated.a!, /^Keep the counter clear.\nYesterday: /);
+  assert.deepEqual(hydrated, startingMemoryOf(s));
+  s.population = "population/berlin";
+  assert.deepEqual(startingMemoryOf(s), { a: worker.seed });
 });
