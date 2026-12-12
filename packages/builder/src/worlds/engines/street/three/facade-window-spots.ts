@@ -27,6 +27,8 @@ export interface WindowSpot {
 
 // The Porteno balconies' storeys (city-backdrop-porteno.ts), a front's narrowest length, and how far inside the wall
 // someone at an opened window stands.
+// How near a home's own point a landmark's balcony stands empty, in units: the household's windows are its own.
+const HOME_CLEAR = 4;
 const GROUND = 1.65, STOREY = 1.3, LOW = GROUND + 2 * STOREY, FRONT = 1.4, INSIDE = .2, NONE: ReadonlySet<number> = new Set();
 
 interface Window { lit: boolean; y0: number; lo: number; hi: number; hw: number }
@@ -75,14 +77,16 @@ export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: r
   const drawn = (b: MapBuilding): boolean => !skippedBuilding(b, NONE) && (b.rings[0]?.length ?? 0) >= 3;
   const byIndex = new Map(map.buildings.map((b) => [b.index, b]));
   const outlineOf = (part: MapBuilding): MapBuilding | undefined => part.partOf === undefined ? undefined : byIndex.get(part.partOf);
-  const near = map.buildingsNear(centre[0], centre[1], reach).filter((b) => drawn(b) && !skip.some((p) => inFootprint(p, [b.rings[0]!])));
+  const homeIn = (b: MapBuilding): boolean => skip.some((p) => inFootprint(p, [b.rings[0]!]));
+  const byHome = (x: number, z: number): boolean => skip.some((p) => Math.hypot(x - p[0], z - p[1]) < HOME_CLEAR);
   const spots: WindowSpot[] = [], plain: MapBuilding[] = [];
-  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass.
-  for (const b of near) {
+  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass. One a household
+  // lives in (Palacio Raggio's flats) keeps its neighbours' balconies, all but those by the household's own windows.
+  for (const b of map.buildingsNear(centre[0], centre[1], reach).filter(drawn)) {
     const whole = landmarkOwner(map, b, outlineOf(b));
-    if (!whole) { plain.push(b); continue; }
+    if (!whole) { if (!homeIn(b)) plain.push(b); continue; }
     if (!drawsLandmark(b, whole)) continue;
-    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => spots.push({ id: `${whole.index}.lm.${i}`,
+    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => byHome(x, z) || spots.push({ id: `${whole.index}.lm.${i}`,
       building: b.index, at: [x, Math.max(GROUND_Y, y), z], heading: Math.atan2(out[1], out[0]), out, balcony: true, storey: 1,
       reach: Math.hypot(x - centre[0], z - centre[1]), wall: [x, y, z], half: .3, head: 1.2, tight: false, shut: true }));
   }

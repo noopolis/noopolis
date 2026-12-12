@@ -71,7 +71,8 @@ test("just before breakfast in the Almagro flat, Mara opens the fridge while Jul
   const used = home.members.map((person) => {
     const spot = locate.houseSpot(home.id, person.id, start - 5);
     assert.equal(spot?.posture, "working");
-    return [...fixturesInUse(floor.fixtures ?? [], [{ at: spot!.at, walking: false }])].map((id) => id.split(":")[1]);
+    // A hob is named by its place along the counter, which the kitchen's width sets.
+    return [...fixturesInUse(floor.fixtures ?? [], [{ at: spot!.at, walking: false }])].map((id) => id.split(":")[1]!.replace(/\/\d+$/u, ""));
   });
-  assert.deepEqual(used, [["kit/fridge"], ["kit/stove/0"]]);
+  assert.deepEqual(used, [["kit/fridge"], ["kit/stove"]]);
 });
