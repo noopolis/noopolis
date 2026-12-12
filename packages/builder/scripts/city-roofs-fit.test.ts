@@ -50,6 +50,20 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(3, 1);
   });
 
+  it("keeps the steps of a large building's stepped flat roofs instead of one plane at their most common height", () => {
+    // A 30 by 30 unit hotel block whose roof steps between three heights in 144 squares 2.5 units across: one plane
+    // puts two thirds of it wrong, yet a piece per square costs more numbers than a house's roof may spend.
+    const cells: Face[] = [];
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const h = 3 + ((i + j) % 3) * 2, [x, z] = [i * 2.5, j * 2.5];
+      cells.push([[x, z, h], [x + 2.5, z, h], [x + 2.5, z + 2.5, h], [x, z + 2.5, h]]);
+    }
+    const fit = fitRoof(cells, [[[0, 0], [30, 0], [30, 30], [0, 30]]], [0, 0])!;
+    expect(fit.bad).toBeLessThan(0.06);
+    for (const [x, z] of [[1.2, 1.2], [3.7, 1.2], [6.2, 1.2], [26.2, 21.2]] as const)
+      expect(roofHeight(fit.model, x, z)).toBeCloseTo(3 + ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 3) * 2, 1);
+  });
+
   it("finds nothing to fit on walls alone", () => {
     expect(fitRoof([[[0, 0, 0], [10, 0, 0], [10, 0, 5], [0, 0, 5]]], house, [0, 0])).toBeUndefined();
   });
