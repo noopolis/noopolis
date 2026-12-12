@@ -4,9 +4,10 @@ import type {
   AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame,
 } from "../layout/index.ts";
 import {
-  floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, inFootprint, wallEdges, frameBox, fromOrigin, toPlan, toWorld,
+  floorFacing, floorWalls, floorInWorld, floorInWorldInSteps, wallEdges, frameBox, fromOrigin, toWorld,
   interiorKitVersion,
 } from "../layout/index.ts";
+import { placedPieces, placing } from "./city-cutaway-placing.ts";
 import { requestInteriorKit } from "./interior-kit-files.ts";
 import { finishSteps, type WorkSteps } from "../../core/index.ts";
 
@@ -101,39 +102,6 @@ function facesToward(frame: PlaceFrame, [nx, nz]: Point2, [tx, tz]: Point2, minD
   return (c * nx - s * nz) * tx + (s * nx + c * nz) * tz > minDot;
 }
 
-// Where a face of the building's own solids stands: a roof or other flat face, a wall inside the footprint (between
-// the parts of a building mapped in parts), an exterior protrusion outside the footprint ring (such as a bridge leg
-// or portico), or an outer wall and the way its outside faces in the plan.
-type Placing =
-  | { kind: "flat" }
-  | { kind: "inner" | "outer"; normal: Point2 }
-  | { kind: "protruding"; normal: Point2; center: Point2 };
-function placing(frame: PlaceFrame, points: readonly Point[]): Placing {
-  const plan = points.map((p) => { const [x, y, z] = toPlan(frame, p); return [x - frame.x, y, z - frame.z]; });
-  let nx = 0, ny = 0, nz = 0;
-  plan.forEach((a, i) => {
-    const b = plan[(i + 1) % plan.length]!;
-    nx += (a[1]! - b[1]!) * (a[2]! + b[2]!);
-    ny += (a[2]! - b[2]!) * (a[0]! + b[0]!);
-    nz += (a[0]! - b[0]!) * (a[1]! + b[1]!);
-  });
-  const flat = Math.hypot(nx, nz);
-  if (flat < 1e-9 || Math.abs(ny) > flat) return { kind: "flat" };
-  const cx = plan.reduce((sum, p) => sum + p[0]!, 0) / plan.length, cz = plan.reduce((sum, p) => sum + p[2]!, 0) / plan.length;
-  const ahead = inFootprint([cx + nx / flat * .1, cz + nz / flat * .1], frame.rings), behind = inFootprint([cx - nx / flat * .1, cz - nz / flat * .1], frame.rings);
-  if (ahead && behind) {
-    // Orient inner-shaft normals outward from the plan centre so camera-facing shaft walls can peel open.
-    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
-    return { kind: "inner", normal: [out * nx / flat, out * nz / flat] };
-  }
-  if (!ahead && !behind) {
-    const out = cx * nx + cz * nz >= 0 ? 1 : -1;
-    return { kind: "protruding", normal: [out * nx / flat, out * nz / flat], center: [cx, cz] };
-  }
-  const out = ahead ? -1 : 1;
-  return { kind: "outer", normal: [out * nx / flat, out * nz / flat] };
-}
-
 // How high the walls of an opened floor stand at most: a storey and a half, so a tall floor (a church's nave) shows
 // its floor and furniture over the walls behind it.
 const WALL_CAP = 2.2;
@@ -196,25 +164,27 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
     if (wall.length < 3) continue;
     if (frame) {
       // The roofs of lower parts, the walls between parts and every wall above the cap lift away with the ceiling.
-      const at = placing(frame, wall), cap = Math.min(ceiling, base + WALL_CAP);
-      if (at.kind === "flat" || at.kind === "inner") {
-        const [low, high] = splitAt(wall, sill);
-        if (low.length >= 3) {
-          // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
-          const peelShaft = at.kind === "inner" && !!frame.lifts?.length && !!toward && facesToward(frame, at.normal, toward);
-          if (peelShaft) front.surface(low, face.paint, place.id);
-          else open.surface(low, face.paint, place.id);
+      const cap = Math.min(ceiling, base + WALL_CAP);
+      for (const { points: piece, at } of placedPieces(frame, wall)) {
+        if (at.kind === "flat" || at.kind === "inner") {
+          const [low, high] = splitAt(piece, sill);
+          if (low.length >= 3) {
+            // For buildings with vertical lift shafts, peel open the camera-facing side of shaft walls so riders stay visible.
+            const peelShaft = at.kind === "inner" && !!frame.lifts?.length && !!toward && facesToward(frame, at.normal, toward);
+            if (peelShaft) front.surface(low, face.paint, place.id);
+            else open.surface(low, face.paint, place.id);
+          }
+          if (high.length >= 3) roof.surface(high, face.paint, place.id);
+          continue;
         }
-        if (high.length >= 3) roof.surface(high, face.paint, place.id);
-        continue;
+        const near = !!toward && (
+          facesToward(frame, at.normal, toward) ||
+          (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
+        );
+        const [lower, upper] = splitAt(piece, near ? sill : cap);
+        if (lower.length >= 3) open.surface(lower, face.paint, place.id);
+        if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
       }
-      const near = !!toward && (
-        facesToward(frame, at.normal, toward) ||
-        (at.kind === "protruding" && facesToward(frame, at.center, toward, 0))
-      );
-      const [lower, upper] = splitAt(wall, near ? sill : cap);
-      if (lower.length >= 3) open.surface(lower, face.paint, place.id);
-      if (upper.length >= 3) (near ? front : roof).surface(upper, face.paint, place.id);
       continue;
     }
     // The camera's side of the building opens down to the sill: its front wall, and anything standing wholly in its
