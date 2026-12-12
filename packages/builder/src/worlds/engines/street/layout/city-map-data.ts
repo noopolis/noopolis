@@ -170,14 +170,15 @@ function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U, pa
 export type Settling = "kept" | "here" | "none";
 
 // The real roofs the bake gave buildings, read in each one's frame as baked (before any settling).
-function readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): void {
-  let index = 0, at = 0;
+function* readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): Generator<void> {
+  let index = 0, at = 0, count = 0;
   for (const step of roofs.buildings) {
     index += step;
     const building = buildings[index];
     if (!building) return;
     const [model, next] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
     [building.roofModel, at] = [meetWalls(model, building.rings), next];
+    if (++count % 128 === 0) yield;
   }
 }
 
@@ -210,7 +211,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       ...(label && { name: label }), centre: [x / Math.max(1, outer.length), z / Math.max(1, outer.length)], box,
     };
   });
-  if (roofs) readRoofs(roofs, buildings);
+  if (roofs) yield* readRoofs(roofs, buildings);
   for (const index of file.buildings.outline) {
     const outline = buildings[index];
     if (outline) Object.assign(outline, { outline: true, parts: [] });
