@@ -165,8 +165,12 @@ what the other folders use; when a new caller needs a file the facade does not l
   Inset UVs by one texel. Keep colours in the usual vertex and instance paint fields. Use a separate mesh with
   `alpha` for glass. `BodyDraws` shares one shape stream and batches by opacity as before.
 - Only tagged draws on medium and high use the extra shader. It keeps city sun, night lights, shadows and haze,
-  adds a prefiltered mipmapped radiance environment (PMREM) and ACES filmic mapping, and uses a BC1 atlas when
-  S3TC is present or RGBA otherwise. The renderer owns the textures and disposes them with its materials.
+  adds a prefiltered mipmapped radiance environment (PMREM) and ACES filmic mapping. A lazy Basis worker
+  transcodes the model maps and, for the detailed look, both texture arrays. Synchronous draws and blocked workers
+  use the procedural fallback. The renderer owns and disposes the textures.
+  After editing the generators, run `node scripts/bake-material-textures.ts sample <folder>` on a GPU host and
+  `node scripts/bake-material-textures.ts encode <folder>` with Basis Universal 2.50. Check the four KTX2 files
+  against the existing renders before replacing them in `src/worlds/shared/three/`.
   Do not set global renderer tone mapping, exposure or environment: the other shaders already produce display colours.
 
 ## Loading
