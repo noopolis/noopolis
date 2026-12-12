@@ -98,7 +98,10 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   if (last && last.source === source && !last.fading && looks.get(last) === look) return last;
   const bands = source.cells.map(cell => cellBand(view, cell)), instances = source.instances(day);
   const close = nearest(source, instances, bands, view, hidden);
-  const radius = close[TREE_LIMIT]?.distance ?? Infinity;
+  // Ease the outer ring back in as a crowded view empties. Dropping the 129th tree
+  // must not switch every tree at the edge from card to full mesh in the same frame.
+  const radius = Math.max(.001, close[TREE_LIMIT]?.distance ?? close.at(-1)?.distance ?? 0);
+  const crowd = Math.min(1, Math.max(0, (close.length - 100) / (TREE_LIMIT - 100)));
   const selected = new Map<number, { model: Vertices; share: number }>();
   let fading = false, key = bands.join("") + state;
   for (let i = 0; i < Math.min(TREE_LIMIT, close.length); i++) {
@@ -106,7 +109,8 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     if (model === TREE_CARD) continue;
     if (!firstSeen.has(model)) firstSeen.set(model, now);
     const age = (now - firstSeen.get(model)!) / 220;
-    const target = Math.min(1, (scale - FADE_START) / (FADE_END - FADE_START), (1 - distance / Math.max(.001, radius)) * 4);
+    const edge = Math.max(0, 4 * distance / radius - 3);
+    const target = Math.min((scale - FADE_START) / (FADE_END - FADE_START), 1 - crowd * edge);
     if (target > 0 && age < 1) fading = true;
     const share = Math.round(16 * Math.max(0, target) * Math.min(1, age));
     if (share > 0) {

@@ -84,3 +84,29 @@ test("a loaded species fades in even with a stationary camera, and both instance
   assert.notEqual(ready.groups[0]!.model, TREE_CARD);
   draws.dispose();
 });
+
+test("crossing the mesh limit by one tree leaves the rest of the outer ring in transition", () => {
+  const source = field(129);
+  const pick = (hidden: number[], now: number) => pickTrees(source, view(16), new Set(hidden), 200, null, now);
+  pick([], 0);
+  const ring = (hidden: number[]) => {
+    const mesh = pick(hidden, 300).groups.find(g => g.model !== TREE_CARD)!;
+    return mesh.coverage![mesh.trees.indexOf(16)]!;
+  };
+  assert.ok(Math.abs(ring([]) - ring([0])) <= 1);
+});
+
+test("street perspective selects by eye distance within a cell, even when the map origin is far away", () => {
+  const source = field();
+  const data = source.instances(200);
+  for (const [i, z] of [68, 89, 98].entries()) data.set([300, 0, z], i * source.stride);
+  const street = { ...source, cells: [{ ...source.cells[0]!, box: [296, 304, 64, 102] as const }], instances: () => data };
+  const eye: AxisView = { ...view(1), down: [0, -1, 0], front: [0, 0, 1], perspective: { eye: [300, 3, 100], focal: 100, near: .1, far: 250 } };
+  const first = pickTrees(street, eye, new Set(), 200, null, 0);
+  const drawn = pickTrees(street, eye, new Set(), 200, first, 300);
+  const mesh = drawn.groups.find(g => g.model !== TREE_CARD)!, cards = drawn.groups.find(g => g.model === TREE_CARD)!;
+  assert.deepEqual([...mesh.trees], [1, 2]);
+  assert.deepEqual([...cards.trees], [0, 1]);
+  assert.equal(cards.coverage![1], mesh.coverage![0]);
+  assert.ok(mesh.coverage![0]! > 0 && mesh.coverage![0]! < 16);
+});
