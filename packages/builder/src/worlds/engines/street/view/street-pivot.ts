@@ -20,19 +20,22 @@ export function pivotStreetCenter(camera: SceneCamera, state: StreetUi, planeY =
 
 // Where the selected thing is: an agent where it stands now, a place where it is named (or on its open floor).
 export interface OrbitSources {
+  focus?: Point | undefined;
   agentAt(id: string): readonly number[] | undefined;
   placeAt(id: string): readonly number[] | undefined;
 }
 
-/** Pivots an orbit on the selected thing at its real height when it is on screen, a café 207 m up included; with
- *  nothing selected in view, on the screen centre on the active floor. */
+/** Prefer a visible selection, then the open floor or landmark, then the centre of the view. */
 export function pivotForOrbit(camera: SceneCamera, state: StreetUi, planeY: number, sources: OrbitSources): Point {
-  const id = state.selected, [x, y, z] = (id && (sources.agentAt(id) ?? sources.placeAt(id))) || [];
-  if (x !== undefined && y !== undefined && z !== undefined && [x, y, z].every(Number.isFinite)) {
-    const p = camera.project([x, y, z]);
+  const id = state.selected, selected = id ? sources.agentAt(id) ?? sources.placeAt(id) : undefined;
+  for (const point of [selected, sources.focus]) {
+    if (!point) continue;
+    const [x, y, z] = point;
+    if (x === undefined || y === undefined || z === undefined || ![x, y, z].every(Number.isFinite)) continue;
+    const p = camera.project(point);
     if (p.x >= 0 && p.y >= 0 && p.x <= camera.w && p.y <= camera.h) {
-      pivotStreet(camera, state, [x, y, z]);
-      return [x, y, z];
+      pivotStreet(camera, state, point);
+      return point;
     }
   }
   return pivotStreetCenter(camera, state, planeY);
