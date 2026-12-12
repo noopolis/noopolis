@@ -10,14 +10,15 @@
 // pots, and whether a car horn sounds.
 import { applauseNear, sceneDate, type ApplauseOccasion, type ApplauseStyle, type Society } from "@noopolis/model";
 import type { HomeAct, Point2 } from "../../../shared/layout/index.ts";
-import type { OpenWindows } from "../../../shared/three/index.ts";
+import type { OpenWindows, TrafficInstance } from "../../../shared/three/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 import { openWindowGrid, STAND_INSIDE, windowSpots, type WindowSpot } from "../three/facade-window-spots.ts";
 import type { StreetPose } from "../three/street-movement.ts";
-import { homeWindows } from "./street-home-windows.ts";
+import { homeWindows, type Cutaway } from "./street-home-windows.ts";
+import { propInstances } from "./street-prop-instances.ts";
 import { windowLeaves } from "./window-leaves.ts";
 
 /** What the applause sounds like this frame: its custom, how it is kept, and how many neighbours do what; and the
@@ -97,6 +98,13 @@ export interface StreetApplause {
   /** The neighbours out at their windows and the rooms behind them at local `minute` (after midnight), `elapsed` minutes
    * into the run, and the leaves of the windows the society's own `people` open at home (street-home-windows.ts). */
   poses(minute: number | undefined, elapsed: number, people?: readonly StreetPose[]): StreetPose[];
+  /** The still props of the last frame posed: the lit rooms and the window leaves, outside the walkers and vehicles. */
+  readonly props: readonly StreetPose[];
+  /** The props drawn as instances by `build`, each built again only when it moves (street-prop-instances.ts), with the
+   * home windows open where `cut` leaves their walls up (street-home-windows.ts wallsUp). */
+  instances(build: (poses: readonly StreetPose[]) => TrafficInstance[], cut?: Cutaway): TrafficInstance[];
+  /** The figures of the scene mesh left out as of the last instances: an open home window's glass. */
+  readonly shut: ReadonlySet<string>;
   readonly now: ApplauseNow | undefined;
 }
 
@@ -108,20 +116,34 @@ interface Night { key: string; people: Neighbour[]; from: number; to: number; ro
 export function streetApplause(city: StreetScene, project: Society, scale: number): StreetApplause {
   const timeZone = city.mapCity ? cityById(city.mapCity).definition.timeZone : undefined, start = project.liveSession?.date;
   const homes: Point2[] = [...city.places.values()].filter((site) => site.kind === "house").map((site) => [site.building.x, site.building.z]);
-  let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined;
-  const centre = homes[0], home = city.mapCity ? homeWindows(project) : undefined;
+  let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined, props: StreetPose[] = [];
+  let drawn: TrafficInstance[] | undefined, shut: ReadonlySet<string> = new Set();
+  const centre = homes[0], home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
   const opened = (minute: number | undefined, people?: readonly StreetPose[]): StreetPose[] =>
     home && people && minute !== undefined ? home.poses(people, minute * 60) : [];
-  if (!timeZone || !start || !centre || !city.mapCity) return { poses: (minute, _, people) => opened(minute, people), now: undefined };
-  const mapCity = city.mapCity, around: Point2 = centre;
-  return {
+  const applause: StreetApplause = {
     poses(minute, elapsed, people) {
-      return neighbours(minute, elapsed).concat(opened(minute, people));
+      props = [];
+      const out = neighbours(minute, elapsed);
+      props.push(...opened(minute, people));
+      drawn = undefined;
+      return out;
     },
+    get props() { return props; },
+    instances(build, cut) {
+      const up = home?.wallsUp(cut);
+      shut = up?.shut ?? shut;
+      drawn ??= kept(up?.props.length ? props.concat(up.props) : props, build);
+      return up?.people.length ? drawn.concat(build(up.people)) : drawn;
+    },
+    get shut() { return shut; },
     get now() { return now; },
   };
+  const mapCity = city.mapCity, around = centre;
+  return applause;
   function neighbours(minute: number | undefined, elapsed: number): StreetPose[] {
     now = undefined;
+    if (!timeZone || !start || !around || !mapCity) return [];
     if (minute === undefined || !cityMapLoaded(mapCity)) return [];
     // The run's day: the minute it began, then whole days since.
     const day = Math.floor((((minute - elapsed) % 1440 + 1440) % 1440 + elapsed) / 1440);
@@ -163,6 +185,7 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     }
     now = { custom: occasion.custom.id, styles: occasion.custom.styles, clapping, cheering, pots, open: night.open,
       horn: occasion.custom.styles.includes("horns") && HORNS.some((h) => t >= h && t < h + 1.2) };
-    return out.concat(rooms);
+    props = rooms;
+    return out;
   }
 }

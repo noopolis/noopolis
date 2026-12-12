@@ -33,6 +33,8 @@ export interface PaintInput {
   districts?: DistrictScene | null | undefined;
   // Windows standing open this frame (the facade shader leaves their panes out).
   openWindows?: OpenWindows | null | undefined;
+  // Figures of the scene mesh left out this frame: the glass of a home's window standing open.
+  shut?: ReadonlySet<string> | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -167,7 +169,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows, shut }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -183,7 +185,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Size the depth range from the meshes actually drawn, so a body draws the same however it was detailed.
       for (const body of bodies.traffic ?? [])
         far = Math.max(far, body.at.reduce((sum, n) => sum + Math.abs(n), 0) + 2 * (body.mesh.radius ?? 0) * body.scale);
-      const count = mesh.vertices.length / 6, baseHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const count = mesh.vertices.length / 6, ownHidden = bodies.base?.hidden ?? overlay?.hidden;
+      const baseHidden = shut?.size ? ownHidden?.size ? new Set([...ownHidden, ...shut]) : shut : ownHidden;
       const fadedSpans = ghostSpans ?? overlay?.ghostSpans;
       const sectionSpans = (sections ?? []).filter(({ building }) => building.span);
       const figures = sectionSpans.length ? [...mesh.figures.values()].flat() : [];
