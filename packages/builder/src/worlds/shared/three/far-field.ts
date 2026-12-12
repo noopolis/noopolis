@@ -1,0 +1,178 @@
+import { InterleavedBufferAttribute, Vector4, type BufferAttribute, type BufferGeometry, type InstancedBufferGeometry, type Material,
+  type RawShaderMaterial } from "three";
+import { Atlas, bakeMaterial, type Baker } from "./impostor-atlas.ts";
+import { boundsOf, LANDMARK_DIAMETER, meshShare, type Bounds } from "./impostor-view.ts";
+import { instanceStream } from "./tree-draws.ts";
+import { trafficInstanceFloats as stride } from "./shader-chunks.ts";
+import type { SceneFrame, Span } from "./scene-frame.ts";
+import type { MapTile } from "./map-tile.ts";
+import type { VertexRanges } from "./vertex-ranges.ts";
+import type { SceneMaterials } from "./scene-material.ts";
+
+const quad = new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(p => [...p, 0, 0, 0, 0]));
+const still = new Float32Array(stride);
+still[3] = still[4] = still[24] = 1;
+type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
+type Emit = (geometry: BufferGeometry, material: Material) => void;
+type Stream = ReturnType<typeof instanceStream>;
+interface Batch { near?: Stream; far: Stream; used: number }
+const bounds = new WeakMap<Float32Array, Bounds>();
+function sphere(model: Float32Array): Bounds {
+  let b = bounds.get(model);
+  if (!b) bounds.set(model, b = boundsOf(model));
+  return b;
+}
+
+function reserve(old: Stream | undefined, model: Float32Array, count: number): Stream {
+  if (old && old.capacity >= count) return old;
+  old?.geometry.dispose();
+  return instanceStream(model, 2 ** Math.ceil(Math.log2(count)), true);
+}
+
+function append(batch: Stream, data: Float32Array, i: number, share: number): void {
+  const dst = batch.stream.array;
+  let j = batch.geometry.instanceCount++ * (stride + 1);
+  for (let k = 0; k < stride; k++) dst[j++] = data[i + k]!;
+  dst[j] = share;
+}
+
+function send(batch: Stream, material: Material, emit: Emit): void {
+  if (!batch.geometry.instanceCount) return;
+  const s = batch.stream;
+  s.clearUpdateRanges();
+  s.addUpdateRange(0, batch.geometry.instanceCount * s.stride);
+  s.needsUpdate = true;
+  emit(batch.geometry, material);
+}
+
+// Retain the source geometry for shadows. Only replace the visible pass, so a
+// camera turn cannot move a shadow. Limit resident colour, normal and depth
+// targets to 12 repeated shapes (about 60 MiB) and bake just one per frame.
+export class FarField {
+  private readonly atlases = new Map<Float32Array, Atlas>();
+  private readonly batches = new Map<BufferGeometry | Float32Array, Batch>();
+  private readonly eye = new Vector4();
+  private readonly bake = bakeMaterial();
+  private readonly renderer: Baker;
+  private readonly materials: SceneMaterials;
+  private frame!: Frame;
+  private tick = 0;
+  private baked = false;
+
+  constructor(renderer: Baker, materials: SceneMaterials) {
+    this.renderer = renderer;
+    this.materials = materials;
+  }
+
+  begin(frame: Frame): void {
+    this.frame = frame;
+    this.tick++;
+    this.baked = false;
+    const { front, perspective } = frame.view, v = perspective?.eye ?? front;
+    this.eye.set(v[0]!, v[1]!, v[2]!, perspective ? 1 : 0);
+    for (const [model, atlas] of this.atlases) if (atlas.used < this.tick - 60) {
+      atlas.dispose();
+      this.atlases.delete(model);
+    }
+    for (const [key, batch] of this.batches) if (batch.used < this.tick - 60) {
+      batch.near?.geometry.dispose();
+      batch.far.geometry.dispose();
+      this.batches.delete(key);
+    }
+  }
+
+  private atlas(model: Float32Array, landmark: boolean, index: BufferAttribute | null = null): Atlas | undefined {
+    let a = this.atlases.get(model);
+    if (!a) {
+      if (this.baked || this.atlases.size >= 12) return;
+      this.baked = true;
+      a = new Atlas(sphere(model), landmark, this.materials.model(true, "solid"), this.eye);
+      this.atlases.set(model, a);
+    }
+    a.update(this.renderer, model, this.bake, index, landmark ? this.eye : undefined);
+    a.used = this.tick;
+    return a;
+  }
+
+  private batch(key: BufferGeometry | Float32Array, count: number): Batch {
+    let batch = this.batches.get(key);
+    if (!batch) this.batches.set(key, batch = { used: this.tick, far: reserve(undefined, quad, count) });
+    else batch.far = reserve(batch.far, quad, count);
+    batch.used = this.tick;
+    batch.far.geometry.instanceCount = 0;
+    return batch;
+  }
+
+  // Include the nearest point of the sphere and perspective magnification at the edge of the view.
+  private diameter(x: number, y: number, z: number, radius: number): number {
+    const { view, ratio } = this.frame;
+    if (!view.perspective) return view.front[1] < 0 ? Infinity : 2 * radius * ratio * view.scale;
+    const { focal, eye } = view.perspective, f = view.front;
+    const dx = eye[0]! - x, dy = eye[1]! - y, dz = eye[2]! - z;
+    const depth = dx * f[0] + dy * f[1] + dz * f[2];
+    if (depth <= radius || dy < 0) return Infinity;
+    return 2 * ratio * radius * focal * Math.hypot(dx, dy, dz) / (depth * (depth - radius));
+  }
+
+  draw(part: BufferGeometry, material: RawShaderMaterial, emit: Emit): void {
+    const position = part.getAttribute("position"), instance = part.getAttribute("itemAtScale");
+    const mesh = part as InstancedBufferGeometry;
+    if (!this.frame.backdrop || !(position instanceof InterleavedBufferAttribute) || !(instance instanceof InterleavedBufferAttribute)
+      || part.hasAttribute("bones") || part.hasAttribute("surface") || part.hasAttribute("normal") || part.userData["cabin"])
+      return emit(part, material);
+    const model = position.data.array, data = instance.data.array;
+    if (!(model instanceof Float32Array) || !(data instanceof Float32Array) || (part.index?.count ?? model.length / 6) > 1800 * 3) return emit(part, material);
+    const b = sphere(model), count = mesh.instanceCount;
+    if (!b.radius || !count) return emit(part, material);
+    let far: Stream | undefined, near: Stream | undefined, atlas: Atlas | undefined;
+    for (let j = 0; j < count; j++) {
+      const i = j * stride, s = data[i + 3]!, c = data[i + 4]!, t = data[i + 5]!, room = data[i + 10]!;
+      const stretch = room === 8 ? Math.max(1, data[i + 11]! * Math.max(1, data[i + 24]!)) + Math.hypot(data[i + 14]!, data[i + 15]!) : 1;
+      const diameter = this.diameter(data[i]! + s * (c * b.x - t * b.z), data[i + 1]! + s * b.y,
+        data[i + 2]! + s * (t * b.x + c * b.z), b.radius * s * stretch);
+      const share = (room === 0 || room === 8) && data[i + 13]! <= 4 ? meshShare(diameter) : 1;
+      if (share < 1 && !atlas) {
+        atlas = this.atlas(model, false, part.index);
+        if (!atlas) return emit(part, material);
+        const batch = this.batch(part, count);
+        far = batch.far;
+        near = batch.near = reserve(batch.near, model, count);
+        if (part.index && !near.geometry.index) near.geometry.setIndex(part.index.clone());
+        near.geometry.instanceCount = 0;
+        for (let k = 0; k < i; k += stride) append(near, data, k, 1);
+      }
+      if (share > 0 && near) append(near, data, i, share);
+      if (share < 1 && far) append(far, data, i, share - 1);
+    }
+    if (!atlas || !near || !far) return emit(part, material);
+    send(near, material, emit);
+    send(far, atlas.pass(material), emit);
+  }
+
+  landmarks(tile: MapTile, ranges: VertexRanges, emit: Emit): Span[] {
+    const holes: Span[] = [];
+    for (const { start, model } of tile.landmarks) {
+      const b = sphere(model), share = Math.round(meshShare(this.diameter(b.x, b.y, b.z, b.radius), LANDMARK_DIAMETER) * 16) / 16;
+      if (share >= 1 || !b.radius) continue;
+      const atlas = this.atlas(model, true);
+      if (!atlas) continue;
+      const n = model.length / 6, { far } = this.batch(model, 1);
+      append(far, still, 0, share - 1);
+      send(far, atlas.material, emit);
+      if (share > 0) emit(ranges.range(start, n), this.materials.faded(this.materials.model(false, "solid"), share));
+      holes.push([start, start + n]);
+    }
+    return holes;
+  }
+
+  dispose(): void {
+    for (const atlas of this.atlases.values()) atlas.dispose();
+    for (const batch of this.batches.values()) {
+      batch.near?.geometry.dispose();
+      batch.far.geometry.dispose();
+    }
+    this.bake.dispose();
+    this.atlases.clear();
+    this.batches.clear();
+  }
+}

@@ -11,6 +11,7 @@ export type TileSpan = readonly [number, number, number, number];
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
   block?: boolean;
+  landmarks?: readonly { start: number; model: Float32Array }[];
   props?: readonly TileProp[];
   flats: Float32Array;
   facades?: Float32Array;
@@ -31,12 +32,14 @@ export class MapTile {
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
+  readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
   private data: TileData | null;
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
     if (data.block && data.facades?.length && data.flats.length) data = mergeBlock(data, data.facades);
     this.data = data;
+    this.landmarks = data.landmarks ?? [];
     this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;

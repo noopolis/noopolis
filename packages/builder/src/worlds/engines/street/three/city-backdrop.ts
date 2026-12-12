@@ -212,5 +212,5 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
-  return { flats: sink.result(), facades: facades.result(), spans };
+  return { flats: sink.result(), facades: facades.result(), spans, landmarks: sink.landmarks };
 }

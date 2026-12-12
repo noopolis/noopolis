@@ -1,10 +1,4 @@
-// Draws a SceneFrame with three.js, in the frame's order: the backdrop's ground, layer by layer across all its tiles
-// (each layer over the last whatever its depth: drawn top layer first, each pixel shaded once by the first surface
-// that takes it), the backdrop's tiles (their walls through the facade shader) and its instanced trees, the base model, district outlines and titles, moving bodies, each cutaway section with the robots seated
-// in it, the backdrop's ghosts (a hair toward the viewer, so they never fight the walls and ground they lie on), then the weather, all in the axis camera with one depth buffer. A backdrop tile is
-// uploaded once and its arrays dropped; its buffers go when the frame hands the tile back, or on dispose.
-// A section below full opacity lays down its depth first and then blends its colour once over exactly
-// that depth, so a fading cover never shows its own trim through a wall.
+// Draw the solid city, moving bodies and cutaways before ghosts, weather and sky.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type DataTexture, type Material, type Object3D } from "three";
 import { fresh, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
@@ -12,6 +6,7 @@ import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
 import { SunShadowPass, type ShadowCaster } from "./sun-shadow-pass.ts";
+import { FarField } from "./far-field.ts";
 import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeDraws } from "./tree-draws.ts";
@@ -63,7 +58,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
   const looks = new LookPipeline(renderer);
   const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
-  const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
+  const far = new FarField(renderer, materials), dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
@@ -174,10 +169,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const place = ghost ? lifted : identity;
       const castShadow = !ghost && tile.level < 3 && fade > 0;
-      for (const part of pick(plain, tile.flats, flats)) {
+      const holes = tile.landmarks.length && !ghost && !flats.length && !cuts?.length && fade === 1
+        ? far.landmarks(tile, plain, emit) : flats;
+      for (const part of pick(plain, tile.flats, holes)) {
         emit(part, flat, false, place);
-        if (castShadow) casters.push({ geometry: part, instanced: false });
+        if (castShadow && holes === flats) casters.push({ geometry: part, instanced: false });
       }
+      if (castShadow && holes !== flats) casters.push({ geometry: plain.range(0, tile.flats), instanced: false });
       if (walls) for (const part of pick(walls, tile.facades, facades)) {
         emit(part, wall, false, place);
         if (castShadow) casters.push({ geometry: part, instanced: false });
@@ -236,7 +234,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (instanced.length) {
         const material = materials.instances(pass, alpha, compressed);
-        for (const part of instanced) emit(part, material(part));
+        for (const part of instanced) { if (!indoor) far.draw(part, material(part), emit); else emit(part, material(part)); }
       }
     }
     if (alpha >= 1) {
@@ -259,7 +257,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       materials.waterWith(frame.water);
       sun.uniforms.treeClock.value = frame.water?.clock ?? 0;
       sky.prepare(frame.atmosphere?.sky, frame.view, frame.lighting.sky);
-      bodies.begin();
+      far.begin(frame); bodies.begin();
       sections.begin();
       drawn.clear(); tilesDrawn.clear();
       list.length = sharp.length = usedMeshes = usedLines = 0;
@@ -278,7 +276,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
         for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
-          emit(geometry, materials.model(true, "solid")); casters.push({ geometry, instanced: true, still: true });
+          far.draw(geometry, materials.model(true, "solid"), emit); casters.push({ geometry, instanced: true, still: true });
         }
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);
@@ -391,7 +389,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, props, empty]) part.dispose();
+      for (const part of [far, bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, props, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

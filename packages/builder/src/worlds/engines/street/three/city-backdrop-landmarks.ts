@@ -57,5 +57,7 @@ export function warmLandmarks(map: CityMap): () => boolean {
 
 /** Draws a landmark's model into the backdrop sink. */
 export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuilding): void {
-  sink.append(landmarkTriangles(map, whole));
+  const model = landmarkTriangles(map, whole);
+  sink.landmarks.push({ start: sink.floats / 6, model });
+  sink.append(model);
 }
