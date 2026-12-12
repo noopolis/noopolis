@@ -5,7 +5,7 @@ import type { WindowSpot } from "../three/facade-window-spots.ts";
 import { neighbourPose, neighboursFor } from "./street-applause.ts";
 
 const almagro = { timeZone: "America/Argentina/Buenos_Aires", city: "buenos-aires-almagro" };
-const spot = (i: number): WindowSpot => ({ id: `b${i}`, at: [i, 3, 0], heading: 0, out: [1, 0], balcony: i % 2 === 0, storey: 2, reach: i * .4 });
+const spot = (i: number): WindowSpot => ({ id: `b${i}`, building: i, at: [i, 3, 0], heading: 0, out: [1, 0], balcony: i % 2 === 0, storey: 2, reach: i * .2 });
 const spots = Array.from({ length: 200 }, (_, i) => spot(i));
 
 test("neighbours come out in a ripple from the homes, clap for one to four minutes out of step, and go back in", () => {
@@ -13,7 +13,7 @@ test("neighbours come out in a ripple from the homes, clap for one to four minut
   const people = neighboursFor(spots, occasion);
   assert.ok(people.length > 60 && people.length <= 140, `${people.length} of ${spots.length} windows`);
   // Ripple: those nearer the homes come out sooner on the whole.
-  const near = people.filter((n) => n.spot.reach < 15), far = people.filter((n) => n.spot.reach > 45);
+  const near = people.filter((n) => n.spot.reach < 8), far = people.filter((n) => n.spot.reach > 22);
   const mean = (list: typeof people): number => list.reduce((s, n) => s + n.appear, 0) / list.length;
   assert.ok(mean(near) + 20 < mean(far), "the start ripples out");
   assert.ok(new Set(people.map((n) => Math.round(n.appear))).size > people.length / 3, "not all at once");
@@ -31,7 +31,7 @@ test("neighbours come out in a ripple from the homes, clap for one to four minut
   assert.equal(mid.posture, "standing");
   assert.ok(["applaud", "cheer"].includes((mid["rest"] as { act: string }).act));
   const stepping = neighbourPose(first, first.appear + .3, 1)!;
-  assert.ok((stepping.at[0] ?? 0) < first.spot.at[0], "steps out from inside the room");
+  assert.ok((stepping.at?.[0] ?? 0) < first.spot.at[0], "steps out from inside the room");
 });
 
 test("a custom with pots gives some neighbours a pan", () => {

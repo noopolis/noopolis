@@ -5,7 +5,6 @@ import { facadeWindow, windowSpots } from "./facade-window-spots.ts";
 
 test("Almagro's street fronts give lit windows and balconies to stand at, nearest first", () => {
   const map = cityMap("buenos-aires-almagro"), spots = windowSpots(map, [0, 0], 40);
-  console.log(spots.length, spots.filter((s) => s.balcony).length, new Set(spots.map((s) => s.id.split(".")[0])).size, spots.slice(0, 3));
   assert.ok(spots.length > 30);
   assert.ok(spots.some((s) => s.balcony) && spots.some((s) => !s.balcony));
   assert.ok(spots.every((s, i) => i === 0 || s.reach >= spots[i - 1]!.reach));

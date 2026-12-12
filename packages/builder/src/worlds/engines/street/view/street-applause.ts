@@ -18,11 +18,13 @@ import type { StreetPose } from "../three/street-movement.ts";
 /** What the applause sounds like this frame: its custom, how it is kept, and how many neighbours do what. */
 export interface ApplauseNow { custom: string; styles: readonly ApplauseStyle[]; clapping: number; cheering: number; pots: number; horn: boolean }
 
-// How far around a home neighbours come out (units), what share of the lit windows do, and at most how many.
-const REACH = 40, SHARE = .55, MOST = 140;
+// How far around a home neighbours come out (units), what share of the lit windows do, at most how many, and about how
+// many at one building's windows, so a tower does not take the whole block. Buenos Aires clapped from its balconies:
+// a plain window is taken at FRAMED the odds of a balcony.
+const REACH = 45, SHARE = .55, MOST = 160, EACH = 14, FRAMED = .6;
 // Seconds: how early the first come out before the hour, how the start travels from the homes, the longest stragglers'
 // wait, the step to the window, and the horns' times after the start.
-const EARLY = 40, RIPPLE = .9, STRAGGLE = 35, STEP = 1.5, HORNS = [6, 19, 33, 52, 71];
+const EARLY = 45, RIPPLE = 2, STRAGGLE = 30, STEP = 1.5, HORNS = [6, 19, 33, 52, 71];
 
 const unit = (n: number, salt: number): number => {
   let h = Math.imul(n ^ Math.imul(salt, 0x9e3779b9), 0x85ebca6b);
@@ -35,11 +37,15 @@ interface Neighbour { spot: WindowSpot; appear: number; leave: number; act: Home
 /** Who comes out for one occasion, each with their own times and act, in seconds after its hour. */
 export function neighboursFor(spots: readonly WindowSpot[], occasion: ApplauseOccasion): Neighbour[] {
   const styles = occasion.custom.styles, seconds = (occasion.end - occasion.start) * 60;
-  return spots.filter((_, i) => unit(i, 1) < SHARE).slice(0, MOST).map((spot, i) => {
+  // Each building's share of its lit windows, spread over all its fronts and floors.
+  const lit = new Map<number, number>();
+  for (const spot of spots) lit.set(spot.building, (lit.get(spot.building) ?? 0) + 1);
+  const out = spots.filter((spot, i) => unit(i, 1) < Math.min(SHARE, EACH / (lit.get(spot.building) ?? 1)) * (spot.balcony ? 1 : FRAMED));
+  return out.slice(0, MOST).map((spot, i) => {
     const appear = -EARLY + spot.reach * RIPPLE + unit(i, 2) * STRAGGLE, roll = unit(i, 4);
     const act: HomeAct = styles.includes("pots") && roll < .12 ? "pots" : (styles.includes("cheer") || styles.includes("singing")) && roll < .28
       ? "cheer" : "applaud";
-    return { spot, appear, leave: appear + seconds * (.55 + .6 * unit(i, 3)), act, finale: act === "applaud" && unit(i, 5) < .35 };
+    return { spot, appear, leave: appear + seconds * (.6 + .65 * unit(i, 3)), act, finale: act === "applaud" && unit(i, 5) < .35 };
   });
 }
 
@@ -50,7 +56,7 @@ export function neighbourPose(n: Neighbour, t: number, scale: number): StreetPos
   const out = Math.min(1, (t - n.appear) / STEP, (n.leave + STEP - t) / STEP), back = (1 - out) * .5, { at, out: [ox, oz] } = n.spot;
   const act: HomeAct = t < n.appear + STEP + 2 || t > n.leave ? "window" : n.finale && t > n.leave - 15 ? "cheer" : n.act;
   return { id: "applause." + n.spot.id, at: [at[0] - ox * back, at[1], at[2] - oz * back], heading: n.spot.heading, mode: "walk",
-    posture: "standing", moving: false, offstage: false, scale, roomLight: 1, rest: { kind: "stand", act } };
+    posture: "standing", moving: false, offstage: false, scale, windowLit: true, standsOn: n.spot.building, rest: { kind: "stand", act } };
 }
 
 export interface StreetApplause {

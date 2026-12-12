@@ -14,7 +14,7 @@ import { hashOf } from "./city-backdrop-sink.ts";
 import { DRIVABLE } from "./city-detail-index.ts";
 
 /** A place to stand at a lit window: feet `at`, facing `heading` (out along `out`), on a balcony or in the frame. */
-export interface WindowSpot { id: string; at: [number, number, number]; heading: number; out: Point2; balcony: boolean; storey: number; reach: number }
+export interface WindowSpot { id: string; building: number; at: [number, number, number]; heading: number; out: Point2; balcony: boolean; storey: number; reach: number }
 
 // The Porteno balconies' storeys and depth (city-backdrop-porteno.ts), the narrowest front that gets them, how far a
 // road may lie from a front, and a front's narrowest length.
@@ -103,7 +103,7 @@ export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: r
           const level = on ? GROUND + (k - 1) * STOREY + .06 : w.y0, step = on ? depth * .55 : .06;
           if (on && level - .06 + STOREY >= eave - .2) continue;
           const x = a[0] + (b[0] - a[0]) * t + out[0] * step, z = a[1] + (b[1] - a[1]) * t + out[1] * step;
-          spots.push({ id: `${building.index}.${edge}.${k}.${col}`, at: [x, shell.floor + level, z], heading, out, balcony: on, storey: k,
+          spots.push({ id: `${building.index}.${edge}.${k}.${col}`, building: building.index, at: [x, shell.floor + level, z], heading, out, balcony: on, storey: k,
             reach: Math.hypot(x - centre[0], z - centre[1]) });
         }
         if (!shown) break;

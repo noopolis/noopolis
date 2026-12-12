@@ -55,11 +55,11 @@ test("Mara and Julián live a whole lockdown day in their flat, with the sofa on
   assert.ok([12 * 60 + 30, 20 * 60 + 45].every((time) => at("julian", time).spot?.rest?.kind === "stove"), "Julián cooks lunch and dinner");
   assert.equal(at("mara", 20 * 60 + 45).spot?.rest?.act, "wash", "Mara helps with dinner at the sink");
   assert.ok(day.get("julian")!.some(({ activity }) => activity === "nap") && day.get("mara")!.some(({ activity }) => activity === "call"));
-  // 21:00: the applause for health workers, side by side at the living room's windows.
-  const clapping = ["mara", "julian"].map((id) => at(id, 21 * 60 + 3).spot!);
+  // From 20:56 for the 21:00 applause for health workers, side by side at the living room's windows.
+  const clapping = ["mara", "julian"].map((id) => at(id, 21 * 60 + 1).spot!);
   assert.ok(clapping.every((s) => s.rest?.act === "applaud" && s.posture === "standing"));
   assert.ok(Math.hypot(clapping[0]!.at[0] - clapping[1]!.at[0], clapping[0]!.at[2] - clapping[1]!.at[2]) > .3, "two places at the window");
-  assert.deepEqual(project.teams.find((team) => team.id === home.id)?.homeDay?.moments?.map((m) => m.at), ["21:00"]);
+  assert.deepEqual(project.teams.find((team) => team.id === home.id)?.homeDay?.moments?.map((m) => m.at), ["20:56"]);
   // After dinner Mara shows Julián a meme on the sofa beside him and he laughs; his game lights the TV.
   const meme = at("mara", 22 * 60 + 28).spot!, laugh = at("julian", 22 * 60 + 28).spot!;
   assert.deepEqual([meme.rest?.act, laugh.rest?.act], ["meme", "laugh"]);
