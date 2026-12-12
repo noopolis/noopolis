@@ -1,5 +1,5 @@
-// The person in each open red-light window (city-map-window-rooms.ts): an adult woman in opaque lingerie (a bra and
-// briefs, sometimes stockings), in her small room after dusk: in the doorway, leaning on the frame, on the stool with her
+// The person in each open red-light window (city-map-window-rooms.ts): an adult woman in a plain bra and
+// briefs, in her small room after dusk: in the doorway, leaning on the frame, on the stool with her
 // phone, at the mirror, tapping the glass or talking through the half-open door. A room with its curtain drawn shows no one. Nothing names a city.
 import { SKIN_TONES, type HairColorId, type HairStyleId, type SkinToneId } from "@noopolis/model";
 import type { CityMap } from "./city-map-data.ts";
@@ -18,13 +18,11 @@ const SCALE = WINDOW_FIGURE_SCALE, INSET = 0.36, STOOL_INSET = 0.5;
 const LEAN_SIDE = 1;
 // Lit by the room's own lamp and inside (traffic-models.ts): the window's soft light, not the street's.
 const LIT_INSIDE = 5;
-// Sets in the shares press photographs of the windows show (reference/NOTES.md): black about a third, white or pastel
-// about a third, neon a fifth, the rest orange. White and neon glow under the black light. Each is the set's colour, its
-// trim, whether it glows, and its weight. Never red: it would vanish into the red room.
-const SETS: readonly (readonly [set: string, trim: string, glow: boolean, weight: number])[] = [
-  ["#17151a", "#2c2730", false, 9], ["#17151a", "#f2f1ee", false, 3], ["#f2f1ee", "#ffffff", true, 6], ["#f2b6c8", "#f8d6e0", false, 1],
-  ["#c9b6ee", "#e2d8f6", true, 1], ["#a9cdef", "#d4e6f7", false, 1], ["#ff4fae", "#ff86c8", true, 2], ["#a6ff4a", "#d2ff8a", true, 2],
-  ["#f1ff4a", "#fbffa0", true, 1], ["#4ae2ff", "#9df0ff", true, 1], ["#ff8a3a", "#ffb27a", true, 3],
+// Keep the room's existing colour distribution and black-light response.
+const FABRICS: readonly (readonly [colour: string, glow: boolean, weight: number])[] = [
+  ["#17151a", false, 12], ["#f2f1ee", true, 6], ["#f2b6c8", false, 1], ["#c9b6ee", true, 1],
+  ["#a9cdef", false, 1], ["#ff4fae", true, 2], ["#a6ff4a", true, 2], ["#f1ff4a", true, 1],
+  ["#4ae2ff", true, 1], ["#ff8a3a", false, 3],
 ];
 const SHOES: readonly (readonly [string, number])[] = [["#141215", 5], ["#f2f1ee", 3], ["#e8e1dc", 2], ["#ff4fae", 1]];
 const LIPS: readonly string[] = ["#a8283a", "#c2506a", "#8c3040", "#b9665e", "#d0486e"];
@@ -54,17 +52,17 @@ function weighted<R extends readonly unknown[]>(list: readonly R[], id: string, 
 }
 
 /** The body and clothes of a window's figure, seeded by its id: an adult woman of 21 to 45 of any skin tone, her hair long
- * and styled, made up, in a matching set and high heels, sometimes stockings. */
+ * and styled, made up, in plain colours and high heels. */
 export function windowDress(id: string): DressedFigure {
-  const [set, trim, glow] = weighted(SETS, id, ":set");
-  const years = 21 + Math.floor(unit(id + ":years") * 25), stockings = unit(id + ":stockings") < 0.3;
-  const outfit: WindowOutfit = { set, trim, glow, shoes: weighted(SHOES, id, ":shoes")[0], lips: pick(LIPS, id, ":lips"),
-    full: unit(id + ":full") < 0.35, ...(stockings && { stockings: glow && set === "#f2f1ee" ? "#e9e7e4" : "#231d21" }) };
+  const [set, glow] = weighted(FABRICS, id, ":set");
+  const years = 21 + Math.floor(unit(id + ":years") * 25);
+  const outfit: WindowOutfit = { set, glow, shoes: weighted(SHOES, id, ":shoes")[0], lips: pick(LIPS, id, ":lips"),
+    full: unit(id + ":full") < 0.35 };
   const picks = { hair: weighted(HAIR, id, ":hair")[0], hairColor: weighted(HAIR_TONES, id, ":tone")[0],
     skin: pick(SKINS, id, ":skin"), topCut: "fitted" as const };
   return {
     profile: { presents: "woman", years, picks, key: "window;" + id },
-    clothes: { top: "bra", legs: "briefs", ...(stockings && { feet: "stockings" }) },
+    clothes: { top: "bra", legs: "briefs" },
     outfit,
   };
 }
