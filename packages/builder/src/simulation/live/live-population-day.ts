@@ -1,6 +1,6 @@
 // Scheduled work is part of the playback record. Cameras only expand the saved decisions.
 // A shift draw is constant for fifteen minutes, including when seeking across a boundary.
-import { memberTask, SHIFT_MINUTES, shiftOutcome, type PopulationDay } from "@noopolis/model";
+import { crowdMember, memberTask, SHIFT_MINUTES, shiftOutcome, type PopulationDay } from "@noopolis/model";
 import type { SessionInput, SimEvent, SimSample } from "./live-types.ts";
 
 export function populationDay(input: SessionInput, sample: SimSample, events: SimEvent[]): void {
@@ -26,8 +26,8 @@ export function workBatches(day: PopulationDay, slot: number) {
   const result = new Map<string, { success: number; failure: number; sales: number }>();
   for (const [group, row] of Object.entries(day.stays)) {
     const work = day.bindings[group]?.["work"];
-    const role = day.clock?.roles[group] ?? group;
-    if (!work || (day.clock?.purposes?.[role] ?? "work") !== "work") continue;
+    // The compiler splits cyclists into a separate cohort. Their destination purpose stays the same.
+    if (!work || crowdMember(day, group + ".0").purpose !== "work") continue;
     for (let i = 0; i < row.length; i++) {
       const code = row.charCodeAt(i);
       if (!code || code !== work.charCodeAt(i)) continue;

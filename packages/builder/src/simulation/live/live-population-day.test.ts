@@ -119,6 +119,8 @@ test("a repeat shopper visits a fixed shop without joining the staff or making s
   const detail = take(1).sample.crowd!.detail!;
   detail.clock!.roles.staff = "regulars";
   detail.clock!.purposes = { regulars: "shopping" };
+  detail.bindings["staff-riders"] = { home: "\x01", work: "\x02" };
+  detail.stays["staff-riders"] = "\x02";
   const phases = [0, 1, 2, 3].map(step => memberTask(detail, "staff.0", 540 + step / 12).activity);
   expect(phases).toContain("shopping");
   expect(workBatches(detail, 36).has("store")).toBe(false);
