@@ -124,11 +124,10 @@ interface Night { key: string; people: Neighbour[]; from: number; to: number; ro
 /** The applause around a street scene's home, or one that never shows where no date, city or custom gives one. */
 export function streetApplause(city: StreetScene, project: Society, scale: number): StreetApplause {
   const timeZone = city.mapCity ? cityById(city.mapCity).definition.timeZone : undefined, start = project.liveSession?.date;
-  const homes: OpenedHome[] = [...city.places.values()].filter((site) => site.kind === "house")
-    .map((site) => ({ at: [site.building.x, site.building.z], floorY: site.building.frame?.levels[site.floor] ?? 0 }));
+  const houses = [...city.places.values()].filter(site => site.kind === "house");
   let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined, props: StreetPose[] = [];
   let drawn: TrafficInstance[] | undefined, shut: ReadonlySet<string> = new Set(), leaves: StreetPose[] = [];
-  const centre = homes[0]?.at, home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
+  const home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
   const opened = (minute: number | undefined, people?: readonly StreetPose[]): StreetPose[] =>
     home && people && minute !== undefined ? home.poses(people, minute * 60) : [];
   const applause: StreetApplause = {
@@ -151,17 +150,22 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     get shut() { return shut; },
     get now() { return now; },
   };
-  const mapCity = city.mapCity, around = centre;
+  const mapCity = city.mapCity;
   return applause;
   function neighbours(minute: number | undefined, elapsed: number): StreetPose[] {
     now = undefined;
-    if (!timeZone || !start || !around || !mapCity) return [];
+    if (!timeZone || !start || !houses.length || !mapCity) return [];
     if (minute === undefined || !cityMapLoaded(mapCity)) return [];
     // The run's day: the minute it began, then whole days since.
     const day = Math.floor((((minute - elapsed) % 1440 + 1440) % 1440 + elapsed) / 1440);
     const occasion = applauseNear({ timeZone, city: mapCity }, sceneDate(start, day), minute, 2);
     if (!occasion) return [];
-    spots ??= windowSpots(cityMapFor(mapCity, city.mapArea), around, REACH, homes);
+    if (!spots) {
+      const homes: OpenedHome[] = houses.map(site => ({
+        at: [site.building.x, site.building.z], floorY: site.building.frame?.levels[site.floor] ?? 0,
+      }));
+      spots = windowSpots(cityMapFor(mapCity, city.mapArea), homes[0]!.at, REACH, homes);
+    }
     const key = occasion.custom.id + "/" + day;
     if (night?.key !== key) {
       const people = neighboursFor(spots, occasion);
