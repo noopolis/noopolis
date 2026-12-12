@@ -45,7 +45,7 @@ export function dressPerson(person: Person, look: WornLook): Person {
   const underwear = look.top === "bra" || look.legs === "briefs", stockings = look.feet === "stockings", outfit = look.outfit;
   if (underwear) {
     if (garment !== "coat") palette[SLEEVE] = palette[SKIN]!;
-    palette[SHIN] = stockings ? packRgb(outfit?.stockings ?? STOCKINGS) : palette[SKIN]!;
+    palette[SHIN] = stockings ? packRgb(STOCKINGS) : palette[SKIN]!;
     // A window figure's own set: the far models read the top from the instance paint and the briefs from the lower slot.
     if (outfit) { set(LOWER, outfit.set); set(SHOES, outfit.shoes); }
   }

@@ -106,9 +106,9 @@ export function homeActPose(act: HomeAct, r: RestSkeleton, place: RestPlace, v: 
     }
     case "scroll": {
       if (place.kind === "sofa") return sofaPose("phone", r, place, v);
-      // On a stool, legs crossed, the phone held low in both hands.
-      const p = chairPose("cross", r, v, place.top);
-      p.hands = [at([.22, -.1, -.02], [-.4, -1, -.6], [.3, 0, .3]), at([.22, -.09, .05], [-.4, -1, .6], [.3, 0, -.3])];
+      // Rest both feet on the floor and hold the phone above the lap.
+      const p = chairPose("settled", r, v, place.top);
+      p.hands = [at([.205, .054, -.027], [-.55, -1, -.86], [.3, 0, .3]), at([.205, .062, .043], [-.55, -1, .86], [.3, 0, -.3])];
       p.head = [-.5, 0, 0];
       p.chest = [-.06, 0, 0];
       p.props = ["phone"];

@@ -52,8 +52,7 @@ describe("redWindowFigures", () => {
       expect(profile.presents).toBe("woman");
       expect(profile.years).toBeGreaterThanOrEqual(21);
       expect(profile.years).toBeLessThanOrEqual(45);
-      expect(clothes.top).toBe("bra");
-      expect(clothes.legs).toBe("briefs");
+      expect(clothes).toEqual({ top: "bra", legs: "briefs" });
       expect(windowDress(id)).toEqual(windowDress(id));
     }
   });
