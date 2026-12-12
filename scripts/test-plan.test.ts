@@ -12,8 +12,9 @@ test("a task compares with the integration branch, including renames and untrack
   t.onTestFinished(() => rmSync(cwd, { force: true, recursive: true }));
   const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.invalid",
     "-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", ...args], { cwd });
-  git("init", "--quiet", "-b", "main");
+  git("init", "--quiet", "-b", "fixture");
   git("commit", "--quiet", "--allow-empty", "-m", "test: start");
+  git("branch", "main");
   git("switch", "--quiet", "-c", "ui/finetune");
   writeFileSync(path.join(cwd, "baseline.ts"), "");
   git("add", ".");

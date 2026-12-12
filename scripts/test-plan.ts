@@ -15,7 +15,7 @@ export const smoke: [RegExp, string][] = [
   [/^packages\/ui\//, "packages/ui/src/foundations/theme.test.ts"],
   [/^packages\/model\//, "packages/model/src/export/project-export.test.ts"],
   [/^packages\/noopolis\//, "packages/noopolis/scripts/cli-graph.test.ts"],
-  [/^packages\/builder\/styles\/|\.css$/, builder + "styles/stylesheets.test.ts"],
+  [/^packages\/builder\/styles\//, builder + "styles/stylesheets.test.ts"],
   [/live-wasm|browser-engine-payload|session-compile/, src + "simulation/scenarios/live-wasm-smoke.test.ts"],
   [/library-reading|workbench\/library\//, src + "workbench/library/library.test.ts"],
   [/city-tour/, worlds + "engines/street/view/city-tour-shots.test.ts"],

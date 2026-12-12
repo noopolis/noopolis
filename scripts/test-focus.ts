@@ -36,7 +36,7 @@ if (!changes.length) {
   const plan = testPlan(changes, tests);
   const run = values.deferred ? plan.deferred : plan.selected;
   const config = values.deferred ? "vitest.browser.config.ts" : quick;
-  console.log(`${changes.length} paths, ${plan.selected.length} fast files, ${plan.deferred.length} with deeper checks.`);
+  console.log(`Changed paths: ${changes.length}. Fast files: ${plan.selected.length}. Files with deeper checks: ${plan.deferred.length}.`);
   if (!values.deferred && plan.fallback.size) {
     console.log("Smoke checks only for " + plan.fallback.size + " paths. Use --list for details.");
     if (values.list) for (const [file, check] of plan.fallback) console.log(file + " -> " + check);
