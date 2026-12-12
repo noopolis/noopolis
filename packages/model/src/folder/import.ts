@@ -3,6 +3,7 @@ import { teamFields } from "../project/model.ts";
 import { roomSummaries, type RoomSummary } from "../project/rooms.ts";
 import type { Person, Society, Team } from "../project/schema.ts";
 import { validateSociety } from "../project/validation.ts";
+import { readDesign } from "../project/design-io.ts";
 import type { LiveSessionFiles } from "../export/spawnfile.ts";
 import { manifestGitResources } from "../export/git-resources.ts";
 import { BROWSER_BODY_RUNTIME } from "../export/project-export.ts";
@@ -46,7 +47,7 @@ export async function readSource(root: string, liveSession: LiveSessionFiles): P
       throw new BoundaryError("The Noopolis design contains invalid JSON.", 422);
     }
     if (saved?.format === FORMAT) {
-      const society = validateSociety(saved.society);
+      const society = readDesign(saved);
       let revision = sha256(designFile);
       if (society.worldFiles) {
         const externalHashes = await hydrateWorldSidecars(root, "", society.worldFiles);

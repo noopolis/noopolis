@@ -7,6 +7,7 @@ import {
   DATA_TOTAL_MAX_CODE_UNITS,
   isAllowedWorldSidecarKey,
   referencedWorldProjectPaths,
+  readSociety,
   stripWorldSidecars,
   validateSociety,
   type ProjectFiles,
@@ -104,7 +105,7 @@ export async function loadWorkspace(root: string): Promise<{ view: WorkspaceView
   const target = outputPath(revision);
   const design = await readContained(root, target + "/society.json", MAX_DESIGN_BYTES);
   if (!design) throw new BoundaryError("The selected design revision is incomplete.", 409);
-  const society = validateSociety(JSON.parse(design.toString("utf8")));
+  const society = readSociety(JSON.parse(design.toString("utf8")));
   const externalHashes = society.worldFiles
     ? await hydrateWorldSidecars(root, target, society.worldFiles, { required: true })
     : {};
@@ -161,7 +162,7 @@ async function writeRevision(
   if (existing.exists) {
     const prior = await readContained(root, target + "/society.json", MAX_DESIGN_BYTES);
     if (!prior) throw new BoundaryError("The saved revision does not match this design.", 409);
-    const priorSociety = validateSociety(JSON.parse(prior.toString("utf8")));
+    const priorSociety = readSociety(JSON.parse(prior.toString("utf8")));
     const priorHashes = priorSociety.worldFiles
       ? await hydrateWorldSidecars(root, target, priorSociety.worldFiles, { required: true })
       : {};
@@ -198,7 +199,7 @@ export async function saveWorkspace(
   const sidecarRefs = parseSidecarRefs(rawSidecars);
   let valid: Society;
   try {
-    valid = validateSociety(society);
+    valid = readSociety(society);
   } catch (error) {
     throw new BoundaryError(message(error), 422);
   }

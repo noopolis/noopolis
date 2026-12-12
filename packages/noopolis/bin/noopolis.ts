@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Usage: noopolis [folder] [--port N]
 //        noopolis create <kind> <name> [dir] [--behavior <slug>]
+//        noopolis validate <folder> [--json] | compile <folder> --out <dir> | open <folder> [--port N]
 // Opens the editor on a local folder via a 127.0.0.1-only server. Never opens
 // a browser and never writes to the folder until you save.
 import { realpathSync } from "node:fs";
@@ -12,7 +13,8 @@ import { startNoopolis } from "../server/server.ts";
 export interface CliArgs { folder: string | undefined; port: number; help?: boolean }
 
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n";
+const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n" +
+  "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n";
 
 export function parseArgs(argv: string[]): CliArgs {
   const out: CliArgs = { folder: undefined, port: 0 };
@@ -59,6 +61,11 @@ async function create(argv: string[]): Promise<number> {
 }
 
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
+  const command = argv[0];
+  if (command === "validate" || command === "compile" || command === "open") {
+    const { runDesignCommand } = await import("./design-commands.ts");
+    return runDesignCommand(command, argv.slice(1), usage, stayOpen);
+  }
   if (argv[0] === "create") {
     try {
       return await create(argv.slice(1));
@@ -81,19 +88,24 @@ export async function main(argv = process.argv.slice(2)): Promise<number | null>
   try {
     const { url, root, server } = await startNoopolis({ folder: args.folder, port: args.port });
     process.stdout.write(`Noopolis folder: ${root}\nNoopolis URL: ${url}\n`);
-    let stopping = false;
-    const stop = () => {
-      if (stopping) return;
-      stopping = true;
-      shutdownServer(server, () => process.exit(0));
-    };
-    process.once("SIGINT", stop);
-    process.once("SIGTERM", stop);
-    return null;
+    return stayOpen(server);
   } catch (err) {
     process.stderr.write(`noopolis: ${message(err)}\n`);
     return 1;
   }
+}
+
+/** Keeps the launcher in the foreground until Ctrl+C or SIGTERM. */
+function stayOpen(server: Server): null {
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    shutdownServer(server, () => process.exit(0));
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+  return null;
 }
 
 export function shutdownServer(server: Server, onClosed: () => void): void {
