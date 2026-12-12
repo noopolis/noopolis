@@ -3,7 +3,7 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
-import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
 import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
@@ -39,8 +39,7 @@ export interface LivePlaybackProps {
 }
 type Frame = FrameReply["frame"];
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
-  // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
-  // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
+  // Compile the session off-thread while its meshes mount.
   // The dock reads as busy while an input compiles, so a test or a script knows a restart may still come.
   const { world, civicLines } = useCivicSession(useSteeredProject(project)), { prepared, compiling } = usePreparedSession(world, revision), mealLines = useMealFeed();
   const restored = React.useRef(false), restartProject = React.useRef("");
@@ -134,12 +133,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
-  const s = prepared?.input?.settings;
-  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || s?.trafficRoad || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
-    ? {
-      driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [],
-      places: s.trafficPlaces ?? {}, ...(s.trafficRoad ? { road: s.trafficRoad } : {}),
-    } : undefined, [s]);
+  const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
@@ -196,6 +190,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       worker.current = opened;
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
+        // A seek sends a structured clone of this worker's fixed input roads. Reuse the same table as ordinary frames.
+        if (sessionTraffic && (data.type === "frame" || data.type === "seek-progress") && data.frame?.traffic) data.frame.traffic = sessionTraffic;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
