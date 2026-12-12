@@ -18,9 +18,8 @@ const skins = registrySkinCatalog(registry);
 export const skinSwapProjects = entries.filter((entry) => entry.kind !== "behavior" && entry.kind !== "layout" && entry.kind !== "blueprint" && entry.kind !== "population").map((entry) => entryRef(entry));
 export const projectText = (files: ProjectFiles): Record<string, string> => Object.fromEntries(Object.entries(files).map(([k, v]) => [k, String(v)]));
 
-// Every project dressed in every other skin on its engine, in registry order. A pair, not a project, is the unit a
-// shard takes, so the few large cities spread across all shards instead of piling into one.
-function skinSwapPairs(): { ref: string; skin: string }[] {
+// Every project dressed in every other skin on its engine, in registry order.
+export function skinSwapPairs(): { ref: string; skin: string }[] {
   return skinSwapProjects.flatMap((ref) => {
     const own = skins.get(chosenSkin(validateSociety(registryDocument(ref))));
     assert.ok(own, ref + " names its skin");
@@ -28,21 +27,31 @@ function skinSwapPairs(): { ref: string; skin: string }[] {
   });
 }
 
-// Registers the test for one shard: the pairs whose position is `shard` modulo the shard count.
+// Keep three consecutive comparisons on one worker. They can reuse a baseline
+// while large cities still spread across several workers.
+export function skinSwapBatches(pairs: ReturnType<typeof skinSwapPairs>): (typeof pairs)[] {
+  const batches = Array.from({ length: SKIN_SWAP_SHARDS }, (): typeof pairs => []);
+  for (const [index, pair] of pairs.entries()) batches[Math.floor(index / 3) % SKIN_SWAP_SHARDS]!.push(pair);
+  return batches;
+}
+
+export function checkSkin(ref: string, skin: string, own: Map<string, Record<string, string>>): void {
+  const project = validateSociety(registryDocument(ref));
+  if (!own.has(ref)) own.set(ref, projectText(compileProject(project, liveSessionFiles)));
+  const dressed = structuredClone(project);
+  setSkin(dressed, dressed, skin);
+  assert.deepEqual(projectText(compileProject(dressed, liveSessionFiles)), own.get(ref), ref + " dressed as " + skin);
+}
+
 export function skinSwapShard(shard: number): void {
   test(`every registry project compiles byte-identical in every other skin on the same engine (shard ${shard + 1} of ${SKIN_SWAP_SHARDS})`, async () => {
-    const mine = skinSwapPairs().filter((_, index) => index % SKIN_SWAP_SHARDS === shard);
+    const mine = skinSwapBatches(skinSwapPairs())[shard]!;
     assert.ok(mine.length > 0, "the shard has pairs to check");
     const own = new Map<string, Record<string, string>>();
     for (const { ref, skin } of mine) {
       // Yield once per pair so the worker answers the runner's progress calls past vitest's 60 s RPC timeout.
       await yieldToWorker();
-      const project = validateSociety(registryDocument(ref));
-      if (!own.has(ref)) own.set(ref, projectText(compileProject(project, liveSessionFiles)));
-      const dressed = structuredClone(project);
-      setSkin(dressed, dressed, skin);
-      assert.deepEqual(projectText(compileProject(dressed, liveSessionFiles)), own.get(ref), ref + " dressed as " + skin);
+      checkSkin(ref, skin, own);
     }
-    // A whole-registry run, nightly only: a shard takes 230 to 290 s alone and more beside other heavy files.
   }, 600_000);
 }
