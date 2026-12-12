@@ -4,7 +4,7 @@
 import type { Person } from "@noopolis/model";
 import type { FloorRoom } from "./city-layout-types.ts";
 import type { PlanRoom } from "./interior-types.ts";
-import { furnishCafe } from "./plan-furnish-cafe.ts";
+import { cafeInModel } from "./cafe-metres.ts";
 import { aisles, counterRoom } from "./venue-counters.ts";
 import { clearWays } from "./venue-ways.ts";
 import type { CounterStyle } from "./venue-counters.ts";
@@ -42,7 +42,7 @@ const COUNTERS: Readonly<Record<string, CounterStyle>> = {
 const FURNISH: Readonly<Record<string, (a: VenueArea, people: readonly Person[]) => VenueFurnished>> = {
   ...Object.fromEntries(Object.entries(COUNTERS).map(([type, style]) => [type, (a: VenueArea, people: readonly Person[]) =>
     counterRoom(a, people, style)])),
-  cafe: (a, people) => furnishCafe(a, { type: "cafe", name: "", people: [...people] }),
+  cafe: cafeInModel,
   dining: (a, people) => tablesRoom(a, people, "restaurant"),
   lounge: (a, people) => tablesRoom(a, people, "lounge"),
   bakehouse: (a, people) => kitchenRoom(a, people, true),

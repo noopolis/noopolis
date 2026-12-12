@@ -151,6 +151,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const palette: Record<string, Material> = { top, lower: skirt ? shin : lower, sleeve: !close || long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
+  if (person.diner) Object.assign(palette, { collar: "#fff5db", button: "#fff1dc", lips: "#bd1633" });
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   // Keep the crown fixed while fitting the face, hair, hats and spectacles as a unit.
@@ -181,7 +182,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
+      + name + variant + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -190,6 +191,11 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const first = Math.round(fields[index * 4 + 1]! * 255), second = Math.round(fields[index * 4 + 2]! * 255);
         const blend = fields[index * 4 + 3]!;
         const raw: Triple = [positions[index * 3]!, positions[index * 3 + 1]!, positions[index * 3 + 2]!];
+        if (person.diner && name === "apron") {
+          raw[1] = .47 + (raw[1] - .47) * .79;
+          // Follow the flare of the skirt below the waist.
+          raw[0] += .013 + .031 * Math.min(1, Math.max(0, (.475 - raw[1]) / .077));
+        }
         // Widen the shirt into the stitched hem instead of putting a second shell over the waist.
         if (untucked && name === shape && raw[1] >= .46 && raw[1] < .54) {
           const drape = (.54 - raw[1]) / .079;
@@ -268,6 +274,19 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   if (!skirt && !coat && !figure) parts.push(part(untucked ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
+  if (person.diner && !sitting) parts.push(fixed("diner-collar", bone.chest, sink => {
+    const point = (x: number, y: number, z: number): Triple => {
+      const p: Triple = [x, y, z];
+      fitBuild(p, build);
+      return [p[0] * depth, stature(y), p[2] * width];
+    };
+    for (const side of [-1, 1]) {
+      const a = point(.047, .783, side * .002), b = point(.024, .777, side * .059);
+      const c = point(.067, .736, side * .068), d = point(.07, .74, side * .023);
+      sink.face([a, b, c, d], "#fff3da");
+      sink.face([d, c, point(.078, .713, side * .047)], "#ffe9ca", .94);
+    }
+  }));
   if (person.scarf) {
     // Start in the shirt's rest frame so the tails expand with the chest.
     const wrap = { ...frame, depth: .092, shoulder: .115, belly: 0 };

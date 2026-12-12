@@ -110,10 +110,10 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       headPart(`person/head/${head}/${p.shape}/${soft ? "f/" : ""}${level}`, (m) => drawHead(m, p.age, p.shape, near, undefined, soft)),
     ];
     if (near) list.push(headPart(`person/face/${head}/${p.eyes}/${p.brows}/${p.nose}/${p.mouth}`, (m) => drawFace(m, p.age, p)));
-    const { hair, hat, beard, glasses, bag } = p, skull: Skull = { age: p.age, shape: p.shape, soft }, fit = `${head}/${p.shape}${soft ? "/f" : ""}`;
+    const { hair, hat, beard, glasses, bag } = p, skull: Skull = { age: p.age, shape: p.shape, soft, waves: p.diner }, fit = `${head}/${p.shape}${soft ? "/f" : ""}`;
     if (near) {
       // Close by, hair and hats lie over the head's own shape, the hair cut at the hat's band.
-      if (hair !== "bald") list.push(headPart(`person/hair/${fit}/${hair}/${hat}`, (m) => drawHair(m, skull, hair, hat)));
+      if (hair !== "bald") list.push(headPart(`person/hair/${fit}/${hair}/${hat}${p.diner ? "/waves" : ""}`, (m) => drawHair(m, skull, hair, hat)));
       if (hat !== "none") list.push(headPart(`person/hat/${fit}/${hat}`, (m) => drawHat(m, skull, hat)));
       if (beard !== "none") list.push(headPart(`person/beard/${fit}/${beard}`, (m) => drawBeard(m, skull, beard)));
     } else {
@@ -159,7 +159,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
   const authored = (fine: boolean): AuthoredPerson | undefined => {
     const art = authoredPerson(p, f, pose, scale, fine, umbrella);
     if (!art) return undefined;
-    const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft };
+    const { hair, hat, beard, glasses } = p, skull: Skull = { age: p.age, shape: p.shape, soft, waves: p.diner };
     const detail = (name: string, draw: (sink: MeshSink) => void): void => { art.parts.push(headDetail(art, name, draw)); };
     if (pose === "sleeping") {
       if (fine) {
@@ -169,9 +169,9 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       if (hair !== "bald") detail("sleep/hair", (sink) => drawHair(sink, skull, "short", "none"));
       return art;
     }
-    const simple = !fine && hat === "none" && farHair(hair);
+    const simple = !p.diner && !fine && hat === "none" && farHair(hair);
     if (simple) detail("mid/" + simple, (sink) => drawFarHair(sink, p.age, simple, true));
-    else if (hair !== "bald") detail("hair/" + fine + hair + hat, (sink) => drawHair(sink, skull, hair, hat, fine));
+    else if (hair !== "bald") detail("hair/" + fine + hair + hat + (p.diner ? "/waves" : ""), (sink) => drawHair(sink, skull, hair, hat, fine));
     if (beard !== "none") detail("beard/" + beard, (sink) => drawBeard(sink, skull, beard));
     if (!fine && glasses !== "none") detail("glasses/" + glasses, (sink) => drawGlasses(sink, p.age, glasses));
     return art;
@@ -185,7 +185,7 @@ export function personModel(id: string, child: boolean, pose: PersonPose, worn?:
       if (pose === "sleeping") return undefined;
       const d = detailOf(), { faces } = d, artClose = d.artClose ??= authored(true);
       if (artClose) {
-        const key = "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut;
+        const key = "face/" + p.presents + p.eyes + p.brows + p.nose + p.mouth + expression + shut + (p.diner ? "/liner" : "");
         const held = faces.get(key);
         if (held) return held;
         const jaw = new WeakMap<Point, number>(), points = new WeakMap<Point, Point>();

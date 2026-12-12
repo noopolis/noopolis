@@ -16,7 +16,7 @@ export type { Pose4 };
 // the door the clear strip runs that a seat's aisle meets (by default 15% of the room's depth).
 // Where one guest stands or sits in a room (venue-kit.ts lays them out), and the way they face. A seated guest's `at`
 // is the body's foot point on the seat, so the body sits on it.
-export interface GuestPlace { at: Point3; heading: number; seated?: true | undefined }
+export interface GuestPlace { unit?: number; at: Point3; heading: number; seated?: true | undefined }
 // A room's guest places, in the same metres, come first when guests are shown in.
 // `room` is the room's index in its floor's plan: a floor may list its passages in another order (the street door's
 // room last), so a plan room is found by it (`passageOf`), never by its place in the list.

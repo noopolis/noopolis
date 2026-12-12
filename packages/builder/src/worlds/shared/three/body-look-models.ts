@@ -3,7 +3,7 @@
 // today's robot models. Looks only: the same id always draws the same body, and nothing here moves it.
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
-import { gaitKinds, robotSeatHeight, type BodyGait, type Palette, type PhoneScreen, type Prop } from "../layout/index.ts";
+import { metres, gaitKinds, robotSeatHeight, type BodyGait, type Palette, type PhoneScreen, type Prop } from "../layout/index.ts";
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import type { Carry } from "./people-motion.ts";
@@ -56,8 +56,8 @@ interface Built {
 }
 
 const g = gaitKinds, none = paletteOf([]);
-// The counter barista stands about 1.5 m, so its arms work just over a 1.08 m counter top.
-const COUNTER_BOT_SIZE = 1.5;
+// The counter barista stands 1.65 m at its crown.
+const COUNTER_BOT_SIZE = metres(1.65 / 1.015);
 // The near model is built the first time a body comes near. `frame` is how its idle signals find its parts
 // (body-idle-pose.ts): offsets of a model fitted to furniture, and the height of a four-legged body's legs.
 function single(key: string, gait: BodyGait, draw: LookDraw, paint: string, scale = 1, palette = none, frame?: readonly number[]): Built {

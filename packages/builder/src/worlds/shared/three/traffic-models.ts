@@ -31,7 +31,8 @@ import {
 } from "./vehicle-interiors.ts";
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
 import type { DressedFigure, LiveLooks } from "../../core/index.ts";
-import type { VehicleMotion } from "../layout/index.ts";
+import { workingBarista } from "./barista-render.ts";
+import type { BaristaFrame, VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
 import { momentLook, wornLook, type Tray } from "./worn-look.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
@@ -95,6 +96,7 @@ export interface TrafficPose {
   underground?: boolean | undefined; inside?: unknown; // inside: in a building, where an umbrella stays furled
   roomLight?: number | undefined; windowLit?: boolean | undefined; // windowLit: lit from the room behind, as indoors
   standsOn?: number | undefined; // the map building at whose window it stands
+  barista?: BaristaFrame;
   task?: number | undefined; // what a working body's arms do (barista-gait.ts)
   motion?: (() => VehicleMotion) | undefined; // how a vehicle rolls, brakes and turns, asked only when it is drawn
   tray?: Tray | undefined; // a tray carried in the right hand at the waist (worn-look.ts momentLook)
@@ -300,6 +302,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
   for (const pose of poses) {
     const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
     if (!mode || !poseId || pose.offstage || at?.length !== 3 || !Number.isFinite(at[0]) || !Number.isFinite(at[1]) || !Number.isFinite(at[2])) continue;
+    if (pose.barista && looks?.(poseId) === "counter-bot") { workingBarista(instances, poseId, pose.scale ?? 1, pose.barista); continue; }
     const ride = mode !== "walk" ? pose.rideId : undefined;
     const heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
     const turn: readonly [number, number] = [Math.cos(heading), Math.sin(heading)];
