@@ -24,7 +24,7 @@ export interface WornLook {
   carry?: WornCarry;
   // What the moment adds: a tray carried, and coat and bag put by indoors, on the chair once seated, else on a hook.
   tray?: Tray;
-  settled?: "chair" | "hook";
+  settled?: "chair" | "hook" | "bed";
   // A window figure's lingerie in its own colours (live-presentation.ts).
   outfit?: WindowOutfit;
 }

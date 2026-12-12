@@ -73,8 +73,8 @@ const TEXTILES = ["#cc846f", "#80a4ad", "#b5aa72", "#82ad93", "#bf91a0", "#c6976
 function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: RoomWalk): PlanFurnished {
   const s = walk && walk.door[0] < 0 ? -1 : 1, z = back + 1.27, quilt = TEXTILES[n % TEXTILES.length]!;
   // Keep even the headboard (frame + 0.04m) inside very narrow bedrooms (e.g. w = 2.20m).
-  let bw = room.people.length > 1 ? Math.min(2.08, Math.max(1.2, w - .18)) : 1.35, frame = bw + .13;
-  let x = w >= frame + 1.5 ? s * (-w / 2 + frame / 2 + .15) : 0;
+  let bw = room.people.length > 1 ? Math.min(1.86, Math.max(1.2, w - .18)) : 1.35, frame = bw + .13;
+  let x = w >= frame + 2 ? s * (-w / 2 + frame / 2 + .6) : 0;
   const bedBlocks = (bx: number, bf: number): Block[] => {
     const blocks: Block[] = [[bx - bf / 2, bx + bf / 2, z - 1.145, z + 1.145]];
     const open = s * bx + bf / 2;
@@ -101,12 +101,13 @@ function bedroom({ m, w, back, front }: Area, room: PlanRoom, n: number, walk?: 
   const kitted = kitBed(m, x, z, frame, 2.29, modernBedding.mattress, quilt);
   kitAt(m, "curtains", x, back + .055, Math.PI / 2, { scale: [Math.min(1, frame / 1.6), .84, 1] }, 1.07);
   if (!kitted) {
-    legs(m, x, z, frame, 2.29, .14, .12, .07, "#7d5a44", .02);
-    m.box(x, .26, z, frame, .17, 2.29, "#9a7258");
-    m.box(x, .4, z, bw, modernBedding.mattress - .4, modernBedding.depth, "#f1dfbc");
+    legs(m, x, z, frame, 2.29, .14, .09, .07, "#7d5a44", .02);
+    m.box(x, .23, z, frame, .09, 2.29, "#9a7258");
+    m.box(x, .32, z, bw, modernBedding.mattress - .32, modernBedding.depth, "#f1dfbc");
     bedQuilt(m, x, z, bw, modernBedding, -.355, quilt);
   }
   const beds = bedPillows(kitted ? anchorsOnly : m, room, x, z, bw, modernBedding);
+  for (const { cover } of beds) if ((w - frame) / 2 - x * cover.edge < .31) cover.edge = 0;
   if (!kitted) {
     for (const sx of [-1, 1]) m.box(x + sx * (frame / 2 - .02), .14, z - 1.13, .08, .9, .14, "#8f6a4c");
     m.box(x, .29, z - 1.13, frame - .1, .62, .1, "#ac835e");

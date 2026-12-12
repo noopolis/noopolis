@@ -1,5 +1,5 @@
 import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
+import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BedMotion, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
   animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
@@ -60,6 +60,7 @@ export interface TrafficPose {
   guide?: boolean | undefined;
   posture?: string | undefined;
   // What a body at home rests on (home-place.ts RestTag).
+  bed?: BedMotion | undefined;
   rest?: unknown;
   activity?: string | undefined; // what a walker staying put visibly does: talking, listening, browsing
   offstage?: boolean | undefined;
@@ -336,6 +337,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       // Set field by field: a crowd builds thousands of these a frame, and a literal with spreads takes the slow path.
       if (pose.guide) walker.guide = true;
       if (look) walker.look = look;
+      if (pose.bed) walker.bed = pose.bed;
       if (rest) walker.rest = rest;
       if (pose.tray) walker.tray = pose.tray;
       if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;

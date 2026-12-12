@@ -62,3 +62,26 @@ test("a scheduled common-room visit starts from the resident's seat and survives
   walks.frame(.2, .5);
   assert.ok(walks.cached(person.id, record.place, "day")?.moving);
 });
+
+test("sleep starts after the walk and the waking stretch finishes before walking away", () => {
+  const walks = new HomeWalks(), inside = { id: "flat", floor: 0 };
+  const home: Placed = { at: [0, 0, 1], inside, household: "flat", indoor: indoorWalk({ id: "flat", entrance: [0, 0, 3] },
+    () => ({ index: 0, base: 0, sy: 1, hallZ: 0, aisle: undefined, stairs: undefined, stairAisle: undefined,
+      passages: [{ room: 0, bounds: [-3, 3, 0, 4], door: [0, 0, 0] }] })) };
+  const bed: HouseRoutineSpot = { inside, posture: "sleeping", room: "bedroom", scale: 1, floorY: 0, at: [0, .39, 2], heading: 0,
+    cover: { id: "a", edge: 1, height: .25, width: 1.4, offset: 0, length: 1.81 } };
+  const base = { id: "a", mode: "walk" };
+  walks.frame(0, 1);
+  walks.arrive("flat", "day", base, home);
+  assert.ok(walks.arrive("flat", "sleep", base, home, bed).moving);
+  const at = (tick: number, phase: "day" | "sleep") => { walks.frame(tick, 1); return walks.cached("a", "flat", phase)!; };
+  const gettingIn = Array.from({ length: 100 }, (_, i) => at((i + 1) / 10, "sleep"));
+  assert.ok(gettingIn.some(p => p.bed && p.bed.exit > .75));
+  assert.equal(gettingIn.at(-1)?.bed?.exit, 0);
+  assert.ok(!walks.arrive("flat", "day", base, home).moving);
+  assert.ok(at(11, "day").bed!.stretch > 0);
+  for (let t = 12; t <= 16; t++) assert.ok(!at(t, "day").moving);
+  assert.equal(at(16, "day").bed!.fold, 1);
+  assert.ok(!at(17, "day").moving);
+  assert.ok(at(18, "day").moving);
+});
