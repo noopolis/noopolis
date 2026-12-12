@@ -13,7 +13,11 @@ export class TileOrder {
   active = false;
   private material!: Material;
 
-  constructor(private readonly emit: (geometry: BufferGeometry, material: Material) => void) {}
+  private readonly emit: (geometry: BufferGeometry, material: Material) => void;
+
+  constructor(emit: (geometry: BufferGeometry, material: Material) => void) {
+    this.emit = emit;
+  }
 
   begin(view: AxisView, reach: number, disabled: boolean): void {
     this.active = !disabled && !view.perspective && view.scale > 0;

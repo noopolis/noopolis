@@ -70,8 +70,13 @@ export class Occlusion {
     return true;
   }
 
+  // Only a wall that improved at least one depth is worth trying again
+  // immediately. This flag never supplies a depth to a subsequent frame.
+  contributed = false;
+
   // Four corners of a vertical trapezoid packed as [x,z,bottom,top] per end.
   wall(data: Float32Array, at: number): void {
+    this.contributed = false;
     const { right: r, down: d, front: f, perspective } = this.view;
     // Parallel street views project each vertical edge to a single X.
     // Scan the few columns between them, independent of tower height.
@@ -119,7 +124,7 @@ export class Occlusion {
         else if (h < 0) { right = 0; break; }
       }
       for (let i = row * WIDTH + Math.ceil(left), last = row * WIDTH + Math.floor(right); i < last; i++)
-        if (depth < this.depths[i]!) this.depths[i] = depth;
+        if (depth < this.depths[i]!) { this.depths[i] = depth; this.contributed = true; }
     }
   }
 
@@ -143,7 +148,7 @@ export class Occlusion {
       const start = Math.max(0, Math.ceil(top + rise*(x-x0 + (rise > 0 ? 1+pad : -pad)) + pad));
       const stop = Math.min(HEIGHT, Math.floor(bottom + fall*(x-x0 + (fall < 0 ? 1+pad : -pad)) - pad));
       for (let i = x + start*WIDTH; i < stop*WIDTH; i += WIDTH)
-        if (depth < this.depths[i]!) this.depths[i] = depth;
+        if (depth < this.depths[i]!) { this.depths[i] = depth; this.contributed = true; }
     }
   }
 }

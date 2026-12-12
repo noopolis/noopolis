@@ -6,12 +6,14 @@ import { Occlusion, type Bounds3 } from "./occlusion.ts";
 import type { SceneFrame, Span, TileDraw } from "./scene-frame.ts";
 
 interface Part extends Bounds3 { from: number; to: number }
-interface Batch { whole: Bounds3; parts: Part[] }
+interface Batch { whole: Bounds3; parts: Part[]; retry: number }
 interface TileBounds {
   flat: Batch | null;
   wall: Batch | null;
   ground: Bounds3 | null;
   quads: Float32Array;
+  useful: Uint8Array;
+  seen: number;
 }
 
 function bounds(data: Float32Array, step: number, from: number, to: number): Bounds3 {
@@ -41,7 +43,7 @@ function batch(data: Float32Array | null, stride: number, tile: MapTile): Batch 
     if (end - from >= 384) split(end);
   }
   split(count);
-  return { whole: parts.length === 1 ? parts[0]! : bounds(data, stride, 0, count), parts };
+  return { whole: parts.length === 1 ? parts[0]! : bounds(data, stride, 0, count), parts, retry: 0 };
 }
 
 function opaqueWalls(data: Float32Array | null): Float32Array {
@@ -67,12 +69,14 @@ export class TileOcclusion {
   private readonly buffer = new Occlusion();
   active: Occlusion | null = null;
   private enabled = false;
+  private frame = 0;
 
   capture(tile: MapTile, data: NonNullable<ReturnType<MapTile["take"]>>): void {
+    const quads = opaqueWalls(data.facades);
     this.held.set(tile, {
       flat: batch(data.flats, 6, tile), wall: batch(data.facades, 10, tile),
       ground: data.ground && bounds(data.ground, tile.groundFloats, 0, tile.ground),
-      quads: opaqueWalls(data.facades),
+      quads, useful: new Uint8Array(quads.length / 8), seen: -1,
     });
   }
 
@@ -85,6 +89,7 @@ export class TileOcclusion {
     buffer.begin(view, frame.reach);
     const open = backdrop.openWindows;
     const x = open?.origin[0] ?? 0, z = open?.origin[1] ?? 0, width = open ? open.cell * open.size : 0;
+    const frameId = ++this.frame;
     let remaining = 2400;
     for (const { tile, fade, facades, sections } of backdrop.tiles) {
       if ((fade ?? 1) < 1 || facades.length || sections?.length) continue;
@@ -93,14 +98,22 @@ export class TileOcclusion {
       // Bound the work on a dense skyline. Farther walls are optional:
       // leaving out an occluder can only increase the visible set.
       const q = held.quads, eye = view.perspective?.eye;
+      // Temporal coherence is only a hint about which walls to *try*.
+      // Reproject every contributor and probe one eighth of the rest.
+      // A missed candidate can cost extra draws but cannot hide a pixel.
+      const fresh = held.seen !== frameId - 1;
+      held.seen = frameId;
       for (let i = 0; i < q.length; i += 8) {
         if (eye && ((q[i]! - eye[0]!) ** 2 + (q[i+1]! - eye[2]!) ** 2 > 80 ** 2)) continue;
+        if (remaining-- === 0) return;
+        const id = i >> 3;
+        if (!fresh && !held.useful[id] && (id & 7) !== (frameId & 7)) continue;
         // The facade shader discards open panes. A segment can cross
         // the window grid even when both ends are outside it.
         if (open && Math.min(q[i]!,q[i+4]!) <= x+width+.01 && Math.max(q[i]!,q[i+4]!) >= x-.01
           && Math.min(q[i+1]!,q[i+5]!) <= z+width+.01 && Math.max(q[i+1]!,q[i+5]!) >= z-.01) continue;
         buffer.wall(q, i);
-        if (!--remaining) return;
+        held.useful[id] = +buffer.contributed;
       }
     }
   }
@@ -121,7 +134,9 @@ export class TileOcclusion {
     if (!b) return original;
     const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
     if (this.buffer.hidden(b.whole)) return [[0,count]];
-    if (b.parts.length < 2) return original;
+    // A tile with no profitable holes stays whole for a few frames.
+    // Always retest a previously hidden range before dropping it.
+    if (b.parts.length < 2 || b.retry > this.frame) return original;
     let from = 0, result: Span[] | undefined;
     for (const part of b.parts) {
       if (this.buffer.hidden(part)) continue;
@@ -129,7 +144,10 @@ export class TileOcclusion {
       from = part.to;
     }
     if (from < count) (result ??= []).push([from,count]);
-    if (!result) return original;
+    if (!result) {
+      b.retry = this.frame + 4 + ((draw.tile.column + draw.tile.row) & 3);
+      return original;
+    }
     return original.length ? result.concat(original).sort((a,b) => a[0]-b[0]) : result;
   }
 }

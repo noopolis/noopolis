@@ -63,6 +63,19 @@ describe("current-frame occlusion", () => {
     expect(hidden({ ...draw, tile: red })).toBe(false);
   });
 
+  it("reprojects useful walls and never reuses a stale depth after moving", () => {
+    const solid = facade(), tiles = new TileOcclusion();
+    tiles.capture(solid, solid.take()!);
+    const f = frame({ tile: solid, flats: [], facades: [] });
+    for (let i = 0; i < 10; i++) {
+      f.view = i === 1 ? eyeCamera([10,2,0],.65,0,70,800,450) : view;
+      tiles.begin(f, false);
+      const hidden = tiles.active!.box(0,2,-10,1,1,1);
+      if (i === 1) expect(hidden).toBe(false);
+      if (i === 0 || i >= 7) expect(hidden).toBe(true);
+    }
+  });
+
   it("reveals through the open window grid on the frame it appears", () => {
     const solid = facade(), tiles = new TileOcclusion();
     tiles.capture(solid, solid.take()!);
