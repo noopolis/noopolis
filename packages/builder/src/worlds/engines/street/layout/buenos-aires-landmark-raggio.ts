@@ -2,7 +2,8 @@
 // academic apartment house on the wedge where the two avenues meet, facing the narrow triangular plaza at its tip.
 // Ground floor and seven storeys of French windows on iron balconies over a rusticated base, a cornice and a stone
 // balustrade, and over the rounded tip a drum, a slate dome and a lantern: for years the tallest house of the quarter.
-import { citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
+import { citySolids, illuminated, inFootprint, ringArea, type CitySolids, type FloorFixtures, type PlaceFrame, bodyScale } from "../../../shared/layout/index.ts";
+import { subtractPolygon } from "./city-map-clip.ts";
 import { band, cap, edgesOf, lathe, opening, pilaster, polygon, walls, landmarkFrame } from "./city-landmark-kit.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -63,6 +64,14 @@ export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding, home?: 
   // 1. Rusticated base: courses of stone, tall round-headed arches of the bar and the hall.
   walls(m, outer, 0, BASE, P.rustic);
   walls(m, outer, BASE, RAGGIO_CORNICE, P.stone);
+  // The household's flat is the broad end. The rounded tip is not in that plan, so it needs its own deck at each
+  // storey. The flat, and the stair opening inside it, stay the interior's.
+  const wing = wedgeWing(outer, metres(FLAT));
+  const rest = subtractPolygon(outer, wing.ring);
+  const mid = wing.ring.reduce((s, p) => [s[0] + p[0] / wing.ring.length, s[1] + p[1] / wing.ring.length] as Point2, [0, 0] as Point2);
+  const outerArea = ringArea(outer);
+  const decks = (rest.hole ? [rest.hole] : rest.pieces).filter((ring) => ring.length >= 3 && !inFootprint(mid, [ring]) && ringArea(ring) < outerArea * 0.85);
+  for (let i = 0; i < STOREYS; i++) for (const ring of decks) cap(m, ring, BASE + i * STEP, P.stone);
   cap(m, outer, PARAPET, P.slate, 0.9);
   const edges = edgesOf(outer, 1.2);
   for (const e of edgesOf(outer, 0.3)) {

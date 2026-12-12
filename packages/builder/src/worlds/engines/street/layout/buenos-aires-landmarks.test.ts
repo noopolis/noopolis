@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { citySolids, inFootprint, planFootprint } from "../../../shared/layout/index.ts";
+import { citySolids, inFootprint, planFootprint, pointInRing } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { streetDistance } from "./buenos-aires-landmark-kit.ts";
 import { buenosAiresLandmarks } from "./buenos-aires-landmark-builders.ts";
@@ -73,6 +73,26 @@ test("Palacio Raggio's cupola stands over the rounded tip where Rivadavia and Hi
   assert.ok(tip.at[0] < (Math.min(...xs) + Math.max(...xs)) / 2, "tip at the west end");
   assert.ok(inFootprint(tip.at, b.rings), "cupola over the building");
   assert.ok(streetDistance(map, tip.at, ["Avenida Rivadavia"]) < 12 && streetDistance(map, tip.at, ["Avenida Hipólito Yrigoyen", "Hipólito Yrigoyen"]) < 12);
+});
+
+test("Palacio Raggio decks the rounded tip on an upper storey and leaves the flat's floor to the interior", () => {
+  const b = map.buildings.find((x) => x.name === "Palacio Raggio")!;
+  const landmark = buenosAiresLandmarks["buenos-aires-almagro/palacio-raggio"]!;
+  const m = citySolids();
+  landmark.draw(m, map, b);
+  const home = landmark.home!(map, b);
+  const y = home.levels[3]!;
+  const tip = wedgeTip(b.rings[0]!).at;
+  const wing = home.rings![0]!.reduce((s, p) => [s[0] + p[0], s[1] + p[1]] as Point2, [0, 0] as Point2);
+  const mid: Point2 = [wing[0] / home.rings![0]!.length, wing[1] / home.rings![0]!.length];
+  const decked = (p: Point2): boolean => m.faces.some((face) => {
+    const ys = face.points.map((q) => q[1] ?? 0);
+    if (Math.abs((ys[0] ?? 0) - y) > 0.05 || ys.some((v) => Math.abs(v - (ys[0] ?? 0)) > 0.02)) return false;
+    return pointInRing(p, face.points.map((q) => [q[0] ?? 0, q[2] ?? 0] as Point2));
+  });
+  assert.ok(!inFootprint(tip, home.rings!), "the cupola stands outside the flat");
+  assert.ok(decked(tip), "the open storey has a floor under the cupola");
+  assert.equal(decked(mid), false, "the shell does not pave the flat, so its stair opening stays open");
 });
 
 test("each Almagro landmark plans its floors with fixtures and labels inside the footprint", () => {
