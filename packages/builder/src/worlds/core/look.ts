@@ -1,6 +1,8 @@
 // Visual look for the 3D world view: current (default), detailed, or pixel. Looks are browser-scoped
 // presentation choices orthogonal to skins and cities; nothing in the simulation reads or depends on them.
 // A ?look= address parameter or pinLook() overrides the saved browser choice for deterministic tests and captures.
+// Cel shading is an on/off filter over the current and pixel looks (ink outlines, flat light bands), saved the same way;
+// ?cel=1 or ?cel=0 and pinCelShading() override it.
 export type RenderLook = "current" | "detailed" | "pixel";
 
 export interface LookOption {
@@ -17,12 +19,15 @@ export const lookChoices: readonly LookOption[] = [
 
 export const LOOK_STORAGE_KEY = "noopolis.look";
 export const LOOK_EVENT = "noopolis-look";
+export const CEL_STORAGE_KEY = "noopolis.cel";
 
 export const isRenderLook = (value: unknown): value is RenderLook =>
   value === "current" || value === "detailed" || value === "pixel";
 
 let pinned: RenderLook | null = null;
 let memoryFallback: RenderLook | null = null;
+let pinnedCel: boolean | null = null;
+let celFallback: boolean | null = null;
 
 /** Pins a look for this page whatever the address or saved setting says (tests and harnesses). */
 export function pinLook(look: RenderLook | null): void {
@@ -56,6 +61,45 @@ function notify(look: RenderLook): void {
   win.dispatchEvent(new CustomEvent<RenderLook>(LOOK_EVENT, { detail: look }));
 }
 
+/** Pins cel shading on or off for this page whatever the address or saved setting says (tests and harnesses). */
+export function pinCelShading(on: boolean | null): void {
+  pinnedCel = on;
+}
+
+/** Whether cel shading is switched on: pinned or ?cel=1|0 first, then the saved browser choice, else off. */
+export function celShading(): boolean {
+  if (pinnedCel !== null) return pinnedCel;
+  const value = new URLSearchParams(globalThis.location?.search ?? "").get("cel");
+  if (value === "1" || value === "0") return value === "1";
+  if (celFallback !== null) return celFallback;
+  try {
+    return globalThis.localStorage?.getItem(CEL_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether `look` draws with cel shading now: the switch is on and the look is current or pixel. */
+export function celShadingFor(look: RenderLook): boolean {
+  return look !== "detailed" && celShading();
+}
+
+/** Saves the cel shading switch for this browser and notifies mounted views so they redraw immediately. */
+export function setCelShading(on: boolean): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) celFallback = on;
+    else {
+      if (on) storage.setItem(CEL_STORAGE_KEY, "1");
+      else storage.removeItem(CEL_STORAGE_KEY);
+      celFallback = null;
+    }
+  } catch {
+    celFallback = on;
+  }
+  notify(renderLook());
+}
+
 /** Saves the browser look choice and notifies mounted views so they redraw immediately. */
 export function setRenderLook(look: RenderLook): void {
   try {
@@ -73,13 +117,13 @@ export function setRenderLook(look: RenderLook): void {
   notify(look);
 }
 
-/** Subscribes to look changes in this tab and across tabs. */
+/** Subscribes to look and cel shading changes in this tab and across tabs. */
 export function onLookChange(listener: (look: RenderLook) => void, signal?: AbortSignal): () => void {
   const win = globalThis.window;
   if (!win || typeof win.addEventListener !== "function") return () => {};
   const onLocal = (): void => listener(renderLook());
   const onStorage = (event: StorageEvent): void => {
-    if (event.key === null || event.key === LOOK_STORAGE_KEY) listener(renderLook());
+    if (event.key === null || event.key === LOOK_STORAGE_KEY || event.key === CEL_STORAGE_KEY) listener(renderLook());
   };
   win.addEventListener(LOOK_EVENT, onLocal, signal ? { signal } : undefined);
   win.addEventListener("storage", onStorage, signal ? { signal } : undefined);
