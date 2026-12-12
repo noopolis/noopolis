@@ -52,7 +52,7 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   }
   // The whole building standing on a point of the map (an unnamed block of flats picked by its coordinates).
   function standingOn(p: Point2): MapBuilding | undefined {
-    const b = map.buildings.find((b) => !b.hidden && b.partOf === undefined && !b.outline && pointInRing(p, b.rings[0] ?? []));
+    const b = map.buildingsNear(...p).find((b) => !b.hidden && b.partOf === undefined && !b.outline && pointInRing(p, b.rings[0] ?? []));
     return b && !taken.has(b.index) ? b : undefined;
   }
   // "Singel 140", "Oudezijds Voorburgwal 57" or "Unter den Linden 40" anywhere in a description.
@@ -95,12 +95,13 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   // share of that area, else the city's area of its id, else the city's quarters in the order districts are met.
   const districts = [...new Set(list.map((place) => place.district))];
   if (list.every(place => sites.has(place.id))) return sites;
-  const shares = area && districtShares(map, area, districts, (b) => homely(b) || civic(b));
+  let shares: Map<string, Point2> | undefined;
   const areas = city.areas.filter((candidate) => candidate.role === "district"), quarters = city.quarters;
   const settled = new Map<string, Point2>();
   for (const id of districts) {
     const own = list.map((place) => sites.get(place.id)).filter((site): site is MapSite => !!site && site.place.district === id);
     const named = areas.find((candidate) => candidate.id === id);
+    if (!own.length && area) shares ??= districtShares(map, area, districts, b => homely(b) || civic(b));
     settled.set(id, own.length ? ringCentre(own.map((site) => ringCentre(site.ring)))
       : shares?.get(id) ?? named?.at ?? quarters[settled.size % quarters.length]!);
   }
