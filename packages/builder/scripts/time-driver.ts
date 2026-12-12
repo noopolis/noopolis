@@ -51,3 +51,20 @@ export async function idleFor(page: Page, ms: number): Promise<void> {
   await page.clock.runFor(ms);
   await page.clock.resume();
 }
+
+// The morning rush measurements start after both the seek and the full session handover finish.
+export async function jumpToRushTime(page: Page, time: string): Promise<void> {
+  const pause = page.getByRole("button", { name: "Pause live simulation" });
+  if (await pause.count()) await pause.click();
+  const settled = page.locator('.live-dock[aria-busy="false"]');
+  await settled.waitFor({ state: "attached" });
+  await page.getByRole("button", { name: "Show session activity" }).click();
+  await page.locator(".activity-time-chip").click();
+  await page.locator(".activity-time-input").fill(time);
+  await page.locator(".activity-jump-btn").click();
+  await page.waitForFunction((want) => {
+    const dock = document.querySelector<HTMLElement>(".live-dock");
+    return dock?.getAttribute("aria-busy") === "false" &&
+      dock.querySelector(".live-time")?.textContent?.match(/\d{2}:\d{2}/)?.[0] === want;
+  }, time, { timeout: 120000 });
+}

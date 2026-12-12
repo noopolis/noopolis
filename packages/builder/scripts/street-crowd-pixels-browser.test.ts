@@ -6,8 +6,9 @@ import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noo
 import type { Page } from "playwright-core";
 import { amsterdamSociety } from "../src/simulation/cities/index.ts";
 import { PEDESTRIAN_SHAPE_OFFSET, populations } from "../src/worlds/contract/index.ts";
-import { CAPTURE_CSS, jumpToClockTime, waitFrames } from "./capture-helpers.ts";
+import { CAPTURE_CSS, waitFrames } from "./capture-helpers.ts";
 import { driver, launchChrome } from "./chrome-driver.ts";
+import { jumpToRushTime } from "./time-driver.ts";
 import { openWithWorkspace } from "./workspace-driver.ts";
 import { serveDist } from "./static-site-driver.ts";
 
@@ -69,11 +70,18 @@ function visiblePixels(withPeople: PNG, withoutPeople: PNG, confirmation: PNG): 
 
 async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Promise<number> {
   const project = amsterdamSociety();
+  const settings = projectPopulation(project, populations.preset);
+  assert.ok(settings?.groups);
+  const population = resolvePopulationGroups(settings).reduce((sum, group) => sum + group.count, 0);
   if (quarterCrowd) {
-    const settings = projectPopulation(project, populations.preset);
-    assert.ok(settings?.groups);
-    project.populationSettings = { groups: settings.groups.flatMap(group => "count" in group.size
-      ? [{ id: group.id, label: group.label, size: { count: group.size.count / 4 } }] : []) };
+    // Round cumulative counts so each group contains whole people and the total is exactly one quarter.
+    let people = 0;
+    project.populationSettings = { groups: settings.groups.flatMap(group => {
+      if (!("count" in group.size)) return [];
+      const before = Math.round(people / 4);
+      people += group.size.count;
+      return [{ id: group.id, label: group.label, size: { count: Math.round(people / 4) - before } }];
+    }) };
   }
   const crowd = projectPopulation(project, populations.preset);
   assert.ok(crowd);
@@ -85,13 +93,14 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   const url = origin + "canvas/?project=" + project.id + "&quality=high#world";
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const pane = page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]');
-  await pane.waitFor();
-  const pause = page.getByRole("button", { name: "Pause live simulation" });
-  if (await pause.count()) await pause.click();
-  await jumpToClockTime(page, "08:00");
-  if (await pause.count()) await pause.click();
-  await page.locator(".live-time").filter({ hasText: "08:00" }).waitFor();
-  assert.equal(await pane.getAttribute("data-crowd-total"), String(resolvePopulationGroups(crowd).reduce((sum, group) => sum + group.count, 0)));
+  // The opening preview plays before the complete population takes over. Seek and capture that complete session.
+  const expected = String(resolvePopulationGroups(crowd).reduce((sum, group) => sum + group.count, 0));
+  assert.equal(Number(expected), quarterCrowd ? population / 4 : population);
+  await pane.and(page.locator(`[data-crowd-total="${expected}"]`)).waitFor({ timeout: 90000 });
+  // The mapped Dam Square shopping trips start from 08:40 to 09:20. The weekday counts cover 09:00.
+  await jumpToRushTime(page, "09:00");
+  await page.getByRole("button", { name: "Close session panel" }).click();
+  assert.equal(await pane.getAttribute("data-crowd-total"), expected);
   await page.addStyleTag({ content: CAPTURE_CSS });
   await page.evaluate(detail => {
     window.dispatchEvent(new Event("resize"));
@@ -112,7 +121,7 @@ async function damPixels(page: Page, origin: string, quarterCrowd: boolean): Pro
   return visiblePixels(withPeople, withoutPeople, await capture(true));
 }
 
-test("Dam Square at 08:00 has visibly more pedestrian pixels with the full crowd than with a quarter of it", {
+test("Dam Square at 09:00 has visibly more pedestrian pixels with the full crowd than with a quarter of it", {
   skip: !driver, timeout: 180_000,
 }, async (t) => {
   const browser = await launchChrome(), site = await serveDist();
@@ -131,7 +140,7 @@ test("Dam Square at 08:00 has visibly more pedestrian pixels with the full crowd
     assert.deepEqual(errors, []);
   }
   const [baseline = 0, crowd = 0] = pixels;
-  console.log(`Dam Square: ${baseline} → ${crowd} visible pedestrian pixels at 08:00`);
+  console.log(`Dam Square: ${baseline} → ${crowd} visible pedestrian pixels at 09:00`);
   assert.ok(baseline >= 100, `the baseline crowd itself must be visible (got ${baseline} pixels)`);
   assert.ok(crowd >= 900 && crowd >= baseline * 1.8 && crowd - baseline >= 500, `expected a clear rise from ${baseline} to ${crowd} pixels`);
 });
