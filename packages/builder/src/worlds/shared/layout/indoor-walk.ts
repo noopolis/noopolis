@@ -58,9 +58,9 @@ export interface WalkFloor {
 export interface SeatSpot { at: Point3; aisleX?: number | undefined }
 export interface SeatedFloor extends WalkFloor { seats: SeatSpot[] }
 
-// A place a walker starts from or heads to.
 export interface WalkPoint {
   at: Point3;
+  approach?: Point3 | undefined;
   inside?: { id?: string | undefined; floor?: number | undefined } | null | undefined;
   aisleX?: number | undefined;
   guestPath?: Point3[] | undefined;
@@ -133,14 +133,15 @@ export function projectWalkFloor(local: LocalFloor, index: number, base: number,
 }
 
 function toHall(point: WalkPoint, floor: WalkFloor, outside: boolean): { nodes: WalkNode[]; room: WalkPassage | undefined; roomNodes: number } {
-  const { at, aisleX } = point, [x, , z] = at;
+  const { at: origin, approach: at = origin, aisleX } = point, [x, , z] = at;
   const side = Math.sign(z - floor.hallZ);
   const room = floor.passages.find(({ door, bounds: [l, r, n, f] }) => x >= l - .00001 && x <= r + .00001 &&
     (outside ? side * (door[2] - floor.hallZ) > 0 : z >= n && z <= f));
   const nodes: WalkNode[] = [];
   const add = (at: Point3, surface: string, scale = floor.sy) => nodes.push({ at, floor: floor.index, scale, surface });
-  add(at, outside ? "threshold" : "room", outside ? Infinity : floor.sy);
-  let roomNodes = 1;
+  add(origin, outside ? "threshold" : "room", outside ? Infinity : floor.sy);
+  if (at !== origin) add(at, "aisle");
+  let roomNodes = nodes.length;
   if (room) {
     const [l, r, n, f] = room.bounds;
     if (outside) {
@@ -228,7 +229,7 @@ function framed(inner: (entrance: Point3) => IndoorRouter, entrance: Point3, fra
   const inPlan = (point: WalkPoint | undefined): WalkPoint | undefined => {
     if (!point) return point;
     let planned = points.get(point);
-    if (!planned) points.set(point, planned = { ...point, at: pin(point.at) });
+    if (!planned) points.set(point, planned = { ...point, at: pin(point.at), approach: point.approach && pin(point.approach) });
     return planned;
   };
   const world = (at: Point3): Point3 => pinned.get(at) ?? toWorld(frame, at);

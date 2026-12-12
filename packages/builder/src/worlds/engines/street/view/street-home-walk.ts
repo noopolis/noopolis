@@ -1,5 +1,5 @@
 // Named residents can change rooms while the session still records them at the same address.
-import { bedMotion, bedside, type BedCover } from "../../../shared/layout/index.ts";
+import { bedMotion, bedside, robotPillowOffset, type BedCover } from "../../../shared/layout/index.ts";
 import type { Anchor, HomeActivity, HouseRoutineSpot, IndoorFoot, Placed, WalkPoint } from "../../../shared/layout/index.ts";
 import type { StreetAgent, StreetLocate, StreetPose } from "../three/street-movement.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
@@ -78,7 +78,10 @@ export class HomeWalks {
     if (!spot) return home;
     if (spot.cover) {
       const [x, , z] = bedside(spot.cover, spot.scale), c = Math.cos(spot.heading), s = Math.sin(spot.heading);
-      return { at: [spot.at[0] + x*c - z*s, spot.floorY, spot.at[2] + x*s + z*c], inside: spot.inside };
+      // A straight line from the door to the far side can cut through the mattress.
+      const point = (u: number): WalkPoint["at"] => [spot.at[0] + u*c - z*s, spot.floorY, spot.at[2] + u*s + z*c];
+      const foot = robotPillowOffset * spot.scale - spot.cover.length - .24 * spot.scale;
+      return { at: point(x), inside: spot.inside, approach: spot.cover.edge ? point(foot) : undefined };
     }
     return { at: [spot.at[0], spot.floorY, spot.at[2]], inside: spot.inside, aisleX: spot.aisleX };
   }
