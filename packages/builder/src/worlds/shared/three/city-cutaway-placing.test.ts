@@ -34,4 +34,8 @@ test("a wall running past a turret is outer beside it and inner where the turret
   const pieces = placedPieces(turret, wall([-4, 5], [4, 5])).map(({ points, at }) => [Math.min(...points.map((p) => p[0]!)), kind(at).split(" ")[0]]);
   assert.deepEqual(pieces.sort((p, q) => Number(p[0]) - Number(q[0])), [[-4, "outer"], [1, "inner"], [3, "outer"]]);
   assert.equal(placedPieces(square, wall([-4, 4.7], [4, 4.7])).length, 1);
+  // What of the wall stands below a ceiling is cut the same way.
+  const face = wall([-4, 5], [4, 5]), low = face.map(([x, y, z]) => [x!, Math.min(y!, 1.5), z!]);
+  const lower = placedPieces(turret, face, low).map(({ points, at }) => [Math.min(...points.map((p) => p[0]!)), Math.max(...points.map((p) => p[1]!)), at.kind]);
+  assert.deepEqual(lower.sort((p, q) => Number(p[0]) - Number(q[0])), [[-4, 1.5, "outer"], [1, 1.5, "inner"], [3, 1.5, "outer"]]);
 });

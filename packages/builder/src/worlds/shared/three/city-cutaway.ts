@@ -165,7 +165,7 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
     if (frame) {
       // The roofs of lower parts, the walls between parts and every wall above the cap lift away with the ceiling.
       const cap = Math.min(ceiling, base + WALL_CAP);
-      for (const { points: piece, at } of placedPieces(frame, wall)) {
+      for (const { points: piece, at } of placedPieces(frame, face.points, wall)) {
         if (at.kind === "flat" || at.kind === "inner") {
           const [low, high] = splitAt(piece, sill);
           if (low.length >= 3) {
