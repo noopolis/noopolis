@@ -2,9 +2,19 @@
 import { sessionDisk, type ContinuationEdit } from "../../simulation/live/index.ts";
 import type { LawEntry } from "./LawPanel.tsx";
 import type { FrameReply, LogLine } from "./live-log.ts";
+import { replyOfRecord, type RecordedTick } from "./live-replay.ts";
 import type { TimelineSnapshot } from "./timeline-history.ts";
 
+// Identify the compiled world once per input so a reload can trust its recorded frame.
+export async function checkpointSource(key: string | undefined): Promise<string | undefined> {
+  if (!key || !globalThis.crypto?.subtle) return;
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+
 export interface SessionCheckpoint {
+  source?: string | undefined;
+  recording?: string | undefined;
   tick: number;
   edits: ContinuationEdit[];
   loop: number;
@@ -12,6 +22,17 @@ export interface SessionCheckpoint {
   laws: LawEntry[];
   timeline: TimelineSnapshot;
 }
+/** Show the saved observation while the world worker rebuilds the simulation behind it. */
+export async function checkpointFrame(checkpoint: Pick<SessionCheckpoint, "source" | "recording" | "tick">, source: Promise<string | undefined>, read: (tick: number) => Promise<RecordedTick | null>,
+  preview: (frame: FrameReply) => void): Promise<RecordedTick | null> {
+  const stamp = await source;
+  if (!stamp || stamp !== checkpoint.source) return null;
+  const row = await read(checkpoint.tick);
+  if (!row || !checkpoint.recording || row.recording !== checkpoint.recording || row.frame.tick !== checkpoint.tick) return null;
+  preview(replyOfRecord(row));
+  return row;
+}
+
 export async function readCheckpoint(project: string): Promise<SessionCheckpoint | undefined> {
   const db = await sessionDisk();
   if (!db) return;
@@ -25,11 +46,11 @@ export async function readCheckpoint(project: string): Promise<SessionCheckpoint
 }
 
 // Commit the timeline and the newly appended Feed rows together. The main thread never clones yesterday's log.
-export async function saveCheckpoint(project: string, { log, ...head }: SessionCheckpoint, previous: number, lines: LogLine[]): Promise<void> {
-  const db = await sessionDisk();
+export async function saveCheckpoint(project: string, { log, ...head }: SessionCheckpoint, previous: number, lines: LogLine[], source: Promise<string | undefined>): Promise<void> {
+  const [db, stamp] = await Promise.all([sessionDisk(), source]);
   if (!db) return;
   const tx = db.transaction(["checkpoint", "lines"], "readwrite");
-  tx.objectStore("checkpoint").put(head, project);
+  tx.objectStore("checkpoint").put({ ...head, source: stamp }, project);
   const records = tx.objectStore("lines"), tick = head.tick;
   if (tick <= previous || tick === 0) records.delete(IDBKeyRange.bound([project, tick], [project, []]));
   if (lines.length) records.put(lines.slice(-4000), [project, tick]);

@@ -10,6 +10,7 @@ export const WORLD_FRAME_VERSION = "noopolis.world-live-frame.v1";
 
 /** What one tick of the live session was: the frame the world drew and what the activity log read. */
 export interface RecordedTick {
+  recording?: string | undefined;
   frame: { tick: number };
   simTime: number;
   localMinute: number | undefined;
@@ -121,7 +122,8 @@ export class RecordingStore {
 /** A tick the live world worker sends straight to the recording, on the port the page gave it. */
 export interface RecordingAdd { type: "add"; tick: RecordedTick }
 export type RecordingRequest =
-  | { type: "source"; port: MessagePort; project?: string | undefined }
+  | { type: "open"; project: string }
+  | { type: "source"; port: MessagePort; project?: string | undefined; recording?: string | undefined }
   | { type: "read"; id: number; tick: number; after?: boolean }
   | { type: "scan"; id: number; after: number; max: number };
 /** What happened on one recorded tick, without its frame: the events console reads these. */
@@ -152,8 +154,6 @@ export function attachRecordingPort(port: RecordingPort, store = new RecordingSt
       void ready.then(() => port.postMessage({ id: data.id, found: store.read(data.tick, data.after) }));
       return;
     }
-    source?.close();
-    source = data.port;
     const project = data.project;
     if (project && project !== active) {
       active = project;
@@ -172,10 +172,13 @@ export function attachRecordingPort(port: RecordingPort, store = new RecordingSt
         });
       }).catch(() => {});
     }
-    data.port.onmessage = ({ data: add }: MessageEvent<RecordingAdd>) => {
+    if (data.type === "open") return;
+    source?.close();
+    source = data.port;
+    source.onmessage = ({ data: add }: MessageEvent<RecordingAdd>) => {
       void ready.then(() => {
         const tick = add.tick.frame.tick;
-        const { packed, removed } = store.add(tick, recordingLine(add.tick));
+        const { packed, removed } = store.add(tick, recordingLine({ ...add.tick, recording: data.recording }));
         if (!project || !db) return;
         const rows = db.transaction("frames", "readwrite").objectStore("frames");
         for (const old of removed) rows.delete([project, old]);
