@@ -15,7 +15,7 @@ still[3] = still[4] = still[24] = 1;
 type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
 type Emit = (geometry: BufferGeometry, material: Material) => void;
 type Stream = ReturnType<typeof instanceStream>;
-interface Batch { near?: Stream; far: Stream; used: number }
+interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number }
 const bounds = new WeakMap<Float32Array, Bounds>();
 function sphere(model: Float32Array): Bounds {
   let b = bounds.get(model);
@@ -124,6 +124,21 @@ export class FarField {
     if (!(model instanceof Float32Array) || !(data instanceof Float32Array) || (part.index?.count ?? model.length / 6) > 1800 * 3) return emit(part, material);
     const b = sphere(model), count = mesh.instanceCount;
     if (!b.radius || !count) return emit(part, material);
+    // A turn or pan of a parallel camera changes the sampled directions on
+    // the GPU, but neither the partition nor the dither weights. The stream
+    // version changes when a group gains or loses trees, or the season turns.
+    const { view, ratio } = this.frame;
+    const scale = view.perspective || view.front[1] < 0 ? NaN : view.scale * ratio;
+    const cached = this.batches.get(part);
+    if (cached?.scale === scale && cached.version === instance.data.version && cached.near) {
+      const known = this.atlases.get(model);
+      if (known) {
+        known.used = cached.used = this.tick;
+        if (cached.near.geometry.instanceCount) emit(cached.near.geometry, material);
+        emit(cached.far.geometry, known.pass(material));
+        return;
+      }
+    }
     let far: Stream | undefined, near: Stream | undefined, atlas: Atlas | undefined;
     for (let j = 0; j < count; j++) {
       const i = j * stride, s = data[i + 3]!, c = data[i + 4]!, t = data[i + 5]!, room = data[i + 10]!;
@@ -135,6 +150,8 @@ export class FarField {
         atlas = this.atlas(model, false, part.index);
         if (!atlas) return emit(part, material);
         const batch = this.batch(part, count);
+        batch.scale = scale;
+        batch.version = instance.data.version;
         far = batch.far;
         near = batch.near = reserve(batch.near, model, count);
         if (part.index && !near.geometry.index) near.geometry.setIndex(part.index.clone());

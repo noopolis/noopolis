@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { BufferAttribute, type BufferGeometry } from "three";
+import { BufferAttribute, InterleavedBufferAttribute, type BufferGeometry } from "three";
 import { FarField } from "./far-field.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { instanceStream } from "./tree-draws.ts";
@@ -31,6 +31,16 @@ it("zooms indexed traffic from a card through complementary coverage to the orig
     return draws;
   };
   expect(draw(1)[0]!.getAttribute("position").count).toBe(6);
+  const attr = draw(1)[0]!.getAttribute("particleAlpha");
+  if (!(attr instanceof InterleavedBufferAttribute)) throw Error("missing instance coverage");
+  const version = attr.data.version;
+  draw(1);
+  expect(attr.data.version).toBe(version);
+  stream.array[3] = 4;
+  stream.needsUpdate = true;
+  expect(draw(1)).toEqual([geometry]);
+  stream.array[3] = 1;
+  stream.needsUpdate = true;
   const [body, card] = draw(1.8);
   expect(body!.index!.count).toBe(3);
   const near = body!.getAttribute("particleAlpha").getX(0), away = card!.getAttribute("particleAlpha").getX(0);
