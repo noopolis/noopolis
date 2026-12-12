@@ -11,6 +11,7 @@
     "postinstall": "pnpm generate",
     "generate": "node --conditions=noopolis-source packages/builder/scripts/generated-files.ts",
     "registry": "pnpm generate",
+    "schema": "node --conditions=noopolis-source scripts/design-schema.ts",
     "city:verify": "node --conditions=noopolis-source packages/builder/scripts/city-verify.ts",
     "city:drift": "node --conditions=noopolis-source packages/builder/scripts/city-drift.ts",
     "lint:deps": "depcruise packages scripts website/src website/scripts website/astro.config.mjs",

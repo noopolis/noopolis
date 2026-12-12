@@ -20,6 +20,7 @@ import { bodyCrowns } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
+import { streetActivity } from "./street-activity.ts";
 
 // The view state the playback reads and the map layers picker writes.
 export interface PlaybackUi extends DistrictUi {
@@ -94,6 +95,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
     onSentimentsChange: () => paint(true),
   });
   const heatmap = createStreetTrafficHeatmap(canvas, city, ui, () => layersPicker.sync());
+  const activity = streetActivity(pane, project);
   const warning = document.createElement("output");
   warning.className = "city-route-warning";
   warning.hidden = true;
@@ -233,6 +235,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       atmosphere: live.atmosphere(camera, !!ui.cityTourPlaying), districts: names, selected: ui.selected, motion: live.motion,
       openWindows: live.applause?.open });
     pane.toggleAttribute("data-idle-actors", idle);
+    activity.update(painter.posed());
     // The map's tiles build a few a frame: draw again until the tiles in view are in.
     const mapTiles = painter.tiles();
     if (mapTiles) {
@@ -324,6 +327,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       layersPicker.dispose();
       heatmap.dispose();
       warning.remove();
+      activity.dispose();
       delete fleet.inspect;
       fleet.clear();
       live.dispose();

@@ -51,7 +51,7 @@ export function openSendToGitHub(project: Society, toast: (message: string) => v
       const description = String(form.get("description") || "").trim();
       const token = String(form.get("token") || "").trim();
       const isPrivate = form.has("private");
-      await loadExportTools();
+      await loadExportTools(project);
       const files = designFiles(project);
       const result = await sendProjectToGitHub({ token, repoName, description, isPrivate, files });
       toast(`Created ${result.fullName} (${result.filesCount} files).`);

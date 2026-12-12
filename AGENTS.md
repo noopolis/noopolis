@@ -14,10 +14,12 @@ A pnpm workspace (Node.js 22.18 or later, pnpm from `packageManager`).
 | `packages/model/` | `@noopolis/model` | The project document: schema and types, validation, skin registry, Simfile packages, Spawnfile export and the Node-only folder reader. DOM-free strict TypeScript. |
 | `packages/ui/` | `@noopolis/ui` | The design system: tokens, icons and React components on Base UI. No domain imports. |
 | `packages/builder/` | `@noopolis/builder` | The web app, its build scripts and golden render snapshots. Its guide has the source folder map. |
-| `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, and `exports/` harness files. TypeScript built with tsup. |
+| `packages/noopolis/` | `noopolis` | The CLI: folder launcher, `create`, `validate`, `compile`, `open`, the headless simulation check and `exports/` harness files. TypeScript built with tsup. |
 | `packages/registry/` | `@noopolis/registry` | Societies, organizations, teams, skins and behavior presets as hand-edited data, indexed by `registry.json`, which `pnpm install` generates and git ignores. |
 | `website/` | `@noopolis/website` | The static Astro site: builder at `/`, docs at `/docs`, blog at `/blog`. |
-| `scripts/` | (repo) | Registry index writer and `verify.ts`. |
+| `scripts/` | (repo) | Registry index writer, `verify.ts`, `design-schema.ts` (the design JSON Schema and the skill's copies) and `manage-skills.ts` (behind `install.mjs` and `uninstall.mjs`). |
+| `schemas/` | (repo) | The published `noopolis.design.v1` JSON Schema, generated. |
+| `skills/` | (repo) | Agent skills installed from this checkout: `noopolis-simulation`. |
 
 Each package has one `AGENTS.md` (with a `CLAUDE.md` symlink). Read it before
 working there.
