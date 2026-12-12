@@ -82,7 +82,15 @@ test("the editor's Export ZIP and noopolis compile write the same bytes for the 
   assert.equal(compile.status, 0, compile.stdout + compile.stderr);
   const written = async (dir: string, prefix = ""): Promise<string[]> => (await readdir(path.join(dir, prefix), { withFileTypes: true }))
     .reduce<Promise<string[]>>(async (all, e) => [...await all, ...e.isDirectory() ? await written(dir, `${prefix}${e.name}/`) : [prefix + e.name]], Promise.resolve([]));
-  const names = (await written(out)).sort(), zipped = Object.keys(archive).filter((n) => !n.endsWith("/")).sort();
-  assert.deepEqual(zipped, names);
-  for (const name of names) assert.ok(Buffer.from(archive[name] ?? []).equals(await readFile(path.join(out, name))), `${name} differs`);
+  const names = (await written(out)).sort(), zippedNames = Object.keys(archive).filter((n) => !n.endsWith("/")).sort();
+  assert.deepEqual(zippedNames, names);
+  for (const name of names) {
+    const zipped = Buffer.from(archive[name] ?? []), compiled = await readFile(path.join(out, name));
+    if (zipped.equals(compiled)) continue;
+    const zippedText = zipped.toString("utf8"), compiledText = compiled.toString("utf8");
+    let at = 0;
+    while (at < zippedText.length && zippedText[at] === compiledText[at]) at++;
+    const near = (text: string): string => JSON.stringify(text.slice(Math.max(0, at - 80), at + 80));
+    assert.fail(`${name} differs at ${at}: export ${near(zippedText)} compile ${near(compiledText)}`);
+  }
 });
