@@ -82,7 +82,8 @@ export function chartSvg(conditions: readonly Condition[]): string {
 <style>.title{font-size:20px;font-weight:600;fill:#1a1a1a}.sub,.axis,.legend{font-size:13px;fill:#555}.panel{font-size:15px;font-weight:600;fill:#1a1a1a}.grid{stroke:#e6e6e6}.base{stroke:#999}</style>
 <rect width="${W}" height="${H}" fill="#ffffff"/>
 <text x="70" y="30" class="title">A toilet paper rumor in a lockdown building, Almagro, 25 to 28 March 2020 (modeled)</text>
-<text x="70" y="${H - 22}" class="sub">${esc(`68 residents of Palacio Raggio. k = distinct people heard from in 24 h before repeating. ${note} Modeled behavior, not validated human behavior.`)}</text>
+<text x="70" y="${H - 34}" class="sub">${esc(`68 residents of Palacio Raggio. k = distinct people heard from in 24 h before repeating. ${note}`)}</text>
+<text x="70" y="${H - 14}" class="sub">Modeled behavior, not validated human behavior.</text>
 ${legend}
 ${panel(0, "Heard it", "heard", conditions, ticks)}
 ${panel(1, "Repeating it", "repeating", conditions, ticks)}
