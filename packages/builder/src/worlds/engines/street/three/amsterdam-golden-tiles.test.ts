@@ -10,6 +10,7 @@ import { trainShedBodies } from "./city-train-sheds.ts";
 import { goldenCheck, hash, tileDigest, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Movable spans and piers use the measured deck outlines.
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   tiles: 922,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
