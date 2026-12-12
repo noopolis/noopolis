@@ -17,8 +17,9 @@ export interface RoofFaces {
 const flat = (h: number): RoofPlane => ({ h, x: 0, z: 0, gx: 0, gz: 0 });
 // Under this (units) one piece is not hidden by another.
 const HIDDEN = 0.02;
-// How far (units) a piece's side must stand from the footprint's walls to be drawn.
-const CLEAR = 0.15;
+// Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
+// falls less than one grid cell inside the footprint. Its cheek must still close the roof.
+const CLEAR = 0.001;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -162,9 +163,9 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
     const b = region[(i + 1) % region.length]!, ex = b[0] - a[0], ez = b[1] - a[1], length = Math.hypot(ex, ez);
     if (length < 1e-3) return;
     // Outward is to the right of a counter-clockwise edge.
-    const ox = ez / length * 2e-3, oz = -ex / length * 2e-3;
+    const ox = ez / length * 1e-6, oz = -ex / length * 1e-6;
     for (const [p, r] of withinFootprint(a, b, rings, [ez / length, -ex / length])) {
-      const points = roofBreaks(model, p, r);
+      const points = roofBreaks(model, p, r, true);
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
       const flush = (): void => { if (run) faces.side(run.s, run.t, run.lo, run.hi); run = undefined; };
@@ -172,13 +173,20 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         const s = points[k]!, t = points[k + 1]!;
         // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
         const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
-        const outer = (q: Point2, to: Point2): number => besides(model, piece, q[0] + ox + (to[0] - q[0]) * 1e-4, q[1] + oz + (to[1] - q[1]) * 1e-4);
+        // Each run has one neighbouring surface. A patch meeting just its endpoint must
+        // not lift that end of the side. Select the neighbour midway, then read both ends.
+        const mx = (s[0] + t[0]) / 2 + ox, mz = (s[1] + t[1]) / 2 + oz;
+        let lowS = model.base > 0 ? model.base : -Infinity, lowT = lowS;
+        for (const other of model.pieces) {
+          if (other === piece || (other.region && !inRegion(other.region, mx, mz, 0))) continue;
+          lowS = Math.max(lowS, lowest(other.planes, s[0], s[1]));
+          lowT = Math.max(lowT, lowest(other.planes, t[0], t[1]));
+        }
         // A plane sunk below the base or the ground there ends on it, as its slope does.
         const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
-        const lo = [outer(s, t), outer(t, s)] as const;
         // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
-        const foot: [number, number] = [y + floor(lo[0], hi[0]), y + floor(lo[1], hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
+        const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
         if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
         if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
         else { flush(); run = { s, t, lo: foot, hi: top }; }

@@ -6,6 +6,7 @@ import { TileOcclusion } from "./tile-occlusion.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { MapTile } from "./map-tile.ts";
 import { TreeDraws } from "./tree-draws.ts";
+import { TREE_CARD } from "./tree-field.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { BodyDraws } from "./body-draws.ts";
 import type { BodyInstance, SceneFrame, TileDraw } from "./scene-frame.ts";
@@ -149,4 +150,51 @@ describe("current-frame occlusion", () => {
     trees.dispose();
     bodies.dispose();
   });
+});
+
+it("keeps tree fade coverage with each reordered caster through an occlusion and reveal", () => {
+  const visibility = new InstanceOcclusion(), trees = new TreeDraws();
+  trees.visibility = visibility;
+  const stride = trafficInstanceFloats, data = new Float32Array(stride * 3);
+  for (const [i, z] of [-10, -3, -9].entries()) {
+    data.set([0, 2, z, 1, 1, 0, .6, 0, 0, 0, 8, 1, 1, .3], i * stride);
+    data[i * stride + 24] = 1;
+  }
+  const ids = new Int32Array([0, 1, 2]), coverage = new Uint8Array([4, 12, 8]);
+  const groups = [triangle, TREE_CARD].map(model => ({ model, trees: ids, coverage }));
+  const batch = { source: { stride }, instances: data, groups };
+  for (const blocked of [true, false, true]) {
+    visibility.active = blocked ? new Occlusion() : null;
+    visibility.active?.begin(view, 300);
+    visibility.active?.wall(wall, 0);
+    const meshes = trees.draw(batch);
+    for (const geometry of meshes) {
+      expect(geometry.instanceCount).toBe(3);
+      const positions = geometry.getAttribute("itemAtScale"), shares = geometry.getAttribute("itemIdle");
+      for (let i = 0; i < 3; i++)
+        expect(shares.getW(i)).toBe(positions.getZ(i) === -3 ? .75 : positions.getZ(i) === -10 ? .25 : .5);
+    }
+    visibility.afterShadows();
+    for (const mesh of meshes) {
+      expect(mesh.instanceCount).toBe(blocked ? 1 : 3);
+      expect(mesh.getAttribute("itemAtScale").getZ(0)).toBe(blocked ? -3 : -10);
+    }
+  }
+  expect([...coverage]).toEqual([4, 12, 8]);
+  expect([...ids]).toEqual([0, 1, 2]);
+  trees.dispose();
+});
+
+it("keeps a wide card whose crown can extend past a wall", () => {
+  const visibility = new InstanceOcclusion();
+  visibility.active = new Occlusion();
+  visibility.active.begin(view, 300);
+  visibility.active.wall(wall, 0);
+  const data = new Float32Array(trafficInstanceFloats);
+  data.set([6, 2, -10, 1, 1, 0, .6, 0, 0, 0, 8, 1, 1, .3]);
+  data[24] = 1;
+  const group = { model: TREE_CARD, trees: new Int32Array([0]) };
+  expect(visibility.trees(group, data, trafficInstanceFloats)[1]).toBe(0);
+  data[6] = 2;
+  expect(visibility.trees(group, data, trafficInstanceFloats)[1]).toBe(1);
 });

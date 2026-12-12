@@ -9,8 +9,8 @@ import {
   projectGitScaffold,
   referencedWorldProjectPaths,
   stripWorldSidecars,
-  validateSociety,
-  FORMAT,
+  readDesign,
+  writeDesign,
 } from "@noopolis/model";
 import type { Person, ProjectFiles, Society } from "@noopolis/model";
 import { liveSessionFiles } from "../live/index.ts";
@@ -50,7 +50,7 @@ const liveSession = (files: ProjectFiles): string | undefined => {
   const settings = files["live-session.json"];
   return typeof settings === "string" ? settings : undefined;
 };
-const designDocument = (society: Society): string => JSON.stringify({ format: FORMAT, society }, null, 2) + "\n";
+const designDocument = writeDesign;
 export function designFiles(society: Society): ProjectFiles {
   const files = projectFiles(society);
   // A simulation of mechanical NPCs has no root Spawnfile; its checks read the organization its preview seats.
@@ -91,14 +91,7 @@ export async function openDesign(file: File): Promise<Society> {
       throw new Error("Choose a Noopolis design ZIP. Open other Spawnfile projects with the folder launcher.");
     raw = strFromU8(files["noopolis.json"]);
   } else raw = await file.text();
-  let data: { format?: unknown; society?: unknown } | null;
-  try {
-    data = JSON.parse(raw) as { format?: unknown; society?: unknown } | null;
-  } catch {
-    throw new Error("The design must contain valid JSON.");
-  }
-  if (data?.format !== FORMAT) throw new Error("Choose a Noopolis design or an exported project ZIP.");
-  const society = validateSociety(data.society);
+  const society = readDesign(raw);
   if (zipped && society.worldFiles) {
     const referenced = referencedWorldProjectPaths(society.worldFiles);
     const missing = new Set<string>();

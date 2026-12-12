@@ -35,6 +35,7 @@ const shared = defineProject({
 // or are too heavy to share it (whole-city compiles near their time limit). Alongside a full parallel run they
 // measure the load, not the code, so they run as their own project after it, one file at a time (`builder-serial`).
 export const serialTests = [
+  "scripts/city-drift-scan.test.ts",
   "scripts/*-long-tasks-browser.test.ts",
   "scripts/*-load-budget-browser.test.ts",
   "scripts/{app-shell,crowd-flow-timing,moonlight,rush-frames}-browser.test.ts",

@@ -120,10 +120,12 @@ Rules:
 ## City trees
 
 From the builder folder, run `blender -b --factory-startup --python-exit-code 1 -P blender/build_trees.py`.
-Append `-- elm linden` to build just those species. Commit the script and its GLBs together.
+Append `-- oak birch` to build just those species. Commit the script and its GLBs together.
 Each kind has three seeded scaffold arrangements with a flared base, bark, fine twigs and
 three groups of leaf sprays. The tree shader fits them to the planted width, fork and height.
-Keep near models below 2,800 triangles. Mid and far stand-ins need no file.
+Keep Blender models below 2,800 triangles. Elm, plane, linden, maple and blossom use the
+Mobile preset from ProcThreeTree. Rebuild them and the distance atlas after any Blender bake
+as described in `src/worlds/shared/three/trees/AGENTS.md`.
 
 ## Vehicles
 

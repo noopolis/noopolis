@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "vitest";
 import { strFromU8, unzipSync } from "fflate";
 import { parse } from "yaml";
-import { STORAGE, type Society, type Workspace } from "@noopolis/model";
+import { readDesign, STORAGE, type Society, type Workspace } from "@noopolis/model";
 import { must } from "./world-test-support.ts";
 import { launchChrome } from "../../../scripts/chrome-driver.ts";
 
@@ -53,7 +53,7 @@ test("the offline world builder places homes, residents and transit, then reopen
   const downloading = page.waitForEvent("download");
   await button("Export").click();
   const zip = unzipSync(await readFile(await (await downloading).path()));
-  assert.deepEqual(JSON.parse(strFromU8(must(zip["noopolis.json"]))).society, saved);
+  assert.deepEqual(readDesign(strFromU8(must(zip["noopolis.json"]))), saved);
   const settings: { world: string } = JSON.parse(strFromU8(must(zip["live-session.json"])));
   const world: ExportedWorld = parse(strFromU8(must(zip[settings.world])));
   assert.equal(Object.values(world.bodies).filter(body => body.service).length, 2);
