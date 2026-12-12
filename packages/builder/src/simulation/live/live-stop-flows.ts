@@ -4,6 +4,9 @@ import type { FrameVehicle, SimEvent } from "./live-types.ts";
 interface StopFlow { stop: string; since: number; alighting: number; boarding: number }
 
 const SIDES: Readonly<Record<string, "alighting" | "boarding">> = { "service.alighted": "alighting", "service.boarded": "boarding" };
+/** The riders' events: only these flows read them, in the world worker. A rush hour holds hundreds a tick and a jump
+ *  tens of thousands, so the page gets its frames without them (live-engine.ts). */
+export const RIDE_EVENTS: readonly string[] = Object.keys(SIDES);
 
 export function stopFlowTracker(): (vehicles: readonly FrameVehicle[], events: readonly SimEvent[], tick: number) => FrameVehicle[] {
   const flows = new Map<string, StopFlow>();

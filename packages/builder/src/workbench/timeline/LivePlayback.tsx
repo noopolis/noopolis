@@ -19,7 +19,7 @@ import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
 import { useMealFeed } from "./meal-feed.ts";
-import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useWarmWorker } from "./live-playback-hooks.ts";
+import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunning, usePageVisible, usePlaybackEvents, usePlaybackSpeed, usePreparedSession, useTourSeek, useWarmWorker } from "./live-playback-hooks.ts";
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
@@ -318,10 +318,14 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     worker.current.postMessage({ type });
   }
   commandRef.current = command;
-  function seekToMinute(targetMinute: number): void {
+  const seekRef = React.useRef(seekToMinute);
+  seekRef.current = seekToMinute;
+  useTourSeek(seekRef);
+  // `ahead` jumps the live clock forward to that minute even when it has already passed today.
+  function seekToMinute(targetMinute: number, ahead = false): void {
     if (!worker.current || !prepared?.input || !output) return;
     const liveMinute = output.localMinute ?? prepared.input.settings.startMinute + output.simTime / 60;
-    if (replay.seekPast(targetMinute, output.frame.tick, liveMinute, prepared.input.minutesPerTick)) return;
+    if (!ahead && replay.seekPast(targetMinute, output.frame.tick, liveMinute, prepared.input.minutesPerTick)) return;
     replay.backToLive();
     if (busy.current) { pendingSeek.current = targetMinute; return; }
     dispatchSeek(worker.current, prepared.input, output.frame.tick, liveMinute, targetMinute);
