@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import {
   parseRumorConfig, rumorClock, rumorCurves, rumorEventHash, runRumor, RUMOR_CHAT_MODES, RUMOR_START_DATE,
-  RUMOR_TICK_MINUTES, rumorAddressId, type RumorChatMode, type RumorConfig, type RumorEventKind, type TickedRumorEvent,
+  RUMOR_TICK_MINUTES, rumorAddressId, sectionPositions, SECTION_BOUNDS, type RumorReplay, type RumorChatMode, type RumorConfig, type RumorEventKind, type TickedRumorEvent,
 } from "@noopolis/model";
 
 const run = promisify(execFile);
@@ -69,6 +69,35 @@ export async function ledgerEvents(simDir: string): Promise<TickedRumorEvent[]> 
   return events;
 }
 
+const round = (v: number): number => Math.round(v * 100) / 100;
+
+/** The browser replay of a run: Simfile's motion track and the events, checked tick by tick against the model. */
+async function writeReplay(simDir: string, file: string, events: readonly TickedRumorEvent[], direct: ReturnType<typeof runRumor>,
+  config: RumorConfig, seed: string): Promise<boolean> {
+  const lines = (await readFile(path.join(simDir, "raw/frames.jsonl"), "utf8")).split("\n").filter(Boolean).slice(1);
+  const { building, schedule } = direct.world;
+  let matches = lines.length === schedule.ticks + 1;
+  const frames = lines.slice(0, schedule.ticks).map((line, t) => {
+    const objects = record(JSON.parse(line))["objects"], flat: number[] = [];
+    const expected = sectionPositions(building, schedule, t);
+    (Array.isArray(objects) ? objects : []).forEach((o, i) => {
+      const position = record(o)["position"], [x = NaN, y = NaN] = Array.isArray(position) ? position.map(Number) : [];
+      const [ex = NaN, ey = NaN] = expected[i] ?? [];
+      if (record(o)["id"] !== building.residents[i]?.id || round(x) !== round(ex) || round(y) !== round(ey)) matches = false;
+      flat.push(round(x), round(y));
+    });
+    return flat;
+  });
+  const replay: RumorReplay = {
+    format: "noopolis.lockdown-rumor-replay.v1", condition: { k: config.k, chat: config.chat }, seed,
+    eventSha256: rumorEventHash(events), ticks: schedule.ticks, stock: config.stock,
+    residents: building.residents.map((r) => ({ id: r.id, name: r.name, flat: r.flat, chat: r.chat })),
+    bounds: SECTION_BOUNDS, frames, events: events.filter((e) => e.kind !== "rumor.move"),
+  };
+  await writeFile(file, JSON.stringify(replay));
+  return matches;
+}
+
 function curvesCsv(events: readonly TickedRumorEvent[], people: number, ticks: number, repeatTicks: number): string {
   const c = rumorCurves(events, people, ticks, repeatTicks), rows = ["tick,clock,heard,repeating,heard_fraction,repeating_fraction"];
   for (let t = 0; t < ticks; t++) {
@@ -94,6 +123,7 @@ async function runOne(simfile: string, dir: string, config: RumorConfig, seed: s
   const curves = rumorCurves(events, people, ticks, repeatTicks), half = curves.heard.findIndex((h) => h >= people / 2);
   await writeFile(path.join(seedDir, "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
   await writeFile(path.join(seedDir, "curves.csv"), curvesCsv(events, people, ticks, repeatTicks));
+  const replayMatches = await writeReplay(simDir, path.join(seedDir, "replay.json"), events, direct, config, seed);
   const provenance = record(JSON.parse(await readFile(path.join(simDir, "provenance.json"), "utf8")));
   const receipt = {
     format: "noopolis.lockdown-rumor-run.v1",
@@ -102,6 +132,7 @@ async function runOne(simfile: string, dir: string, config: RumorConfig, seed: s
     git_commit: commit, simfile_dynamics: provenance["dynamics"] ?? null,
     ticks, events: events.length, event_sha256: rumorEventHash(events), direct_event_sha256: rumorEventHash(direct.events),
     matches_direct_run: rumorEventHash(events) === rumorEventHash(direct.events),
+    replay_frames_match_model: replayMatches,
     result: {
       people, heard_final: curves.heard[ticks - 1] ?? 0, heard_half_tick: half, heard_half_clock: half >= 0 ? rumorClock(half) : null,
       repeating_peak: Math.max(...curves.repeating), first_heard_by_channel: curves.byChannel,
@@ -128,8 +159,9 @@ async function main(): Promise<void> {
     await writeFile(path.join(dir, "Simfile"), simfileText(`lockdown-rumor-${name}`, config));
     for (const seed of seeds) {
       const r = await runOne(simfile, dir, config, seed, commit);
-      index.push({ condition: name, seed, event_sha256: r["event_sha256"], matches_direct_run: r["matches_direct_run"], result: r["result"] });
-      console.log(`${name} ${seed}: ${String(r["events"])} events, matches direct run: ${String(r["matches_direct_run"])}, ${String(r["simfile_seconds"])} s`);
+      index.push({ condition: name, seed, event_sha256: r["event_sha256"], matches_direct_run: r["matches_direct_run"],
+        replay_frames_match_model: r["replay_frames_match_model"], result: r["result"] });
+      console.log(`${name} ${seed}: ${String(r["events"])} events, matches direct run: ${String(r["matches_direct_run"])}, replay matches: ${String(r["replay_frames_match_model"])}, ${String(r["simfile_seconds"])} s`);
     }
   }
   await writeFile(path.join(out, "batch.json"), JSON.stringify({ format: "noopolis.lockdown-rumor-batch.v1", git_commit: commit, predictions: RUMOR_PREDICTIONS, runs: index }, null, 2) + "\n");
