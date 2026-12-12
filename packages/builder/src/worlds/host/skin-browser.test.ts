@@ -187,7 +187,7 @@ test("every Lakeside place stays closed on zoom, opens on click and closes on Es
     if (place.childSkin) {
       await entrance.press("Enter");
       const hall = page.locator('.city-pane[data-city-scope="' + place.id + '"]');
-      await hall.waitFor();
+      await hall.locator(".city-room:visible").first().waitFor();
       const hallRooms = await hall.locator(".city-room").allTextContents();
       assert.deepEqual(rooms.sort(), hallRooms.sort());
       await page.getByRole("button", { name: "Back to Lakeside neighborhood" }).click();
