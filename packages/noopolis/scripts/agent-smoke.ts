@@ -1,8 +1,11 @@
 // Usage: node packages/noopolis/scripts/agent-smoke.ts --provider codex [--model qwen3:4b-instruct-2507-q4_K_M]
-//          [--out <dir>] [--ollama http://127.0.0.1:11434/v1] [--timeout-min 40]
+//          [--out <dir>] [--ollama http://127.0.0.1:11434/v1] [--context 32768] [--timeout-min 40]
 // Holds a real coding agent to one plain request with the noopolis-simulation skill installed. From a clean clone of
 // this checkout's HEAD it installs dependencies offline, builds, installs the skill into an isolated home and runs the
-// agent on the local Ollama model in an empty folder, with every other connection refused by a recording proxy. Then
+// agent on the local Ollama model in an empty folder outside any repository, with every other connection refused by a
+// recording proxy. Ollama's OpenAI endpoint ignores a request's context size and serves the model with 4096 tokens, too
+// few for the agent's own instructions, so the run serves the same weights under a temporary alias with a larger
+// context (deleted afterwards) and tells the agent that size. Then
 // it checks: the skill was found and followed, exactly one design was authored (and no Spawnfile or Simfile), the
 // folder passes check-simulation from the clean checkout (visible applause, images, zero simulation API calls), and
 // the agent's answer holds a reopen command. Writes smoke.json with the evidence and the resources each phase used.
@@ -16,13 +19,14 @@ import { fileURLToPath } from "node:url";
 export const REQUEST = "Show Mara, Julian and Ines applauding at 21:00 in their Almagro flat.";
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
-interface Options { provider: string; model: string; out: string; ollama: string; timeoutMs: number }
+interface Options { provider: string; model: string; out: string; ollama: string; context: number; timeoutMs: number }
 function options(argv: readonly string[]): Options {
   const named = (flag: string, fallback: string): string => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] ?? fallback : fallback; };
   const provider = named("--provider", "");
   if (provider !== "codex") throw Error("Usage: agent-smoke.ts --provider codex [--model M] [--out DIR]. Gate 1 runs the codex host only.");
   return { provider, model: named("--model", "qwen3:4b-instruct-2507-q4_K_M"), ollama: named("--ollama", "http://127.0.0.1:11434/v1"),
-    out: path.resolve(named("--out", path.join(repo, ".local/agent-smoke", new Date().toISOString().replace(/[:.]/g, "-")))),
+    out: path.resolve(named("--out", path.join(os.tmpdir(), "noopolis-agent-smoke-" + new Date().toISOString().replace(/[:.]/g, "-")))),
+    context: Number(named("--context", "32768")),
     timeoutMs: Number(named("--timeout-min", "40")) * 60_000 };
 }
 
@@ -67,13 +71,22 @@ function walk(dir: string, prefix = ""): string[] {
 
 interface Event { type?: string; item?: { type?: string; command?: string; text?: string; exit_code?: number | null }; usage?: Record<string, number> }
 
-async function runAgent(o: Options, home: string, work: string, proxy: string): Promise<{ events: Event[]; status: number | null }> {
+/** Serves the model's weights under a temporary alias whose context holds the agent's instructions; resolves its name and a remover. */
+async function contextAlias(o: Options): Promise<{ model: string; remove: () => Promise<void> }> {
+  const api = (route: string, method: string, body: object) => fetch(new URL(route, new URL(o.ollama).origin), { method, body: JSON.stringify(body) });
+  const model = `noopolis-smoke:ctx${o.context}`;
+  const created = await api("/api/create", "POST", { model, from: o.model, parameters: { num_ctx: o.context }, stream: false });
+  if (!created.ok) throw Error(`Ollama refused the context alias: ${created.status} ${await created.text()}`);
+  return { model, remove: async () => { await api("/api/delete", "DELETE", { model }).catch(() => undefined); } };
+}
+
+async function runAgent(o: Options, model: string, home: string, work: string, proxy: string): Promise<{ events: Event[]; status: number | null }> {
   const codexHome = path.join(home, ".codex"), host = new URL(o.ollama).hostname;
   const env: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME: home, CODEX_HOME: codexHome, TMPDIR: path.join(home, "tmp"), LANG: "en_US.UTF-8",
     HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy,
     NO_PROXY: `127.0.0.1,localhost,${host}`, no_proxy: `127.0.0.1,localhost,${host}` };
   mkdirSync(path.join(home, "tmp"), { recursive: true });
-  const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-C", work, "-m", o.model,
+  const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-C", work, "-m", model, "-c", `model_context_window=${o.context}`,
     "-c", 'model_provider="localgpu"', "-c", 'model_providers.localgpu.name="localgpu"',
     "-c", `model_providers.localgpu.base_url=${JSON.stringify(o.ollama)}`, "-c", 'model_providers.localgpu.wire_api="responses"',
     "-c", 'approval_policy="never"', "-c", "check_for_update_on_startup=false", REQUEST];
@@ -111,14 +124,17 @@ async function main(): Promise<number> {
   must("install", timed("pnpm install --offline", "pnpm", ["install", "--offline", "--frozen-lockfile"], checkout));
   for (const pkg of ["@noopolis/model", "@noopolis/builder", "noopolis"]) must(`build ${pkg}`, timed(`build ${pkg}`, "pnpm", ["--filter", pkg, "build"], checkout));
   mkdirSync(work, { recursive: true });
+  // An agent inside a repository reads that repository's guides; the request must stand alone.
+  if (spawnSync("git", ["-C", work, "rev-parse", "--git-dir"], { stdio: "ignore" }).status === 0) throw Error(`Put --out outside any git repository: ${work} is inside one.`);
   must("skill install", timed("node install.mjs --provider codex", process.execPath, ["install.mjs", "--provider", "codex"], checkout,
     { ...process.env, HOME: home, CODEX_HOME: path.join(home, ".codex") }));
-  const proxy = await denyProxy();
+  const proxy = await denyProxy(), alias = await contextAlias(o);
   let agent: { events: Event[]; status: number | null };
   try {
-    agent = await runAgent(o, home, work, proxy.url);
+    agent = await runAgent(o, alias.model, home, work, proxy.url);
   } finally {
     proxy.server.close();
+    await alias.remove();
   }
   writeFileSync(path.join(o.out, "agent-events.jsonl"), agent.events.map((e) => JSON.stringify(e)).join("\n") + "\n");
   const commands = agent.events.filter((e) => e.type === "item.completed" && e.item?.type === "command_execution").map((e) => e.item?.command ?? "");
@@ -151,7 +167,7 @@ async function main(): Promise<number> {
     detail: reopen ? reopen[0] : `no reopen command in the answer: ${answer.slice(0, 400)}` });
   checks.push({ name: "no internet", pass: true, detail: `${proxy.attempts.length} outbound attempts refused: ${[...new Set(proxy.attempts)].slice(0, 8).join(", ") || "none"}` });
   const passed = checks.every((c) => c.pass);
-  const summary = { passed, request: REQUEST, provider: o.provider, model: o.model, endpoint: o.ollama, commit, checks, folder, proof,
+  const summary = { passed, request: REQUEST, provider: o.provider, model: o.model, servedAs: alias.model, context: o.context, endpoint: o.ollama, commit, checks, folder, proof,
     reopen: reopen ? { command: reopen[0], cli: reopen[1], folder: reopen[2] } : null, answer, commands, agentStatus: agent.status,
     agentTokens: tokens, outboundAttempts: proxy.attempts, resources: { elapsedSeconds: (Date.now() - started) / 1000, phases: usages,
       machine: `${os.platform()} ${os.arch()}, ${os.cpus().length} cores, ${Math.round(os.totalmem() / 1073741824)} GB` } };

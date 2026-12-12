@@ -5,7 +5,7 @@
 // the printed link in headless Chrome and judges what was drawn (simulation-verdict.ts). The event defaults to the
 // focused home's first moment. Writes before.png, world.png, page.png and check.json to the proof folder, closes the
 // browser and the launcher even on failure, and prints the command that reopens the scene. Exit 0 only when all pass.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -83,15 +83,26 @@ function crossCheck(dir: string, ticks: number, people: string[], place: string 
   ];
 }
 
-function startLauncher(folder: string, timeoutMs: number): Promise<{ child: ChildProcess; link: string }> {
-  const child = spawn(process.execPath, [CLI, "open", folder], { stdio: ["ignore", "pipe", "pipe"] });
+/** The command that reopens a folder in the editor, as check.json and the skill's answer print it. */
+export const reopenCommand = (folder: string): string => `node ${JSON.stringify(CLI)} open ${JSON.stringify(folder)}`;
+
+export interface Launcher { link: string; stop: () => Promise<void> }
+/** Runs a reopen command in its own process group and resolves with the link it prints; stop() ends the whole group. */
+export function startLauncher(command: string, timeoutMs: number): Promise<Launcher> {
+  const child = spawn(command, { shell: true, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const exited = new Promise<void>((resolve) => child.once("exit", () => resolve()));
+  const stop = async (): Promise<void> => {
+    if (child.exitCode === null && child.signalCode === null && child.pid) { try { process.kill(-child.pid, "SIGTERM"); } catch { /* gone */ } }
+    await exited;
+  };
   return new Promise((resolve, reject) => {
     let text = "";
-    const timer = setTimeout(() => reject(Error("The launcher printed no link:\n" + text)), timeoutMs);
+    const fail = (message: string): void => { void stop(); reject(Error(message + text)); };
+    const timer = setTimeout(() => fail("The launcher printed no link:\n"), timeoutMs);
     const read = (chunk: Buffer): void => {
       text += chunk.toString();
       const link = /^Open: (\S+)$/mu.exec(text)?.[1];
-      if (link) { clearTimeout(timer); resolve({ child, link }); }
+      if (link) { clearTimeout(timer); resolve({ link, stop }); }
     };
     child.stdout.on("data", read);
     child.stderr.on("data", read);
@@ -114,14 +125,14 @@ async function main(): Promise<number> {
   const compile = cli(["compile", o.folder, "--out", compiled]);
   checks.push({ name: "compiled", pass: compile.status === 0, detail: (compile.stdout + compile.stderr).trim() });
   if (compile.status === 0) checks.push(...crossCheck(compiled, society.liveSession?.ticks ?? 0, plan.event.people, society.worldFocus?.place));
-  let launcher: ChildProcess | undefined, browser: Awaited<ReturnType<typeof launchChrome>> | undefined;
+  const reopen = reopenCommand(o.folder);
+  let launcher: Launcher | undefined, browser: Awaited<ReturnType<typeof launchChrome>> | undefined;
   try {
-    const opened = await startLauncher(o.folder, 60_000);
-    launcher = opened.child;
-    record["link"] = opened.link;
+    launcher = await startLauncher(reopen, 60_000);
+    record["link"] = launcher.link;
     browser = await launchChrome();
     record["browser"] = browser.version();
-    const browserPlan: Plan = { link: opened.link, projectId: society.id, residents: society.people.length, out: o.out, timeoutMs: o.timeoutMs, ...plan };
+    const browserPlan: Plan = { link: launcher.link, projectId: society.id, residents: society.people.length, out: o.out, timeoutMs: o.timeoutMs, ...plan };
     const run = await runInBrowser(browser, browserPlan);
     checks.push(...judge(run.evidence));
     record["evidence"] = run.evidence;
@@ -131,10 +142,9 @@ async function main(): Promise<number> {
     checks.push({ name: "browser run", pass: false, detail: error instanceof Error ? error.stack ?? error.message : String(error) });
   } finally {
     await browser?.close().catch(() => undefined);
-    launcher?.kill("SIGTERM");
+    await launcher?.stop();
   }
   const passed = checks.every((c) => c.pass);
-  const reopen = `node ${JSON.stringify(CLI)} open ${JSON.stringify(o.folder)}`;
   writeFileSync(path.join(o.out, "check.json"), JSON.stringify({ passed, checks, reopen, seed: society.id, ticks: society.liveSession?.ticks,
     elapsedMs: Date.now() - started, simulationCalls: (record["requests"] as { modelCalls?: number } | undefined)?.modelCalls ?? 0, cost: 0,
     tools: { noopolis: JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version as string }, ...record }, null, 2) + "\n");
