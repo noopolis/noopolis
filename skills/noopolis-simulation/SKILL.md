@@ -9,7 +9,8 @@ You write one file: `noopolis.json`. Never write a Spawnfile or a Simfile, not e
 
 ## 1. Preflight
 
-Run the preflight from this skill folder, using the path you loaded this skill from:
+Run the preflight from this skill folder, using the path you loaded this skill from. Do not resolve symlinks in it:
+the install receipt sits beside that path.
 
 ```sh
 node <this-skill-folder>/scripts/preflight.mjs
@@ -52,7 +53,8 @@ Every line must start with `PASS`. Look at `<folder>-proof/before.png` and `<fol
 
 Reply with:
 
-- The folder and the `Reopen:` command the check printed.
+- The folder and the `Reopen:` command, copied exactly as the check printed it. Keep its absolute paths, so it works
+  from any directory.
 - The paths of `before.png` and `world.png`.
 - What you assumed (place, date, length of the event).
 

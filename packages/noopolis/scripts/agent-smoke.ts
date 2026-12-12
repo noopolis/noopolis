@@ -12,7 +12,7 @@
 // folder passes check-simulation from the clean checkout (visible applause, images, zero simulation API calls), and
 // the agent's answer holds a reopen command. Writes smoke.json with the evidence and the resources each phase used.
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import { connect, type Socket } from "node:net";
 import os from "node:os";
@@ -189,7 +189,8 @@ async function main(): Promise<number> {
     checks.push({ name: "zero simulation API calls", pass: report.simulationCalls === 0 && (report.requests?.external ?? []).length === 0,
       detail: `${String(report.simulationCalls)} model calls, ${(report.requests?.external ?? []).length} external requests from the page` });
   }
-  checks.push({ name: "reopen command returned", pass: !!reopen && !!folder && path.resolve(reopen[2] ?? "") === path.resolve(folder),
+  checks.push({ name: "reopen command returned", pass: !!reopen && !!folder && path.isAbsolute(reopen[1] ?? "") && path.isAbsolute(reopen[2] ?? "")
+      && existsSync(reopen[2] ?? "") && realpathSync(reopen[2] ?? "") === realpathSync(folder),
     detail: reopen ? reopen[0] : `no reopen command in the answer: ${answer.slice(0, 400)}` });
   checks.push({ name: "no internet", pass: true, detail: `${proxy.attempts.length} outbound attempts refused: ${[...new Set(proxy.attempts)].slice(0, 8).join(", ") || "none"}`
     + (subscription ? `; agent model tunnels: ${[...new Set(proxy.tunnels)].join(", ") || "none"}` : "") });
