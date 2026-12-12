@@ -297,6 +297,7 @@ export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [wid
     yield;
     painter.prepare(...size());
     const warm = painter.warm();
+    while (!mesh.deriveVertices(750)) yield;
     if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
     yield warm;
     while (!painter.use()) yield;

@@ -49,8 +49,6 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     yield;
     openingDaylight(project);
     yield;
-    while (!city.mesh.deriveVertices(750)) yield;
-    yield;
     const floor = yield* openingFloor(city, project, ui, space);
     const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh, floor.openingMesh);
     ready = true;
