@@ -7,6 +7,7 @@ export * from "./city-sign-type.ts";
 export * from "./city-signs.ts";
 export * from "./city-weather-surface.ts";
 export * from "./facade-shader.ts";
+export { readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
 export { flockModel } from "./flock-model.ts";
 export { preloadBodyModels } from "./body-models.ts";
 export * from "./interior-kit-files.ts";
