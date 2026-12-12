@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { compileProject, parseWorldSource, tickMinutes, validateSociety } from "@noopolis/model";
+import { compileProject, parseWorldSource, streetWorldPackage, tickMinutes, validateSociety } from "@noopolis/model";
 import { parisSociety } from "../../../../simulation/cities/index.ts";
 import { engineModule, liveSessionFiles, sessionInput } from "../../../../simulation/live/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -182,7 +182,8 @@ function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhi
     assert.ok(lift, "the tower has a scheduled cab");
     lift.hours = { from: "01:00", to: "12:00", depot: "floor-0" };
   }
-  const session = createSession(keepCrowd ? input : { ...input, world: JSON.stringify(world) });
+  const scheduled = keepCrowd ? undefined : streetWorldPackage(world);
+  const session = createSession(scheduled ? { ...input, world: scheduled.source, worldFiles: scheduled.files } : input);
   const openingTick = Math.ceil(60 / tickMinutes(world.clock));
   const boardedAt = new Map<string, number>();
   const arrivedAt = new Map<string, number>();
