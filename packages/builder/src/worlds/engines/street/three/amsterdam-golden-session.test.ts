@@ -36,8 +36,9 @@ const GOLDEN: Golden = {
   // Café fixtures use their measured dimensions in metres.
   // Retaken with the bridge piers and building drift fixes in the map.
   // The actual doorway is single file, while the approach has room to queue.
-  sessionBytes: 2653799,
-  session: "b99981648da10649",
+  // The regional rail destination has its own off-map pose, reachable by train.
+  sessionBytes: 2653422,
+  session: "d3b92014cf76a9a2",
 };
 
 describe("Amsterdam golden: session", () => {
