@@ -1,19 +1,19 @@
-import type { Society } from "@noopolis/model";
-import { placeBounds } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, qualityProfile, robotBodyFrame } from "../../../shared/three/index.ts";
+import { openingDaylight, type Society } from "@noopolis/model";
+import { placeBounds, type ResolveSite } from "../../../shared/layout/index.ts";
+import { bodyCrowns, cutawayBuilder, qualityProfile, renderRatio, robotBodyFrame } from "../../../shared/three/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
+import { scenePainterInSteps } from "../../../shared/view/index.ts";
+import { createStreetWalkers } from "./street-walkers.ts";
+import { streetLive } from "./street-live.ts";
 import { followFraming } from "./street-follow-framing.ts";
 import { streetFocus } from "./street-focus-lock.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
 import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
-import { createStreetWalkers } from "./street-walkers.ts";
 
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.
-export function* prepareStreetOpening(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
-  const walkers = createStreetWalkers(city, project);
-  yield;
+function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, space: HTMLElement) {
   const framePeople = followFraming(city.buildings, city.mesh.backdrop, space);
   const visits = streetMapVisits(city, id => cut.forget(id)), cut = cutawayBuilder(visits.owners(city.mesh));
   const { opens, building, floor } = streetFocus(project, ui, city.buildings);
@@ -37,5 +37,25 @@ export function* prepareStreetOpening(city: DrawnStreetScene, project: Society, 
       yield;
     }
   }
-  return { cut, visits, walkers, framePeople, openingMesh };
+  return { cut, visits, framePeople, openingMesh };
+}
+
+// Plan where residents stand while the scene is built and its shaders link.
+export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, city: DrawnStreetScene,
+  project: Society, ui: StreetUi, resolve: ResolveSite) {
+  const playback = streetLive(canvas, city, project, resolve, createStreetWalkers(city, project));
+  let ready = false;
+  try {
+    yield;
+    openingDaylight(project);
+    yield;
+    while (!city.mesh.deriveVertices(750)) yield;
+    yield;
+    const floor = yield* openingFloor(city, project, ui, space);
+    const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh, floor.openingMesh);
+    ready = true;
+    return { ...floor, playback, painter };
+  } finally {
+    if (!ready) playback.dispose();
+  }
 }
