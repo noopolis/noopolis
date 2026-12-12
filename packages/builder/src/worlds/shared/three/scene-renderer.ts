@@ -167,7 +167,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const place = ghost ? lifted : identity;
       const castShadow = !ghost && tile.level < 3 && fade > 0;
-      const holes = tile.landmarks.length && !ghost && !flats.length && !cuts?.length && fade === 1
+      const holes = far.active && tile.landmarks.length && !ghost && !flats.length && !cuts?.length && fade === 1
         ? far.landmarks(tile, plain, emit) : flats;
       for (const part of pick(plain, tile.flats, holes)) {
         emit(part, flat, false, place);
@@ -232,7 +232,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       if (instanced.length) {
         const material = materials.instances(pass, alpha, compressed);
-        for (const part of instanced) { if (!indoor) far.draw(part, material(part), emit); else emit(part, material(part)); }
+        if (far.active && !indoor) for (const part of instanced) far.draw(part, material(part), emit);
+        else for (const part of instanced) emit(part, material(part));
       }
     }
     if (alpha >= 1) {
@@ -274,7 +275,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
         for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
-          far.draw(geometry, materials.model(true, "solid"), emit); casters.push({ geometry, instanced: true, still: true });
+          if (far.active) far.draw(geometry, materials.model(true, "solid"), emit);
+          else emit(geometry, materials.model(true, "solid"));
+          casters.push({ geometry, instanced: true, still: true });
         }
         for (const draw of frame.backdrop.tiles) {
           let id = tileIds.get(draw.tile);

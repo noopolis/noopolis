@@ -322,6 +322,17 @@ export class SceneMaterials {
     }));
   }
 
+  // Only a split batch needs per-instance dither. Near models keep the
+  // ordinary uniform tile fade, even when another batch uses cards.
+  split(source: RawShaderMaterial): RawShaderMaterial {
+    return this.cached(source.uuid + "/split", () => {
+      const material = source.clone();
+      material.uniforms = source.uniforms;
+      material.defines = { ...source.defines, INSTANCE_FADE: 1 };
+      return material;
+    });
+  }
+
   // A solid model or facade material drawing a share of a crossfading tile's pixels (lodFade, shader-chunks.ts): the
   // same program and uniforms but its own lodFade, one material per step of the dither.
   faded(source: RawShaderMaterial, share: number): RawShaderMaterial {

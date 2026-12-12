@@ -94,3 +94,56 @@ it("borrows a fully distant tree group's instance buffer and leaves it intact wh
   expect(geometry.hasAttribute("itemAtScale")).toBe(true);
   materials.dispose();
 });
+
+it("skips card work for mid and low views, even for an object small enough to bake", () => {
+  const { materials, renderer, far } = setup();
+  const { geometry, stream } = instanceStream(model, 1);
+  geometry.instanceCount = 1;
+  stream.array[3] = .01;
+  stream.array[4] = 1;
+  const source = materials.model(true, "solid"), emit = vi.fn();
+  const tile = new MapTile(2, 0, 0, { flats: model, landmarks: [{ start: 0, model }] });
+  const ranges = new VertexRanges([["position", 3], ["color", 3]]);
+  for (const [scale, elevation] of [[4, .42], [1, .28], [1, .09]] as const) {
+    const input = frame(scale);
+    far.begin({ ...input, view: { ...input.view, front: [0, Math.sin(elevation), Math.cos(elevation)] } });
+    expect(far.active).toBe(false);
+    expect(far.landmarks(tile, ranges, emit)).toEqual([]);
+    far.draw(geometry, source, emit);
+    expect(emit).toHaveBeenCalledExactlyOnceWith(geometry, source);
+    emit.mockClear();
+  }
+  expect(renderer.render).not.toHaveBeenCalled();
+  expect(source.defines["INSTANCE_FADE"]).toBeUndefined();
+  far.dispose();
+  materials.dispose();
+});
+
+it("changes the dither on a tilt with no zoom or instance edits, then retires the idle atlas", () => {
+  const { materials, renderer, far } = setup();
+  const { geometry, stream } = instanceStream(model, 1);
+  geometry.instanceCount = 1;
+  stream.array[3] = .1;
+  stream.array[4] = 1;
+  const source = materials.model(true, "solid"), input = frame(1);
+  function draw(frontY: number) {
+    far.begin({ ...input, view: { ...input.view, front: [0, frontY, Math.sqrt(1 - frontY * frontY)] } });
+    const emit = vi.fn();
+    far.draw(geometry, source, emit);
+    return emit.mock.calls;
+  }
+  expect(draw(.45)).toHaveLength(1);
+  for (const y of [.375, .35, .325]) {
+    const calls = draw(y);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]![1].defines["INSTANCE_FADE"]).toBe(1);
+    expect(calls[0]![0].getAttribute("particleAlpha").getX(0)).toBeCloseTo((.4 - y) * 10);
+    expect(calls[1]![0].getAttribute("particleAlpha").getX(0)).toBeCloseTo((.4 - y) * 10 - 1);
+  }
+  for (let i = 0; i < 60; i++) expect(draw(.25)).toEqual([[geometry, source]]);
+  expect(renderer.render).toHaveBeenCalledTimes(1);
+  draw(.45);
+  expect(renderer.render).toHaveBeenCalledTimes(2);
+  far.dispose();
+  materials.dispose();
+});

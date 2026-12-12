@@ -1,7 +1,7 @@
 import { InterleavedBufferAttribute, Vector4, BufferAttribute, type BufferGeometry, InstancedBufferGeometry, type Material,
   type RawShaderMaterial } from "three";
 import { Atlas, bakeMaterial, type Baker } from "./impostor-atlas.ts";
-import { boundsOf, LANDMARK_DIAMETER, MAX_DIAMETER, meshShare, type Bounds } from "./impostor-view.ts";
+import { boundsOf, LANDMARK_DIAMETER, MAX_DIAMETER, meshShare, viewMeshShare, type Bounds } from "./impostor-view.ts";
 import { instanceStream } from "./tree-draws.ts";
 import { trafficInstanceFloats as stride } from "./shader-chunks.ts";
 import type { SceneFrame, Span } from "./scene-frame.ts";
@@ -15,7 +15,7 @@ still[3] = still[4] = still[24] = 1;
 type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
 type Emit = (geometry: BufferGeometry, material: Material) => void;
 type Stream = ReturnType<typeof instanceStream>;
-interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number }
+interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number; viewShare?: number }
 const atlasLimit = 12;
 const bounds = new WeakMap<Float32Array, Bounds>();
 function sphere(model: Float32Array): Bounds {
@@ -87,6 +87,10 @@ export class FarField {
   private frame!: Frame;
   private tick = 0;
   private baked = false;
+  private viewShare = 1;
+  private idle = 0;
+
+  get active(): boolean { return this.viewShare < 1; }
 
   constructor(renderer: Baker, materials: SceneMaterials) {
     this.renderer = renderer;
@@ -94,6 +98,13 @@ export class FarField {
   }
 
   begin(frame: Frame): void {
+    this.viewShare = frame.backdrop ? viewMeshShare(frame.view.scale, frame.view.front[1]) : 1;
+    if (!this.active) {
+      // Retire cold buffers once, without walking them on every close frame.
+      if (this.idle < 60 && ++this.idle === 60) this.release();
+      return;
+    }
+    this.idle = 0;
     this.frame = frame;
     this.tick++;
     this.baked = false;
@@ -148,9 +159,10 @@ export class FarField {
   }
 
   draw(part: BufferGeometry, material: RawShaderMaterial, emit: Emit): void {
+    if (!this.active) return emit(part, material);
     const position = part.getAttribute("position"), instance = part.getAttribute("itemAtScale");
     const mesh = part as InstancedBufferGeometry;
-    if (!this.frame.backdrop || !(position instanceof InterleavedBufferAttribute) || !(instance instanceof InterleavedBufferAttribute)
+    if (!(position instanceof InterleavedBufferAttribute) || !(instance instanceof InterleavedBufferAttribute)
       || part.hasAttribute("bones") || part.hasAttribute("surface") || part.hasAttribute("normal") || part.userData["cabin"])
       return emit(part, material);
     const model = position.data.array, data = instance.data.array;
@@ -164,16 +176,16 @@ export class FarField {
     const { view, ratio } = this.frame;
     const scale = view.perspective || view.front[1] < 0 ? NaN : view.scale * ratio;
     const cached = this.batches.get(part);
-    if (cached?.scale === scale && cached.version === instance.data.version && cached.near) {
+    if (cached?.scale === scale && cached.viewShare === this.viewShare && cached.version === instance.data.version && cached.near) {
       const known = this.atlases.get(model);
       if (known) {
         known.used = cached.used = this.tick;
-        if (cached.near.geometry.instanceCount) emit(cached.near.geometry, material);
+        if (cached.near.geometry.instanceCount) emit(cached.near.geometry, this.materials.split(material));
         emit(cached.far.geometry, known.pass(material));
         return;
       }
     }
-    if (scale > 0 && data[10] === 8 && allFar(data, count, 2 * b.radius * scale)) {
+    if (!this.viewShare && scale > 0 && data[10] === 8 && allFar(data, count, 2 * b.radius * scale)) {
       const atlas = this.atlas(model, false, part.index);
       if (!atlas) return emit(part, material);
       let held = this.cards.get(part);
@@ -188,12 +200,13 @@ export class FarField {
       const stretch = room === 8 ? Math.max(1, data[i + 11]! * Math.max(1, data[i + 24]!)) + Math.hypot(data[i + 14]!, data[i + 15]!) : 1;
       const diameter = this.diameter(data[i]! + s * (c * b.x - t * b.z), data[i + 1]! + s * b.y,
         data[i + 2]! + s * (t * b.x + c * b.z), b.radius * s * stretch);
-      const share = (room === 0 || room === 8) && data[i + 13]! <= 4 ? meshShare(diameter) : 1;
+      const share = (room === 0 || room === 8) && data[i + 13]! <= 4 ? Math.max(this.viewShare, meshShare(diameter)) : 1;
       if (share < 1 && !atlas) {
         atlas = this.atlas(model, false, part.index);
         if (!atlas) return emit(part, material);
         const batch = this.batch(part, count);
         batch.scale = scale;
+        batch.viewShare = this.viewShare;
         batch.version = instance.data.version;
         far = batch.far;
         near = batch.near = reserve(batch.near, model, count);
@@ -205,14 +218,16 @@ export class FarField {
       if (share < 1 && far) append(far, data, i, share - 1);
     }
     if (!atlas || !near || !far) return emit(part, material);
-    send(near, material, emit);
+    if (near.geometry.instanceCount) send(near, this.materials.split(material), emit);
     send(far, atlas.pass(material), emit);
   }
 
   landmarks(tile: MapTile, ranges: VertexRanges, emit: Emit): Span[] {
     const holes: Span[] = [];
+    if (!this.active) return holes;
     for (const { start, model } of tile.landmarks) {
-      const b = sphere(model), share = Math.round(meshShare(this.diameter(b.x, b.y, b.z, b.radius), LANDMARK_DIAMETER) * 16) / 16;
+      const b = sphere(model), diameter = this.diameter(b.x, b.y, b.z, b.radius);
+      const share = Math.round(Math.max(this.viewShare, meshShare(diameter, LANDMARK_DIAMETER)) * 16) / 16;
       if (share >= 1 || !b.radius) continue;
       const atlas = this.atlas(model, true);
       if (!atlas) continue;
@@ -225,7 +240,7 @@ export class FarField {
     return holes;
   }
 
-  dispose(): void {
+  private release(): void {
     for (const { card } of this.cards.values()) releaseCard(card);
     this.cards.clear();
     for (const atlas of this.atlases.values()) atlas.dispose();
@@ -233,8 +248,12 @@ export class FarField {
       batch.near?.geometry.dispose();
       batch.far.geometry.dispose();
     }
-    this.bake.dispose();
     this.atlases.clear();
     this.batches.clear();
+  }
+
+  dispose(): void {
+    this.release();
+    this.bake.dispose();
   }
 }

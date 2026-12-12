@@ -190,7 +190,11 @@ void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
 #endif
-  if(lodHidden() || (atmospherePass==0 && lodHidden(coverage))) discard;
+#ifdef INSTANCE_FADE
+  if(lodHidden(coverage)) discard;
+#else
+  if(lodHidden()) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){

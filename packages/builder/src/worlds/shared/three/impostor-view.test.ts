@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { boundsOf, LANDMARK_DIAMETER, LANDMARK_STEPS, LANDMARK_TEXELS, MAX_DIAMETER, meshShare, STEPS, TEXELS } from "./impostor-view.ts";
+import { boundsOf, LANDMARK_DIAMETER, LANDMARK_STEPS, LANDMARK_TEXELS, MAX_DIAMETER, meshShare, viewMeshShare, STEPS, TEXELS } from "./impostor-view.ts";
 import { FADE_STEPS } from "./map-tiles-fade.ts";
 
 // A spherical model's maximum movement under a rotation is its radius times
@@ -47,5 +47,17 @@ it("zooms through every dither step in both directions with one owner per pixel"
     }
     const steps = Array.from({ length: 17 }, (_, i) => i);
     expect([...sequence]).toEqual(direction > 0 ? steps : steps.reverse());
+  }
+});
+
+it("crosses all 16 overview fade steps on zoom and tilt", () => {
+  for (const axis of ["scale", "tilt"]) {
+    const steps = new Set<number>();
+    for (let i = 0; i <= 160; i++) {
+      const t = i / 160;
+      const weight = axis === "scale" ? viewMeshShare(2 + t * 1.5, .45) : viewMeshShare(1, .42 - t * .16);
+      steps.add(Math.round(FADE_STEPS * weight));
+    }
+    expect([...steps]).toEqual(Array.from({ length: 17 }, (_, i) => i));
   }
 });

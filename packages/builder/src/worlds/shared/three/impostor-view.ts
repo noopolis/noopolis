@@ -24,3 +24,10 @@ export function boundsOf(vertices: Float32Array): Bounds {
 export function meshShare(diameter: number, limit = MAX_DIAMETER): number {
   return Math.max(0, Math.min(1, 3 * diameter / limit - 2));
 }
+
+// In the middle tree band the quad and the original often draw together.
+// End the overview fade before a shallow view or a close-up reaches the
+// per-instance walk. frontY is the sine of the camera's elevation.
+export function viewMeshShare(scale: number, frontY: number): number {
+  return Math.max(meshShare(scale, 3.3), Math.min(1, Math.max(0, (.4 - frontY) * 10)));
+}
