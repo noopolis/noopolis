@@ -40,6 +40,13 @@ test("the opening plays in golden light and the story a few minutes before the l
   const early = filmPlan({ ...BAKKER, depart: GOLDEN - 5 }, "Amsterdam", { golden: GOLDEN });
   assert.ok(early[0]!.at!.minute < early[2]!.at!.minute);
   assert.equal(early[2]!.at!.label, "Amsterdam");
+  // A morning story opens in the morning's low sun, just before it, and says so.
+  const morning = filmPlan({ ...BAKKER, depart: 8 * 60 }, "Amsterdam", { golden: GOLDEN });
+  assert.deepEqual([morning[0]!.at!.minute, morning[0]!.caption, morning.at(-1)!.caption],
+    [8 * 60 - LEAD - 2, "The morning sun is low over Amsterdam.", "The morning goes on over Amsterdam."]);
+  // Before golden hour the opening waits for it; past it, the clock never goes round the day to find it again.
+  assert.equal(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN, now: 17 * 60 })[0]!.at!.minute, GOLDEN - GOLDEN_LEAD);
+  assert.equal(filmPlan(BAKKER, "Amsterdam", { golden: GOLDEN, now: 19 * 60 })[0]!.at!.minute, BAKKER.depart - LEAD - 2);
 });
 
 test("the messages go between the family, each from its facts, with an authored line that names no one else", () => {

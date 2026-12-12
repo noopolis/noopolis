@@ -47,7 +47,7 @@ export interface CityFilmDeps {
 }
 export interface CityFilm { play(): void; stop(): void; frame(raw: unknown): void; viewerShot(): void; readonly playing: boolean }
 
-const STEP_MS = 100, DIP_MS = 320, SETTLE_MS = 1600, SEEK_WAIT_MS = 10000;
+const STEP_MS = 100, DIP_MS = 320, SETTLE_MS = 1600, SEEK_WAIT_MS = 45000;
 // A cut shows its view once the view draws this many frames in a row within this budget: the first frames of a new view
 // build what it shows for the first time (map tiles, close bodies, an opened floor), and those stay behind the veil.
 const CALM_FRAMES = 3, CALM_FRAME_MS = 20;

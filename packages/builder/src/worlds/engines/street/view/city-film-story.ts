@@ -1,6 +1,7 @@
 // The story a real city's tour film tells: one household of the design, read from the trips its people make every day.
-// Someone leaves home near golden hour for a place where others of the family already are, so they meet there; whoever
-// stays home hears about it. Nothing is made up: who, where and when all come from the design, and the film shows the
+// Someone leaves home for a place where others of the family already are, so they meet there; whoever stays home hears
+// about it. With the clock's minute, the story is the one it reaches soonest (the clock jumps only a little to it), else
+// the one nearest golden hour. Nothing is made up: who, where and when all come from the design, and the film shows the
 // live city doing it. Pure: no clock, no DOM.
 import { minuteOf } from "./city-tour-cast.ts";
 
@@ -51,16 +52,23 @@ export function whereAt(person: FilmPerson, minute: number, home: string | undef
 export interface StoryOptions {
   /** The minute of the day the film wants its story near: golden hour. */
   golden: number;
-  /** The earliest and latest departure the film tells. */
+  /** The clock's minute of the day now: the story comes soonest after it, at any time of day. */
+  now?: number | undefined;
+  /** The earliest and latest departure the film tells (the evening, or the whole day from `now`). */
   from?: number;
   until?: number;
 }
 
+// How long before the departure the film opens, and the score a story loses per minute the clock must jump to it: a
+// jump runs the whole city ahead (about three seconds an hour), behind a title card.
+const OPENS = 10, JUMP_COST = 1 / 20;
+const ahead = (now: number, minute: number): number => ((minute - now) % 1440 + 1440) % 1440;
+
 /** The best story of the design, or undefined when no household has one: someone leaves home, alone, for a place where
  *  at least one of the family stays until well after they arrive. More family waiting there, more at home to tell, a
- *  place to eat or drink, a trip on foot or by bicycle and a time near golden hour make a better story. */
+ *  place to eat or drink, a trip on foot or by bicycle and a time near golden hour (or soon after `now`) make a better story. */
 export function filmStory(people: readonly FilmPerson[], groups: readonly FilmGroup[], options: StoryOptions): FilmStory | undefined {
-  const { golden, from = 15 * 60, until = 22 * 60 + 30 } = options, byId = new Map(groups.map(g => [g.id, g]));
+  const { golden, now } = options, { from = now === undefined ? 15 * 60 : 0, until = now === undefined ? 22 * 60 + 30 : 1440 } = options, byId = new Map(groups.map(g => [g.id, g]));
   let best: { story: FilmStory; score: number } | undefined;
   for (const household of groups.filter(g => g.groupType === "Household")) {
     const family = people.filter(p => p.teamIds.includes(household.id));
@@ -78,7 +86,7 @@ export function filmStory(people: readonly FilmPerson[], groups: readonly FilmGr
         const district = byId.get(household.parentId ?? "")?.name;
         const staying = others.filter(p => whereAt(p, depart, household.id) === household.id);
         const score = 4 * waiting.length + 2 * Math.min(2, staying.length) + (EATING.test(meet.buildingUse ?? "") || EATING.test(meet.name) ? 3 : 0) +
-          (/walk|bicycle|bike|cycle/i.test(trip.mode) ? 2 : 0) - Math.abs(depart - golden) / 30;
+          (/walk|bicycle|bike|cycle/i.test(trip.mode) ? 2 : 0) - (now === undefined ? Math.abs(depart - golden) / 30 : ahead(now, depart - OPENS) * JUMP_COST);
         if (best && score <= best.score) continue;
         best = { score, story: {
           family: surname(household, family), home: { id: household.id, name: household.name, ...(district && { district }) },

@@ -33,6 +33,16 @@ test("no story when nobody of the family is there, they leave together, or it is
   assert.equal(filmStory(family("11:00"), groups, { golden: 19 * 60, from: 16 * 60 }), undefined);
 });
 
+test("with the clock's minute, the story is the one it reaches soonest, at any time of day", () => {
+  const people = family().map(p => p.id === "joost" ? { ...p, trips: [trip("07:00", "home-visser", "library"), ...p.trips!] } : p);
+  people.push({ id: "anna", name: "Anna Visser", teamIds: ["home-visser"], trips: [trip("09:00", "home-visser", "library")] });
+  // At 08:30 Anna's morning trip to Joost at the library is half an hour off; Ingrid's evening one is ten hours off.
+  assert.equal(filmStory(people, groups, { golden: 19 * 60, now: 8 * 60 + 30 })?.leaver.first, "Anna");
+  assert.equal(filmStory(people, groups, { golden: 19 * 60, now: 17 * 60 })?.leaver.first, "Ingrid");
+  // Without the clock, the evening near golden hour.
+  assert.equal(filmStory(people, groups, { golden: 19 * 60 })?.leaver.first, "Ingrid");
+});
+
 test("a person is on the way during a trip and at its end after it", () => {
   const [ingrid] = family();
   assert.equal(whereAt(ingrid!, 18 * 60, "home-visser"), "home-visser");

@@ -42,6 +42,8 @@ export interface PlanOptions {
   golden: number;
   /** Whether the city has trams or trains near the meeting place, for the beat between the two halves. */
   transit?: boolean | undefined;
+  /** The clock's minute when the film starts: past golden hour, the opening plays just before the story instead. */
+  now?: number | undefined;
 }
 
 /** The longest any shot lasts, and the longest a shot that waits for the story may hold. */
@@ -83,18 +85,24 @@ function messages(story: FilmStory, city: string): Record<"leave" | "reply" | "h
   };
 }
 
-/** The film's shots, in story order. The opening flies over the city in golden light, and the story itself starts a
- *  few minutes before the leaver sets out; when that is later in the evening the clock jumps there between the two. */
-export function filmPlan(story: FilmStory, city: string, { golden, transit = true }: PlanOptions): FilmShot[] {
+// The part of the day a minute falls in, for the film's words.
+const dayPart = (minute: number): string => minute < 12 * 60 ? "morning" : minute < 17 * 60 ? "afternoon" : "evening";
+
+/** The film's shots, in story order. The opening flies over the city in golden light (the morning's, when the story is
+ *  before the evening's), and the story itself starts a few minutes before the leaver sets out; when that is later in
+ *  the day the clock jumps there between the two. */
+export function filmPlan(story: FilmStory, city: string, { golden, transit = true, now }: PlanOptions): FilmShot[] {
   const { leaver, waiting, staying, meet, home, family } = story, said = messages(story, city), there = list(waiting.map(w => w.first));
-  const start = story.depart - LEAD, open = Math.min(golden - GOLDEN_LEAD, start - 2);
+  const start = story.depart - LEAD, gold = golden - GOLDEN_LEAD, part = dayPart(start);
+  const ahead = (minute: number): number => now === undefined ? minute : ((minute - now) % 1440 + 1440) % 1440;
+  const open = ahead(gold) <= ahead(start - 2) ? Math.min(gold, start - 2) : start - 2;
   const shots: (FilmShot | false)[] = [
     { id: "opening", kind: "aerial", subject: { type: "city" }, min: 9, max: 10, enter: "cut", title: city,
-      caption: "The evening sun is low over " + city + ".", at: { minute: open, label: city } },
+      caption: "The " + dayPart(open) + " sun is low over " + city + ".", at: { minute: open, label: city } },
     { id: "home-descent", kind: "descent", subject: { type: "place", id: home.id }, min: 7, max: 8, enter: "fly", title: "The " + family + " family",
       caption: "The " + family + " family lives in " + (home.district ?? city) + "." },
     { id: "home", kind: "window", subject: { type: "place", id: home.id, person: leaver.id }, min: 6, max: STORY_CAP, until: "leaves", enter: "cut",
-      at: { minute: start, label: start - open > 30 ? "Later that evening" : city }, title: "At home", caption: leaver.first + " is at home" + (staying.length ? " with " + list(staying.map(s => s.first)) : "") + ", about to go out." },
+      at: { minute: start, label: start - open > 30 ? "Later that " + part : city }, title: "At home", caption: leaver.first + " is at home" + (staying.length ? " with " + list(staying.map(s => s.first)) : "") + ", about to go out." },
     { id: "leave", kind: "street", subject: { type: "person", id: leaver.id }, min: 8, max: 10, enter: "cut", title: leaver.first + " sets out",
       caption: leaver.first + " heads for " + meet.name + ".", message: said.leave },
     { id: "waiting", kind: "window", subject: { type: "place", id: meet.id, person: waiting[0]?.id }, min: 8, max: 10, enter: "cut", title: meet.name,
@@ -108,7 +116,7 @@ export function filmPlan(story: FilmStory, city: string, { golden, transit = tru
     { id: "together", kind: "window", subject: { type: "place", id: meet.id, person: leaver.id }, min: 10, max: 12, enter: "fly", title: "Together",
       caption: list([leaver.first, ...waiting.map(w => w.first)]) + " are together at " + meet.name + ".", message: said.here },
     { id: "finale", kind: "rise", subject: { type: "city" }, min: 9, max: 10, enter: "fly", title: city,
-      caption: "Evening settles over " + city + "." },
+      caption: part === "evening" ? "Evening settles over " + city + "." : "The " + part + " goes on over " + city + "." },
   ];
   return shots.filter((s): s is FilmShot => !!s);
 }
