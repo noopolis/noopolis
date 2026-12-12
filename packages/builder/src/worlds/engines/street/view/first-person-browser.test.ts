@@ -38,8 +38,11 @@ test("Amsterdam: see through a resident, exit, then walk clear of a facade and a
   });
   const bus = buses[0]?.at;
   assert.ok(bus, "There is a bus in the paused city");
+  const zoom = page.locator(".map-dock-camera [data-zoom]");
+  const skyScale = await zoom.textContent();
   await button.click();
   await done("eyes");
+  assert.equal(await zoom.textContent(), skyScale, "The sky zoom stays put while the perspective lens moves");
   assert.equal(await pane.getAttribute("data-following"), view.selected);
   assert.equal(await button.getAttribute("aria-pressed"), "true");
   const [x, , z] = (await pane.getAttribute("data-follow-at"))!.split(" ").map(Number);

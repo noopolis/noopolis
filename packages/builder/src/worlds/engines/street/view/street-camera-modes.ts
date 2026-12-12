@@ -10,7 +10,7 @@ import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
   blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
-import { clearSpot, firstPersonPose, walkGlide, walkOrigin, walkSpace, walkStep, type WalkFloor } from "../layout/first-person.ts";
+import { clearSpot, firstPersonPose, matchSky, walkGlide, walkOrigin, walkSpace, walkStep, type WalkFloor } from "../layout/first-person.ts";
 import { firstPersonInput, editable } from "./first-person-input.ts";
 import { drawScale, type StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
@@ -315,13 +315,19 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     const want = now - insetAt < INSET_MS ? inset : 0;
     lift += (want - lift) * (1 - Math.exp(-dt / .35));
     if (Math.abs(want - lift) > .5) tick();
-    const drawn = liftedPose(pose!, h, lift);
+    const lifted = liftedPose(pose!, h, lift), walking = firstPerson() || ascending;
+    const drawn = walking && glide ? matchSky(lifted, SKY_FOV) : lifted;
     // Where the eye stands as drawn, for tests and captures (data-follow-at has the subject).
     const eye = drawn.eye.map(n => n.toFixed(2)).join(" ");
     if (d.pane.dataset["cameraEye"] !== eye) d.pane.dataset["cameraEye"] = eye;
     const angles = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
-    const camera = eyeCamera(drawn.eye, angles.yaw, angles.tilt, drawn.fov, w, h, firstPerson() ? Math.max(240, reach + 16) : reach + FAR);
-    if (camera.perspective && (firstPerson() || ascending)) {
+    const camera = eyeCamera(drawn.eye, angles.yaw, angles.tilt, drawn.fov, w, h, walking ? Math.max(240, reach * 1.6) : reach + FAR);
+    if (camera.perspective && walking) {
+      // Keep depth precision around the buildings even with the lens far back.
+      if (drawn !== lifted) {
+        camera.perspective.near += Math.hypot(...minus(drawn.eye, lifted.eye)) / 2;
+        camera.perspective.airEye = lifted.eye;
+      }
       camera.perspective.walkingTo = ascending && glide ? glide.from.eye : goal.eye;
       const viewer = (mode === "eyes" || ascending) && d.follow.entry();
       if (viewer) camera.perspective.viewer = viewer.id;

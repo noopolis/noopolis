@@ -119,3 +119,13 @@ export function walkGlide(sky: ShotPose, ground: ShotPose, fraction: number): Sh
   return { eye, look: [eye[0] + aim.look[0] - aim.eye[0], aim.look[1], eye[2] + aim.look[2] - aim.eye[2]],
     fov: sky.fov * (ground.fov / sky.fov) ** fraction };
 }
+
+// A dolly zoom at the sky end of the glide. The parallel map has no perspective at all. Backing the eye away
+// while narrowing its field keeps the scale at the centre fixed and brings the edges into registration too.
+export function matchSky(pose: ShotPose, skyFov: number): ShotPose {
+  if (pose.fov >= skyFov + 6) return pose;
+  const { eye, look, fov } = pose;
+  const k = 1 - .98 * (1 - Math.max(0, fov - skyFov) / 6) ** 2;
+  const back = (i: 0 | 1 | 2): number => look[i] + (eye[i] - look[i]) / k;
+  return { eye: [back(0), back(1), back(2)], look, fov: Math.atan(Math.tan(fov * Math.PI / 360) * k) * 360 / Math.PI };
+}

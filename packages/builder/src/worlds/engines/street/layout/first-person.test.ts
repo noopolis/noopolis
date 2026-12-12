@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eyeCamera, sceneCamera, type WorldFloor } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE, WALK_Y } from "./city-map-levels.ts";
-import { clearSpot, firstPersonPose, walkGlide, walkOrigin, walkSpace, walkStep } from "./first-person.ts";
+import { clearSpot, firstPersonPose, matchSky, walkGlide, walkOrigin, walkSpace, walkStep } from "./first-person.ts";
 import { vehicleObstacles } from "./street-shot-world.ts";
 import type { StreetBuilding, StreetScene } from "./street-scene.ts";
 import type { CityMap } from "./city-map-data.ts";
@@ -25,6 +25,16 @@ describe("first person", () => {
     expect(run[0]).toBeCloseTo(-3.5 / 2.4);
     const camera = eyeCamera(run, Math.PI / 2, 0, 64, 800, 600);
     expect(camera.project([run[0] - 1, run[1], run[2]]).x).toBeCloseTo(400);
+  });
+
+  it("matches the parallel map to within a pixel at both ends of a glide", () => {
+    const sky = { eye: [0, 0, 100], look: [0, 0, 0], fov: 14 } as const;
+    const { eye, fov } = matchSky(sky, 14);
+    const lens = eyeCamera(eye, 0, 0, fov, 800, 600, eye[2] * 2);
+    const scale = 300 / (100 * Math.tan(14 * Math.PI / 360));
+    for (const z of [-10, 0, 10]) expect(Math.abs(lens.project([14, 0, z]).x - (400 + 14 * scale))).toBeLessThan(1);
+    const ground = firstPersonPose([0, 0, 0], 1, 0, .04);
+    expect(matchSky(ground, 14)).toBe(ground);
   });
 
   it("descends vertically as it enters a narrow street, with the same endpoints as the other shots", () => {

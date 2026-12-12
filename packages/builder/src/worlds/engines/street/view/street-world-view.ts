@@ -231,7 +231,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     }, !!target || !!landmark || follow.active || shots.firstPerson, activeFocus, occluders.spans, agentPt ? sections : undefined);
     if (moving) live.moveCamera();
     const zoom = zoomReadout(view.w * CITY_UNIT / view.scale, view.scale / worldFit);
-    if (badge.dataset["zoomLevel"] !== zoom.level) Object.assign(badge, { textContent: zoom.text, title: zoom.title }).dataset["zoomLevel"] = zoom.level;
+    if (!view.perspective?.walkingTo && badge.dataset["zoomLevel"] !== zoom.level) Object.assign(badge, { textContent: zoom.text, title: zoom.title }).dataset["zoomLevel"] = zoom.level;
     minimap?.update(view, follow.position());
     tour?.ready();
   }

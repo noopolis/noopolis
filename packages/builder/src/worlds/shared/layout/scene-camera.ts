@@ -17,6 +17,8 @@ export interface EyeProjection {
   far: number;
   /** A first-person shot keeps detail resident around this destination, including on approach. */
   walkingTo?: Vec3;
+  /** Physical viewpoint for haze while the lens moves back to match the parallel map. */
+  airEye?: Vec3;
   /** The person looking through this eye, omitted from the drawing. */
   viewer?: string;
 }

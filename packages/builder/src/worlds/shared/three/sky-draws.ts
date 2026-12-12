@@ -114,7 +114,7 @@ export class SkyDraws {
     u.skySun.value[0] = sun[0]; u.skySun.value[1] = sun[1]; u.skySun.value[2] = sun[2];
     u.skyAir.value[0] = KOSCHMIEDER / air.visibility * unit; u.skyAir.value[1] = PARALLEL_HAZE; u.skyAir.value[2] = 1;
     for (let i = 0; i < 3; i++) u.skyMirror.value[i] = tones.mirror[i] ?? 0;
-    const eye = view.perspective?.eye;
+    const eye = view.perspective?.airEye ?? view.perspective?.eye;
     u.skyEye.value[0] = eye?.[0] ?? 0; u.skyEye.value[1] = eye?.[1] ?? 0; u.skyEye.value[2] = eye?.[2] ?? 0; u.skyEye.value[3] = eye ? 1 : 0;
     u.skyFront.value[0] = view.front[0]; u.skyFront.value[1] = view.front[1]; u.skyFront.value[2] = view.front[2];
     // Without weather the old haze stays off and the axis measures plain distance (with weather prepare sets it).
