@@ -91,9 +91,10 @@ function bodyUnit(camera: Pick<SceneCamera, "scale" | "perspective">, p: { depth
   return (eye ? eye.focal / Math.max(eye.near, -(p.depth ?? 0)) : camera.scale) * scale;
 }
 
-/** Whether a body this size at this place draws its near model (the painters' detail swap). */
-export function drawnNear(camera: Pick<SceneCamera, "scale" | "perspective" | "project">, at: Point, scale: number): boolean {
-  return bodyUnit(camera, camera.project(at), scale) * 1.2 >= detailHeight;
+/** Whether a body this size at this place draws its near model (the painters' detail swap), or (`close`) may draw its
+ *  closest one. */
+export function drawnNear(camera: Pick<SceneCamera, "scale" | "perspective" | "project">, at: Point, scale: number, close = false): boolean {
+  return bodyUnit(camera, camera.project(at), scale) * 1.2 >= (close ? closeHeight : detailHeight);
 }
 
 function inSection(mesh: CityMesh, id: string, layer: FrameLayer | undefined): boolean {

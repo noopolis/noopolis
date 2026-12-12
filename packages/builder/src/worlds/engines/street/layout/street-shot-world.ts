@@ -1,7 +1,7 @@
 // Where a street camera's eye may stand on a real map: out of the map's buildings (walls and roofs), clear of the
 // vehicles and people passing, and, when its subject is indoors, inside that building's floor. Plain geometry over
 // the baked map (street-shot.ts asks it).
-import { metres, pointInRing, roadVehicleSize, toPlan, type Point } from "../../../shared/layout/index.ts";
+import { inFootprint, metres, roadVehicleSize, toPlan, type Point } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
 import type { StreetBuilding } from "./street-scene.ts";
 import { cityMapFor } from "./city-map-crop.ts";
@@ -73,8 +73,8 @@ export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: 
         return Math.abs(x - building.x) < half && Math.abs(z - building.z) < depth;
       }
       // Plan points are the frame's origin plus an offset; its rings are about the origin.
-      const [px, , pz] = toPlan(frame, [x, 0, z]), outer = frame.rings[0];
-      return !!outer && pointInRing([px - frame.x, pz - frame.z], outer);
+      const [px, , pz] = toPlan(frame, [x, 0, z]);
+      return inFootprint([px - frame.x, pz - frame.z], frame.rings);
     };
     return { open: (x, y, z) => y > base + .05 && y < ceiling - .08 && inFloor(x, z) && !blocked(x, y, z), ...blocks };
   }
@@ -86,8 +86,7 @@ export function shotWorld(map: CityMap | undefined, room?: ShotRoom, obstacles: 
       if (y < map.groundOffset(x, z) + .05) return false;
       for (const b of map.buildingsNear(x, z)) {
         if (b.hidden || b.outline || y > b.top + ROOF_CLEARANCE || y < b.base - ROOF_CLEARANCE) continue;
-        const [outer] = b.rings;
-        if (outer && pointInRing([x, z], outer)) return false;
+        if (inFootprint([x, z], b.rings)) return false;
       }
       return true;
     },

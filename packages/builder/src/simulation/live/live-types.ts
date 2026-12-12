@@ -214,7 +214,7 @@ export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
-  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  step(actions: unknown[], observation?: "full" | "summary"): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
@@ -345,7 +345,8 @@ export interface LiveStep {
 }
 export interface LiveSession {
   step(loop?: number): LiveStep;
-  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean,
+    onEvents?: (events: readonly SimEvent[]) => void): LiveStep;
   readonly wasmCoreActive: boolean;
   readonly supportsCoarseSeek: boolean;
   warnings: string[];

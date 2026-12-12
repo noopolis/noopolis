@@ -333,7 +333,7 @@ pointer opened in full.
   and clock shifted onto one count, so memory stays what one day holds. `createSession`, exports and the run download
   still play one world of `settings.ticks`, as `simfile run --local` does; the download records the ticks played, within
   the first pass. The timeline counts days and, past the first, keeps the last 24 hours.
-- Golden renders: `scripts/render-snapshots.test.ts` compares each skin preset
+- Golden renders: `scripts/render-snapshots-browser.test.ts` compares each skin preset
   with `scripts/__snapshots__/<skin>-<platform>.png`. After an intended visual
   change, run `NOOPOLIS_UPDATE_SNAPSHOTS=1 pnpm test:browser`, look at the new
   images and commit them.

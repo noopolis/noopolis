@@ -72,6 +72,19 @@ afterEach(() => {
 });
 
 describe("SunShadowPass", () => {
+  test("only drops casters wholly outside the light, then restores them on reentry", () => {
+    pinQuality("high");
+    const stub = makeStubRenderer(), pass = new SunShadowPass(stub.renderer);
+    const bounds = { x: 10000, y: 1, z: 0, dx: 1, dy: 1, dz: 1 };
+    const casters = [{ ...makeCaster(), bounds }, { ...makeCaster(), bounds: { ...bounds, dx: 10001 } }, makeCaster(true)];
+    pass.render(clearDawnSun(), makeView(), 400, casters, "away");
+    assert.deepEqual(stub.lastScene!.children.map(mesh => mesh.visible), [false, true, true]);
+    bounds.x = 0;
+    pass.render(clearDawnSun(), makeView(), 400, casters, "home");
+    assert.deepEqual(stub.lastScene!.children.map(mesh => mesh.visible), [true, true, true]);
+    pass.dispose();
+  });
+
   test("a street view looking above the horizon keeps the nearby paving and galleries in the shadow map", () => {
     pinQuality("high");
     const pass = new SunShadowPass(makeStubRenderer().renderer);

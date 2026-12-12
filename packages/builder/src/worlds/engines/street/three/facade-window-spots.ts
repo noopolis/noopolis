@@ -11,7 +11,8 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
-import { covers, dressedShells, heightAt, skippedBuilding, type Shell } from "./city-backdrop-buildings.ts";
+import { dressedShells, heightAt, skippedBuilding, type Shell } from "./city-backdrop-buildings.ts";
+import { covers } from "./city-backdrop-roof-line.ts";
 import type { PartyWalls } from "./city-backdrop-party.ts";
 import { facadeWall } from "./city-backdrop-facades.ts";
 import { hashOf } from "./city-backdrop-sink.ts";
@@ -66,23 +67,28 @@ function openWalls(shell: Shell, party: PartyWalls<Shell>): OpenWall[] {
   return walls;
 }
 
+/** A home the view opens: a point in its building, and the floor its household lives on, in world height. */
+export interface OpenedHome { at: Point2; floorY: number }
+
 /** Every spot at a lit window on the open walls of the buildings within `reach` of `centre`, nearest first, leaving
- * out the buildings `skip` holds a point of (a home the view opens, which still covers its neighbours' walls). */
-export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: readonly Point2[] = []): WindowSpot[] {
+ * out the buildings `skip` holds a home in (the view opens it, and it still covers its neighbours' walls). */
+export function windowSpots(map: CityMap, centre: Point2, reach: number, skip: readonly OpenedHome[] = []): WindowSpot[] {
   const streetscape = cityStreetscape(map.city), mode = streetscape?.buildingDressing === "classical-masonry" ? 1
     : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
   if (mode === 1) return [];
   const drawn = (b: MapBuilding): boolean => !skippedBuilding(b, NONE) && (b.rings[0]?.length ?? 0) >= 3;
   const byIndex = new Map(map.buildings.map((b) => [b.index, b]));
   const outlineOf = (part: MapBuilding): MapBuilding | undefined => part.partOf === undefined ? undefined : byIndex.get(part.partOf);
-  const near = map.buildingsNear(centre[0], centre[1], reach).filter((b) => drawn(b) && !skip.some((p) => inFootprint(p, [b.rings[0]!])));
+  const homesIn = (b: MapBuilding): OpenedHome[] => skip.filter((home) => inFootprint(home.at, [b.rings[0]!]));
   const spots: WindowSpot[] = [], plain: MapBuilding[] = [];
-  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass.
-  for (const b of near) {
-    const whole = landmarkOwner(map, b, outlineOf(b));
-    if (!whole) { plain.push(b); continue; }
+  // A landmark draws as its own model: people come out on its balconies, before its own (shut) glass. One a household
+  // lives in (Palacio Raggio's flats) keeps the balconies below the household's floor: the view cuts the rest away.
+  for (const b of map.buildingsNear(centre[0], centre[1], reach).filter(drawn)) {
+    const whole = landmarkOwner(map, b, outlineOf(b)), homes = homesIn(b);
+    if (!whole) { if (!homes.length) plain.push(b); continue; }
     if (!drawsLandmark(b, whole)) continue;
-    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => spots.push({ id: `${whole.index}.lm.${i}`,
+    const below = Math.min(Infinity, ...homes.map((home) => home.floorY));
+    mapLandmark(map, whole)?.balconies?.(map, whole).forEach(({ at: [x, y, z], out }, i) => y >= below || spots.push({ id: `${whole.index}.lm.${i}`,
       building: b.index, at: [x, Math.max(GROUND_Y, y), z], heading: Math.atan2(out[1], out[0]), out, balcony: true, storey: 1,
       reach: Math.hypot(x - centre[0], z - centre[1]), wall: [x, y, z], half: .3, head: 1.2, tight: false, shut: true }));
   }

@@ -193,14 +193,17 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
         existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string): void => {
+        if (id === eye?.viewer) return;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
         const screenX = perspective ? perspective.x : ox + (x * rx + y * ry + z * rz) * pixelsPerUnit;
-        if (screenX < -margin || screenX > w + margin) return;
-        const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
-        if (screenY < -margin || screenY > h + margin) return;
-        drawnWalkers++;
+        // At arm's length the feet can leave the screen while the face still fills it.
         const tall = perspective ? pixelsAt(1.2, perspective.depth) : robotPx;
+        const pad = eye?.walkingTo ? Math.max(margin, tall) : margin;
+        if (screenX < -pad || screenX > w + pad) return;
+        const screenY = perspective ? perspective.y : oy + (x * dx + y * dy + z * dz) * pixelsPerUnit;
+        if (screenY < -pad || screenY > h + pad) return;
+        drawnWalkers++;
         const { dotAlpha, robotAlpha } = perspective ? walkerLod(tall, !named, lod) : named ? namedLod : crowdLod;
         if (dotAlpha > 0) {
           ensureDotCapacity(dotCount + 1);

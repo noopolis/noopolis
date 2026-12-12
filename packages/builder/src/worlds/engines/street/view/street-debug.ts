@@ -28,6 +28,7 @@ export interface StreetDebugDeps {
   live: StreetPlayback;
   pane: HTMLElement;
   camera(): SceneCamera | undefined;
+  surfaceAt(camera: SceneCamera, x: number, y: number): WorldVec | null;
   overlay(): StreetOverlay | null | undefined;
   faded(): ReadonlySet<string> | undefined;
   // Sets the scope the camera frames, as a visit does, and stops whatever moves the camera.
@@ -55,10 +56,10 @@ export function streetDebug(d: StreetDebugDeps): WorldDebug {
   function actorProbe(actor: StreetActor): WorldProbe | null {
     const id = actorId(actor);
     if (!id) return null;
-    const at = vec(actor.at);
+    const at = vec(actor.at), origin = located(id);
     if (actor.vehicleId && !actor.body) {
       const pose = live.vehicles().get(actor.vehicleId);
-      return { kind: "vehicle", id, name: actor.mode ?? pose?.vehicleModel, at, layer: at && where(at),
+      return { kind: "vehicle", id, name: actor.mode ?? pose?.vehicleModel, origin, layer: at && where(at),
         look: plainFacts({ model: pose?.vehicleModel, mode: pose?.mode ?? actor.mode, service: pose?.service, driver: pose?.driver }),
         pose: plainFacts(pose, ["id", "vehicleModel"]) };
     }
@@ -66,7 +67,7 @@ export function streetDebug(d: StreetDebugDeps): WorldDebug {
     const kind = !lookId || ROBOTS.test(lookId) ? "robot" : ANIMALS.test(lookId) ? "animal" : "person";
     const pose = live.agentPose(id), inside = record(pose?.["inside"]);
     return { kind, id, name: nameOf(id), place: typeof inside?.["id"] === "string" ? inside["id"] + " floor " + String(inside["floor"]) : undefined,
-      at, layer: at && where(at),
+      origin, layer: at && where(at),
       look: plainFacts({ look: lookId ?? "robot", lookPose: look?.["pose"], hardware: body?.["hardware"], scale: actor.scale }),
       pose: plainFacts({ ...plainFacts(pose, ["id"]), posture: body?.["posture"], activity: body?.["activity"], heading: body?.["heading"], step: actor.step }) };
   }
@@ -81,7 +82,7 @@ export function streetDebug(d: StreetDebugDeps): WorldDebug {
         if (gap < distance) {
           distance = gap;
           best = { kind: "fixture", id: fixture.id ?? overlay.id + "/fixture/" + i, name: fixture.name, place: overlay.id + " floor " + inside.index,
-            at: vec(fixture.at), layer: "cutaway " + overlay.id + " floor " + inside.index, pose: { heading: round(fixture.heading) } };
+            layer: "cutaway " + overlay.id + " floor " + inside.index, pose: { heading: round(fixture.heading) } };
         }
       });
       if (best) return best;
@@ -89,9 +90,9 @@ export function streetDebug(d: StreetDebugDeps): WorldDebug {
     const faded = d.faded();
     const id = placeAt(mesh, camera, x, y, overlay ?? (faded ? { layers: [], ghostIds: faded } : null));
     if (id) {
-      const owner = mesh.owners.get(id), b = building(id), at = vec(owner ? owner.min.map((n, i) => (n + (owner.max[i] ?? n)) / 2) : b?.anchor);
+      const owner = mesh.owners.get(id), b = building(id);
       const kind = buildings.has(id) || id.startsWith("map/") ? "building" : project.teams.some(t => t.id === id) ? "place" : "building part";
-      return { kind, id, name: nameOf(id) ?? b?.name, place: b?.district, at,
+      return { kind, id, name: nameOf(id) ?? b?.name, place: b?.district,
         layer: owner ? "scene" : "cutaway " + (overlay?.id ?? "") + " floor " + (inside?.index ?? 0), look: plainFacts({ use: b?.use, kind: b?.kind }) };
     }
     const visit = visits.pick(camera, x, y);
@@ -105,7 +106,11 @@ export function streetDebug(d: StreetDebugDeps): WorldDebug {
     const district = live.districtAt(x, y);
     if (district) return { kind: "district", id: district, name: nameOf(district), layer: "district titles" };
     const actor = live.actorAt(x, y);
-    return (actor && actorProbe(actor)) || sceneProbe(camera, x, y);
+    // Selection keeps its existing priority and hit boxes. Position comes from the rendered surface.
+    const selected = (actor && actorProbe(actor)) || sceneProbe(camera, x, y);
+    const at = d.surfaceAt(camera, x, y);
+    if (selected) return { ...selected, at: at ?? ground(camera, x, y) };
+    return at && { kind: "ground", id: "ground", at, layer: where(at) };
   }
 
   function located(id: string): WorldVec | undefined {

@@ -12,7 +12,7 @@ import { hasBodies, interiorMesh } from "./city-interiors.ts";
 import { buildingFloor } from "./building-floor.ts";
 import { projectWalkFloor } from "./indoor-walk.ts";
 import { footprintFloor, footprintFloorInSteps, isFramed } from "./footprint-floor.ts";
-import { inOneStep, type WorkSteps } from "../../core/index.ts";
+import { finishSteps, inOneStep, type WorkSteps } from "../../core/index.ts";
 import { frameBox, headingToWorld, toWorld } from "./place-frame.ts";
 import type { PlaceFrame } from "./place-frame.ts";
 
@@ -80,9 +80,9 @@ export interface WorldFloor extends WalkFloor {
 }
 export type FullWorldFloor = WorldFloor & { robotBodies: SeatedBody[] };
 
-// The same floor in steps: a footprint's room a step, any other at once.
-export function floorInPlanInSteps(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorkSteps<WorldFloor> {
-  return isFramed(place) ? footprintFloorInSteps(place, index, mesh) : inOneStep(() => floorInPlan(place, index, mesh));
+// The same floor in steps: a footprint's room a step, any other at once. Unless `lit`, home rooms skip their baked light.
+export function floorInPlanInSteps(place: CutawayPlace, index: number, mesh: MeshSink | undefined, lit = true): WorkSteps<WorldFloor> {
+  return isFramed(place) ? footprintFloorInSteps(place, index, mesh, lit) : inOneStep(() => floorInPlan(place, index, mesh));
 }
 
 // A floor in its building's plan: the world itself for a grid building, the footprint's frame for one at an angle.
@@ -150,6 +150,13 @@ export function* floorInWorldInSteps(place: CutawayPlace, index: number): WorkSt
   return { ...world, faces, robotBodies: world.robotBodies ?? [] };
 }
 const TURN_FACES = 1500;
+
+/** A floor's faces in the world without a home room's baked light, for what reads only where they stand (the solids a
+ *  street camera's sight runs into): the bake is most of a big floor's cost. */
+export function floorFacesInWorld(place: CutawayPlace, index: number): readonly MeshFace[] {
+  const { faces, frame } = finishSteps(floorInPlanInSteps(place, index, undefined, false));
+  return frame ? faces.map((face) => ({ ...face, points: face.points.map((p) => toWorld(frame, p)) })) : faces;
+}
 
 export function floorInWorld(place: CutawayPlace, index: number): FullWorldFloor;
 export function floorInWorld(place: CutawayPlace, index: number, mesh: MeshSink | undefined): WorldFloor;

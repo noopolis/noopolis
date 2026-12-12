@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -14,7 +14,7 @@ const ORDER_RULES = /^(simulation|worlds)-(?!facades$|root-facades$)/;
 const FACADE_RULES = /^(worlds-facades|worlds-root-facades|not-own-barrel)$/;
 
 async function violations(files: Record<string, string>, rules = ORDER_RULES): Promise<string[]> {
-  const dir = await mkdtemp(path.join(tmpdir(), "noopolis-rules-"));
+  const dir = await mkdtemp(path.join(await realpath(tmpdir()), "noopolis-rules-"));
   try {
     for (const [file, text] of Object.entries(files)) {
       await mkdir(path.dirname(path.join(dir, file)), { recursive: true });

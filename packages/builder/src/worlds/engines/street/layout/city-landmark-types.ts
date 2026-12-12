@@ -77,6 +77,17 @@ export interface MapLandmark {
   trackDeck?(map: CityMap, b: MapBuilding, x: number, z: number): boolean;
   // `name`: the place that stands in it, when one does (a café in a tower names its counter after itself).
   plan(map: CityMap, b: MapBuilding, own: readonly (readonly StreetRoom[])[], name?: string): LandmarkPlan;
+  // How a household's flat stands in it, when it houses flats: the outline it is planned in when not the whole
+  // building's, the plan's axis and each storey's floor (plus the top one's ceiling) at its true height. Without it a household lives in the landmark's own plan.
+  home?(map: CityMap, b: MapBuilding): LandmarkHome;
+}
+
+export interface LandmarkHome {
+  rings?: readonly (readonly Point2[])[];
+  // The stretches of that outline shared with the next flat, where no window opens.
+  party?: readonly (readonly [Point2, Point2])[];
+  axis: Point2;
+  levels: readonly number[];
 }
 
 /** What a landmark's plan sets of its footprint's planning, beside the outline, door, height and scale. */

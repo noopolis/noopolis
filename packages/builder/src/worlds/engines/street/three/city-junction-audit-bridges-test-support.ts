@@ -11,7 +11,7 @@ import { BackdropSink } from "./city-backdrop-sink.ts";
 import { backdropWayWidth } from "./city-backdrop-lines.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 import { TRAM_BED_HALF } from "../layout/city-map-way-width.ts";
-import { onBridgeArea } from "./city-bridge-decks.ts";
+import { onBridgeArea } from "../layout/city-bridge-decks.ts";
 
 const CELL = 8;
 
