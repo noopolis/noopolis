@@ -13,8 +13,9 @@ export function loadTreeAsset(kind: string): Promise<void> {
   let request = requests.get(kind);
   if (!request) {
     pending++;
-    request = loadModelFile("trees/" + kind).then(async (bytes) => {
-      files.set(kind, (await readGlbSliced(bytes)).meshes);
+    request = Promise.all([loadModelFile("trees/" + kind), import("three/examples/jsm/libs/meshopt_decoder.module.js")]).then(async ([bytes, { MeshoptDecoder }]) => {
+      await MeshoptDecoder.ready;
+      files.set(kind, (await readGlbSliced(bytes, MeshoptDecoder.decodeGltfBuffer)).meshes);
     }).finally(() => { pending--; });
     requests.set(kind, request);
   }
