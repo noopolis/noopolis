@@ -28,7 +28,7 @@ export interface PaintOverlay extends Overlay {
 export interface PaintMotion { reducedMotion?: boolean | undefined; tick?: number | undefined }
 
 export interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[]; ids?: Set<string> }
-export interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean }
+export interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean }
 
 // The pixel buffers of one canvas size: the live frame and its clean backdrop, with depth and emission.
 export interface Buffers {

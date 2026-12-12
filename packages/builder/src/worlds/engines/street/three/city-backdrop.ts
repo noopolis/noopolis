@@ -22,7 +22,8 @@ import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-u
 import { inFootprint } from "../../../shared/layout/index.ts";
 import type { Backdrop, BuildingPrism, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
-import { drawBuildings, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -130,7 +131,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
-        build: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
+        build: (column, row) => finishSteps(houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options)),
+        buildInSteps: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),
       },
       cityDetail(() => {
         if (!index.detail) throw new Error("The backdrop's index is still being built");
@@ -200,14 +202,14 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
 }
 
-function houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): TileData {
+function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
   const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
   const owned = index.houses.get(key) ?? [];
   if (owned.length) {
     let [x0, x1, z0, z1] = [Infinity, -Infinity, Infinity, -Infinity];
     for (const { box } of owned) [x0, x1, z0, z1] = [Math.min(x0, box[0]), Math.max(x1, box[1]), Math.min(z0, box[2]), Math.max(z1, box[3])];
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
-    drawBuildings(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
+    yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
   return { flats: sink.result(), facades: facades.result(), spans };
 }

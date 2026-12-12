@@ -11,7 +11,8 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview } from "../layout/city-overview-format.ts";
 import { pageKey, pageOf } from "../layout/city-pages.ts";
 import { screenToPlane } from "../../../shared/layout/index.ts";
-import type { Backdrop, LightMap, TileBox, TileLevel, TileSource } from "../../../shared/three/index.ts";
+import { levelSteps, type Backdrop, type LightMap, type TileBox, type TileData, type TileLevel, type TileSource } from "../../../shared/three/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { groundPalette } from "./city-ground-layers.ts";
@@ -75,16 +76,19 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
       const x = grid.left + column * inherited.size, z = grid.near + row * inherited.size;
       return [x, x + inherited.size, z, z + inherited.size];
     },
-    build(column, row) {
-      const found = drawer(inherited.size, column, row);
-      if (!found) return { flats: new Float32Array(0) };
-      const data = found[0].tiles.levels[index]!.build(found[1], found[2]);
-      if (found[3] || !data.spans) return data;
-      const rest = { ...data };
-      delete rest.spans;
-      return rest;
-    },
+    build: (column, row) => finishSteps(pageSteps(index, inherited.size, column, row)),
+    buildInSteps: (column, row) => pageSteps(index, inherited.size, column, row),
   });
+  // A tile of a page drawn by the page's own level, in that level's steps.
+  function* pageSteps(index: number, tileSize: number, column: number, row: number): WorkSteps<TileData> {
+    const found = drawer(tileSize, column, row);
+    if (!found) return { flats: new Float32Array(0) };
+    const data = yield* levelSteps(found[0].tiles.levels[index]!, found[1], found[2]);
+    if (found[3] || !data.spans) return data;
+    const rest = { ...data };
+    delete rest.spans;
+    return rest;
+  }
   const start = (key: string): void => {
     pages.set(key, { state: "loading" });
     loading++;
@@ -111,6 +115,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
       ...level, from: 0, until: PAGES_FROM,
       box: (column, row) => working.has(pageOfTile(level.size, column, row)) ? level.box(...local(column, row)) : null,
       build: (column, row) => level.build(...local(column, row)),
+      buildInSteps: (column, row) => levelSteps(level, ...local(column, row)),
     };
   };
   const tiles: TileSource = {

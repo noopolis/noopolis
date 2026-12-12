@@ -8,7 +8,7 @@ import {
   interiorKitVersion,
 } from "../layout/index.ts";
 import { requestInteriorKit } from "./interior-kit-files.ts";
-import type { WorkSteps } from "../../core/index.ts";
+import { finishSteps, type WorkSteps } from "../../core/index.ts";
 
 export function cutawayAmount(place: { kind: string; shell: { width: number; depth: number }; frame?: PlaceFrame | undefined } | null | undefined,
   camera: AxisView, streetScale = 0): number {
@@ -140,7 +140,10 @@ const WALL_CAP = 2.2;
 // How far in front of a building's middle a wall stands to count as on the camera's side.
 const FRONT_HALF = .05;
 
-function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): Section {
+// A landmark's shell has thousands of faces: the cut goes through them a few hundred a step.
+const SECTION_FACES = 400;
+
+function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, facing: ReturnType<typeof facingOf>): WorkSteps<Section> {
   const { shell, x, z, frame } = place,
     { base, ceiling } = floor,
     { frontX, frontZ, toward } = facing;
@@ -157,7 +160,9 @@ function section(place: CutawayPlace, floor: FullWorldFloor, owner: MeshOwner, f
       : footprintWalls(frame, sill, Math.min(ceiling, base + WALL_CAP), floor.partitions, toward)
     : floorWalls(x, z, shell.width, shell.depth, sill, ceiling, floor.partitions, frontX, frontZ);
   const cutBottom = base - 0.55;
+  let cut = 0;
   for (const face of owner.faces) {
+    if (++cut % SECTION_FACES === 0) yield;
     if (frame && underground) {
       // Underground station shell: clip earth walls cleanly at this level's cut depth, peel camera-facing earth walls
       // down to the cut floor, and keep far earth strata walls, utilities and concrete trims visible up to street level.
@@ -250,7 +255,8 @@ const FLOOR_SLICE_MS = 6, FACES_A_SLICE = 1500;
 export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.performance.now()) {
   let building: CutawayPlace | undefined, sides: string | undefined, kit = interiorKitVersion();
   const floors = new Map<number, FullWorldFloor>(),
-    models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>();
+    models = new Map<number, Section>(), pending = new Map<number, WorkSteps<FullWorldFloor>>(),
+    cutting = new Map<number, WorkSteps<Section>>();
   const adopt = (place: CutawayPlace): void => {
     // The interior kit's models load when a building first opens; floors laid out before they came in are laid out
     // again (a slice a frame through `ready`, the floor drawn last staying on screen until then).
@@ -259,11 +265,13 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
       kit = interiorKitVersion();
       floors.clear();
       models.clear();
+      cutting.clear();
       pending.clear();
     }
     if (building === place) return;
     floors.clear();
     models.clear();
+    cutting.clear();
     pending.clear();
     building = place;
   };
@@ -273,6 +281,7 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     building = sides = undefined;
     floors.clear();
     models.clear();
+    cutting.clear();
     pending.clear();
   };
   const facingFor = (place: CutawayPlace, yaw: number, plan: boolean): ReturnType<typeof facingOf> => {
@@ -280,16 +289,25 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
     adopt(place);
     if (sides !== facing.key) {
       models.clear();
+      cutting.clear();
       sides = facing.key;
     }
     return facing;
   };
+  const cutOf = (place: CutawayPlace, index: number, floor: FullWorldFloor, facing: ReturnType<typeof facingOf>): WorkSteps<Section> => {
+    let steps = cutting.get(index);
+    if (!steps) {
+      const owner = street.owners.get(place.id);
+      if (!owner) throw new Error("No street model for " + place.id);
+      cutting.set(index, steps = sectionInSteps(place, floor, owner, facing));
+    }
+    return steps;
+  };
   const modelOf = (place: CutawayPlace, index: number, floor: FullWorldFloor, facing: ReturnType<typeof facingOf>): Section => {
     let model = models.get(index);
     if (!model) {
-      const owner = street.owners.get(place.id);
-      if (!owner) throw new Error("No street model for " + place.id);
-      models.set(index, (model = section(place, floor, owner, facing)));
+      models.set(index, (model = finishSteps(cutOf(place, index, floor, facing))));
+      cutting.delete(index);
     }
     return model;
   };
@@ -303,6 +321,13 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
         if (!steps) pending.set(index, steps = floorInWorldInSteps(place, index));
         for (let next = steps.next(); !floor; next = steps.next()) {
           if (next.done) { floors.set(index, floor = next.value); pending.delete(index); }
+          else if (now() > until) return false;
+        }
+      }
+      if (!models.has(index)) {
+        const steps = cutOf(place, index, floor, facing);
+        for (let next = steps.next(); !models.has(index); next = steps.next()) {
+          if (next.done) { models.set(index, next.value); cutting.delete(index); }
           else if (now() > until) return false;
         }
       }
