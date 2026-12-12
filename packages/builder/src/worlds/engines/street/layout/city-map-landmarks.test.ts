@@ -11,7 +11,7 @@ const map = cityMap("amsterdam");
 // The Nieuwe Kerk is mapped without its name: it is found by its area's point.
 const named = (name: string): MapBuilding => map.buildings.find((b) => !b.hidden && b.partOf === undefined &&
   (name === "Nieuwe Kerk" ? !b.name && !!mapLandmark(map, b) : b.name === name))!;
-const LANDMARKS = ["Oude Kerk", "Koninklijk Paleis", "Nieuwe Kerk", "Westerkerk", "Westertoren", "Zuiderkerk", "Nationale Opera en Ballet", "NRC-gebouw"];
+const LANDMARKS = ["Oude Kerk", "Koninklijk Paleis", "Nieuwe Kerk", "Westerkerk", "Westertoren", "Zuiderkerk", "Nationale Opera en Ballet", "NRC-gebouw", "Koepelkerk"];
 const CHURCHES = ["Westerkerk", "Oude Kerk", "Nieuwe Kerk", "Zuiderkerk"];
 const metres = (units: number): number => units * CITY_UNIT;
 
@@ -35,8 +35,9 @@ test("the landmarks are found by their mapped names, and nothing else is one", (
 });
 
 test("each landmark stands on its mapped footprint at its real height", () => {
-  // Real heights: the Oude Kerk's tower 67 m, the palace's cupola with its ship 51 m, the Westertoren 87 m, the Zuidertoren 60 m.
-  for (const [name, height] of [["Oude Kerk", 67], ["Koninklijk Paleis", 51], ["Westertoren", 87], ["Zuiderkerk", 60]] as const) {
+  // Real heights: the Oude Kerk's tower 67 m, the palace's cupola with its ship 51 m, the Westertoren 87 m, the Zuidertoren 60 m,
+  // the Ronde Lutherse Kerk's lantern 46 m (the 3D BAG's highest roof point).
+  for (const [name, height] of [["Oude Kerk", 67], ["Koninklijk Paleis", 51], ["Westertoren", 87], ["Zuiderkerk", 60], ["Koepelkerk", 46]] as const) {
     const { top } = model(name);
     assert.ok(Math.abs(top - height) < height * .05, name + " rises " + top.toFixed(1) + " m");
     assert.ok(top <= metres(LANDMARK_TOP), name + " stays under the backdrop's ceiling");
