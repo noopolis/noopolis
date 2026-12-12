@@ -1,4 +1,5 @@
-// Real-city presets open with people and a few robots, as their registry entries declare. Scenes keep the bodies
+// Real-city presets open with people and a few robots, as their registry entries declare (a scene set on a real past
+// day, such as Almagro on 25 March 2020, only people). Scenes keep the bodies
 // they dress, a person's own look wins, and a project that already has a mix keeps it.
 import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
@@ -16,10 +17,13 @@ function robotShare(look: (id: string) => BodyLookId, ids: readonly string[]): n
   return ids.filter((id) => look(id) !== "person").length / ids.length;
 }
 
-test("every real-city world in the registry declares people with a few robots", () => {
+test("every real-city world in the registry declares people with a few robots, and one set on a real past day only people", () => {
   for (const slug of ["amsterdam", "berlin", "paris", "tokyo", "new-york", "florence", "scene-covid-couple"])
     assert.ok(cityWorlds.some((entry) => entry.slug === slug), slug + " is a real-city world");
-  for (const entry of cityWorlds) assert.deepEqual(entry.bodyLooks?.mix.map((part) => part.look), ["people", "robot"], entry.slug);
+  for (const entry of cityWorlds) {
+    const dated = entry.kind === "society" && !!(registryDocument(`society/${entry.slug}`) as { liveSession?: { date?: string } }).liveSession?.date;
+    assert.deepEqual(entry.bodyLooks?.mix.map((part) => part.look), dated ? ["people"] : ["people", "robot"], entry.slug);
+  }
 });
 
 test("Amsterdam and Berlin open as people, about 3 percent robots, the same for one seed", () => {
