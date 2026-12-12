@@ -1,17 +1,16 @@
+// Shared by trees and street props. Each model has its own instance stream in the body format.
+// Reuse that stream while the selected instances, their data and their coverage stay unchanged.
 import type { InstanceOcclusion } from "./instance-occlusion.ts";
-// The trees a frame picks (tree-field.ts), one instanced geometry per model in the body format (shader-chunks.ts), so
-// the scene shader and the sun's shadow pass draw them like any instanced body. A group whose trees and day are the
-// ones it already holds is drawn again as it is: a still camera uploads nothing.
 import { DynamicDrawUsage, InstancedBufferGeometry, InstancedInterleavedBuffer, InterleavedBuffer, InterleavedBufferAttribute } from "three";
 import { trafficInstanceFloats } from "./shader-chunks.ts";
 import type { TreeGroup } from "./tree-field.ts";
 import type { Vertices } from "./scene-frame.ts";
 
-interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; trees: Int32Array; instances: Float32Array | null }
+interface Entry { geometry: InstancedBufferGeometry; stream: InstancedInterleavedBuffer; capacity: number; trees: Int32Array; coverage: Uint8Array | undefined; instances: Float32Array | null }
 
-const same = (a: Int32Array, b: Int32Array): boolean => {
+const same = (a?: Int32Array | Uint8Array, b?: Int32Array | Uint8Array): boolean => {
   if (a === b) return true;
-  if (a.length !== b.length) return false;
+  if (!a || !b || a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
   return true;
 };
@@ -63,18 +62,20 @@ export class TreeDraws {
 
   private fill(group: TreeGroup, instances: Float32Array, stride: number): InstancedBufferGeometry {
     let entry = this.entries.get(group.model);
-    if (entry && entry.instances === instances && same(entry.trees, group.trees)) return entry.geometry;
+    if (entry && entry.instances === instances && same(entry.trees, group.trees) && same(entry.coverage, group.coverage)) return entry.geometry;
     if (!entry || entry.capacity < group.trees.length) {
       entry?.geometry.dispose();
       entry = create(group.model, 2 ** Math.ceil(Math.log2(Math.max(16, group.trees.length))));
       this.entries.set(group.model, entry);
     }
     const data = entry.stream.array;
-    let at = 0;
+    let at = 0, index = 0;
     // A plain copy: a view per instance would make tens of thousands of short-lived objects a frame.
     for (const tree of group.trees) {
       for (let from = tree * stride, end = from + trafficInstanceFloats; from < end; ) data[at++] = instances[from++]!;
+      if (group.coverage) data[at - 1] = group.coverage[index++]! / 16;
     }
+    entry.coverage = group.coverage;
     entry.trees = group.trees;
     entry.instances = instances;
     entry.stream.clearUpdateRanges();
@@ -94,5 +95,5 @@ function create(model: Vertices, capacity: number): Entry {
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11],
     ["itemGait", 2, 14], ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)
     geometry.setAttribute(name, new InterleavedBufferAttribute(stream, size, offset));
-  return { geometry, stream, capacity, trees: new Int32Array(0), instances: null };
+  return { geometry, stream, capacity, trees: new Int32Array(0), coverage: undefined, instances: null };
 }
