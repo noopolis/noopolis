@@ -29,6 +29,8 @@ export interface BodyFrame<K> {
   idleVisible: boolean;
   // Bodies drawn plainer this frame while their detailed parts wait for a later frame's build budget.
   pending: boolean;
+  // What each body posed doing something at home was drawn doing this frame, by body id ("applaud").
+  acts: Map<string, string>;
 }
 
 export interface FrameLayer {
@@ -276,6 +278,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     mates: matesOf(sofas.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   const tick = motionTick(motion), idleAt = idleTime(motion, tick), frameBudget = buildBudget(budget);
   let pending = false;
+  const acts = new Map<string, string>();
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(frameBudget, () =>
@@ -289,6 +292,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       if (!parts) continue;
     }
     idleVisible ||= candidate.idle;
+    if (body.rest?.act) acts.set(candidate.id, body.rest.act);
     if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
     if (rider) {
       detailedRiders ??= new Map();
@@ -318,7 +322,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   }
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
-  const frame = { ...(base && { base }), layers: keyed, idleVisible, pending };
+  const frame = { ...(base && { base }), layers: keyed, idleVisible, pending, acts };
   const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.travel !== undefined));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];

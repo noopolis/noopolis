@@ -49,11 +49,14 @@ export interface ScenePainter {
   // while any are).
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
+  // What each body posed at home was drawn doing in the last paint, by body id.
+  posed(): ReadonlyMap<string, string>;
   dispose(): void;
 }
 
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
-interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean }
+interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
+  acts: Map<string, string> }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
@@ -122,6 +125,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
+  let posed: ReadonlyMap<string, string> = new Map();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
@@ -178,6 +182,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const lit = lightingOf(lighting);
       const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
       const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
+      posed = bodies.acts;
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -253,6 +258,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       return stats && renderer.uploading() ? { ...stats, pending: stats.pending + 1 } : stats;
     },
     memory: renderer.memory,
+    posed: () => posed,
     dispose() {
       backdrop.clear();
       order.clear();
@@ -301,6 +307,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     load: () => {},
     tiles: () => null,
     memory: () => null,
+    posed: () => new Map(),
     dispose: () => painter?.dispose(),
   };
 }
