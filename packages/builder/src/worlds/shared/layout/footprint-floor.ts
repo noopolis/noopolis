@@ -13,7 +13,7 @@ import { walkable } from "./floor-architecture.ts";
 import { flightsFor, stairwell, wellRect } from "./stairwell.ts";
 import { APRON, floorCut, FRONT, LANE, roomPieces } from "./footprint-cells.ts";
 import type { RoomPiece } from "./footprint-cells.ts";
-import { wallEdges } from "./footprint-geometry.ts";
+import { wallEdges, windowWalls } from "./footprint-geometry.ts";
 import type { Point2 } from "./footprint-geometry.ts";
 import { partsIn, triangles } from "./footprint-parts.ts";
 import { boardedHall, chequerHall, hoist, plankSeams, suiteDoors } from "./footprint-finish.ts";
@@ -71,7 +71,7 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const seats: FootprintFloor["seats"] = [], beds: PlacedBed[] = [], labels: FootprintFloor["labels"] = [];
   const passages: LocalPassage[] = [];
   const hallZ = (layout.hall[0] + layout.hall[1]) / 2;
-  const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index), outer = wallEdges(ring);
+  const walls = new FloorWalls(frame, .12 * k), open = !!frame.openFloors?.includes(index), outer = wallEdges(ring), glazed = windowWalls(outer, frame.party);
 
   shell.tag(place.id);
   const underground = !!frame.underground;
@@ -138,12 +138,12 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
       : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, walk: { door: doorAt, apron: APRON } });
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
-      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0]) : [];
+      ? windowPlaces(glazed.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0]) : [];
     const homePlaces = [...furnished.homePlaces ?? [], ...windows];
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
     const into = (p: readonly number[]): Point3 => plan(inRoom(p));
-    const light = lit ? roomLight(rect, outer, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
+    const light = lit ? roomLight(rect, glazed, local.faces.map((face) => face.points.map(inRoom)), .13 * k, k) : null;
     if (light) litFloor(shell, piece.piece, .13 * k, floorColor, light, k);
     const spin = turn > 0 ? 0 : Math.PI, own = (id: string): string => id.startsWith("kit/") ? `${index}.${i}:${id}` : id;
     for (const face of local.faces) furniture.push({ ...face, points: face.points.map(into), ...(face.figure && { figure: own(face.figure) }),

@@ -12,7 +12,7 @@ import { spareProgram } from "./landmark-program.ts";
 import { ALMAGRO_PALETTE as P, RAGGIO_FINISH } from "./skin-buenos-aires-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-const BASE = metres(5.2), STEP = metres(3), STOREYS = 7;
+const BASE = metres(5.2), STEP = metres(3), STOREYS = 7, FLAT = 18;
 export const RAGGIO_CORNICE = BASE + STOREYS * STEP;
 const PARAPET = RAGGIO_CORNICE + metres(1.1);
 const DRUM_TOP = RAGGIO_CORNICE + metres(4.4), DOME_TOP = DRUM_TOP + metres(5), LANTERN_TOP = DOME_TOP + metres(2.4);
@@ -33,6 +33,28 @@ export function wedgeTip(ring: readonly Point2[]): { at: Point2; out: Point2; wi
   const tip = ends[0]!.width <= ends[1]!.width ? ends[0]! : ends[1]!;
   const r = Math.max(1, Math.min(metres(5), tip.width * 0.55));
   return { at: f.at(tip.side * (f.halfU - r * 0.9), tip.mid), out: [f.u[0] * tip.side, f.u[1] * tip.side], width: tip.width };
+}
+
+/** The wedge from its broad end to `length` along it, away from the narrow tip: where a flat's rooms have their depth.
+ * Wound as the wedge is; `party` is the cut across it, the wall the flat shares with the next. */
+export function wedgeWing(ring: readonly Point2[], length: number): { ring: Point2[]; party: [Point2, Point2][] } {
+  const f = landmarkFrame(ring), { out } = wedgeTip(ring), side = out[0] * f.u[0] + out[1] * f.u[1] > 0 ? 1 : -1;
+  const past = (p: Point2): number => side * ((p[0] - f.cx) * f.u[0] + (p[1] - f.cz) * f.u[1]) + f.halfU - length;
+  const kept: Point2[] = [], cut = new Set<Point2>();
+  ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, da = past(a), db = past(b);
+    if (da <= 0) kept.push(a);
+    if (da * db < 0) {
+      const at: Point2 = [a[0] + (b[0] - a[0]) * da / (da - db), a[1] + (b[1] - a[1]) * da / (da - db)];
+      kept.push(at);
+      cut.add(at);
+    }
+  });
+  const party = kept.flatMap((a, i): [Point2, Point2][] => {
+    const b = kept[(i + 1) % kept.length]!;
+    return cut.has(a) && cut.has(b) ? [[a, b]] : [];
+  });
+  return { ring: kept, party };
 }
 
 export function drawRaggio(m: CitySolids, _map: CityMap, b: MapBuilding): number {
@@ -107,6 +129,12 @@ export const PALACIO_RAGGIO: MapLandmark = {
   noRoofName: true,
   draw: drawRaggio,
   balconies: (_map, b) => frenchBalconies(ROWS, edgesOf(b.rings[0] ?? [], 1.2)),
+  // Its flats stand in the broad end of the wedge, a flat's length of it, each storey behind its row of French windows.
+  home: (_map, b) => {
+    const wing = wedgeWing(b.rings[0] ?? [], metres(FLAT));
+    return { rings: [wing.ring], party: wing.party, axis: landmarkFrame(b.rings[0] ?? []).u,
+      levels: [.34, ...Array.from({ length: STOREYS + 1 }, (_, i) => BASE + i * STEP)] };
+  },
   plan(_map, b, own) {
     const f = landmarkFrame(b.rings[0] ?? []);
     return {
