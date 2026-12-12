@@ -52,7 +52,7 @@ export interface DrawnTraffic {
   readonly drawnRobots: number;
 }
 export interface StreetLive {
-  set(frame: unknown): void;
+  set(frame: unknown): Promise<void> | null;
   // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
   // a real map, a promise for them that also hurries their working out (the first frame waits for it rather than
   // planning and furnishing them in one long task).
@@ -87,6 +87,7 @@ export { countRecordedCohortWalkers };
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
   const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
+  let pendingGuests: Promise<void> | null = null;
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -152,7 +153,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
     let anchor = byPlace.get(key);
-    if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
+    if (!anchor) {
+      anchor = lookup(key, id);
+      if (anchor.offstage && anchor.pending) pendingGuests = guests.ask();
+      else byPlace.set(key, anchor);
+    }
     return anchor;
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
@@ -161,6 +166,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return preparer.whenPrepared(Boolean(city.mapSkip));
     },
     set(frame) {
+      pendingGuests = null;
       layer.set(frame);
       if (!layer.frame) { lastSessionTraffic = undefined; roadView = null; }
       else if (layer.frame.traffic) syncRoadView(layer.frame.traffic);
@@ -188,7 +194,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
         const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
-        const previous = still && stationary.cached(agent.id, agent.place, phase);
+        const pending = anchor?.offstage && anchor.pending;
+        const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
           return previous.moving ? { ...previous, step, groundDistance: walkGait.distanceOf(agent.id), passing: walkGait.passingOf(agent.id) } : previous;
@@ -202,7 +209,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
-        if (anchor) {
+        if (anchor && !pending) {
           const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute) : undefined;
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot);
         }
@@ -259,6 +266,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
+      return pendingGuests;
     },
     agentPose(id) {
       const p = byId.get(id);

@@ -60,15 +60,16 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
 export const deferred = "requestIdleCallback" in globalThis;
 
 // Runs work a live frame asked for and would not wait on, in slices, and again whenever more is asked for.
-export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, void>): { ask(): void; dispose(): void } {
-  let running: IdlePreparer | undefined, disposed = false;
+export function catchUpPreparer(steps: () => Generator<Promise<unknown> | void, void>): { ask(): Promise<void> | null; dispose(): void } {
+  let running: IdlePreparer | undefined, ready: Promise<void> | null = null, disposed = false;
   return {
     ask() {
-      if (running || disposed) return;
+      if (running || disposed) return ready;
       const run = running = createIdlePreparer(steps());
-      const done = run.whenPrepared(true);
-      if (done) void done.then(() => { if (running === run) running = undefined; });
+      ready = run.whenPrepared(true);
+      if (ready) void ready.then(() => { running = undefined; ready = null; });
       else running = undefined;
+      return ready;
     },
     dispose() { disposed = true; running?.dispose(); },
   };

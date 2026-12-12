@@ -329,7 +329,10 @@ test("the camera follows a real commute from indoors onto a bus, and can follow 
   assert.ok(await pane.getByRole("button", { name: "Inspect " + person.name, exact: true }).isVisible());
   await keep(page, "follow-agent-in-bed");
   const neighbor = { ...night, tick: night.tick + 60, agents: night.agents.map(a => a.id === person.id ? { ...a, place: "home-1" } : a) };
+  assert.equal(await pane.getAttribute("data-floor-position"), "1", "the rider lives on the second floor");
   await frame(page, neighbor);
+  // A first visit prepares the other household's guest space, even with no later tick.
+  await page.locator('.street-pane[data-floor-position="0"]').waitFor();
   assert.notDeepEqual(ground(await position()), ground(sleeping), "a neighbor in the same building has a separate home");
   await frame(page, first);
   assert.deepEqual(await position(), awake, "returning the clock to morning restores the original home location");

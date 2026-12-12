@@ -87,6 +87,7 @@ function trafficEntities(traffic: TrafficInstance[]): readonly (TrafficPose | Tr
 export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
   let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false;
+  let frameVersion = 0;
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
   const panel: HTMLElement = pane.closest<HTMLElement>(".map-panel") ?? wrongPlace();
@@ -308,6 +309,7 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       repaint.drawn();
     },
     set(frame, animate, track) {
+      const version = ++frameVersion;
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
       const waiting = frame ? live.whenPrepared() : null;
       if (waiting || early) {
@@ -325,7 +327,11 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       // frame on the next paint, including when the restored simulation is paused.
       const firstCityFrame = city.mapSkip && frame && !live.frame;
       roads.observe(frame);
-      live.set(frame);
+      const pendingGuests = live.set(frame);
+      // A paused frame gets no next tick to place a guest whose floor was still being prepared.
+      if (pendingGuests) void pendingGuests.then(() => {
+        if (!disposed && version === frameVersion) view.set(frame, animate, track);
+      });
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
       const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
