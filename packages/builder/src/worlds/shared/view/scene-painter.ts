@@ -4,7 +4,7 @@
 import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
   visibleSpans, type BackdropFocus, drawTrafficOpacity, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
@@ -31,6 +31,8 @@ export interface PaintInput {
   selected?: string | null | undefined;
   motion?: unknown;
   districts?: DistrictScene | null | undefined;
+  // Windows standing open this frame (the facade shader leaves their panes out).
+  openWindows?: OpenWindows | null | undefined;
 }
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
@@ -165,7 +167,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
 
   return {
-    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts }) {
+    paint({ camera: c, ratio, mesh, overlay, focus, sections, ghostSpans, traffic, dots, lighting, atmosphere, selected, motion, districts, openWindows }) {
       // The display tier sets how much weather and how many full robot bodies draw; looks only.
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
@@ -232,6 +234,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
         atmosphere: weather.sky || weather.slots.some((slot) => slot.solid || slot.transparent) ? weather : null,
         water: waterFrame(traffic, motion, c),
       };
+      if (frame.backdrop && openWindows) frame.backdrop.openWindows = openWindows;
       renderer.paint(frame);
       return bodies.idleVisible;
     },
