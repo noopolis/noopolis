@@ -113,6 +113,7 @@ export function solvePose(rest: RestSkeleton, pose: BodyPose): SolvedPose {
   set(bone.pelvis, add(j[bone.pelvis]!, pose.root), euler(pose.pelvis));
   child(bone.chest, bone.pelvis, euler(pose.chest));
   child(bone.head, bone.chest, euler(pose.head));
+  child(bone.jaw, bone.head, identity());
   const limb = (bones: readonly [number, number, number], parent: number, goal: LimbGoal, straight: Vec3, absolute: boolean, fallback: Vec3): void => {
     const [a, b, c] = bones, start = add(at[parent]!, apply(turn[parent]!, sub(j[a]!, j[parent]!)));
     const l1 = length(sub(j[b]!, j[a]!)), l2 = length(sub(j[c]!, j[b]!)), pole0 = restPole(j[a]!, j[b]!, j[c]!, straight);

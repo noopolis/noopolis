@@ -40,7 +40,8 @@ export interface TalkOptions {
   say: (agent: string, text: string) => void | Promise<void>;
   /** One reply from the agent's model (its own for an inner mind, else the narrator's) for this system prompt and prompt;
    * null when it has none, so it stays out of the talk. */
-  speak: (agent: AgentMindSpec) => ((system: string, prompt: string) => Promise<string>) | null;
+  /** The speaker's model; `part` names the inner part a council call is for, none for the line itself. */
+  speak: (agent: AgentMindSpec) => ((system: string, prompt: string, part?: string) => Promise<string>) | null;
   /** A line was said, with everything behind it. */
   said: (agent: string, place: string, text: string, trace: LineTrace) => void;
   /** A person's private council before its line; only the observer sees it. */

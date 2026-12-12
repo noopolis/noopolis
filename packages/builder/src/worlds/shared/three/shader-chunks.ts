@@ -62,15 +62,20 @@ vec3 treePoint(vec3 p,vec3 d,vec2 lean){
 // The transform from a moving item's model to the world, shared by the scene and the sun's shadow pass: a tree bends
 // and leans, a rigged vehicle part turns and tilts (vehicle-rig.ts), a body moves by its idle signals and its gait.
 export const trafficWorldPointShader = `${bodyMotionShader}
+#ifndef UNSKINNED
 ${bodySkinShader}
+#endif
 ${bodyGaitShader}
 ${treePointShader}
 ${vehicleRigShader}
 vec3 worldPoint(vec3 p) {
   if(itemRoom>7.5) p=treePoint(p,itemDeformation,itemGait);
   else if(isRig(itemDeformation)) p=vehiclePoint(p,itemDeformation,itemGait);
+#ifndef UNSKINNED
+  else if(itemPose!=0.) p=bodySkinPoint(p);
+#endif
   else {
-    p=bodySkinPoint(bodyMotionPoint(p,itemDeformation,itemGait,itemIdle));
+    p=bodyMotionPoint(p,itemDeformation,itemGait,itemIdle);
     p=bodyGaitPoint(p,itemTurnStep.z,itemGait,itemIdle.w);
   }
   vec2 t=itemTurnStep.xy;
@@ -207,7 +212,8 @@ void main(){
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
-  if(lampFlag<0.5 && lightOn>0. && indoorLit<0.5) c+=inkBase*lampLight(lightAt(lightPoint))*nightGlow;
+  if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
+    c+=inkBase*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
     float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);

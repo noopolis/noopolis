@@ -57,8 +57,8 @@ export interface StreetCameraDeps {
 export interface StreetCamera {
   /** The camera to draw with now, or undefined for the eye in the sky. */
   view(w: number, h: number, sky: () => SceneCamera): SceneCamera | undefined;
-  /** Change shot; the tour calls it for each chapter, the switch for the viewer. */
-  shot(mode: ShotMode): void;
+  /** Change shot; the tour calls it for each chapter, the switch for the viewer. A `cut` skips the glide. */
+  shot(mode: ShotMode, cut?: boolean): void;
   /** Stand a camera on a platform (its edge and the track beside it) and watch; null takes it away. */
   place(platform: { walk: Point; ride: Point } | null): void;
   /** Back up to the sky; false when already there. */
@@ -77,7 +77,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
   let inset = 0, insetAt = -Infinity, lift = 0, boxedAt: number | undefined;
   let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: ShotPick | undefined;
-  let glide: { from: ShotPose; start: number; ms: number } | null = null;
+  let glide: { from: ShotPose; start: number; ms: number } | null = null, snap = false;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
   let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } }, sky: SceneCamera | undefined;
   const switcher = shotSwitch(d.pane, (m) => { set(m); d.chosen?.(); }, (back) => { const m = nextShot(mode === "platform" ? "sky" : mode, back); set(m); d.chosen?.(); }, signal);
@@ -188,9 +188,10 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     cancelAnimationFrame(frame);
     frame = requestAnimationFrame(() => { frame = 0; d.draw(); });
   }
-  function set(next: ShotMode): void {
+  function set(next: ShotMode, cut = false): void {
     if (next === "platform" && !placed) return;
-    if (next === mode) return;
+    snap = cut;
+    if (next === mode) { if (cut) glide = null; return; }
     const now = performance.now();
     if (mode === "sky" && !glide) {
       entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
@@ -201,7 +202,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     mode = next;
     rel = null;
     prefer = undefined;
-    glide = from ? { from, start: now, ms: GLIDE_MS } : null;
+    glide = from && !cut ? { from, start: now, ms: GLIDE_MS } : null;
     d.pane.dataset["cameraGlide"] = glide ? "gliding" : "done";
     shown();
     tick();
@@ -218,8 +219,9 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     else {
       if (target.id !== subjectId) {
         // A new subject: glide over to it from wherever the eye is.
-        if (subjectId !== null && pose) glide = { from: pose, start: now, ms: GLIDE_MS + Math.min(1500, Math.hypot(...minus(pose.eye, target.shot.at)) * 12) };
+        if (subjectId !== null && pose && !snap) glide = { from: pose, start: now, ms: GLIDE_MS + Math.min(1500, Math.hypot(...minus(pose.eye, target.shot.at)) * 12) };
         subjectId = target.id;
+        snap = false;
         rel = null;
         prefer = undefined;
       }

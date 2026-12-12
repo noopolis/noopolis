@@ -9,6 +9,7 @@ sys.dont_write_bytecode = True
 
 from body_glb import write_glb
 from fleet_mesh import wheel_model
+from fleet_rescue import ambulances, rescue
 from fleet_heritage import houseboat, wagon
 from fleet_street import bike, boat, car
 from fleet_transit import coach, door, pantograph
@@ -98,6 +99,11 @@ def build():
         total = write_glb(path,meshes,extras,reach=20,generator="noopolis blender/build_vehicles.py")
         print(path.name,count,"triangles",total,"bytes")
     for near in (False,True):
+        for city in ambulances:
+            for service in ("ambulance","police"):
+                name = city+"-"+service
+                if not only or name in only:
+                    save(name,near,{"body":rescue(city,service=="ambulance",sizes,near)},{})
         for name,spec in trains.items():
             if only and name not in only:
                 continue

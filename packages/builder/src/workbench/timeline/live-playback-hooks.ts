@@ -101,6 +101,19 @@ function storePreference(project: string, key: string, value: string): void {
   try { localStorage.setItem("noopolis.playback." + key + "." + project, value); } catch { /* private browsing */ }
 }
 
+/** Jumps the live clock ahead to the minute of the day a real city's tour film asks for (`noopolis:tour-seek`,
+ *  city-film.ts), never back into the recorded past. */
+export function useTourSeek(seek: React.MutableRefObject<(minute: number, ahead: boolean) => void>): void {
+  React.useEffect(() => {
+    const jump = (event: Event): void => {
+      const minute: unknown = event instanceof CustomEvent ? (event.detail as { minute?: unknown } | null)?.minute : undefined;
+      if (typeof minute === "number" && Number.isFinite(minute)) seek.current(minute, true);
+    };
+    window.addEventListener("noopolis:tour-seek", jump);
+    return () => window.removeEventListener("noopolis:tour-seek", jump);
+  }, []);
+}
+
 /** The pace a real city's tour asks the clock for while it plays (`noopolis:tour-pace`, city-director.ts), or none. */
 export function tourPace(event: Event): number | undefined {
   const speed: unknown = event instanceof CustomEvent ? (event.detail as { speed?: unknown } | null)?.speed : undefined;

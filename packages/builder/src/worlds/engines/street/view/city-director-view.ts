@@ -3,9 +3,12 @@
 import type { Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import type { CameraFlight } from "../../../shared/view/index.ts";
+import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { ShotMode } from "../layout/street-shot.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { cityDirector, type CityDirector } from "./city-director.ts";
+import type { FilmWriter } from "./city-film-messages.ts";
+import { cityFilmFor } from "./city-film-view.ts";
 import type { MomentSubject } from "./city-moments.ts";
 import type { StoryTeller } from "./city-story-voice.ts";
 import type { StreetCamera } from "./street-camera-modes.ts";
@@ -29,11 +32,13 @@ export interface CityDirectorViewDeps {
   flight: CameraFlight;
   shots: Pick<StreetCamera, "shot" | "place" | "gliding" | "mode" | "inset">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
-  vehicles(): ReadonlyMap<string, unknown>;
+  vehicles(): ReadonlyMap<string, TrafficPose>;
   camera(): SceneCamera | undefined;
   draw(): void;
   offer: boolean;
   tell?: StoryTeller | undefined;
+  /** The browser model the tour film's family messages are written on. */
+  writer?: FilmWriter | undefined;
   signal: AbortSignal;
 }
 
@@ -63,6 +68,8 @@ export function mountCityDirector(d: CityDirectorViewDeps): { director: CityDire
     visible,
     flying: () => flight.active || d.shots.gliding,
     drawn: id => d.vehicles().has(id),
+    film: cityFilmFor({ pane: d.pane, space, ui, project: d.project, city, follow: d.follow, shot: (mode, cut) => d.shots.shot(mode, cut),
+      vehicles: d.vehicles, draw, writer: d.writer, signal: d.signal }),
   });
   function visible(subject: MomentSubject, covered: number): boolean {
     if (subject.type === "spot") return !!subject.at;

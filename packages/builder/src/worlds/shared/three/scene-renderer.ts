@@ -235,9 +235,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         for (const part of parts) emit(part, material);
       }
       if (instanced.length) {
-        const material = materials.model(true, pass, alpha);
-        let authored: Material | undefined;
-        for (const part of instanced) emit(part, part.hasAttribute("surface") ? authored ??= materials.surface(pass, alpha, compressed) : material);
+        const material = materials.instances(pass, alpha, compressed);
+        for (const part of instanced) emit(part, material(part));
       }
     }
     if (alpha >= 1) {
@@ -344,6 +343,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       pendingUse.length = 0;
       shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
+        materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),

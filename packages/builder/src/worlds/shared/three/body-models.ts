@@ -5,6 +5,13 @@
 import { loadBodyFile } from "#body-models";
 import { readGlb, type GlbMesh, type GlbModels } from "./body-glb.ts";
 
+async function readBody(name: string): Promise<GlbModels> {
+  if (name !== "people-near") return readGlb(await loadBodyFile(name));
+  const [bytes, { MeshoptDecoder }] = await Promise.all([loadBodyFile(name), import("three/examples/jsm/libs/meshopt_decoder.module.js")]);
+  await MeshoptDecoder.ready;
+  return readGlb(bytes, MeshoptDecoder.decodeGltfBuffer);
+}
+
 const loaded = new Map<string, GlbModels>(), asked = new Set<string>();
 let version = 0;
 
@@ -16,8 +23,8 @@ export function bodyModels(name: string): GlbModels | undefined {
   const found = loaded.get(name);
   if (found || asked.has(name)) return found;
   asked.add(name);
-  loadBodyFile(name).then((bytes) => {
-    loaded.set(name, readGlb(bytes));
+  readBody(name).then((models) => {
+    loaded.set(name, models);
     version++;
   }, (error: unknown) => console.error("Body model " + name + " did not load.", error));
   return undefined;
@@ -30,7 +37,7 @@ export const loadedBodyModels = (name: string): GlbModels | undefined => loaded.
 export async function preloadBodyModels(names: readonly string[]): Promise<void> {
   await Promise.all(names.filter((name) => !loaded.has(name)).map(async (name) => {
     asked.add(name);
-    const models = readGlb(await loadBodyFile(name));
+    const models = await readBody(name);
     if (!loaded.has(name)) {
       loaded.set(name, models);
       version++;

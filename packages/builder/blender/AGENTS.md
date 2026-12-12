@@ -38,6 +38,9 @@ Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body face
 `people_mesh.py` binds the parts to the armature. The joint table in extras uses the order of `body-skeleton.ts`,
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
 fits the parts to the build and seat before instancing them. The head frame carries hats, hair and expressions.
+The renderer adds a jaw under the head after the last exported joint. It weights the lower lip and chin at fit time.
+The close kit uses lossless EXT_meshopt_compression via scripts/pack-people.mjs. Run pnpm install before rebuilding.
+Close meshes use the right edge of atlas tile 0 for grain. Negative surface W selects skin, hair, cloth, eyes or lips in person-surface.ts.
 `look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
 check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.
 
@@ -125,3 +128,38 @@ or waterline. The renderer converts to model units once. A train's car origin is
   triangles along the exact houseboat perimeter before the tile uploads. The map still owns the cabin and cutaway.
 - `vehicle-assets.test.ts` reads the generated files. `street-transit-consists.test.ts` checks the real door,
   passenger and consist paths. See the builder guide for the shared instanced material contract.
+
+### Emergency fleet references
+
+`fleet_rescue.py` uses the cab and wheel geometry of the street kit. Rebuild a pair with
+`-- --only=berlin-ambulance,berlin-police`. Side lettering is plain type triangulated in Blender.
+The two lens roles (`port` and `starboard`) take independent live colours. Use photographs for
+paint blocks and contrast only. Do not copy seals, logos, plates or unit identifiers.
+
+| City | Ambulance | Patrol car |
+|---|---|---|
+| Buenos Aires, Almagro | [SAME 107](https://www.ambito.com/informacion-general/caba-como-funcionan-los-servicios-el-feriado-sabado-17-agosto-n6049562) | [Policía de la Ciudad](https://commons.wikimedia.org/wiki/File:Patrullero_de_la_Polic%C3%ADa_de_la_Ciudad.jpg) |
+| Amsterdam, NDSM | [Ambulance Amsterdam](https://commons.wikimedia.org/wiki/Category:Ambulances_in_Amsterdam), with requested blue checks | [Politie](https://commons.wikimedia.org/wiki/File:Dutch_police_VW_Golf.jpg) |
+| Berlin, Zehlendorf | [Berliner Feuerwehr](https://commons.wikimedia.org/wiki/Category:Rettungswagen_of_Berliner_Feuerwehr) | [Polizei Berlin](https://commons.wikimedia.org/wiki/File:Polizei_Berlin_01.jpg) |
+| Doral | [Miami-Dade Fire Rescue](https://commons.wikimedia.org/wiki/Category:Miami-Dade_Fire_Rescue_Department) | [Doral Police](https://www.cityofdoral.com/Departments/Police-Department/Connect-Doral) |
+| Évian | [Haute-Savoie VSAV](https://up.autotitre.com/d0fad9b1cc.jpg) | [Gendarmerie](https://commons.wikimedia.org/wiki/File:Dacia_Duster_gendarmerie_nationale,_Strasbourg_2019_02.jpg) |
+| Florence | [Misericordia](https://commons.wikimedia.org/wiki/File:Ambulanza_misericordia_1.JPG) | [Polizia di Stato](https://commons.wikimedia.org/wiki/Category:Polizia_di_Stato) |
+| New York | [FDNY](https://commons.wikimedia.org/wiki/File:FDNY_Ambulance_1432_001.jpg) | [NYPD](https://commons.wikimedia.org/wiki/File:NYPD_Police_Car.jpg) |
+| Paris | [Pompiers de Paris](https://commons.wikimedia.org/wiki/File:Ambulance_de_R%C3%A9animation_AR69_des_pompiers_de_Paris.jpg) | [Police nationale](https://fr.wikipedia.org/wiki/V%C3%A9hicules_de_la_Police_nationale_%28France%29) |
+| Tokyo | [Tokyo Fire Department](https://www.english.metro.tokyo.lg.jp/documents/d/seisakukikaku/2021cmcreport_en#page=60) | [Metropolitan Police](https://commons.wikimedia.org/wiki/File:Tokyo_Metropolitan_Police_Department_Type_200_Patrol_car.jpg) |
+
+The two sides alternate. Both use the same local service colour for the idle lens,
+the flash and the street spill. These choices cover visible all-round lamps. New York
+permits blue to the rear only, so the all-round bar uses red. In Florida the table
+selects one permitted colour per service.
+
+| Country and fleet | Ambulance | Police | Basis |
+|---|---|---|---|
+| Argentina, Buenos Aires and Almagro | Green | Blue | [Ley 24.449 art. 32 e, g](https://www.argentina.gob.ar/normativa/nacional/818/actualizacion), [city inspection manual](https://documentosboletinoficial.buenosaires.gob.ar/publico/PE-RES-MIGC-SECT-52-25-ANX-1.pdf#page=168) |
+| Netherlands, Amsterdam and NDSM | Blue | Blue | [Rijksoverheid, blue warning lights](https://www.rijksoverheid.nl/themas/verkeer-en-vervoer/verkeersveiligheid/vraag-en-antwoord/verkeersveiligheid/wanneer-is-het-gebruik-van-zwaailichten-en-sirenes-toegestaan) |
+| Germany, Berlin and Zehlendorf | Blue | Blue | [StVZO §52(3)](https://www.gesetze-im-internet.de/stvzo_2012/__52.html) |
+| France, Paris and Évian | Blue | Blue | [Arrêté du 30 octobre 1987 art. 2](https://www.legifrance.gouv.fr/loda/article_lc/LEGIARTI000049856778) |
+| Italy, Florence | Blue | Blue | [Codice della strada art. 177](https://www.aci.it/fileadmin/cds/art-177.php) |
+| Japan, Tokyo | Red | Red | [MLIT art. 153(1)](https://www.mlit.go.jp/jidosha/content/S153.pdf#page=1) |
+| US, New York City | Red | Red | [NY VTL §375(41)](https://www.nysenate.gov/legislation/laws/VAT/375) |
+| US, Doral | Red | Blue | [Florida §316.2397](https://www.leg.state.fl.us/Statutes./index.cfm?App_mode=Display_Statute&URL=0300-0399%2F0316%2FSections%2F0316.2397.html) |
