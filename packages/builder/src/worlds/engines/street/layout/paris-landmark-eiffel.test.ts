@@ -144,7 +144,7 @@ test("a trip to the Tour Eiffel rides the multi-stop Simfile lift service up to 
   assert.ok((alighted - boarded) * stepSec >= 75, "multi-stop summit lift ride takes realistic duration");
 });
 
-function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhileFull: boolean; arrived: number } {
+function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhileFull: boolean; queued: number; arrived: number } {
   const project = validateSociety(parisSociety());
   if (!keepCrowd) delete project.population;
   const candidates = project.people.filter((p) => p.teamIds[0] !== "tour-eiffel" && !p.teamIds.includes("tour-eiffel"));
@@ -155,8 +155,6 @@ function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhi
   }
   const probeInput = sessionInput(compileProject(project, liveSessionFiles));
   const probeWorld = parseWorldSource(probeInput.world, probeInput.worldFiles) as unknown as {
-    clock: { sim_per_tick?: string };
-    services?: Record<string, { stops: { dwell_ticks: number; travel_ticks: number }[] }>;
     routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
   };
   const accessByFrom = new Map<string, number>();
@@ -173,33 +171,30 @@ function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhi
   }
   assert.equal(visitors.length, EIFFEL_LIFT_CAPACITY + 1, "13 visitors travel to Tour Eiffel");
   const visitorIds = new Set(visitors.map((p) => p.id));
-  const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  const liftStops = probeWorld.services?.["lift/tour-eiffel/tower-lift"]?.stops ?? [];
-  const cycleTicks = liftStops.reduce((sum, stop) => sum + stop.dwell_ticks + stop.travel_ticks, 0);
-  const ticksPerMinute = 60 / (tickMinutes(probeWorld.clock) * 60);
-  // Shift each household so its compiled walk ends in the same away half of one lap.
-  const targetTick = Math.ceil((maxAccess + 20) / cycleTicks) * cycleTicks + Math.floor(cycleTicks / 2);
-  const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
   project.liveSession = { ...project.liveSession, startMinute: 540 };
-  for (const person of project.people) {
-    if (!visitorIds.has(person.id)) {
-      person.trips = [];
-      continue;
-    }
-    const depMin = 540 + Math.floor((targetTick - accessByFrom.get(person.teamIds[0]!)!) / ticksPerMinute);
-    person.trips = [{ id: "visit-" + person.id, from: person.teamIds[0]!, to: "tour-eiffel", departure: fmt(depMin), mode: "Walk", minutes: 25, channels: ["Neighborhood noticeboard"] }];
+  for (const person of project.people) if (!visitorIds.has(person.id)) person.trips = [];
+  const input = sessionInput(compileProject(project, liveSessionFiles));
+  const world = parseWorldSource(input.world, input.worldFiles);
+  // To exercise capacity, let all 13 visitors walk from home before the lift opens at 10:00.
+  // The populated-city case uses the ordinary timetable.
+  if (!keepCrowd) {
+    const lift = (world.services as Record<string, { hours?: { from: string; to: string; depot: string } }>)["lift/tour-eiffel/tower-lift"];
+    assert.ok(lift, "the tower has a scheduled cab");
+    lift.hours = { from: "01:00", to: "12:00", depot: "floor-0" };
   }
-  const session = createSession(sessionInput(compileProject(project, liveSessionFiles)));
+  const session = createSession(keepCrowd ? input : { ...input, world: JSON.stringify(world) });
+  const openingTick = Math.ceil(60 / tickMinutes(world.clock));
   const boardedAt = new Map<string, number>();
   const arrivedAt = new Map<string, number>();
-  let maxPassengers = 0, sawWaitingWhileFull = false;
+  let maxPassengers = 0, queued = 0, sawWaitingWhileFull = false;
 
-  for (let i = 0; i < targetTick + 260; i++) {
+  for (let i = 0; i < openingTick + 260; i++) {
     const step = session.step();
     const cab = step.frame.vehicles?.find((v) => v.service === "lift/tour-eiffel/tower-lift");
     const aboard = cab?.passengers?.length ?? 0;
     if (aboard > maxPassengers) maxPassengers = aboard;
     const waitingNow = step.frame.agents.filter((a) => visitorIds.has(a.id) && a.service === "lift/tour-eiffel/tower-lift" && a.stage === "waiting");
+    queued = Math.max(queued, waitingNow.length);
     if (aboard === EIFFEL_LIFT_CAPACITY && waitingNow.length > 0) sawWaitingWhileFull = true;
     for (const e of step.events) {
       if (e.kind === "service.boarded" && e.actor && visitorIds.has(e.actor) && !boardedAt.has(e.actor)) boardedAt.set(e.actor, step.frame.tick);
@@ -207,11 +202,13 @@ function visitEiffel(keepCrowd: boolean): { maxPassengers: number; sawWaitingWhi
     }
     if (arrivedAt.size === visitors.length) break;
   }
-  return { maxPassengers, sawWaitingWhileFull, arrived: arrivedAt.size };
+  assert.equal(boardedAt.size, visitors.length, "all 13 visitors board the lift");
+  return { maxPassengers, sawWaitingWhileFull, queued, arrived: arrivedAt.size };
 }
 
 test("Tour Eiffel lift capacity holds at 12 riders per ride so a 13th rider waits for the next ride", () => {
   const ride = visitEiffel(false);
+  assert.equal(ride.queued, EIFFEL_LIFT_CAPACITY + 1, "all 13 visitors queue before the first ride");
   assert.equal(ride.maxPassengers, EIFFEL_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
   assert.ok(ride.sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
   assert.equal(ride.arrived, EIFFEL_LIFT_CAPACITY + 1, "all 13 riders reach the Tour Eiffel summit");
