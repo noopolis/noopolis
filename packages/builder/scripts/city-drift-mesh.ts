@@ -50,7 +50,8 @@ export function reference(match: ReturnType<Survey["match"]>) {
 }
 
 // Uniform grid, approximately half a metre on ordinary houses, scaled for large complexes.
-export function coverage(b: MapBuilding, roof: ReturnType<typeof surface>, faces: Triangle[], ref?: ReturnType<typeof reference>) {
+export function coverage(b: MapBuilding, roof: ReturnType<typeof surface>, faces: Triangle[], ref?: ReturnType<typeof reference>,
+  siblings: ReturnType<typeof surface>[] = []) {
   let [l, r, n, f] = b.box;
   for (const face of faces) for (const [x,, z] of face) {
     l = Math.min(l, x); r = Math.max(r, x); n = Math.min(n, z); f = Math.max(f, z);
@@ -63,7 +64,9 @@ export function coverage(b: MapBuilding, roof: ReturnType<typeof surface>, faces
     inside++;
     fingerprint = Math.imul(fingerprint ^ (Number.isFinite(h) ? Math.round(h * 1000) : -1), 16777619);
     if (!Number.isFinite(h)) { missing++; continue; }
-    const target = ref?.height(x, z);
+    // BAG records the exterior. A stacked part underneath another roof has no survey hit here.
+    if (!ref || siblings.some(s => s !== roof && s(x, z) > h + 0.001)) continue;
+    const target = ref.height(x, z);
     if (target !== undefined && Number.isFinite(target)) { sum += Math.abs(h - target); samples++; }
   }
   return { fingerprint, samples, maeM: samples ? sum * CITY_UNIT / samples : null, uncovered: inside ? missing / inside : 1,

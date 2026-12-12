@@ -31,12 +31,13 @@ export function scan(survey?: Survey, only?: Set<number>) {
   const { drawn, party } = dressedShells(map.buildings.filter(b => !b.hidden && !b.outline && !b.shed), [], parent, map);
   const shells = new Map(drawn.map(s => [s.building.index, s]));
   const heights = createHash("sha256");
-  const measure = (building: MapBuilding, flats: Float32Array, walls: Float32Array) => {
+  type Mesh = ReturnType<typeof inspectMesh>;
+  const measure = (building: MapBuilding, mesh: Mesh, walls: Float32Array, siblings?: Mesh["roof"][]) => {
     const landmark = landmarkOwner(map, building, parent(building)), b = landmark ?? building, { index, box } = b;
     const special = !!landmark || !!b.shed;
-    const { metrics, roof, slopes } = inspectMesh(b, flats, walls, special);
+    const { metrics, roof, slopes } = mesh;
     const ref = survey && reference(survey.match(parent(b) ?? b));
-    const { fingerprint, ...area } = coverage(b, roof, slopes, ref);
+    const { fingerprint, ...area } = coverage(b, roof, slopes, ref, siblings);
     // Without the optional survey cache, a changed set of height samples must trigger a new comparison.
     heights.update(index + "/" + fingerprint + ";");
     const mine = rooms.get(index) ?? [];
@@ -62,7 +63,7 @@ export function scan(survey?: Survey, only?: Set<number>) {
     // Sort by the worst visible defect. Keep all raw measurements and class counts independent.
     const severity = Math.max(wall.shortM, wall.throughM, area.maeM ?? 0, Math.min(20, metrics.openM / 5),
       10 * Math.min(1, area.uncovered + area.outside), wall.missingRed ? 5 : 0, wall.offWall || wall.blocked || wall.clipped ? 1 : 0);
-    return { index, name: b.name ?? "", kind, osm: ref?.osm ?? "", bag: ref?.bag ?? "", lat, lon, x: b.centre[0], z: b.centre[1],
+    return { index, name: b.name ?? parent(b)?.name ?? "", kind, osm: ref?.osm ?? "", bag: ref?.bag ?? "", lat, lon, x: b.centre[0], z: b.centre[1],
       span: Math.max(box[1] - box[0], box[3] - box[2]), height: b.top, red: mine.length, ...area, ...wall, ...metrics, severity, failures };
   };
   const rows: ReturnType<typeof measure>[] = [];
@@ -72,23 +73,40 @@ export function scan(survey?: Survey, only?: Set<number>) {
     const landmark = landmarkOwner(map, b, parent(b));
     return landmark?.parts?.[0] ?? id;
   }));
+  // Stacked parts can live in different tiles. Delay just their survey comparison until all
+  // siblings have drawn, keeping only the parts' own slices, never their complete tile buffers.
+  const groups = new Map<number, { b: MapBuilding; walls: Float32Array; mesh: Mesh }[]>();
+  const needed = selected && new Set([...selected].flatMap(id => parent(map.buildings[id]!)?.parts ?? [id]));
   for (let j = 0; j < Math.ceil(tiles.depth / level.size); j++) for (let i = 0; i < Math.ceil(tiles.width / level.size); i++) {
     if (!level.box(i, j)) continue;
-    if (selected && ![...selected].some(id => {
+    if (needed && ![...needed].some(id => {
       const [x, z] = map.buildings[id]!.centre;
       return Math.floor((x - tiles.left) / level.size) === i && Math.floor((z - tiles.near) / level.size) === j;
     })) continue;
     const tile = level.build(i, j);
     for (const [id, [a, b, c, d]] of tile.spans ?? []) {
-      if (id < 0 || (selected && !selected.has(id))) continue;
-      rows.push(measure(map.buildings[id]!, tile.flats.subarray(6 * a, 6 * b), tile.facades!.subarray(10 * c, 10 * d)));
+      if (id < 0 || (needed && !needed.has(id))) continue;
+      const house = map.buildings[id]!, flats = tile.flats.subarray(6 * a, 6 * b), walls = tile.facades!.subarray(10 * c, 10 * d);
+      const landmark = landmarkOwner(map, house, parent(house));
+      const mesh = inspectMesh(landmark ?? house, flats, walls, !!landmark);
+      if (house.partOf !== undefined && !landmark) {
+        const parts = groups.get(house.partOf) ?? [];
+        parts.push({ b: house, walls: walls.slice(), mesh });
+        groups.set(house.partOf, parts);
+      } else if (!selected || selected.has(id)) rows.push(measure(house, mesh, walls));
     }
+  }
+  for (const parts of groups.values()) {
+    const siblings = parts.map(p => p.mesh.roof);
+    for (const { b, mesh, walls } of parts) if (!selected || selected.has(b.index))
+      rows.push(measure(b, mesh, walls, siblings));
   }
   for (const frame of shedFrames(map)) {
     if (only && !only.has(frame.building.index)) continue;
     const mesh = cityMesh();
     shedGlass(mesh, frame, [0, 0, 0]);
-    rows.push(measure(frame.building, Float32Array.from(mesh.vertices), new Float32Array()));
+    const walls = new Float32Array();
+    rows.push(measure(frame.building, inspectMesh(frame.building, Float32Array.from(mesh.vertices), walls, true), walls));
   }
   if (!rows.length) throw Error("No rendered buildings");
   if (new Set(rows.map(r => r.index)).size !== rows.length) throw Error("Duplicate rendered building");

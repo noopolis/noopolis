@@ -26,6 +26,7 @@ async function screenshots(folder: string, rows: Row[]) {
       const errors: string[] = [];
       page.on("pageerror", e => errors.push(e.message));
       await openAmsterdam(page, site.origin, pose(rows[0]!), true);
+      await page.addStyleTag({ content: "body *{visibility:hidden!important}body #orbit{visibility:visible!important}" });
       for (const b of rows) {
         await setPose(page, pose(b));
         await settled(page);
@@ -42,7 +43,10 @@ async function screenshots(folder: string, rows: Row[]) {
 
 function html(result: Scan, shown: Row[], pictures: boolean): string {
   const counts = Object.entries(result.counts).sort((a, b) => b[1] - a[1])
-    .map(([k, v]) => `<tr><th>${k}</th><td>${v}</td><td>${(100 * (1 - v / result.total)).toFixed(2)}%</td></tr>`).join("");
+    .map(([k, v]) => {
+      const n = k === "roof-error" ? result.matched : k === "missing-red" ? result.rows.filter(b => b.red).length : result.total;
+      return `<tr><th>${k}</th><td>${v}</td><td>${n ? (100 * (1 - v / n)).toFixed(2) + "%" : "n/a"}</td></tr>`;
+    }).join("");
   const card = (b: Row, i: number) => `<article>
     ${pictures ? `<a href="${b.index}.jpg"><img loading="lazy" src="${b.index}.jpg" alt="Amsterdam building ${b.index}"></a>` : ""}
     <div><small>${i + 1} / ${escape(b.kind)} / map #${b.index}</small>

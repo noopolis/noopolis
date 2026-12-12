@@ -186,7 +186,8 @@ a pilot, `--extra=123,456` to capture the same buildings on a later run, or `--n
 Each row represents one rendered house tile span or station vault. Landmarks drawn as one model get
 one row. Outlines, hidden duplicates and parts replaced by a landmark have no separate geometry.
 Coordinates are WGS84. The map index identifies the building even without a matched way or survey.
-OSM way ids come from the cached tagged outlines. A part uses its parent's survey. The bake and
+OSM way ids come from the cached tagged outlines. A part uses its parent's survey, excluding samples
+under a higher roof of the same building. The bake and
 detector share registration and matching. The detector measures the original LoD2.2 triangles.
 
 - Compare the highest roof hits on a grid inside the settled OSM rings. Report mean absolute error

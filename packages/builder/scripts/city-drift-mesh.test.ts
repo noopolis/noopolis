@@ -22,6 +22,8 @@ test("a roof ray takes the upper slope and compares against an independent surve
   expect(ref.height(2, 1)).toBe(-Infinity);
   expect(coverage(house, roof, slopes, ref).maeM).toBeCloseTo(CITY_UNIT);
   expect(coverage(house, roof, slopes).maeM).toBeNull();
+  expect(coverage(house, roof, slopes, ref, [roof, () => 10]).samples).toBe(0);
+  expect(coverage(house, roof, slopes, ref, [roof, () => 1]).maeM).toBeCloseTo(CITY_UNIT);
 });
 
 test("an uncovered strip, an overrun and an unclosed interior step are distinct", () => {
