@@ -20,3 +20,12 @@ test("a short wall still gives the couple's pair and nothing that overlaps it", 
   assert.equal(places.length, 2);
   assert.ok(apart(places) >= 0.6);
 });
+
+test("after a pair fills one wall, a third person can use the next window wall", () => {
+  const corner = [[[-.9, -1.5], [.9, -1.5]], [[2.5, -.9], [2.5, .9]]] as const;
+  const places = windowPlaces(corner, 5, 3, []);
+  assert.ok(places.length >= 3);
+  assert.equal(places[0]!.heading, places[1]!.heading);
+  assert.notEqual(places[0]!.heading, places[2]!.heading);
+  assert.ok(apart(places) >= .6);
+});
