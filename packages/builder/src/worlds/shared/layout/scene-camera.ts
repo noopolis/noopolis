@@ -49,6 +49,8 @@ export interface SceneCamera extends AxisView {
   // The scale at zoom 1, and the point the pan is measured from.
   fit: number;
   center: Point;
+  // Pan limits follow an explicit focus. An overview frames the skyline but still pans over the ground.
+  panPlaneY?: number;
   project(point: Point): ScreenPoint;
 }
 
@@ -70,7 +72,7 @@ export function sceneCamera(bounds: Bounds, height: number, u: CameraPose, w: nu
   const fit = Math.min((w * (w < 500 ? 0.96 : 0.94)) / Math.max(0.1, span(home.right)), (h * 0.92) / Math.max(0.1, span(home.down)));
   const scale = fit * u.zoom, a = axes(yaw, tilt), center: Point = pivot || [(l + r) / 2, height * 0.43, (b + t) / 2];
   const ox = w / 2 - dot(center, a.right) * scale + u.orbitPan.x, oy = h / 2 - dot(center, a.down) * scale + u.orbitPan.y;
-  return projected({ ...a, scale, fit, center, ox, oy, w, h });
+  return projected({ ...a, scale, fit, center, panPlaneY: pivot?.[1] ?? 0, ox, oy, w, h });
 }
 
 /** Turn a parallel view about an on-screen subject without moving it in the frame. */
