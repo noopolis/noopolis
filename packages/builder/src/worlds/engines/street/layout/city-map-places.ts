@@ -13,7 +13,7 @@ import { typologyOf } from "./city-map-homes.ts";
 import { mansard } from "./buenos-aires-landmark-kit.ts";
 import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
 import { drawWindows, placeWindows, type PlaceWindow } from "./city-map-windows.ts";
-export { windowBay } from "./city-map-windows.ts";
+export { windowBay, windowGlassFigure } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import { parisLimestone } from "./skin-paris.ts";
@@ -108,8 +108,8 @@ function drawRealPlaceRoof(m: CitySolids, b: MapBuilding, wall: Material, roof: 
 }
 
 /** A place's building, or its parts, tagged with the place id, with windows on the storeys at `levels` (its floors)
- * but by its street `door`. Returns the top of its roof. */
-export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2): number {
+ * but by its street `door`; a `home`'s panes are figures a view can leave out (windowGlassFigure). Returns the top of its roof. */
+export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2, home = false): number {
   const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
   const streetscapeLook = streetscapePlaceLook(map.city, b, seed);
   const customLook = cityPlaceLook(map.city)?.colors(b, seed);
@@ -136,7 +136,7 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     drawMapBuilding(m, piece, wall, roof, map.city, map);
     top = Math.max(top, piece.top + lift);
   }
-  drawWindows(m, map, b, walledPieces(map, b), levels, seed, door);
+  drawWindows(m, map, b, walledPieces(map, b), levels, seed, door, home ? id : undefined);
   return top;
 }
 

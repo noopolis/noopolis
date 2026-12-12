@@ -93,10 +93,13 @@ export function placeWindows(map: CityMap, b: MapBuilding, pieces: readonly { pi
   return out;
 }
 
+/** The figure a place's window glass is drawn as (`place` the place's id), which a view leaves out while it stands open. */
+export const windowGlassFigure = (place: string, w: Pick<PlaceWindow, "key" | "storey">): string => `glass:${place}:${w.key}.${w.storey}`;
+
 /** Windows on every outer wall of `pieces` (placeWindows), framed, with a sill and a cornice on a house, a share lit
- * after dusk by `seed`. */
+ * after dusk by `seed`, each pane drawn as its figure for `place` (windowGlassFigure). */
 export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces: readonly { piece: MapBuilding; eave: number }[],
-  levels: readonly number[] | undefined, seed: number, door?: Point2): void {
+  levels: readonly number[] | undefined, seed: number, door?: Point2, place?: string): void {
   const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry", style = styleOf(b);
   const trim: Material = classical ? "#cfc2a8" : style === "church" ? "#a2957f" : style === "block" ? "#9a9184" : "#e2dccb";
   const glassBase: Material = classical ? "#281e17" : GLASS;
@@ -104,7 +107,7 @@ export function drawWindows(m: CitySolids, map: CityMap, b: MapBuilding, pieces:
     if (style === "house" || style === "shop") cornice(m, a, c, n, eave, trim, party);
   });
   for (const { at, u, n, y0, y1, hw, storey, arch, share, key } of windows) {
-    window(m, at, u, n, y0, y1, hw, arch, trim, lit(seed, key, storey, share) ? illuminated(glassBase) : glassBase);
+    window(m, at, u, n, y0, y1, hw, arch, trim, lit(seed, key, storey, share) ? illuminated(glassBase) : glassBase, place && windowGlassFigure(place, { key, storey }));
     if (style === "house" && !arch) sill(m, at, u, n, y0, hw, trim);
   }
 }
@@ -116,11 +119,14 @@ const quad = (m: CitySolids, at: Point2, [ux, uz]: Point2, [nx, nz]: Point2, out
 };
 
 // A framed window: its frame, then its glass inset over it; an arched one ends in a pointed head.
-function window(m: CitySolids, at: Point2, u: Point2, n: Point2, y0: number, y1: number, hw: number, arch: boolean, trim: Material, glass: Material): void {
+function window(m: CitySolids, at: Point2, u: Point2, n: Point2, y0: number, y1: number, hw: number, arch: boolean, trim: Material, glass: Material,
+  figure?: string): void {
   const frame = .055;
   if (!arch) {
     quad(m, at, u, n, OUT, -hw, hw, y0, y1, trim);
+    if (figure) m.figure(figure);
     quad(m, at, u, n, OUT + .01, -hw + frame, hw - frame, y0 + frame, y1 - frame, glass);
+    if (figure) m.figure(null);
     return;
   }
   const head = (w: number, bottom: number, top: number, out: number, paint: Material): void => {
