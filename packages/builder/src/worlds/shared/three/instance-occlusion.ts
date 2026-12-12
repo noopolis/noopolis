@@ -1,9 +1,9 @@
 import type { InstancedBufferGeometry } from "three";
 import type { BodyInstance, Vertices } from "./scene-frame.ts";
-import type { TreeGroup } from "./tree-field.ts";
+import { TREE_CARD, type TreeGroup } from "./tree-field.ts";
 import type { Occlusion } from "./occlusion.ts";
 
-interface Extent { radius: number; width: number; low: number; high: number }
+interface Extent { card: boolean; radius: number; width: number; low: number; high: number }
 const extents = new WeakMap<Vertices, Extent>();
 function extent(model: Vertices): Extent {
   const known = extents.get(model);
@@ -17,7 +17,7 @@ function extent(model: Vertices): Extent {
     low = Math.min(low, y);
     high = Math.max(high, y);
   }
-  const value = { width: Math.sqrt(width), low, high, radius: Math.sqrt(radius) };
+  const value = { card: model === TREE_CARD, width: Math.sqrt(width), low, high, radius: Math.sqrt(radius) };
   extents.set(model, value);
   return value;
 }
@@ -30,10 +30,19 @@ function treeHidden(test: Occlusion, size: Extent, data: Float32Array, i: number
   const remap = (y: number): number => y < fork ? y * stretch : split + (y-fork)*(1-split)/Math.max(1-fork,.001);
   const a = remap(size.low), b = remap(size.high), h = Math.max(Math.abs(a), Math.abs(b));
   const scale = data[i+3]!;
-  const width = size.width * Math.abs(data[i+11]!) * Math.max(1, Math.abs(data[i+24]!));
+  let width = size.width * Math.abs(data[i+11]!) * Math.max(1, Math.abs(data[i+24]!));
+  let low = a, high = b;
+  if (size.card) {
+    // The card turns and tilts about the crown. Enclose both the upright
+    // silhouette and the overhead square at its widest diagonal.
+    const half = .53 * Math.abs(data[i+6]! * data[i+24]!), center = remap(.65);
+    width = Math.SQRT2 * half;
+    low = Math.min(low, center - half);
+    high = Math.max(high, center + half);
+  }
   const lean = Math.abs(data[i+14]!) + Math.abs(data[i+15]!);
   const radius = Math.abs(scale) * (width + lean*h + .013*h*h);
-  return test.box(data[i]!, data[i+1]! + scale*(a+b)/2, data[i+2]!, radius, Math.abs(scale*(b-a))/2, radius);
+  return test.box(data[i]!, data[i+1]! + scale*(low+high)/2, data[i+2]!, radius, Math.abs(scale*(high-low))/2, radius);
 }
 
 function bodyHidden(test: Occlusion, size: Extent, item: BodyInstance): boolean {
@@ -72,18 +81,19 @@ export class InstanceOcclusion {
   trees(group: TreeGroup, data: Float32Array, stride: number): [TreeGroup, number] {
     if (!this.active) return [group, group.trees.length];
     const { model, trees } = group, size = extent(model);
-    let visible = 0, tail = trees.length, order: Int32Array | undefined;
+    let visible = 0, tail = trees.length, order: Int32Array | undefined, coverage: Uint8Array | undefined;
     for (let i = 0; i < trees.length; i++) {
       const tree = trees[i]!;
-      if (treeHidden(this.active, size, data, tree * stride)) {
-        order ??= trees.slice();
-        order[--tail] = tree;
-      } else {
-        if (order) order[visible] = tree;
-        visible++;
+      const hidden = treeHidden(this.active, size, data, tree * stride);
+      if (hidden && !order) {
+        order = trees.slice();
+        coverage = group.coverage?.slice();
       }
+      const to = hidden ? --tail : visible++;
+      if (order) order[to] = tree;
+      if (coverage) coverage[to] = group.coverage![i]!;
     }
-    return [order ? { model, trees: order } : group, visible];
+    return [order ? { model, trees: order, ...(coverage && { coverage }) } : group, visible];
   }
 
   bodies(items: BodyInstance[]): number {
