@@ -1,11 +1,9 @@
-import { CITY_UNIT, cityHome, dressedArchitecture, openingDaylight, sceneLayout } from "@noopolis/model";
-import type { MountSteps, WorldDebug, WorldMount, WorldPoint, WorldView } from "../../../core/index.ts";
-import { word, onLookChange } from "../../../core/index.ts";
+import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
+import { onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import {
-  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type NavigatedDistrict, type NavRoom, zoomReadout,
-  type Bounds4,
+  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type Bounds4, type NavigatedDistrict, type NavRoom, zoomReadout,
 } from "../../../shared/layout/index.ts";
-import { cameraFlight, framingPose, panKeeper, placeAt, scenePainterInSteps, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
+import { cameraFlight, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
@@ -18,7 +16,7 @@ import { streetFollow } from "./street-follow.ts";
 import { followFraming } from "./street-follow-framing.ts";
 import { streetCameraModes } from "./street-camera-modes.ts";
 import { occludingBuildings } from "./street-occluders.ts";
-import { streetPlaybackView } from "./street-playback-view.ts";
+import { prepareStreetOpening, streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
 import { mountStreetMinimap } from "./street-minimap.ts";
@@ -45,11 +43,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   yield;
-  openingDaylight(project);
-  yield;
-  while (!city.mesh.deriveVertices(750)) yield;
-  yield;
-  const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = cityHome;
   const { districts: districtViews, parents, resolve } = streetNavigation(city, project);
@@ -57,7 +50,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
     subtitle = heading.closest("header")?.querySelector("p") ?? null;
   const badge = required(stage.querySelector<HTMLElement>("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
-  yield;
+  const { playback, painter } = yield* prepareStreetOpening(canvas, space, city, project, resolve);
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));
@@ -71,7 +64,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const flight = cameraFlight(signal, pane);
   const inspectDriver = (id: string): void => inspect(id, true, true, true);
   const framePeople = followFraming(buildings, mesh.backdrop, space);
-  const live = streetPlaybackView(canvas, city, project, resolve, painter, toolbar, ui, draw, inspectDriver);
+  const live = streetPlaybackView(canvas, city, project, playback, painter, toolbar, ui, draw, inspectDriver);
   const follow = streetFollow(pane, finderButton, project, ui, { trackingPose }, { signal, dressing, cancel: flight.cancel, draw, inspect: inspectDriver,
     begin: () => { tour?.stop(); if (!director?.steering) director?.stop(); flight.cancel(); tip.hide(); lock.release(); setScope(project.id); },
     start: mark => shots.low || frameStreetLandmark(mark, city, space, ui, camera, flight, draw) });
@@ -366,7 +359,14 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     ui.cityFloor = resolve(ui.focus, ui.buildingRoom ?? undefined).room?.floor ?? metropolisFloor(initial, ui.selected);
   }
   setScope(ui.focus === project.id && initial ? initial.id : ui.focus);
-  draw(); if (settleZoom()) draw();
+  function dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); }
+  let drawn = false;
+  try {
+    yield Promise.resolve();
+    draw();
+    if (settleZoom()) { yield Promise.resolve(); draw(); }
+    drawn = true;
+  } finally { if (!drawn) dispose(); }
   if (previous && camera && previous !== initial) {
     const from = cityCamera(placeBounds(previous.building), previous.building.shell.height, ui, camera.w, camera.h);
     flight.flyTo(ui, from, camera, camera.fit, draw, { minScale: worldFit });
@@ -394,6 +394,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     debug: () => (debugView ??= streetDebug({ project, ui, city, mesh, buildings, visits, live, pane, camera: () => camera, overlay: () => overlay, faded: () => fadedIds,
       surfaceAt: painter.surfaceAt, setScope, stop: () => { halt(); follow.stop(); flight.cancel(); tip.hide(); }, draw })),
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); director?.frame(frame); },
-    dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
+    dispose,
   };
 }
