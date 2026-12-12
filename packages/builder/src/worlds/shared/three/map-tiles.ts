@@ -160,10 +160,13 @@ export class MapTiles {
     return { resident: this.resident.size, vertices: this.total, pending: this.waiting, built: this.builds, slowest: this.worst };
   }
 
+  resumeBuild(spent: () => boolean): void { this.building.resume(spent); }
+
   // The tiles to draw in a view, building a few more.
   frame(view: AxisView, slice = this.slice, sun?: Vec3): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
+    this.building.endSlice();
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
     if (!this.ready && (frame === 1 || !this.prepare(start, slice))) {
       this.waiting = 1;

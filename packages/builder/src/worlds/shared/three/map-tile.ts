@@ -63,8 +63,31 @@ export const levelSteps = (level: StepLevel, column: number, row: number): WorkS
 export class TileBuilds {
   private readonly running = new Map<number, WorkSteps<TileData>>();
 
+  private partial: { key: number; steps: WorkSteps<TileData> } | undefined;
+  private readonly finished = new Map<number, TileData>();
+
+  // Between paints, continue only the tile the latest frame ran out of time drawing.
+  // Publication and eviction still happen together in the next frame.
+  resume(spent: () => boolean): void {
+    const active = this.partial;
+    if (!active) return;
+    while (!spent()) {
+      const next = active.steps.next();
+      if (next.done) {
+        this.finished.set(active.key, next.value);
+        this.running.delete(active.key);
+        this.partial = undefined;
+        return;
+      }
+    }
+  }
+
+  endSlice(): void { this.partial = undefined; }
+
   // The tile's drawing, or undefined when `spent` turns true before its last step (it goes on next time).
   build(key: number, level: StepLevel, column: number, row: number, spent: () => boolean): TileData | undefined {
+    const complete = this.finished.get(key);
+    if (complete) { this.finished.delete(key); return complete; }
     if (!level.buildInSteps) return level.build(column, row);
     let steps = this.running.get(key);
     if (!steps) this.running.set(key, steps = level.buildInSteps(column, row));
@@ -74,12 +97,15 @@ export class TileBuilds {
         this.running.delete(key);
         return next.value;
       }
-      if (spent()) return undefined;
+      if (spent()) {
+        this.partial = { key, steps };
+        return undefined;
+      }
     }
   }
 
-  has(key: number): boolean { return this.running.has(key); }
+  has(key: number): boolean { return this.running.has(key) || this.finished.has(key); }
 
   // Drops the builds under way, as when the map they read has changed.
-  clear(): void { this.running.clear(); }
+  clear(): void { this.running.clear(); this.finished.clear(); this.partial = undefined; }
 }
