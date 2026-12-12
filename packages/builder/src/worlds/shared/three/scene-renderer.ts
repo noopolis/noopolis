@@ -353,7 +353,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
-      return renderer.compileAsync(programs, camera).then(() => { programs.clear(); });
+      return Promise.all([renderer.compileAsync(programs, camera), materials.warmSurfaces(renderer)])
+        .then(() => { programs.clear(); });
     },
     use() {
       // One warmed program per step through an empty scissor box: each reads its uniforms on first use,
