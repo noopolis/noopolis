@@ -46,9 +46,10 @@ function route(walk: PopulationWalk) {
 }
 
 const key = (x: number, z: number) => x + z * 1048576;
+type Obstacle = Pick<PersonPosition, "x" | "z">;
 class Neighbours {
-  cells = new Map<number, PersonPosition[]>();
-  add(person: PersonPosition) {
+  cells = new Map<number, Obstacle[]>();
+  add(person: Obstacle) {
     const cell = key(Math.floor(person.x / REACH), Math.floor(person.z / REACH));
     const list = this.cells.get(cell);
     if (list) list.push(person);
@@ -102,7 +103,16 @@ function queue(group: ReturnType<typeof route>, amount: number, space: Neighbour
 // A frame is immutable. A seek or zoom may replace it without changing which people occupy a room.
 const cache = new WeakMap<PopulationDay, ReturnType<typeof indexDay>>();
 function indexDay(day: PopulationDay) {
-  const routes = day.walks.map(route);
+  const routes = day.walks.map(walk => {
+    const group = route(walk);
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const s of group.segments) {
+      const x = s.x + s.dx * (s.end - s.start), z = s.z + s.dz * (s.end - s.start);
+      minX = Math.min(minX, x, s.x); maxX = Math.max(maxX, x, s.x);
+      minZ = Math.min(minZ, z, s.z); maxZ = Math.max(maxZ, z, s.z);
+    }
+    return { ...group, minX, minZ, maxX, maxZ };
+  });
   const visitors = new Map<string, string[]>();
   return { routes, visitors };
 }
@@ -129,15 +139,12 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 }
 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
-  emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15) {
+  emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = []) {
   const space = new Neighbours(), [left, right, top, bottom] = bounds;
+  for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
   for (const group of indexOf(day).routes) {
-    if (!group.segments.some(s => {
-      const x = s.x + s.dx * (s.end - s.start), z = s.z + s.dz * (s.end - s.start);
-      return Math.max(x, s.x) >= left - 2 && Math.min(x, s.x) <= right + 2
-        && Math.max(z, s.z) >= top - 2 && Math.min(z, s.z) <= bottom + 2;
-    })) continue;
+    if (group.maxX < left - 2 || group.minX > right + 2 || group.maxZ < top - 2 || group.minZ > bottom + 2) continue;
     queue(group, progress, space, emit);
   }
   for (const area of areas) {

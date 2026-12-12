@@ -25,7 +25,7 @@ export function crowdMember(day: PopulationDay, id: string) {
   const anchors = day.bindings[group];
   const place = (row?: string) => row ? day.places[row.charCodeAt(index) - 1] : undefined;
   const home = place(anchors?.["home"]), work = place(anchors?.["work"]);
-  const role = day.clock?.roles[group] ?? group;
+  const role = day.clock?.roles[group] ?? day.clock?.roles[group.replace(/-riders$/, "")] ?? day.clock?.roles[group.replace(/-[a-z]+-riders$/, "")] ?? group;
   return { id, home, work, role, at: place(day.stays[group]) };
 }
 

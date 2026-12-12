@@ -68,3 +68,49 @@ test("other cities keep the original events and frame without an Amsterdam popul
   expect(sample).toEqual(before);
   expect(events).toHaveLength(0);
 });
+
+test("the bundled engine records and replays departure, arrival and work tick for tick", async () => {
+  const { engineModule } = await import("./live-engine.ts");
+  const engine: { createSession(source: SessionInput, wasm: boolean, record: boolean): import("./live-types.ts").LiveSession } =
+    await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64"));
+  const source: SessionInput = {
+    ...input, settings: { ...input.settings, worldOnly: true, flowDetail: "v1" },
+    places: { flat: { at: 0 }, store: { at: 1 } }, world: `simfile_version: "0.2"
+name: morning
+clock: { seed: morning, tick: 1s, sim_per_tick: 15s }
+places:
+  flat: { at: flat }
+  store: { at: shop }
+map:
+  points: { flat: [0, 0], shop: [180, 0] }
+  ways: [flat - shop]
+navigation: { foot_spacing: 0.65, flow_groups: true }
+movement: { walk_speed: 1.4 }
+policies:
+  walker: { kind: goal_seeker, margin: 0s, modes: { walk: 1 } }
+access:
+  pedestrian: { senses: [sense:agenda, sense:here], affordances: [affordance:go] }
+cohorts:
+  staff:
+    count: 8
+    access: pedestrian
+    policy: walker
+    start: home
+    anchors: { home: [flat], work: [store] }
+    goals: [{ at: work, by: "00:05", stay: 8h }]
+`,
+  };
+  const recording = engine.createSession(source, true, true);
+  const replay = engine.createSession(source, true, false);
+  let moved = 0, worked = 0;
+  while (!recording.done) {
+    const next = recording.step();
+    expect(recordedTick(replay.step())).toEqual(recordedTick(next));
+    if (next.sample.crowd?.detail?.walks.length) moved++;
+    if (next.events.some(event => event.kind === "population.work")) worked++;
+  }
+  expect(recording.tick).toBe(120);
+  expect(moved).toBeGreaterThan(0);
+  expect(worked).toBeGreaterThan(0);
+  expect(recording.runRecord().length).toBeGreaterThan(0);
+});

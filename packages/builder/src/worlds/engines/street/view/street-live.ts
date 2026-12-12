@@ -220,9 +220,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const figures = figureMap ? redWindowFigures(figureMap) : [];
       const claimed = new Set<string>();
       poses = applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed);
-      poses.push(...crowdWindowPoses(figures, claimed, clock));
+      if (!layer.frame?.crowd?.detail) poses.push(...crowdWindowPoses(figures, claimed, clock));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
-      for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
+      if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
       terraceTables = terrace.tables.map((table) => ({
         id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
       }));

@@ -62,3 +62,32 @@ test("old packets stay unchanged and malformed walks cannot enter the renderer",
   damaged.walks[0]!.to = "";
   expect(normalizeCrowdSample({ ...legacy, detail: damaged })?.detail).toBeUndefined();
 });
+
+test("mechanical park occupants act silently on remembered crowding", () => {
+  const sample = day();
+  sample.clock!.uses.market = "park";
+  sample.walks = [];
+  sample.stays.cashiers = "\x02".repeat(20);
+  const observed = new Set<string>();
+  for (let i = 0; i < 20; i++) {
+    const id = "cashiers." + i;
+    const phases = [0, 1, 2, 3].map(phase => memberTask(sample, id, 540 + phase / 12));
+    const choice = phases.find(p => p.phase === 0)!;
+    expect(choice.activity).toBe(choice.memory.memory === "crowded bench" ? "standing" : "sitting");
+    expect(phases.every(p => p.activity !== "talking" && p.activity !== "listening")).toBe(true);
+    observed.add(choice.activity);
+  }
+  expect(observed).toEqual(new Set(["standing", "sitting"]));
+});
+
+test("occupied space causes a queue along the path and preserves the lane at a corner", () => {
+  const data = day();
+  data.walks = [{ ...data.walks[0]!, path: [-5, 0, 0, 0, 0, 1.5], approach: [-15, 0] }];
+  const reserved = { x: -0.18, z: 1.5 }, people: PersonPosition[] = [];
+  resolvePeople(data, 1, [-30, 30, -30, 30], [], p => people.push(p), undefined, 15, [reserved]);
+  expect(people).toHaveLength(10);
+  for (const p of people) {
+    expect(Math.hypot(p.x - reserved.x, p.z - reserved.z) * CITY_UNIT).toBeGreaterThanOrEqual(0.6);
+    expect(Math.min(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(0.21);
+  }
+});
