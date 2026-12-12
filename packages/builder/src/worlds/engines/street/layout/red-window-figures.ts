@@ -107,9 +107,20 @@ export function crowdWindowPoses(figures: readonly WindowFigure[], claimed: Read
   if (minute === undefined) return [];
   const now = ((minute % 1440) + 1440) % 1440;
   if (now < 19 * 60 && now >= 3 * 60) return [];
-  return figures.filter((figure) => !claimed.has(figure.id)).map(({ id, at, heading, room }) => {
-    const rest = REST[room.pose];
-    return { id, at: [...at], heading, mode: "walk", posture: room.pose === "stool" ? "seated" : "standing", moving: false, offstage: false,
-      scale: SCALE, dressed: windowDress(id), roomLight: LIT_INSIDE, ...(rest && { rest }) };
+  return figures.filter((figure) => !claimed.has(figure.id)).map(windowFigurePose);
+}
+
+/** Staff posted at a map window (frontage-spots.ts) wear, act and are lit as its figure would be. */
+export function staffAtWindows<P extends { id: string; [detail: string]: unknown }>(poses: P[], figures: readonly WindowFigure[]): P[] {
+  return poses.map((pose) => {
+    const figure = typeof pose["window"] === "string" ? figures.find((f) => f.id === pose["window"]) : undefined;
+    return figure ? { ...pose, ...windowFigurePose(figure), id: pose.id } : pose;
   });
+}
+
+/** The pose of the woman in a window, dressed, posed and lit as that window's: the crowd's, or named staff posted there. */
+export function windowFigurePose({ id, at, heading, room }: WindowFigure): NightPose {
+  const rest = REST[room.pose];
+  return { id, at: [...at], heading, mode: "walk", posture: room.pose === "stool" ? "seated" : "standing", moving: false, offstage: false,
+    scale: SCALE, dressed: windowDress(id), roomLight: LIT_INSIDE, ...(rest && { rest }) };
 }

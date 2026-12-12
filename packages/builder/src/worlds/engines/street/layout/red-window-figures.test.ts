@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "./city-map-data.ts";
 import { windowRooms } from "./city-map-window-rooms.ts";
-import { crowdWindowPoses, redWindowFigures, windowDress } from "./red-window-figures.ts";
+import { crowdWindowPoses, redWindowFigures, staffAtWindows, windowDress } from "./red-window-figures.ts";
 
 describe("redWindowFigures", () => {
   const map = cityMap("amsterdam"), figures = redWindowFigures(map);
@@ -13,6 +13,12 @@ describe("redWindowFigures", () => {
       expect((at[0] - room.x) * room.nx + (at[2] - room.z) * room.nz).toBeLessThan(-0.15);
       expect(at[1]).toBe(room.sill);
     }
+  });
+
+  it("dresses, poses and lights staff posted at a window as that window's figure", () => {
+    const figure = figures[0]!, [staff, other] = staffAtWindows([{ id: "anna", window: figure.id }, { id: "bob" }], figures);
+    expect(staff).toMatchObject({ id: "anna", at: figure.at, heading: figure.heading, roomLight: 5, dressed: windowDress(figure.id) });
+    expect(other).toEqual({ id: "bob" });
   });
 
   it("fills the windows from 19:00 to 03:00 only, except those named staff took", () => {
