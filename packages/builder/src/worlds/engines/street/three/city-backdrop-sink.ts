@@ -163,6 +163,14 @@ export class BackdropSink extends Floats {
     this.vertex(c[0], c[1], c[2], color, light, lay);
   }
 
+  // A non-vertical face. Clipping can repeat a corner and earcut can leave a narrow
+  // ear that rounds to a line in the uploaded buffer. Neither has a footprint.
+  slope(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    const x = Math.fround(a[0]), z = Math.fround(a[2]);
+    const area = (Math.fround(b[0]) - x) * (Math.fround(c[2]) - z) - (Math.fround(c[0]) - x) * (Math.fround(b[2]) - z);
+    if (Math.abs(area) > 1e-8) this.triangle(a, b, c, color, light, lay);
+  }
+
   // Four corners in order around the quad.
   quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
     this.triangle(a, b, c, color, light, lay);
@@ -171,7 +179,7 @@ export class BackdropSink extends Floats {
 
   // A flat polygon at height y: the first ring is the outline, the others its holes.
   polygon(rings: readonly (readonly Point2[])[], y: number, color: Rgb, light = 1): void {
-    for (const [a, b, c] of triangulate(rings)) this.triangle([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, light);
+    for (const [a, b, c] of triangulate(rings)) this.slope([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], color, light);
   }
 }
 
