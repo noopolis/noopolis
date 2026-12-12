@@ -178,6 +178,7 @@ export function createWorld(options: WorldOptions) {
 
   /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[] } {
+    if (view.where(speaker).sleeping) return { heardBy: [] };
     const place = placeOf(speaker);
     if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
     const id = "line-" + (lineCount += 1);
@@ -190,7 +191,7 @@ export function createWorld(options: WorldOptions) {
     if (own.length > 120) own.splice(0, own.length - 120);
     const heardBy: string[] = [];
     for (const [listenerId, listener] of state) {
-      if (listenerId === speaker || placeOf(listenerId) !== place) continue;
+      if (listenerId === speaker || view.where(listenerId).sleeping || placeOf(listenerId) !== place) continue;
       const spec = specs.get(listenerId);
       const listenerAt = earshot(listenerId);
       const near = new Set(voices.filter((voice) => voice.place === place.id && voice.minute >= view.minute - 1 && voice.speaker !== listenerId
@@ -318,6 +319,7 @@ export function createWorld(options: WorldOptions) {
   }
 
   return {
+    sleeping: (id: string) => view.where(id).sleeping,
     state, handles, record, places, log, of, nameOf, placeOf, linesAt, nextTo, refusal,
     /** The stop a rider's vehicle stands at that it may get off at now, by name. */
     stopNow: (id: string): string | undefined => {

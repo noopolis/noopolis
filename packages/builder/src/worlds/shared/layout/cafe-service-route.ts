@@ -9,11 +9,12 @@ import type { Point3 } from "./interior-types.ts";
 import type { WalkPoint } from "./indoor-walk.ts";
 import type { ServiceSetup, ServiceSpot, ServiceWalk } from "./cafe-service.ts";
 import { FLOOR } from "./furniture.ts";
-import { CHAIR_OUT, STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
+import { MODEL_PER_METRE } from "./vehicle-sizes.ts";
+import { BAR, CHAIR_OUT, STAFF_TO_COUNTER } from "./plan-furnish-cafe.ts";
 
 // Metres in the cafe's plan: along the staff line from the maker, out over the counter, up from the floor's top (an
 // anchor stands on the slab's base, `FLOOR` below it).
-const PASS_ALONG = .62, PICK_ALONG = .98, TILL_BACK = .95, OVER_COUNTER = STAFF_TO_COUNTER - .1, COUNTER_TOP = 1.08, TABLE_TOP = .72, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .6;
+const PASS_ALONG = BAR.pass, PICK_ALONG = .98, TILL_BACK = .43, OVER_COUNTER = STAFF_TO_COUNTER - .21, TABLE_STOP = .5, CUP_REACH = .33, COUNTER_REACH = .44;
 
 export interface CafeService extends ServiceSetup {
   /** The way the staff face across the counter, toward the room, and where the maker stands on the floor. */
@@ -56,7 +57,7 @@ function chain(...walks: ServiceWalk[]): ServiceWalk {
  * (no indoor router) or the two stand on the same spot.
  */
 export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: (id: string) => Placed | undefined, pace: number): CafeService | undefined {
-  const indoor = runner.indoor, m = runner.interiorScale ?? 1, y = runner.at[1] + FLOOR * m, post: Point3 = [runner.at[0], y, runner.at[2]];
+  const indoor = runner.indoor, scale = runner.interiorScale ?? 1, m = scale * MODEL_PER_METRE, y = runner.at[1] + FLOOR * scale, post: Point3 = [runner.at[0], y, runner.at[2]];
   const ux = post[0] - maker.at[0], uz = post[2] - maker.at[2], span = Math.hypot(ux, uz);
   if (!indoor || span < .01) return undefined;
   const u = [ux / span, uz / span] as const, side = Math.sign(-u[1] * (room[0] - maker.at[0]) + u[0] * (room[2] - maker.at[2])) || 1;
@@ -69,7 +70,7 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
   const walkTo = (to: WalkPoint, short: number): ServiceWalk => {
     const route = indoor(runner, to), full = route.legs?.reduce((sum, leg) => sum + leg.span, 0) ?? 0, length = Math.max(0, full - short);
     return { length, at: (d) => {
-      const pose = route(full ? Math.min(d, length) / full : 1, m);
+      const pose = route(full ? Math.min(d, length) / full : 1, scale);
       return { at: [pose.at[0], y, pose.at[2]], heading: pose.heading };
     } };
   };
@@ -97,14 +98,14 @@ export function cafeService(maker: Placed, runner: Placed, room: Point3, guest: 
       if (to === "post" || typeof to !== "string") return walk;
       return { length: walk.length, at: (d) => d >= walk.length ? { ...walk.at(d), heading: front } : walk.at(d) };
     },
-    passCup: on(maker.at, PASS_ALONG, OVER_COUNTER, COUNTER_TOP),
-    till: on(post, -TILL_BACK, OVER_COUNTER, COUNTER_TOP),
+    passCup: on(maker.at, PASS_ALONG, OVER_COUNTER, BAR.work),
+    till: on(post, -TILL_BACK, OVER_COUNTER, BAR.work),
     tableCup(id) {
       const seat = guest(id);
       if (!seat) return undefined;
       // A seated guest's cup stands on its table; one standing at the counter has it on the counter top before it.
       const h = seat.heading ?? 0, seated = seat.posture === "seated", reach = (seated ? CUP_REACH : COUNTER_REACH) * m;
-      return [seat.at[0] + Math.cos(h) * reach, y + (seated ? TABLE_TOP : COUNTER_TOP) * m, seat.at[2] + Math.sin(h) * reach];
+      return [seat.at[0] + Math.cos(h) * reach, y + (seated ? BAR.table : BAR.customer) * m, seat.at[2] + Math.sin(h) * reach];
     },
   };
 }

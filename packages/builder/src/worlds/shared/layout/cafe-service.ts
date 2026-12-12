@@ -5,6 +5,7 @@
 // cup. One runner and one maker each do one thing at a time, in the order things are asked of them. Everything follows
 // from when each guest arrived and left, in world seconds, so a replay or a seek draws the same moment. Looks only:
 // the session's sales and wages are the mind run's (society-use.ts).
+import { brewDuration, type Brew } from "./barista-motion.ts";
 import { baristaTasks, type BaristaTask } from "./barista-gait.ts";
 import type { Point3 } from "./interior-types.ts";
 
@@ -25,7 +26,7 @@ export interface RunnerNow { at: Point3; heading: number; moving: boolean; walke
 export interface CupNow { guest: string; where: "pass" | "carried" | "table"; full: boolean }
 export interface ServiceNow {
   /** The maker's task and its work phase sine. */
-  task: BaristaTask; phase: number;
+  task: BaristaTask; phase: number; brew: Brew;
   /** The runner's pose while on an errand; at its post otherwise (undefined). */
   runner?: RunnerNow | undefined;
   cups: CupNow[];
@@ -37,7 +38,7 @@ export interface ServiceNow {
 // Seconds: a guest settles before the first order, then a round every half hour while it stays.
 export const SERVICE = Object.freeze({ settle: 40, round: 1800, order: 6, ring: 4, pick: 2, set: 2, drink: 720, clearAfter: 1200, saleShows: 4 });
 // The maker's steps for one drink, in order, and how long each takes and one stroke of it lasts.
-export const MAKING: readonly (readonly [BaristaTask, number, number])[] = [["grind", 8, 1.2], ["tamp", 5, .9], ["pull", 12, 3], ["steam", 10, 1.6], ["place", 4, 2]];
+export const MAKING: readonly (readonly [BaristaTask, number, number])[] = [["grind", 8, 1.2], ["tamp", 5, .9], ["pull", 12, 3], ["steam", 10, 1.6], ["place", brewDuration - 35, 2]];
 const makingTime = MAKING.reduce((sum, [, seconds]) => sum + seconds, 0);
 
 type Leg = { start: number; end: number; doing: string; carrying?: Carried | undefined } & ({ walk: ServiceWalk } | { stay: ServiceSpot });
@@ -110,9 +111,18 @@ const after = (time: number | undefined, now: number): boolean => time !== undef
 /** What the café's service shows at `now` (world seconds). */
 export function serviceAt(setup: ServiceSetup, guests: readonly ServiceGuest[], now: number): ServiceNow {
   const { legs, rounds, makes, sales } = plan(setup, guests, now);
-  const out: ServiceNow = { task: "idle", phase: Math.sin(now * .8), cups: [], stages: {} };
+  // Uninterrupted quiet periods allow a test drink. Ease back to the
+  // starting mark as the runner approaches a new sale.
+  const since = makes.filter(start => start + makingTime <= now).at(-1);
+  const idle = now - (since === undefined ? 0 : since + makingTime);
+  const until = (makes.find(start => start > now) ?? Infinity) - now;
+  const time = idle % brewDuration;
+  const fade = Math.max(0, Math.min(1, until / 3, idle / 2));
+  const brew: Brew = { time, trial: true, blend: fade * fade * (3 - 2 * fade) };
+  const out: ServiceNow = { brew, task: "idle", phase: Math.sin(now * .8), cups: [], stages: {} };
   const making = makes.find((from) => now >= from && now < from + makingTime);
   if (making !== undefined) {
+    out.brew = { time: now - making, trial: false, blend: 1 };
     let t = making;
     for (const [task, seconds, stroke] of MAKING) {
       if (now < t + seconds) { out.task = task; out.phase = Math.sin(2 * Math.PI * (now - t) / stroke); break; }

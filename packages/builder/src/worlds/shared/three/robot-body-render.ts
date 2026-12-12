@@ -1,3 +1,5 @@
+import { addCovers } from "./bed-cover.ts";
+import { sleeperMatrices } from "../layout/index.ts";
 import { distantPerson } from "./look-person-distant.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
@@ -174,19 +176,22 @@ function bodyParts<K>(candidate: Candidate<K>, tick: number | undefined, idleAt:
   const profile = looks?.profile?.(id);
   const own = body.look ?? (looks && body === item ? lookModel(looks(id), id, lookPose(body.posture), false, undefined, profile) : undefined);
   // A dressed person wears its garments' parts in place of its own; other looks wear none.
-  const look = own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, profile) ?? own : own;
+  const bed = own?.look === "person" && body.bed;
+  const look = bed ? lookModel("person", id, "standing", own.child, { settled: "bed", top: "shirt", legs: "trousers" }, profile)
+    : own && dress && own.look === "person" ? lookModel("person", id, own.pose, own.child, dress, profile) ?? own : own;
   if (look) {
-    const size = body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
+    const size = bed ? scale * look.scale : body.look ? scale : restingSize(look, scale), ink = body.look ? body.ink ?? item.ink ?? look.ink : look.ink;
     // An idle look lives on its own signals (body-idle.ts): one deformation shared by all its parts, its eyes shut mid-blink.
     const live = idleAt !== undefined && Number.isFinite(idleAt);
-    const speech = acting.speech?.get(id);
-    const shown = face && look.face(speech ? "talking" : face, live && blinking(id, idleAt));
+    const speech = bed ? undefined : acting.speech?.get(id);
+    const shown = face && look.face(bed ? "neutral" : speech ? "talking" : face, bed && bed.exit < .065 || live && blinking(id, idleAt));
     // Keep idle poses active in the crowd. Only the closest animals need subdivided skins and the coat atlas.
     const crowd = !face && !candidate.selected && (look.look === "dog" || look.look === "cat" || look.look === "horse");
     const meshes = crowd ? [look.mid] : face ? (shown ? [...look.close, shown] : look.close) : look.near;
     // A person at rest is posed by its acting, which moves all of it; anyone else lives on the idle signals.
     const place = look.look === "person" ? restPlaceOf(body.posture, body.rest, size) : undefined;
-    const resting = place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
+    const resting = bed && meshes[0]?.skin ? { pose: sleeperMatrices(meshes[0].skin, bed, size, live ? idleAt : 0, scale), props: [] }
+      : place && restingPose(meshes[0]?.skin, id, place, live ? idleAt : 0, acting.mates.get(id), acting.talking, !face, acting.speech);
     const skin = meshes[0]?.skin;
     const carry = !resting && skin?.buffer && skin.rest.kind === "standing" ? look.carry : undefined;
     const talking = live && !!carry && acting.talking(id);
@@ -236,7 +241,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   selectedId?: string | null, motion?: unknown, budget = Infinity): BodyFrame<L> {
   const candidates: Candidate<L | CityMesh>[] = [], layers = new Map<L | CityMesh, BodySection>();
   let base: BodySection | undefined, moving: Map<BodyTraffic, BodyPart[]> | undefined, detailedRiders: Map<SeatedRider, BodyPart[]> | undefined;
-  let idleVisible = false;
+  let idleVisible = false, covered = false;
   const worn = wornOf(motion);
   // How tall a body stands on the screen to a real eye, from its depth.
   const unitAt = (at: Point): number => camera.perspective
@@ -251,7 +256,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     const at = body.at ?? item.at, p = camera.project(at), scale = body.scale ?? item.scale;
     const unit = bodyUnit(camera, p, scale), pixels = unit * 1.2;
     const threshold = rider && owner?.canopy?.mesh.surfaceData ? cabinDetailHeight : detailHeight;
-    if (pixels < threshold && !(rider && selectedId && id === selectedId)) return;
+    if (pixels < threshold && !body.bed && !(rider && selectedId && id === selectedId)) return;
     const sleeping = body.posture === "sleeping";
     const height = (sleeping ? .5 : 1.44) * unit * camera.down[1], centerY = p.y + height / 2;
     const rx = (sleeping ? .92 : .62) * unit, ry = Math.abs(height) / 2 + rx * Math.hypot(camera.down[0], camera.down[2]);
@@ -262,6 +267,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   }
   for (const item of traffic || []) {
     if (item.alpha === 0) continue;
+    if (item.body?.bed) covered = true;
     if (item.body) consider(item.body, item, item, null);
     if (item.riders?.length) for (const rider of item.riders) consider(rider, item, item, null, rider);
   }
@@ -335,7 +341,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   // The painters look overlay layers up by layer object, so the map is typed by them alone.
   const keyed = layers as Map<L, BodySection>;
   const frame = { ...(base && { base }), layers: keyed, idleVisible, pending, acts };
-  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.travel !== undefined));
+  const hasVehicleExtras = !!traffic?.some(item => item.alpha !== 0 && (item.riders?.length || item.canopy || item.body?.look || item.body?.bed || item.travel !== undefined));
   if (!moving && !hasVehicleExtras) return { ...frame, ...(traffic && { traffic: traffic as BodyTraffic[] }) };
   const expanded: (BodyTraffic | BodyPart)[] = [];
   for (const item of traffic ?? []) {
@@ -359,5 +365,6 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     if (item.alpha === 0) continue;
     if (item.riders?.length || item.canopy) appendPassengers(expanded, item, detailedRiders, unitAt, selectedId);
   }
+  if (covered && traffic) addCovers(expanded, traffic, idleAt ?? 0);
   return { ...frame, traffic: expanded };
 }

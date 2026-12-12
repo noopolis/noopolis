@@ -51,7 +51,7 @@ export interface AgentMindSpec {
   stationary?: boolean;
 }
 
-export interface Whereabouts { place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
+export interface Whereabouts { sleeping?: boolean; place?: string; to?: string; moving: boolean; riding?: Riding | undefined }
 
 /** What a body sees of the live world: the clock, the places and where each agent is. */
 export interface WorldView {

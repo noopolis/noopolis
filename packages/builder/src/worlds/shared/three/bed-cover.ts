@@ -1,0 +1,91 @@
+// One continuous cloth per mattress. Two independently weighted ends of its top hem let a partner
+// turn it down without lifting the other side. The same small grid is reused throughout a scene.
+import { poseFloats, restSkeleton, robotPillowOffset, type BedMotion, type Point, type Triple } from "../layout/index.ts";
+import { smooth } from "../../core/index.ts";
+import type { BodyPart, BodyTraffic } from "./body-parts.ts";
+import { cityMesh, type CityMesh } from "./city-mesh.ts";
+import { smoothLookMesh } from "./look-smooth.ts";
+import { surfaceLight } from "./robot-body-geometry.ts";
+
+const models = new Map<boolean, CityMesh>();
+const bell = (n: number): number => Math.exp(-n * n);
+const head = .27, foot = 1.81;
+function cloth(double: boolean): CityMesh {
+  const cached = models.get(double);
+  if (cached) return cached;
+  const mesh = cityMesh(), weights = new Map<Point, readonly [number, number]>();
+  const cols = 48, rows = 36;
+  const grid: Triple[][] = [];
+  for (let i = -1; i <= rows + 1; i++) {
+    const row: Triple[] = [];
+    grid.push(row);
+    for (let j = -1; j <= cols + 1; j++) {
+      const z = j * 2 / cols - 1, x = head + i / rows * (foot - head);
+      const edge = Math.max(0, (Math.abs(z) - .92) * 9, (x - 1.77) * 6);
+      // The loft follows the shoulders, hips, bent knees and feet. Leave a shallow valley between bodies.
+      const offset = double ? Math.hypot(z, .045) - .255 : z * .68;
+      const chest = .407 * bell((x - .405) / .33) * bell(offset / .31);
+      const hip = .264 * bell((x - .66) / .25) * bell(offset / .36);
+      const knees = .33 * bell((x - .805) / .24) * bell((offset + .045) / .43);
+      const feet = .232 * bell((x - 1.082) / .24) * bell(offset / .32);
+      const seam = .007 * Math.cos(30 * z + 4 * x) + .005 * Math.sin(24 * x + z * 7);
+      const y = .042 + Math.hypot(chest, hip, knees, feet) + seam + .033 * bell((x - .315) / .044)
+        - .072 * edge * edge;
+      const p: Triple = [-x + .013 * Math.sin(z * 8 + x), i < 0 ? -.006 : y, z];
+      // Bone 3 holds the centre over the person still sleeping. Fold towards the empty side.
+      const blend = 1 - smooth(.025, .32, Math.abs(z));
+      weights.set(p, blend === 1 ? [3, 3] : [z < 0 ? 1 : 2, 3 + blend]);
+      row.push(p);
+      if (j === -1 || i === -1) continue;
+      const prev = grid[i]!, a = prev[j]!, b = prev[j + 1]!, c = row[j]!;
+      const fabric = i < 3 ? "#e6d9c6" : i === 3 ? "#a3bbb5" : "#6f9e9c";
+      for (const tri of [[a, b, p], [p, c, a]]) mesh.face(tri, fabric, surfaceLight(tri[0]!, tri[1]!, tri[2]!));
+    }
+  }
+  const buffer = new Float32Array(mesh.vertexCount * 2);
+  let cursor = 0;
+  for (const face of mesh.faces) for (const point of face.points) {
+    buffer.set(weights.get(point)!, cursor);
+    cursor += 2;
+  }
+  const measures = { legR: 0, armZ: 0, legZ: 0, tune: 0 };
+  mesh.skin = { rest: restSkeleton("lying", measures), measures, weights, buffer };
+  mesh.radius = 3;
+  models.set(double, smoothLookMesh(mesh));
+  return mesh;
+}
+
+function drape(pose: Float32Array, side: number, motion: BedMotion, scale: number, time: number, empty = false): void {
+  const c = motion.cover, fold = empty ? 1 : motion.fold;
+  const length = c.length / scale, gather = .85 * fold;
+  const loft = empty ? .29 : (.94 + .12 * Math.abs(motion.roll) + .014 * Math.sin(time * .92 + side * 2.4)) * (1 - .7 * fold);
+  const lift = .115 * Math.sin(fold * Math.PI);
+  pose.set([(length - gather) / foot, 0, 0, -gather, lift / foot, loft, 0, lift + .022 * fold,
+    0, 0, c.width * .526 / scale, 0], side < 0 ? 12 : 24);
+}
+
+export function addCovers(parts: (BodyTraffic | BodyPart)[], traffic: readonly BodyTraffic[], time: number): void {
+  const made = new Map<string, BodyPart>();
+  for (const item of traffic) {
+    const motion = item.body?.bed;
+    if (!motion || item.alpha === 0) continue;
+    const { cover } = motion, double = !!cover.offset;
+    let part = made.get(cover.id);
+    if (!part) {
+      const [x = 0, y = 0, z = 0] = item.at, [c = 1, s = 0] = item.turn;
+      const dx = robotPillowOffset * item.scale, dz = -cover.offset;
+      const at = [x + c * dx - s * dz, y, z + s * dx + c * dz];
+      const pose = new Float32Array(poseFloats);
+      part = { id: "duvet/" + cover.id, mesh: cloth(double), at, scale: cover.length / foot, turn: item.turn,
+        step: 0, ink: [], roomLight: item.roomLight, pose };
+      drape(pose, -motion.side, motion, part.scale, time, double);
+      made.set(cover.id, part);
+      parts.push(part);
+    }
+    const pose = part.pose!;
+    drape(pose, motion.side, motion, part.scale, time);
+    // Each side moves towards the foot as its occupant folds it. Keep the centre on the higher hem.
+    const start = pose[15]! > pose[27]! ? 12 : 24;
+    pose.copyWithin(36, start, start + 12);
+  }
+}

@@ -123,12 +123,14 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       },
       {
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
+        shadowTop: () => GROUND_Y + top,
         box: (column, row) => index.blockBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(blockTile(map, index, index.keyAt(GROUND_TILE, column, row))),
         buildInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
+        shadowTop: (column, row) => index.houseTops.get(index.keyAt(HOUSE_TILE, column, row)) ?? low,
         box: (column, row) => index.houseBoxes.get(index.keyAt(HOUSE_TILE, column, row)) ?? null,
         build: (column, row) => finishSteps(houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options)),
         buildInSteps: (column, row) => houseTile(map, index, index.keyAt(HOUSE_TILE, column, row), options),

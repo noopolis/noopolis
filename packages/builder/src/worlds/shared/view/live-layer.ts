@@ -135,6 +135,19 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     status: HTMLParagraphElement | null = null,
     kpis: ReturnType<typeof worldKpiPanel> | null = null,
     font = "", hasInk = false;
+  function setCount(name: string, value: number | undefined): void {
+    const next = value === undefined ? undefined : String(value);
+    if (pane.dataset[name] === next) return;
+    if (next === undefined) delete pane.dataset[name];
+    else pane.dataset[name] = next;
+  }
+  function updateCrowd(crowd: ReturnType<typeof crowdCounts>): void {
+    setCount("crowdTotal", crowd?.total);
+    setCount("crowdMoving", crowd?.moving);
+    setCount("crowdRiding", crowd?.riding);
+    setCount("crowdGroups", crowd?.groups);
+    setCount("crowdDriving", crowd?.driving);
+  }
   function clear(): void {
     updateLighting(opening);
     surface?.remove();
@@ -145,10 +158,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     delete pane.dataset["live"];
     delete pane.dataset["liveTick"];
     delete pane.dataset["liveAgents"];
-    delete pane.dataset["crowdTotal"];
-    delete pane.dataset["crowdMoving"];
-    delete pane.dataset["crowdRiding"];
-    delete pane.dataset["crowdGroups"];
+    updateCrowd(null);
   }
   function set(next: unknown): void {
     frame = normalizeLiveFrame(next);
@@ -164,22 +174,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     const kind = frame.weather ? "weather" : "agents";
     if (pane.dataset["live"] !== kind) pane.dataset["live"] = kind;
     if (pane.dataset["liveTick"] !== String(frame.tick)) pane.dataset["liveTick"] = String(frame.tick);
-    const crowd = crowdCounts(frame);
-    if (crowd) {
-      if (pane.dataset["crowdTotal"] !== String(crowd.total)) pane.dataset["crowdTotal"] = String(crowd.total);
-      if (pane.dataset["crowdMoving"] !== String(crowd.moving)) pane.dataset["crowdMoving"] = String(crowd.moving);
-      if (pane.dataset["crowdRiding"] !== String(crowd.riding)) pane.dataset["crowdRiding"] = String(crowd.riding);
-      if (crowd.groups !== undefined) {
-        if (pane.dataset["crowdGroups"] !== String(crowd.groups)) pane.dataset["crowdGroups"] = String(crowd.groups);
-      } else {
-        delete pane.dataset["crowdGroups"];
-      }
-    } else {
-      delete pane.dataset["crowdTotal"];
-      delete pane.dataset["crowdMoving"];
-      delete pane.dataset["crowdRiding"];
-      delete pane.dataset["crowdGroups"];
-    }
+    updateCrowd(crowdCounts(frame));
     const summary = liveSummary(frame);
     if (status.textContent !== summary) status.textContent = summary;
     // The world toolbox shows the same run at a glance, with each figure's hourly trend.

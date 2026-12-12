@@ -1,7 +1,7 @@
 // Where a view meets a map's tiles (map-tiles.ts): how near a tile's box comes to a perspective eye, if it is in view
 // at all, and the ground a view can see between two heights, so a map of tens of thousands of tiles tests only those
 // under the camera. No DOM and no three.js.
-import type { AxisView } from "../layout/index.ts";
+import { screenToPlane, type AxisView, type Vec3 } from "../layout/index.ts";
 
 /** A tile's ground box: left, right, near and far. */
 export type TileBox = readonly [left: number, right: number, near: number, far: number];
@@ -135,4 +135,44 @@ export class EyeTiles {
     }
     return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
   }
+}
+
+// The region of receivers used both to fit the shadow map and to find buildings outside the camera.
+export function shadowRegion(view: AxisView, ceiling: number, reach = Infinity) {
+  let [cx0, , cz0] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);
+  const maxRadius = Math.min(reach * 1.4, (Math.max(view.w, view.h) / Math.max(view.scale, 0.01)) * 1.6);
+  // At street level a ray above the horizon reaches the far plane. Fit around
+  // the visible street ahead so nearby buildings and trees still cast shadows.
+  const eye = view.perspective?.eye;
+  if (eye && (eye[1] ?? 0) < ceiling) {
+    const x = eye[0] ?? 0, z = eye[2] ?? 0;
+    const dx = cx0 - x, dz = cz0 - z, distance = Math.hypot(dx, dz);
+    if (distance > maxRadius * .4) {
+      cx0 = x + dx * maxRadius * .4 / distance;
+      cz0 = z + dz * maxRadius * .4 / distance;
+    }
+  }
+  return { cx0, cz0, maxRadius };
+}
+
+// Sweep the receiver region toward the sun as far as a roof can stand and still shade it.
+// Express this strip as a plan view so it uses the usual grid lookup and tile overhangs.
+export function casterView(view: AxisView, [x, y, z]: Vec3, floor: number, ceiling: number): AxisView {
+  const { cx0, cz0, maxRadius: r } = shadowRegion(view, ceiling);
+  const flat = Math.hypot(x, z), dx = flat ? x / flat : 0, dz = flat ? z / flat : 1;
+  const length = (ceiling - floor) * flat / Math.max(.11, y);
+  return {
+    right: [dz, 0, -dx], down: [dx, 0, dz], front: [0, 1, 0], scale: 1,
+    ox: r - cx0 * dz + cz0 * dx, oy: r - cx0 * dx - cz0 * dz, w: 2 * r, h: 2 * r + length,
+  };
+}
+
+// The strip uses the city's highest roof. Reject a shorter tile if even its longest shadow
+// misses the camera. The depth pass tests the actual triangles, including gaps between houses.
+export function castsIntoView(view: AxisView, sun: Vec3, box: TileBox, floor: number, top: number): boolean {
+  if (top <= floor) return false;
+  const reach = (top - floor) / Math.max(.11, sun[1]), x = reach * sun[0], z = reach * sun[2];
+  const swept: TileBox = [box[0] - Math.max(0, x), box[1] - Math.min(0, x),
+    box[2] - Math.max(0, z), box[3] - Math.min(0, z)];
+  return (view.perspective ? eyeTileDistance(view, swept, floor, top) : parallelDistance(view, swept, floor, top, false)) !== undefined;
 }

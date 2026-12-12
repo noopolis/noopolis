@@ -7,9 +7,9 @@
 // tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
-import type { AxisView } from "../layout/index.ts";
+import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 import { MapTile, TileBuilds, type TileData } from "./map-tile.ts";
 
@@ -34,6 +34,8 @@ export interface LightMap {
 }
 
 export interface TileLevel {
+  // Offscreen buildings can still block the sun.
+  readonly shadowTop?: ((column: number, row: number) => number) | undefined;
   // A tile's edge in units.
   readonly size: number;
   // Canvas pixels per unit from which, and up to which, the level draws.
@@ -78,6 +80,7 @@ export interface TileSource {
 // in `fades` is crossfading between levels (map-tiles-fade.ts): its lodFade share, 0 to leave it out this frame.
 export interface TileFrame {
   tiles: readonly MapTile[];
+  shadowTiles?: readonly MapTile[];
   released: readonly MapTile[];
   fades?: ReadonlyMap<MapTile, number>;
 }
@@ -158,7 +161,7 @@ export class MapTiles {
   }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView, slice = this.slice): TileFrame {
+  frame(view: AxisView, slice = this.slice, sun?: Vec3): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
@@ -240,11 +243,30 @@ export class MapTiles {
         });
       }
     });
+    // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
+    // budget, but never participate in camera LOD, crossfades, reflections or occlusion.
+    if (sun && this.total > this.budget && (first.length || later.length)) this.evict(frame, released);
+    const extra: MapTile[] = [], missing: number[] = [];
+    if (sun) for (const index of levels) {
+      const level = this.source.levels[index]!;
+      if (!level.shadowTop || view.scale < level.from || view.scale >= (level.until ?? Infinity)) continue;
+      for (const key of this.visible(index, casterView(view, sun, level.floor, level.ceiling))) {
+        if (seen.has(key) || drawn.has(key)) continue;
+        const place = key % LEVEL, { columns } = this.grids[index]!;
+        const top = level.shadowTop(place % columns, Math.floor(place / columns));
+        if (!castsIntoView(view, sun, this.boxOf(key)!, level.floor, top)) continue;
+        const tile = use(key);
+        if (tile) extra.push(tile);
+        else if (this.isPending(key)) this.waiting++;
+        else missing.push(key);
+      }
+    }
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
     let full = this.evict(frame, released), made = 0, spent = false;
     const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
     // A tile half built in an earlier frame goes on first.
-    for (const key of [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
+    const queue = [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a));
+    for (const key of queue.concat(missing)) {
       if (this.resident.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
         this.waiting += full ? 0 : 1;
@@ -273,10 +295,12 @@ export class MapTiles {
     }
     // Tiles built this frame draw from the next, when the tiles they stand with are known.
     this.waiting += made;
-    if (!this.fades) return { tiles: [...tiles], released };
-    const fades = this.fades.frame(this.now(), { drawn, seen, levels }, tiles, use);
-    if (this.fades.busy) this.waiting++;
-    return { tiles: [...tiles].sort((a, b) => a.level - b.level), released, fades };
+    const fades = this.fades?.frame(this.now(), { drawn, seen, levels }, tiles, use);
+    if (this.fades?.busy) this.waiting++;
+    const visible = [...tiles];
+    if (fades) visible.sort((a, b) => a.level - b.level);
+    return { tiles: visible, released, ...(fades && { fades }),
+      ...(extra.length && { shadowTiles: extra.filter(tile => !tiles.has(tile)) }) };
   }
 
   // Every tile still held, now dropped.

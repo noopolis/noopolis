@@ -134,15 +134,16 @@
         ],
         "bodyLook": "person",
         "appearance": {
-          "description": "auburn hair in a high ponytail, a teal shirt, black trousers and a white waist apron",
-          "hair": "ponytail",
-          "hairColor": "auburn"
+          "description": "fair complexion, long dark wavy hair, winged eyeliner, red lips, a fitted red dress, black shoes and a short white diner apron",
+          "hair": "long",
+          "skin": "very fair",
+          "hairColor": "black"
         },
         "seed": "- Has waited tables up in the tower for six years.\n- Grew up carrying plates in her aunt's all-night diner in Brooklyn.\n- Knows Gus takes his coffee black and Dev forgets to eat breakfast.\n",
         "clothes": {
           "worn": {
             "top": "shirt",
-            "legs": "trousers",
+            "legs": "skirt",
             "feet": "shoes",
             "accessory": "apron"
           }

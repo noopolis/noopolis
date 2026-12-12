@@ -40,8 +40,7 @@ export interface IndoorFoot {
   observed(at: Pose4, streetScale?: number, insideTrip?: boolean): WalkPose | undefined;
 }
 
-export interface Placed {
-  at: Point3;
+export interface Placed extends WalkPoint {
   offstage?: undefined;
   siteId?: string;
   door?: Point3 | undefined;
@@ -51,8 +50,6 @@ export interface Placed {
   inside?: { id: string; floor: number };
   indoor?: IndoorRouter | ((from?: WalkPoint, to?: WalkPoint) => IndoorFoot);
   interiorScale?: number;
-  aisleX?: number | undefined;
-  guestPath?: Point3[] | undefined;
   /** At a table, where one serving this guest stands and the walk there. */
   serve?: WalkPoint | undefined;
   parkPath?: StreetEdge[];

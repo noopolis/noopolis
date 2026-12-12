@@ -61,6 +61,10 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
     ...inherited,
     from: Math.max(PAGES_FROM, inherited.from),
     ...(index < 3 && { standIn: STAND_IN }),
+    ...(inherited.shadowTop && { shadowTop(column: number, row: number) {
+      const found = drawer(inherited.size, column, row);
+      return found?.[0].tiles.levels[index]?.shadowTop?.(found[1], found[2]) ?? inherited.ceiling;
+    } }),
     pending(column, row) {
       const key = pageOfTile(inherited.size, column, row);
       const state = pages.get(key)?.state;
@@ -112,7 +116,7 @@ export function pagedBackdrop(inner: Backdrop, workingMap: CityMap, options: Pag
     const level = inner.tiles.levels[index]!, local = (column: number, row: number): [number, number] =>
       [column - Math.round((wl - grid.left) / level.size), row - Math.round((wn - grid.near) / level.size)];
     return {
-      ...level, from: 0, until: PAGES_FROM,
+      ...level, from: 0, until: PAGES_FROM, shadowTop: undefined,
       box: (column, row) => working.has(pageOfTile(level.size, column, row)) ? level.box(...local(column, row)) : null,
       build: (column, row) => level.build(...local(column, row)),
       buildInSteps: (column, row) => levelSteps(level, ...local(column, row)),

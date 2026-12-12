@@ -3,6 +3,7 @@
 // repeats a whole person. Shapes come from a few dozen shared parts; skin, hair, clothes and shoes are the body's
 // palette (look-palette.ts), so they vary freely at no cost.
 import { CLOTHES_COLORS, HAIR_COLORS, SKIN_TONES, type FacialHairId, type GlassesId, type HairStyleId } from "@noopolis/model";
+import { metres } from "../layout/index.ts";
 import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
 import type { Presentation, ProfileLook, WindowOutfit } from "../../core/index.ts";
 
@@ -51,6 +52,7 @@ export interface Person {
   scale: number;
   // A waist apron over the front of the legs (the Clothing apron).
   apron?: boolean;
+  diner?: boolean;
   // A tray carried at the waist in the right hand (worn-look.ts momentLook).
   tray?: "full" | "empty";
   // Underwear (the Clothing bra and briefs): the people look paints the body's skin with an opaque bra and briefs over
@@ -140,6 +142,7 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
   const shortSleeves = garment === "tee" || (garment === "dress" && unitOf(id, 34) < .5);
   const bareShins = garment === "dress" || garment === "skirt" || (!picks.bottom && unitOf(id, 35) < (child ? .45 : .12));
   const tights = bareShins && garment !== "tee" && unitOf(id, 36) < .3;
+  const diner = id === "max-blackwood" && !child && hair === "long" && picks.topCut === "dress";
   const height = build === "tall" ? 1.3 : build === "short" ? 1.1 : build === "slim" ? 1.2 : 1.17;
   return {
     age, presents, build, garment, hair, hat, beard,
@@ -156,12 +159,13 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
     cane: elder && unitOf(id, 45) < .45,
     scarf: !child && garment !== "hoodie" && unitOf(id, 46) < .16,
     shirt, ownCut: !!picks.topCut,
-    palette: paletteOf([skin, hairColor, lower, accent, shortSleeves ? skin : garment === "jacket" || garment === "coat" ? accent : shirt,
+    palette: paletteOf([skin, hairColor, lower, accent, shortSleeves || diner ? skin : garment === "jacket" || garment === "coat" ? accent : shirt,
       tights ? pickOf(["#2a2a2e", "#5a3a3a", "#3a3f55"] as const, id, 47) : bareShins ? skin : lower,
       picks.shoes ? CLOTHES_COLORS[picks.shoes] : pickOf(shoeColors, id, 48), pickOf(eyeColors, id, 49)]),
     // A child of about seven stands near 1.2 m, seven tenths of an adult; adults grow a little to keep their height
     // under a real-sized head (look-people.ts headScale).
-    scale: (child ? .84 : (elder ? height * .96 : height) * 1.04) * (1 + (unitOf(id, 50) - .5) * .06),
+    ...(diner && { diner: true }),
+    scale: diner ? metres(1.57) / 1.00323 : (child ? .84 : (elder ? height * .96 : height) * 1.04) * (1 + (unitOf(id, 50) - .5) * .06),
   };
 }
 

@@ -1,5 +1,5 @@
 import { illuminated, materialRgb, selfLit, type CityMesh, type MeshSink, type Posture } from "./city-mesh.ts";
-import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type Point } from "../layout/index.ts";
+import { hasStreetKit, interiorKitVersion, placeFixture, restTagOf, type BedMotion, type Point } from "../layout/index.ts";
 import type { BodyTraffic, RobotBody, SeatedRider } from "./robot-body-render.ts";
 import {
   animalStep, robotSeatHeight, walkPhaseFromDistance, walkStepFromDistance, isBodyActivity, robotEnamel, robotHardware, type RobotHardware,
@@ -31,7 +31,8 @@ import {
 } from "./vehicle-interiors.ts";
 import { lookModel, lookPose, lookWhole, restingSize, riddenMesh, riderLook } from "./body-look-models.ts";
 import type { DressedFigure, LiveLooks } from "../../core/index.ts";
-import type { VehicleMotion } from "../layout/index.ts";
+import { workingBarista } from "./barista-render.ts";
+import type { BaristaFrame, VehicleMotion } from "../layout/index.ts";
 import { riggedModel, trafficRig } from "./traffic-rig.ts";
 import { momentLook, wornLook, type Tray } from "./worn-look.ts";
 import { vehicleOccupants } from "./vehicle-occupants.ts";
@@ -60,6 +61,7 @@ export interface TrafficPose {
   guide?: boolean | undefined;
   posture?: string | undefined;
   // What a body at home rests on (home-place.ts RestTag).
+  bed?: BedMotion | undefined;
   rest?: unknown;
   activity?: string | undefined; // what a walker staying put visibly does: talking, listening, browsing
   offstage?: boolean | undefined;
@@ -95,6 +97,7 @@ export interface TrafficPose {
   underground?: boolean | undefined; inside?: unknown; // inside: in a building, where an umbrella stays furled
   roomLight?: number | undefined; windowLit?: boolean | undefined; // windowLit: lit from the room behind, as indoors
   standsOn?: number | undefined; // the map building at whose window it stands
+  barista?: BaristaFrame;
   task?: number | undefined; // what a working body's arms do (barista-gait.ts)
   motion?: (() => VehicleMotion) | undefined; // how a vehicle rolls, brakes and turns, asked only when it is drawn
   tray?: Tray | undefined; // a tray carried in the right hand at the waist (worn-look.ts momentLook)
@@ -105,7 +108,6 @@ export interface TrafficPose {
 export interface TrafficBody extends RobotBody {
   id: string;
 }
-
 export interface FleetState {
   pose: TrafficPose;
   looks?: LiveLooks | undefined;
@@ -260,7 +262,6 @@ const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> =
   "jr-e235": (m) => { jrCommuterCar(m, "jr-e235"); }, "jr-e233": (m) => { jrCommuterCar(m, "jr-e233"); },
   "jr-e233-kt": (m) => { jrCommuterCar(m, "jr-e233-kt"); }, "jr-e231-sobu": (m) => { jrCommuterCar(m, "jr-e231-sobu"); },
   horse(m: MeshSink, style: Style): void { horse(m, 0); if (!style.bare) robot(m, style, -.10, .93, true); } };
-
 const isDrawnModel = (name: string | undefined): name is DrawnModel => !!name && Object.hasOwn(build, name);
 
 function template(model: DrawnModel, mode: TrafficMode, hardware: RobotHardware, parked: boolean | undefined, bare = false, open = false, guide = false, roadVehicles?: RoadVehicleStyle, braking = false, signal = 0): CityMesh {
@@ -300,6 +301,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
   for (const pose of poses) {
     const mode = names[String(pose.mode || "").toLowerCase()], poseId = pose.id, at = pose.at;
     if (!mode || !poseId || pose.offstage || at?.length !== 3 || !Number.isFinite(at[0]) || !Number.isFinite(at[1]) || !Number.isFinite(at[2])) continue;
+    if (pose.barista && looks?.(poseId) === "counter-bot") { workingBarista(instances, poseId, pose.scale ?? 1, pose.barista); continue; }
     const ride = mode !== "walk" ? pose.rideId : undefined;
     const heading = typeof pose.heading === "number" && Number.isFinite(pose.heading) ? pose.heading : 0;
     const turn: readonly [number, number] = [Math.cos(heading), Math.sin(heading)];
@@ -336,6 +338,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       // Set field by field: a crowd builds thousands of these a frame, and a literal with spreads takes the slow path.
       if (pose.guide) walker.guide = true;
       if (look) walker.look = look;
+      if (pose.bed) walker.bed = pose.bed;
       if (rest) walker.rest = rest;
       if (pose.tray) walker.tray = pose.tray;
       if (posture === "standing" && !pose.moving && isBodyActivity(pose.activity)) walker.activity = pose.activity;

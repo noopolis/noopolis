@@ -9,7 +9,7 @@ import { front, headOf, level, profile, skullRing, type Head } from "./look-pers
 import type { Age, Beard, HairStyle, Hat, HeadShape } from "./look-person-traits.ts";
 
 /** The head a part lies over: its age, shape and whether its jaw is a woman's. */
-export interface Skull { age: Age; shape: HeadShape; soft: boolean }
+export interface Skull { age: Age; shape: HeadShape; soft: boolean; waves?: boolean | undefined }
 
 type Keys = readonly (readonly [angle: number, t: number])[];
 const ease = (u: number): number => u * u * (3 - 2 * u);
@@ -165,7 +165,12 @@ const bandKeys = ([f, b]: readonly [number, number, number]): Keys => [[0, f], [
 export function drawHair(m: MeshSink, skull: Skull, style: HairStyle, hat: Hat, fine = false): void {
   if (style === "bald") return;
   const h = headOf(skull.age, true), band = hat === "none" || style === "headscarf" ? undefined : hatBands[hat];
-  const own = sheets[style];
+  const own: Sheet = skull.waves && style === "long" ? {
+    lower: [[0, .74], [.67, .64], [1.15, -.34], [1.7, -.83], [PI, -1.02]],
+    fall: .48, flare: .038,
+    thick: (a, t) => .012 + .005 * crown(t) + Math.min(1, Math.max(0, .7 - t) * 3)
+      * (.009 * Math.sin(11 * t + 3 * a) + .006 * Math.cos(9 * a + 2 * Math.sin(t * 7))),
+  } : sheets[style];
   // Under a hat, hair reaches only a little past the band and lies flatter than the hat.
   const s: Sheet = band ? { ...own, upper: Math.min(own.upper ?? 1, band[0] + .02), thick: (a, t) => Math.min(own.thick(a, t), band[2] - .004) } : own;
   const styled = fine && !band && !["buzz", "headscarf", "balding"].includes(style);

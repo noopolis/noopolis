@@ -118,7 +118,10 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
           ? levelHeightAt(target.frame.levels, floors.cameraFloor(target, d.floorIndex(target)), target.frame.ceilings)
           : target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, d.floorIndex(target))
         : 0;
+    const floor = target && [target.anchor[0], planeY, target.anchor[2]];
+    const landmark = d.getLandmark();
     pivotForOrbit(camera, ui, planeY, {
+      focus: floor ?? landmark?.walk ?? landmark?.at,
       agentAt: id => {
         if (!project.people.some(p => p.id === id)) return undefined;
         const pose = live.trackingPose({ type: "agent", id });
@@ -127,9 +130,7 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
       // A place open on a floor turns on that floor; any other on its name.
       placeAt: id => {
         const building = buildings.get(id) ?? places.get(id)?.building;
-        if (!building) return undefined;
-        const [x, y, z] = building.anchor;
-        return building === target ? [x, planeY, z] : [x, y, z];
+        return building === target ? floor : building?.anchor;
       },
     });
   }

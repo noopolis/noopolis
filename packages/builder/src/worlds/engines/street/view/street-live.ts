@@ -179,7 +179,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const agents = layer.frame?.agents || [], queue = waitingRiders(agents.map(waitingAgent), city.transit);
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute, tick = layer.motion?.tick;
-      stationary.frame(tick, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1);
+      stationary.frame(tick, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1, minute);
       currentPhase = housePhase(minute); bedtime = currentPhase === "sleep";
       recordedCohortMoving = countRecordedCohortWalkers(agents);
       poses = agents.map(record => {

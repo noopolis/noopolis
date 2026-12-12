@@ -20,7 +20,7 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   assert.ok(settings);
   // The counter shows the whole statistical crowd the preset declares.
   const crowd = resolvePopulationGroups(settings).reduce((sum, group) => sum + group.count, 0);
-  const shown = "Crowd " + crowd.toLocaleString("en-US");
+  const shown = crowd.toLocaleString("en-US") + " in the crowd";
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -36,8 +36,22 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   // Crowd counter is visible in the city panel and exposed on `.orbit-pane` right from tick 0.
   const counter = page.locator("[data-crowd-counter]");
   await counter.waitFor({ state: "visible" });
-  assert.equal(await pane.getAttribute("data-crowd-total"), String(crowd));
-  assert.match(String(await counter.textContent()), new RegExp(shown + " · \\d+ on the move · \\d+ riding"));
+  async function checkCounter() {
+    const snapshot = await counter.evaluate(el => {
+      const data = document.querySelector<HTMLElement>(".orbit-pane[data-live-tick]")!.dataset;
+      return { total: Number(data["crowdTotal"]), moving: Number(data["crowdMoving"]), riding: Number(data["crowdRiding"]),
+        groups: Number(data["crowdGroups"] ?? 0), driving: Number(data["crowdDriving"] ?? 0), parts: (el.textContent ?? "").split(" · ") };
+    });
+    assert.equal(snapshot.total, crowd);
+    const parts = [shown];
+    if (snapshot.moving) parts.push(snapshot.moving.toLocaleString("en-US") + " on the move");
+    if (snapshot.riding) parts.push(snapshot.riding.toLocaleString("en-US") + " riding");
+    if (snapshot.groups) parts.push(snapshot.groups.toLocaleString("en-US") + (snapshot.groups === 1 ? " group" : " groups"));
+    if (snapshot.driving) parts.push(snapshot.driving.toLocaleString("en-US") + " driving");
+    assert.deepEqual(snapshot.parts, parts);
+    return snapshot;
+  }
+  await checkCounter();
 
   // Pause playback, then jump to 08:30 through the Session activity sidebar.
   const pauseDock = page.getByRole("button", { name: "Pause live simulation" });
@@ -49,7 +63,7 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   await page.waitForFunction(() => {
     const dock = document.querySelector<HTMLElement>(".live-dock");
     const time = dock?.querySelector(".live-time")?.textContent ?? "";
-    return dock?.getAttribute("aria-busy") === "false" && /08:3\d/.test(time);
+    return dock?.getAttribute("aria-busy") === "false" && /08:30/.test(time);
   }, undefined, { timeout: 260_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   await painted(page);
@@ -57,19 +71,14 @@ test("Amsterdam shows the crowd counter and draws walkers at overview zoom at 08
   const zoom = await page.locator("[data-zoom]").getAttribute("data-zoom-level");
   assert.equal(zoom, "100", `expected the overview zoom (got ${zoom}%)`);
 
-  const crowdTotal = Number(await pane.getAttribute("data-crowd-total"));
-  const crowdMoving = Number(await pane.getAttribute("data-crowd-moving"));
-  const crowdRiding = Number(await pane.getAttribute("data-crowd-riding"));
-  const crowdGroups = Number(await pane.getAttribute("data-crowd-groups"));
+  const { moving: crowdMoving, riding: crowdRiding, groups: crowdGroups } = await checkCounter();
   const drawnWalkers = Number(await pane.getAttribute("data-drawn-walkers"));
   const drawnDots = Number(await pane.getAttribute("data-drawn-walker-dots"));
   const drawnRobots = Number(await pane.getAttribute("data-drawn-walker-robots"));
 
-  assert.equal(crowdTotal, crowd);
   assert.ok(crowdMoving > 100, `expected >100 crowd moving at 08:30 (got ${crowdMoving})`);
   assert.ok(crowdRiding >= 0);
   assert.ok(crowdGroups > 0, `expected >0 active groups at 08:30 (got ${crowdGroups})`);
-  assert.match(String(await counter.textContent()), new RegExp(shown + " · [\\d,]+ on the move · [\\d,]+ riding · [\\d,]+ groups?"));
   assert.ok(drawnWalkers > 100, `expected >100 drawn walkers at overview zoom (got ${drawnWalkers})`);
   assert.equal(drawnDots, drawnWalkers, "overview zoom draws all walkers as far dots");
   assert.equal(drawnRobots, 0, "overview zoom draws zero 3D robot meshes");

@@ -80,9 +80,9 @@ function dayOf(members: readonly Person[], index: number, meals: HouseholdMeals,
   if (kept) return kept;
   const workers = members.filter(worksAtHome), worker = workers.length ? workers.includes(person!) : index === 0;
   const keepers = members.filter((member) => !(workers.length ? worksAtHome(member) : member === members[0]));
-  const k = Math.max(0, keepers.indexOf(person!)), b = meals.breakfast, d = meals.dinner, sleep = bedtimeOf(meals);
+  const k = Math.max(0, keepers.indexOf(person!)), b = meals.breakfast, d = meals.dinner, sleep = bedtimeOf(meals) + Math.min(index, 5);
   // The worker gets up first; the keeper lies in a little longer and makes breakfast.
-  const wake = b.start - (worker ? 45 : 30) + (worker ? 0 : k * 4);
+  const wake = b.start - (worker ? 45 + Math.max(0, workers.indexOf(person!)) * 4 : 30) + (worker ? 0 : k * 4);
   const meal = (w: Window): Span => ({ from: w.start, to: w.end, act: "eat" });
   const together: Span[] = moments.map((m) => ({ from: at(m.at), to: at(m.at) + m.minutes, act: m.act }));
   const own = worker ? workerDay(b, LUNCH, d, sleep, wake) : keeperDay(b, LUNCH, d, sleep, wake, k === 0 && keepers.length > 0, k);
