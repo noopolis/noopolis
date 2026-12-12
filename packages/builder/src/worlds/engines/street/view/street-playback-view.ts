@@ -315,7 +315,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
       const waiting = frame ? live.whenPrepared() : null;
       if (waiting || early) {
-        early = [frame, animate, track];
+        // Resolving the first street poses can take a full task. Paint them on the
+        // next animation frame instead of drawing in the preparation callback.
+        early = [frame, true, track];
         if (waiting) void waiting.then(() => {
           const pending = early;
           early = null;
