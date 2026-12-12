@@ -11,12 +11,17 @@ import type { TreeSource } from "./tree-field.ts";
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
 export type { CitySolids, Lamp, Material, MeshFace, MeshOwner, MeshSink, Paint, Posture, SeatedBody } from "../layout/index.ts";
 
+// Floors of this size prepare their packed GPU data before appearing on screen.
+export const largeFloorFaces = 16_384;
+
 export interface CityMesh extends CitySolids {
   readonly vertices: number[];
   readonly figures: Map<string, [number, number][]>;
   // Derives the buffers of up to `faces` more faces ahead of a read, for a caller that spreads the work over steps;
   // true once every face is in.
-  deriveVertices(faces: number): boolean;
+  deriveVertices(faces: number, packed?: boolean): boolean;
+  // A floor prepared for display can go straight into its GPU format.
+  readonly packedVertices?: Float32Array | undefined;
   // A body model's reach from its origin, set by the robot and vehicle builders for culling.
   radius?: number;
   // How a body look's model moves (body-gait.ts); unset for robots and vehicles.
@@ -98,15 +103,25 @@ export interface BackdropFocus {
 export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
   if ("vertices" in solids) return solids as T & CityMesh;
   const vertices: number[] = [], figures = new Map<string, [number, number][]>();
-  let done = 0;
-  const update = (limit = Infinity): boolean => {
+  let done = 0, offset = 0, packed: Float32Array | undefined;
+  const reset = (): void => { packed = undefined; offset = done = 0; figures.clear(); };
+  const update = (limit = Infinity, pack = false): boolean => {
+    if (packed && packed.length !== solids.vertexCount * 6) reset();
+    if (done === solids.faces.length) return true;
+    if (!packed) offset = vertices.length;
+    if (pack && !packed && done === 0 && !vertices.length) packed = new Float32Array(solids.vertexCount * 6);
+    const target = packed ?? vertices;
+    const corner = (p: readonly number[], r: number, g: number, b: number): void => {
+      target[offset++] = p[0] ?? 0; target[offset++] = p[1] ?? 0; target[offset++] = p[2] ?? 0;
+      target[offset++] = r; target[offset++] = g; target[offset++] = b;
+    };
     const { faces } = solids, end = Math.min(faces.length, done + limit);
     for (; done < end; done++) {
       const face = faces[done];
       if (!face) continue;
       const { points, figure } = face;
       if (figure) {
-        const start = vertices.length / 6, spans = figures.get(figure) || [], last = spans.at(-1);
+        const start = offset / 6, spans = figures.get(figure) || [], last = spans.at(-1);
         const end = start + (points.length - 2) * 3;
         if (last && last[1] === start) last[1] = end;
         else spans.push([start, end]);
@@ -120,33 +135,29 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
       const green = face.paint.outlook ? -1 - g : g;
       const first = points[0];
       if (!first) continue;
-      // A fan of triangles from the first corner, written straight in without per-face closures or destructuring.
-      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0, shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
-      if (shade) {
-        const s0 = shade[0] ?? 1;
-        for (let i = 1; i + 1 < points.length; i++) {
-          const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
-          vertices.push(
-            fx, fy, fz, r * s0, g * s0, blue * s0,
-            p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r * s1, g * s1, blue * s1,
-            p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r * s2, g * s2, blue * s2,
-          );
-        }
-        continue;
-      }
+      const shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
       for (let i = 1; i + 1 < points.length; i++) {
         const p1 = points[i]!, p2 = points[i + 1]!;
-        vertices.push(
-          fx, fy, fz, r, green, blue,
-          p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r, green, blue,
-          p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r, green, blue,
-        );
+        if (shade) {
+          const s0 = shade[0] ?? 1, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
+          corner(first, r * s0, g * s0, blue * s0);
+          corner(p1, r * s1, g * s1, blue * s1);
+          corner(p2, r * s2, g * s2, blue * s2);
+        } else {
+          corner(first, r, green, blue); corner(p1, r, green, blue); corner(p2, r, green, blue);
+        }
       }
     }
     return done >= faces.length;
   };
   return Object.defineProperties(solids, {
-    vertices: { get: (): number[] => (update(), vertices) },
+    vertices: { get: (): number[] => {
+      // Editable meshes keep their original double precision, including a floor requested later for editing.
+      if (packed) reset();
+      update();
+      return vertices;
+    } },
+    packedVertices: { get: () => done === solids.faces.length && packed?.length === solids.vertexCount * 6 ? packed : undefined },
     figures: { get: (): Map<string, [number, number][]> => (update(), figures) },
     deriveVertices: { value: update },
   }) as T & CityMesh;

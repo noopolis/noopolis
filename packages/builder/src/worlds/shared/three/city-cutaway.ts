@@ -1,4 +1,4 @@
-import { cityMesh } from "./city-mesh.ts";
+import { cityMesh, largeFloorFaces } from "./city-mesh.ts";
 import type { CityMesh, MeshOwner } from "./city-mesh.ts";
 import type {
   AxisView, Point, ScreenPoint, WalkFloor, CutawayPlace, Edge, Point3, FullWorldFloor, Point2, PlaceFrame, KitDetail,
@@ -314,7 +314,9 @@ export function cutawayBuilder(street: CutawayOwners, now = () => globalThis.per
         }
       }
       const { mesh, front, roof } = modelOf(place, index, floor, facing);
-      for (const part of [mesh, front, roof]) while (!part.deriveVertices(FACES_A_SLICE)) if (now() > until) return false;
+      const pack = !!prepareFloor && mesh.faces.length >= largeFloorFaces;
+      for (const part of [mesh, front, roof])
+        while (!part.deriveVertices(FACES_A_SLICE, pack && part === mesh)) if (now() > until) return false;
       if (prepareFloor && !prepareFloor(mesh)) return false;
     }
     return true;

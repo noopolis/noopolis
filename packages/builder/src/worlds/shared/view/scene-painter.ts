@@ -7,7 +7,7 @@ import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
+  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -134,10 +134,9 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
   let posed: ReadonlyMap<string, PosedBody> = new Map();
-  const uploadedFloors = new WeakSet<SceneMesh>();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
-    if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
+    if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
     return array;
   };
   // A skinned model's bones, baked once from its rest vertices.
@@ -219,7 +218,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
       for (const part of overlay?.layers ?? []) {
-        const { mesh: model, alpha, first = 0, end = model.vertices.length / 6 } = part;
+        const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part);
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
@@ -265,13 +264,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       extent(mesh);
     },
     prepareFloor(mesh) {
-      if (mesh.faces.length < 16_384 || uploadedFloors.has(mesh)) return true;
+      if (mesh.faces.length < largeFloorFaces) return true;
       if (!floats.has(mesh)) vertices(mesh);
       else if (!extents.has(mesh)) extent(mesh);
-      else {
-        renderer.upload(vertices(mesh));
-        uploadedFloors.add(mesh);
-      }
+      else return renderer.uploadFloor(vertices(mesh));
       return false;
     },
     // A night light still going up counts as backdrop work in view.
