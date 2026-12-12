@@ -48,7 +48,7 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
       close = undefined;
       const mid = [0, 1, 2].map((k) => spots.reduce((sum, at) => sum + (at[k] ?? 0), 0) / spots.length) as [number, number, number];
       const reach = Math.max(...spots.map((at) => Math.hypot((at[0] ?? 0) - mid[0], (at[2] ?? 0) - mid[2])));
-      frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(atQueue ? 3.6 : 2.4, reach * 1.6 + 1.6) });
+      frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(atQueue ? 9 : 2.4, reach * 1.6 + 1.6) });
     },
   };
   if (opens) {

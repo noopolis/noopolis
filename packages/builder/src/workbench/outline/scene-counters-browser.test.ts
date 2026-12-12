@@ -46,7 +46,7 @@ test("grocer draws its real queue, sells out and seals the run in the sidebar", 
       const stamps: number[] = [];
       function sample(now: number) {
         stamps.push(now);
-        if (now - (stamps[0] ?? now) < 2800) requestAnimationFrame(sample);
+        if (now - (stamps[0] ?? now) < 5000) requestAnimationFrame(sample);
         else resolve(stamps);
       }
       requestAnimationFrame(sample);
