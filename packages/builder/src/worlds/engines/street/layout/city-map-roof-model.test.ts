@@ -81,16 +81,19 @@ describe("real roofs", () => {
     expect(sides).toBeGreaterThanOrEqual(4);
   });
 
-  it("stands a side on the roof beside it: across a fitted seam, and stepping where that roof steps", () => {
+  it("stands a side on the roof beside it: across a closed seam, down to the base in a real gap, and stepping where that roof steps", () => {
     const flat = (h: number, region: Point2[]): RoofModel["pieces"][number] => ({ planes: [{ h, x: 0, z: 0, gx: 0, gz: 0 }], region });
     const feet = (model: RoofModel): [number, number][] => {
       const out: [number, number][] = [];
       drawRoofModel(model, [house], 0, { slope: () => undefined, side: (_p, _r, lo) => { out.push([lo[0], lo[1]]); } });
       return out;
     };
-    // Two flat roofs with a fitted seam a tenth of a unit wide between them, over a base at 1.
+    // Two flat roofs with a fitted seam one region step wide between them, over a base at 1: meetWalls closes it.
     const seamed: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [4.95, -1], [4.95, 5], [0, 5]]), flat(7, [[5.05, -1], [10, -1], [10, 5], [5.05, 5]])] };
-    expect(feet(seamed)).toEqual([[expect.closeTo(7), expect.closeTo(7)]]);
+    expect(feet(meetWalls(seamed, [house]))).toEqual([[expect.closeTo(7), expect.closeTo(7)]]);
+    // A wider gap is a real one: the side stands down to the base, so no hole opens beside it.
+    const gapped: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [4.8, -1], [4.8, 5], [0, 5]]), flat(7, [[5.2, -1], [10, -1], [10, 5], [5.2, 5]])] };
+    for (const [a, b] of feet(meetWalls(gapped, [house]))) expect([a, b]).toEqual([expect.closeTo(1), expect.closeTo(1)]);
     // A tall roof beside a lower one over half its end and the base over the other half: the side steps, never slants.
     const stepping: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [6, -1], [6, 5], [0, 5]]), flat(7, [[6, -1], [11, -1], [11, 2], [6, 2]])] };
     const ends = feet(stepping);

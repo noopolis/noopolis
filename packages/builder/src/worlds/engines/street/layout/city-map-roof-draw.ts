@@ -21,11 +21,9 @@ const HIDDEN = 0.02;
 // Only suppress coincident walls. The bake snaps regions to 0.1 units, so a real step often
 // falls less than one grid cell inside the footprint. Its cheek must still close the roof.
 export const ROOF_WALL_BAND = 0.001;
-// The widest seam (units) a fit leaves between two pieces that a side bridges: its foot stands on the piece across the
-// seam, not on the base below it, so the seam does not open a storeys-deep wall.
-const SEAM = 0.25;
-// A side narrower than this (units) is a sliver between two breaks a hair apart: it draws nothing one could see.
-const SLIVER = 0.05;
+// A side narrower than this (units, 5 mm) lies between two breaks a hair apart, where two regions' corners nearly meet:
+// it shows nothing, and two such slivers back to back would fold the mesh.
+const SLIVER = 0.002;
 
 /** How much light a roof plane catches: flat roofs full, slopes by which way they face. */
 export function planeLight(p: RoofPlane): number {
@@ -195,10 +193,9 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         const s = points[k]!, t = points[k + 1]!;
         // A plane sunk below the base or the ground there ends on it, as its slope does.
         const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
-        // The roof beside: the pieces across the run's middle, read at both ends. Where none stands there, read across
-        // the widest seam a fit leaves, so the seam does not open a storeys-deep wall.
-        const across = (d: number): [number, number] => roofAlong(model, piece, [(s[0] + t[0]) / 2 + nx * d, (s[1] + t[1]) / 2 + nz * d], s, t);
-        const near = across(2e-3), [lowS, lowT] = Math.max(...near) > sunk ? near : across(SEAM);
+        // The roof beside: the pieces across the run's middle, read at both ends (meetWalls closes the seams a fit
+        // leaves, so where none stands there the side reaches down to the base).
+        const [lowS, lowT] = roofAlong(model, piece, [(s[0] + t[0]) / 2 + nx * 2e-3, (s[1] + t[1]) / 2 + nz * 2e-3], s, t);
         // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
         const foot: [number, number] = [y + floor(lowS, hi[0]), y + floor(lowT, hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];

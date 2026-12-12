@@ -39,6 +39,19 @@ test("a roof side tapering to a point only emits triangles with area", () => {
   expect(sides).toBe(1);
 });
 
+test("a roof side whose end stands a float's noise over its foot closes on that foot", () => {
+  // A plane crossing just above the base at one end, as a break at a plane crossing leaves it: no sliver triangle there.
+  const data = mesh({ base: 2, pieces: [{ region: [[1, -1], [5, -1], [5, 7], [1, 7]], planes: [{ ...flat(2 + 2e-6), gz: 1 }] }] });
+  let sides = 0;
+  for (let i = 0; i < data.length; i += 18) {
+    if (data[i + 3]! <= 0) continue;
+    sides++;
+    const points = [0, 6, 12].map(j => [...data.subarray(i + j, i + j + 3)].map(n => Math.round(n * 1e4)).join(","));
+    expect(new Set(points).size).toBe(3);
+  }
+  expect(sides).toBe(1);
+});
+
 test("a neighbouring piece across only part of the step sets the floor there", () => {
   const data = mesh({ base: 2, pieces: [
     { region: [[2, -1], [5, -1], [5, 7], [2, 7]], planes: [flat(6)] },

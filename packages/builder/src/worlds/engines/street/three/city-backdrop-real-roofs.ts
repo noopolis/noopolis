@@ -15,6 +15,8 @@ import { coverOf, PITCHED, type RoofCovers } from "./city-roof-covers.ts";
 
 // A ridge cap's half width across the ridge and how far it stands over it (units).
 const CAP_HALF = 0.07, CAP_RISE = 0.035;
+// How tall (units) an upright side's end must stand to draw: below it, float noise at a plane crossing.
+const TAPER = 1e-4;
 
 /** A footprint edge split where the roof line over it folds or steps. */
 export const realRoofBreaks = (model: RoofModel, a: Point2, b: Point2): Point2[] => roofBreaks(model, a, b);
@@ -44,10 +46,12 @@ export function* drawRealRoofInSteps(sink: BackdropSink, model: RoofModel, rings
     side: (p, r, lo, hi, piece) => {
       if (side?.(p, r, lo, hi, piece) || (Math.fround(p[0]) === Math.fround(r[0]) && Math.fround(p[1]) === Math.fround(r[1]))) return;
       const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, light = 0.9 * wallLight(dz / length, -dx / length);
-      const p0 = [p[0], lo[0], p[1]] as const, r0 = [r[0], lo[1], r[1]] as const, r1 = [r[0], hi[1], r[1]] as const, p1 = [p[0], hi[0], p[1]] as const;
-      // At a taper only the triangle on the tall end has area.
-      if (Math.fround(hi[1]) > Math.fround(lo[1])) sink.triangle(p0, r0, r1, wall, light);
-      if (Math.fround(hi[0]) > Math.fround(lo[0])) sink.triangle(p0, r1, p1, wall, light);
+      // At a taper only the triangle on the tall end has area: an end shorter than TAPER closes on its foot.
+      const tallP = hi[0] - lo[0] > TAPER, tallR = hi[1] - lo[1] > TAPER;
+      const p0 = [p[0], lo[0], p[1]] as const, r0 = [r[0], lo[1], r[1]] as const;
+      const r1 = [r[0], tallR ? hi[1] : lo[1], r[1]] as const, p1 = [p[0], tallP ? hi[0] : lo[0], p[1]] as const;
+      if (tallR) sink.triangle(p0, r0, r1, wall, light);
+      if (tallP) sink.triangle(p0, r1, p1, wall, light);
     },
   });
 }
