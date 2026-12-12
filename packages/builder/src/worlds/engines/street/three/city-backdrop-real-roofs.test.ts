@@ -1,10 +1,11 @@
 import { expect, test } from "vitest";
+import type { Point2 } from "../layout/street-path-types.ts";
 import type { RoofModel, RoofPlane } from "../layout/city-map-roof-model.ts";
 import { drawRealRoof } from "./city-backdrop-real-roofs.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { plainCovers } from "./city-roof-covers.ts";
 
-const rings = [[[0, 0], [4, 0], [4, 6], [0, 6]]] as const;
+const rings: Point2[][] = [[[0, 0], [4, 0], [4, 6], [0, 6]]];
 const flat = (h: number): RoofPlane => ({ x: 0, z: 0, h, gx: 0, gz: 0 });
 function mesh(model: RoofModel) {
   const sink = new BackdropSink(128);
