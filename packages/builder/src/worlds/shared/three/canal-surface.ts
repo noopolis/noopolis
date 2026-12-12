@@ -1,7 +1,8 @@
 // Planar reflection of just the visible wall batches. The same facade material gives the
 // reflected windows their real night schedule without a second city or new vertex buffers.
-import { Camera, Matrix4, Mesh, Scene, Vector2, WebGLRenderTarget, type Object3D, type Texture, type WebGLRenderer } from "three";
+import { Camera, Matrix4, Scene, Vector2, WebGLRenderTarget, type Object3D, type Texture, type WebGLRenderer } from "three";
 import type { RenderLook } from "../../core/index.ts";
+import { renderList } from "./scene-renderer-parts.ts";
 import type { SceneFrame } from "./scene-frame.ts";
 import { streetTexture } from "./street-texture.ts";
 import { qualityProfile } from "./quality.ts";
@@ -27,35 +28,45 @@ export class CanalSurface {
     mirrorStrength: { value: 0 },
   };
 
-  render(renderer: WebGLRenderer, camera: Camera, frame: SceneFrame, look: RenderLook, draws: readonly Object3D[]): void {
-    const { streetTile, streetFinish, canalMirror, mirrorSize, mirrorStrength } = this.uniforms;
+  private level = 0;
+  private strength = 0;
+
+  // The reflected camera can see walls hidden from the eye. Request their
+  // original ranges before the main pass removes occluded geometry.
+  begin(frame: SceneFrame, look: RenderLook): boolean {
+    const { streetTile, streetFinish, canalMirror, mirrorStrength } = this.uniforms;
     const surface = look === "current" && frame.backdrop?.streetSurface;
     streetFinish.value = !!surface;
     mirrorStrength.value = 0;
     canalMirror.value = null;
-    if (!surface) return;
+    if (!surface) return false;
     streetTile.value ??= streetTexture();
     this.uniforms.dutchBrick.value = surface.dutchBrick;
     this.uniforms.quayGreen.value = surface.quayGreen;
     const layer = surface.waterLayer;
     const strength = frame.view.perspective ? 1 : Math.min(1, (frame.view.scale - 5) / 10);
-    if (strength <= 0 || qualityProfile().tier === "low") return;
-    if (!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[layer + 1] ?? 0) > (layers[layer] ?? 0))) return;
-    for (const draw of draws) if (draw instanceof Mesh && draw.geometry.hasAttribute("facade")) this.scene.add(draw);
-    if (!this.scene.children.length) return;
-    mirrorProjection(camera.projectionMatrix, surface.waterY, this.camera.projectionMatrix);
+    if (strength <= 0 || qualityProfile().tier === "low") return false;
+    if (!frame.backdrop?.tiles.some(({ tile: { layers } }) => (layers[layer + 1] ?? 0) > (layers[layer] ?? 0))) return false;
+    this.level = surface.waterY;
+    this.strength = strength;
+    return true;
+  }
+
+  render(renderer: WebGLRenderer, camera: Camera, walls: Object3D[]): void {
+    if (!walls.length) return;
+    const { canalMirror, mirrorSize, mirrorStrength } = this.uniforms;
+    mirrorProjection(camera.projectionMatrix, this.level, this.camera.projectionMatrix);
     const previous = renderer.getRenderTarget();
     try {
       renderer.setRenderTarget(this.target);
       renderer.clear();
-      renderer.render(this.scene, this.camera);
+      renderList(renderer, this.camera, this.scene, walls);
     } finally {
       renderer.setRenderTarget(previous);
-      this.scene.clear();
     }
     renderer.getDrawingBufferSize(mirrorSize.value);
     canalMirror.value = this.target.texture;
-    mirrorStrength.value = strength;
+    mirrorStrength.value = this.strength;
   }
 
   dispose(): void {

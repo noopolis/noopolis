@@ -219,7 +219,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
               ? { ...data.frame, localMinute: data.localMinute ?? 0 }
               : data.frame, input.walkNodes, input.settings);
             setTimelineSnap(timelineHistory.current.record(coarseFrame, data.localMinute, data.events ?? [], input, "coarse"));
-            show(coarseFrame);
+            show(coarseFrame, true); // drawn on the next frame, not in this message: jump frames come faster than frames
           }
           return;
         }

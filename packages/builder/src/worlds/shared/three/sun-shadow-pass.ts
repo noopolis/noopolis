@@ -14,7 +14,10 @@ import type { MoonLight, SunLight } from "../layout/index.ts";
 import { qualityProfile } from "./quality.ts";
 import { trafficWorldPointShader } from "./shader-chunks.ts";
 
+import type { Bounds3 } from "./occlusion.ts";
+
 export interface ShadowCaster {
+  bounds?: Bounds3 | undefined;
   geometry: BufferGeometry;
   instanced: boolean;
   // An instanced caster that stays where it is (a tree): the frame's caster key tells when it changes.
@@ -222,7 +225,7 @@ export class SunShadowPass {
       }
       mesh.geometry = c.geometry;
       mesh.material = c.material ?? (c.instanced ? this.instancedMaterial : this.staticMaterial);
-      mesh.visible = true;
+      mesh.visible = !c.bounds || reachesShadowMap(c.bounds, this.lightMatrix);
     }
     for (let i = casters.length; i < this.poolActive; i++) {
       const mesh = this.pool[i];
@@ -369,4 +372,17 @@ function copy3(target: number[], src: Vec3): void {
   target[0] = src[0];
   target[1] = src[1];
   target[2] = src[2];
+}
+
+// The light has an orthographic projection. Reject only a box wholly
+// outside one clip plane, with slack for the shader's float arithmetic.
+function reachesShadowMap(b: Bounds3, matrix: Matrix4): boolean {
+  const m = matrix.elements;
+  for (let i = 0; i < 3; i++) {
+    const x = m[i]!, y = m[i+4]!, z = m[i+8]!;
+    const center = b.x*x + b.y*y + b.z*z + m[i+12]!;
+    const radius = b.dx*Math.abs(x) + b.dy*Math.abs(y) + b.dz*Math.abs(z);
+    if (Math.abs(center) > 1.001 + radius) return false;
+  }
+  return true;
 }

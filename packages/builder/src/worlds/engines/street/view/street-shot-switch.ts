@@ -2,10 +2,12 @@
 // "C" cycles forward and Shift+C back; the view decides what a choice does (street-camera-modes.ts).
 import { drawIcons } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
+import { editable } from "./first-person-input.ts";
 import { FOLLOW_SHOTS, SHOT_NAMES, type ShotMode } from "../layout/street-shot.ts";
 
-const ICONS: Readonly<Record<ShotMode, string>> = { sky: "map", shoulder: "person", street: "footsteps", closeup: "eye", platform: "train" };
-const HINTS: Readonly<Record<ShotMode, string>> = {
+type CameraButton = Exclude<ShotMode, "eyes" | "walk">;
+const ICONS: Readonly<Record<CameraButton, string>> = { sky: "map", shoulder: "person", street: "footsteps", closeup: "eye", platform: "train" };
+const HINTS: Readonly<Record<CameraButton, string>> = {
   sky: "From above, the whole street around them",
   shoulder: "Over the shoulder, behind and above them as they walk",
   street: "At eye height, looking along the street",
@@ -16,7 +18,7 @@ const HINTS: Readonly<Record<ShotMode, string>> = {
 export interface ShotSwitch { show(modes: readonly ShotMode[] | null, current: ShotMode): void }
 
 export function shotSwitch(pane: HTMLElement, choose: (mode: ShotMode) => void, cycle: (back: boolean) => void,
-  signal: AbortSignal): ShotSwitch {
+  signal: AbortSignal, toggle: (free: boolean) => void): ShotSwitch {
   const dock = pane.closest(".map-stage")?.querySelector(".map-dock") ?? pane;
   const row = document.createElement("div");
   row.className = "map-dock-shots";
@@ -38,20 +40,37 @@ export function shotSwitch(pane: HTMLElement, choose: (mode: ShotMode) => void, 
     row.append(button);
   }
   const camera = dock.querySelector(".map-dock-camera");
+  const first = document.createElement("button"), name = document.createElement("span");
+  first.type = "button";
+  first.className = "first-person";
+  first.setAttribute("aria-keyshortcuts", "F Shift+F");
+  first.append(iconNode("footsteps"), name);
+  first.addEventListener("click", e => toggle(e.shiftKey), { signal });
+  camera?.append(first);
+  drawIcons(first);
   if (camera) camera.after(row);
   else dock.append(row);
   drawIcons(row);
-  const editable = (target: EventTarget | null): boolean =>
-    target instanceof Element && !!target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], dialog");
   window.addEventListener("keydown", (e) => {
-    if (row.hidden || e.key.toLowerCase() !== "c" || e.metaKey || e.ctrlKey || e.altKey || editable(e.target) || !pane.isConnected) return;
+    if (e.metaKey || e.ctrlKey || e.altKey || editable(e.target) || e.defaultPrevented || !pane.isConnected) return;
+    if (e.key.toLowerCase() === "f") {
+      e.preventDefault();
+      if (!e.repeat) toggle(e.shiftKey);
+      return;
+    }
+    if (row.hidden || e.key.toLowerCase() !== "c") return;
     e.preventDefault();
     cycle(e.shiftKey);
   }, { signal });
-  signal.addEventListener("abort", () => row.remove(), { once: true });
+  signal.addEventListener("abort", () => { row.remove(); first.remove(); }, { once: true });
   return {
     show(modes, current) {
-      row.hidden = !modes;
+      const active = current === "eyes" || current === "walk";
+      first.setAttribute("aria-pressed", String(active));
+      first.setAttribute("aria-label", active ? "Leave first person (" + SHOT_NAMES[current] + ")" : "First person");
+      first.title = active ? "Back to sky (F or Esc)" : "First person (F) · See through a selected person’s eyes or walk here · Shift+F always walks";
+      name.textContent = active ? SHOT_NAMES[current] + " · Esc" : "FPV";
+      row.hidden = !modes || active;
       pane.dataset["cameraShot"] = current;
       for (const [mode, button] of buttons) {
         button.hidden = !modes?.includes(mode);

@@ -118,3 +118,16 @@ test("turning past the same trees keeps the buffers and shadow key when only the
   const moved = pickTrees(source, { ...eye, ox: 25 }, new Set(), 200, drawn, 320);
   assert.equal(moved, drawn);
 });
+
+test("the visibility cache preserves past picks and responds to a changing far plane", () => {
+  const source = { ...field(1), cells: [{ box: [-5, 5, -45, -35] as const, floor: 0, ceiling: 4, trees: [0] }] };
+  const at = (far: number): AxisView => ({
+    ...view(10), down: [0,-1,0], front: [0,0,1], perspective: { eye: [0,0,0], near: .1, focal: 200, far },
+  });
+  const first = pickTrees(source, at(60), new Set(), 100, null)!;
+  const second = pickTrees(source, at(30), new Set(), 100, first)!;
+  assert.equal(first.groups.length, 1);
+  assert.equal(second.groups.length, 0);
+  assert.equal(pickTrees(source, at(55), new Set(), 100, first), first);
+  assert.equal(pickTrees(source, at(10), new Set(), 100, second), second);
+});

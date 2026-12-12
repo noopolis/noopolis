@@ -2,7 +2,7 @@
 // The same 4x4 coverage mask fades the two levels in opposite directions, including at the mesh cap.
 import { screenToPlane, type AxisView } from "../layout/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
-import { eyeScale, eyeTileDistance, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 
 type Vertices = Float32Array;
 
@@ -50,14 +50,8 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
     if (distance === undefined) return -1;
     scale = eyeScale(view, distance);
   } else {
-    const { right, down, ox, oy, w, h } = view;
     scale = view.scale;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [cell.box[0], cell.box[1]]) for (const z of [cell.box[2], cell.box[3]]) for (const y of [cell.floor, cell.ceiling]) {
-      const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
-      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
-    }
-    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) return -1;
+    if (scale < FAR_SCALE || parallelDistance(view, cell.box, cell.floor, cell.ceiling, false) === undefined) return -1;
   }
   return scale >= LOAD_SCALE ? TREE_NEAR : scale >= FAR_SCALE ? TREE_FAR : -1;
 }
@@ -65,7 +59,7 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
 interface Candidate { tree: number; distance: number; scale: number }
 
 // A parallel projection has no eye. Rank from the centre of its footprint at crown height.
-function nearest(source: TreeSource, data: Float32Array, bands: number[], view: AxisView, hidden: ReadonlySet<number>): Candidate[] {
+function nearest(source: TreeSource, data: Float32Array, bands: Int8Array, view: AxisView, hidden: ReadonlySet<number>): Candidate[] {
   const { perspective, right, down, front } = view;
   const [ex = 0, ey = 0, ez = 0] = perspective?.eye ?? screenToPlane(view, view.w / 2, view.h / 2, 3);
   const candidates: Candidate[] = [];
@@ -88,15 +82,27 @@ function nearest(source: TreeSource, data: Float32Array, bands: number[], view: 
   return candidates;
 }
 
-const keys = new WeakMap<TreeFrame, string>(), looks = new WeakMap<TreeFrame, string>();
+const picks = new WeakMap<TreeFrame, { bands: Int8Array; state: string; look: string; selection: string }>();
 const firstSeen = new WeakMap<Vertices, number>();
 
 export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySet<number>, day: number, last: TreeFrame | null, now = performance.now()): TreeFrame {
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
   const state = "|" + day + "|" + hide + "|" + treeAssetVersion();
-  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") + state;
-  if (last && last.source === source && !last.fading && looks.get(last) === look) return last;
-  const bands = source.cells.map(cell => cellBand(view, cell)), instances = source.instances(day);
+  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h,
+    ...p ? [...p.eye, p.focal, p.near, p.far] : []].join(",") + state;
+  const prior = last && last.source === source && picks.get(last);
+  if (prior && !last.fading && prior.look === look) return last;
+  // Do not turn thousands of bands into a string on each pan. Compare
+  // directly against the last pick and only copy if a cell changes.
+  const length = !p && view.scale < FAR_SCALE ? 0 : source.cells.length;
+  let bands = prior && prior.state === state && prior.bands.length === length ? prior.bands : new Int8Array(length);
+  for (let i = 0; i < length; i++) {
+    const band = cellBand(view, source.cells[i]!);
+    if (bands[i] === band) continue;
+    if (prior && bands === prior.bands) bands = bands.slice();
+    bands[i] = band;
+  }
+  const instances = source.instances(day);
   const close = nearest(source, instances, bands, view, hidden);
   // Ease the outer ring back in as a crowded view empties. Dropping the 129th tree
   // must not switch every tree at the edge from card to full mesh in the same frame.
@@ -110,7 +116,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     close.sort((a, b) => a.tree - b.tree);
   }
   const selected = new Map<number, { model: Vertices; share: number }>();
-  let fading = false, key = bands.join("") + state;
+  let fading = false, selection = "";
   for (const { tree, scale, distance } of close) {
     const model = source.model(tree, TREE_NEAR, day);
     if (model === TREE_CARD) continue;
@@ -122,11 +128,11 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     const share = Math.round(16 * Math.max(0, target) * Math.min(1, age));
     if (share > 0) {
       selected.set(tree, { model, share });
-      key += "|" + tree + ":" + share;
+      selection += "|" + tree + ":" + share;
     }
   }
-  if (last && last.source === source && last.fading === fading && keys.get(last) === key) {
-    looks.set(last, look);
+  if (prior && bands === prior.bands && prior.selection === selection && last.fading === fading) {
+    prior.look = look;
     return last;
   }
   const byModel = new Map<Vertices, { trees: number[]; shares: number[] }>();
@@ -136,7 +142,7 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     group.trees.push(tree);
     group.shares.push(share);
   };
-  source.cells.forEach((cell, c) => {
+  if (length) source.cells.forEach((cell, c) => {
     if (bands[c]! < 0) return;
     for (const tree of cell.trees) {
       if (hidden.has(tree)) continue;
@@ -147,7 +153,6 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   });
   const groups = [...byModel].map(([model, group]) => ({ model, trees: Int32Array.from(group.trees), coverage: Uint8Array.from(group.shares) }));
   const frame: TreeFrame = { source, day, instances, groups, fading };
-  keys.set(frame, key);
-  looks.set(frame, look);
+  picks.set(frame, { bands, state, look, selection });
   return frame;
 }

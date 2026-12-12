@@ -34,3 +34,10 @@ test("detailed shaders include observer-gated surface relief, interior rooms, SS
   assert.ok(BRIGHT_FRAGMENT_SHADER.includes("smoothstep"));
   assert.ok(TONE_FRAGMENT_SHADER.includes("ACES_IN") && TONE_FRAGMENT_SHADER.includes("acesFit"));
 });
+
+test("night paving cools the lamps' light but keeps a red-light window's glow red", () => {
+  for (const shader of [groundFragmentShader, groundDetailedFragmentShader]) {
+    const aside = shader.indexOf("lit-=accent;"), cool = shader.indexOf("lit*=mix(vec3(1.),vec3(.56,.68,.82)"), back = shader.indexOf("lit+=accent");
+    assert.ok(aside >= 0 && cool > aside && back > cool, "the accent glow is set aside before the cooling and added back after it");
+  }
+});

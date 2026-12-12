@@ -151,7 +151,9 @@ function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
     table(m, -.2, z + 1.3, .9, .55, .44, "#aa855f");
     books(m, -.42, -.12, .44, z + 1.3, .2, .05, 2);
   }
-  if (w >= 3.6 && front - z > 2) {
+  // The armchair takes the right wall only where the TV still fits on the left, past the sofa's end.
+  const armchair = w >= 3.6 && front - z >= 2.1;
+  if (armchair) {
     places.push(homeSeat(w / 2 - .6, .56, z + 1.1, Math.PI, .4));
     if (!kitAt(m, "armchair", w / 2 - .5, z + 1.1, Math.PI, { scale: [.9, (.56 - FLOOR) / .44, 1] })) {
       m.box(w / 2 - .6, FLOOR, z + 1.1, .8, .42, .8, "#c7876b");
@@ -160,7 +162,7 @@ function sitting({ m, w, back, front }: Area, stove: boolean): HomePlace[] {
   }
   // A TV on its stand against a side wall past the sofa's end, turned to it: the right wall unless the armchair stands
   // there, else the left, clear of the sofa's corner. On the right it takes the corner's plant's place.
-  const side = w >= 3.6 && front - z > 2 ? -1 : 1, tvZ = Math.min(z + 1.3, front - .8);
+  const side = armchair ? -1 : 1, tvZ = Math.min(z + 1.3, front - .8);
   const tv = w - length >= 1.2 && (side > 0 ? tvZ - .75 >= back + (stove ? .7 : .05) : tvZ - z >= 1.3);
   // A tiled stove stands in the corner where the city heats with them, else a plant.
   if (stove && w - length >= 1.6) kitAt(m, "kachelofen", w / 2 - .5, back + .33, Math.PI / 2);

@@ -65,6 +65,7 @@ test("noopolis:camera-pose updates anchor, angles, zoom and redraws while cancel
       places: new Map(),
       visits: { get: () => undefined, pick: () => null },
       follow: { active: false, stop: () => { followStops++; }, pick: () => false },
+      shots: { mode: "sky", firstPerson: false, low: false, look: () => false, escape: () => false },
       flight: { cancel: () => { flightCancels++; } },
       tip: { showAt: () => {} },
       live: { editingStreet: false, moveCamera: () => {}, roadTap: () => false, districtAt: () => null, actorAt: () => null, trackingPose: () => undefined },

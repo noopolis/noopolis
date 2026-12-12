@@ -7,6 +7,7 @@ import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
+import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { masonryChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -49,7 +50,6 @@ export function unpackFacade(code: number): FacadeCode {
   const shade = SHADE_MIN + SHADE_STEP * (rest % 16);
   return { seed: Math.floor(rest / 16), style, red, bay, shade };
 }
-
 const glsl = (n: number): string => n.toFixed(3);
 
 export const facadeVertexShader = `precision highp float;
@@ -241,7 +241,7 @@ void main(){
   if(style>3.5&&style<4.5)glow*=.55;
   // Accent windows keep their signature glow and tint it by the map's accent.
   vec3 tint=lightAccent/vec3(1.,.07,.16);
-  if(redLit){day=mix(day,vec3(.55,.05,.1)*tint,.5);glow=vec3(1.,.08,.2)*tint;}
+${redRoomChunk}
   float sunFace=max(dot(N,sunDir),0.);
   vec3 dayGlass=sunShadeWith(day,sunFace,shadowVis);
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
@@ -249,8 +249,7 @@ void main(){
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
-  // The door's frame is a red neon tube after dusk.
-  if(redLit)trim=mix(trim,vec3(1.4,.16,.34)*tint,nightGlow);
+${redTrimChunk}
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
@@ -376,12 +375,13 @@ void main(){
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
+${redTubeChunk}
   float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
   vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
   vec3 far=mix(base,mean,clamp(cover,0.,.6));
   vec3 colour=mix(far,detail,cell);
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
-  if(redLit&&nightGlow>.4&&pane>.6) discard;
+  if(redLit&&nightGlow>.4&&pane>.6&&max(tube,blackLight)*fine<.5) discard;
   // A window someone has opened: the lit room drawn behind it shows through.
   if(openArea.w>0.&&k>.5&&k<32.5&&pane>.6){
     vec2 g=(point.xz-openArea.xy)/openArea.z;

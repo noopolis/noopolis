@@ -2,7 +2,7 @@
 // follows, and a camera placed on a platform. Each draws through a real eye (eyeCamera) that keeps its subject in the
 // middle, damped so the path's small turns do not shake it, and glides between shots and back up to the sky. The
 // viewer's orbit and zoom turn and reach the shot; Escape and "Sky" glide back up.
-import { eyeCamera, floorInWorld, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
+import { eyeCamera, floorFacesInWorld, metres, type WorldFloor, type MeshFace, type Point, type SceneCamera } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { roomLevels, shotWorld, vehicleObstacles, type ShotRoom } from "../layout/street-shot-world.ts";
@@ -10,9 +10,12 @@ import { shotSolids, type ShotSolids } from "../layout/street-shot-solids.ts";
 import {
   blendPose, FOLLOW_SHOTS, followPose, nextShot, poseAngles, shotPose, shotSees, liftedPose, type ShotMode, type ShotPick, type ShotPose, type ShotSubject, type Vec3,
 } from "../layout/street-shot.ts";
-import type { StreetBuilding } from "../layout/street-scene.ts";
+import { clearSpot, firstPersonPose, matchSky, walkGlide, walkOrigin, walkSpace, walkStep, type WalkFloor } from "../layout/first-person.ts";
+import { firstPersonInput, editable } from "./first-person-input.ts";
+import { drawScale, type StreetBuilding } from "../layout/street-scene.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { shotSwitch } from "./street-shot-switch.ts";
+import type { StreetFollow } from "./street-follow.ts";
 import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
 
 // The eye in the sky as a real eye sees it: far up and narrow, so the glide from it starts on the very same picture.
@@ -43,7 +46,10 @@ export interface StreetCameraDeps {
   city: DrawnStreetScene;
   people: readonly string[];
   building(id: string): StreetBuilding | undefined;
-  follow: { readonly active: boolean; entry(): FollowEntry | undefined; place(): { id: string; floor: number } | undefined };
+  camera(): SceneCamera | undefined;
+  floor(): WorldFloor | undefined;
+  interrupt(): void;
+  follow: Pick<StreetFollow, "active" | "selection" | "follow" | "stop" | "dismissInterior" | "entry" | "place">;
   trackingPose(entry: FollowEntry): ActorPose | undefined;
   agentPose(id: string): ActorPose | undefined;
   vehicles(): ReadonlyMap<string, TrafficPose>;
@@ -66,6 +72,8 @@ export interface StreetCamera {
   /** Back up to the sky; false when already there. */
   escape(): boolean;
   readonly mode: ShotMode;
+  look(dx: number, dy: number): boolean;
+  readonly firstPerson: boolean;
   /** True while an eye stands in the street (or glides to or from it): the axis camera's tools do not apply. */
   readonly low: boolean;
   readonly gliding: boolean;
@@ -81,9 +89,34 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: ShotPick | undefined;
   let glide: { from: ShotPose; start: number; ms: number } | null = null, snap = false;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
-  let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } }, sky: SceneCamera | undefined;
-  const switcher = shotSwitch(d.pane, (m) => { set(m); d.chosen?.(); }, (back) => { const m = nextShot(mode === "platform" ? "sky" : mode, back); set(m); d.chosen?.(); }, signal);
+  let entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
+  const controls = firstPersonInput(d.pane, () => mode, tick, signal);
+  const firstPerson = (): boolean => mode === "walk" || mode === "eyes";
+  let ascending = false;
+  let walk: Vec3 | undefined, yaw = 0, tilt = .04;
+  const switcher = shotSwitch(d.pane, (m) => { set(m); d.chosen?.(); }, (back) => { const m = nextShot(mode === "platform" ? "sky" : mode, back); set(m); d.chosen?.(); }, signal, toggle);
 
+  function openFloor(): WalkFloor | undefined {
+    const inside = d.floor(), building = inside && d.building(inside.id);
+    return inside && building ? { building, floor: inside.index, inside } : undefined;
+  }
+  function toggle(free: boolean): void {
+    if (firstPerson()) { set("sky"); return; }
+    const camera = d.camera();
+    if (!camera) return;
+    const person = !free && d.follow.selection();
+    d.interrupt();
+    if (person && person.type === "agent" && d.trackingPose(person)?.at) {
+      set("eyes");
+      d.follow.follow(person);
+    } else {
+      const room = openFloor();
+      walk = camera.perspective && pose ? pose.eye : walkOrigin(camera, map, room);
+      set("walk");
+      if (room) d.follow.dismissInterior();
+      d.follow.stop();
+    }
+  }
   function skyPose(camera: SceneCamera): ShotPose {
     const { w, h, scale: s, right, down, front } = camera, c = camera.project(camera.center);
     const across = (w / 2 - c.x) / s, along = (h / 2 - c.y) / s, centre = vec(camera.center);
@@ -102,7 +135,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   }
   function roomFaces(inside: ShotRoom): readonly MeshFace[] {
     const key = inside.building.id + "/" + inside.floor;
-    if (floorFaces?.key !== key) floorFaces = { key, faces: floorInWorld(inside.building, inside.floor).faces };
+    if (floorFaces?.key !== key) floorFaces = { key, faces: floorFacesInWorld(inside.building, inside.floor) };
     return floorFaces.faces;
   }
   function solidsFor(target: { id: string; shot: ShotSubject; room: ShotRoom | undefined }): ShotSolids | undefined {
@@ -119,34 +152,39 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     return building && inside ? { building, floor: inside.floor } : undefined;
   }
   // The followed body as a shot sees it: its feet, the way it goes, its size, and who it talks with.
-  function subject(dt: number): { id: string; shot: ShotSubject; room: ShotRoom | undefined; vehicle?: string } | undefined {
+  function subject(dt: number): { id: string; shot: ShotSubject; room: ShotRoom | undefined; vehicle?: string; posture?: string } | undefined {
+    if (mode === "walk" && walk) {
+      return { id: "walk", shot: { at: walk, heading: 0, height: drawScale(city) }, room: openFloor() };
+    }
     if (mode === "platform" && placed) {
       const at: Vec3 = [(placed.walk[0] + placed.ride[0]) / 2, placed.walk[1], (placed.walk[2] + placed.ride[2]) / 2];
       return { id: "platform/" + placements, shot: { at, heading: 0, height: scale, platform: placed }, room: undefined };
     }
     const entry = d.follow.active ? d.follow.entry() : undefined, pose = entry && d.trackingPose(entry);
-    if (!entry || !pose?.at || pose.offstage) return undefined;
+    if (!entry || !pose?.at || pose.offstage || (mode === "eyes" && entry.type !== "agent")) return undefined;
     const at = vec(pose.at), id = entry.type + "/" + entry.id, vehicle = entry.type === "vehicle" ? d.vehicles().get(entry.vehicleId ?? entry.id) : undefined;
     if (id !== subjectId) { heading = null; lastAt = null; }
     const moved = lastAt ? Math.hypot(at[0] - lastAt[0], at[2] - lastAt[2]) : 0;
     if (lastAt && moved > 3) heading = null; // a jump (in at a door, onto a vehicle): start afresh
     if (lastAt && moved > .004 * scale && moved <= 3) {
       const raw = Math.atan2(at[0] - lastAt[0], at[2] - lastAt[2]);
-      heading = heading === null ? raw : turnToward(heading, raw, 1 - Math.exp(-dt / .7));
+      heading = heading === null ? raw : turnToward(heading, raw, 1 - Math.exp(-dt / (mode === "eyes" ? .2 : .7)));
     }
     lastAt = at;
     if (heading === null && vehicle?.heading !== undefined) heading = shotHeading(vehicle.heading);
     // Standing still, a body faces the way the live layer turns it.
     if (heading === null && !vehicle && pose.heading !== undefined) heading = shotHeading(pose.heading);
     heading ??= ui.yaw + Math.PI;
+    if (mode === "eyes" && moved <= .004 * scale && pose.heading !== undefined)
+      heading = turnToward(heading, shotHeading(pose.heading), 1 - Math.exp(-dt / .22));
     const size = vehicle ? SIZES[String(vehicle.mode)] : undefined, inside = room();
-    const shot: ShotSubject = { at, heading, height: size ? size[2] : (pose.scale ?? scale), ...(size && { length: size[0] }),
+    const shot: ShotSubject = { at, heading, height: size ? size[2] : (pose.scale ?? drawScale(city)), ...(size && { length: size[0] }),
       ...(inside && { ceiling: roomLevels(inside).ceiling }) };
     if (mode === "closeup" && entry.type === "agent") {
       const other = partner(entry.id, at, shot.height);
       if (other) Object.assign(shot, { partner: other.at, partnerHeading: other.heading === undefined ? undefined : shotHeading(other.heading) });
     }
-    return { id, shot, room: inside, ...(vehicle?.mode && { vehicle: entry.vehicleId ?? entry.id }) };
+    return { id, shot, room: inside, ...(pose.posture && { posture: pose.posture }), ...(vehicle?.mode && { vehicle: entry.vehicleId ?? entry.id }) };
   }
   // The nearest other person within talking distance on the same floor, in body heights (indoors people stand smaller).
   function partner(self: string, at: Vec3, height: number): { at: Vec3; heading: number | undefined } | undefined {
@@ -187,8 +225,14 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
       entered = { yaw: ui.yaw, tilt: ui.tilt, zoom: ui.zoom, orbitPan: { ...ui.orbitPan } };
       prefer = undefined;
     } else Object.assign(ui, { yaw: entered.yaw, tilt: entered.tilt, zoom: entered.zoom, orbitPan: { ...entered.orbitPan } });
-    const from = pose ?? (sky ? skyPose(sky) : null);
+    const current = d.camera();
+    const from = pose ?? (current ? skyPose(current) : null);
+    controls.clear();
+    yaw = next === "walk" && current ? Math.atan2(-current.right[2], current.right[0]) : 0;
+    tilt = .04;
+    if (next === "eyes") { heading = null; lastAt = null; }
     if (next !== "platform") placed = null;
+    ascending = firstPerson() && next === "sky";
     mode = next;
     rel = null;
     prefer = undefined;
@@ -200,13 +244,37 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   function view(w: number, h: number, makeSky: () => SceneCamera): SceneCamera | undefined {
     const now = performance.now(), dt = Math.min(.1, last ? (now - last) / 1000 : 0);
     last = now;
-    if (mode === "sky" && !glide) { pose = null; sky = undefined; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
-    sky = makeSky();
+    if (mode === "sky" && !glide) { pose = null; subjectId = null; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
     const target = mode === "sky" ? undefined : subject(dt);
     if (!target && mode !== "sky") { set("sky"); return view(w, h, makeSky); }
     let goal: ShotPose;
-    if (!target) goal = skyPose(sky);
-    else {
+    if (!target) goal = skyPose(makeSky());
+    else if (mode === "walk") {
+      const room = openFloor(), at = target.shot.at;
+      const space = walkSpace(city, map, room, obstacles(at, undefined));
+      const origin = clearSpot(space, at);
+      if (!origin) { set("sky"); return view(w, h, makeSky); }
+      const stride = controls.stride();
+      walk = walkStep(space, origin, yaw, stride, glide ? 0 : controls.elapsed(now, dt));
+      if (stride.forward || stride.right) tick();
+      goal = firstPersonPose(walk, 1.65 * space.metre, yaw, tilt, room);
+    } else if (mode === "eyes") {
+      const { at, height, heading: facing } = target.shot;
+      subjectId = target.id;
+      const world = shotWorld(map, target.room, obstacles(at, undefined));
+      const { posture } = target;
+      const rise = metres(posture === "seated" ? 1.16 : posture === "sleeping" ? .32 : 1.65) * height;
+      const gaze = (feet: Vec3): ShotPose => firstPersonPose(feet, rise, facing + Math.PI + yaw, tilt, target.room);
+      let aim = gaze(at);
+      const sees = (eye: Vec3): boolean => world.open(...eye);
+      if (!sees(aim.eye)) {
+        const near = clearSpot(walkSpace(city, map, openFloor(), obstacles(at, undefined)), at, 3);
+        if (!near) { set("sky"); return view(w, h, makeSky); }
+        aim = gaze(near);
+      }
+      goal = pose && !glide ? followPose(pose, aim, [0, 0, 0], dt, .085, sees) : aim;
+      if (Math.hypot(...minus(goal.look, aim.look)) > SETTLED) tick();
+    } else {
       if (target.id !== subjectId) {
         // A new subject: glide over to it from wherever the eye is.
         if (subjectId !== null && pose && !snap) glide = { from: pose, start: now, ms: GLIDE_MS + Math.min(1500, Math.hypot(...minus(pose.eye, target.shot.at)) * 12) };
@@ -230,7 +298,12 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     if (glide) {
       const t = (now - glide.start) / glide.ms;
       if (t >= 1) glide = null;
-      else { pose = blendPose(glide.from, goal, ease(t)); tick(); }
+      else {
+        const k = ease(t);
+        pose = firstPerson() ? walkGlide(glide.from, goal, k) :
+          ascending ? walkGlide(goal, glide.from, 1 - k) : blendPose(glide.from, goal, k);
+        tick();
+      }
     }
     if (!glide) {
       if (mode === "sky") { pose = null; d.pane.dataset["cameraGlide"] = "done"; delete d.pane.dataset["cameraEye"]; shown(); return undefined; }
@@ -242,17 +315,29 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
     const want = now - insetAt < INSET_MS ? inset : 0;
     lift += (want - lift) * (1 - Math.exp(-dt / .35));
     if (Math.abs(want - lift) > .5) tick();
-    const drawn = liftedPose(pose!, h, lift);
+    const lifted = liftedPose(pose!, h, lift), walking = firstPerson() || ascending;
+    const drawn = walking && glide ? matchSky(lifted, SKY_FOV) : lifted;
     // Where the eye stands as drawn, for tests and captures (data-follow-at has the subject).
     const eye = drawn.eye.map(n => n.toFixed(2)).join(" ");
     if (d.pane.dataset["cameraEye"] !== eye) d.pane.dataset["cameraEye"] = eye;
-    const { yaw, tilt } = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
-    return eyeCamera(drawn.eye, yaw, tilt, drawn.fov, w, h, Math.max(FAR, reach + FAR));
+    const angles = poseAngles(drawn), reach = Math.hypot(...minus(drawn.eye, drawn.look));
+    const camera = eyeCamera(drawn.eye, angles.yaw, angles.tilt, drawn.fov, w, h, walking ? Math.max(240, reach * 1.6) : reach + FAR);
+    if (camera.perspective && walking) {
+      // Keep depth precision around the buildings even with the lens far back.
+      if (drawn !== lifted) {
+        camera.perspective.near += Math.hypot(...minus(drawn.eye, lifted.eye)) / 2;
+        camera.perspective.airEye = lifted.eye;
+      }
+      camera.perspective.walkingTo = ascending && glide ? glide.from.eye : goal.eye;
+      const viewer = (mode === "eyes" || ascending) && d.follow.entry();
+      if (viewer) camera.perspective.viewer = viewer.id;
+    }
+    return camera;
   }
   // Escape glides back up to the sky before it does anything else (stop following, close a building); during a tour
   // the same press also ends the tour.
   window.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape" || !d.pane.isConnected || (e.target instanceof Element && e.target.closest("input, textarea, select, dialog"))) return;
+    if (e.key !== "Escape" || !d.pane.isConnected || editable(e.target)) return;
     if (!escape()) return;
     e.preventDefault();
     if (!d.touring?.()) e.stopPropagation();
@@ -262,6 +347,13 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   return {
     view,
     shot: set,
+    get firstPerson() { return firstPerson(); },
+    look(dx, dy) {
+      if (!firstPerson()) return false;
+      yaw -= dx * .005;
+      tilt = Math.max(-1.35, Math.min(1.35, tilt + dy * .005));
+      return true;
+    },
     place(platform) {
       // With no platform to stand on, the stop is framed from the sky, whatever shot came before.
       if (!platform) { placed = null; if (mode !== "sky") set("sky"); return; }
