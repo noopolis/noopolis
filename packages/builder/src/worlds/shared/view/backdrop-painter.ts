@@ -112,6 +112,7 @@ export function backdropPainter(): BackdropPainter {
         light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
+        ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(picked && { trees: picked }),
