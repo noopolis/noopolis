@@ -2,7 +2,7 @@ import { bone, gaitKinds, restSkeleton, robotSeatHeight, type MeshSkin, type Poi
 import type { GlbModels } from "./body-glb.ts";
 import { bodyModels } from "./body-models.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type MeshSink } from "./look-kit.ts";
+import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim, type Material, type MeshSink } from "./look-kit.ts";
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
@@ -13,6 +13,7 @@ import type { Carry } from "./people-motion.ts";
 import { drawPortrait, portraitGlasses } from "./look-portrait.ts";
 import { finishPerson } from "./person-surface.ts";
 import { lingeriePaint } from "./look-lingerie.ts";
+import { selfLit } from "../layout/index.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
@@ -121,7 +122,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const untucked = cut === "tee" || cut === "hoodie";
   const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
-  const palette: Record<string, string> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
+  const palette: Record<string, Material> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
@@ -137,12 +138,21 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (weight) jaw?.set(fitted, weight);
       return fitted;
     });
-  const underwear = person.lingerie;
+  const underwear = person.lingerie, outfit = underwear?.outfit;
+  // A window figure's set in its own colours; white and neon glow after dusk under the window's black light.
+  if (outfit) {
+    const fabric = (hex: string): Material => outfit.glow ? selfLit(hex) : hex;
+    Object.assign(palette, { top: fabric(outfit.set), lower: fabric(outfit.set), lace: fabric(outfit.trim), lips: outfit.lips, shoe: outfit.shoes });
+  }
+  // The authored figure in its lingerie and heels, where the kit has it; a robe keeps the plain torso it is cut for.
+  const figure = !!outfit && !coat && file.meshes.has("figure"), heels = !!outfit && file.meshes.has("legs-heels");
+  const outfitKey = outfit ? "/" + [outfit.set, outfit.trim, outfit.glow, outfit.lips, outfit.shoes].join(",") : "";
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
-    const repaint = underwear && lingeriePaint(name, underwear.stockings);
+    const authored = name.startsWith("figure") || name === "legs-heels";
+    const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (repaint ? "/lingerie" + underwear.stockings : ""), base, (sink, weights) => {
+      + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (repaint || authored ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -188,7 +198,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
         // The canvas reads one paint per face. Keep the precise baked light in the corner shades for the GPU.
         // Rounding light to a different RGB byte on each face otherwise splits almost every smooth vertex.
-        const material = palette[paint]!, light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
+        // The heels' stocking band is skin on bare legs.
+        const material = name === "legs-heels" && paint === "lace" ? (underwear?.stockings ? shin : skin) : palette[paint]!;
+        const light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
         const unit = material === tinted ? 255 : 200;
         const flat = Math.min(1, Math.round(a * light * unit) / unit), ratio = light / flat;
         sink.face(triangle, material, flat, [a * ratio, b * ratio, c * ratio]);
@@ -203,7 +215,9 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     return mesh;
   };
   const shape = person.age === "adult" ? person.presents : person.age;
-  const parts = lying ? [part("quilt")] : [part(shape, top + untucked), part(close && long ? "arms-long" : "arms", top + long), part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+  const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
+  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), part(close && long ? "arms-long" : "arms", top + long),
+    heels ? part("legs-heels", "/" + underwear.stockings) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};
@@ -215,7 +229,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
     parts.push(fixed(name, bone.head, remapped((sink) => portraitGlasses(sink, glasses),
       ([x = 0, y = 0, z = 0]) => headMap(skull(person, [x, y, z])))));
   }
-  if (!skirt && !coat) parts.push(part(untucked ? "untucked" : "waist"));
+  if (!skirt && !coat && !figure) parts.push(part(untucked ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
   if (person.scarf) parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, frame, coat, true),

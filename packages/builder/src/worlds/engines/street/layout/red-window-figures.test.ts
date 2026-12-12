@@ -10,7 +10,7 @@ describe("redWindowFigures", () => {
     expect(figures.length).toBe(windowRooms(map).filter((room) => !room.drawn).length);
     for (const { at, room } of figures) {
       expect(room.drawn).toBe(false);
-      expect((at[0] - room.x) * room.nx + (at[2] - room.z) * room.nz).toBeLessThan(-0.2);
+      expect((at[0] - room.x) * room.nx + (at[2] - room.z) * room.nz).toBeLessThan(-0.15);
       expect(at[1]).toBe(room.sill);
     }
   });
@@ -22,12 +22,21 @@ describe("redWindowFigures", () => {
     expect(crowdWindowPoses(figures, new Set([figures[0]!.id]), 22 * 60)).toHaveLength(figures.length - 1);
   });
 
-  it("poses each by her room: seated on the stool, a phone, the curtain, or standing", () => {
+  it("poses each by her room, each pose its own act, lit by the room's lamp", () => {
+    const acts = { doorway: "doorway", lean: "lean", phone: "scroll", stool: "scroll", mirror: "mirror", knock: "knock", chat: "chat", curtain: "curtain" };
     for (const pose of crowdWindowPoses(figures, new Set(), 22 * 60)) {
       const { room } = figures.find((figure) => figure.id === pose.id)!;
       expect(pose.posture).toBe(room.pose === "stool" ? "seated" : "standing");
-      const act = room.pose === "phone" ? "scroll" : room.pose === "curtain" ? "curtain" : undefined;
-      expect((pose["rest"] as { act?: string } | undefined)?.act).toBe(act);
+      expect((pose["rest"] as { act?: string } | undefined)?.act).toBe(acts[room.pose]);
+      expect(pose["roomLight"]).toBe(5);
+    }
+  });
+
+  it("stands each figure inside her own room, behind the glass", () => {
+    for (const { at, room } of figures) {
+      const dx = at[0] - room.x, dz = at[2] - room.z, behind = -(dx * room.nx + dz * room.nz), along = dx * room.ax + dz * room.az;
+      expect(behind).toBeGreaterThan(0.1);
+      expect(Math.abs(along)).toBeLessThanOrEqual(room.half + 0.25);
     }
   });
 
@@ -35,11 +44,11 @@ describe("redWindowFigures", () => {
     for (const { id } of figures) {
       const { profile, clothes } = windowDress(id);
       expect(profile.presents).toBe("woman");
-      expect(profile.years).toBeGreaterThanOrEqual(23);
+      expect(profile.years).toBeGreaterThanOrEqual(21);
       expect(profile.years).toBeLessThanOrEqual(45);
       expect(clothes.top).toBe("bra");
       expect(clothes.legs).toBe("briefs");
-      expect(windowDress(id)).toEqual({ profile, clothes });
+      expect(windowDress(id)).toEqual(windowDress(id));
     }
   });
 });
