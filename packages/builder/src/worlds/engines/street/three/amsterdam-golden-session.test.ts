@@ -39,8 +39,9 @@ const GOLDEN: Golden = {
   // The regional rail destination has its own off-map pose, reachable by train.
   // Habitual rail passengers change at their declared station on each cross-boundary trip.
   // Untimed connecting trips reach the station ahead of the first appointment in the window.
-  sessionBytes: 2655875,
-  session: "c0b820b972b52afe",
+  // Sleeping partners no longer schedule conversation.
+  sessionBytes: 2655298,
+  session: "b8bba6df69f23688",
 };
 
 describe("Amsterdam golden: session", () => {
