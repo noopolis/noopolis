@@ -1,0 +1,69 @@
+// A backdrop building's wall pieces: each quad with its facade coordinates, the walls its real roof's raised pieces
+// stand on, and the plots a large building's real roof splits it into (one per roof piece).
+import { facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
+import type { RealRoofSide } from "./city-backdrop-real-roofs.ts";
+import { heightAt, type Shell as RoofLineShell } from "./city-backdrop-roof-line.ts";
+import { hashOf, wallLight, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { pieceOver, type RoofModel } from "../layout/city-map-roof-model.ts";
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import type { FacadeStyleId } from "../../../shared/three/index.ts";
+
+/** What of a backdrop building's shell its walls are drawn from. */
+export interface WallShell extends RoofLineShell {
+  building: { index: number; rings: readonly (readonly Point2[])[] };
+  wall: Rgb; floor: number; band: number; seed: number; style: FacadeStyleId; area: number; plots?: (seed: number) => Rgb;
+}
+
+// The ground storey's height in units and how dark a wall's foot is; PLOT_PROBE is how far in from a wall the roof
+// piece over it is read.
+export const STOREY = 1.25;
+const FOOT_SHADE = 0.72, PLOT_PROBE = 0.3;
+
+// The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
+export interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number]; color: Rgb }
+
+// A wall quad from (lo, hi) at p to (lo, hi) at r, with its facade coordinates: along the edge in bays, height
+// above the floor, and the roof line over the spot. Its foot darkens toward the ground storey, a shade that costs
+// no extra vertices.
+export function piece(sink: FacadeSink, shell: WallShell, { a, wall, shade, roof, color }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
+  hiR: number): void {
+  if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
+  const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
+  const vertex = (q: Point2, y: number, light: number, roof: number): void =>
+    sink.vertex(q[0], y, q[1], color, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
+      roof - shell.floor, wall.code);
+  // A real roof's run brings its own roof line.
+  const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
+  vertex(p, loP, foot(loP), roofP);
+  vertex(r, loR, foot(loR), roofR);
+  vertex(r, hiR, shade, roofR);
+  vertex(p, loP, foot(loP), roofP);
+  vertex(r, hiR, shade, roofR);
+  vertex(p, hiP, shade, roofP);
+}
+
+// The plot (a seed) of the roof piece over a wall from p to r, read just inside the footprint.
+export function plotOf({ model, plots, seed, building }: WallShell, p: Point2, r: Point2): number {
+  if (!model || !plots) return seed;
+  const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, mx = (p[0] + r[0]) / 2, mz = (p[1] + r[1]) / 2;
+  const nx = -dz / length * PLOT_PROBE, nz = dx / length * PLOT_PROBE;
+  const [x, z] = inFootprint([mx + nx, mz + nz], building.rings) ? [mx + nx, mz + nz] : [mx - nx, mz - nz];
+  const i = pieceOver(model, x, z);
+  return i < 0 ? seed : hashOf(seed + i + 1);
+}
+
+/**
+ * A roof piece's side that stands a storey or more over the roof beside it (a wing over a courtyard's low roof, a
+ * plot over its lower neighbour) as a wall of the piece's plot, with its windows. Lower sides (a dormer's cheeks) it
+ * leaves to the plain roof side, and says so.
+ */
+export function raisedSide(facades: FacadeSink, shell: WallShell, model: RoofModel): RealRoofSide {
+  return (p, r, lo, hi, at) => {
+    if (Math.min(hi[0] - lo[0], hi[1] - lo[1]) < STOREY) return false;
+    const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, shade = 0.9 * wallLight(dz / length, -dx / length);
+    const plot = shell.plots ? hashOf(shell.seed + model.pieces.indexOf(at) + 1) : shell.seed;
+    const wall = facadeWall(shell.style, plot, length, shell.area, shade, false);
+    piece(facades, shell, { a: p, wall, shade, roof: hi, color: shell.plots?.(plot) ?? shell.wall }, p, r, lo[0], lo[1], hi[0], hi[1]);
+    return true;
+  };
+}

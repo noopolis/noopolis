@@ -4,7 +4,7 @@
 // ridges and hips. The
 // walls along the footprint follow the same roof line (`realRoofRun`), so walls and roof meet with no gap.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { drawRoofModel, planeLight } from "../layout/city-map-roof-draw.ts";
+import { drawRoofModel, planeLight, type RoofFaces } from "../layout/city-map-roof-draw.ts";
 import { roofBreaks, runHeights, planeAt, type RoofModel, type RoofPlane } from "../layout/city-map-roof-model.ts";
 import { roofRidges } from "../layout/city-map-roof-ridges.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
@@ -26,16 +26,19 @@ export function realRoofRun(model: RoofModel, p: Point2, r: Point2): [number, nu
 
 const slopeOf = (plane: RoofPlane): number => Math.hypot(plane.gx, plane.gz);
 
-/** The roof's slopes and, when `sides`, the upright sides where one part stands over another. */
+/** Draws a roof's upright side itself, or returns false to leave it a plain wall. */
+export type RealRoofSide = (...side: Parameters<RoofFaces["side"]>) => boolean;
+
+/** The roof's slopes and the upright sides where one part stands over another: what `side` draws, else plain walls. */
 export function drawRealRoof(sink: BackdropSink, model: RoofModel, rings: readonly (readonly Point2[])[], wall: Rgb, covers: RoofCovers,
-  sides = true): void {
+  side?: RealRoofSide): void {
   drawRoofModel(model, rings, GROUND_Y, {
     slope: (a, b, c, plane) => {
       const { color, cover } = coverOf(covers, slopeOf(plane));
       sink.triangle(a, b, c, color, planeLight(plane), { cover, gx: plane.gx, gz: plane.gz });
     },
-    side: (p, r, lo, hi) => {
-      if (!sides) return;
+    side: (p, r, lo, hi, piece) => {
+      if (side?.(p, r, lo, hi, piece)) return;
       const dx = r[0] - p[0], dz = r[1] - p[1], length = Math.hypot(dx, dz) || 1, light = 0.9 * wallLight(dz / length, -dx / length);
       const p0 = [p[0], lo[0], p[1]] as const, r0 = [r[0], lo[1], r[1]] as const, r1 = [r[0], hi[1], r[1]] as const, p1 = [p[0], hi[0], p[1]] as const;
       sink.triangle(p0, r0, r1, wall, light);

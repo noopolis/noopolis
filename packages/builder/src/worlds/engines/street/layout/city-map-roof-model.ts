@@ -89,6 +89,18 @@ export function roofHeight(model: RoofModel, x: number, z: number): number {
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
 }
 
+/** The piece whose roof stands highest over (x, z), or -1 where only the flat base does. */
+export function pieceOver(model: RoofModel, x: number, z: number): number {
+  let best = -1, h = model.base > 0 ? model.base : -Infinity;
+  const boxes = pieceBoxes(model);
+  for (let i = 0; i < model.pieces.length; i++) {
+    if (!meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) continue;
+    const here = pieceAt(model.pieces[i]!, x, z);
+    if (here > h + 1e-3) [best, h] = [i, here];
+  }
+  return best;
+}
+
 /** The highest and lowest the roof stands over a footprint's corners and folds. */
 export function roofRange(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
   const kept = rangeOf.get(model);
