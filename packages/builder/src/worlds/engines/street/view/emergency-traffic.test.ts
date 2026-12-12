@@ -57,6 +57,21 @@ it("routes a paged city from the mapped hospital to the station over directed se
   }
 });
 
+it("keeps the session roads on ticks without network metadata and uses replacements after a seek", () => {
+  const district = map("buenos-aires");
+  const render = emergencyTraffic("city", .7);
+  const road = { nodes: "10,10,90,10,90,90,10,90", links: "0,1,1,2,2,3,3,0" };
+  const frame = { tick: 3, renderTick: 3, tickSeconds: 5, agents: [] };
+  const positions = (network?: typeof road) => render([], district, normalizeLiveFrame(
+    { ...frame, ...(network && { traffic: { road: network } }) })).map(pose => pose.at);
+  const first = positions(road);
+  expect(first).toHaveLength(5);
+  expect(positions()).toEqual(first);
+  const changed = positions({ ...road, nodes: "110,10,190,10,190,90,110,90" });
+  expect(changed).not.toEqual(first);
+  expect(positions()).toEqual(changed);
+});
+
 it("slows and displaces traffic only during a call, on the correct side, then releases it", () => {
   const unit = metres(.7);
   const car: TrafficPose = { id:"car", mode:"drive", heading:0, at:[0,0,0] };

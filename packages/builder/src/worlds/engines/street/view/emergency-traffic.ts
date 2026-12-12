@@ -91,15 +91,16 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
 export type SirenMix = (seconds: number, sources: readonly TrafficPose[]) => void;
 
 export function emergencyTraffic(project: string, scale: number, mix?: SirenMix) {
-  let known: CityMap | undefined, previous: SessionTrafficInput["road"];
+  let known: CityMap | undefined, previous: SessionTrafficInput | undefined;
   let routes: PatrolRoute[] = [];
   return (base: readonly TrafficPose[], map: CityMap | undefined, frame: NormalizedLiveFrame | null | undefined) => {
-    if (!map || !frame) { mix?.(0,[]); return base; }
+    if (!map || !frame) { known = previous = undefined; mix?.(0,[]); return base; }
     const input = frame.traffic as SessionTrafficInput | undefined;
-    if (known !== map || previous !== input?.road) {
+    // Only the first frame and a seek carry the network. The following ticks use those same roads.
+    if (known !== map || (input && (previous?.road !== input.road || previous?.signals !== input.signals))) {
       routes = emergencyRoutes(map,input,scale,project);
       known = map;
-      previous = input?.road;
+      previous = input;
     }
     if (!routes.length) { mix?.(0,[]); return base; }
     const step = frame.tickSeconds || 1, tick = frame.renderTick;
