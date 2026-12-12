@@ -22,6 +22,12 @@ export const GABLE_REACH = BEAM_OUT + 0.05;
 // Only houses built in these years carry beams and chimneys.
 const OLD = 1550, BEAMS_UNTIL = 1900, CHIMNEYS_UNTIL = 1940;
 
+/** Whether a building may be dressed: a dated house, shop or warehouse of the canal-house years with a real roof. */
+export const dressable = (b: MapBuilding): boolean =>
+  !!b.roofModel && b.year >= OLD && b.year < CHIMNEYS_UNTIL && (b.use === "house" || b.use === "shop" || b.use === "works");
+/** How far (units) a dressing stands over its house's roof: a gable over the ridge, a chimney over the roof. */
+export const GABLE_RISE = 0.7;
+
 /** The gable end of a house nearest a road beyond it, if its roof rises to a ridge over its middle. */
 export function frontGable(index: DetailIndex, building: MapBuilding, model: RoofModel): FrontGable | undefined {
   const ring = building.rings[0] ?? [];
@@ -61,8 +67,8 @@ function box(sink: BackdropSink, foot: readonly Point3[], height: number, color:
 
 /** Dresses one house's front gable in its wall colour, its beam and chimney; false when it turns no gable to a road. */
 export function drawCanalHouse(sink: BackdropSink, index: DetailIndex, building: MapBuilding, model: RoofModel, wall: Rgb, seed: number): boolean {
-  const front = frontGable(index, building, model);
-  if (!front || building.year < OLD) return false;
+  const front = dressable(building) ? frontGable(index, building, model) : undefined;
+  if (!front) return false;
   const { a, along: [ux, uz], normal: [nx, nz], width, eave, rise } = front, y0 = GROUND_Y + eave;
   const at = (u: number, v: number, out = PROUD): Point3 => [a[0] + ux * u + nx * out, y0 + v, a[1] + uz * u + nz * out];
   const light = wallLight(nx, nz), shape = gableShape(building.year, building.use, seed, width);
