@@ -120,12 +120,10 @@ def forearm(side, long):
 def leg(side):
     def shape(x, y, z, a):
         c, s = math.cos(a), math.sin(a)
-        x += .006 * mound(y, .335, .054) * max(0, c)
+        x += .003 * mound(y, .335, .054) * max(0, c)
         x -= .002 * mound(y, .164, .039) * max(0, -c)
-        x += .004 * mound(y, .244, .015) * max(0, c)
-        z += side * .003 * mound(y, .304, .045)
-        fullness = .002 * mound(y, .148, .11) + .002 * mound(y, .24, .047) + .003 * mound(y, .405, .088)
-        crease = .0025 * math.sin(y * 192 + 1.9 * s) * mound(y, .228, .039) * (1 - .5 * c)
+        fullness = .001 * mound(y, .24, .047) + .002 * mound(y, .405, .088)
+        crease = .0015 * math.sin(y * 192 + 1.9 * s) * mound(y, .228, .039) * (1 - .5 * c)
         fold = fullness + crease + .002 * math.sin(y * 188 + 1.8 * s) * mound(y, .08, .03)
         fold += .0016 * mound(c, 0, .09) * max(0, side * s)
         return x + c * fold, z + s * fold

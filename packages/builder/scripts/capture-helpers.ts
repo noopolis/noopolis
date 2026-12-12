@@ -53,6 +53,8 @@ export interface OpenCaptureOptions {
   readonly look?: string;
   readonly capture?: string;
   readonly readyTimeoutMs?: number;
+  // More page address parameters, such as an overlay's.
+  readonly params?: Readonly<Record<string, string>>;
 }
 
 export interface LiveCaptureStats {
@@ -144,7 +146,7 @@ export async function openWorldForCapture(
 ): Promise<void> {
   const {
     camera, targetTime, settleTicks = 0, waitRenderFrames = 30,
-    waitLiveTick = Boolean(targetTime || settleTicks > 0), look, capture, readyTimeoutMs = 60_000,
+    waitLiveTick = Boolean(targetTime || settleTicks > 0), look, capture, readyTimeoutMs = 60_000, params: extra = {},
   } = options;
   const viewKey = "noopolis.view.v2." + project.id;
   const viewState: Record<string, unknown> = {
@@ -174,6 +176,7 @@ export async function openWorldForCapture(
   const params = new URLSearchParams({ project: project.id, quality: "high" });
   if (look) params.set("look", look);
   if (capture) params.set("capture", capture);
+  for (const [key, value] of Object.entries(extra)) params.set(key, value);
   const url = `${origin}canvas/?${params}#world`;
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
   const paneSelector = waitLiveTick

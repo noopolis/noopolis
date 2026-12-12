@@ -16,7 +16,7 @@ import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
-import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
+import { meetWalls, readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
@@ -185,7 +185,8 @@ function readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): voi
     index += step;
     const building = buildings[index];
     if (!building) return;
-    [building.roofModel, at] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    const [model, next] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    [building.roofModel, at] = [meetWalls(model, building.rings), next];
   }
 }
 

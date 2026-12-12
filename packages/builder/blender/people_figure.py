@@ -1,6 +1,7 @@
 """A plain bra, briefs and pumps in the shared standing frame."""
 import math
 
+from people_anatomy import trunk, contour, leg_section, leg_point
 from people_tailoring import mound, shape_rings
 
 
@@ -54,9 +55,11 @@ def brief_edge(angles):
 
 def torso_point(angle, y, ahead, depth, width, joint, full, raised=0):
     c, s = math.cos(angle), math.sin(angle)
+    depth, width = trunk("woman", y, depth, width, .004 if full else 0)
     x, z = ahead + depth * c, width * s
+    x = contour(x, y, z, c)
     # Broad soft volumes, with the cup shape falling away toward the sternum and armpit.
-    x += (.042 if full else .031) * max(0, c) * mound(abs(z), .043, .039) * mound(y, .661, .041)
+    x += (.043 if full else .032) * max(0, c) * mound(abs(z), .043, .039) * mound(y, .661, .041)
     x -= .007 * max(0, -c) * mound(abs(z), .045, .034) * mound(y, .461, .039)
     x += .007 * max(0, c) * mound(y, .527, .039)
     x -= .004 * max(0, c) * mound(y, .748 - abs(z) * .17, .01)
@@ -81,10 +84,10 @@ def torso_rows(fine, full):
         (.667, .002, .069, rib * 1.095, 2),
         (.693, .001, .069, rib * 1.13, 2),
         (.708, .0, .068, rib * 1.15, 2),
-        (.709, -.002, .065, .101, 2),
-        (.746, -.005, .059, .113, 2),
-        (.755, -.006, .055, .112, 2),
-        (.763, -.006, .051, .104, 2),
+        (.709, -.002, .065, .094, 2),
+        (.746, -.005, .059, .099, 2),
+        (.755, -.006, .055, .098, 2),
+        (.763, -.006, .051, .094, 2),
         (.768, -.005, .049, .095, 2),
         (.774, -.004, .045, .078, 2),
         (.78, -.004, .039, .055, 2),
@@ -215,32 +218,29 @@ def heeled_legs(model):
         knee, ankle = hip + 1, hip + 2
         rings = [
             (.058, .001, .021, .018, ankle),
-            (.073, -.002, .019, .016, (knee, ankle, .2)),
-            (.107, -.005, .021, .019, knee),
-            (.148, -.009, .031, .027, knee),
-            (.179, -.005, .035, .031, knee),
-            (.206, .003, .031, .028, knee),
-            (.227, .009, .028, .026, (knee, hip, .25)),
-            (.24, .012, .03, .028, (hip, knee, .5)),
-            (.266, .012, .033, .033, (hip, knee, .15)),
-            (.295, .009, .039, .038, hip),
-            (.331, .007, .048, .044, hip),
-            (.364, .002, .054, .049, (hip, 1, .075)),
-            (.392, -.001, .058, .05, (hip, 1, .38)),
+            (.073, -.002, *leg_section(.073), (knee, ankle, .2)),
+            (.107, -.005, *leg_section(.107), knee),
+            (.148, -.009, *leg_section(.148), knee),
+            (.179, -.007, *leg_section(.179), knee),
+            (.206, .001, *leg_section(.206), knee),
+            (.227, .009, *leg_section(.227), (knee, hip, .25)),
+            (.24, .012, *leg_section(.24), (hip, knee, .5)),
+            (.266, .012, *leg_section(.266), (hip, knee, .15)),
+            (.295, .009, *leg_section(.295), hip),
+            (.331, .007, *leg_section(.331), hip),
+            (.364, .002, *leg_section(.364), (hip, 1, .075)),
+            (.392, -.001, *leg_section(.392), (hip, 1, .38)),
         ]
         if model.fine:
             rings = list(shape_rings(rings, .018))
         else:
-            rings = [rings[i] for i in (0, 2, 4, 7, 10, 12)]
+            rings = [rings[i] for i in (0, 1, 4, 7, 10, 12)]
         rows = []
         for y, ahead, depth, width, joint in rings:
             ring = []
             for a in angles:
                 c, s = math.cos(a), math.sin(a)
-                # The calf peaks higher on the inside. The patella projects in front.
-                x = ahead + depth * c + .004 * max(0, c) * mound(y, .24, .014)
-                z = across + side * (width * s - .003 * mound(y, .183, .041)
-                                     + .003 * mound(y, .318, .055))
+                x, z = leg_point(ahead + depth * c, y, across + side * width * s, a * side, side)
                 ring.append((x, y - .007 * c if joint == ankle else y, z, joint))
             rows.append(ring)
         rows.append([opening(a, side) for a in angles])

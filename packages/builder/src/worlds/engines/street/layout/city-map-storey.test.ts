@@ -17,10 +17,10 @@ const at = city.projection.point("at" in anchor ? anchor.at : [0, 0]);
 const block = map.buildings.find((b) => !b.hidden && b.partOf === undefined && pointInRing(at, b.rings[0] ?? []))!;
 const person = { id: "p", name: "P" } as unknown as StreetRoom["people"][number];
 
-test("the Almagro couple's home is an unnamed block of flats on its point, among neighbours", () => {
+test("the Almagro couple's home is in Palacio Raggio on its point, among neighbours", () => {
   assert.equal(anchor.storey, 3);
-  assert.ok(block && !block.name, "the point stands on an unnamed building");
-  assert.ok(block.top > 3 * 2.4 * 1.3 + 1.65, "the block stands taller than its household's storey");
+  assert.equal(block?.name, "Palacio Raggio", "the point stands on Palacio Raggio");
+  assert.ok(block.top * 2.4 > 5.2 + 3 * 3, "the palace stands taller than its household's storey (metres)");
   const [x, z] = ringCentre(block.rings[0]!);
   const neighbours = map.buildings.filter((b) => b !== block && !b.hidden && b.partOf === undefined &&
     Math.hypot(b.centre[0] - x, b.centre[1] - z) < 20);
@@ -51,6 +51,8 @@ test("the couple open, sit and cook on their own floor, not in a neighbour's fla
   assert.ok(Math.hypot(home.building.x - block.centre[0], home.building.z - block.centre[1]) < 12, "the home is the block on its point");
   assert.equal(home.floor, 3);
   assert.equal(home.building.frame?.guestFloor, 3);
+  // The flat stands behind Raggio's third row of French windows: a 5.2 m ground floor, then 3 m storeys.
+  assert.ok(Math.abs((home.building.frame?.levels[3] ?? 0) * 2.4 - (5.2 + 2 * 3)) < .01, "the third floor at its true height");
   const locate = streetLocator(scene, project, streetNavigation(scene, project).resolve);
   for (const member of home.members)
     for (const minute of [420, 13 * 60]) assert.equal(locate.houseSpot(home.id, member.id, minute)?.inside.floor, 3, member.id + " at " + minute);

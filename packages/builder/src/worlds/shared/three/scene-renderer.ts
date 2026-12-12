@@ -8,7 +8,8 @@
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type DataTexture, type Material, type Object3D } from "three";
 import { CanalSurface } from "./canal-surface.ts";
 import { fresh, scissored, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
-import { AxisCamera, towardViewer } from "./axis-camera.ts";
+import { sceneSurfacePoint } from "./scene-surface-point.ts";
+import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
@@ -25,13 +26,14 @@ import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { GroundBatches } from "./ground-batches.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
-import { renderLook } from "../../core/index.ts";
+import { celShadingFor, renderLook } from "../../core/index.ts";
 import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
   paint(frame: SceneFrame): void;
+  surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
@@ -77,7 +79,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
+  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -245,7 +247,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     paint(frame) {
       if (!surface.resize(frame.view.w, frame.view.h, frame.ratio)) return;
       noteFrame();
-      const look = renderLook(), isPixel = look === "pixel";
+      const look = renderLook(), isPixel = look === "pixel", cel = celShadingFor(look), overlay = isPixel || cel ? sharp : list;
       detailedLook = look === "detailed";
       materials.detailWith(looks.texturesFor(look));
       camera.set(frame.view, frame.reach);
@@ -283,11 +285,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
-      if (frame.districts) districts(frame.districts, isPixel ? sharp : list);
+      if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
         const dotMesh = dots.prepare(frame.dots, frame.view, frame.reach, frame.lighting);
-        if (dotMesh) (isPixel ? sharp : list).push(dotMesh);
+        if (dotMesh) overlay.push(dotMesh);
       }
       for (const section of frame.layers) layer(section);
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
@@ -304,10 +306,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         const lineAlpha = 0.22 * closeFade;
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
+      surfaceCount = list.length; // Pick through weather and sky.
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
-      const state = looks.beginScene(look, frame.view, frame.ratio), activeView = state.snapped?.view ?? frame.view;
+      const state = looks.beginScene(look, frame.view, frame.ratio, cel), activeView = state.snapped?.view ?? frame.view;
       sky.drawBackdrop(activeView);
       const horizon = frame.backdrop?.horizon;
       if (horizon && horizon.vertices.length >= terrainGroundFloats * 3) {
@@ -333,12 +336,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       bodies.end();
     },
+    surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm() {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
       for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
-        materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true),
+        materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true), materials.surface("blend"),
         materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
         materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
         ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),

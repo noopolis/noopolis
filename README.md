@@ -27,10 +27,11 @@ pnpm verify
 | `website/` | `@noopolis/website` | Static Astro site: builder at `/`, `/docs`, `/blog` |
 | `scripts/` | | Registry generator and `pnpm verify` |
 
-`pnpm verify` builds everything, checks the dependency rules, lints, type-checks
-and runs the tests; CI runs exactly that. `pnpm verify:fast` checks only the
-files changed on the branch. `pnpm test:browser` adds the headless Chrome tests
-and the golden render snapshots. The website output in `website/dist` is fully
+`pnpm test:focus` runs the closest quick checks for your edits.
+`pnpm verify:fast` checks types, lints changed files and follows imports in the fast tier.
+Pull requests run types and the fast tier. Nightly verification builds once and runs
+the full suite once with headless Chrome and golden snapshots enabled.
+The website output in `website/dist` is fully
 static. Lasting design decisions are in [docs/architecture.md](docs/architecture.md).
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 
