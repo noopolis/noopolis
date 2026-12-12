@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { Point2 } from "../layout/street-path-types.ts";
 import type { RoofModel, RoofPlane } from "../layout/city-map-roof-model.ts";
 import { drawRealRoof } from "./city-backdrop-real-roofs.ts";
-import { BackdropSink } from "./city-backdrop-sink.ts";
+import { BackdropSink, triangulate } from "./city-backdrop-sink.ts";
 import { plainCovers } from "./city-roof-covers.ts";
 
 const rings: Point2[][] = [[[0, 0], [4, 0], [4, 6], [0, 6]]];
@@ -59,4 +59,13 @@ test("an ear of a flat roof that rounds to a line contributes no triangle", () =
   const sink = new BackdropSink(128);
   sink.polygon([[[300, 100], [301, 99.9999999], [302, 100]]], 4, [1, 0, 0]);
   expect(sink.floats).toBe(0);
+});
+
+test("closing a roof outline and its courtyard preserves the triangulated roof", () => {
+  const outer = rings[0]!, court: Point2[] = [[1, 2], [1, 4], [3, 4], [3, 2]];
+  const faces = triangulate([outer, court]);
+  expect(triangulate([[...outer, outer[0]!], [...court, court[0]!]])).toEqual(faces);
+  const area = faces.reduce((sum, [a, b, c]) => sum +
+    ((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])) / 2, 0);
+  expect(area).toBe(20);
 });
