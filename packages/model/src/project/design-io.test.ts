@@ -2,10 +2,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { knownLayout } from "../world/layouts.ts";
 import { rendererRegistry } from "../skins/renderers.ts";
-import { V1_LAYOUT_WORLDS, expandSociety, sameJson } from "./design-defaults.ts";
+import { V1_DEFAULTS, V1_LAYOUT_WORLDS, expandSociety, sameJson } from "./design-defaults.ts";
 import { readDesign, readDesignDocument, readSociety, writeDesign } from "./design-io.ts";
 import { FORMAT } from "./model-schema.ts";
 import { validateSociety } from "./validation.ts";
+import { designInputSchema } from "./design-input.ts";
+import { landmarkKind, mapSymbols } from "../canvas/group-scope.ts";
 
 const evening = {
   format: FORMAT,
@@ -95,4 +97,15 @@ test("the frozen layout worlds name known layouts and skins", () => {
     expect(knownLayout(layout), layout).toBe(true);
     expect(rendererRegistry.get(world.skin), world.skin).toBeDefined();
   }
+});
+
+test("a household needs no map symbol: the defaults add none, the map draws a house, and the input refuses an unknown one", () => {
+  const society = readDesign(JSON.stringify(evening));
+  const home = society.teams.find((t) => t.id === "home-mara-julian");
+  expect(home?.mapSymbol).toBeUndefined();
+  expect(home && landmarkKind(society, home)).toBe("house");
+  expect(Object.values(V1_DEFAULTS.team)).not.toContain("home");
+  const withSymbol = (mapSymbol: string) => ({ ...evening, society: { ...evening.society, teams: [{ ...evening.society.teams[0], mapSymbol }] } });
+  expect(designInputSchema.safeParse(withSymbol("home")).success).toBe(false);
+  for (const symbol of Object.keys(mapSymbols)) expect(designInputSchema.safeParse(withSymbol(symbol)).success).toBe(true);
 });

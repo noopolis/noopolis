@@ -4174,7 +4174,16 @@
           ]
         },
         "mapSymbol": {
-          "type": "string"
+          "description": "The landmark the map draws for the group. Omitted, it follows the group type: a Household draws a house.",
+          "type": "string",
+          "enum": [
+            "district",
+            "campus",
+            "office",
+            "school",
+            "house",
+            "team"
+          ]
         },
         "buildingUse": {
           "type": "string"

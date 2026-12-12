@@ -5,6 +5,9 @@ import { z } from "zod";
 import { COLORS, FORMAT, GROUP_TYPES } from "./model-schema.ts";
 import { personSchema, societySchema, teamSchema } from "./schema.ts";
 import { V1_DEFAULTS, V1_LAYOUT_WORLDS } from "./design-defaults.ts";
+import { mapSymbols, type MapSymbol } from "../canvas/group-scope.ts";
+
+const MAP_SYMBOLS = Object.keys(mapSymbols) as [MapSymbol, ...MapSymbol[]];
 
 const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const id = (what: string) => z.string().regex(idPattern).meta({ description: `The ${what}'s stable id: lowercase letters, digits and hyphens.` });
@@ -21,6 +24,9 @@ export const teamInputSchema = teamSchema.extend({
   mode: z.enum(["swarm", "hierarchical"]).optional().meta({ description: "How members decide together.", default: V1_DEFAULTS.team.mode }),
   dynamics: text("How the group's members get along."),
   groupType: z.enum(GROUP_TYPES).optional().meta({ description: "What kind of group it is. A Household is a home its members live in." }),
+  mapSymbol: z.enum(MAP_SYMBOLS).optional().meta({
+    description: "The landmark the map draws for the group. Omitted, it follows the group type: a Household draws a house.",
+  }),
 }).meta({ id: "Group" });
 
 export const personInputSchema = personSchema.extend({
