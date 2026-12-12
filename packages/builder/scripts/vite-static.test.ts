@@ -14,9 +14,10 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   hook(plugin, "configResolved").call(undefined, { base: "./" });
   const outputs = new Map<string, string>();
   const context = { emitFile: ({ fileName, source }: { fileName: string; source: string }) => outputs.set(fileName, source) };
-  await hook(plugin, "generateBundle").call(context, { inlineDynamicImports: true }, {
+  await hook(plugin, "generateBundle").call(context, {}, {
     "index.html": { fileName: "index.html", source: '<head><link rel="stylesheet" href="./assets/app.css"></head><body><div id="app"></div></body>' },
-    "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true, code: "" },
+    "assets/app.js": { fileName: "assets/app.js", type: "chunk", isEntry: true, dynamicImports: ["assets/scene.js"], code: 'import("./scene.js")' },
+    "assets/scene.js": { fileName: "assets/scene.js", type: "chunk", code: "export const scene = 1" },
     "assets/app.css": { fileName: "assets/app.css", source: style },
     "assets/city.webp": { fileName: "assets/city.webp", source: Buffer.from([1, 2, 3]) },
   });
@@ -24,6 +25,8 @@ test("offline CSS preserves quoted SVG data URLs and embeds adjacent assets", as
   assert.ok(offline?.includes(`<style>.mark{background:${svg},${otherSvg},url(data:image/webp;base64,AQID)}</style>`));
   assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-amsterdam">'), "amsterdam map embedded as inert JSON");
   assert.ok(offline?.includes('<script type="application/json" id="noopolis-city-map-tokyo">'), "tokyo map embedded as inert JSON");
+  assert.ok(offline?.includes('<script type="text/plain" id="noopolis-app">import("noopolis/assets/scene.js")</script>'));
+  assert.ok(offline?.includes('<script type="text/plain" id="noopolis-module-scene.js">export const scene = 1</script>'));
   assert.match(offline ?? "", /^[\0-\x7f]*$/, "offline.html remains pure 8-bit ASCII");
 });
 
