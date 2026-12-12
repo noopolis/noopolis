@@ -321,12 +321,15 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
         });
         return;
       }
+      // Loading a saved city can restore every walker at once. Place them now, then draw that first
+      // frame on the next paint, including when the restored simulation is paused.
+      const firstCityFrame = city.mapSkip && frame && !live.frame;
       roads.observe(frame);
       live.set(frame);
       heatmap.observe(live.frame, live.visibleWalkers, live.vehicleTraffic);
       const changed = track?.();
       const tracked = !!camera?.perspective?.walkingTo || changed || (sections !== undefined && performance.now() - lastFraming >= 100);
-      if (animate) queue(tracked);
+      if (animate || firstCityFrame) queue(tracked);
       else if (cameraDirty || tracked) redrawCamera();
       else {
         repaint.cancel();
