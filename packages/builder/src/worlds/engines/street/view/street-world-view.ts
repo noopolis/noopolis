@@ -8,7 +8,7 @@ import { cameraFlight, framingPose, panKeeper, placeAt, roomLocator, streetToolb
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
 import { drawnStreetModel } from "../three/street-drawing.ts";
 import { cityFloorView, cutawayTarget, type StreetOverlay } from "./city-floor-view.ts";
-import { prepareStreetOpening } from "./street-opening.ts";
+import { prepareStreetOpening, streetFurniture } from "./street-opening.ts";
 import { streetPlaceChooser } from "./street-place-chooser.ts";
 import { cityTour, type CityTour } from "./city-tour.ts";
 import { mountCityDirector } from "./city-director-view.ts";
@@ -24,8 +24,7 @@ import { placeTip, streetTooltip } from "./street-tooltip.ts";
 import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
-import { preloadStreetKit, renderRatio } from "../../../shared/three/index.ts";
-import { streetFamily } from "../layout/street-dressing.ts";
+import { renderRatio } from "../../../shared/three/index.ts";
 import { mountMapCredit } from "./map-credit.ts";
 import { streetReturnView } from "./street-return-view.ts";
 import { placeZoomFloor } from "./street-pivot.ts";
@@ -39,7 +38,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const art = dressedArchitecture(project, dressing.artSet) ?? (dressing.artSet !== "modern" && dressing.artSet !== "roman" ? dressing.artSet : undefined);
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
-  if (streetFamily(skin) ?? streetFamily(art)) yield preloadStreetKit();
+  yield streetFurniture(skin, art);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
   const { city, navigation, playback, painter, cut, visits, framePeople } =
     yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui);

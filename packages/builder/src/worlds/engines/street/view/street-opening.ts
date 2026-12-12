@@ -1,7 +1,8 @@
 import { openingDaylight, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, qualityProfile, renderRatio, robotBodyFrame } from "../../../shared/three/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame } from "../../../shared/three/index.ts";
 import type { WorkSteps } from "../../../core/index.ts";
+import { streetFamily } from "../layout/street-dressing.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -11,6 +12,10 @@ import { streetFocus } from "./street-focus-lock.ts";
 import { streetMapVisits } from "./street-map-visits.ts";
 import { floorCamera } from "./street-view-adapters.ts";
 import type { StreetUi } from "./street-view-types.ts";
+
+// Only layouts and art sets that furnish their streets use these models.
+export const streetFurniture = (layout: string, artSet?: string): Promise<void> | undefined =>
+  streetFamily(layout) || streetFamily(artSet) ? preloadStreetKit() : undefined;
 
 // Prepare the crowd, camera obstacles and authored opening floor before touching the pane.
 // The first draw uses these same cutaway and body models, including its camera's choice of detail.

@@ -180,6 +180,7 @@ function WorldMount({ project, ui, revision, inspect, actions, previewTitle, gen
       const laying = yieldToPage().then(() => layOutWorld(project));
       laying.catch(() => {}); // awaited below, once the engines are in
       loadWorlds().then(async (worlds) => {
+        if (open) void worlds.preloadSceneAssets(project, ui.focus);
         await laying;
         laidOut();
         const scene = await runInSlices(worlds.mountSceneInSteps(canvas, project, ui, inspect, sceneActions), () => open);
