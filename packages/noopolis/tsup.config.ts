@@ -6,7 +6,8 @@ import { defineConfig } from "tsup";
 function buildIdentity(): string {
   try {
     const git = (...args: string[]): string => execFileSync("git", args, { encoding: "utf8" }).trim();
-    const dirty = git("status", "--porcelain", "--", "..", "../../scripts", "../../skills", "../../schemas");
+    // tsup writes its config, bundled, beside it while it builds: that file is not a source change.
+    const dirty = git("status", "--porcelain", "--", "..", "../../scripts", "../../skills", "../../schemas", ":(exclude,glob)**/tsup.config.bundled_*");
     return git("rev-parse", "HEAD") + (dirty ? "+dirty" : "");
   } catch {
     return "unknown";
