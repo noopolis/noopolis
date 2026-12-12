@@ -160,22 +160,26 @@ test("a renamed standalone organization walks its authored ten-minute visit thro
 // uniform value is tracked, since a renderer may keep it set from one frame to the next.
 function captureMovingModel(): void {
   const page = window as Window & { measureDelegate?: boolean; delegatePixels?: { count: number; x: number; y: number } };
-  const passes = new WeakSet<WebGLUniformLocation>();
-  let on = false, inPass = false, captured = false, generation = 0;
+  const passes = new WeakMap<WebGLUniformLocation, WebGLProgram>(), moving = new WeakSet<WebGLProgram>();
+  let program: WebGLProgram | null = null, inPass = false, captured = false, generation = 0;
   let before = new Uint8Array(0), after = new Uint8Array(0), final = new Uint8Array(0);
   const read = (gl: WebGLRenderingContext | WebGL2RenderingContext, buffer: Uint8Array): void =>
     gl.readPixels(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight, gl.RGBA, gl.UNSIGNED_BYTE, buffer);
   function sample(gl: WebGLRenderingContext | WebGL2RenderingContext): void {
+    const on = program !== null && moving.has(program);
     if (!page.measureDelegate || captured || on === inPass) return;
     const { drawingBufferWidth: width, drawingBufferHeight: height } = gl, size = width * height * 4;
     if (before.length !== size) [before, after, final] = [new Uint8Array(size), new Uint8Array(size), new Uint8Array(size)];
     inPass = on;
-    if (on) return read(gl, before);
-    captured = true;
-    read(gl, after);
+    if (!on) {
+      captured = true;
+      return read(gl, after);
+    }
+    read(gl, before);
     const current = generation;
     queueMicrotask(() => {
       if (current !== generation) return;
+      if (!captured) read(gl, after);
       read(gl, final);
       let count = 0, sx = 0, sy = 0;
       for (let i = 0; i < size; i += 4) {
@@ -192,7 +196,7 @@ function captureMovingModel(): void {
   }
   const contexts: (WebGLRenderingContext | WebGL2RenderingContext)[] = [WebGLRenderingContext.prototype, WebGL2RenderingContext.prototype];
   for (const gl of contexts) {
-    const { getUniformLocation: locate, uniform1i: uniform, clear, drawArrays, drawElements } = gl;
+    const { getUniformLocation: locate, uniform1i: uniform, useProgram, clear, drawArrays, drawElements } = gl;
     gl.clear = function (this: WebGLRenderingContext | WebGL2RenderingContext, mask: number) {
       captured = inPass = false;
       generation++;
@@ -200,12 +204,20 @@ function captureMovingModel(): void {
     };
     gl.getUniformLocation = function (this: WebGLRenderingContext | WebGL2RenderingContext, program: WebGLProgram, key: string) {
       const location = locate.call(this, program, key);
-      if (location && key === "trafficPass") passes.add(location);
+      if (location && key === "trafficPass") passes.set(location, program);
       return location;
     };
     gl.uniform1i = function (this: WebGLRenderingContext | WebGL2RenderingContext, location: WebGLUniformLocation | null, value: number) {
-      if (location && passes.has(location)) on = !!value;
+      const owner = location && passes.get(location);
+      if (owner) {
+        if (value) moving.add(owner);
+        else moving.delete(owner);
+      }
       return uniform.call(this, location, value);
+    };
+    gl.useProgram = function (this: WebGLRenderingContext | WebGL2RenderingContext, next: WebGLProgram | null) {
+      program = next;
+      useProgram.call(this, next);
     };
     gl.drawArrays = function (this: WebGLRenderingContext | WebGL2RenderingContext, mode: number, first: number, count: number) {
       sample(this);
