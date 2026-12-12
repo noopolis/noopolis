@@ -15,6 +15,7 @@ still[3] = still[4] = still[24] = 1;
 type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
 type Emit = (geometry: BufferGeometry, material: Material) => void;
 type Stream = ReturnType<typeof instanceStream>;
+interface SharedCard { card: InstancedBufferGeometry; used: number; scale: number; version: number }
 interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number; viewShare?: number }
 const atlasLimit = 12;
 const bounds = new WeakMap<Float32Array, Bounds>();
@@ -77,7 +78,7 @@ function allFar(data: Float32Array, count: number, unitDiameter: number): boolea
 // camera turn cannot move a shadow. Limit resident colour, normal and depth
 // targets to 12 repeated shapes (about 60 MiB) and bake just one per frame.
 export class FarField {
-  private readonly cards = new Map<BufferGeometry, { card: InstancedBufferGeometry; used: number }>();
+  private readonly cards = new Map<BufferGeometry, SharedCard>();
   private readonly atlases = new Map<Float32Array, Atlas>();
   private readonly batches = new Map<BufferGeometry | Float32Array, Batch>();
   private readonly eye = new Vector4();
@@ -98,6 +99,7 @@ export class FarField {
   }
 
   begin(frame: Frame): void {
+    this.frame = frame;
     this.viewShare = frame.backdrop ? viewMeshShare(frame.view.scale, frame.view.front[1]) : 1;
     if (!this.active) {
       // Retire cold buffers once, without walking them on every close frame.
@@ -105,7 +107,6 @@ export class FarField {
       return;
     }
     this.idle = 0;
-    this.frame = frame;
     this.tick++;
     this.baked = false;
     const { front, perspective } = frame.view, v = perspective?.eye ?? front;
@@ -174,7 +175,7 @@ export class FarField {
     // the GPU, but neither the partition nor the dither weights. The stream
     // version changes when a group gains or loses trees, or the season turns.
     const { view, ratio } = this.frame;
-    const scale = view.perspective || view.front[1] < 0 ? NaN : view.scale * ratio;
+    const scale = view.perspective ? NaN : view.scale * ratio, unitDiameter = 2 * b.radius * scale;
     const cached = this.batches.get(part);
     if (cached?.scale === scale && cached.viewShare === this.viewShare && cached.version === instance.data.version && cached.near) {
       const known = this.atlases.get(model);
@@ -185,20 +186,27 @@ export class FarField {
         return;
       }
     }
-    if (!this.viewShare && scale > 0 && data[10] === 8 && allFar(data, count, 2 * b.radius * scale)) {
-      const atlas = this.atlas(model, false, part.index);
-      if (!atlas) return emit(part, material);
+    if (!this.viewShare && scale > 0 && data[10] === 8) {
       let held = this.cards.get(part);
-      if (!held) this.cards.set(part, held = { card: sharedCard(mesh), used: this.tick });
-      held.used = this.tick;
-      held.card.instanceCount = count;
-      return emit(held.card, atlas.pass(material));
+      const version = instance.data.version;
+      // The same group stays fully distant for this scale and any smaller one.
+      if ((held && held.version === version && held.scale >= scale) || allFar(data, count, unitDiameter)) {
+        const atlas = this.atlas(model, false, part.index);
+        if (!atlas) return emit(part, material);
+        if (!held) this.cards.set(part, held = { card: sharedCard(mesh), used: this.tick, version, scale });
+        held.used = this.tick;
+        held.scale = held.version === version ? Math.max(scale, held.scale) : scale;
+        held.version = version;
+        held.card.instanceCount = count;
+        return emit(held.card, atlas.pass(material));
+      }
     }
     let far: Stream | undefined, near: Stream | undefined, atlas: Atlas | undefined;
     for (let j = 0; j < count; j++) {
       const i = j * stride, s = data[i + 3]!, c = data[i + 4]!, t = data[i + 5]!, room = data[i + 10]!;
-      const stretch = room === 8 ? Math.max(1, data[i + 11]! * Math.max(1, data[i + 24]!)) + Math.hypot(data[i + 14]!, data[i + 15]!) : 1;
-      const diameter = this.diameter(data[i]! + s * (c * b.x - t * b.z), data[i + 1]! + s * b.y,
+      const x = data[i + 14]!, z = data[i + 15]!;
+      const stretch = room === 8 ? Math.max(1, data[i + 11]! * Math.max(1, data[i + 24]!)) + Math.sqrt(x * x + z * z) : 1;
+      const diameter = scale > 0 ? unitDiameter * s * stretch : this.diameter(data[i]! + s * (c * b.x - t * b.z), data[i + 1]! + s * b.y,
         data[i + 2]! + s * (t * b.x + c * b.z), b.radius * s * stretch);
       const share = (room === 0 || room === 8) && data[i + 13]! <= 4 ? Math.max(this.viewShare, meshShare(diameter)) : 1;
       if (share < 1 && !atlas) {

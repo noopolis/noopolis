@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { BufferAttribute, InterleavedBufferAttribute, type BufferGeometry } from "three";
+import { BufferAttribute, InterleavedBufferAttribute, type BufferGeometry, type Material } from "three";
 import { FarField } from "./far-field.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { instanceStream } from "./tree-draws.ts";
@@ -86,6 +86,9 @@ it("borrows a fully distant tree group's instance buffer and leaves it intact wh
   const [card] = draw(1);
   expect(card!.getAttribute("itemAtScale")).toBe(geometry.getAttribute("itemAtScale"));
   expect(card!.getAttribute("position").count).toBe(6);
+  expect(draw(.8)[0]).toBe(card);
+  expect(draw(1.8)).toHaveLength(2);
+  expect(draw(1)[0]).toBe(card);
   stream.array[3] = 5;
   stream.needsUpdate = true;
   expect(draw(1)).toHaveLength(2);
@@ -128,15 +131,16 @@ it("changes the dither on a tilt with no zoom or instance edits, then retires th
   const source = materials.model(true, "solid"), input = frame(1);
   function draw(frontY: number) {
     far.begin({ ...input, view: { ...input.view, front: [0, frontY, Math.sqrt(1 - frontY * frontY)] } });
-    const emit = vi.fn();
-    far.draw(geometry, source, emit);
-    return emit.mock.calls;
+    const calls: [BufferGeometry, Material][] = [];
+    far.draw(geometry, source, (part, pass) => calls.push([part, pass]));
+    return calls;
   }
   expect(draw(.45)).toHaveLength(1);
   for (const y of [.375, .35, .325]) {
     const calls = draw(y);
     expect(calls).toHaveLength(2);
-    expect(calls[0]![1].defines["INSTANCE_FADE"]).toBe(1);
+    expect(calls[0]![1]).toBe(materials.split(source));
+    expect(materials.split(source).defines["INSTANCE_FADE"]).toBe(1);
     expect(calls[0]![0].getAttribute("particleAlpha").getX(0)).toBeCloseTo((.4 - y) * 10);
     expect(calls[1]![0].getAttribute("particleAlpha").getX(0)).toBeCloseTo((.4 - y) * 10 - 1);
   }
