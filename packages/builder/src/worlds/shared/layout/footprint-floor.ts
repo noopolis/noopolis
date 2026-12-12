@@ -194,7 +194,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   const stepFaces = "faces" in steps ? steps.faces : [];
   const faces: MeshFace[] = [];
   yield* placed([...opened, ...stepFaces], faces);
-  faces.push(...furniture);
+  // One at a time: a landmark's furniture is too many faces to pass as arguments.
+  for (const face of furniture) faces.push(face);
   const aisle = wellAisle(frame, index, k);
   const walk = projectWalkFloor(walkable({ hallZ, aisle, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);
