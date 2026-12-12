@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { indoorWalk, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
+import { validateSociety } from "@noopolis/model";
+import { registryDocument } from "../../../../simulation/catalog/index.ts";
+import { loadStreetData, streetContext } from "../layout/street-paths-context.ts";
+import { WALK_MPS } from "../layout/street-walk-pace.ts";
+import type { StreetPose } from "../three/street-movement.ts";
+import { fixtureFootprint, floorInPlan, indoorWalk, isFixtureName, streetLocator, streetNavigation, toPlan, type HouseRoutineSpot, type Placed, type WalkFloor } from "../../../shared/layout/index.ts";
 import { HomeWalks } from "./street-home-walk.ts";
 
 function flight(speed: number) {
@@ -87,3 +92,61 @@ test("sleep starts after the walk and the waking stretch finishes before walking
   assert.ok(!at(17, "day").moving);
   assert.ok(at(18, "day").moving);
 });
+
+test("resident paths through the Almagro flat keep both people apart", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city, home = city.places.get("home-mara-julian")!;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const anchors = home.members.map(p => locate(home.id, p.id));
+  const walks = new HomeWalks();
+  const floor = floorInPlan(home.building, home.floor);
+  const blocks = floor.fixtures?.flatMap(f => f.name !== "rug" && isFixtureName(f.name) ?
+    [{ name: f.name, bounds: fixtureFootprint(f.name, [f.at[0]!, f.at[1]!, f.at[2]!], f.heading, f.scale) }] : []) ?? [];
+  assert.ok(blocks.length);
+  const violations = new Set<string>();
+  let active = "", tick = 0;
+  let previous: StreetPose[] = [];
+  // Play each change at twenty frames per second. Advance past idle minutes once everyone has arrived.
+  for (let minute = 0; minute < 1440; minute++) {
+    const phases = home.members.map(p => locate.housePhase(home.id, minute, p.id));
+    if (phases.join("/") === active) continue;
+    active = phases.join("/");
+    const targets = home.members.map(p => locate.houseSpot(home.id, p.id, minute)!);
+    const starts = previous.map(p => p.at!);
+    let closest = Infinity;
+    for (let frame = 0; frame < 1200; frame++) {
+      walks.frame(tick++ / 20, 1, minute);
+      const poses = home.members.map(({ id }, i) => {
+        const anchor = anchors[i]!, phase = phases[i]!;
+        assert.ok(!anchor.offstage);
+        return walks.cached(id, home.id, phase) ?? walks.arrive(home.id, phase, { id, interiorScale: anchor.interiorScale }, anchor, targets[i]);
+      });
+      const [a, b] = poses.map(p => p.at!);
+      closest = Math.min(closest, Math.hypot(a![0]! - b![0]!, a![2]! - b![2]!));
+      for (const [i, pose] of poses.entries()) {
+        if (pose.moving) {
+          const [x, , z] = toPlan(floor.frame!, pose.at!);
+          for (const { name, bounds: [left, right, back, front] } of blocks) {
+            if (x <= left || x >= right || z <= back || z >= front) continue;
+            const seat = name === "bed" || name === "sofa-seat" || name === "dining-chair";
+            if (seat && [starts[i], targets[i]!.at].some(at =>
+              at && Math.hypot(at[0]! - pose.at![0]!, at[2]! - pose.at![2]!) < .36 * targets[i]!.scale)) continue;
+            violations.add(pose.id + " " + minute + " " + name);
+          }
+        }
+        const from = previous[i];
+        if (!from || pose.bed || from.bed) continue; // Bed motion measures the body relative to the pillow.
+        const lateral = Math.hypot(pose.at![0]! - from.at![0]!, pose.at![2]! - from.at![2]!);
+        assert.ok(lateral <= targets[i]!.scale * WALK_MPS / 20 + .0001, pose.id + " jumped at " + minute);
+      }
+      previous = poses;
+      if (poses.every((p, i) => !p.moving && !p.bed?.exit && p.at!.every((n, k) => Math.abs(n - targets[i]!.at[k]!) < .0001)))
+        break;
+    }
+    for (const [i, p] of previous.entries()) assert.deepEqual(p.at, targets[i]!.at, p.id + " reaches " + phases[i] + " at " + minute);
+    // The two hip contact patches each extend .18 body metres to either side.
+    if (closest < .36 * Math.min(...targets.map(spot => spot.scale))) violations.add(minute + " " + active + " closest " + closest.toFixed(3));
+  }
+  assert.deepEqual([...violations], []);
+}, 120_000);

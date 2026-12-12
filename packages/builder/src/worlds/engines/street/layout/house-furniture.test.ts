@@ -24,6 +24,10 @@ test("the Almagro couple sit on the visible surfaces, with their shins beyond th
     throw new Error(id + " never sits in the " + room);
   };
   for (const person of home.members) {
+    const balcony = locate.houseSpot(home.id, person.id, 21 * 60)!;
+    assert.ok(balcony.balconyDoor);
+    const [bx, deck, bz] = balcony.at;
+    assert.ok(Math.abs(surfaces.sample(bx, bz, false, deck + .02) - deck) < .001, person.id + " stands on the balcony slab");
     assert.ok(Array.from({ length: 1440 }, (_, m) => locate.houseSpot(home.id, person.id, m)?.room).includes("bath"), person.id + " washes");
     for (const room of ["living", "kitchen", "bedroom"] as const) {
       const spot = locate.houseSpot(home.id, person.id, first(person.id, room));

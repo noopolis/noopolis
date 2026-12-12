@@ -107,7 +107,7 @@ export class HomeWalks {
       if (other === previous) continue;
       if (sameDoor(other.balconyDoor, door)) opened = 1;
       const crossing = other.walk?.crossing;
-      if (previous && crossing?.outward === outward && sameDoor(crossing.door, door))
+      if (previous && sameDoor(crossing?.door, door))
         walk.waitFor = { stop: other, pose: previous.pose };
     }
     walk.crossing = { door, outward, landingSpan, approach: outward ? Math.max(0, walk.length - span) : span, opened };
