@@ -34,4 +34,14 @@ describe("Amsterdammertjes", () => {
     expect(points.every((p) => p[2] < -0.05)).toBe(true);
     expect(kerbBollards(recorder().sink, [0, 0], [BOLLARD_GAP * 0.9, 0], [0, 1], 0, RED, CAP)).toBe(0);
   });
+
+  it("leave out a post where the kerb runs into a building, even by its edge", () => {
+    const all = recorder(), some = recorder();
+    kerbBollards(all.sink, [0, 0], [4, 0], [2, 1], 0, RED, CAP);
+    // A wall face at x = 2.05: the post centred just short of it would still poke through.
+    kerbBollards(some.sink, [0, 0], [4, 0], [2, 1], 0, RED, CAP, (x) => x > 2.05);
+    expect(some.points.length).toBeGreaterThan(0);
+    expect(some.points.length).toBeLessThan(all.points.length);
+    expect(Math.max(...some.points.map((p) => p[0]))).toBeLessThan(2.05);
+  });
 });
