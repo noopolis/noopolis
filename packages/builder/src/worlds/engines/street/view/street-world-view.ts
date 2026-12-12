@@ -1,7 +1,8 @@
 import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
 import { onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import {
-  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, streetNavigation, type Bounds4, type NavigatedDistrict, type NavRoom, zoomReadout,
+  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout,
+  type Bounds4,
 } from "../../../shared/layout/index.ts";
 import { cameraFlight, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
@@ -15,7 +16,7 @@ import { createStreetPlaceFinder } from "./street-place-finder.ts";
 import { streetFollow } from "./street-follow.ts";
 import { streetCameraModes } from "./street-camera-modes.ts";
 import { occludingBuildings } from "./street-occluders.ts";
-import { prepareStreetOpening, streetPlaybackView } from "./street-playback-view.ts";
+import { streetPlaybackView } from "./street-playback-view.ts";
 import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
 import { mountStreetMinimap } from "./street-minimap.ts";
@@ -39,16 +40,16 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   const build = drawnStreetModel(skin, dressing, art);
   if (!build) throw new Error("No street scene for " + skin);
   if (streetFamily(skin) ?? streetFamily(art)) yield preloadStreetKit();
-  const city = yield* build.inSteps(project);
   const space = required(canvas.parentElement, "map space"), pane = required(space.parentElement, "pane"), stage = required(pane.parentElement, "stage");
+  const { city, navigation, playback, painter, cut, visits, framePeople } =
+    yield* prepareStreetOpening(canvas, space, build.inSteps(project), project, ui);
   const { buildings, places, memberships, mesh } = city;
   const classic = skin === "city", home = cityHome;
-  const { districts: districtViews, parents, resolve } = streetNavigation(city, project);
+  const { districts: districtViews, parents, resolve } = navigation;
   const layer = required(space.querySelector<HTMLElement>(".orbit-nodes"), "label layer"), tools = required(stage.querySelector<HTMLElement>(".orbit-tools"), "camera tools");
   const heading = required(pane.closest(".map-panel")?.querySelector<HTMLElement>(".canvas-heading"), "heading"),
     subtitle = heading.closest("header")?.querySelector("p") ?? null;
   const badge = required(stage.querySelector<HTMLElement>("[data-zoom]"), "zoom badge"), breadcrumb = required(pane.querySelector<HTMLElement>(".orbit-path"), "breadcrumb");
-  const { playback, painter, cut, visits, framePeople } = yield* prepareStreetOpening(canvas, space, city, project, ui, resolve);
   pane.classList.add("city-pane", "street-pane");
   pane.dataset["frameHeight"] = String(city.height); // the layout preview frames by it on the next visit
   const agentPose = (id: string): ActorPose | undefined => actorPose(live.agentPose(id));

@@ -1,8 +1,9 @@
 import { openingDaylight, type Society } from "@noopolis/model";
-import { placeBounds, type ResolveSite } from "../../../shared/layout/index.ts";
+import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
 import { bodyCrowns, cutawayBuilder, qualityProfile, renderRatio, robotBodyFrame } from "../../../shared/three/index.ts";
+import type { WorkSteps } from "../../../core/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
-import { scenePainterInSteps } from "../../../shared/view/index.ts";
+import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { streetLive } from "./street-live.ts";
 import { followFraming } from "./street-follow-framing.ts";
@@ -40,20 +41,26 @@ function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, s
   return { cut, visits, framePeople, openingMesh };
 }
 
-// Plan where residents stand while the scene is built and its shaders link.
-export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, city: DrawnStreetScene,
-  project: Society, ui: StreetUi, resolve: ResolveSite) {
-  const playback = streetLive(canvas, city, project, resolve, createStreetWalkers(city, project));
-  let ready = false;
+// Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
+export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
+  project: Society, ui: StreetUi) {
+  const painter = scenePainter(canvas);
+  let playback: ReturnType<typeof streetLive> | undefined, ready = false;
   try {
+    yield;
+    painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
+    const warm = painter.warm();
+    const city = yield* scene;
+    const navigation = streetNavigation(city, project);
+    playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
     yield;
     openingDaylight(project);
     yield;
     const floor = yield* openingFloor(city, project, ui, space);
-    const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh, floor.openingMesh);
+    yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
     ready = true;
-    return { ...floor, playback, painter };
+    return { ...floor, city, navigation, playback, painter };
   } finally {
-    if (!ready) playback.dispose();
+    if (!ready) { playback?.dispose(); painter.dispose(); }
   }
 }

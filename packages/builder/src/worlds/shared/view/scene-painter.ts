@@ -286,31 +286,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   };
 }
 
-// The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
-// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them, then reading
-// their uniforms), then the vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
-export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
-  mesh: SceneMesh, floor?: SceneMesh): Steps<ScenePainter> {
-  const painter = scenePainter(canvas);
-  let kept = false;
-  try {
-    yield;
-    painter.prepare(...size());
-    const warm = painter.warm();
-    while (!mesh.deriveVertices(750)) yield;
-    if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
-    yield warm;
-    while (!painter.use()) yield;
-    yield;
-    painter.load(mesh);
-    if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
-    // Start the controls and first draw in a fresh task, after the upload, even when it took less than one slice.
-    yield Promise.resolve();
-    kept = true;
-    return painter;
-  } finally {
-    if (!kept) painter.dispose();
-  }
+// Upload the finished scene while the graphics programs link. The street mount owns the painter
+// from the start of layout and disposes it if the mount is abandoned.
+export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | void, mesh: SceneMesh, floor?: SceneMesh): Steps<void> {
+  while (!mesh.deriveVertices(750)) yield;
+  if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
+  yield warm;
+  while (!painter.use()) yield;
+  yield;
+  painter.load(mesh);
+  if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
+  yield Promise.resolve();
 }
 
 function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
