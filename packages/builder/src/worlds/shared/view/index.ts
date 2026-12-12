@@ -21,3 +21,4 @@ export * from "./street-foot-flow.ts";
 export * from "./street-rooms.ts";
 export * from "./street-world-navigation.ts";
 export * from "./thumbnail-surface.ts";
+export { drawRumorMoment } from "./rumor-cutaway.ts";

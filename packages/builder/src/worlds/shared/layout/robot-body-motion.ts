@@ -20,8 +20,8 @@ function pulse(cycle: number, rest: number): number {
 }
 
 // What a standing body visibly does while it stays somewhere (street-square-life.ts).
-export type BodyActivity = "talking" | "listening" | "browsing";
-const activities: ReadonlySet<string> = new Set<BodyActivity>(["talking", "listening", "browsing"]);
+export type BodyActivity = "scanning" | "serving" | "handing" | "checking" | "packing" | "talking" | "listening" | "browsing";
+const activities: ReadonlySet<string> = new Set<BodyActivity>(["scanning", "serving", "handing", "checking", "packing", "talking", "listening", "browsing"]);
 export const isBodyActivity = (value: unknown): value is BodyActivity => typeof value === "string" && activities.has(value);
 
 // The forearm lift a gesture reaches, in the shader's units (1 is about 70 degrees).
@@ -29,6 +29,14 @@ const minLift = .02;
 const gestureLift = (lift: number): number => (lift < minLift ? 0 : lift);
 
 function activityMotion(activity: BodyActivity, seed: number, pace: number, renderTick: number, breath: number): BodyMotion {
+  if (activity === "scanning" || activity === "packing") {
+    const sweep = .5 + .5 * Math.sin(tau * (renderTick / pace + seed));
+    return { headYaw: (sweep - .5) * .55, deformation: [breath, .24 + sweep * .45, -.74 + sweep * .45] };
+  }
+  if (activity === "serving" || activity === "handing" || activity === "checking") {
+    const reach = pulse(renderTick / (2 * pace) + seed, .15);
+    return { headYaw: -.15 * reach, deformation: [breath, .32, -.25 - reach * .6] };
+  }
   if (activity === "talking") {
     // Talk in bouts: the right hand rises and beats with the words, the left joins now and then.
     const bout = pulse(renderTick / (2.6 * pace) + seed, .18);

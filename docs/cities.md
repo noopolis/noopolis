@@ -84,11 +84,17 @@ Shortened from Amsterdam's (`packages/registry/cities/amsterdam/city.json`):
   BAG; `tiles`, its tile index; `idTag`, the OpenStreetMap tag naming each building's id in it, `ref:bag`; and the
   `attribution` its licence asks for). The bake matches each building by that tag, else by footprint overlap, fits a
   few roof planes to the model's LoD2.2 roof faces (`city-roofs-fit.ts`: one piece over the footprint, or pieces over
-  rectangles of it for wings, dormers and set-backs) and writes them compactly to `roofs.json`, which loads beside
-  the map. The view draws each such building with its real roof at every level of detail
-  (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from afar; the others keep
-  their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest real roof corner, so
-  no roof sinks into the ground. Close up, a dated house whose roof turns a gable end to a road wears the period gable
+  convex hulls of the faces for wings, dormers and set-backs, never joined so as to stand over a real face) and writes
+  them compactly to `roofs.json`, which loads beside the map. The view draws each such building with its real roof at
+  every level of detail (`layout/city-map-roof-*.ts`, `three/city-backdrop-real-roofs.ts`), the main forms only from
+  afar; the others keep their guessed roofs. Planes fitted over part of a footprint stop on a flat base at the lowest
+  real roof corner, so no roof sinks into the ground. Each real roof is laid by its pitch and its house
+  (`three/city-roof-covers.ts`): red or glazed black pantiles or slate on pitched slopes, slate on a mansard's sides,
+  zinc on low slopes and bitumen on flat ones, each house a little off its neighbour's colour. The scene shader draws
+  the courses from the plane each vertex carries (`shared/three/roof-cover-chunks.ts`), fading them out with
+  distance. The street detail adds caps on the ridges (`layout/city-map-roof-ridges.ts`) and an overhang, fascia and
+  gutter on open eaves (`three/city-roof-trim.ts`, `three/city-roof-eaves.ts`); a party wall follows the roof lines on both its sides, so where neighbours step it
+  closes the gap (`three/city-backdrop-roof-line.ts`, `three/city-roof-joins.test.ts`). Close up, a dated house whose roof turns a gable end to a road wears the period gable
   of its year (step, spout, neck or bell; `layout/city-gable-shapes.ts`), a hoisting beam and a chimney
   (`three/city-canal-gables.ts`). The verifier checks the share of real roofs and the credit.
 - `arrival`: where visitors enter the world (Amsterdam: the Stationsplein). `numbering`: the end streets number

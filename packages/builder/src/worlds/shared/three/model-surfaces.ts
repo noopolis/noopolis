@@ -1,6 +1,6 @@
 import {
   CompressedTexture, DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGB_S3TC_DXT1_Format,
-  type Texture,
+  type Texture, type WebGLRenderer,
 } from "three";
 
 import { personFragment } from "./person-surface.ts";
@@ -118,6 +118,25 @@ export class ModelSurfaces {
     toneMappingExposure: { value: .65 },
   };
 
+  private disposed = false;
+
+  async warm(renderer: WebGLRenderer): Promise<void> {
+    if (this.uniforms.surfaceAtlas.value || this.disposed) return;
+    try {
+      const { loadSurfaces } = await import("./basis-surfaces.ts");
+      const [surface, radiance] = await loadSurfaces(renderer);
+      if (this.disposed || this.uniforms.surfaceAtlas.value) {
+        surface.dispose();
+        radiance.dispose();
+        return;
+      }
+      this.uniforms.surfaceAtlas.value = surface;
+      this.uniforms.radianceMap.value = radiance;
+    } catch {
+      // A blocked worker or unavailable decoder leaves the original procedural path in prepare().
+    }
+  }
+
   prepare(compressed: boolean): void {
     if (this.uniforms.surfaceAtlas.value) return;
     const texture = atlas(compressed);
@@ -128,6 +147,7 @@ export class ModelSurfaces {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.uniforms.surfaceAtlas.value?.dispose();
     this.uniforms.radianceMap.value?.dispose();
   }

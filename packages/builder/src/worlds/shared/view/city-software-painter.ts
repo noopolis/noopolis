@@ -1,7 +1,7 @@
 import {
   trafficPoint, trafficVisible, neutralLight, type CityLight, atmosphereSoftware, districtBackdrop, type Rect, at, DOT_INSTANCE_FLOATS, unpackRgb,
 } from "../layout/index.ts";
-import type { AtmosphereSource, SceneCamera } from "../layout/index.ts";
+import type { AtmosphereSource, SceneCamera, Vec3 } from "../layout/index.ts";
 import { bodyBuildBudget, drawTrafficOpacity, robotBodyFrame, robotDetailBudget } from "../three/index.ts";
 import { sectionFaces } from "./section-faces.ts";
 import type { BuildingSection, DotDraw, MeshLayer, Overlay, SceneMesh, TrafficItem } from "../three/index.ts";
@@ -22,6 +22,7 @@ export interface SoftwarePainter {
   draw(cam: SceneCamera, ratio: number, overlay?: PaintOverlay | null, traffic?: readonly TrafficItem[] | null, lighting?: CityLight,
     atmosphere?: AtmosphereSource | null, districts?: PaintDistricts | null, selectedId?: string | null, motion?: PaintMotion | null,
     dots?: DotDraw | null, sections?: readonly BuildingSection[]): boolean;
+  surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   replace(next: SceneMesh): void;
   dispose(): void;
 }
@@ -83,7 +84,7 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
         const b = pts[i], c = pts[i + 1];
         if (!b || !c) continue;
         const det = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
-        if (Math.abs(det) < 0.00001) continue;
+        if (!Number.isFinite(det) || Math.abs(det) < 0.00001) continue;
         const l = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x))),
           r = Math.min(w - 1, Math.ceil(Math.max(a.x, b.x, c.x)));
         const top = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y))),
@@ -93,8 +94,9 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
             const u = ((b.y - c.y) * (x + 0.5 - c.x) + (c.x - b.x) * (y + 0.5 - c.y)) / det;
             const v = ((c.y - a.y) * (x + 0.5 - c.x) + (a.x - c.x) * (y + 0.5 - c.y)) / det;
             if (u < 0 || v < 0 || u + v > 1) continue;
-            const z = u * a.z + v * b.z + (1 - u - v) * c.z,
-              j = y * w + x;
+            // A perspective camera makes reciprocal eye depth linear across a projected triangle.
+            const z = cam.perspective ? 1 / (u / a.z + v / b.z + (1 - u - v) / c.z) : u * a.z + v * b.z + (1 - u - v) * c.z;
+            const j = y * w + x;
             if (z < at(depth, j)) continue;
             depth[j] = z;
             const light = face.paint.emissive ? 255 : 0;
@@ -272,6 +274,18 @@ export function citySoftwarePainter(canvas: SoftwareCanvas, mesh: SceneMesh): So
   }
   return {
     draw,
+    surfaceAt(view, x, y) {
+      if (!buffers || !previousRatio) return null;
+      const col = Math.floor(x * previousRatio), row = Math.floor(y * previousRatio);
+      if (col < 0 || col >= canvas.width || row < 0 || row >= canvas.height) return null;
+      const depth = buffers.depth[row * canvas.width + col];
+      if (depth === undefined || !Number.isFinite(depth)) return null;
+      const eye = view.perspective, scale = eye ? -depth / eye.focal : 1 / view.scale;
+      // paintFace samples the centre of each drawing-buffer pixel.
+      const u = ((col + .5) / previousRatio - view.ox) * scale, v = ((row + .5) / previousRatio - view.oy) * scale;
+      const axis = (i: 0 | 1 | 2) => (eye?.eye[i] ?? 0) + u * view.right[i] + v * view.down[i] + depth * view.front[i];
+      return [axis(0), axis(1), axis(2)];
+    },
     replace(next) {
       mesh = next;
       previous = null;

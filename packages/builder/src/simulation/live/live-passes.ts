@@ -74,7 +74,9 @@ export const passStart = (tick: number, settings: Pick<SessionSettings, "passTic
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
   const passInput = (pass: number): SessionInput =>
-    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks } });
+    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks, ...(input.settings.populationDay && {
+      populationDay: { ...input.settings.populationDay, offset: pass * passTicks * tickSeconds / 60 },
+    }) } });
   let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
   // The pass that plays the next tick: once one has played all its ticks, the next starts with the roads as they were left.
@@ -86,11 +88,11 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
   };
   // A pass's last step ends its world, never the session.
   const shift = (step: LiveStep): LiveStep => ({ ...shiftStep(step, base(), tickSeconds), done: false });
-  const seekCoarse = (target: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep => {
+  const seekCoarse: NonNullable<LiveSession["seekCoarse"]> = (target, loop, onSample, sampleEvery, handoff, onEvents) => {
     const pass = current(), from = base();
     // A seek stops at the end of this pass; the caller's next chunk carries on in the next.
     const local = Math.min(passTicks, Math.max(pass.tick, Math.floor(target) - from));
-    return shift(pass.seekCoarse!(local, loop, onSample && ((step) => onSample(shift(step))), sampleEvery, handoff));
+    return shift(pass.seekCoarse!(local, loop, onSample && ((step) => onSample(shift(step))), sampleEvery, handoff, onEvents));
   };
   return {
     step: (loop) => shift(current().step(loop)),

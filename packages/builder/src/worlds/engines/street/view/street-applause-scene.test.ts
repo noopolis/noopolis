@@ -28,8 +28,11 @@ test("Almagro's block claps at 21:00 on 25 March 2020 from opened windows and ba
   const rooms = of("window-room"), landmark = poses.filter((p) => p.mode === "walk" && p.id.includes(".lm.")).length;
   assert.ok(landmark > 0 && rooms.length <= peak - landmark && rooms.length > (peak - landmark) * .9 && rooms.every((room) => room.standsOn !== undefined));
   assert.equal(of("window-leaf").length, 2 * rooms.length);
+  // Mara and Julián live in Palacio Raggio: the view cuts it open at their floor, so its balconies stand empty from there up.
+  const home = city.places.get("home-mara-julian")!, floorY = home.building.frame!.levels[home.floor]!;
+  assert.ok(poses.filter((p) => p.mode === "walk" && p.id.includes(".lm.")).every((p) => (p.at?.[1] ?? 0) < floorY), "nobody over the cut");
   // Seen from afar, only the rooms draw; framed close, a window's leaves draw too.
-  const leaf = of("window-leaf")[0]!, [x, , z] = leaf.at!, built: string[] = [];
+  const leaf = of("window-leaf")[0]!, [x = 0, , z = 0] = leaf.at!, built: string[] = [];
   const view = (zoom: number) => sceneCamera([x - 50, x + 50, z - 50, z + 50], 10, { yaw: .3, tilt: .3, zoom, orbitPan: { x: 0, y: 0 } }, 1280, 800, false, leaf.at);
   const drawn = (zoom: number): string[] => {
     built.length = 0;

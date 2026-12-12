@@ -39,8 +39,8 @@ export function peopleMotion(skin: MeshSkin, step: number, passing: number, sign
     const rise = swing * swing * (swing < 0 ? .51 : 1.83);
     const across = measures.armZ * side;
     const wrist: Triple = [.024 + swing + .094 * drink + .036 * reach + .127 * gesture,
-      .431 + pose.root[1] + rise + .006 * Math.max(0, -rate) + .337 * drink + .49 * reach + .08 * gesture,
-      across + sway + side * (.008 + .137 * reach - .078 * drink)];
+      .451 + pose.root[1] + rise + .006 * Math.max(0, -rate) + .337 * drink + .49 * reach + .08 * gesture,
+      across + sway + side * ((held ? .008 : .026) + .137 * reach - .078 * drink)];
     if (index && carry.tray) {
       wrist[0] = TRAY_HAND.x - .04;
       wrist[1] = TRAY_HAND.y + .008 + pose.root[1] * .35;

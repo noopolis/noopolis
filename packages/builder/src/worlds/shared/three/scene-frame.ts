@@ -150,11 +150,20 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   sunken?: SunkenWater;
   facadeMode?: number;
+  streetSurface?: StreetSurface;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
+}
+
+// Modern street finishes and the plane reflecting the mapped facades.
+export interface StreetSurface {
+  readonly waterY: number;
+  readonly waterLayer: number;
+  readonly quayGreen: number;
+  readonly dutchBrick: boolean;
 }
 
 /** Windows standing open (someone leaning out): a square grid of `size` cells `cell` wide from `origin` (x, z), each

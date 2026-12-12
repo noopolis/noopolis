@@ -10,6 +10,7 @@ import {
   engineModule, liveSessionFiles, recordedTick, sessionInput, type LiveSession, type SessionInput,
 } from "../../../../simulation/live/index.ts";
 import { eyeCamera, sceneCamera } from "../../../shared/layout/index.ts";
+import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { countRecordedCohortWalkers } from "./street-live.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
@@ -63,6 +64,17 @@ describe("street walkers LOD and crowd assembly", () => {
     assert.ok(elapsed < 25, `5,000-dot assembly took ${elapsed.toFixed(2)} ms`);
   });
 
+  it("keeps a nearby face in view when the feet leave the frame and hides the viewer", () => {
+    const camera = eyeCamera([0, 1, 0], 0, 0, 64, 1280, 720);
+    Object.assign(camera.perspective!, { viewer: "own", walkingTo: [0, 1, 0] });
+    const result = walkers.prepare({
+      camera, walkers: [{ id: "own", at: [0, .33, -3] }, { id: "near", at: [0, .33, -.55] }],
+      crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
+    });
+    assert.deepEqual(result.robots.map(p => p.id), ["near"]);
+    assert.equal(result.drawnDots, 0);
+  });
+
   it("culls walkers behind an eye-level camera", () => {
     const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900);
     const result = walkers.prepare({
@@ -74,13 +86,15 @@ describe("street walkers LOD and crowd assembly", () => {
   });
 
   it("draws each walker on a street-level eye by its own depth: bodies near, dots down the street", () => {
-    const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900), focal = camera.perspective!.focal, scale = city.residentScale ?? 1;
+    const camera = eyeCamera([0, 2, 2], 0, 0, 50, 1440, 900), focal = camera.perspective!.focal;
+    // Real maps use the body scale for drawing and the street scale for travel and spacing.
+    assert.equal(city.bodyScale, PEOPLE_SCALE);
     const ahead = Array.from({ length: 58 }, (_, i) => 5 + i * 4);
     const result = walkers.prepare({
       camera, walkers: ahead.map((d) => ({ id: "w" + d + ".crowd", at: [0, 0, 2 - d] })),
       crowd: undefined, recordedCohortMoving: 0, renderTick: 0, overlay: undefined, selectedId: null,
     });
-    const tall = (d: number): number => 1.2 * scale * focal / d;
+    const tall = (d: number): number => 1.2 * PEOPLE_SCALE * focal / d;
     const bodies = new Set(result.robots.map((pose) => pose.id));
     assert.equal(result.drawnWalkers, ahead.length);
     for (const d of ahead) {

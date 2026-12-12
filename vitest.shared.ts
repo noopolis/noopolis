@@ -42,7 +42,7 @@ export const serialTests = [
   "src/workbench/timeline/timeline-traffic-browser.test.ts",
   "src/worlds/engines/street/layout/{city-map-traffic,city-map-visit,stadium-bowl,street-traffic-placement}.test.ts",
   "src/worlds/engines/street/layout/{city-transit-lower,paris-landmark-arc-de-triomphe,paris-landmark-eiffel}.test.ts",
-  "src/worlds/engines/street/view/street-walkers.test.ts",
+  "src/worlds/engines/street/view/{amsterdam-pedestrians,street-walkers}.test.ts",
   "src/worlds/shared/three/dot-draws-browser.test.ts",
 ];
 

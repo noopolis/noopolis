@@ -23,11 +23,14 @@ test("the story is someone leaving home for a place the family is already at, to
   }, { family: "Visser", district: "Centrum", leaver: "Ingrid", depart: 19 * 60, meet: "Cafe Noord", waiting: ["Joost"], staying: ["Pim"] });
 });
 
-test("no story when nobody of the family is there, they leave together, or it is outside the evening", () => {
+test("no story when nobody of the family is there first, they leave together, or it is outside the evening", () => {
   const alone = family().map(p => p.id === "joost" ? { ...p, trips: [] } : p);
   assert.equal(filmStory(alone, groups, { golden: 19 * 60 }), undefined);
   const together = family().map(p => p.id === "joost" ? { ...p, trips: [trip("19:05", "home-visser", "cafe")] } : p);
   assert.equal(filmStory(together, groups, { golden: 19 * 60 }), undefined);
+  // Joost setting out ten minutes ahead is still on the way when Ingrid leaves: live walks drift, so he may not be first.
+  const ahead = family().map(p => p.id === "joost" ? { ...p, trips: [trip("18:50", "home-visser", "cafe", "Walk", 25)] } : p);
+  assert.equal(filmStory(ahead, groups, { golden: 19 * 60 }), undefined);
   // Out of the evening the film tells, Ingrid's late morning trip makes no story; Joost's afternoon one does.
   assert.equal(filmStory(family("11:00"), groups, { golden: 19 * 60 })?.leaver.first, "Joost");
   assert.equal(filmStory(family("11:00"), groups, { golden: 19 * 60, from: 16 * 60 }), undefined);
@@ -41,6 +44,12 @@ test("with the clock's minute, the story is the one it reaches soonest, at any t
   assert.equal(filmStory(people, groups, { golden: 19 * 60, now: 17 * 60 })?.leaver.first, "Ingrid");
   // Without the clock, the evening near golden hour.
   assert.equal(filmStory(people, groups, { golden: 19 * 60 })?.leaver.first, "Ingrid");
+});
+
+test("a family with anyone in the story drawn as a robot tells no story", () => {
+  const people = (id: string) => id !== "joost";
+  assert.equal(filmStory(family(), groups, { golden: 19 * 60, person: people }), undefined);
+  assert.equal(filmStory(family(), groups, { golden: 19 * 60, person: () => true })?.leaver.first, "Ingrid");
 });
 
 test("a person is on the way during a trip and at its end after it", () => {

@@ -1,8 +1,8 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
-import type { Steps } from "../../core/index.ts";
+import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
+import { frameWork, type Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
@@ -39,6 +39,7 @@ export interface PaintInput {
 export interface ScenePainter {
   // Draws and returns whether an idle (breathing or working) robot is on screen.
   paint(input: PaintInput): boolean;
+  surfaceAt(view: SceneCamera, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
@@ -57,7 +58,7 @@ export interface ScenePainter {
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
 interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean }
 interface WeatherSlot extends AirSlot { extent: number }
-interface Software { draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
+interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
 const bodyFrame: (camera: SceneCamera, mesh: SceneMesh, overlay: Overlay | undefined, traffic: readonly TrafficItem[] | undefined,
   limit: number, selected: string | null | undefined, motion: unknown, budget: number) => BodyFrame = robotBodyFrame;
@@ -178,7 +179,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
       const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
       const lit = lightingOf(lighting);
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(standing, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion, bodyBuildBudget);
+      const fleet = vehicleFrame(standing, c, lit), cap = Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots);
+      const bodies = frameWork("bodies", ms => bodyFrame(c, mesh, overlay, fleet, cap, selected, motion, Math.min(ms, bodyBuildBudget)));
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -242,6 +244,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       // Bodies still waiting for their detailed parts ask for another frame, as idle ones do.
       return bodies.idleVisible || bodies.pending;
     },
+    surfaceAt: renderer.surfaceAt,
     prepare: renderer.prepare,
     warm: renderer.warm,
     use: renderer.use,
@@ -297,6 +300,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
       return painter.draw(camera, ratio, overlay, traffic, lighting, atmosphere, districts, selected, motion, dots, input.sections);
     },
+    surfaceAt: (view, x, y) => painter?.surfaceAt(view, x, y) ?? null,
     prepare: () => {},
     warm: () => {},
     use: () => true,

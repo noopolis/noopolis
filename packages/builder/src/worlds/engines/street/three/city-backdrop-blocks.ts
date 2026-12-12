@@ -14,6 +14,7 @@ import { hashOf, triangulate, wallLight, type BackdropSink, type FacadeSink } fr
 import { drawBuildingPlinth } from "./city-backdrop-terrain.ts";
 import { shellOf, type OutlineOf } from "./city-backdrop-buildings.ts";
 import { drawRealRoof, realRoofBreaks, realRoofRun } from "./city-backdrop-real-roofs.ts";
+import { plainCovers } from "./city-roof-covers.ts";
 
 // How far an inward-cut corner may stray from the chord between its neighbours, in units (~1 px at HOUSES_FROM),
 // and the most of an outer ring's area inward cuts may trim away.
@@ -149,7 +150,7 @@ export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: r
       }
     }
     if (map?.hasTerrain) drawBuildingPlinth(facades, rings, floor, seed, map);
-    if (model) drawRealRoof(sink, model, rings, shell.wall, shell.roof, shell.flatRoof ?? shell.roof);
+    if (model) drawRealRoof(sink, model, rings, shell.wall, shell.covers ?? plainCovers(shell.roof));
     else for (const [a, b, c] of triangulate(rings)) sink.triangle([a[0], top, a[1]], [b[0], top, b[1]], [c[0], top, c[1]], shell.roof);
     spans.set(building.index, [flats, sink.floats / 6, walls, facades.floats / 10]);
   }

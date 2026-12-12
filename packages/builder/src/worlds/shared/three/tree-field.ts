@@ -6,7 +6,7 @@
 // what the last one did returns the same groups, so the renderer uploads nothing. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
 import { treeAssetVersion } from "./tree-assets.ts";
-import { eyeScale, eyeTileDistance, type TileBox } from "./map-tiles-view.ts";
+import { eyeScale, eyeTileDistance, parallelDistance, type TileBox } from "./map-tiles-view.ts";
 // One model's vertices (scene-frame.ts Vertices).
 type Vertices = Float32Array;
 
@@ -53,14 +53,8 @@ export function cellBand(view: AxisView, cell: TreeCell): number {
     if (distance === undefined) return -1;
     scale = eyeScale(view, distance);
   } else {
-    const { right, down, ox, oy, w, h } = view;
     scale = view.scale;
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (const x of [cell.box[0], cell.box[1]]) for (const z of [cell.box[2], cell.box[3]]) for (const y of [cell.floor, cell.ceiling]) {
-      const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
-      x0 = Math.min(x0, sx); x1 = Math.max(x1, sx); y0 = Math.min(y0, sy); y1 = Math.max(y1, sy);
-    }
-    if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) return -1;
+    if (scale < TREE_BANDS[2] || parallelDistance(view, cell.box, cell.floor, cell.ceiling, false) === undefined) return -1;
   }
   return scale >= TREE_BANDS[0] ? TREE_NEAR : scale >= TREE_BANDS[1] ? TREE_MID : scale >= TREE_BANDS[2] ? TREE_FAR : -1;
 }
@@ -70,16 +64,26 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
   // A still camera on the same day with the same trees hidden picks what it picked: skip the cells altogether.
   const p = view.perspective, hide = [...hidden].sort((a, b) => a - b).join(",");
   const state = "|" + day + "|" + hide + "|" + treeAssetVersion();
-  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h, ...p ? [...p.eye, p.focal] : []].join(",") + state;
-  if (last && last.source === source && looks.get(last) === look) return last;
-  const bands = source.cells.map((cell) => cellBand(view, cell));
-  const key = bands.join("") + state;
-  if (last && last.source === source && keys.get(last) === key) {
-    looks.set(last, look);
+  const look = [...view.right, ...view.down, ...view.front, view.scale, view.ox, view.oy, view.w, view.h,
+    ...p ? [...p.eye, p.focal, p.near, p.far] : []].join(",") + state;
+  const prior = last && last.source === source && picks.get(last);
+  if (prior && prior.look === look) return last;
+  // Do not turn thousands of bands into a string on each pan. Compare
+  // directly against the last pick and only copy if a cell changes.
+  const length = !p && view.scale < TREE_BANDS[2] ? 0 : source.cells.length;
+  let bands = prior && prior.state === state && prior.bands.length === length ? prior.bands : new Int8Array(length);
+  for (let i = 0; i < length; i++) {
+    const band = cellBand(view, source.cells[i]!);
+    if (bands[i] === band) continue;
+    if (prior && bands === prior.bands) bands = bands.slice();
+    bands[i] = band;
+  }
+  if (prior && bands === prior.bands) {
+    prior.look = look;
     return last;
   }
   const byModel = new Map<Vertices, number[]>();
-  source.cells.forEach((cell, c) => {
+  if (length) source.cells.forEach((cell, c) => {
     const band = bands[c]!;
     if (band < 0) return;
     for (const [model, trees] of cellGroups(source, cell, band, day)) {
@@ -92,12 +96,11 @@ export function pickTrees(source: TreeSource, view: AxisView, hidden: ReadonlySe
     }
   });
   const frame: TreeFrame = { source, day, instances: source.instances(day), groups: [...byModel].map(([model, trees]) => ({ model, trees: Int32Array.from(trees) })) };
-  keys.set(frame, key);
-  looks.set(frame, look);
+  picks.set(frame, { bands, state, look });
   return frame;
 }
 
-const keys = new WeakMap<TreeFrame, string>(), looks = new WeakMap<TreeFrame, string>();
+const picks = new WeakMap<TreeFrame, { bands: Int8Array; state: string; look: string }>();
 
 // A cell's trees by the model each takes at a distance on a day, in tree order, kept for the band the cell last drew
 // at: a moving camera changes the band of a few cells a frame, not of all.

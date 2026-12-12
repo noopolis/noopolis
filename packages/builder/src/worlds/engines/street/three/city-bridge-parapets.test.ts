@@ -3,7 +3,7 @@ import type { Point2 } from "../../../shared/layout/index.ts";
 import { onWater } from "../layout/city-bridge-arches.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
-import { onBridgeDeck } from "./city-bridge-decks.ts";
+import { onBridgeDeck } from "../layout/city-bridge-decks.ts";
 import { drawParapets } from "./city-bridge-parapets.ts";
 
 describe("drawParapets", () => {

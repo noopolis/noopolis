@@ -287,7 +287,7 @@ test("adults keep the same proportions, loose cuffs and extended backswing at bo
       const [, arms, legs, head] = level;
       const ys = points(head!).map(p => p[1]!), crown = Math.max(...ys);
       const heads = crown / (crown - Math.min(...ys));
-      assert.ok(heads > 7.3 && heads < 7.8, id + " heads " + heads);
+      assert.ok(heads > 7.7 && heads < 8.3, id + " heads " + heads);
       const shoulder = points(arms!).filter(p => p[1]! > .72);
       assert.ok(Math.max(...shoulder.map(p => p[1]!)) > .81 * crown);
       assert.ok(Math.max(...shoulder.map(p => p[2]!)) < .145 * crown);

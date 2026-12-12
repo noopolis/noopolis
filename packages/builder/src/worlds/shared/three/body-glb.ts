@@ -3,6 +3,8 @@
 // four 8-bit fields per vertex in COLOR_0, each vertex's part in _PART (a number into the mesh's extras.parts) and
 // 16-bit indices. Only what those files hold is read. DOM-free: plain Node reads the same bytes.
 
+import { decodeSteps, finishSteps, type WorkSteps } from "../../core/index.ts";
+
 export interface GlbMesh {
   // The parts a vertex's number names: body, leg, foot, head, muzzle, ear, eye, ...
   parts: readonly string[];
@@ -55,6 +57,14 @@ function values(doc: Doc, bin: DataView, index: number | undefined, scale = 1): 
 
 /** The meshes of a body model file by name ("standing/near", "cat/standing/mid", ...) and the file's extras. */
 export function readGlb(bytes: Uint8Array, decode?: Decode): GlbModels {
+  return finishSteps(glbSteps(bytes, decode));
+}
+
+export function readGlbSliced(bytes: Uint8Array, decode?: Decode): Promise<GlbModels> {
+  return decodeSteps(glbSteps(bytes, decode));
+}
+
+function* glbSteps(bytes: Uint8Array, decode?: Decode): WorkSteps<GlbModels> {
   const data = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   if (data.getUint32(0, true) !== 0x46546c67) throw new Error("body model: not a GLB");
   const jsonLength = data.getUint32(12, true), doc = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + jsonLength))) as Doc;
@@ -68,6 +78,7 @@ export function readGlb(bytes: Uint8Array, decode?: Decode): GlbModels {
       const block = view.extensions!.EXT_meshopt_compression!, start = binStart + block.byteOffset;
       const target = new Uint8Array(bin.buffer, view.byteOffset, view.byteLength);
       decode(target, block.count, block.byteStride, bytes.subarray(start, start + block.byteLength), block.mode);
+      yield;
     }
   }
   const meshes = new Map<string, GlbMesh>();
@@ -76,6 +87,7 @@ export function readGlb(bytes: Uint8Array, decode?: Decode): GlbModels {
     if (!mesh || !p) continue;
     meshes.set(mesh.name ?? "", { parts: mesh.extras?.parts ?? [], positions: values(doc, bin, p.attributes.POSITION, node.scale?.[0] ?? 1),
       fields: values(doc, bin, p.attributes.COLOR_0), partOf: values(doc, bin, p.attributes._PART), indices: values(doc, bin, p.indices) });
+    yield;
   }
   return { meshes, extras: doc.extras ?? {} };
 }

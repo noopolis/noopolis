@@ -68,7 +68,9 @@ test("canceling the phone finder preserves the Library preview, its camera and l
   const preview = page.getByRole("dialog", { name: "Metropolis", exact: true });
   const saved = () => page.evaluate(key => localStorage.getItem(key), STORAGE);
   const before = await saved();
-  const camera = preview.locator("[data-zoom]"), zoom = await camera.innerText();
+  const camera = preview.locator("[data-zoom]");
+  await camera.filter({ hasText: /\d/ }).waitFor();
+  const zoom = await camera.innerText();
   const finder = await openPlaceFinder(preview);
   await finder.getByRole("button", { name: "Neighborhoods" }).tap();
   const input = finder.getByRole("combobox");

@@ -152,6 +152,8 @@ export interface Opening {
   mullions?: number; transoms?: number; arcSteps?: number;
   // Stone tracery in the head: each light ends in its own small arch under a round eye (with mullions and a frame).
   tracery?: boolean;
+  // The figure its glass is drawn as, so a view can leave the pane out while the window stands open.
+  figure?: string | undefined;
 }
 
 export function opening(m: CitySolids, e: Edge, o: Opening): void {
@@ -161,7 +163,9 @@ export function opening(m: CitySolids, e: Edge, o: Opening): void {
     const rim = Math.min(.12, o.width * .12);
     m.face(openingOutline(o.width + 2 * rim, o.height + rim, o.head, steps).map(([s, y]) => place(s, y - rim * .5, .025)), o.frame, light);
   }
+  if (o.figure) m.figure(o.figure);
   m.face(openingOutline(o.width, o.height, o.head, steps).map(([s, y]) => place(s, y, .04)), o.glass, light);
+  if (o.figure) m.figure(null);
   if (!o.frame) return;
   const bar = Math.min(.05, o.width * .06), traced = !!o.tracery && o.head !== "square" && (o.mullions ?? 0) > 0;
   const rise = o.head === "round" ? o.width / 2 : o.width * Math.sin(Math.PI / 3), spring = Math.max(0, o.height - rise);

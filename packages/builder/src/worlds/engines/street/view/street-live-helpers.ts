@@ -78,12 +78,14 @@ export function syncAbsentSeats(
   frame: NormalizedLiveFrame | null | undefined,
   byId: ReadonlyMap<string, StreetPose>,
   seats: WeakMap<CityMesh, Set<string>>,
+  viewer?: string,
 ): void {
   if (!overlay) return;
   function absent(mesh: CityMesh, floor: number): Set<string> | undefined {
     if (!mesh.figures.size) return;
     const previous = seats.get(mesh), hidden: string[] = [], used = inUse(floor);
     for (const id of mesh.figures.keys()) {
+      if (id === viewer) { hidden.push(id); continue; }
       const part = hiddenFixturePart(id, used);
       if (part !== undefined) { if (part) hidden.push(id); continue; }
       if (!frame) continue;

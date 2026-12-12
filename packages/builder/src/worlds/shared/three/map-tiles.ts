@@ -9,7 +9,7 @@
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 import { MapTile, TileBuilds, type TileData } from "./map-tile.ts";
 
@@ -119,6 +119,7 @@ export class MapTiles {
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
+  private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
   // Levels another stands in for are never dropped: they are what the map falls back on.
@@ -157,19 +158,20 @@ export class MapTiles {
   }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView): TileFrame {
+  frame(view: AxisView, slice = this.slice): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
-    if (!this.ready && (frame === 1 || !this.prepare(start))) {
+    if (!this.ready && (frame === 1 || !this.prepare(start, slice))) {
       this.waiting = 1;
       return { tiles: [], released };
     }
-    if (this.source.step) this.source.step.call(this.source, start + this.slice);
+    if (this.source.step) this.source.step.call(this.source, start + slice);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
       this.boxes.clear();
+      this.street.length = 0;
       this.building.clear();
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
@@ -183,7 +185,21 @@ export class MapTiles {
     // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
     // spans there (eyeScale), instead of everywhere at once.
     const eye = view.perspective, nearest = eye ? eye.focal / eye.far : view.scale, farthest = eye ? Infinity : view.scale;
+    // Warm the destination during the descent. Keep nearby tiles behind the eye for a turn or a step back,
+    // without submitting off-camera geometry to the GPU or displacing a visible stand-in.
+    const warm: number[] = [];
     this.source.levels.forEach((level, index) => {
+      if (eye?.walkingTo && level.until === undefined) {
+        const [x, , z] = eye.walkingTo, pad = 15, { columns, rows } = this.grids[index]!;
+        const col = (dx: number): number => Math.floor((x + dx - this.source.left) / level.size);
+        const row = (dz: number): number => Math.floor((z + dz - this.source.near) / level.size);
+        for (let j = Math.max(0, row(-pad)); j <= Math.min(rows - 1, row(pad)); j++) {
+          for (let i = Math.max(0, col(-pad)); i <= Math.min(columns - 1, col(pad)); i++) {
+            const key = index * LEVEL + j * columns + i;
+            if (this.boxOf(key) && !use(key) && !this.isPending(key)) warm.push(key);
+          }
+        }
+      }
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       levels.add(index);
@@ -226,11 +242,11 @@ export class MapTiles {
     });
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
     let full = this.evict(frame, released), made = 0, spent = false;
-    const standIns = new Set(first), over = (): boolean => this.now() - start > this.slice;
+    const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
     // A tile half built in an earlier frame goes on first.
-    for (const key of [...new Set([...first, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
+    for (const key of [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
       if (this.resident.has(key)) continue;
-      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > this.slice)) {
+      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
         this.waiting += full ? 0 : 1;
         continue;
       }
@@ -273,14 +289,14 @@ export class MapTiles {
     return tiles;
   }
 
-  private prepare(start: number): boolean {
+  private prepare(start: number, slice: number): boolean {
     const prepare = this.source.prepare;
     if (!prepare) return (this.ready = true);
     do {
       const began = this.now();
       this.ready = prepare.call(this.source);
       this.worst = Math.max(this.worst, this.now() - began);
-    } while (!this.ready && this.now() - start < this.slice);
+    } while (!this.ready && this.now() - start < slice);
     return this.ready;
   }
 
@@ -327,11 +343,15 @@ export class MapTiles {
   // Keys of a level's tiles whose box lands on the canvas, nearest the middle first.
   private visible(level: number, view: AxisView): number[] {
     const { floor, ceiling, from } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
-    const { right, down, scale, ox, oy, w, h } = view, found: [number, number][] = [];
+    if (view.perspective) {
+      const grid = this.street[level] ??= new EyeTiles(level * LEVEL, columns, rows, key => this.boxOf(key));
+      return grid.visible(view, floor, ceiling, from);
+    }
+    const found: [number, number][] = [];
     // On a large grid only the tiles under an axis view's footprint, with a tile of slack for what overhangs, are
     // tested one by one; a small map's few tiles are all tested, so a long line overhanging its tile is never missed.
     const { size } = this.source.levels[level]!;
-    const seen = columns * rows > FOOTPRINT_TILES && !view.perspective ? viewFootprint(view, floor, ceiling) : null;
+    const seen = columns * rows > FOOTPRINT_TILES ? viewFootprint(view, floor, ceiling) : null;
     const span = (low: number, high: number, origin: number, count: number): [number, number] => [
       Math.max(0, Math.floor((low - origin) / size) - 1), Math.min(count - 1, Math.floor((high - origin) / size) + 1)];
     const [c0, c1] = seen ? span(seen[0], seen[1], this.source.left, columns) : [0, columns - 1];
@@ -340,21 +360,8 @@ export class MapTiles {
       for (let column = c0; column <= c1; column++) {
         const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
         if (!box) continue;
-        if (view.perspective) {
-          const distance = eyeTileDistance(view, box, floor, ceiling);
-          if (distance !== undefined && eyeScale(view, distance) >= from) found.push([key, distance]);
-          continue;
-        }
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
-          const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
-          x0 = Math.min(x0, sx);
-          x1 = Math.max(x1, sx);
-          y0 = Math.min(y0, sy);
-          y1 = Math.max(y1, sy);
-        }
-        if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) continue;
-        found.push([key, Math.hypot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2)]);
+        const distance = parallelDistance(view, box, floor, ceiling, true);
+        if (distance !== undefined) found.push([key, distance]);
       }
     return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
   }

@@ -5,10 +5,11 @@
 // and adopts them (`adoptMapLayoutPart`); Node and workers work them out in place. Either way one path builds it.
 import type { Society } from "@noopolis/model";
 import {
-  cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type FootprintShape, type LazyFootprint, isBuildingLayout, type InteriorFinish,
+  cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type LazyFootprint, isBuildingLayout, type InteriorFinish,
 } from "../../../shared/layout/index.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan } from "./city-map-homes.ts";
+import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
 import { cityMapFor } from "./city-map-crop.ts";
 import type { CityMap, MapBuilding, MapWay } from "./city-map-data.ts";
@@ -16,7 +17,7 @@ import { cityStreetscape } from "./city-streetscape.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork, WayIndex, type MapAccess, type MapStopPin } from "./city-map-network.ts";
-import { eaveOf, windowBay } from "./city-map-places.ts";
+import { windowColumns } from "./city-map-places.ts";
 import { landmarkFootprint } from "./city-landmark-types.ts";
 import { landmarkRings, mapLandmark } from "./city-map-landmarks.ts";
 import { openGroundSpots } from "./city-map-square-spots.ts";
@@ -170,7 +171,8 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     // A building's floors follow its footprint and fill its height; a church whose rooms fit one floor is one tall
     // nave with them alongside, and a city hall seats its clerks in its great hall.
     const plan = place.plan as StreetBuilding["plan"];
-    const landmark = site.building && !open && !isBuildingLayout(place.plan) ? mapLandmark(map, site.building) : undefined;
+    // A household in a landmark lives in a furnished flat like any home; the landmark keeps only its exterior.
+    const landmark = site.building && !open && !isBuildingLayout(place.plan) && !homeSite(place) ? mapLandmark(map, site.building) : undefined;
     if (landmark && site.building) {
       // A great landmark lays its floors out by its own program: its nave or great hall as the plan's spine.
       const own = landmark.plan(map, site.building, plan.floors, place.name);
@@ -184,7 +186,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
     // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
-    const shape = site.building && shapeOf(site.building, place.kind, door.face.at, map);
+    const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
     const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
       city.definition.anchors[place.id]?.storey) : undefined;
@@ -195,7 +197,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       ...shape, floors: home?.floors ?? floors, ...(home?.rows && { rows: home.rows }),
       spare: home?.spare ?? ((floor, slot) => spareRoom(place.use, place.kind, floor, slot)),
       ...(home?.storeys !== undefined && { storeys: home.storeys }), ...(home?.storey && { guestFloor: home.storey }), ...(nave && { storeys: 1, rows: 1 as const }),
-      ...(fixtures && { fixtures }), ...(home && site.building && { windowBay: windowBay(site.building) }),
+      ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
     return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
@@ -207,15 +209,6 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
     ...(data.legacyStops && { legacyStops: data.legacyStops }),
   };
 }
-
-// A map building's footprint as a place's floors are planned in it, its door where the layout opens it.
-const shapeOf = (building: MapBuilding, kind: string, door: Point2, map?: CityMap): FootprintShape => {
-  const lift = map?.hasTerrain ? GROUND_Y : 0;
-  return { rings: building.rings, door, base: .34 + (map?.hasTerrain ? building.base : 0), eave: eaveOf(building, map?.city) + lift, kind, scale: RESIDENT_SCALE,
-    body: PEOPLE_SCALE };
-};
-// A household's place, laid out as the kind of house it stands in.
-const homeSite = (place: MapSite["place"]): boolean => place.kind === "house" && !isBuildingLayout(place.plan);
 
 // A city hall's clerks work in its great hall, the Burgerzaal, which runs from the hall to the outer wall.
 const greatHall = (room: StreetRoom): StreetRoom =>
@@ -289,7 +282,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
       if (extra) skip.push(...extra);
     }
     // A home's grid is worked out with the heavy part, so a page adopting the layout does not.
-    const grid = site.building && homeSite(place) ? footprintGrid(shapeOf(site.building, place.kind, face.at, map)) : undefined;
+    const grid = site.building && homeSite(place) ? footprintGrid(homeShape(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
     doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
       ...(rest.length && { rest }) });

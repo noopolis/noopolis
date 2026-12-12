@@ -1,5 +1,5 @@
 // Where someone stands at a home room's window: inside an outer wall of the building, a step in from it (the sill that
-// far ahead), facing out, before one of the wall's windows when its columns are known, clear of the furniture the room
+// far ahead), facing out, before one of the wall's windows when the facade's are known, clear of the furniture the room
 // recorded, two side by side where the wall is long enough (a couple at the window, or at two).
 // Room metres (plan-furnish-home.ts): x across the room about its middle, z toward its door side. Pure geometry.
 import type { PlacedFixture } from "./city-solids.ts";
@@ -10,14 +10,15 @@ type Point2 = readonly [number, number];
 // How far in from the wall one stands, the room kept clear around the feet, the gap between two people, the step along
 // the wall, and how close to the room's door a window spot may be.
 const IN = .5, CLEAR = .28, APART = .62, STEP = .2, DOOR = 1.1;
-// Either side of a window's middle, in window columns, for two at one window.
-const SHARE = .16;
+// Either side of a window's middle, in window columns, for two at one window; how far off a wall a window may lie and be
+// its, and the column width taken where a wall has one window.
+const SHARE = .16, ON_WALL = .35, BAY = 1.1;
 
 /** Up to two places at the windows of a room `width` by `depth`: `outer` are the building's outer walls and `door` the
  * room's door, in room metres; `fixtures` what the room's furnishing recorded; `street` the way the street front faces,
- * whose windows come first when two can stand there; `bay` the width of the facade's window columns. */
+ * whose windows come first when two can stand there; `windows` the middle of each window column the facade draws. */
 export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], width: number, depth: number,
-  fixtures: readonly PlacedFixture[], door?: Point2, street?: Point2, bay?: number): HomePlace[] {
+  fixtures: readonly PlacedFixture[], door?: Point2, street?: Point2, windows?: readonly Point2[]): HomePlace[] {
   const blocks = fixtures.filter((f) => isFixtureName(f.name))
     .map((f) => fixtureFootprint(f.name as FixtureName, [f.at[0] ?? 0, f.at[1] ?? 0, f.at[2] ?? 0], f.heading, f.scale));
   const inside = (x: number, z: number): boolean => Math.abs(x) <= width / 2 - CLEAR && Math.abs(z) <= depth / 2 - CLEAR;
@@ -36,12 +37,14 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
         if (inside(x, z) && clear(x, z)) run.push([x, z]);
       }
       if (!run.length) continue;
-      // Before the wall's windows (its columns `bay` apart, as the facade draws them) where one is free: two at two
-      // windows side by side, else both at one; elsewhere, nearest the middle of what is free and a second beside it.
-      const columns = bay ? Math.max(1, Math.round(length / bay)) : 0, gap = columns ? length / columns : 0;
+      // Before the wall's windows (as the facade draws them) where one is free: two at two windows side by side, else both
+      // at one; elsewhere, nearest the middle of what is free and a second beside it.
       const point = (t: number): [number, number] => [a[0] + ux * t + nx * IN, a[1] + uz * t + nz * IN];
       const free = (t: number): boolean => { const [x, z] = point(t); return t > 0 && t < length && inside(x, z) && clear(x, z); };
-      const at = columns ? beforeWindows(Array.from({ length: columns }, (_, c) => (c + .5) * gap).filter(free), gap, free).map(point) : [];
+      const columns = (windows ?? []).filter(([x, z]) => Math.abs((x - a[0]) * uz - (z - a[1]) * ux) < ON_WALL)
+        .map(([x, z]) => (x - a[0]) * ux + (z - a[1]) * uz).filter((t) => t > 0 && t < length).sort((p, q) => p - q);
+      const gap = columns.slice(1).reduce((least, t, c) => Math.min(least, t - columns[c]!), Infinity);
+      const at = beforeWindows(columns.filter(free), gap < Infinity ? gap : BAY, free).map(point);
       if (!at.length) {
         const mid = run[Math.floor(run.length / 2)]!, apart = (p: readonly number[]): number => Math.hypot(p[0]! - mid[0], p[1]! - mid[1]);
         const pair = run.find((p) => apart(p) >= APART - 1e-6 && apart(p) <= APART + STEP);
@@ -61,7 +64,7 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
 function beforeWindows(columns: readonly number[], gap: number, free: (t: number) => boolean): number[] {
   const mid = columns[Math.floor(columns.length / 2)];
   if (mid === undefined) return [];
-  const next = columns.find((t) => Math.abs(Math.abs(t - mid) - gap) < 1e-6);
+  const next = columns.find((t) => t !== mid && Math.abs(t - mid) < gap * 1.05);
   if (next !== undefined) return [mid, next];
   // Either side of its middle, or as near that as the furniture lets them stand.
   const side = SHARE * gap, centre = [0, .5, -.5].map((k) => mid + k * side).find((c) => free(c - side) && free(c + side));

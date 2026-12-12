@@ -108,6 +108,10 @@ export function resolveAnchorPlaces(anchor: AnchorSpec, places: readonly Populat
   const byAffordance = places.filter((p) => offersAffordance(p, anchor.affordance));
   const byKinds = anchor.kinds ? byAffordance.filter((p) => (p.use && anchor.kinds?.includes(p.use)) || (p.kind && anchor.kinds?.includes(p.kind))) : byAffordance;
   const byDistricts = anchor.districts ? byKinds.filter((p) => p.district && anchor.districts?.includes(p.district)) : byKinds;
+  if (anchor.places) {
+    for (const id of anchor.places) if (!byDistricts.some(p => p.id === id)) throw Error(`No eligible ${anchor.affordance} at ${id}`);
+    return [...new Set(anchor.places)].sort();
+  }
   const chosen = byDistricts.length ? byDistricts : byKinds.length ? byKinds : byAffordance.length ? byAffordance : places;
   const sorted = [...chosen].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   if (anchor.weightBy !== "capacity") return sorted.map((p) => p.id);

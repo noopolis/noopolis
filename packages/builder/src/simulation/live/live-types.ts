@@ -214,7 +214,7 @@ export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
-  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  step(actions: unknown[], observation?: "full" | "summary"): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];
@@ -231,7 +231,7 @@ export interface BrowserOrganization {
 }
 // The public browser exports of Simfile and Spawnfile, bundled into the engine worker.
 export interface BrowserEngines {
-  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; record?: boolean }): BrowserWorld;
+  createBrowserWorld(source: string, options: { runId: string; seed: string | undefined; ticks: number; files?: Readonly<Record<string, string>>; wasmCore?: boolean; flowDetail?: "v1"; record?: boolean }): BrowserWorld;
   createBrowserOrganization(manifests: Record<string, string>, options: { seed: string | undefined; root: string }): BrowserOrganization;
   simfileEngine?: SimfileEngine;
 }
@@ -291,6 +291,8 @@ export interface SessionSettings {
   transitLines?: Record<string, SessionTransitLineMeta>;
   transitHubs?: Record<string, SessionTransitHubMeta>;
   transitStopPoses?: Record<string, Record<string, [number, number, number]>>;
+  flowDetail?: "v1";
+  populationDay?: { seed: string; roles: Record<string, string>; purposes?: Record<string, string>; uses: Record<string, string>; offset: number };
   crowdGroups?: CompiledCrowdGroup[];
   trafficPlaces?: Record<string, SessionTrafficPlaceMeta>;
   trafficSignals?: SessionTrafficSignalMeta[];
@@ -343,7 +345,8 @@ export interface LiveStep {
 }
 export interface LiveSession {
   step(loop?: number): LiveStep;
-  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean,
+    onEvents?: (events: readonly SimEvent[]) => void): LiveStep;
   readonly wasmCoreActive: boolean;
   readonly supportsCoarseSeek: boolean;
   warnings: string[];

@@ -1,7 +1,6 @@
 name: Full verify
-# The whole suite (build, dependency rules, lint, types, unit and browser tests, golden renders, whole-city runs and
-# speed budgets), about 45 runner minutes. It runs every night and by hand, reports, and never blocks a pull request:
-# ci.yml runs only types and the fast tier on pull requests. By hand it can also refresh the Linux golden renders.
+# One build and one run of every workspace test with headless Chrome enabled.
+# Pull requests still use the separate fast tier in ci.yml.
 on:
   schedule:
     - cron: '0 2 * * *'
@@ -20,7 +19,7 @@ concurrency:
 jobs:
   verify:
     runs-on: [self-hosted, localgpu]
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
@@ -31,27 +30,13 @@ jobs:
       # Corepack installs the pnpm version pinned in package.json's packageManager field.
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
-      - run: pnpm verify
-  browser:
-    runs-on: [self-hosted, localgpu]
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
-        with:
-          node-version: '22'
-      - run: corepack enable
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
       # The exported Amsterdam pilot compiles with the Spawnfile CLI, at the version the browser engine bundles.
       - run: |
           version=$(node -p 'require("./packages/builder/src/simulation/live/browser-engine-payload.json").provenance.find((p) => p.name === "spawnfile").version')
           npm install --prefix "$RUNNER_TEMP/spawnfile" --no-audit --no-fund "spawnfile@$version"
           echo "$RUNNER_TEMP/spawnfile/node_modules/.bin" >> "$GITHUB_PATH"
       # The self-hosted runner (the 4090 box) has Google Chrome, which the browser tests launch headless on its GPU.
-      - run: pnpm test:browser
+      - run: pnpm verify --browser
         env:
           NOOPOLIS_GPU: '1'
           NOOPOLIS_UPDATE_SNAPSHOTS: ${{ inputs.update_snapshots && '1' || '' }}

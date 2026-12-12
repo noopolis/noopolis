@@ -4,14 +4,15 @@ import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./li
 import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
-import { recordRun } from "./live-record.ts";
+import { populationSteps } from "./live-population-seek.ts";
+import { populationDay, shiftBoundary } from "./live-population-day.ts";
+import { recordRun, recordedTick } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
   SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
 
-// sampleWeather returns the six levels as finite numbers and whatever the climate adds, or nothing.
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
 
 /** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
@@ -25,7 +26,7 @@ export function playLiveSession(input: SessionInput, engines: BrowserEngines, fr
 // The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
@@ -54,13 +55,10 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   let observed: Record<string, number | undefined> = {};
   let stopped: ReadonlySet<string> = new Set();
   function buildStep(
-    sample: SimSample,
-    events: SimEvent[],
-    actions: unknown[],
-    messages: unknown[],
-    actResults: unknown[],
-    loop: number,
+    sample: SimSample, events: SimEvent[],
+    actions: unknown[], messages: unknown[], actResults: unknown[], loop: number,
   ): LiveStep {
+    populationDay(input, sample, events);
     const agents: FrameAgent[] = [];
     const departing = new Set(events.filter(event => event.kind === "presence.left").map(event => event.actor));
     const arrivals = new Map<string | undefined, EventPayload>(), transfers = new Map<string | undefined, EventPayload>();
@@ -163,9 +161,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       ...(vehicles.length ? { vehicles } : {}), ...(trafficDistance !== undefined && Number.isFinite(trafficDistance) ? { trafficDistance } : {}) };
     return { frame, sample, events, actions, messages, actResults, done: world.done };
   }
-  function step(loop = 0): LiveStep {
+  function step(loop = 0, summary = false): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)]);
+    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)], summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
     acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
@@ -175,7 +173,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   const supportsCoarseSeek = typeof world.seek === "function", decisionAt = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
-    ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true): LiveStep => {
+    ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
       const jump = (to: number, last: boolean) => {
         let streamed = 0;
@@ -192,34 +190,30 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
         return res;
       };
       // Each scheduled decision inside the jump gets its full step, so a resident due to set off does (live-seek-decisions.ts).
-      const passed: SimEvent[] = [];
+      const passed: SimEvent[] = [], messages: unknown[] = [];
       for (const stop of decisionStops(decisionAt, world.tick, clamped)) {
         if (stop > world.tick) passed.push(...jump(stop, false).events);
-        passed.push(...step(loop).events);
+        const turn = step(loop);
+        passed.push(...turn.events);
+        messages.push(...turn.messages);
       }
       const res = jump(clamped, true);
       if (world.done) res.events.push(...world.finish());
-      return buildStep(res.sample, [...passed, ...res.events], [], [], [], loop);
+      const landing = buildStep(res.sample, [...passed, ...res.events], [], messages, [], loop);
+      onEvents?.(landing.events);
+      return landing;
     }
     : undefined;
-  return { step, ...(seekCoarse ? { seekCoarse } : {}), supportsCoarseSeek,
+  const methods = (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
+    loop => buildStep(world.seek!(0, { fidelity: "full" }).sample, [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
+  return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add,
     runRecord: () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
 }
-
-export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
-  // A recording keeps where each vehicle is, not how it moved there.
-  const vehicles = frame.vehicles?.map((car) => {
-    const vehicle = { ...car };
-    for (const key of ["at", "trail", "motion", "arrivalMotion"] as const) delete vehicle[key];
-    return vehicle;
-  });
-  return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
-}
-
+export { recordedTick };
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
   port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
@@ -332,12 +326,16 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             frame: { ...step.frame, fidelity: seekFidelity, seeking }, events,
           });
         };
+        const messages: unknown[] = [];
         const runChunk = (): void => {
           if (mySeek !== seekId) return;
           try {
             const sliceEnd = Date.now() + 60;
             let result: LiveStep;
-            if (live.seekCoarse && seekFidelity === "coarse") {
+            if (live.seekCoarse && (input?.settings.populationDay || input?.cohortIds?.length)) {
+              result = live.seekCoarse(Math.min(target + 1, live.tick + 32), loop);
+              seekingCoarse = false;
+            } else if (live.seekCoarse && seekFidelity === "coarse") {
               const maxTick = input?.settings.passTicks ? target + 1 : input?.settings.ticks ?? (target + 1);
               const chunkEnd = Math.min(maxTick, target + 1, live.tick + Math.max(24, Math.ceil(span / 8)));
               const isFinal = chunkEnd >= target + 1 || chunkEnd >= maxTick;
@@ -356,10 +354,13 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             } else {
               result = live.step(loop);
               while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
+                messages.push(...result.messages);
                 result = live.step(loop);
               }
               seekingCoarse = false;
             }
+            messages.push(...result.messages);
+            if (messages.length) result = { ...result, messages };
             lastSeekResult = result;
             if (result.frame.tick >= target || result.done) {
               seekingCoarse = false;

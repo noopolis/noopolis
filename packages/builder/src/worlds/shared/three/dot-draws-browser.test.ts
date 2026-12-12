@@ -25,7 +25,7 @@ test("5,000 pedestrian markers render in one instanced draw call at 60 fps with 
           if (!renderer) throw new Error("No WebGL context");
           renderer.prepare(1280, 800, 1);
           await renderer.warm();
-          renderer.use();
+          while (!renderer.use());
 
           const COUNT = 5000;
           const data = new Float32Array(COUNT * DOT_INSTANCE_FLOATS);
@@ -45,6 +45,9 @@ test("5,000 pedestrian markers render in one instanced draw call at 60 fps with 
 
           // Warm one frame, then count instanced draw calls and time 30 animation frames.
           renderer.paint(frame);
+          // A long task is reported when it ends. Finish the setup task
+          // before observing the 30 animated frames, including their uploads.
+          await new Promise(requestAnimationFrame);
           const proto = WebGL2RenderingContext.prototype;
           let instancedDraws = 0;
           const orig = proto.drawElementsInstanced;

@@ -4,6 +4,7 @@
 // the old one back so the renderer frees it. A backdrop that draws its trees as instances gives the trees in view
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then.
+import { frameWork } from "../../core/index.ts";
 import type { AxisView } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
@@ -54,7 +55,7 @@ export function backdropPainter(): BackdropPainter {
         lines = null;
       }
       shown = show;
-      const drawn = tiles && show ? tiles.frame(view) : null, gone = [...released, ...drawn?.released ?? []];
+      const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms)) : null, gone = [...released, ...drawn?.released ?? []];
       released.length = 0;
       if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
       const inside = opened ? backdrop.buildingsOf(opened) : [];
@@ -111,6 +112,7 @@ export function backdropPainter(): BackdropPainter {
         light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),
         ...(backdrop.sunken && { sunken: backdrop.sunken }),
+        ...(backdrop.streetSurface && { streetSurface: backdrop.streetSurface }),
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
         ...(picked && { trees: picked }),

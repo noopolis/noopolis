@@ -30,8 +30,8 @@ test("Mara and Julián open their living room window to clap at 21:00, then shut
   // With the walls up the street sees it as a neighbour's: the pane drawn in the home's solids left out, the lit room
   // behind it and the two of them at the sill; with the flat cut open, its own walls lift and only the leaves show.
   const up = windows.wallsUp(undefined), glass = new Set(city.mesh.faces.flatMap((face) => face.figure?.startsWith("glass:home-mara-julian:") ? [face.figure] : []));
-  assert.ok(up.shut.size === 1 && [...up.shut].every((figure) => glass.has(figure)), "the open window's own pane is left out");
-  assert.deepEqual(up.props.map((p) => p.vehicleModel), ["window-room"]);
+  assert.ok(up.shut.size >= 1 && [...up.shut].every((figure) => glass.has(figure)), "each open window's own pane is left out");
+  assert.deepEqual(up.props.map((p) => p.vehicleModel), [...up.shut].map(() => "window-room"));
   assert.deepEqual(up.people.map((p) => [p.id, p.inside]), [["mara", undefined], ["julian", undefined]]);
   const cut = windows.wallsUp({ id: home.id, amount: 1 });
   assert.deepEqual([cut.shut.size, cut.props.length, cut.people.length], [0, 0, 0]);

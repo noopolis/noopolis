@@ -16,9 +16,12 @@ export interface ProfileLook {
   key: string;
 }
 
+/** Solid fabric colour, black-light response, shoes, lipstick and torso shape. */
+export interface WindowOutfit { set: string; glow: boolean; shoes: string; lips: string; full: boolean }
+
 /** A crowd figure that wears a body and clothes of its own where it stands (a red-light window's figure): a person of
  * the profile's presentation and age, in the garments given. A pose carries it as `dressed`. */
-export interface DressedFigure { profile: ProfileLook; clothes: Clothes }
+export interface DressedFigure { profile: ProfileLook; clothes: Clothes; outfit?: WindowOutfit }
 
 const her = /\b(she|her|hers|herself)\b/gi, him = /\b(he|him|his|himself)\b/gi;
 

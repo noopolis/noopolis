@@ -294,6 +294,16 @@ export function keyhole(rings: readonly (readonly Point2[])[]): Point2[] {
 }
 
 /** The edges of a ring that are walls, leaving out the bridges a keyhole runs both ways. */
+/** The outer walls a window may open in: those not on a party wall shared with the next flat. */
+export function windowWalls(edges: readonly [Point2, Point2][], party: readonly (readonly [Point2, Point2])[] | undefined): [Point2, Point2][] {
+  if (!party?.length) return [...edges];
+  const near = ([x, z]: Point2, [a, b]: readonly [Point2, Point2]): boolean => {
+    const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1)));
+    return Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < .02;
+  };
+  return edges.filter(([a, b]) => !party.some((wall) => near(a, wall) && near(b, wall)));
+}
+
 export function wallEdges(ring: readonly Point2[]): [Point2, Point2][] {
   const key = (a: Point2, b: Point2): string => a[0] + "," + a[1] + ">" + b[0] + "," + b[1];
   const edges = ring.map((p, i): [Point2, Point2] => [p, ring[(i + 1) % ring.length]!]);

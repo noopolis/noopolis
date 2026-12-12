@@ -1,5 +1,6 @@
 // A real city's baked map, decoded once into shapes in scene units. Browsers fetch each city's file as a lazy chunk:
 // await loadCityMap(id) before laying out a world on it; in Node it is there at once.
+import { decodeSteps } from "../../../core/index.ts";
 import { cityMapFiles, loadCityMapFiles } from "#city-maps";
 import {
   CITY_UNIT, BARRIER_KINDS, BUILDING_USES, COVER_KINDS, FURNITURE_KINDS, type BarrierKind, type FurnitureKind, RAIL_KINDS, ROOF_SHAPES, STOP_KINDS, WAY_KINDS, decodeHorizon, decodeRuns, treeCodes,
@@ -15,7 +16,7 @@ import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
-import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
+import { meetWalls, readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
 export interface MapCover { kind: CoverKind; name?: string; rings: MapRings; box: MapBox }
@@ -90,20 +91,8 @@ async function decodeSliced(id: string): Promise<void> {
 /** Some baked files of a city decoded a few milliseconds a task on a browser's main thread (at once in a worker or Node),
  *  or undefined when `done` says another decoding got there first. */
 export async function decodeCityMapSliced(id: string, files: CityMapFiles, done: () => boolean = () => false): Promise<CityMap | undefined> {
-  // In a worker or Node (no browser main thread), decode directly without 4 ms setTimeout timer clamps between slices.
-  if ("importScripts" in globalThis || !("addEventListener" in globalThis)) return decodeCityMap(id, files, "kept");
-  const steps = decodeInSteps(id, files.map, "kept", files.settled, files.roofs);
-  for (;;) {
-    await new Promise((resolve) => setTimeout(resolve));
-    if (done()) return undefined;
-    const started = performance.now();
-    let next = steps.next();
-    while (!next.done && performance.now() - started < SLICE_MS) next = steps.next();
-    if (next.done) return next.value;
-  }
+  return decodeSteps(decodeInSteps(id, files.map, "kept", files.settled, files.roofs), done);
 }
-// How long a decoding task runs before the page gets the thread back.
-const SLICE_MS = 8;
 export const cityMapLoaded = (id: string): boolean => {
   const files = cityMapFiles(id);
   return (!!files && decoded.get(id)?.file === files.map) || (!!files && !decoding.has(id));
@@ -196,7 +185,8 @@ function readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): voi
     index += step;
     const building = buildings[index];
     if (!building) return;
-    [building.roofModel, at] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    const [model, next] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
+    [building.roofModel, at] = [meetWalls(model, building.rings), next];
   }
 }
 

@@ -72,6 +72,19 @@ export class PartyWalls<T> {
     return result;
   }
 
+  // Whether another building's wall passes within ON_LINE of q (a neighbour meeting `owner` at a corner only).
+  touches(owner: T, q: Point2): boolean {
+    let near = false;
+    this.visit(q, q, (key) => {
+      for (const { owner: other, a, b } of this.cells.get(key) ?? []) {
+        if (near || other === owner) continue;
+        const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ex + (q[1] - a[1]) * ez) / (ex * ex + ez * ez || 1)));
+        near = Math.hypot(a[0] + ex * t - q[0], a[1] + ez * t - q[1]) <= ON_LINE;
+      }
+    });
+    return near;
+  }
+
   // The cells within ON_LINE of the segment a→b: per column of cells, the rows the segment crosses there. A long
   // askew edge's box holds many cells it never comes near, and every edge is indexed and looked up this way.
   private visit(a: Point2, b: Point2, each: (key: number) => void): void {

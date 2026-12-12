@@ -28,6 +28,20 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 8.5, 2)).toBeCloseTo(3, 1);
   });
 
+  it("never stands a flat roof over the slope beside it", () => {
+    // A gable over the front, a flat roof at 6 units behind it wrapping round the back of its slope in an L: a flat
+    // piece over the L's box would stand over the front slope's lower half, which rises from 5 to 7.
+    const fit = fitRoof([
+      [[0, 0, 5], [6, 0, 5], [6, 2, 7], [0, 2, 7]],
+      [[0, 2, 7], [3, 2, 7], [3, 4, 5], [0, 4, 5]],
+      [[3, 2, 7], [6, 2, 7], [6, 3, 6], [3, 3, 6]],
+      [[6, 0, 6], [10, 0, 6], [10, 4, 6], [3, 4, 6], [3, 3, 6], [6, 3, 6]],
+    ], house, [0, 0])!;
+    for (const x of [0.5, 2, 3.5, 5.5]) expect(roofHeight(fit.model, x, 0.5)).toBeCloseTo(5.5, 1);
+    expect(roofHeight(fit.model, 8, 2)).toBeCloseTo(6, 1);
+    expect(roofHeight(fit.model, 4.5, 3.5)).toBeCloseTo(6, 1);
+  });
+
   it("stops a slope fitted over half the footprint on a flat base at its lowest real corner", () => {
     // A lean-to over the back half, from 1 unit at z = 2 up to 3 at z = 4: carried on to the front wall it would fall to -1.
     const fit = fitRoof([[[0, 2, 1], [10, 2, 1], [10, 4, 3], [0, 4, 3]]], house, [0, 0])!;

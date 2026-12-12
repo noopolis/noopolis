@@ -2,7 +2,7 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import type { TileProp } from "../../../shared/three/index.ts";
+import { roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
@@ -141,14 +141,14 @@ export class BackdropSink extends Floats {
     this.city = city;
   }
 
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number): void {
+  // A roof's vertex carries its cover and the way its plane lies (roof-cover-chunks.ts) in its colour.
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, lay?: RoofLay): void {
     const [d, i] = this.room(6);
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
-    d[i + 3] = Math.min(1, r * light);
-    d[i + 4] = Math.min(1, g * light);
-    d[i + 5] = Math.min(1, b * light);
+    if (lay?.cover) [d[i + 3], d[i + 4], d[i + 5]] = roofInk([r * light, g * light, b * light], lay);
+    else [d[i + 3], d[i + 4], d[i + 5]] = [Math.min(1, r * light), Math.min(1, g * light), Math.min(1, b * light)];
   }
 
   // Vertices already in this sink's six floats (a landmark's cached triangles), copied in whole.
@@ -157,16 +157,16 @@ export class BackdropSink extends Floats {
     d.set(vertices, i);
   }
 
-  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1): void {
-    this.vertex(a[0], a[1], a[2], color, light);
-    this.vertex(b[0], b[1], b[2], color, light);
-    this.vertex(c[0], c[1], c[2], color, light);
+  triangle(a: Point3, b: Point3, c: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    this.vertex(a[0], a[1], a[2], color, light, lay);
+    this.vertex(b[0], b[1], b[2], color, light, lay);
+    this.vertex(c[0], c[1], c[2], color, light, lay);
   }
 
   // Four corners in order around the quad.
-  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1): void {
-    this.triangle(a, b, c, color, light);
-    this.triangle(a, c, d, color, light);
+  quad(a: Point3, b: Point3, c: Point3, d: Point3, color: Rgb, light = 1, lay?: RoofLay): void {
+    this.triangle(a, b, c, color, light, lay);
+    this.triangle(a, c, d, color, light, lay);
   }
 
   // A flat polygon at height y: the first ring is the outline, the others its holes.

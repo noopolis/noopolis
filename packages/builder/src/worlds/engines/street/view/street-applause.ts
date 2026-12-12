@@ -9,13 +9,13 @@
 // Sound: the engine has no audio path. `now` is the hook an audio layer reads each frame: how many clap, cheer and bang
 // pots, and whether a car horn sounds.
 import { applauseNear, sceneDate, type ApplauseOccasion, type ApplauseStyle, type Society } from "@noopolis/model";
-import type { HomeAct, Point, Point2, SceneCamera } from "../../../shared/layout/index.ts";
+import type { HomeAct, Point, SceneCamera } from "../../../shared/layout/index.ts";
 import { drawnNear, type OpenWindows, type TrafficInstance } from "../../../shared/three/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
-import { openWindowGrid, STAND_INSIDE, windowSpots, type WindowSpot } from "../three/facade-window-spots.ts";
+import { openWindowGrid, STAND_INSIDE, windowSpots, type OpenedHome, type WindowSpot } from "../three/facade-window-spots.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { homeWindows, type Cutaway } from "./street-home-windows.ts";
 import { propInstances } from "./street-prop-instances.ts";
@@ -122,10 +122,11 @@ interface Night { key: string; people: Neighbour[]; from: number; to: number; ro
 /** The applause around a street scene's home, or one that never shows where no date, city or custom gives one. */
 export function streetApplause(city: StreetScene, project: Society, scale: number): StreetApplause {
   const timeZone = city.mapCity ? cityById(city.mapCity).definition.timeZone : undefined, start = project.liveSession?.date;
-  const homes: Point2[] = [...city.places.values()].filter((site) => site.kind === "house").map((site) => [site.building.x, site.building.z]);
+  const homes: OpenedHome[] = [...city.places.values()].filter((site) => site.kind === "house")
+    .map((site) => ({ at: [site.building.x, site.building.z], floorY: site.building.frame?.levels[site.floor] ?? 0 }));
   let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined, props: StreetPose[] = [];
   let drawn: TrafficInstance[] | undefined, shut: ReadonlySet<string> = new Set(), leaves: StreetPose[] = [];
-  const centre = homes[0], home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
+  const centre = homes[0]?.at, home = city.mapCity ? homeWindows(project) : undefined, kept = propInstances();
   const opened = (minute: number | undefined, people?: readonly StreetPose[]): StreetPose[] =>
     home && people && minute !== undefined ? home.poses(people, minute * 60) : [];
   const applause: StreetApplause = {

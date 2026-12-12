@@ -32,9 +32,6 @@ export interface PlaceWindow {
   at: Point2; u: Point2; n: Point2; y0: number; y1: number; hw: number; storey: number; arch: boolean; share: number; key: number; slide: boolean;
 }
 
-/** The width of the window columns on a place's outer walls. */
-export const windowBay = (b: MapBuilding): number => BAY[styleOf(b)];
-
 /** The windows on every outer wall of `pieces` (a building, or the parts it is mapped in, each with the height of its
  * walls), on the storeys at `levels` (as many 1.3-unit storeys as the walls hold without them), none by the street
  * door; `edge` hears of each outer wall with the height of what stands against it. */

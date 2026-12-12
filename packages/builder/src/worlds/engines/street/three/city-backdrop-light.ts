@@ -20,7 +20,7 @@ import { quayEdges } from "./city-quay-walls.ts";
 export const LIGHT_TEXEL = 0.7;
 const MAX_LIGHT_DIM = 2624;
 const LAMP_REACH = 3.4, LAMP_PEAK = 150, SHED_REACH = 4.2;
-const RED_REACH = 1.5, RED_PEAK = 90, RED_OUT = 0.45, RED_STEP = 0.6;
+const RED_REACH = 1.5, RED_PEAK = 58, RED_OUT = 0.45, RED_STEP = 0.6;
 // The lamp heads (the lantern's globe, city-detail-furniture.ts) and the ground-floor red windows
 // (facade-shader.ts) over the ground, a red source every so often along a red front, and each source's strength and
 // reach: some two and a half texels across, so the texture's filtering keeps its peak wherever it falls on the grid.
@@ -146,7 +146,9 @@ export function* bakeLightInSteps(map: CityMap, red: ReadonlyMap<number, Readonl
   const accent: readonly [number, number, number] | undefined = nightCfg?.accent
     ?? (florence ? [0.95, 0.68, 0.22]
       : map.city === "paris" ? [0.95, 0.68, 0.30]
-      : map.city === "berlin" ? [1.0, 0.80, 0.44] : undefined);
+      : map.city === "berlin" ? [1.0, 0.80, 0.44]
+      // De Wallen's tubes are a plain deep red, not pink: the spill on the paving reads red.
+      : map.city === "amsterdam" ? [0.95, 0.1, 0.09] : undefined);
   return {
     width, height, data, frame: [l - half, n - half, width * texel, height * texel], floor: GROUND_Y,
     sources: [mixedLamps ? 3.035 : LAMP_HEAD, RED_WINDOW],
