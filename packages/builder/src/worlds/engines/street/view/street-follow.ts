@@ -31,6 +31,7 @@ export interface StreetFollow {
   agentPoint(): readonly [number, number, number] | undefined;
   /** The body followed now, and the building and floor it is in. */
   entry(): FollowEntry | undefined;
+  selection(): FollowEntry | undefined;
   place(): { id: string; floor: number } | undefined;
   readonly active: boolean;
 }
@@ -301,6 +302,7 @@ export function streetFollow(pane: HTMLElement, finderButton: HTMLElement, proje
     pick,
     position: () => (active && !waiting ? lastAt : undefined),
     entry: () => (active ? followed : undefined),
+    selection: () => active ? followed : selected,
     place: () => (active && !waiting ? insidePlace : undefined),
     agentPoint: () => (active && !waiting && (!insidePlace || ui.cityTarget === insidePlace.id) ? lastAgentPoint : undefined),
     get active() { return active; },

@@ -117,3 +117,27 @@
 @container orbit-stage (max-width: 375px) {
   .map-dock-camera > [data-action="fit"] { display: none; }
 }
+
+/* The street camera keeps its walking control in reach, even with no one selected. */
+.map-dock-camera:has(.first-person) { gap: 1px; }
+.map-dock .map-dock-camera:has(.first-person) :is(.icon-btn, .orbit-tools button) { width: 24px; padding: 5px; }
+.map-dock-camera:has(.first-person) [data-zoom] { width: 39px; }
+.map-dock-camera .first-person {
+  display: inline-flex; gap: 2px; align-items: center; justify-content: center;
+  height: 30px; border: 0; border-radius: var(--radius-sm); padding: 0 1px;
+  background: var(--soft); color: var(--ink-strong); white-space: nowrap; cursor: pointer;
+  font: var(--weight-medium) var(--text-sm) / 1 var(--sans);
+}
+.map-dock-camera .first-person .icon { width: 15px; height: 15px; }
+.map-dock-camera .first-person:hover { background: var(--soft-hover); }
+.map-dock-camera .first-person[aria-pressed="true"] { flex: 1; background: var(--soft-on); color: var(--ink-on-soft); }
+.map-dock-camera:has(.first-person[aria-pressed="true"]) > :not(.first-person) { display: none; }
+.map-stage:has([data-camera-shot="walk"], [data-camera-shot="eyes"]) .gesture-hint { font-size: 0; gap: 0; }
+.map-stage:has([data-camera-shot="walk"], [data-camera-shot="eyes"]) .gesture-hint > * { display: none; }
+.map-stage:has([data-camera-shot="walk"]) .gesture-hint::before {
+  content: "WASD or arrows · Shift runs · Drag to look"; font-size: var(--text-sm);
+}
+.map-stage:has([data-camera-shot="eyes"]) .gesture-hint::before {
+  content: "Drag to look · Click to return"; font-size: var(--text-sm);
+}
+.orbit-pane:is([data-camera-shot="walk"], [data-camera-shot="eyes"]) .orbit-nodes { visibility: hidden; }

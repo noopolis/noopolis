@@ -5,11 +5,11 @@
 export type Vec3 = readonly [number, number, number];
 /** The eye in the sky is the axis camera of today; the others put a real eye in the street. A placed shot stands
  *  still on a platform or at a stop and watches what happens there. */
-export type ShotMode = "sky" | "shoulder" | "street" | "closeup" | "platform";
+export type ShotMode = "sky" | "shoulder" | "street" | "closeup" | "platform" | "walk" | "eyes";
 /** The shots the viewer cycles through while following someone, in order. */
-export const FOLLOW_SHOTS: readonly ShotMode[] = ["sky", "shoulder", "street", "closeup"];
+export const FOLLOW_SHOTS: readonly Exclude<ShotMode, "walk" | "eyes">[] = ["sky", "shoulder", "street", "closeup"];
 export const SHOT_NAMES: Readonly<Record<ShotMode, string>> = {
-  sky: "Sky", shoulder: "Shoulder", street: "Street level", closeup: "Close-up", platform: "Platform",
+  sky: "Sky", shoulder: "Shoulder", street: "Street level", closeup: "Close-up", platform: "Platform", walk: "Free walk", eyes: "Their eyes",
 };
 
 export interface ShotPose { eye: Vec3; look: Vec3; fov: number }
@@ -225,6 +225,6 @@ export function followPose(rel: ShotPose, aim: ShotPose, at: Vec3, dt: number, t
 
 /** The next shot in the viewer's cycle, forward or back. */
 export function nextShot(mode: ShotMode, back = false): ShotMode {
-  const at = FOLLOW_SHOTS.indexOf(mode), n = FOLLOW_SHOTS.length;
+  const at = FOLLOW_SHOTS.findIndex(shot => shot === mode), n = FOLLOW_SHOTS.length;
   return FOLLOW_SHOTS[((at < 0 ? 0 : at) + (back ? n - 1 : 1)) % n] ?? "sky";
 }

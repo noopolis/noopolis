@@ -183,7 +183,21 @@ export class MapTiles {
     // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
     // spans there (eyeScale), instead of everywhere at once.
     const eye = view.perspective, nearest = eye ? eye.focal / eye.far : view.scale, farthest = eye ? Infinity : view.scale;
+    // Warm the destination during the descent. Keep nearby tiles behind the eye for a turn or a step back,
+    // without submitting off-camera geometry to the GPU or displacing a visible stand-in.
+    const warm: number[] = [];
     this.source.levels.forEach((level, index) => {
+      if (eye?.walkingTo && level.until === undefined) {
+        const [x, , z] = eye.walkingTo, pad = 15, { columns, rows } = this.grids[index]!;
+        const col = (dx: number): number => Math.floor((x + dx - this.source.left) / level.size);
+        const row = (dz: number): number => Math.floor((z + dz - this.source.near) / level.size);
+        for (let j = Math.max(0, row(-pad)); j <= Math.min(rows - 1, row(pad)); j++) {
+          for (let i = Math.max(0, col(-pad)); i <= Math.min(columns - 1, col(pad)); i++) {
+            const key = index * LEVEL + j * columns + i;
+            if (this.boxOf(key) && !use(key) && !this.isPending(key)) warm.push(key);
+          }
+        }
+      }
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       levels.add(index);
@@ -228,7 +242,7 @@ export class MapTiles {
     let full = this.evict(frame, released), made = 0, spent = false;
     const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
     // A tile half built in an earlier frame goes on first.
-    for (const key of [...new Set([...first, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
+    for (const key of [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
       if (this.resident.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
         this.waiting += full ? 0 : 1;

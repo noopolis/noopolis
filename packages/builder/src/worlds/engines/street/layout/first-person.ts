@@ -7,7 +7,7 @@ import { WALK_Y } from "./city-map-levels.ts";
 import { lineIndex, projectOnSegment } from "./city-map-plane.ts";
 import { drawScale, type StreetScene } from "./street-scene.ts";
 import { roomLevels, shotWorld, type ShotRoom, type ShotObstacle } from "./street-shot-world.ts";
-import type { ShotPose, Vec3 } from "./street-shot.ts";
+import { blendPose, type ShotPose, type Vec3 } from "./street-shot.ts";
 
 export interface WalkFloor extends ShotRoom { inside: WorldFloor }
 export interface WalkSpace {
@@ -58,6 +58,10 @@ function barriers(map: CityMap): ReturnType<typeof lineIndex> {
 export function walkOrigin(view: SceneCamera, map?: CityMap, room?: WalkFloor): Vec3 {
   const point = (y: number): Vec3 => screenToPlane(view, view.w / 2, view.h / 2, y);
   let at = point(room?.inside.base ?? WALK_Y);
+  if (room && !shotWorld(map, room).open(at[0], at[1] + .1, at[2])) {
+    // Following another resident can leave the previous address at the centre of the sky view.
+    return [room.building.x, room.inside.base, room.building.z];
+  }
   if (map?.hasTerrain && !room) for (let i = 0; i < 4; i++) at = point(WALK_Y + map.groundOffset(at[0], at[2]));
   return at;
 }
@@ -99,4 +103,19 @@ export function firstPersonPose(at: Vec3, height: number, yaw: number, tilt: num
   const reach = 4 * Math.cos(tilt);
   return { eye: [at[0], y, at[2]], fov: 64,
     look: [at[0] - reach * Math.sin(yaw), y - 4 * Math.sin(tilt), at[2] - reach * Math.cos(yaw)] };
+}
+
+// A long descent slows as the eye approaches the ground. Finish the horizontal leg above the rooftops so a
+// narrow street does not take the camera through a facade. The return flight takes the same path in reverse.
+export function walkGlide(sky: ShotPose, ground: ShotPose, fraction: number): ShotPose {
+  const height = sky.eye[1] - ground.eye[1];
+  if (height <= 1) return blendPose(sky, ground, fraction);
+  const above = Math.expm1(Math.log1p(height) * (1 - fraction));
+  const k = Math.min(1, above / Math.min(16, height));
+  const travel = above / height * (k * k * (3 - 2 * k));
+  const aim = blendPose(ground, sky, above / height);
+  const eye: Vec3 = [ground.eye[0] + (sky.eye[0] - ground.eye[0]) * travel, ground.eye[1] + above,
+    ground.eye[2] + (sky.eye[2] - ground.eye[2]) * travel];
+  return { eye, look: [eye[0] + aim.look[0] - aim.eye[0], aim.look[1], eye[2] + aim.look[2] - aim.eye[2]],
+    fov: sky.fov * (ground.fov / sky.fov) ** fraction };
 }

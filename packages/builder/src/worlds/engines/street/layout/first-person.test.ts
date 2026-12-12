@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { eyeCamera, sceneCamera, type WorldFloor } from "../../../shared/layout/index.ts";
 import { PEOPLE_SCALE, WALK_Y } from "./city-map-levels.ts";
-import { clearSpot, firstPersonPose, walkOrigin, walkSpace, walkStep } from "./first-person.ts";
+import { clearSpot, firstPersonPose, walkGlide, walkOrigin, walkSpace, walkStep } from "./first-person.ts";
 import { vehicleObstacles } from "./street-shot-world.ts";
 import type { StreetBuilding, StreetScene } from "./street-scene.ts";
 import type { CityMap } from "./city-map-data.ts";
@@ -25,6 +25,14 @@ describe("first person", () => {
     expect(run[0]).toBeCloseTo(-3.5 / 2.4);
     const camera = eyeCamera(run, Math.PI / 2, 0, 64, 800, 600);
     expect(camera.project([run[0] - 1, run[1], run[2]]).x).toBeCloseTo(400);
+  });
+
+  it("descends vertically as it enters a narrow street, with the same endpoints as the other shots", () => {
+    const sky = { eye: [20, 91, 150], look: [0, 0, 0], fov: 14 } as const;
+    const goal = firstPersonPose([0, 0, 0], 1, 0, .04);
+    expect(walkGlide(sky, goal, 0).eye[2]).toBeCloseTo(150);
+    expect(walkGlide(sky, goal, .85).eye[2]).toBeLessThan(.05);
+    expect(walkGlide(sky, goal, 1)).toEqual(goal);
   });
 
   it("lands off a roof and cannot run through a wall or a low parked car", () => {
@@ -51,7 +59,10 @@ describe("first person", () => {
 
   it("walks only within the open storey and cannot step across a partition", () => {
     const inside = { base: 1.5, partitions: [[[-2, 1.5, -3], [2, 1.5, -3]]] } as unknown as WorldFloor;
-    const room = walkSpace(city, undefined, { building: house, floor: 1, inside }, []);
+    const storey = { building: house, floor: 1, inside };
+    const view = sceneCamera(city.bounds, 2, { yaw: 0, tilt: .8, zoom: 2, orbitPan: { x: 4000, y: 0 } }, 800, 600);
+    expect(walkOrigin(view, undefined, storey)).toEqual([house.x, inside.base, house.z]);
+    const room = walkSpace(city, undefined, storey, []);
     expect(room.clear(0, -2)).toBe(true);
     expect(room.clear(0, 0)).toBe(false);
     const step = walkStep(room, [0, 1.5, -2], 0, forward, 8);

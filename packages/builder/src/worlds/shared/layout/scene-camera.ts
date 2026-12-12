@@ -15,6 +15,10 @@ export interface EyeProjection {
   focal: number;
   near: number;
   far: number;
+  /** A first-person shot keeps detail resident around this destination, including on approach. */
+  walkingTo?: Vec3;
+  /** The person looking through this eye, omitted from the drawing. */
+  viewer?: string;
 }
 
 export interface AxisView {
