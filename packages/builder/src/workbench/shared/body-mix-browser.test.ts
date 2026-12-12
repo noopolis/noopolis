@@ -26,9 +26,9 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // A street camera close enough that walkers are drawn as bodies.
+  // The Prins Hendrikkade approach to Nieuwendijk carries the morning crowd through this street view.
   const view = { view: "3d", cityVersion: 2, canvasLayout: 2, focus: project.id, selected: project.id,
-    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, cityAnchor: [0, 0, 0], yaw: .6, tilt: .42, zoom: 60 };
+    orbitPan: { x: 0, y: 0 }, cityTourSeen: true, hideDistrictTitles: true, cityAnchor: [50, 0, -275], yaw: .6, tilt: .42, zoom: 60 };
   await page.addInitScript(({ key, value }) => { sessionStorage.setItem(key, value); }, { key: "noopolis.view.v2." + project.id, value: JSON.stringify(view) });
   const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
@@ -42,7 +42,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   await page.getByRole("button", { name: /^Jump to time/ }).click();
   await page.getByLabel("Target time").fill("08:10");
   await page.getByRole("button", { name: "Jump", exact: true }).click();
-  await page.waitForFunction(() => /08:1\d/.test(document.querySelector(".live-dock .live-time")?.textContent ?? "")
+  await page.waitForFunction(() => /08:10/.test(document.querySelector(".live-dock .live-time")?.textContent ?? "")
     && document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false", undefined, { timeout: 260_000 });
   await page.getByRole("button", { name: "Close session panel" }).click();
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["drawnWalkerRobots"]) > 50, undefined, { timeout: 60_000 });
@@ -72,7 +72,7 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   // Applying redraws the world like any edit that changes what it draws; it comes back at the same paused time.
   await page.locator(".load-progress").waitFor({ state: "detached", timeout: 120_000 });
   await painted(page);
-  assert.match(String(await page.locator(".live-dock .live-time").textContent()), /08:1\d/, "the run keeps its time");
+  assert.match(String(await page.locator(".live-dock .live-time").textContent()), /08:10/, "the run keeps its time");
   const after = await drawn(page);
   if (shots) await page.screenshot({ path: path.join(shots, "apply-mix-after.png") });
   console.log("APPLY MIX", JSON.stringify({ before, after }));
