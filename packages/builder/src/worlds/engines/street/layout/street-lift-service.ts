@@ -64,43 +64,19 @@ function remapVia(via: readonly GateMark[], toStart: number, toEnd: number): Gat
   });
 }
 
-// Each rider peels off the door axis onto a private lane. The sideways step is behind
-// every waiting spot, and the spot itself is never on the axis another rider walks.
-const LOBBY_COLS = 4;
+// Everyone reaches the same lift door before branching left or right along its wall. Each standing bay has
+// its own short approach off that aisle, so a waiting rider cannot block the next bay or the doorway.
 function withLobbySlot(legs: WalkLeg[], slotIndex: number, streetScale: number): WalkLeg[] {
-  if (!legs.length) return legs;
-  const end = legs.at(-1)!.to;
-  const prev = legs.at(-1)!.from;
-  let dx = (end[0] ?? 0) - (prev[0] ?? 0), dz = (end[2] ?? 0) - (prev[2] ?? 0);
-  let along = Math.hypot(dx, dz);
-  if (along < 1e-4) { dx = 0; dz = 1; along = 1; }
-  const pack = pedestrianDiameter * streetScale * 1.5;
-  const col = slotIndex % LOBBY_COLS;
-  const row = Math.floor(slotIndex / LOBBY_COLS);
-  const lateral = (col - (LOBBY_COLS - 1) / 2) * pack;
-  const ux = dx / along, uz = dz / along;
-  const px = -uz, pz = ux;
-  const at = (behind: number, side: number): number[] => [
-    (end[0] ?? 0) - ux * behind + px * side, end[1] ?? 0, (end[2] ?? 0) - uz * behind + pz * side,
-  ];
-  const waitDepth = pack * (1.2 + row * 2.4);
-  const backDepth = waitDepth + pack;
-  const waitAt = at(waitDepth, lateral);
-  const rear = at(backDepth, lateral);
-  const stem = at(backDepth, 0);
-  const dist = (p: number[]) => Math.hypot((p[0] ?? 0) - (end[0] ?? 0), (p[2] ?? 0) - (end[2] ?? 0));
-  let keep = legs.length - 1;
-  while (keep > 0 && dist(legs[keep]!.from) < backDepth) keep--;
-  const branch = legs[keep] ?? legs[0]!;
-  const from = branch.from;
-  const span = Math.max(dist(from), 1e-4);
-  const t = Math.min(1, backDepth / span);
-  const cut = [0, 1, 2].map((i) => (end[i] ?? 0) + ((from[i] ?? 0) - (end[i] ?? 0)) * t);
-  // The cut stays on the incoming leg. Only then do we step onto the axis, so the
-  // path never chords across a spot that is already taken.
-  const hop = (a: number[], b: number[]) => Math.hypot((b[0] ?? 0) - (a[0] ?? 0), (b[1] ?? 0) - (a[1] ?? 0), (b[2] ?? 0) - (a[2] ?? 0));
-  const leg = (a: number[], b: number[]): WalkLeg => ({ ...branch, single: undefined, from: a, to: b, length: Math.max(hop(a, b), 0.01) });
-  return [...legs.slice(0, keep), { ...branch, single: undefined, to: cut, length: hop(from, cut) }, leg(cut, stem), leg(stem, rear), leg(rear, waitAt)];
+  const approach = legs.at(-1);
+  if (!approach) return legs;
+  const { from, to } = approach, dx = to[0]! - from[0]!, dz = to[2]! - from[2]!;
+  const length = Math.hypot(dx, dz), ux = length > 1e-4 ? dx / length : 0, uz = length > 1e-4 ? dz / length : 1;
+  const spacing = pedestrianDiameter * streetScale * 1.5;
+  const side = (slotIndex % 2 ? 1 : -1) * (1 + Math.floor(slotIndex / 2)) * spacing;
+  const turn = [to[0]! - uz * side, to[1]!, to[2]! + ux * side];
+  const bay = [turn[0]! - ux * spacing, turn[1]!, turn[2]! - uz * spacing];
+  return [...legs, { ...approach, single: undefined, from: to, to: turn, length: Math.abs(side) },
+    { ...approach, single: undefined, from: turn, to: bay, length: spacing }];
 }
 
 function ensureLiftService(
