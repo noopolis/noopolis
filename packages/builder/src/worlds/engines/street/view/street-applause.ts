@@ -150,11 +150,12 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
     get shut() { return shut; },
     get now() { return now; },
   };
-  const mapCity = city.mapCity;
+  const mapCity = city.mapCity, first = houses[0]?.building;
+  const around: OpenedHome["at"] | undefined = first ? [first.x, first.z] : undefined;
   return applause;
   function neighbours(minute: number | undefined, elapsed: number): StreetPose[] {
     now = undefined;
-    if (!timeZone || !start || !houses.length || !mapCity) return [];
+    if (!timeZone || !start || !around || !mapCity) return [];
     if (minute === undefined || !cityMapLoaded(mapCity)) return [];
     // The run's day: the minute it began, then whole days since.
     const day = Math.floor((((minute - elapsed) % 1440 + 1440) % 1440 + elapsed) / 1440);
@@ -164,7 +165,7 @@ export function streetApplause(city: StreetScene, project: Society, scale: numbe
       const homes: OpenedHome[] = houses.map(site => ({
         at: [site.building.x, site.building.z], floorY: site.building.frame?.levels[site.floor] ?? 0,
       }));
-      spots = windowSpots(cityMapFor(mapCity, city.mapArea), homes[0]!.at, REACH, homes);
+      spots = windowSpots(cityMapFor(mapCity, city.mapArea), around, REACH, homes);
     }
     const key = occasion.custom.id + "/" + day;
     if (night?.key !== key) {
