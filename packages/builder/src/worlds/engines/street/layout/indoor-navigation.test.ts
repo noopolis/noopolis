@@ -42,8 +42,15 @@ function workshop(town = false) {
   return validateSociety(project);
 }
 
-test("town office couriers walk from upstairs to dispatch within 30 ticks", () => {
-  const project = workshop(true);
+test.each(["starter", "saved"] as const)("town office (%s) couriers walk from upstairs to dispatch within 30 ticks", source => {
+  const town = workshop(true);
+  // Older designs can mark the office by map symbol alone.
+  if (source === "saved") {
+    const root = must(town.teams.find(t => t.id === town.rootGroupId));
+    root.name = "Zeedijk Office";
+    delete root.buildingUse;
+  }
+  const project = source === "saved" ? validateSociety(JSON.parse(JSON.stringify(town))) : town;
   const input = sessionInput(projectFiles(project)), run = createSession(input);
   const steps = Array.from({ length: 30 }, () => run.step());
   const arrivals = steps.flatMap(step => step.events.filter(e => e.kind === "presence.arrived" && e.payload.place === "dispatch"));
@@ -54,6 +61,7 @@ test("town office couriers walk from upstairs to dispatch within 30 ticks", () =
   for (const id of couriers) {
     const start = must(must(locate("upstairs", id)).at), end = must(must(locate("dispatch", id)).at);
     assert.ok(gap(start, end) > 0, id + " has distinct desks");
+    assert.ok(must(steps.at(-1)).sample.occupancy.dispatch?.includes(id), id + " stays at dispatch");
     assert.ok(steps.some(({ frame }) => frame.agents.some(a => a.id === id && a.at &&
       gap(a.at, start) > .01 && gap(a.at, end) > .01)), id + " walks between desks");
   }
