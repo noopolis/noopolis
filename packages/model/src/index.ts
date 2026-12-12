@@ -88,6 +88,7 @@ export * from "./population/merge.ts";
 export * from "./population/draws.ts";
 export * from "./population/compile.ts";
 export * from "./population/catalog.ts";
+export * from "./rumor/index.ts";
 export * from "./registry/entries.ts";
 export * from "./registry/picks.ts";
 export * from "./export/spawnfile.ts";
