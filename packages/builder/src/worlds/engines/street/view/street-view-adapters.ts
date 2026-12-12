@@ -24,15 +24,17 @@ interface PoseSource {
   offstage?: unknown;
   scale?: unknown;
   interiorScale?: unknown;
+  heading?: unknown;
   posture?: unknown;
   inside?: unknown;
 }
 
 export function actorPose(pose: PoseSource | null | undefined): ActorPose | undefined {
   if (!pose) return undefined;
-  const { at, offstage, scale, interiorScale, posture, inside } = pose;
+  const { at, offstage, scale, interiorScale, posture, inside, heading } = pose;
   return {
     ...(at && { at }),
+    ...(typeof heading === "number" && { heading }),
     ...(typeof offstage === "boolean" && { offstage }),
     ...(typeof scale === "number" && { scale }),
     ...(typeof interiorScale === "number" && { interiorScale }),

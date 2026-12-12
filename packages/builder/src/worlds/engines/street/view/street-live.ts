@@ -78,7 +78,7 @@ export interface StreetLive {
   network(overlay: StreetCut | undefined, show: boolean | undefined): StreetCut | undefined;
   stationOccupancy(underground: UndergroundCutSpec, maxDepthMetres?: number): number;
   traffic(overlay: StreetCut | undefined, camera: SceneCamera, selectedId?: string | null): DrawnTraffic;
-  prepare(overlay: StreetCut | undefined): void;
+  prepare(overlay: StreetCut | undefined, viewer?: string): void;
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
 }
@@ -379,7 +379,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       };
     },
     // An agent who left this floor must also disappear from its furnished seats.
-    prepare(overlay) { syncAbsentSeats(overlay, layer.frame, byId, seats); },
+    prepare(overlay, viewer) { syncAbsentSeats(overlay, layer.frame, byId, seats, viewer); },
     paint(overlay) {
       if (!layer.frame) return;
       const open = overlay ? smooth(0.35, 0.8, overlay.amount || 0) : 0;

@@ -17,6 +17,7 @@ export interface OrbitActions {
   minTilt?: number | undefined;
   panOnly?(): boolean;
   orbitOnly?(): boolean;
+  look?(dx: number, dy: number): boolean;
 }
 interface Drag { id: number; x: number; y: number; moved: boolean; button: number; action: "pan" | "orbit" | null }
 
@@ -152,11 +153,12 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
       modifier(isMod(e));
       const nextAction: "pan" | "orbit" =
         press.button === 1 ? "pan" : press.button === 2 ? (actions.panOnly?.() ? "pan" : "orbit") : tool() === "pan" ? "pan" : "orbit";
-      if (nextAction === "pan") {
+      const looking = actions.look?.(dx, dy);
+      if (!looking && nextAction === "pan") {
         actions.pan?.();
         u.orbitPan.x += dx;
         u.orbitPan.y += dy;
-      } else {
+      } else if (!looking) {
         if (press.action !== "orbit") actions.orbitStart?.();
         dragOrbit(u, { yaw: u.yaw, tilt: u.tilt }, -dx, dy);
         u.tilt = clampViewTilt(u.tilt);
