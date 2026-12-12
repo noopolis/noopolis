@@ -9,7 +9,9 @@
 .component-palette .palette-head { flex: none; border-bottom-color: var(--line-subtle); }
 /* The playback dock moves left of the Add dock, so Play stays in reach while adding. */
 @media (min-width: 1001px) {
-  .shell.palette-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: calc(min(452px, calc(100vw - 96px)) + 2 * var(--float-inset)); }
+  .shell.palette-open { --palette-width: min(452px, 40vw); }
+  .shell.palette-open .inspector.component-palette { width: var(--palette-width); }
+  .shell.palette-open[data-page="map"] .editor-deck [data-pane="world"] .live-mount { right: calc(var(--palette-width) + 2 * var(--float-inset)); }
   /* Its place is where the gesture hint sits on a laptop; while adding, the hint gives way. */
   .shell.palette-open[data-page="map"] .map-panel .gesture-hint { display: none; }
 }
