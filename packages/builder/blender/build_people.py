@@ -5,8 +5,10 @@ import subprocess
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
+from people_sections import BUILDS
 from people_mesh import JOINTS, Model, armature
 from people_tailoring import shape_rings, shirt, neck, leg, shoes
+from people_anatomy import trunk, contour, leg_section, leg_point
 from people_arms import arms, bare_arms
 from people_figure import figures
 from body_glb import write_glb
@@ -25,7 +27,7 @@ def torso(model, kind):
         (.397, -.006, .034, hip * .44, 1),
         (.446, -.005, .064, hip * .88, 1),
         (.461, -.003, .069, hip * .93, 1),
-        (.49, .001, .075, hip * 1.01, (1, 2, .12)),
+        (.49, .001, .073, hip * .98, (1, 2, .12)),
         (.523, .003, .069, waist * 1.07, (1, 2, .4)),
         (.56, .001, .064, waist, (1, 2, .78)),
         (.596, .001, .067, waist * 1.055, 2),
@@ -44,9 +46,14 @@ def torso(model, kind):
         rings[-4:] = [(.746, -.005, .059, .113, 2), (.755, -.006, .055, .112, 2), (.763, -.006, .051, .104, 2),
                       (.768, -.005, .049, .095, 2), (.774, -.004, .045, .078, 2), (.78, -.004, .039, .055, 2)]
         rings = shape_rings(rings, .026)
-    model.loft("top", [(height, ahead - lean * max(0, 1 - abs(height - .687) / .12), 0, deep, wide, joint)
-                       for height, ahead, deep, wide, joint in rings], 22 if model.fine else 8, .975,
-               sculpt=shirt(kind, model.fine))
+    def cloth(x, y, z, angle):
+        x, z = tailor(x, y, z, angle)
+        return contour(x, y, z, math.cos(angle)) if kind != "child" else x, z
+
+    tailor = shirt(kind, model.fine)
+    model.loft("top", [(y, x - lean * max(0, 1 - abs(y - .687) / .12), 0,
+                        *trunk(kind, y, deep, wide, .006), joint)
+                       for y, x, deep, wide, joint in rings], 18 if model.fine else 8, .975, sculpt=cloth)
     if model.fine:
         neck(model, kind)
         return
@@ -61,24 +68,33 @@ def legs(model):
     for side, hip in [(-1, 10), (1, 13)]:
         knee, ankle = hip + 1, hip + 2
         across = side * .051
-        thigh = [(.24, .012, .031, .028675, (hip, knee, .5)), (.263, .01, .034, .032, (hip, knee, .15)),
-                 (.314, .008, .044, .042, hip), (.363, .004, .052, .047, hip), (.401, -.002, .058, .05, hip),
-                 (.438, -.005, .061, .051, (hip, 1, .32)), (.475, -.006, .049, .042, 1)]
-        calf = [(.046, .001, .024, ankle), (.073, -.002, .019, (knee, ankle, .2)), (.107, -.005, .021, knee),
-                (.148, -.009, .03, knee), (.181, -.006, .034, knee), (.202, .003, .034, knee),
-                (.224, .009, .029, (knee, hip, .25)), (.24, .012, .031, (hip, knee, .5))]
+        thigh = [(.24, .012, *leg_section(.24), (hip, knee, .5)),
+                 (.263, .01, *leg_section(.263), (hip, knee, .15)),
+                 (.314, .008, *leg_section(.314), hip), (.363, .004, *leg_section(.363), hip),
+                 (.401, -.002, .058, .05, hip), (.438, -.005, .061, .051, (hip, 1, .32)),
+                 (.475, -.006, .049, .042, 1)]
+        calf = [(.046, .001, .024, .022, ankle), (.073, -.002, *leg_section(.073), (knee, ankle, .2)),
+                (.107, -.005, *leg_section(.107), knee), (.148, -.009, *leg_section(.148), knee),
+                (.181, -.006, *leg_section(.181), knee), (.202, .003, *leg_section(.202), knee),
+                (.224, .009, *leg_section(.224), (knee, hip, .25)), (.24, .012, *leg_section(.24), (hip, knee, .5))]
         if not model.fine:
             thigh = [thigh[index] for index in (0, 3, 5, 6)]
             calf = [calf[index] for index in (0, 4, 7)]
         else:
-            calf.insert(1, (.052, .001, .0245, ankle))
-            thigh, calf = shape_rings(thigh, .009), shape_rings(calf, .009)
+            calf.insert(1, (.052, .001, .0245, .022, ankle))
+            thigh, calf = shape_rings(thigh, .019), shape_rings(calf, .019)
+        tailoring = leg(side)
+
+        def sculpt(x, y, z, a):
+            x, z = leg_point(x, y, z, a, side)
+            return tailoring(x, y, z, a) if model.fine else (x, z)
+
         # No internal caps at the knee. The shared loop has identical weights,
         # even where shorts change paint from fabric to skin.
         model.loft("lower", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in thigh],
-                   16 if model.fine else 6, sculpt=leg(side) if model.fine else None, cap_bottom=False)
-        model.loft("shin", [(height, ahead, across, radius, radius * .925, joint) for height, ahead, radius, joint in calf],
-                   16 if model.fine else 6, sculpt=leg(side) if model.fine else None, cap_top=False)
+                   14 if model.fine else 6, sculpt=sculpt, cap_bottom=False)
+        model.loft("shin", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in calf],
+                   14 if model.fine else 6, sculpt=sculpt, cap_top=False)
         if model.fine:
             shoes(model, across, ankle)
             continue
@@ -301,7 +317,7 @@ def main():
         bags(model)
         quilt(model)
         path = directory / ("people-" + level + ".glb")
-        write_glb(path, list(model.meshes.items()), {"joints": JOINTS}, generator="noopolis blender/build_people.py")
+        write_glb(path, list(model.meshes.items()), {"joints": JOINTS, "builds": BUILDS}, generator="noopolis blender/build_people.py")
         if fine:
             subprocess.run(["node", str(Path(__file__).parent.parent / "scripts/pack-people.mjs"), str(path)], check=True)
         print(level, path.stat().st_size, {name: sum(len(part[3]) for part in pieces) for name, pieces in model.meshes.items()})

@@ -8,7 +8,8 @@
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
 import { fresh, NightLight, paintTile, renderList, scissored } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
-import { AxisCamera, towardViewer } from "./axis-camera.ts";
+import { sceneSurfacePoint } from "./scene-surface-point.ts";
+import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
 import { SkyDraws } from "./sky-draws.ts";
@@ -35,6 +36,7 @@ import { noteFrame } from "./quality.ts";
 
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
+  surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
@@ -82,7 +84,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
   const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
-  let usedMeshes = 0, usedLines = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
+  let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
   function emitTo(target: Object3D[], geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
@@ -303,6 +305,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         const lineAlpha = 0.22 * closeFade;
         if (ghosts.lines?.length && lineAlpha > 0.01) emit(whole(ghosts.lines), materials.ghost(true, lineAlpha), true, lifted);
       }
+      surfaceCount = list.length; // Pick through weather and sky.
       if (frame.atmosphere) weather.emit(frame.atmosphere, materials, emit);
       sky.emit(emit);
       moon.sync(frame, list, canvas);
@@ -332,6 +335,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       }
       bodies.end();
     },
+    surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
     warm() {
       programs.clear(); pendingUse.length = 0;

@@ -5,7 +5,7 @@ import type { WorldPoint } from "../../worlds/contract/index.ts";
 import { worldSpace, type DebugHost } from "./debug-host.ts";
 import { pointerText, readingRows, type DebugReading } from "./pointer-text.ts";
 import type { DebugPointer } from "./pointer.ts";
-import { takeReading, type Picked } from "./reading.ts";
+import { markerAt, takeReading, type Picked } from "./reading.ts";
 import { restorePointer } from "./restore.ts";
 
 type RestoreState = "none" | "running" | "done" | "partial";
@@ -60,7 +60,7 @@ function useMarker(host: DebugHost, picked: Picked | null, marker: React.RefObje
     let frame = 0;
     const place = (): void => {
       const ring = marker.current, space = worldSpace(), world = host.world();
-      const found = picked && (world?.where(picked.probe.id) ?? picked.probe.at);
+      const found = picked && markerAt(world, picked.probe);
       const at = found && world?.screen(found);
       if (ring) {
         ring.hidden = !at || !space;
