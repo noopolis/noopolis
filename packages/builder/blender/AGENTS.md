@@ -39,7 +39,11 @@ Commit both `people-mid.glb` and `people-near.glb` with the scripts. A body face
 starting at 1. COLOR_0 holds shade, two joint numbers in bytes and the weight of the second joint. The renderer
 fits the parts to the build and seat before instancing them. The head frame carries hats, hair and expressions.
 The renderer adds a jaw under the head after the last exported joint. It weights the lower lip and chin at fit time.
-The close kit uses lossless EXT_meshopt_compression via scripts/pack-people.mjs. Run pnpm install before rebuilding.
+The close kit uses EXT_meshopt_compression via scripts/pack-people.mjs. Triangle indices can rotate cyclically.
+`people_arms.py` shares hands between sleeves and bare arms. `people_figure.py` joins the leg openings,
+briefs and pumps at identical positions and skin weights. The two people GLBs use only original Noopolis
+procedural geometry and colours from these scripts, under the repository MIT license. No third-party mesh,
+texture or morph data is included. Run pnpm install before rebuilding.
 Close meshes use the right edge of atlas tile 0 for grain. Negative surface W selects skin, hair, cloth, eyes or lips in person-surface.ts.
 `look-portrait.ts` samples the close head surface to fit the eyelids, eyes, brows and lips. After changing the head,
 check both open and closed eyes in `people-motion.test.ts`. The plain crowd model needs no download.

@@ -1,4 +1,4 @@
-"""Fitted lingerie and pumps in the shared standing frame."""
+"""A plain bra, briefs and pumps in the shared standing frame."""
 import math
 
 from people_tailoring import mound, shape_rings
@@ -28,20 +28,22 @@ def surface(model, rows, paints, shade=1, caps=False):
 
 
 def leg_angles(fine):
-    outer, inner = (24, 8) if fine else (8, 2)
+    outer, inner = (20, 8) if fine else (8, 2)
     start = -math.pi / 3
     return ([start + (math.pi - 2 * start) * i / outer for i in range(outer + 1)]
             + [math.pi - start + (math.pi + 2 * start) * i / inner for i in range(1, inner)])
 
 
 def opening(angle, side):
-    c, s = math.cos(angle), math.sin(angle)
-    inner = -math.sqrt(3) / 2
-    outward = max(0, s - inner)
-    # The two leg openings share the gusset's inner edge.
-    x = .062 * c + (.003 + .006 * c) * min(1, outward / .45)
-    y = .397 + .048 * abs(c) + .078 * (outward / (1 - inner)) ** 2.5
-    return x, y, side * .058 * outward, 1
+    # The outer arc maps to half the pelvis. Both inner arcs follow the same
+    # centre line, in the same bone, down to the lowest point of the gusset.
+    t = (angle + math.pi / 3) / (5 * math.pi / 3)
+    if t >= 1 or t <= 0:
+        u = 2 * math.cos(angle)
+        return .056 * u, .406 + .022 * u * u, 0, 1
+    c, s = math.cos(math.pi * t), math.sin(math.pi * t)
+    x = (.056 + .024 * s) * c - .006 * s
+    return x, .428 + .047 * s ** 1.65, side * .109 * s, 1
 
 
 def brief_edge(angles):
@@ -54,8 +56,8 @@ def torso_point(angle, y, ahead, depth, width, joint, full, raised=0):
     c, s = math.cos(angle), math.sin(angle)
     x, z = ahead + depth * c, width * s
     # Broad soft volumes, with the cup shape falling away toward the sternum and armpit.
-    x += (.051 if full else .042) * max(0, c) * mound(abs(z), .045, .032) * mound(y, .672, .041)
-    x -= .011 * max(0, -c) * mound(abs(z), .045, .034) * mound(y, .481, .037)
+    x += (.042 if full else .031) * max(0, c) * mound(abs(z), .043, .039) * mound(y, .661, .041)
+    x -= .007 * max(0, -c) * mound(abs(z), .045, .034) * mound(y, .461, .039)
     x += .007 * max(0, c) * mound(y, .527, .039)
     x -= .004 * max(0, c) * mound(y, .748 - abs(z) * .17, .01)
     return x + raised * c, y, z + raised * s, joint
@@ -63,23 +65,23 @@ def torso_point(angle, y, ahead, depth, width, joint, full, raised=0):
 
 def torso_rows(fine, full):
     extra = 1 if full else 0
-    hips, waist, rib = .106 + .012 * extra, .080 + .010 * extra, .087 + .005 * extra
+    hips, waist, rib = .106 + .004 * extra, .074 + .006 * extra, .084 + .005 * extra
     # Rows 0 to 3 shape the briefs. Rows 7 to 12 trace the bra.
     rows = [
-        (.486, -.005, .066, (hips + .107) / 2, 1),
-        (.493, -.003, .069, hips * .99, (1, 2, .12)),
-        (.502, -.003, .070, hips * .965, (1, 2, .2)),
-        (.508, -.002, .069, hips * .943, (1, 2, .24)),
-        (.523, .002, .067, waist * 1.09, (1, 2, .4)),
-        (.56, .001, .061 + .005 * extra, waist, (1, 2, .78)),
-        (.596, .001, .063, rib * .975, 2),
+        (.481, -.006, .071, hips, 1),
+        (.49, -.005, .071, hips * .976, (1, 2, .12)),
+        (.498, -.004, .07, hips * .946, (1, 2, .2)),
+        (.511, -.003, .068, hips * .895, (1, 2, .24)),
+        (.532, -.002, .062, waist * 1.075, (1, 2, .4)),
+        (.555, -.003, .058 + .005 * extra, waist, (1, 2, .78)),
+        (.584, -.002, .061, rib * .957, 2),
         (.621, .001, .066, rib, 2),
         (.628, .002, .066, rib, 2),
         (.642, .002, .068, rib * 1.035, 2),
         (.667, .002, .069, rib * 1.095, 2),
         (.693, .001, .069, rib * 1.13, 2),
         (.708, .0, .068, rib * 1.15, 2),
-        (.734, -.003, .064, .1025, 2),
+        (.709, -.002, .065, .101, 2),
         (.746, -.005, .059, .113, 2),
         (.755, -.006, .055, .112, 2),
         (.763, -.006, .051, .104, 2),
@@ -89,12 +91,12 @@ def torso_rows(fine, full):
     ]
     if fine:
         return list(enumerate(rows))
-    return [(i, rows[i]) for i in (0, 2, 3, 5, 7, 8, 10, 11, 12, 14, 16, 19)]
+    return [(i, rows[i]) for i in (0, 2, 4, 5, 7, 8, 10, 11, 12, 13, 16, 19)]
 
 
 def bra_line(angle, full):
     c, s = max(0, math.cos(angle)), abs(math.sin(angle))
-    return .647 + (.071 if full else .063) * mound(s, .64, .37) * c - .002 * c
+    return .65 + c * (.022 + (.043 if full else .038) * mound(s, .66, .39))
 
 
 def fitted_torso(model, name, full):
@@ -110,27 +112,35 @@ def fitted_torso(model, name, full):
             c = math.cos(angle)
             y = level
             if index < 4:
-                y -= .010 * c * c
+                y -= .01 * c * c
             if 7 <= index <= 12:
                 low = .619 + .011 * (1 - max(0, c))
                 top = bra_line(angle, full)
-                fraction = {7: 0, 8: .15, 9: .32, 10: .62, 11: .92, 12: 1}[index]
+                fraction = {7: 0, 8: .15, 9: .33, 10: .53, 11: .77, 12: 1}[index]
                 y = low + (top - low) * fraction
-            relief = .001 if index < 4 else .0017 if 7 <= index <= 12 else 0
+            if index == 13:
+                y = .68 + .033 * max(0, c)
+            relief = .0007 if index < 3 or 8 <= index <= 12 else 0
             points.append(torso_point(angle, y, ahead, depth, width, joint, full, relief))
+        if model.fine and index in (10, 11, 12, 13, 14):
+            # Follow the rib cage across the changing height of the cup.
+            mid = []
+            for angle, a, b in zip(angles, rows[-1], points):
+                y = (a[1] + b[1]) / 2
+                mid.append(torso_point(angle, y, ahead, depth, width, joint, full))
+            rows.append(mid)
+            paints.append(["top" if index <= 12 else "skin"] * count)
         rows.append(points)
-        paint = ("lower" if index < 2 else "lace" if index == 2 else
-                 "top" if index in (9, 10, 11) else "lace" if index in (8, 12) else "skin")
+        paint = "lower" if index <= 2 else "top" if 8 <= index <= 12 else "skin"
         paints.append([paint] * count)
     surface(model, rows, paints)
-    neck_rings = [(.765, -.006, .036, .043, 2), (.782, -.005, .04, .05, 2),
-                  (.791, -.005, .036, .039, (2, 3, .26)), (.804, -.005, .032, .032, (2, 3, .5)),
-                  (.82, -.004, .031, .031, (3, 2, .24)), (.837, -.002, .031, .03, 3),
-                  (.866, .005, .029, .028, 3)]
-    if not model.fine:
-        neck_rings = [neck_rings[i] for i in (0, 2, 4, 6)]
-    model.loft("skin", [(y, x, 0, d * .905, w * .905, j) for y, x, d, w, j in neck_rings],
-               24 if model.fine else 8, .93)
+    # Continue directly into the neck. A second capped neck would leave
+    # a gap above the shoulder line and a hard crease under the jaw.
+    neck = [(.789, -.005, .039, .04, (2, 3, .2)), (.802, -.006, .032, .031, (2, 3, .45)),
+            (.821, -.003, .028, .028, (3, 2, .22)), (.855, .006, .027, .026, 3)]
+    neck_rows = [rows[-1]] + [[(x + d * math.cos(a), y, w * math.sin(a), j) for a in angles]
+                              for y, x, d, w, j in (neck if model.fine else neck[1::2])]
+    surface(model, neck_rows, [["skin"] * count] * (len(neck_rows) - 1))
     straps(model, rows)
 
 
@@ -143,7 +153,7 @@ def straps(model, rows):
                 t = (z - a[2]) / (b[2] - a[2])
                 hits.append(tuple(a[i] + t * (b[i] - a[i]) for i in range(2)))
         x, y = (max if front else min)(hits)
-        return x + (.0028 if front else -.0028), y + .0013, z
+        return x + (.002 if front else -.002), y + .0013, z
 
     def crown(z):
         lower = max(rows[-2], key=lambda vertex: abs(vertex[2]))
@@ -151,31 +161,26 @@ def straps(model, rows):
         t = (abs(z) - abs(lower[2])) / (abs(upper[2]) - abs(lower[2]))
         return lower[0] + t * (upper[0] - lower[0]), lower[1] + t * (upper[1] - lower[1]) + .002, z
 
-    ribbons = [("top", (.060, .072))]
-    if model.fine:
-        ribbons = [("lace", (.060, .062)), ("top", (.062, .070)), ("lace", (.070, .072))]
     for side in (-1, 1):
-        for paint, bounds in ribbons:
-            start = -9 if model.fine else -5
-            edges = [[at(row, side * z, True) for row in rows[start:-1]]
-                     + [crown(side * z)] + [at(row, side * z, False) for row in reversed(rows[start:-1])]
-                     for z in bounds]
-            points = [point for edge in edges for point in edge]
-            length = len(edges[0])
-            faces = [(a, b, c) for i in range(length - 1)
-                     for a, b, c in ((i, i + 1, i + length), (i + 1, i + length + 1, i + length))]
-            if side > 0:
-                faces = [(a, c, b) for a, b, c in faces]
-            model.build(paint, points, faces, [2] * len(points), 1)
+        start = -11 if model.fine else -4
+        edges = [[at(row, side * z, True) for row in rows[start:-1]]
+                 + [crown(side * z)] + [at(row, side * z, False) for row in reversed(rows[start:-1])]
+                 for z in (.057, .066)]
+        points = [point for edge in edges for point in edge]
+        length = len(edges[0])
+        faces = [(a, b, c) for i in range(length - 1)
+                 for a, b, c in ((i, i + 1, i + length), (i + 1, i + length + 1, i + length))]
+        if side > 0:
+            faces = [(a, c, b) for a, b, c in faces]
+        model.build("top", points, faces, [2] * len(points), 1)
 
 
-def pumps(model, across, ankle):
-    count = 24 if model.fine else 8
+def pumps(model, across, ankle, angles, rim):
+    count = len(angles)
     rows = []
-    for step in (range(5) if model.fine else (0, 2, 4)):
+    for step in (range(4) if model.fine else (0, 2)):
         row = []
-        for i in range(count):
-            angle = math.tau * i / count
+        for angle in angles:
             c, s = math.cos(angle), math.sin(angle)
             x = .036 + .074 * c
             z = .030 * s * (1 - .41 * max(0, c) - .22 * max(0, -c))
@@ -189,10 +194,11 @@ def pumps(model, across, ankle):
                 x, z = .035 + .073 * c, z * 1.03
                 y = sole + .009
             else:
-                x, z = .006 + (.037 if step == 3 else .033) * c, .024 * s
-                y = .059 - .011 * c + (.002 if step == 4 else 0)
+                x, z = .006 + .034 * c, .024 * s
+                y = .055 - .011 * c
             row.append((x, y, across + z, ankle))
         rows.append(row)
+    rows.append(rim)
     surface(model, rows, [["shoe"] * count] * (len(rows) - 1), caps=True)
     model.loft("shoe", [(0, -.031, across, .0034, .0032, ankle),
                         (.006, -.031, across, .0033, .0031, ankle),
@@ -208,36 +214,41 @@ def heeled_legs(model):
         across = side * .051
         knee, ankle = hip + 1, hip + 2
         rings = [
-            (.048, .001, .023, .022, ankle),
-            (.073, -.002, .022, .020, (knee, ankle, .2)),
-            (.107, -.004, .023, .021, knee),
-            (.148, -.005, .029, .026, knee),
-            (.185, -.003, .033, .030, knee),
-            (.206, .003, .034, .031, knee),
-            (.227, .009, .032, .030, (knee, hip, .25)),
-            (.24, .012, .035, .032375, (hip, knee, .5)),
-            (.266, .011, .036, .035, (hip, knee, .15)),
-            (.312, .008, .041, .039, hip),
-            (.334, .006, .045, .042, hip),
-            (.346, .005, .047, .044, hip),
-            (.38, .002, .052, .047, hip),
-            (.409, -.003, .057, .050, (hip, 1, .2)),
+            (.058, .001, .021, .018, ankle),
+            (.073, -.002, .019, .016, (knee, ankle, .2)),
+            (.107, -.005, .021, .019, knee),
+            (.148, -.009, .031, .027, knee),
+            (.179, -.005, .035, .031, knee),
+            (.206, .003, .031, .028, knee),
+            (.227, .009, .028, .026, (knee, hip, .25)),
+            (.24, .012, .03, .028, (hip, knee, .5)),
+            (.266, .012, .033, .033, (hip, knee, .15)),
+            (.295, .009, .039, .038, hip),
+            (.331, .007, .048, .044, hip),
+            (.364, .002, .054, .049, (hip, 1, .075)),
+            (.392, -.001, .058, .05, (hip, 1, .38)),
         ]
         if model.fine:
             rings = list(shape_rings(rings, .018))
         else:
-            rings = [rings[i] for i in (0, 4, 7, 10, 11, 13)]
+            rings = [rings[i] for i in (0, 2, 4, 7, 10, 12)]
         rows = []
         for y, ahead, depth, width, joint in rings:
-            rows.append([(ahead + depth * math.cos(a), y, across + side * width * math.sin(a), joint)
-                         for a in angles])
+            ring = []
+            for a in angles:
+                c, s = math.cos(a), math.sin(a)
+                # The calf peaks higher on the inside. The patella projects in front.
+                x = ahead + depth * c + .004 * max(0, c) * mound(y, .24, .014)
+                z = across + side * (width * s - .003 * mound(y, .183, .041)
+                                     + .003 * mound(y, .318, .055))
+                ring.append((x, y - .007 * c if joint == ankle else y, z, joint))
+            rows.append(ring)
         rows.append([opening(a, side) for a in angles])
         if side < 0:
             rows = [list(reversed(row)) for row in rows]
-        paints = [["shin" if y < .334 else "lace" if y < .346 else "skin"] * len(angles)
-                  for y, *_ in rings]
+        paints = [["skin"] * len(angles)] * len(rings)
         surface(model, rows, paints)
-        pumps(model, across, ankle)
+        pumps(model, across, ankle, angles if side > 0 else [-a for a in reversed(angles)], rows[0])
 
 
 def figures(model):

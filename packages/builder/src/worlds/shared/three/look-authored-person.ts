@@ -142,17 +142,17 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   // A window figure's set in its own colours; white and neon glow after dusk under the window's black light.
   if (outfit) {
     const fabric = (hex: string): Material => outfit.glow ? selfLit(hex) : hex;
-    Object.assign(palette, { top: fabric(outfit.set), lower: fabric(outfit.set), lace: fabric(outfit.trim), lips: outfit.lips, shoe: outfit.shoes });
+    Object.assign(palette, { top: fabric(outfit.set), lower: fabric(outfit.set), lips: outfit.lips, shoe: outfit.shoes });
   }
   // The authored figure in its lingerie and heels, where the kit has it; a robe keeps the plain torso it is cut for.
   const figure = !!outfit && !coat && file.meshes.has("figure"), heels = !!outfit && file.meshes.has("legs-heels");
-  const outfitKey = outfit ? "/" + [outfit.set, outfit.trim, outfit.glow, outfit.lips, outfit.shoes].join(",") : "";
+  const outfitKey = outfit ? "/" + [outfit.set, outfit.glow].join(",") : "";
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
     const authored = name.startsWith("figure") || name === "legs-heels";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (repaint || authored ? outfitKey : ""), base, (sink, weights) => {
+      + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -199,9 +199,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;
         // The canvas reads one paint per face. Keep the precise baked light in the corner shades for the GPU.
         // Rounding light to a different RGB byte on each face otherwise splits almost every smooth vertex.
-        // Stockings run from the shoe up to their band; on bare legs the band is skin.
-        const stocking = name === "legs-heels" && (paint === "lace" || paint === "skin" && height < .334);
-        const material = stocking ? (underwear?.stockings ? shin : skin) : palette[paint]!;
+        const material = palette[paint]!;
         const light = surfaceLight(triangle[0]!, triangle[1]!, triangle[2]!);
         const unit = material === tinted ? 255 : 200;
         const flat = Math.min(1, Math.round(a * light * unit) / unit), ratio = light / flat;
@@ -218,8 +216,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   };
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
-  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), part(close && long ? "arms-long" : "arms", top + long),
-    heels ? part("legs-heels", "/" + underwear.stockings) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
+  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top + long),
+    heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
   const carry: Carry = {};

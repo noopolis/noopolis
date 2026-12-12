@@ -6,7 +6,8 @@ from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
 from people_mesh import JOINTS, Model, armature
-from people_tailoring import shape_rings, shirt, neck, sleeve, forearm, leg, shoes
+from people_tailoring import shape_rings, shirt, neck, leg, shoes
+from people_arms import arms, bare_arms
 from people_figure import figures
 from body_glb import write_glb
 
@@ -53,70 +54,6 @@ def torso(model, kind):
                         (.86, .006, 0, .029, .028, 3)])
     model.loft("collar", [(.775, -.003, 0, .043, .061, 2), (.786, -.003, 0, .039, .048, 2),
                           (.79, -.003, 0, .037, .043, 2)], shade=.77)
-
-
-def arms(model, long=False):
-    model.select("arms-long" if long else "arms")
-    for side, arm in [(-1, 4), (1, 7)]:
-        across = side * .112
-        elbow, wrist = arm + 1, arm + 2
-        upper = [
-            (.64, -.018, across, .030, .028, arm),
-            (.68, -.014, across - side * .003, .03, .028, arm),
-            (.712, -.01, across - side * .005, .033, .03, arm),
-            (.737, -.006, across - side * .006, .035, .029, (arm, 2, .24)),
-            (.752, -.005, across - side * .009, .03, .027, (arm, 2, .65)),
-            (.763, -.005, across - side * .012, .022, .021, 2),
-            (.769, -.005, across - side * .017, .012, .012, 2),
-        ]
-        shoulder = across
-        across = side * .118
-        lower = [
-            (.422, .015, .016, wrist),
-            (.436, .012, .017, (elbow, wrist, .18)),
-            (.478, .002, .021, elbow),
-            (.521, -.009, .027, elbow),
-            (.543, -.015, .028, (elbow, arm, .08)),
-            (.57, -.024, .024, (elbow, arm, .5)),
-            (.588, -.023, .025, (arm, elbow, .19)),
-            (.614, -.02, .028, arm),
-            (.64, -.018, .029, arm),
-        ]
-        if not model.fine:
-            upper = [upper[index] for index in (0, 3, 5, 6)]
-            lower = [lower[index] for index in (0, 3, 5, 8)]
-        if model.fine:
-            upper = list(shape_rings(upper))
-            if long:
-                lower[0:1] = [(.42, .015, .016, wrist), (.421, .015, .019, wrist),
-                              (.43, .013, .02, (elbow, wrist, .4)), (.432, .013, .018, (elbow, wrist, .3))]
-            lower = list(shape_rings(lower, .006))
-            if long:
-                lower = list(shape_rings(lower, .007))
-            cuff = (across + shoulder) / 2
-            model.loft("top", [(.637, -.018, cuff, .032, .029, arm), (.639, -.018, cuff, .033, .03, arm),
-                               (.646, -.018, cuff, .033, .03, arm), (.648, -.018, cuff, .032, .029, arm)],
-                       22, shade=.86)
-        model.loft("top", upper, 24 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
-        model.loft("sleeve", [(height, ahead, across, radius, radius * .9, joint)
-                              for height, ahead, radius, joint in lower], 22 if model.fine else 6,
-                   sculpt=forearm(side, long) if model.fine else None)
-        model.loft("skin", [(.371, .026, across, .016, .009, wrist), (.386, .023, across, .021, .011, wrist),
-                            (.404, .02, across, .021, .013, wrist), (.428, .014, across, .015, .012, wrist)],
-                   16 if model.fine else 5, .76)
-        model.loft("skin", [(.373, .047, across - side * .008, .004, .004, wrist),
-                            (.38, .046, across - side * .007, .007, .007, wrist),
-                            (.397, .038, across - side * .005, .009, .008, wrist),
-                            (.408, .031, across, .007, .007, wrist)], 8 if model.fine else 4)
-        if model.fine:
-            for index, end in enumerate((.346, .339, .336, .34)):
-                ahead = .01 + index * .01
-                model.loft("skin", [(end, ahead + .008, across - side * .008, .003, .003, wrist),
-                                    (end + .005, ahead + .007, across - side * .006, .0048, .005, wrist),
-                                    (.365, ahead + .003, across, .005, .007, wrist),
-                                    (.385, ahead, across, .0055, .008, wrist)], 7)
-        else:
-            model.oval("skin", (.029, .363, across), (.019, .026, .009), wrist)
 
 
 def legs(model):
@@ -355,6 +292,7 @@ def main():
             arms(model, True)
         legs(model)
         figures(model)
+        bare_arms(model)
         head(model)
         hats(model)
         garments(model)
