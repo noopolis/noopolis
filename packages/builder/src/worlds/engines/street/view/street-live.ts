@@ -33,7 +33,7 @@ import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
 import { createStreetWalkers } from "./street-walkers.ts";
 import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
-import { createIdlePreparer } from "./street-idle-prepare.ts";
+import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-prepare.ts";
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 import { streetApplause, type ApplauseNow } from "./street-applause.ts";
@@ -88,7 +88,8 @@ export const countRecordedCohortWalkers = (
 ): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
-  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
+  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
+  const guests = catchUpPreparer(() => lookup.catchUp());
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -153,7 +154,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
     let anchor = byPlace.get(key);
-    if (!anchor) byPlace.set(key, anchor = lookup(key, id));
+    if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
     return anchor;
   }
   return {
@@ -387,7 +388,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     },
     dispose() {
       sirens?.(0, []);
-      preparer.dispose();
+      preparer.dispose(); guests.dispose();
       walkGait.reset();
       sentimentTracker.reset();
       cachedSentimentFrame = null;
