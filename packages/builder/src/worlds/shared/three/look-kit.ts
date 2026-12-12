@@ -26,6 +26,7 @@ const models = new Map<string, CityMesh>();
 // close-up parts again the next time it is seen close, within the frames' build budget. A look keeps what it built
 // only through a memo the cache holds (`heldMemo`), so letting go frees them.
 const detailCap = 1_200_000;
+const maxDetailMemos = 256;
 let detailCorners = 0;
 const detailKeys = new Set<string>(), memos = new Set<object>();
 
@@ -33,6 +34,8 @@ const detailKeys = new Set<string>(), memos = new Set<object>();
 export function heldMemo<T extends object>(ref: { memo?: WeakRef<T> }, make: () => T): T {
   let memo = ref.memo?.deref();
   if (!memo || !memos.has(memo)) {
+    // Shared mesh parts can stay below the corner cap while thousands of individual appearance records accumulate.
+    if (memos.size >= maxDetailMemos) memos.delete(memos.values().next().value!);
     memos.add(memo = make());
     ref.memo = new WeakRef(memo);
   }
