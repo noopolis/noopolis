@@ -40,6 +40,8 @@ export interface CityFilmDeps {
   /** Sets the tilt the follow's eye in the sky frames with. */
   tilt(tilt: number): void;
   tilesPending(): number;
+  /** The place whose inside a person's body is in, if any. */
+  inside(id: string): string | undefined;
   writer?: FilmWriter | undefined;
   pace(speed: number | null): void;
   /** Jumps the live clock ahead to a minute of the day. */
@@ -61,6 +63,8 @@ const CACHE_CHECK_MS = 2500, SETUP_HOLD_MS = 30000;
 // The clock's pace while it jumps (its last steps land near the minute asked for), before the story and after the
 // family meets, and how far a new pace must differ from the last to be asked for.
 const JUMP = 1, CALM = 6, PACE_STEP = 1.25, PACE_EVERY_MS = 1500;
+// How long into the arrival shot the pace aims the walk's last step: the body is inside the place a little before it.
+const ARRIVE_LATE_S = 10;
 // The minutes still asked of the clock when the leaver is late, so it keeps moving until they set out.
 const LATE = 3;
 const SLOW_DRIFT: Drift = { yaw: .02, zoom: .99 }, OPEN_DRIFT: Drift = { yaw: .03, zoom: .985 };
@@ -85,7 +89,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
   // Whether the shot on screen looks in through a window, so its cut waits for the floor to open.
   let inside = false;
   // leftAt: the minute the film first saw the leaver walking (a walker's own departure time may be an earlier trip's).
-  let left = false, leftAt = 0, arrived = false, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
+  let left = false, leftAt = 0, arrived = false, skipped = 0, paced = 0, pacedAt = 0, bubble: FilmBubble | null = null, filled = false;
   // The model's setup on the GPU, started only while the screen is dark, and when it started.
   let setup: Promise<boolean> | null = null, setupDone = false, setupFrom = 0;
   const setUp = (): void => {
@@ -124,7 +128,8 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     const a = leaver();
     if (!a) return;
     if (a.moving && !left) { left = true; leftAt = frameMinute(raw) ?? 0; }
-    if (left && !a.moving && a.place === story.meet.id) arrived = true;
+    // In the meeting place counts: a walk may end with steps inside, past its door.
+    if (left && (!a.moving && a.place === story.meet.id || d.inside(story.leaver.id) === story.meet.id)) arrived = true;
   }
   // The pace that brings the next story moment where the film wants it: the leaver setting out as the look in at home
   // ends, and arriving as the descent on the meeting place begins.
@@ -144,7 +149,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     else if (!arrived) {
       const a = leaver(), p = a?.progress ?? 0, gone = Math.max(.5, minute - leftAt);
       const rest = p > .05 ? Math.max(.3, gone * (1 - p) / p) : story.minutes;
-      want = filmPace(rest, ahead("arrive") + 3, 2, 40);
+      want = filmPace(rest, ahead("arrive") + ARRIVE_LATE_S, 2, 40);
     }
     const now = performance.now();
     if (paced && Math.max(want / paced, paced / want) < PACE_STEP) return;
@@ -215,7 +220,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     index = next;
     const shot = shots[index];
     if (!shot) return finish();
-    if (over(shot)) { carry(shot); return begin(index + 1); }
+    if (over(shot)) { skipped++; carry(shot); return begin(index + 1); }
     // The opening card also waits to learn whether the browser model is in the cache: if it is, the card hides its setup.
     const hold = index === 0 && !!d.writer?.loading();
     if (shot.at && (hold || !near(shot.at.minute))) {
@@ -243,7 +248,9 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
     bubble = null;
     filled = false;
     pane.dataset["tourShot"] = shot.id;
-    card.chapter(index + 1, shots.length, shot.title, shot.caption, "authored");
+    // Chapters count the shots the film shows: once the leaver has arrived, the rest of the following shots drop out.
+    const dropped = skipped + (arrived ? shots.slice(index + 1).filter(over).length : 0);
+    card.chapter(index + 1 - skipped, shots.length - dropped, shot.title, shot.caption, "authored");
     // Each message is asked for a shot ahead, so its words are ready when its shot comes.
     for (const s of shots.slice(index, index + 2)) ask(s);
     if (shot.enter === "cut") dip(() => frame(shot, true));
@@ -347,6 +354,7 @@ export function cityFilm(d: CityFilmDeps): CityFilm {
       reset();
       playing = true;
       left = arrived = false;
+      skipped = 0;
       paced = 0;
       d.writer?.warm();
       // The furniture models load while the opening flies, not when the first window opens: each file that lands lays

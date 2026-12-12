@@ -26,6 +26,8 @@ export interface CityFilmViewDeps {
   follow: { follow(entry: FollowEntry): void; stop(): void };
   shot(mode: ShotMode, cut: boolean): void;
   vehicles(): ReadonlyMap<string, TrafficPose>;
+  /** The place whose inside a person's body is in, if any. */
+  inside(id: string): string | undefined;
   draw(): void;
   writer?: FilmWriter | undefined;
   signal: AbortSignal;
@@ -89,6 +91,7 @@ export function cityFilmFor(d: CityFilmViewDeps): ((card: StoryCard, ended: () =
       transit,
       tilt(tilt) { ui.tilt = tilt; },
       tilesPending: () => Number(d.pane.dataset["mapTilesPending"] ?? 0),
+      inside: d.inside,
       pace,
       seek(minute) { window.dispatchEvent(new CustomEvent("noopolis:tour-seek", { detail: { minute } })); },
       ended,
