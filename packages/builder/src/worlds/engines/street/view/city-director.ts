@@ -48,7 +48,7 @@ export interface CityDirectorOptions {
   /** The city's tour as a short film (city-film.ts), when the design has a family story to tell: it plays instead of
    *  the chapters, on the same card, and calls `ended` when it is over. It moves the camera through `steer`, so the
    *  follow it starts is the tour's own and does not stop it. */
-  film?: ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm) | undefined;
+  film?: ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm | undefined) | undefined;
   signal: AbortSignal;
 }
 export interface CityDirector {
@@ -103,10 +103,12 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   for (const button of [play, explore]) button.type = "button";
   card.hidden = true;
   pane.append(card);
-  const story = storyCard(pane), film = filmOf?.(story, () => finish(), move => {
+  const story = storyCard(pane);
+  let film: CityFilm | null | undefined;
+  const steer = (move: () => void): void => {
     steering = true;
     try { move(); } finally { steering = false; }
-  });
+  };
 
   let raw: unknown, active = false, current: Playing | null = null, ahead: Plan | null = null, following: string | null = null, timer = 0, turn = 0;
   let prefix = "", offered = !offer || !ui.cityTourOffer || !!project.worldFocus, steering = false, unseen = 0, told = 0, part = "";
@@ -304,6 +306,10 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     // A finished tour starts over; a stopped one goes on from its chapter.
     if (told >= TOUR_CHAPTERS) { told = 0; part = ""; scenes.length = 0; met.clear(); previous = lastShot = undefined; plot.reset(); story.reset(); }
     active = true;
+    if (film === undefined) {
+      film = filmOf?.(story, () => finish(), steer) ?? null;
+      film?.frame(raw);
+    }
     if (film) {
       story.reset();
       state("playing");
