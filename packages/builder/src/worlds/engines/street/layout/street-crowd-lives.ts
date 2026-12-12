@@ -1,6 +1,6 @@
 // Social force model (Helbing and Molnar). Keep right, repel approaching discs and enforce
 // a hard contact limit by queuing along the incoming path. The camera never advances a journey.
-import { CITY_UNIT, memberTask, type PopulationDay, type PopulationWalk } from "@noopolis/model";
+import { CITY_UNIT, memberTask, seededDraw, type PopulationDay, type PopulationWalk } from "@noopolis/model";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 import { WALK_Y } from "./city-map-levels.ts";
@@ -25,7 +25,23 @@ interface Segment {
   x: number; z: number; dx: number; dz: number; start: number; end: number;
 }
 
-function route(walk: PopulationWalk) {
+// Group packets carry many household trips, sometimes on the same train. Keep a member's
+// headway, walking rhythm and side preference across frames, camera moves and route corners.
+function formation(members: readonly string[], seed: string) {
+  let behind = 0, paired = false;
+  return members.map((id, i) => {
+    const draw = (key: string) => seededDraw(seed, id + ":" + key);
+    const companion = i > 0 && !paired && draw("pair") < 0.42;
+    if (i && !companion) behind += (0.78 + 1.48 * draw("gap")) / CITY_UNIT;
+    paired = companion;
+    const side = companion || draw("pass") < 0.20 ? -1 : 1;
+    const lane = side * LANE * (0.72 + draw("lane") * 0.43);
+    return { id, lane, behind: behind + (companion ? 0.1 * draw("offset") : 0),
+      phase: 2 * Math.PI * draw("stride"), pace: 0.08 + 0.16 * draw("pace") };
+  });
+}
+
+function route(walk: PopulationWalk, seed: string) {
   const segments: Segment[] = [];
   let length = 0;
   let x = walk.path[0]!, z = walk.path[1]!;
@@ -42,7 +58,7 @@ function route(walk: PopulationWalk) {
   segments.reverse();
   x = walk.path[0]!; z = walk.path[1]!; length = 0;
   for (let i = 2; i < walk.path.length; i += 2) add(walk.path[i]!, walk.path[i + 1]!, false);
-  return { segments, length, walk };
+  return { segments, length, walk, people: formation(walk.members, seed) };
 }
 
 const key = (x: number, z: number) => x + z * 1048576;
@@ -76,24 +92,33 @@ class Neighbours {
   }
 }
 
-function queue(group: ReturnType<typeof route>, amount: number, space: Neighbours, emit: (p: PersonPosition) => void) {
+function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours, emit: (p: PersonPosition) => void) {
   const { walk, segments, length } = group;
-  let index = segments.length - 1, distance = length * amount;
-  // A full door holds the remainder inside. Never spill into a road or continue beyond a destination.
-  for (const id of walk.members) {
-    let braking = false;
+  let tail = 0;
+  for (const person of group.people) {
+    // Smooth speed changes return to the simulation's anchor at the tick boundary. A faster
+    // follower can move ahead in the passing lane without changing the packet's arrival.
+    const advance = Math.min(1.6, length / Math.PI) * person.pace * Math.sin(person.phase + time) * Math.sin(Math.PI * amount);
+    let distance = Math.min(length, length * amount - person.behind + advance);
+    let index = segments.length - 1, braking = false;
+    distance = Math.min(distance, length * amount - tail + GAP);
     while (index >= 0) {
       const s = segments[index]!;
       if (distance < s.start) { index--; continue; }
-      const x = s.x + (distance - s.start) * s.dx - s.dz * LANE;
-      const z = s.z + (distance - s.start) * s.dz + s.dx * LANE;
-      const correction = space.brake(x, z, s.dx, s.dz);
+      const u = s.x + (distance - s.start) * s.dx, v = s.z + (distance - s.start) * s.dz;
+      let lane = person.lane;
+      let correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz);
+      if (correction >= GAP) {
+        // Try the free side first, then yield on the approach if neither side fits.
+        lane = -lane;
+        correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz);
+      }
       if (correction >= GAP || (!braking && correction > 0)) { distance -= correction; braking = true; continue; }
-      const person = { x, z, y: WALK_Y, id, to: walk.to, heading: Math.atan2(s.dz, s.dx),
-        moving: length > 0, activity: length ? "walking" : "waiting" };
-      space.add(person);
-      emit(person);
-      distance -= GAP;
+      const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
+        heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
+      space.add(pose);
+      emit(pose);
+      tail = length * amount - distance;
       break;
     }
     if (index < 0) break;
@@ -104,7 +129,7 @@ function queue(group: ReturnType<typeof route>, amount: number, space: Neighbour
 const cache = new WeakMap<PopulationDay, ReturnType<typeof indexDay>>();
 function indexDay(day: PopulationDay) {
   const routes = day.walks.map(walk => {
-    const group = route(walk);
+    const group = route(walk, day.clock?.seed ?? "");
     let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
     for (const s of group.segments) {
       const x = s.x + s.dx * (s.end - s.start), z = s.z + s.dz * (s.end - s.start);
@@ -145,7 +170,7 @@ export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds
   const progress = Math.max(0, Math.min(1, amount));
   for (const group of indexOf(day).routes) {
     if (group.maxX < left - 2 || group.minX > right + 2 || group.maxZ < top - 2 || group.minZ > bottom + 2) continue;
-    queue(group, progress, space, emit);
+    queue(group, progress, (day.clock?.minute ?? 0) * 0.6, space, emit);
   }
   for (const area of areas) {
     if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;

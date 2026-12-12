@@ -91,3 +91,25 @@ test("occupied space causes a queue along the path and preserves the lane at a c
     expect(Math.min(Math.abs(p.x), Math.abs(p.z))).toBeLessThan(0.21);
   }
 });
+
+test("one packet forms loose pairs, uses both sides and permits passing at different speeds", () => {
+  const sample = day();
+  const members = Array.from({ length: 60 }, (_, i) => "cashiers." + i);
+  sample.walks = [{ ...sample.walks[0]!, members, approach: [-70, 0] }];
+  const first = resolve(sample, 0), halfway = resolve(sample, 0.5);
+  expect(first).toHaveLength(members.length);
+  expect(halfway.map(person => person.id)).toEqual(members);
+  const lanes = [-1, 1].map(side => first.filter(p => p.z * side > 0).sort((a, b) => a.x - b.x));
+  for (const lane of lanes) {
+    expect(lane.length).toBeGreaterThan(members.length * 0.2);
+    const gaps = lane.slice(1).map((p, i) => (p.x - lane[i]!.x) * CITY_UNIT);
+    const mean = gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length;
+    const variance = gaps.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / gaps.length;
+    expect(variance).toBeGreaterThan(0.1);
+  }
+  const pairs = first.filter((p, i) => i && Math.abs(first[i - 1]!.x - p.x) * CITY_UNIT < 0.3);
+  expect(pairs.length).toBeGreaterThan(5);
+  const speeds = halfway.map((p, i) => (p.x - first[i]!.x) * CITY_UNIT / 7.5);
+  expect(Math.max(...speeds) - Math.min(...speeds)).toBeGreaterThan(0.1);
+  expect(halfway.some((p, i) => i && p.x > halfway[i - 1]!.x && first[i]!.x < first[i - 1]!.x)).toBe(true);
+});
