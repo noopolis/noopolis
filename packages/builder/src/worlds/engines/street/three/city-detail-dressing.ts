@@ -5,8 +5,9 @@
 // each building's vertices, so an opened building leaves them out.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { canalDrop } from "../layout/city-canal-level.ts";
-import { planeAt, roofRange, type RoofModel } from "../layout/city-map-roof-model.ts";
-import type { CityMap, MapBox, MapBuilding } from "../layout/city-map-data.ts";
+import { couldTop } from "../layout/city-map-fitted-roof.ts";
+import { roofRange } from "../layout/city-map-roof-model.ts";
+import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 import { shellOf, type Shell } from "./city-backdrop-buildings.ts";
 import type { BackdropIndex } from "./city-backdrop-index.ts";
@@ -18,19 +19,6 @@ import { drawHullDetail, HULL_REACH } from "./city-houseboat-hull.ts";
 import { roofTrimmer } from "./city-roof-trim.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
-
-// A piece lies below each of its planes. The plane's highest corner of this box
-// bounds it even when its fitted region extends beyond the footprint.
-function couldTop(model: RoofModel, box: MapBox, high: number): boolean {
-  if (model.base >= high) return true;
-  let [left, right, near, far] = box;
-  for (const piece of model.pieces) for (const [x, z] of piece.region ?? []) {
-    left = Math.min(left, x); right = Math.max(right, x);
-    near = Math.min(near, z); far = Math.max(far, z);
-  }
-  return model.pieces.some(piece => piece.planes.every(p =>
-    planeAt(p, p.gx >= 0 ? right : left, p.gz >= 0 ? far : near) >= high));
-}
 
 function highestRoof(buildings: readonly MapBuilding[]): number {
   let high = -Infinity;

@@ -1,0 +1,41 @@
+import type { MapBox, MapBuilding } from "./city-map-buildings.ts";
+import { meetWalls, planeAt, REGION_STEP, type RoofModel } from "./city-map-roof-model.ts";
+
+const unfitted = new WeakMap<RoofModel, { model: RoofModel; box: MapBox }>();
+
+/** Keep the baked footprint for fitting a roof when the renderer first needs its faces. */
+export function fittedRoof(model: RoofModel, building: MapBuilding): RoofModel {
+  const { rings, box } = building;
+  const roof: RoofModel = { ...model, edgeSlack: 1e-6 };
+  if (!model.pieces.some(piece => piece.region)) return roof;
+  Object.defineProperty(roof, "pieces", { configurable: true, enumerable: true, get() {
+    const pieces = meetWalls(model, rings).pieces;
+    Object.defineProperty(roof, "pieces", { configurable: true, enumerable: true, writable: true, value: pieces });
+    unfitted.delete(roof);
+    return pieces;
+  } });
+  unfitted.set(roof, { model, box });
+  return roof;
+}
+
+// A piece lies below each of its planes. The plane's highest corner of this box
+// bounds it even when its fitted region extends beyond the footprint.
+export function couldTop(model: RoofModel, box: MapBox, high: number): boolean {
+  if (model.base >= high) return true;
+  const source = unfitted.get(model);
+  let [left, right, near, far] = box;
+  if (source) {
+    left = Math.min(left, source.box[0]); right = Math.max(right, source.box[1]);
+    near = Math.min(near, source.box[2]); far = Math.max(far, source.box[3]);
+  }
+  const pieces = (source?.model ?? model).pieces;
+  for (const piece of pieces) for (const [x, z] of piece.region ?? []) {
+    left = Math.min(left, x); right = Math.max(right, x);
+    near = Math.min(near, z); far = Math.max(far, z);
+  }
+  // Fitting includes footprint corners and shifts a hull corner by at most one grid step.
+  const pad = source ? REGION_STEP : 0;
+  left -= pad; right += pad; near -= pad; far += pad;
+  return pieces.some(piece => piece.planes.every(p =>
+    planeAt(p, p.gx >= 0 ? right : left, p.gz >= 0 ? far : near) >= high));
+}

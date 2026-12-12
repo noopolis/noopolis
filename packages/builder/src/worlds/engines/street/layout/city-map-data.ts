@@ -17,7 +17,8 @@ import { findCityById } from "./city-registry.ts";
 import { createTerrainField, seatOffsetForFootprint, type TerrainPlateauSpec } from "./city-map-terrain.ts";
 import type { Point2 } from "./street-path-types.ts";
 import { TREE_KINDS, type TreeKind } from "./city-tree-species.ts";
-import { meetWalls, readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
+import { fittedRoof } from "./city-map-fitted-roof.ts";
+import { readRoofModel, type CityRoofsFile } from "./city-map-roof-model.ts";
 
 export { boxOf };
 export type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
@@ -177,7 +178,7 @@ function* readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): Ge
     const building = buildings[index];
     if (!building) return;
     const [model, next] = readRoofModel(roofs.data, at, orientedBox(building.rings[0] ?? []));
-    [building.roofModel, at] = [meetWalls(model, building.rings), next];
+    [building.roofModel, at] = [fittedRoof(model, building), next];
     if (++count % 128 === 0) yield;
   }
 }
