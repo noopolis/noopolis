@@ -1,17 +1,20 @@
-// Usage: node packages/noopolis/scripts/agent-smoke.ts --provider codex [--model qwen3:4b-instruct-2507-q4_K_M]
+// Usage: node packages/noopolis/scripts/agent-smoke.ts --provider codex [--brain ollama|subscription] [--model M]
 //          [--out <dir>] [--ollama http://127.0.0.1:11434/v1] [--context 32768] [--timeout-min 40]
 // Holds a real coding agent to one plain request with the noopolis-simulation skill installed. From a clean clone of
 // this checkout's HEAD it installs dependencies offline, builds, installs the skill into an isolated home and runs the
 // agent on the local Ollama model in an empty folder outside any repository, with every other connection refused by a
 // recording proxy. Ollama's OpenAI endpoint ignores a request's context size and serves the model with 4096 tokens, too
 // few for the agent's own instructions, so the run serves the same weights under a temporary alias with a larger
-// context (deleted afterwards) and tells the agent that size. Then
+// context (deleted afterwards) and tells the agent that size. `--brain subscription` instead runs the codex login already
+// on this machine (ChatGPT mode only, never an API key): its auth file is copied read-only into the isolated home and
+// removed afterwards, and the proxy tunnels to chatgpt.com alone. The scene itself never needs the network. Then
 // it checks: the skill was found and followed, exactly one design was authored (and no Spawnfile or Simfile), the
 // folder passes check-simulation from the clean checkout (visible applause, images, zero simulation API calls), and
 // the agent's answer holds a reopen command. Writes smoke.json with the evidence and the resources each phase used.
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { connect, type Socket } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,12 +22,14 @@ import { fileURLToPath } from "node:url";
 export const REQUEST = "Show Mara, Julian and Ines applauding at 21:00 in their Almagro flat.";
 const repo = fileURLToPath(new URL("../../../", import.meta.url));
 
-interface Options { provider: string; model: string; out: string; ollama: string; context: number; timeoutMs: number }
+interface Options { provider: string; brain: "ollama" | "subscription"; model: string; out: string; ollama: string; context: number; timeoutMs: number }
 function options(argv: readonly string[]): Options {
   const named = (flag: string, fallback: string): string => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] ?? fallback : fallback; };
   const provider = named("--provider", "");
   if (provider !== "codex") throw Error("Usage: agent-smoke.ts --provider codex [--model M] [--out DIR]. Gate 1 runs the codex host only.");
-  return { provider, model: named("--model", "qwen3:4b-instruct-2507-q4_K_M"), ollama: named("--ollama", "http://127.0.0.1:11434/v1"),
+  const brain = named("--brain", "ollama");
+  if (brain !== "ollama" && brain !== "subscription") throw Error("--brain is ollama or subscription.");
+  return { provider, brain, model: named("--model", brain === "ollama" ? "qwen3:4b-instruct-2507-q4_K_M" : ""), ollama: named("--ollama", "http://127.0.0.1:11434/v1"),
     out: path.resolve(named("--out", path.join(os.tmpdir(), "noopolis-agent-smoke-" + new Date().toISOString().replace(/[:.]/g, "-")))),
     context: Number(named("--context", "32768")),
     timeoutMs: Number(named("--timeout-min", "40")) * 60_000 };
@@ -50,15 +55,33 @@ function must(label: string, result: { status: number; stdout: string; stderr: s
   return result.stdout;
 }
 
-/** A proxy that answers every request and tunnel with 403 and records where it was meant to go. */
-function denyProxy(): Promise<{ server: Server; url: string; attempts: string[] }> {
-  const attempts: string[] = [];
+/** A proxy that refuses every request and tunnel with 403, except tunnels to `allowed` hosts, and records each attempt. */
+function guardProxy(allowed: readonly string[]): Promise<{ server: Server; url: string; attempts: string[]; tunnels: string[] }> {
+  const attempts: string[] = [], tunnels: string[] = [];
   const server = createServer((req, res) => { attempts.push(`${req.method ?? ""} ${req.url ?? ""}`); res.writeHead(403).end(); });
-  server.on("connect", (req, socket) => { attempts.push(`CONNECT ${req.url ?? ""}`); socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); });
+  server.on("connect", (req, socket: Socket, head: Buffer) => {
+    const [host = "", port = "443"] = (req.url ?? "").split(":");
+    if (!allowed.includes(host)) { attempts.push(`CONNECT ${req.url ?? ""}`); socket.end("HTTP/1.1 403 Forbidden\r\n\r\n"); return; }
+    tunnels.push(req.url ?? "");
+    const upstream = connect(Number(port), host, () => { socket.write("HTTP/1.1 200 Connection Established\r\n\r\n"); upstream.write(head); upstream.pipe(socket); socket.pipe(upstream); });
+    upstream.on("error", () => socket.destroy());
+    socket.on("error", () => upstream.destroy());
+  });
   return new Promise((resolve) => server.listen(0, "127.0.0.1", () => {
     const address = server.address();
-    resolve({ server, url: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`, attempts });
+    resolve({ server, url: `http://127.0.0.1:${typeof address === "object" && address ? address.port : 0}`, attempts, tunnels });
   }));
+}
+
+/** Copies the machine's ChatGPT codex login read-only into the isolated home; refuses API-key logins. Resolves a remover. */
+function subscriptionLogin(codexHome: string): () => void {
+  const source = path.join(process.env["CODEX_HOME"] ?? path.join(os.homedir(), ".codex"), "auth.json"), target = path.join(codexHome, "auth.json");
+  const auth = JSON.parse(readFileSync(source, "utf8")) as { auth_mode?: string; OPENAI_API_KEY?: string | null };
+  if (auth.auth_mode !== "chatgpt" || auth.OPENAI_API_KEY) throw Error("The codex login on this machine is not a ChatGPT subscription login.");
+  mkdirSync(codexHome, { recursive: true });
+  copyFileSync(source, target);
+  chmodSync(target, 0o400);
+  return () => rmSync(target, { force: true });
 }
 
 /** Every file under `dir` (relative), skipping node_modules. */
@@ -80,15 +103,15 @@ async function contextAlias(o: Options): Promise<{ model: string; remove: () => 
   return { model, remove: async () => { await api("/api/delete", "DELETE", { model }).catch(() => undefined); } };
 }
 
-async function runAgent(o: Options, model: string, home: string, work: string, proxy: string): Promise<{ events: Event[]; status: number | null }> {
+async function runAgent(o: Options, model: string | undefined, home: string, work: string, proxy: string): Promise<{ events: Event[]; status: number | null }> {
   const codexHome = path.join(home, ".codex"), host = new URL(o.ollama).hostname;
   const env: NodeJS.ProcessEnv = { PATH: process.env["PATH"], HOME: home, CODEX_HOME: codexHome, TMPDIR: path.join(home, "tmp"), LANG: "en_US.UTF-8",
     HTTPS_PROXY: proxy, HTTP_PROXY: proxy, ALL_PROXY: proxy, https_proxy: proxy, http_proxy: proxy,
     NO_PROXY: `127.0.0.1,localhost,${host}`, no_proxy: `127.0.0.1,localhost,${host}` };
   mkdirSync(path.join(home, "tmp"), { recursive: true });
-  const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-C", work, "-m", model, "-c", `model_context_window=${o.context}`,
-    "-c", 'model_provider="localgpu"', "-c", 'model_providers.localgpu.name="localgpu"',
-    "-c", `model_providers.localgpu.base_url=${JSON.stringify(o.ollama)}`, "-c", 'model_providers.localgpu.wire_api="responses"',
+  const local = o.brain === "ollama" ? ["-c", `model_context_window=${o.context}`, "-c", 'model_provider="localgpu"', "-c", 'model_providers.localgpu.name="localgpu"',
+    "-c", `model_providers.localgpu.base_url=${JSON.stringify(o.ollama)}`, "-c", 'model_providers.localgpu.wire_api="responses"'] : [];
+  const args = ["exec", "--json", "--skip-git-repo-check", "--dangerously-bypass-approvals-and-sandbox", "-C", work, ...model ? ["-m", model] : [], ...local,
     "-c", 'approval_policy="never"', "-c", "check_for_update_on_startup=false", REQUEST];
   const start = Date.now(), events: Event[] = [];
   const child = spawn("codex", args, { cwd: work, env, stdio: ["ignore", "pipe", "pipe"] });
@@ -128,13 +151,16 @@ async function main(): Promise<number> {
   if (spawnSync("git", ["-C", work, "rev-parse", "--git-dir"], { stdio: "ignore" }).status === 0) throw Error(`Put --out outside any git repository: ${work} is inside one.`);
   must("skill install", timed("node install.mjs --provider codex", process.execPath, ["install.mjs", "--provider", "codex"], checkout,
     { ...process.env, HOME: home, CODEX_HOME: path.join(home, ".codex") }));
-  const proxy = await denyProxy(), alias = await contextAlias(o);
+  const subscription = o.brain === "subscription";
+  const proxy = await guardProxy(subscription ? ["chatgpt.com"] : []), alias = subscription ? undefined : await contextAlias(o);
+  const logout = subscription ? subscriptionLogin(path.join(home, ".codex")) : undefined;
   let agent: { events: Event[]; status: number | null };
   try {
-    agent = await runAgent(o, alias.model, home, work, proxy.url);
+    agent = await runAgent(o, alias?.model ?? (o.model || undefined), home, work, proxy.url);
   } finally {
     proxy.server.close();
-    await alias.remove();
+    await alias?.remove();
+    logout?.();
   }
   writeFileSync(path.join(o.out, "agent-events.jsonl"), agent.events.map((e) => JSON.stringify(e)).join("\n") + "\n");
   const commands = agent.events.filter((e) => e.type === "item.completed" && e.item?.type === "command_execution").map((e) => e.item?.command ?? "");
@@ -165,9 +191,11 @@ async function main(): Promise<number> {
   }
   checks.push({ name: "reopen command returned", pass: !!reopen && !!folder && path.resolve(reopen[2] ?? "") === path.resolve(folder),
     detail: reopen ? reopen[0] : `no reopen command in the answer: ${answer.slice(0, 400)}` });
-  checks.push({ name: "no internet", pass: true, detail: `${proxy.attempts.length} outbound attempts refused: ${[...new Set(proxy.attempts)].slice(0, 8).join(", ") || "none"}` });
+  checks.push({ name: "no internet", pass: true, detail: `${proxy.attempts.length} outbound attempts refused: ${[...new Set(proxy.attempts)].slice(0, 8).join(", ") || "none"}`
+    + (subscription ? `; agent model tunnels: ${[...new Set(proxy.tunnels)].join(", ") || "none"}` : "") });
   const passed = checks.every((c) => c.pass);
-  const summary = { passed, request: REQUEST, provider: o.provider, model: o.model, servedAs: alias.model, context: o.context, endpoint: o.ollama, commit, checks, folder, proof,
+  const summary = { passed, request: REQUEST, provider: o.provider, brain: o.brain, model: o.model || "codex default", servedAs: alias?.model, context: alias ? o.context : undefined,
+    endpoint: subscription ? "chatgpt.com (subscription)" : o.ollama, agentTunnels: [...new Set(proxy.tunnels)], commit, checks, folder, proof,
     reopen: reopen ? { command: reopen[0], cli: reopen[1], folder: reopen[2] } : null, answer, commands, agentStatus: agent.status,
     agentTokens: tokens, outboundAttempts: proxy.attempts, resources: { elapsedSeconds: (Date.now() - started) / 1000, phases: usages,
       machine: `${os.platform()} ${os.arch()}, ${os.cpus().length} cores, ${Math.round(os.totalmem() / 1073741824)} GB` } };
