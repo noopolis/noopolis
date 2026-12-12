@@ -6,9 +6,10 @@
 import { minuteOf } from "./city-tour-cast.ts";
 
 export interface FilmTrip { departure: string; from: string; to: string; mode: string; minutes?: number | undefined }
-export interface FilmPerson { id: string; name: string; child?: boolean | undefined; teamIds: readonly string[]; trips?: readonly FilmTrip[] | undefined }
-export interface FilmGroup { id: string; name: string; groupType?: string | undefined; buildingUse?: string | undefined; parentId?: string | null | undefined }
-export interface FilmCast { id: string; name: string; first: string }
+export interface FilmPerson { id: string; name: string; role?: string | undefined; child?: boolean | undefined; teamIds: readonly string[]; trips?: readonly FilmTrip[] | undefined }
+export interface FilmGroup { id: string; name: string; description?: string | undefined; groupType?: string | undefined; buildingUse?: string | undefined; parentId?: string | null | undefined }
+/** Someone in the story; `role` is what they do at the meeting place (a verger, a pupil), when that is where they work or learn. */
+export interface FilmCast { id: string; name: string; first: string; role?: string | undefined }
 
 export interface FilmStory {
   /** The household's surname ("Bakker") and its home group. */
@@ -20,7 +21,7 @@ export interface FilmStory {
   depart: number;
   minutes: number;
   /** Where they meet, and who of the family is already there. */
-  meet: { id: string; name: string; use?: string | undefined };
+  meet: { id: string; name: string; use?: string | undefined; about?: string | undefined };
   waiting: FilmCast[];
   /** Who of the family is at home when the leaver goes. */
   staying: FilmCast[];
@@ -28,7 +29,8 @@ export interface FilmStory {
 
 const EATING = /cafe|café|restaurant|bar|pub|bakery|canteen|coffee|food/i;
 const first = (name: string): string => name.split(/\s+/)[0] || name;
-const cast = (p: FilmPerson): FilmCast => ({ id: p.id, name: p.name, first: first(p.name) });
+const cast = (p: FilmPerson, at?: string): FilmCast =>
+  ({ id: p.id, name: p.name, first: first(p.name), ...(p.role && at && p.teamIds.includes(at) && { role: p.role }) });
 const surname = (household: FilmGroup, people: readonly FilmPerson[]): string => {
   const names = people.map(p => p.name.split(/\s+/).slice(1).join(" ")).filter(Boolean);
   const common = names.find(n => names.every(m => m === n));
@@ -94,8 +96,9 @@ export function filmStory(people: readonly FilmPerson[], groups: readonly FilmGr
         if (best && score <= best.score) continue;
         best = { score, story: {
           family: surname(household, family), home: { id: household.id, name: household.name, ...(district && { district }) },
-          leaver: cast(leaver), mode: trip.mode, depart, minutes, meet: { id: meet.id, name: meet.name, ...(meet.buildingUse && { use: meet.buildingUse }) },
-          waiting: waiting.map(cast), staying: staying.map(cast),
+          leaver: cast(leaver, meet.id), mode: trip.mode, depart, minutes,
+          meet: { id: meet.id, name: meet.name, ...(meet.buildingUse && { use: meet.buildingUse }), ...(meet.description && { about: meet.description }) },
+          waiting: waiting.map(p => cast(p, meet.id)), staying: staying.map(p => cast(p)),
         } };
       }
     }

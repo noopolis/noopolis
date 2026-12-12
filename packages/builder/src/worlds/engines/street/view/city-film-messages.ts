@@ -2,7 +2,8 @@
 // short text in the family's group chat, from the story's facts. A reply is kept only when it names nobody and
 // nothing the facts do not (the storyteller's own check, city-story-voice.ts), none of the names the message must avoid
 // (such as its own sender's, since a small model easily writes about the sender instead of as them), and carries the
-// story: no small talk, and at least one of the message's story words. A reply that fails is asked for once more; until
+// story: no small talk, and a concrete detail (the meeting place, someone's work there or what happens there, by the
+// message's detail words). A reply that fails is asked for once more; until
 // one comes, and whenever both fail, are late, or there is no model, the message is the authored line from the same facts.
 import type { FilmMessage } from "./city-film-plan.ts";
 import { backed, PLAIN, wordsOf, type Narration, type StoryAsk, type StoryTeller } from "./city-story-voice.ts";
@@ -26,12 +27,14 @@ const LONGEST = 140, WORDS = 24;
 
 const SYSTEM = (from: string): string => "You are " + from + ". You write one text message in your family's group chat.\nRules:\n" +
   "- One or two short sentences, under 20 words, plain everyday words, first person.\n" +
+  "- Say one concrete thing from the facts: where you are or are going, what you do there or what happens there. No small talk.\n" +
   "- Use only names and places from the facts. Add no new people, places, times, food or plans.\n" +
   "- Write only the message: no emojis, no hashtags, no quotes, not your own name.";
 // One worked message, so even a small model hears the voice.
 const EXAMPLE = ["Facts:\n- The Visser family lives in Centrum, Amsterdam.\n- Ingrid is leaving home now and walking to Plantage Library.\n" +
-  "- Joost is at Plantage Library already.\n\nYou are Ingrid. You are leaving home now for Plantage Library. Tell your family.",
-"Leaving home now, walking over to Plantage Library. See you there, Joost!"];
+  "- Joost is at Plantage Library already.\n- Ingrid is an archivist at Plantage Library.\n\nYou are Ingrid. You are leaving home now for " +
+  "Plantage Library, where you are an archivist. Tell your family where you are going and why, with one thing from the facts.",
+"Walking to Plantage Library for my archivist work. See you there, Joost!"];
 
 /** The ask for one message. */
 export function messageAsk(message: FilmMessage): StoryAsk {
@@ -49,7 +52,7 @@ const BLAND = /\b(hope (you'?re|you are|all is|everyone is)|how are you|have a (
 
 /** A model reply as the chat shows it: no thinking, markup, quotes or sender prefix, at most two sentences; null when it is
  *  empty, too long (in letters or words), names a person, place or number the facts do not, or a name the message avoids,
- *  or carries none of the story (small talk, or none of the message's story words). */
+ *  or carries no concrete detail (small talk, or none of the message's detail words). */
 export function groundedMessage(reply: string, message: FilmMessage): string | null {
   const sender = new RegExp("^" + message.from.first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s+(says|writes|texts))?\\s*[:,]\\s*", "iu");
   const text = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>]+/g, "").replace(/\p{Extended_Pictographic}/gu, "")
@@ -61,8 +64,8 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   if (!/^\p{Lu}/u.test(line)) return null;
   const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
   if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
-  // A line that says nothing of the story (where, who is where, what happens next) is small talk, not the film's.
-  if (BLAND.test(line) || !message.anchors.some(word => said.has(word))) return null;
+  // A line with no concrete detail (where, someone's work there, what happens there) is small talk, not the film's.
+  if (BLAND.test(line) || !message.details.some(word => said.has(word))) return null;
   const now = wordsOf([...message.facts, message.from.name, ...message.to.map(t => t.name)].join(" "));
   return backed(sentences, now, new Set(), OPENERS) ? line : null;
 }

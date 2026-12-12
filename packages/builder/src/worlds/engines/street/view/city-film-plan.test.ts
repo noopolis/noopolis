@@ -61,6 +61,18 @@ test("the messages go between the family, each from its facts, with an authored 
   }
 });
 
+test("the facts say why the family is there and what happens there, and a line must carry such a detail", () => {
+  const story: FilmStory = { ...BAKKER, leaver: { ...cast("Greet", "Jansen"), role: "Verger" }, waiting: [{ ...cast("Wim", "Jansen"), role: "Church volunteer" }],
+    staying: [], meet: { id: "oude-kerk", name: "Oude Kerk", use: "temple", about: "The oldest church in the city: services and organ recitals. Open daily." } };
+  const facts = storyFacts(story, "Amsterdam");
+  assert.ok(facts.includes("Greet is a verger at Oude Kerk.") && facts.includes("Wim is a church volunteer at Oude Kerk."));
+  assert.ok(facts.includes("Oude Kerk is the oldest church in the city: services and organ recitals."));
+  const reply = filmPlan(story, "Amsterdam", { golden: GOLDEN }).find(s => s.id === "waiting")!.message!;
+  assert.match(reply.ask, /where you are a church volunteer/);
+  assert.equal(groundedMessage("I am waiting here, and I will see you soon.", reply), null);
+  assert.equal(groundedMessage("I'm at the church, the organ recitals start soon. See you, Greet!", reply), "I'm at the church, the organ recitals start soon. See you, Greet!");
+});
+
 test("the pace brings a moment into the seconds left, within a slow and a fast bound", () => {
   assert.equal(filmPace(10, 10), 60);
   assert.equal(filmPace(1, 60, 3), 3);
