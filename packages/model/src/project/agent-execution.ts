@@ -63,11 +63,15 @@ export function readAgentModel(person: Pick<Person, "execution">): ExecutionMode
   };
 }
 
+/** Spawnfile providers that name a declared endpoint: a model under one of them must carry its endpoint. */
+export const ENDPOINT_PROVIDERS: ReadonlySet<string> = new Set(["local", "custom"]);
+
 /** Writes the Spawnfile execution.model.primary declaration onto a person while keeping other execution fields. */
 export function setAgentModel(person: Person, target: ExecutionModelTarget): void {
   const provider = target.provider.trim();
   const name = target.name.trim();
   if (!provider || !name) throw new Error("Model provider and name are required.");
+  if (ENDPOINT_PROVIDERS.has(provider) && !target.endpoint) throw new Error(`${provider} models must declare endpoint.`);
   const primary: Record<string, unknown> = { provider, name };
   if (target.auth) {
     primary["auth"] = target.auth.key ? { method: target.auth.method, key: target.auth.key } : { method: target.auth.method };
