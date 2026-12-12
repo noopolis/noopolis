@@ -72,29 +72,54 @@ function route(walk: PopulationWalk, seed: string) {
 
 const key = (x: number, z: number) => x + z * 1048576;
 type Obstacle = Pick<PersonPosition, "x" | "z"> & { heading?: number };
+
+// Wrap the cell addresses into a fixed table. Distant cells can share a bucket, but the
+// distance check rejects their bodies. All nine neighbours have distinct bucket addresses.
+const bucket = (column: number, row: number): number => (column & 255) | ((row & 255) << 8);
 class Neighbours {
-  cells = new Map<number, Obstacle[]>();
-  add(person: Obstacle) {
-    const cell = key(Math.floor(person.x / REACH), Math.floor(person.z / REACH));
-    const list = this.cells.get(cell);
-    if (list) list.push(person);
-    else this.cells.set(cell, [person]);
+  private readonly head = new Uint32Array(256 * 256);
+  private readonly tail = new Uint32Array(256 * 256);
+  private next = new Uint32Array(1024);
+  private points = new Float64Array(1024 * 3);
+  private count = 0;
+
+  reset(): void {
+    this.head.fill(0);
+    this.count = 0;
   }
+
+  add({ x, z, heading }: Obstacle): number {
+    const index = ++this.count;
+    if (index >= this.next.length) {
+      const links = new Uint32Array(index * 2), points = new Float64Array(links.length * 3);
+      links.set(this.next); points.set(this.points);
+      this.next = links; this.points = points;
+    }
+    const cell = bucket(Math.floor(x / REACH), Math.floor(z / REACH));
+    this.points[index * 3] = x; this.points[index * 3 + 1] = z;
+    this.points[index * 3 + 2] = heading ?? NaN;
+    this.next[index] = 0;
+    // Keep insertion order, including when several people occupy the same cell.
+    if (this.head[cell]) this.next[this.tail[cell]!] = index;
+    else this.head[cell] = index;
+    this.tail[cell] = index;
+    return index;
+  }
+
   // Project repulsion onto the path tangent. A hard contact disallows the position even at rest.
-  brake(x: number, z: number, dx: number, dz: number, braking = false, partner?: Obstacle): number {
-    const a = Math.floor(x / REACH), b = Math.floor(z / REACH);
+  brake(x: number, z: number, dx: number, dz: number, braking = false, partner = 0): number {
+    const column = Math.floor(x / REACH), row = Math.floor(z / REACH);
     let force = 0;
-    for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
-      const row = this.cells.get(key(i, j));
-      if (!row) continue;
-      for (const other of row) {
-        const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
+    for (let i = column - 1; i <= column + 1; i++) for (let j = row - 1; j <= row + 1; j++) {
+      for (let n = this.head[bucket(i, j)]!; n; n = this.next[n]!) {
+        const u = this.points[n * 3]! - x, v = this.points[n * 3 + 1]! - z, d2 = u * u + v * v;
         if (d2 < CLEARANCE * CLEARANCE) return GAP;
         if (braking || d2 >= REACH * REACH) continue;
         const ahead = u * dx + v * dz, d = Math.sqrt(d2);
         // Keep breathing room between unrelated walkers in the same stream. A pair
         // can stay abreast, and everyone still has to pass the hard contact check.
-        if (other !== partner && other.heading !== undefined && dx * Math.cos(other.heading) + dz * Math.sin(other.heading) > 0.86) {
+        const heading = this.points[n * 3 + 2]!;
+        if (n !== partner && !Number.isNaN(heading) && dx * Math.cos(heading) + dz * Math.sin(heading) > 0.86) {
           force += ahead / d * (REACH - d);
         } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
       }
@@ -102,6 +127,9 @@ class Neighbours {
     return Math.max(-0.9 * GAP, Math.min(force, 0.9 * GAP));
   }
 }
+
+// An emit callback can resolve another view, so each active draw borrows its own grid.
+const availableGrids: Neighbours[] = [];
 
 // Navigation samples can start and end partway along a mapped pedestrian street.
 // Match the centreline at map precision, tapering back to sidewalk lanes at junctions.
@@ -141,9 +169,10 @@ export function pavementRoom(ways: readonly RoadSection[]) {
 function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours,
   room: ReturnType<typeof pavementRoom> | undefined, emit: (p: PersonPosition) => void) {
   const { walk, segments, length } = group;
-  let previousDistance = 0, previous: Obstacle | undefined;
+  // Grid indices identify partners until reset. Zero means no partner.
+  let previousDistance = 0, previous = 0;
   for (const person of group.people) {
-    const partner = person.companion ? previous : undefined;
+    const partner = person.companion ? previous : 0;
     // Bound a person's change of pace to 0.16 m/s, even across a tick boundary.
     const advance = length ? CLEARANCE * Math.sin(person.phase + time) : 0;
     let distance = length * amount - person.behind + advance;
@@ -169,8 +198,7 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
       }
       const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
         heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
-      previous = pose;
-      space.add(pose);
+      previous = space.add(pose);
       emit(pose);
       previousDistance = distance;
       break;
@@ -239,7 +267,19 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
   counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>) {
-  const space = new Neighbours(), [left, right, top, bottom] = bounds;
+  const space = availableGrids.pop() ?? new Neighbours();
+  try {
+    placePeople(space, day, amount, bounds, areas, emit, blocked, tickSeconds, reserved, counts, room);
+  } finally {
+    space.reset();
+    availableGrids.push(space);
+  }
+}
+
+function placePeople(space: Neighbours, day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
+  emit: (person: PersonPosition) => void, blocked: ((x: number, z: number) => boolean) | undefined, tickSeconds: number, reserved: readonly Obstacle[],
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>) {
+  const [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
   const index = indexOf(day);

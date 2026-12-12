@@ -5,6 +5,7 @@
 // each building's vertices, so an opened building leaves them out.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { canalDrop } from "../layout/city-canal-level.ts";
+import { couldTop } from "../layout/city-map-fitted-roof.ts";
 import { roofRange } from "../layout/city-map-roof-model.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
@@ -19,6 +20,20 @@ import { roofTrimmer } from "./city-roof-trim.ts";
 
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
 
+function highestRoof(buildings: readonly MapBuilding[]): number {
+  // Start with the tallest mapped building. Its fitted roof gives a lower bound for the skyline.
+  let tallest: MapBuilding | undefined;
+  for (const b of buildings)
+    if (!b.hidden && b.roofModel && (!tallest || b.top > tallest.top)) tallest = b;
+  if (!tallest?.roofModel) return -Infinity;
+  let high = roofRange(tallest.roofModel, tallest.rings)[1];
+  for (const b of buildings) {
+    if (b !== tallest && !b.hidden && b.roofModel && couldTop(b.roofModel, b.box, high))
+      high = Math.max(high, roofRange(b.roofModel, b.rings)[1]);
+  }
+  return high;
+}
+
 /** The detail's buildings' dressing over the backdrop's index, after the city's own (`first`), reaching down to `floor`. */
 export function detailDressing(map: CityMap, index: BackdropIndex, floor: number, first?: Draw): DetailExtra {
   const hulls = canalDrop(map.city) > 0, kept = new Map<number, MapBuilding[]>();
@@ -32,11 +47,11 @@ export function detailDressing(map: CityMap, index: BackdropIndex, floor: number
     }
     return list;
   };
-  const reach = Math.max(HULL_REACH, GABLE_REACH), houses = map.buildings.filter((b) => !b.hidden && !!b.roofModel);
+  const reach = Math.max(HULL_REACH, GABLE_REACH), high = highestRoof(map.buildings);
   return {
     floor,
     // Gables, chimneys and ridge caps stand over the real roofs.
-    ...(houses.length && { ceiling: GROUND_Y + Math.max(...houses.map((b) => roofRange(b.roofModel!, b.rings)[1])) + GABLE_RISE }),
+    ...(Number.isFinite(high) && { ceiling: GROUND_Y + high + GABLE_RISE }),
     box(column, row) {
       const list = buildingsAt(column, row);
       return list.length ? [Math.min(...list.map((b) => b.box[0])) - reach, Math.max(...list.map((b) => b.box[1])) + reach,

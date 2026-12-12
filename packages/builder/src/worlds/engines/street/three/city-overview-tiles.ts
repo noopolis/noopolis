@@ -10,7 +10,8 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityOverview, OverviewMass } from "../layout/city-overview-format.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TileBox, TileData, TileLevel, TileSpan } from "../../../shared/three/index.ts";
-import { drawBlocks } from "./city-backdrop-blocks.ts";
+import { finishSteps } from "../../../core/index.ts";
+import { drawBlocksInSteps } from "./city-backdrop-blocks.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import { BackdropSink, FacadeSink, GroundSink } from "./city-backdrop-sink.ts";
 import { groundPalette, Layer, LAYERS, type Look } from "./city-ground-layers.ts";
@@ -117,7 +118,7 @@ export function overviewLevel(overview: CityOverview, city: string, until: numbe
         };
         for (const road of held.roads) band(Layer.main, road.points, road.width / 2, palette.asphalt);
         for (const rail of held.rails) band(Layer.track, rail.points, (RAIL_WIDTH[rail.kind] ?? 4) / 2, palette.ballast);
-        drawBlocks(sink, facades, held.masses, spans, (b) => b.rings, city);
+        finishSteps(drawBlocksInSteps(sink, facades, held.masses, spans, (b) => b.rings, city));
       }
       return { flats: sink.result(), facades: facades.result(), ...ground.result() };
     },

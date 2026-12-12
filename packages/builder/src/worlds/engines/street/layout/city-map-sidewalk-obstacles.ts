@@ -2,33 +2,17 @@
 // and parallel footway nudging for real-city walking corridors. Pure layout geometry (no three.js, no DOM).
 import type { CityMap, MapBox, MapRings, MapWay } from "./city-map-data.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
-import { pointInRing, projectOnSegment } from "./city-map-plane.ts";
+import { boxOf, pointInRing, projectOnSegment } from "./city-map-plane.ts";
 import {
   deckWidth, DRIVABLE_WAYS, RAIL_BALLAST_HALF, SIDEWALK_WIDTH, TRAM_BED_HALF, wayHalfWidth,
 } from "./city-map-way-width.ts";
 import { ELEVATED_CANOPY_BASE } from "./city-stop-clearance.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-export interface RoadHit {
-  a: Point2;
-  b: Point2;
-  half: number;
-  wayIndex: number;
-  dist: number;
-  foot: Point2;
-}
-
-interface SegmentEntry {
-  a: Point2;
-  b: Point2;
-  half: number;
-  wayIndex: number;
-}
-
-interface WaterBox {
-  box: MapBox;
-  rings: MapRings;
-}
+interface SegmentEntry { a: Point2; b: Point2; half: number; wayIndex: number }
+export interface RoadHit extends SegmentEntry { dist: number; foot: Point2 }
+interface RailHit { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number }
+interface WaterBox { box: MapBox; rings: MapRings }
 
 export interface ScoreableCorridor {
   way: MapWay;
@@ -70,21 +54,38 @@ function inRings(rings: MapRings, x: number, z: number): boolean {
   return true;
 }
 
-function ringBox(ring: readonly Point2[]): MapBox {
-  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
-  for (const [x, z] of ring) {
-    if (x < l) l = x; if (x > r) r = x;
-    if (z < n) n = z; if (z > f) f = z;
-  }
-  return [l, r, n, f];
+function neighbors(grid: Map<number, SegmentEntry[]>) {
+  const cache = new Map<number, SegmentEntry[]>();
+  return (x: number, z: number): SegmentEntry[] => {
+    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
+    const key = cellKey(cx, cz);
+    let segments = cache.get(key);
+    if (!segments) {
+      // A segment can span several bins. Keep its first occurrence so equal distances resolve as before.
+      const unique = new Set<SegmentEntry>();
+      for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++)
+        for (const seg of grid.get(cellKey(cx + ox, cz + oz)) ?? []) unique.add(seg);
+      cache.set(key, segments = [...unique]);
+    }
+    return segments;
+  };
 }
+
+function outside(x: number, z: number, { a, b }: SegmentEntry, limit: number): boolean {
+  return x < Math.min(a[0], b[0]) - limit || x > Math.max(a[0], b[0]) + limit ||
+    z < Math.min(a[1], b[1]) - limit || z > Math.max(a[1], b[1]) + limit;
+}
+
+const WATER_CELL = 48;
 
 /** Spatial clearance lookup over drawn (unsimplified when available) roads, rails, water and ground-level buildings. */
 export class SidewalkObstacles {
   private readonly map: CityMap | undefined;
   private readonly roads = new Map<number, SegmentEntry[]>();
   private readonly rails = new Map<number, SegmentEntry[]>();
-  private readonly waters: WaterBox[] = [];
+  private readonly waters = new Map<number, WaterBox[]>();
+  private readonly roadNeighbors = neighbors(this.roads);
+  private readonly railNeighbors = neighbors(this.rails);
 
   constructor(ways: readonly MapWay[], map?: CityMap) {
     this.map = map;
@@ -118,7 +119,14 @@ export class SidewalkObstacles {
         }
       }
       for (const rings of map.water) {
-        if ((rings[0]?.length ?? 0) >= 3) this.waters.push({ box: ringBox(rings[0]!), rings });
+        if ((rings[0]?.length ?? 0) < 3) continue;
+        const box = boxOf(rings[0]!), water = { box, rings };
+        for (let cx = Math.floor(box[0] / WATER_CELL); cx <= Math.floor(box[1] / WATER_CELL); cx++) {
+          for (let cz = Math.floor(box[2] / WATER_CELL); cz <= Math.floor(box[3] / WATER_CELL); cz++) {
+            const key = cellKey(cx, cz), list = this.waters.get(key);
+            if (list) list.push(water); else this.waters.set(key, [water]);
+          }
+        }
       }
     }
   }
@@ -133,7 +141,8 @@ export class SidewalkObstacles {
   }
 
   inWater(x: number, z: number): boolean {
-    for (const w of this.waters) {
+    const cell = cellKey(Math.floor(x / WATER_CELL), Math.floor(z / WATER_CELL));
+    for (const w of this.waters.get(cell) ?? []) {
       const [l, r, n, f] = w.box;
       if (x < l || x > r || z < n || z > f) continue;
       if (inRings(w.rings, x, z)) return true;
@@ -142,16 +151,14 @@ export class SidewalkObstacles {
   }
 
   roadHit(x: number, z: number, excludeWayIndex = -1, margin = -0.02): RoadHit | undefined {
-    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
     let best: RoadHit | undefined;
-    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-      for (const seg of this.roads.get(cellKey(cx + ox, cz + oz)) ?? []) {
-        if (seg.wayIndex === excludeWayIndex) continue;
-        const hit = projectOnSegment([x, z], seg.a, seg.b);
-        if (hit.distance < seg.half + margin && (!best || hit.distance < best.dist)) {
-          best = { ...seg, dist: hit.distance, foot: hit.at };
-        }
-      }
+    for (const seg of this.roadNeighbors(x, z)) {
+      if (seg.wayIndex === excludeWayIndex) continue;
+      const limit = seg.half + margin;
+      if (outside(x, z, seg, limit)) continue;
+      const hit = projectOnSegment([x, z], seg.a, seg.b);
+      if (hit.distance < limit && (!best || hit.distance < best.dist))
+        best = { ...seg, dist: hit.distance, foot: hit.at };
     }
     return best;
   }
@@ -164,28 +171,28 @@ export class SidewalkObstacles {
     return this.nearestRail(x, z) !== undefined;
   }
 
-  nearestRail(x: number, z: number): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
+  nearestRail(x: number, z: number): RailHit | undefined {
     return this.pickRail(x, z, 0.05, () => true);
   }
 
   /** A rail under the point that runs with the walk, even when a crossing rail is closer. */
-  alongRail(x: number, z: number, dx: number, dz: number): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
+  alongRail(x: number, z: number, dx: number, dz: number): RailHit | undefined {
     const len = Math.hypot(dx, dz) || 1;
     return this.pickRail(x, z, 0, (rail) => Math.abs((dx * rail.dx + dz * rail.dz) / len) >= 0.72);
   }
 
-  private pickRail(x: number, z: number, pad: number, take: (rail: { dx: number; dz: number }) => boolean): { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined {
-    const cx = Math.floor(x / CELL), cz = Math.floor(z / CELL);
-    let best: { foot: Point2; half: number; nx: number; nz: number; dist: number; dx: number; dz: number } | undefined;
-    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
-      for (const seg of this.rails.get(cellKey(cx + ox, cz + oz)) ?? []) {
-        const hit = projectOnSegment([x, z], seg.a, seg.b);
-        if (hit.distance >= seg.half + pad) continue;
-        const sdx = seg.b[0] - seg.a[0], sdz = seg.b[1] - seg.a[1], len = Math.hypot(sdx, sdz) || 1;
-        const rail = { foot: hit.at, half: seg.half, nx: -sdz / len, nz: sdx / len, dist: hit.distance, dx: sdx / len, dz: sdz / len };
-        if (!take(rail) || (best && hit.distance >= best.dist)) continue;
-        best = rail;
-      }
+  private pickRail(x: number, z: number, pad: number, take: (rail: { dx: number; dz: number }) => boolean): RailHit | undefined {
+    // The grid already includes the bed and 0.4 units of clearance. Both queries use at most 0.05.
+    if (!this.rails.has(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)))) return;
+    let best: RailHit | undefined;
+    for (const seg of this.railNeighbors(x, z)) {
+      if (outside(x, z, seg, seg.half + pad)) continue;
+      const hit = projectOnSegment([x, z], seg.a, seg.b);
+      if (hit.distance >= seg.half + pad) continue;
+      const sdx = seg.b[0] - seg.a[0], sdz = seg.b[1] - seg.a[1], len = Math.hypot(sdx, sdz) || 1;
+      const rail = { foot: hit.at, half: seg.half, nx: -sdz / len, nz: sdx / len, dist: hit.distance, dx: sdx / len, dz: sdz / len };
+      if (!take(rail) || (best && hit.distance >= best.dist)) continue;
+      best = rail;
     }
     return best;
   }

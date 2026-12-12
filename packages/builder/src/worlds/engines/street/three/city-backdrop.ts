@@ -29,7 +29,7 @@ import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
 import { drawCaminito } from "./city-caminito.ts";
-import { drawBlocks } from "./city-backdrop-blocks.ts";
+import { drawBlocksInSteps } from "./city-backdrop-blocks.ts";
 import { backdropGhosts, ghostLines } from "./city-backdrop-ghosts.ts";
 import { BackdropIndex, GROUND_TILE, HOUSE_TILE } from "./city-backdrop-index.ts";
 import { bakeLight } from "./city-backdrop-light.ts";
@@ -125,12 +125,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
         shadowTop: () => GROUND_Y + top,
         box: (column, row) => index.blockBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build(column, row) {
-          const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
-          drawBlocks(sink, facades, index.blocks.get(index.keyAt(GROUND_TILE, column, row)) ?? [], spans,
-            (b) => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
-          return { flats: sink.result(), facades: facades.result(), spans };
-        },
+        build: (column, row) => finishSteps(blockTile(map, index, index.keyAt(GROUND_TILE, column, row))),
+        buildInSteps: (column, row) => blockTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
       {
         size: HOUSE_TILE, from: HOUSES_FROM, standIn: 1, floor: low, ceiling: GROUND_Y + Math.max(top, CROWN + maxTerrain),
@@ -211,6 +207,13 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
   return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
+}
+
+function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
+  const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
+  yield* drawBlocksInSteps(sink, facades, index.blocks.get(key) ?? [], spans,
+    b => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
+  return { flats: sink.result(), facades: facades.result(), spans };
 }
 
 function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
