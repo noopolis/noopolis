@@ -48,3 +48,16 @@ test("a loaded species replaces its stand-in even with a stationary camera", asy
   assert.equal(second.groups[0]!.model, models[1]);
   assert.equal(pickTrees(field, view(10), new Set(), 100, second), second);
 });
+
+test("the visibility cache preserves past picks and responds to a changing far plane", () => {
+  const field = { ...source, cells: [{ box: [-5,5,-45,-35] as const, floor: 0, ceiling: 4, trees: [0] }] };
+  const at = (far: number): AxisView => ({
+    ...view(10), down: [0,-1,0], front: [0,0,1], perspective: { eye: [0,0,0], near: .1, focal: 200, far },
+  });
+  const first = pickTrees(field, at(60), new Set(), 100, null)!;
+  const second = pickTrees(field, at(30), new Set(), 100, first)!;
+  assert.equal(first.groups.length, 1);
+  assert.equal(second.groups.length, 0);
+  assert.equal(pickTrees(field, at(55), new Set(), 100, first), first);
+  assert.equal(pickTrees(field, at(10), new Set(), 100, second), second);
+});

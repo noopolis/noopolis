@@ -9,7 +9,7 @@
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 import { MapTile, TileBuilds, type TileData } from "./map-tile.ts";
 
@@ -119,6 +119,7 @@ export class MapTiles {
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
   private readonly building = new TileBuilds();
+  private readonly street: EyeTiles[] = [];
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
   // Levels another stands in for are never dropped: they are what the map falls back on.
@@ -170,6 +171,7 @@ export class MapTiles {
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
       this.boxes.clear();
+      this.street.length = 0;
       this.building.clear();
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
@@ -327,11 +329,15 @@ export class MapTiles {
   // Keys of a level's tiles whose box lands on the canvas, nearest the middle first.
   private visible(level: number, view: AxisView): number[] {
     const { floor, ceiling, from } = this.source.levels[level]!, { columns, rows } = this.grids[level]!;
-    const { right, down, scale, ox, oy, w, h } = view, found: [number, number][] = [];
+    if (view.perspective) {
+      const grid = this.street[level] ??= new EyeTiles(level * LEVEL, columns, rows, key => this.boxOf(key));
+      return grid.visible(view, floor, ceiling, from);
+    }
+    const found: [number, number][] = [];
     // On a large grid only the tiles under an axis view's footprint, with a tile of slack for what overhangs, are
     // tested one by one; a small map's few tiles are all tested, so a long line overhanging its tile is never missed.
     const { size } = this.source.levels[level]!;
-    const seen = columns * rows > FOOTPRINT_TILES && !view.perspective ? viewFootprint(view, floor, ceiling) : null;
+    const seen = columns * rows > FOOTPRINT_TILES ? viewFootprint(view, floor, ceiling) : null;
     const span = (low: number, high: number, origin: number, count: number): [number, number] => [
       Math.max(0, Math.floor((low - origin) / size) - 1), Math.min(count - 1, Math.floor((high - origin) / size) + 1)];
     const [c0, c1] = seen ? span(seen[0], seen[1], this.source.left, columns) : [0, columns - 1];
@@ -340,21 +346,8 @@ export class MapTiles {
       for (let column = c0; column <= c1; column++) {
         const key = level * LEVEL + row * columns + column, box = this.boxOf(key);
         if (!box) continue;
-        if (view.perspective) {
-          const distance = eyeTileDistance(view, box, floor, ceiling);
-          if (distance !== undefined && eyeScale(view, distance) >= from) found.push([key, distance]);
-          continue;
-        }
-        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-        for (const x of [box[0], box[1]]) for (const z of [box[2], box[3]]) for (const y of [floor, ceiling]) {
-          const sx = ox + (x * right[0] + y * right[1] + z * right[2]) * scale, sy = oy + (x * down[0] + y * down[1] + z * down[2]) * scale;
-          x0 = Math.min(x0, sx);
-          x1 = Math.max(x1, sx);
-          y0 = Math.min(y0, sy);
-          y1 = Math.max(y1, sy);
-        }
-        if (x1 < 0 || x0 > w || y1 < 0 || y0 > h) continue;
-        found.push([key, Math.hypot((x0 + x1) / 2 - w / 2, (y0 + y1) / 2 - h / 2)]);
+        const distance = parallelDistance(view, box, floor, ceiling, true);
+        if (distance !== undefined) found.push([key, distance]);
       }
     return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
   }
