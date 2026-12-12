@@ -145,6 +145,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     if (!awake(speaker) || !present.some(agent => agent !== speaker && awake(agent))) return false;
     turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
+    if (!awake(speaker)) return false;
     today.set(place, [...said, { who: speaker.id, text }]);
     pulse.answered(place);
     if (council) {

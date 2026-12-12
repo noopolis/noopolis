@@ -91,7 +91,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   // Every message any room takes reaches the observer's chat, with the moment and, said aloud, the spot.
   const { transport, nets, phoneRooms: roomsOf } = runRooms(mind, agents.map((agent) => agent.id), options.places, options.networks ?? [], (message) => {
     const spot = message.room.startsWith(placeRoom("")) ? world.of(message.agent).spot : undefined;
-    if (!stopped) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
+    if (!stopped && !view.where(message.agent).sleeping) post({ kind: "message", ...message, tick: view.tick ?? 0, time: view.time, ...(spot && { spot }) });
   });
   const networks = options.networks ?? [];
   /** Keeps a line said aloud in its place's room, the run's transcript. */

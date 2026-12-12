@@ -178,6 +178,7 @@ export function createWorld(options: WorldOptions) {
 
   /** Says a line aloud where the speaker stands; every listener in the same place gets its own share, once. */
   function speak(speaker: string, text: string, volume: Volume, to?: string): { heardBy: string[] } {
+    if (view.where(speaker).sleeping) return { heardBy: [] };
     const place = placeOf(speaker);
     if (!place) throw Error("You are on the move; say it when you get there, or use say with on: phone.");
     const id = "line-" + (lineCount += 1);

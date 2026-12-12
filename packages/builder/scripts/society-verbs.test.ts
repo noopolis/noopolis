@@ -49,7 +49,7 @@ function cafe() {
     return (await tool.execute("call", params)).content.map((part) => part.text ?? "").join("");
   };
   world.settle(new Map());
-  return { world, call, clock, woken, log, gone, tools, rooms };
+  return { world, call, clock, woken, log, gone, tools, rooms, where };
 }
 
 async function scene() {
@@ -70,6 +70,19 @@ async function scene() {
 }
 
 describe("the eight verbs in a cafe", () => {
+  it("sends no speech, phone messages or network posts during sleep", async () => {
+    const { call, where, log, rooms, world } = cafe();
+    where["dev"]!.sleeping = true;
+    const before = world.record.length;
+    for (const on of ["", "phone", "internet"])
+      expect(await call("dev", "say", { text: "Hello", to: "@max", ...(on && { on }) })).toBe("You are asleep.");
+    expect(rooms.size).toBe(0);
+    expect(log).toEqual([]);
+    expect(world.speak("dev", "Hello", "normal").heardBy).toEqual([]);
+    expect(world.record.slice(before).filter(entry => entry.kind !== "verb")).toEqual([]);
+    expect(world.speak("max", "Anyone there?", "normal").heardBy).not.toContain("dev");
+  });
+
   it("gives every agent Daimon's eight verbs with the contract's schemas", () => {
     const { tools } = cafe();
     expect(mind.WORLD_VERBS_CONTRACT).toBe("daimon.world-verbs.v1");
