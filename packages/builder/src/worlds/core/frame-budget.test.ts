@@ -82,3 +82,15 @@ it("leaves half a busy frame for preparation until that queue drains", () => {
   budget.begin(84, "current");
   expect(budget.slice("tiles")).toBeCloseTo(2.95);
 });
+
+it("uses healthy frames to finish resident preparation while tiles keep streaming", () => {
+  const budget = new FrameBudget();
+  for (let i = 0; i < 10; i++) budget.begin(i * 16.7, "current");
+  budget.charge("prepare", 1);
+  budget.begin(167, "current");
+  expect(budget.slice("tiles")).toBe(1.25);
+  budget.charge("tiles", 1.25);
+  expect(budget.slice("prepare")).toBe(3.75);
+  budget.begin(183.7, "current");
+  expect(budget.slice("tiles")).toBe(4);
+});

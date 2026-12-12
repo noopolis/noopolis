@@ -19,9 +19,10 @@ export class FrameBudget {
     const gap = stamp - this.last, cap = look === "pixel" ? 7 : look === "current" ? 5 : 4;
     this.room = Math.min(cap, gap > 150 || gap <= 0 ? 4 : gap > 19 ? Math.max(1, this.room * .55) : this.room + .25);
     this.last = stamp;
-    // Tiles run before idle work. Leave up to half the frame for the first live tick
-    // while preparation is active. The reservation expires after one quiet frame.
-    this.reserved = this.used.prepare ? Math.min(2, this.room / 2) : 0;
+    // Tiles run before idle work. During preparation keep 1.25 ms for streaming
+    // (half the allowance on busy frames). One quiet frame releases the reservation.
+    const streaming = Math.min(1.25, this.room / 2);
+    this.reserved = this.used.prepare ? Math.min(limits.prepare, this.room - streaming) : 0;
     this.spent = 0;
     this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = 0;
   }
