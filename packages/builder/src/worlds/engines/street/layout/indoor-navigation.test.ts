@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { parse } from "yaml";
 import { buildingLayout, buildingFloor, buildingLocator, agentPose } from "../../../shared/layout/index.ts";
 import { anchorsOnly } from "../../../shared/three/index.ts";
-import { blankProject } from "../../../../simulation/catalog/index.ts";
+import { blankProject, organizationStart } from "../../../../simulation/catalog/index.ts";
 import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { streetContext } from "./street-paths-context.ts";
@@ -21,9 +21,9 @@ const { createSession }: { createSession(input: SessionInput): Session<LiveFrame
 const height = (at: readonly number[]): number => must(at[1]);
 const gap = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.slice(0, 3).map((x, i) => x - must(b[i])));
 
-function workshop() {
-  const project = blankProject("Zeedijk Print Works", "organization");
-  setLayout(project, project, "building");
+function workshop(town = false) {
+  const project = blankProject("Zeedijk Print Works", "organization", town ? organizationStart : undefined);
+  if (!town) setLayout(project, project, "building");
   const rooms = ["dispatch", "ink", "binding", "press", "proofs", "store", "upstairs"];
   for (const id of rooms) {
     project.teams.push({ ...teamFields(id, id, project.rootGroupId), groupType: "Team" });
@@ -41,6 +41,23 @@ function workshop() {
   }
   return validateSociety(project);
 }
+
+test("town office couriers walk from upstairs to dispatch within 30 ticks", () => {
+  const project = workshop(true);
+  const input = sessionInput(projectFiles(project)), run = createSession(input);
+  const steps = Array.from({ length: 30 }, () => run.step());
+  const arrivals = steps.flatMap(step => step.events.filter(e => e.kind === "presence.arrived" && e.payload.place === "dispatch"));
+  const couriers = ["brass", "copper", "reed", "zinc"];
+  assert.deepEqual(arrivals.map(e => e.actor).filter(id => couriers.includes(id)).sort(), couriers, input.settings.warnings.join(", "));
+  assert.deepEqual(input.settings.warnings, []);
+  const { locate } = must(streetContext(project)());
+  for (const id of couriers) {
+    const start = must(must(locate("upstairs", id)).at), end = must(must(locate("dispatch", id)).at);
+    assert.ok(gap(start, end) > 0, id + " has distinct desks");
+    assert.ok(steps.some(({ frame }) => frame.agents.some(a => a.id === id && a.at &&
+      gap(a.at, start) > .01 && gap(a.at, end) > .01)), id + " walks between desks");
+  }
+});
 
 test("four workshop agents share the real stairs, yield for one another and reach distinct visitor spaces", () => {
   const project = workshop(), input = sessionInput(projectFiles(project)), world: NavWorld = parse(input.world);
