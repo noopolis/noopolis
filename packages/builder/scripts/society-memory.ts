@@ -116,3 +116,9 @@ export async function memoryLedgerFiles(mind: SocietyModule, agentId: string): P
   const files = await Promise.all(["events.jsonl", "causal.jsonl"].map(async (name) => ({ name, text: await ledger.readText("memory/" + name) })));
   return files.filter((file) => file.text.length > 0);
 }
+
+/** The agents whose Mneme bank is open: LLM bodies and anyone given a starting memory. */
+export const openBanks = (): string[] => [...banks.keys()];
+
+/** The agent's Mneme ledger (`memory/events.jsonl`) as text: memories registered and forgotten, recalls, wakes claimed. */
+export const memoryLedgerText = (mind: SocietyModule, agentId: string): Promise<string> => agentMemory(mind, agentId).ledger.readText("memory/events.jsonl");

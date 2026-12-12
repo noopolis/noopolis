@@ -1,7 +1,7 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
-import type { Point, SceneCamera, Vec3, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
+import type { SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import type { Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, Overlay, SceneMesh, TrafficItem,
@@ -62,7 +62,6 @@ const spansOf: (figures: SceneMesh["figures"], hidden: ReadonlySet<string>, firs
 const onScreen: (item: TrafficItem, camera: SceneCamera) => boolean = trafficVisible;
 const neutral: SceneLighting = { gain: [1, 1, 1], glow: 0 };
 
-const vec3 = ([x = 0, y = 0, z = 0]: Point): Vec3 => [x, y, z];
 
 // Subtracts excluded vertex ranges (holes) from a list of visible spans.
 function subtractSpans(ranges: readonly Span[], holes: readonly Span[]): Span[] {
@@ -148,21 +147,19 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     }
     return size;
   };
-  const instances = (items: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyInstance[] =>
-    (items ?? []).filter((item) => onScreen(item, camera)).map((item) => {
-      const rig = item.rig && packRig(item.rig), gait = rig?.gait ?? item.mesh.gait;
-      return {
-      shape: vertices(item.mesh), at: vec3(item.at), scale: item.scale, turn: [item.turn[0] ?? 1, item.turn[1] ?? 0], step: item.step,
-      ink: vec3(item.ink), ...(item.roomLight ? { roomLight: item.roomLight } : {}),
-      deformation: rig?.deformation ?? (item.deformation ? vec3(item.deformation) : null),
-      ...(gait && { gait }), ...(item.palette && { palette: item.palette }),
-      ...(item.mesh.surfaceData && { surface: item.mesh.surfaceData }),
-      ...(item.mesh.triangleIndices && { triangleIndices: item.mesh.triangleIndices }),
-      ...(item.cabin && { cabin: true }),
-      ...(item.mesh.normals && { normals: item.mesh.normals }), ...(item.mesh.idleFrame && { frame: item.mesh.idleFrame }),
-      ...(item.mesh.skin && { bones: bones(item.mesh) }), ...(item.pose && { pose: item.pose }),
-      };
-    });
+  // The bodies on screen as the renderer draws them, one plain object each: a crowd's look parts are thousands a frame.
+  const instances = (items: readonly TrafficItem[] | undefined, camera: SceneCamera): BodyInstance[] => {
+    const out: BodyInstance[] = [];
+    for (const item of items ?? []) {
+      if (!onScreen(item, camera)) continue;
+      const { mesh } = item, rig = item.rig && packRig(item.rig);
+      out.push({ shape: vertices(mesh), at: item.at, scale: item.scale, turn: item.turn, step: item.step, ink: item.ink, roomLight: item.roomLight,
+        deformation: rig?.deformation ?? item.deformation ?? null, gait: rig?.gait ?? mesh.gait, palette: item.palette, normals: mesh.normals,
+        frame: mesh.idleFrame, bones: mesh.skin && bones(mesh), pose: item.pose, surface: mesh.surfaceData, triangleIndices: mesh.triangleIndices,
+        cabin: item.cabin });
+    }
+    return out;
+  };
   const spans = (mesh: SceneMesh, hidden: ReadonlySet<string> | null | undefined, first: number, end: number): Span[] =>
     end <= first ? [] : hidden?.size && mesh.figures?.size
       ? spansOf(mesh.figures, hidden, first, end).map(([from = 0, to = 0]): Span => [from, to]) : [[first, end]];
@@ -174,7 +171,8 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
       const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const lit = lightingOf(lighting);
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c, lit), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
@@ -223,7 +221,6 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
           ...(overlay.groundCut.cap?.vertices.length ? { cap: vertices(overlay.groundCut.cap) } : {}),
         }
         : null;
-      const lit = lightingOf(lighting);
       const frame: SceneFrame = {
         view: c, reach: Math.max(far, districts?.extent ?? 0) + 2, ratio, lighting: lit,
         backdrop: backdrop.frame(mesh.backdrop ?? null, c, !overlay?.replaceAll, overlay?.id,

@@ -10,7 +10,7 @@ import { formatSpeedOption, formatSpeedShort, speedSegments } from "./live-speed
 import { ModelNotice } from "./ModelNotice.tsx";
 import { TinyModelNotice } from "./TinyModelNotice.tsx";
 
-export type ClockView = "activity" | "settings" | "laws";
+export type ClockView = "activity" | "settings" | "laws" | "events";
 
 export interface LiveStripDockProps {
   project: Society;
@@ -125,6 +125,12 @@ export function LiveStripDock({
             onClick={() => onToggleView("laws")}
           >
             Laws
+          </button>
+        )}
+        {!failure && (
+          <button type="button" className="live-events" aria-label="Show events console" title="Events console" aria-expanded={view === "events"}
+            onClick={() => onToggleView("events")}>
+            Events
           </button>
         )}
         <button

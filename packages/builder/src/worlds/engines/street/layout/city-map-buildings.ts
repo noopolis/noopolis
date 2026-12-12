@@ -1,5 +1,6 @@
 // A building of the decoded Amsterdam map (city-map-data.ts), in scene units.
 import type { BuildingUse, RoofShape } from "./city-map-format.ts";
+import type { RoofModel } from "./city-map-roof-model.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type MapRings = Point2[][];
@@ -23,6 +24,8 @@ export interface MapBuilding {
   partOf?: number;
   // Drawn nowhere: it lies across or inside buildings the map draws (city-map-settle.ts).
   hidden?: true;
+  // Its real roof, from the city's 3D building model (city-map-roof-model.ts); without one the view guesses it.
+  roofModel?: RoofModel;
   // A train shed: a roof of steel and glass high over the tracks, with no walls or windows (city-map-data.ts).
   shed?: true;
 }

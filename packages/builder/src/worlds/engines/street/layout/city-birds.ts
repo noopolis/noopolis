@@ -4,9 +4,9 @@
 // metres and drawn at the people's scale (PER_METRE units a metre).
 import { MODEL_PER_METRE, type Point } from "../../../shared/layout/index.ts";
 import type { CityMap } from "./city-map-data.ts";
-import { RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
+import { PEOPLE_SCALE, WALK_Y } from "./city-map-levels.ts";
 
-export const PER_METRE = MODEL_PER_METRE * RESIDENT_SCALE;
+export const PER_METRE = MODEL_PER_METRE * PEOPLE_SCALE;
 export type BirdPose = "stand" | "peck" | "up" | "down" | "glide" | "flap";
 export interface Flock { readonly x: number; readonly z: number; readonly birds: number; readonly seed: number }
 export interface Gulls { readonly x: number; readonly z: number; readonly radius: number; readonly height: number; readonly seed: number }

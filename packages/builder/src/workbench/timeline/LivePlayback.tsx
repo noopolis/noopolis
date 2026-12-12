@@ -23,6 +23,7 @@ import { isLiveFrame, playsOnOpen, reducedMotion, startsSky, useRememberedRunnin
 import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
+import { useDebugSeek } from "./debug-seek.ts";
 import { readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 
@@ -88,7 +89,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   usePlaybackEvents(runningRef, autoPausedByEdit, setRunning, worker, busy, commandRef);
   React.useEffect(() => { if (!running) handover.pause(); }, [running]);
   const visible = usePageVisible(), [speed, setSpeed] = usePlaybackSpeed(project, prepared?.input);
-  const [panel, setPanel] = React.useState<"" | "settings" | "laws">("");
+  const [panel, setPanel] = React.useState<"" | Exclude<ClockView, "activity">>("");
   const [timelineOpen, setTimelineOpen] = React.useState(false), [localActivity, setLocalActivity] = React.useState(false);
   const timelineHistory = React.useRef(new TimelineHistory());
   const [timelineSnap, setTimelineSnap] = React.useState<TimelineSnapshot>(() => timelineHistory.current.snapshot());
@@ -306,6 +307,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   }, [prepared?.key, !prepared, project.id, handle]);
   React.useEffect(() => { setRecording(false); }, [prepared?.key]);
   React.useEffect(() => { if (target) show(playback.current.shown || frameRef.current); }, [target, handle]);
+  useDebugSeek(worker, busy, !stepping && !compiling && !handover.busy, setRunning, commandRef, playback, output);
   usePlaybackPaint(target, shown, replayed ? replayed.previous : previousFrame.current, running, stepMs, handle, visible, composedActive, playback, show);
   useCaptureFrames(target, running, output?.frame, previousFrame.current, stepMs, show);
   function command(type: "step" | "loop" | "restart"): void {
@@ -384,7 +386,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   };
   return <>
     {createPortal(<LiveStripDock project={project} output={output} failure={failure} stepping={stepping} compiling={compiling || handover.busy} running={running && !composedActive} speed={speed} runningSpeed={runningSpeed} stepMs={stepMs} minute={minute} sky={sky} weather={w} face={face} view={timelineOpen ? "" : view} timelineOpen={timelineOpen} minds={minds} triggerRef={trigger} settingsTriggerRef={settingsTrigger} onToggleRun={toggleRun} onSpeedChange={setSpeed} onToggleView={toggleView} onExpandTimeline={() => { setPanel(""); setActivity(false); setTimelineOpen(true); }}>
-      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={replayed ? laws.filter(law => law.tick <= replayed.tick) : laws} minds={replayed ? { ...minds, lines: minds.lines.filter(line => (line.tick ?? 0) <= replayed.tick) } : minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} close={close} />}
+      {view && <SessionActivityPanel view={view} project={project} input={input} output={shown} target={target} failure={failure} running={running} speed={speed} runningSpeed={runningSpeed} recording={recording} weather={w} minute={minute} entries={replayed?.entries ?? entries} laws={replayed ? laws.filter(law => law.tick <= replayed.tick) : laws} minds={replayed ? { ...minds, lines: minds.lines.filter(line => (line.tick ?? 0) <= replayed.tick) } : minds} headingRef={heading} seekingLabel={seekingLabel} savedState={activityState} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} onRestart={() => command("restart")} onDownload={downloadRun} onSaveSettings={save} scan={replay.scan} close={close} />}
     </LiveStripDock>, target)}
     {timelineOpen && input && !failure && createPortal(<TimelineDrawer snapshot={timelineSnap} input={input} currentTick={shown?.frame.tick ?? 0} running={running} speed={speed} runningSpeed={runningSpeed} seeking={seeking} seekingLabel={seekingLabel} supportsCoarseSeek={Boolean(output?.supportsCoarseSeek)} onToggleRun={toggleRun} onSpeedChange={setSpeed} onSeekToMinute={seekToMinute} replayMinute={replayed ? minute : undefined} onBackToLive={replay.backToLive} onCancelSeek={cancelSeek} onCollapse={() => setTimelineOpen(false)} />, drawerHost)}
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}

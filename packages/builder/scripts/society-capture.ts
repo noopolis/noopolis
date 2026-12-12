@@ -32,6 +32,8 @@ export function runCapture(mind: SocietyModule, seed: string, keys: readonly str
         memory: bank.runtime,
       });
     },
+    /** One file of an agent's runtime home, such as its causal ledger `telemetry/causal.jsonl`; empty before it exists. */
+    read: async (agentId: string, path: string): Promise<string> => (await store.read(root(agentId) + "/" + path)) ?? "",
     async files(agentIds: readonly string[]): Promise<RunFile[]> {
       const files: RunFile[] = [];
       for (const agentId of [...agentIds].sort()) {

@@ -96,6 +96,7 @@ export class SceneMaterials {
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
   private readonly sky: SkyUniforms;
   private readonly light = {
+    beacons: { value: new Float32Array(16) },
     lightMap: { value: null as Texture | null }, lightFrame: { value: [0, 0, 0, 0] }, lightOn: { value: 0 }, lightFloor: { value: 0 },
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
@@ -116,6 +117,8 @@ export class SceneMaterials {
     this.light.viewEye.value = eye ? [eye[0] ?? 0, eye[1] ?? 0, eye[2] ?? 0, 1] : [0, 0, 0, 0];
     this.gain.value = [...lighting.gain];
     this.glow.value = lighting.glow;
+    this.light.beacons.value.fill(0);
+    if (lighting.beacons) this.light.beacons.value.set(lighting.beacons);
     this.light.viewAway.value = [...away];
     this.light.viewTilt.value = tilt;
     if (front) this.detail.viewFront.value = [...front];

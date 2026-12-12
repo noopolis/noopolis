@@ -1,6 +1,6 @@
-// The clock's panel, grown upward from the clock inside the dock. Three views share it: Session activity (a header,
+// The clock's panel, grown upward from the clock inside the dock. Four views share it: Session activity (a header,
 // one row of play, speed and the jump-to-time chip, then the Feed, People, Transit, Weather and Systems tabs),
-// Session settings and the Law history.
+// Session settings, the Law history and the Events console (every recorded event, filterable, ./events/).
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import type { LiveWeather, SessionInput } from "../../simulation/live/index.ts";
@@ -17,6 +17,8 @@ import type { ClockView } from "./LiveStripDock.tsx";
 import { SessionFeedTab, SessionPeopleTab, SessionTransitTab, SessionWeatherTab } from "./SessionActivityTabs.tsx";
 import { SessionSystemsTab } from "./SessionSystemsTab.tsx";
 import { TimeJump } from "./TimeJump.tsx";
+import { EventsConsole } from "./events/index.ts";
+import type { ScannedTick } from "../../simulation/live/index.ts";
 
 export type SessionActivityTab = "feed" | "people" | "transit" | "weather" | "systems";
 
@@ -34,6 +36,7 @@ const heads: Readonly<Record<ClockView, { title: string; icon: IconName }>> = {
   activity: { title: "Session activity", icon: "clock" },
   settings: { title: "Session settings", icon: "settings" },
   laws: { title: "Law history", icon: "book" },
+  events: { title: "Events", icon: "timeline" },
 };
 
 export interface SessionActivityPanelProps {
@@ -62,6 +65,8 @@ export interface SessionActivityPanelProps {
   onRestart(): void;
   onDownload(): void;
   onSaveSettings(next: Society): Promise<void>;
+  /** Recorded ticks after `tick`, for the Events console. */
+  scan(tick: number, max: number): Promise<ScannedTick[]>;
   close(): void;
 }
 
@@ -72,6 +77,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
   const technical = useTechnicalDetails();
   const subtitle = failure ? "Session issue"
     : view === "settings" ? "Applying restarts the session"
+      : view === "events" ? "Everything the session recorded"
       : output && input ? [minute !== undefined ? timeText(minute) : "",
         technical ? tickCaption(output.frame.tick, input.settings) : dayCaption(output.frame.tick, input)].filter(Boolean).join(" · ")
         : "Opening session…";
@@ -97,6 +103,7 @@ export function SessionActivityPanel(props: SessionActivityPanelProps): React.JS
           {input && <LiveSettings project={project} input={input} onSave={props.onSaveSettings} close={close} />}
         </div>
       )}
+      {view === "events" && <EventsConsole project={project} input={input} tick={output?.frame.tick} scan={props.scan} onSeekToMinute={props.onSeekToMinute} />}
       {view === "laws" && (
         <div className="activity-scroll live-form">
           {failure && <p className="activity-alert" role="alert">{failure}</p>}

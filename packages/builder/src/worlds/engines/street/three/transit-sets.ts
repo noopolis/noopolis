@@ -3,12 +3,12 @@
 // draw at the people's own metre (vehicle-sizes.ts); main-line sets keep the railway's, under its contact wire.
 import { MODEL_PER_METRE } from "../../../shared/layout/index.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
-import { RESIDENT_SCALE } from "../layout/city-map-levels.ts";
+import { PEOPLE_SCALE } from "../layout/city-map-levels.ts";
 import { TRAM_WIRE } from "./city-detail-rails.ts";
 import { TRAIN_SETS, type TrainLivery, type TrainSet } from "./train-sets.ts";
 
 // The street tram wire's height over the rails on the map (city-detail-rails.ts), in a people-scale fleet's metres.
-export const TRAM_WIRE_M = TRAM_WIRE / (MODEL_PER_METRE * RESIDENT_SCALE);
+export const TRAM_WIRE_M = TRAM_WIRE / (MODEL_PER_METRE * PEOPLE_SCALE);
 
 const BVG_YELLOW = "#efc319", BVG_DARK = "#1d2126", BVG_ROOF = "#e4e7ea", UNDERFRAME = "#34393e";
 

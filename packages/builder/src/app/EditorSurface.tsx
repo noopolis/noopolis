@@ -4,6 +4,7 @@
 import * as React from "react";
 import type { Society } from "@noopolis/model";
 import { CanvasPane, type CanvasActions, type CanvasGraph } from "../workbench/editor/index.ts";
+import type { WorldDebug } from "../worlds/contract/index.ts";
 import { recordSessionFrame, type CanvasView, type InspectNode, type ProjectView, type ViewState, type WorldSlotProps } from "../workbench/shared/index.ts";
 import { WorldPane, type WorldMount } from "../workbench/world-pane/index.ts";
 import { LivePlayback } from "../workbench/timeline/index.ts";
@@ -22,6 +23,8 @@ export interface EditorHandle {
   visitPlace(id: string): boolean;
   zoom(step: number, pane?: Pane): void;
   fit(pane?: Pane): void;
+  // The world's debug view (`?debug`), once the engine is in.
+  debug(): WorldDebug | null;
 }
 
 // The app actions the panes call.
@@ -83,6 +86,7 @@ export function EditorSurface({ project, ui, tools, revision, liveRevision, keep
       follow: (id) => panes.current.world?.graph.follow(id) ?? false,
       followAgent: (id, name) => panes.current.world?.graph.followAgent(id, name) ?? false,
       visitPlace: (id) => panes.current.world?.graph.visitPlace(id) ?? false,
+      debug: () => panes.current.world?.graph.debug() ?? null,
       zoom: (step, pane) => {
         if (target(pane) === "canvas") panes.current.canvas?.zoom(step);
         else panes.current.world?.graph.zoom(step);

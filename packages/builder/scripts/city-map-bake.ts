@@ -52,3 +52,4 @@ console.log(`buildings ${counts.buildings}, water ${file.water.rings.length}, co
   `rails ${file.rails.kind.length}, trees ${counts.trees}, stops ${counts.stops}, furniture ${counts.furniture}, barriers ${file.barriers.kind.length}, ${(json.length / 1e6).toFixed(2)} MB, quantum 1/${MAP_QUANTUM}`);
 if (city.map.treeRegister) await (await import("./city-map-bake-trees.ts")).bakeCityTrees(id);
 await (await import("./city-map-settle.ts")).settle(id);
+if (city.map.roofModel) await (await import("./city-map-bake-roofs.ts")).bakeCityRoofs(id);

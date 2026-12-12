@@ -60,6 +60,7 @@ function source(name: string, near: boolean): GlbModels | undefined {
 }
 
 const inks: Record<string, Vec3> = {
+  port: [6,-1,-3], starboard: [7,-1,-3],
   ink: [-1,0,0], brake: [1,-1,-3], left: [2,-1,-3], right: [3,-1,-3], stripe: [4,-1,0], sign: [5,-1,0],
   glass: [.17,.31,.41], head: [1,.934,-1.72],
 };

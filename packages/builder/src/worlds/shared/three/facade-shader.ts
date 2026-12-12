@@ -143,7 +143,7 @@ void main(){
   vec3 wallAlbedo=albedo;
   vec3 color=sunShade(albedo,N,false,shadowVis);`}
   if(style<.5){
-    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*lampLight(lightAt(point))*nightGlow;
+    vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
   }
   bool classical=facadeMode>.5&&facadeMode<1.5;
@@ -276,7 +276,7 @@ void main(){
   float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
-  vec3 spill=lampLight(lightAt(point))*nightGlow;
+  vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
   vec3 base=color+wallAlbedo*spill;
   if(classical){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.

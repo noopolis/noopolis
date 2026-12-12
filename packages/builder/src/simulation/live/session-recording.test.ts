@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { RecordingStore, readRecordingLine, recordingLine, type RecordedTick } from "./session-recording.ts";
+import { RecordingStore, readRecordingLine, recordingLine, scannedTick, type RecordedTick } from "./session-recording.ts";
 import { openSessionRecorder } from "./session-recorder.ts";
 
 const recorded = (tick: number, agents = 3): RecordedTick & { frame: { tick: number; agents: { id: string; at: number[] }[] } } => ({
@@ -82,4 +82,29 @@ test("reopening packed rows preserves the same bounded history through a rewind"
   assert.deepEqual(reopened.stats(), live.stats());
   assert.ok(disk.size < 120);
   for (let tick = 0; tick < 150; tick++) assert.deepEqual(reopened.read(tick), live.read(tick));
+});
+
+test("a scan reads what happened on the ticks after one, without their frames", () => {
+  const store = new RecordingStore();
+  for (const tick of [1, 3, 5, 7]) store.add(tick, recordingLine(recorded(tick)));
+  const rows = store.scan(3, 2);
+  assert.deepEqual(rows.map((row) => row.tick), [5, 7]);
+  const first = scannedTick(rows[0]!.line);
+  assert.deepEqual(first, { tick: 5, simTime: 75, localMinute: 480 + 5 / 4, events: [{ kind: "presence.arrived", actor: "agent-0", tick: 5 }], messages: [], actResults: [] });
+  assert.equal("frame" in first, false);
+  assert.deepEqual(store.scan(7, 10), []);
+  assert.deepEqual(store.scan(-1, 1).map((row) => row.tick), [1]);
+});
+
+test("the recorder answers a scan through its port", async () => {
+  const recorder = openSessionRecorder();
+  let world: MessagePort | undefined;
+  recorder.connect({ postMessage: (message: { port: MessagePort }) => { world = message.port; } });
+  for (let tick = 0; tick < 6; tick++) world?.postMessage({ type: "add", tick: recorded(tick) });
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const ticks = await recorder.scan(2, 2);
+  assert.deepEqual(ticks.map((tick) => tick.tick), [3, 4]);
+  assert.deepEqual(ticks[0]?.events, recorded(3).events);
+  world?.close();
+  recorder.dispose();
 });
