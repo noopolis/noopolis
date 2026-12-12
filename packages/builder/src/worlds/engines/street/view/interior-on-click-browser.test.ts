@@ -153,10 +153,8 @@ test("following an agent indoors opens their building cutaway automatically and 
     const finder = await openPlaceFinder(pane);
     await finder.getByRole("combobox").fill(person.name);
     await finder.getByRole("button", { name: "Follow " + person.name, exact: true }).click();
-    await page.locator('.city-pane[data-following="pip-8"]').waitFor();
-    await painted(page);
-
-    assert.ok(await pane.getAttribute("data-cutaway"), "following indoors opens the cutaway automatically");
+    const home = page.locator('.city-pane[data-following="pip-8"][data-cutaway="moss-household"]');
+    await home.waitFor();
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
     const hint = pane.getByRole("button", { name: person.name + " is inside: show interior", exact: true });
     assert.equal(await hint.isVisible(), false);
@@ -170,8 +168,8 @@ test("following an agent indoors opens their building cutaway automatically and 
 
     // Clicking the hint reopens the interior.
     await hint.click();
-    await painted(page);
-    assert.ok(await pane.getAttribute("data-cutaway"), "clicking the hint reopens the interior");
+    await home.waitFor();
+    assert.equal(await hint.isVisible(), false);
     assert.equal(await pane.getAttribute("data-cut-depth"), "1");
 
     // Stopping follow restores the building exterior cleanly.
