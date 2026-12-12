@@ -18,6 +18,7 @@ import { TreeDraws } from "./tree-draws.ts";
 import { TileProps } from "./tile-props.ts";
 import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
+import { TileOrder } from "./tile-order.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
 import type { MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
@@ -89,6 +90,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     target.push(object);
   }
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
+  const order = new TileOrder(emit);
   function whole(vertices: Vertices): BufferGeometry {
     return model(vertices).range(0, vertices.length / 6);
   }
@@ -166,13 +168,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (!held || !fade) continue;
       const flat = materials.faded(solidFlat, fade), wall = materials.faded(solidWall, fade);
       const [plain, walls] = held;
+      if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
         if (walls && d > c) for (const material of sections.materials(wall, height)) emit(walls.range(c, d - c), material);
       }
       const shadow = !ghost && tile.level < 3 ? casters : null;
       paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null);
-      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null);
+      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null, order.active ? order : undefined);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -275,7 +278,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
+        order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles);
+        order.flush();
         for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
           if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
           casters.push({ geometry, instanced: true, still: true });

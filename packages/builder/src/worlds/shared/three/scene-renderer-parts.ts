@@ -1,5 +1,6 @@
 import type { TileDraw, Span } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
+import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
 import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
@@ -63,7 +64,7 @@ export class NightLight {
 export function paintTile(
   draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
   visibility: TileOcclusion, casters: ShadowCaster[] | null,
-  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
+  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null, order?: TileOrder,
 ): void {
   const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
   if (!count) return;
@@ -76,10 +77,14 @@ export function paintTile(
   if (!spans.length && !holes.length) {
     const geometry = ranges.range(0, count);
     if (casters) casters.push({ geometry, instanced: false, bounds });
-    emit(geometry, material);
+    if (order) order.wall(geometry, material, bounds);
+    else emit(geometry, material);
     return;
   }
   const parts = around(ranges, count, spans);
   if (casters) for (const geometry of parts) casters.push({ geometry, instanced: false, bounds });
-  for (const part of holes === spans ? parts : around(ranges, count, holes)) emit(part, material);
+  for (const part of holes === spans ? parts : around(ranges, count, holes)) {
+    if (order) order.wall(part, material, bounds);
+    else emit(part, material);
+  }
 }
