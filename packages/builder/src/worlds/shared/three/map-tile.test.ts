@@ -52,3 +52,24 @@ it("bakes the roof paint without the material, bearing or slope bits", () => {
   const result = tile.take()!.facades!;
   for (let i = 0; i < 3; i++) expect([...result.slice(10 * i + 3, 10 * i + 6)]).toEqual(paint);
 });
+
+it("keeps a pinned block's two original streams while it stands in for missing houses", () => {
+  const box = () => [0, 10, 0, 10] as const;
+  const flats = new Float32Array(18), facades = new Float32Array(30);
+  const level = { size: 10, from: 0, floor: 0, ceiling: 1, box, build: () => ({ block: true, flats, facades }) };
+  const tiles = new MapTiles({
+    left: 0, near: 0, width: 10, depth: 10,
+    levels: [{ ...level, until: 1.5 }, { ...level, from: 1.5, standIn: 0, pending: () => true }],
+  });
+  const overview = { ...view, scale: 1 };
+  tiles.frame(overview);
+  const merged = tiles.frame(overview).tiles[0]!;
+  expect(merged.mergedBlock).toBe(true);
+  expect(merged.take()!.facades).toHaveLength(60);
+  const fallback = tiles.frame({ ...view, scale: 5 }).tiles[0]!;
+  expect(fallback.mergedBlock).toBe(false);
+  expect(fallback.take()).toMatchObject({ flats, facades });
+  expect(tiles.frame(overview).tiles[0]).toBe(merged);
+  expect(tiles.frame({ ...overview, front: [0, .1, .995] }).tiles[0]).toBe(fallback);
+  expect(tiles.clear()).toEqual(expect.arrayContaining([merged, fallback]));
+});
