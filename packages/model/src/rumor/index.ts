@@ -5,3 +5,4 @@ export * from "./encounters.ts";
 export * from "./section.ts";
 export * from "./world.ts";
 export * from "./run.ts";
+export { rumorAddress, rumorAddressId } from "./provider.ts";

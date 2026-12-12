@@ -1,7 +1,8 @@
 // The lockdown rumor as a Simfile dynamics provider (simfile.dynamics-provider.v1): Simfile owns the clock, the seed
 // and the run ledger, the provider steps the building one 5 minute tick at a time. The batch bundles this file into a
 // self-contained module beside each run's Simfile. The types below are the parts of Simfile's public provider contract
-// this provider uses, written out so the model imports nothing outside itself.
+// this provider uses, written out so the model imports nothing outside itself. Event ends are Simfile object addresses:
+// residents become `object:resident.<id>`, since an address part starts with a letter.
 import { parseRumorConfig } from "./config.ts";
 import { sectionPositions, SECTION_BOUNDS } from "./section.ts";
 import { RumorWorld, type RumorSnapshot } from "./world.ts";
@@ -23,6 +24,10 @@ export interface RumorDynamicsProvider {
   spatial(): { bounds: { min: [number, number]; max: [number, number] }; objects: SpatialObject[] };
   step(input: { readonly tick: number }): { action_results: never[]; events: EventDraft[]; tick: number };
 }
+
+/** The Simfile address of an event end, and back. */
+export const rumorAddress = (id: string): string => /^[a-z]/u.test(id) ? `object:${id}` : `object:resident.${id}`;
+export const rumorAddressId = (address: string): string => address.replace(/^object:(resident\.)?/u, "");
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -83,7 +88,7 @@ export function createDynamicsProvider(): RumorDynamicsProvider {
     step(input) {
       const w = current();
       if (input.tick !== w.now) throw new Error(`Rumor world is at tick ${w.now}, asked for ${input.tick}.`);
-      const events = w.step().map((e): EventDraft => ({ cause_action_sequences: [], kind: e.kind, payload: { ...e.payload }, source: e.source, target: e.target }));
+      const events = w.step().map((e): EventDraft => ({ cause_action_sequences: [], kind: e.kind, payload: { ...e.payload }, source: rumorAddress(e.source), target: rumorAddress(e.target) }));
       return { action_results: [], events, tick: input.tick };
     },
   };

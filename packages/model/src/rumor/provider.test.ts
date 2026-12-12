@@ -1,6 +1,6 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
-import { createDynamicsProvider } from "./provider.ts";
+import { createDynamicsProvider, rumorAddressId } from "./provider.ts";
 import { runRumor } from "./run.ts";
 import { SECTION_BOUNDS } from "./section.ts";
 
@@ -8,10 +8,10 @@ test("the provider steps the same events as a direct run and survives a JSON sna
   const config = { k: 1, chat: "group" as const }, direct = runRumor(config, "seed-1").events;
   const p = createDynamicsProvider(), kinds: string[] = [];
   p.initialize({ config, seed: "seed-1" });
-  for (let tick = 0; tick < 300; tick++) for (const e of p.step({ tick }).events) kinds.push(`${tick}|${e.kind}|${e.source}|${e.target}`);
+  for (let tick = 0; tick < 300; tick++) for (const e of p.step({ tick }).events) kinds.push(`${tick}|${e.kind}|${rumorAddressId(e.source)}|${rumorAddressId(e.target)}`);
   const q = createDynamicsProvider();
   q.restore(JSON.parse(JSON.stringify(p.snapshot())));
-  for (let tick = 300; tick < 864; tick++) for (const e of q.step({ tick }).events) kinds.push(`${tick}|${e.kind}|${e.source}|${e.target}`);
+  for (let tick = 300; tick < 864; tick++) for (const e of q.step({ tick }).events) kinds.push(`${tick}|${e.kind}|${rumorAddressId(e.source)}|${rumorAddressId(e.target)}`);
   assert.deepEqual(kinds, direct.map((e) => `${e.tick}|${e.kind}|${e.source}|${e.target}`));
 });
 

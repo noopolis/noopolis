@@ -1,0 +1,138 @@
+// The lockdown rumor batch: for each condition (k by chat) and seed, a Simfile run of the Palacio Raggio building in
+// Node, then a receipt that checks the run against a direct run of the same model (same seed, same event hash). Each
+// condition folder holds its Simfile and the provider source; each seed folder holds Simfile's run (`sim/`), the
+// events as JSONL, the per-tick curves as CSV and the receipt. Modeled behavior, not validated human behavior.
+//   node --conditions=noopolis-source scripts/rumor-batch.ts --simfile=<simfile dist/cli/index.js> --out=<dir>
+//   [--k=1,2] [--chat=off,group,forwards] [--seeds=10]
+import { execFile } from "node:child_process";
+import { createHash } from "node:crypto";
+import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { promisify } from "node:util";
+import {
+  parseRumorConfig, rumorClock, rumorCurves, rumorEventHash, runRumor, RUMOR_CHAT_MODES, RUMOR_START_DATE,
+  RUMOR_TICK_MINUTES, rumorAddressId, type RumorChatMode, type RumorConfig, type RumorEventKind, type TickedRumorEvent,
+} from "@noopolis/model";
+
+const run = promisify(execFile);
+const here = path.dirname(fileURLToPath(import.meta.url));
+const arg = (name: string, fallback: string): string =>
+  process.argv.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3) ?? fallback;
+
+export const RUMOR_PREDICTIONS = [
+  "Forwards (one or two private messages to chat members on the other stair, sparse long ties) speed up k = 1 and do not help k = 2 (Centola and Macy 2007).",
+  "The group chat may help both k = 1 and k = 2, because one post reaches every member at once.",
+  "Either outcome is a result. Behavior is modeled, not validated against people.",
+];
+
+const KINDS: ReadonlySet<string> = new Set<RumorEventKind>(["rumor.plant", "rumor.exposure", "rumor.adopt", "rumor.stop",
+  "rumor.chat-post", "rumor.move", "rumor.shop", "rumor.shelves-empty"]);
+const isKind = (kind: string): kind is RumorEventKind => KINDS.has(kind);
+const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+const record = (value: unknown): Record<string, unknown> =>
+  value && typeof value === "object" && !Array.isArray(value) ? Object.fromEntries(Object.entries(value)) : {};
+
+// The rumor folder and the hash it draws with, copied as TypeScript beside the Simfile: they import nothing else, so
+// Simfile prepares and typechecks them itself and its receipt names the exact source.
+const MODEL_SRC = path.join(here, "../../model/src");
+async function copyProvider(dir: string): Promise<void> {
+  await mkdir(path.join(dir, "provider/rumor"), { recursive: true });
+  await mkdir(path.join(dir, "provider/population"), { recursive: true });
+  const files = (await readdir(path.join(MODEL_SRC, "rumor"))).filter((f) => f.endsWith(".ts") && !f.endsWith(".test.ts"));
+  for (const f of [...files.map((name) => `rumor/${name}`), "population/sha256.ts"]) {
+    await copyFile(path.join(MODEL_SRC, f), path.join(dir, "provider", f));
+  }
+  const name = path.basename(dir), pkg = { name, version: "1.0.0", private: true, type: "module" };
+  await writeFile(path.join(dir, "package.json"), JSON.stringify(pkg, null, 2) + "\n");
+  await writeFile(path.join(dir, "package-lock.json"), JSON.stringify({ name, version: "1.0.0", lockfileVersion: 3, requires: true,
+    packages: { "": { name, version: "1.0.0" } } }, null, 2) + "\n");
+}
+
+const simfileText = (name: string, config: RumorConfig): string => [
+  'simfile_version: "0.1"', `name: ${name}`, "", "clock:", "  seed: lockdown-rumor", "  tick: 1s",
+  `  sim_per_tick: ${RUMOR_TICK_MINUTES * 60}s`, "", "dynamics:", "  module: ./provider/rumor/provider.ts", `  config: ${JSON.stringify(config)}`,
+  "", "world:", "  id: palacio-raggio", "  grants: {}", "",
+].join("\n");
+
+/** The provider's events from a Simfile run's causal ledger, in ledger order. */
+export async function ledgerEvents(simDir: string): Promise<TickedRumorEvent[]> {
+  const lines = (await readFile(path.join(simDir, "raw/world/causal.jsonl"), "utf8")).split("\n").filter(Boolean);
+  const events: TickedRumorEvent[] = [];
+  for (const line of lines) {
+    const p = record(record(JSON.parse(line))["payload"]), kind = p["kind"];
+    if (typeof kind !== "string" || !isKind(kind) || typeof p["tick"] !== "number") continue;
+    const payload: Record<string, string | number | boolean> = {};
+    for (const [k, v] of Object.entries(record(p["payload"]))) if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") payload[k] = v;
+    events.push({ kind, tick: p["tick"], source: rumorAddressId(String(p["source"])), target: rumorAddressId(String(p["target"])), payload });
+  }
+  return events;
+}
+
+function curvesCsv(events: readonly TickedRumorEvent[], people: number, ticks: number, repeatTicks: number): string {
+  const c = rumorCurves(events, people, ticks, repeatTicks), rows = ["tick,clock,heard,repeating,heard_fraction,repeating_fraction"];
+  for (let t = 0; t < ticks; t++) {
+    const h = c.heard[t] ?? 0, r = c.repeating[t] ?? 0;
+    rows.push(`${t},${rumorClock(t)},${h},${r},${(h / people).toFixed(4)},${(r / people).toFixed(4)}`);
+  }
+  return rows.join("\n") + "\n";
+}
+
+async function gitCommit(): Promise<string> {
+  try { return (await run("git", ["rev-parse", "HEAD"], { cwd: here })).stdout.trim(); } catch { return "unknown"; }
+}
+
+/** One run: Simfile, then the receipt. Returns the receipt. */
+async function runOne(simfile: string, dir: string, config: RumorConfig, seed: string, commit: string): Promise<Record<string, unknown>> {
+  const seedDir = path.join(dir, seed), simDir = path.join(seedDir, "sim");
+  await mkdir(seedDir, { recursive: true });
+  const ticks = config.days * (1440 / RUMOR_TICK_MINUTES), started = performance.now();
+  await run(process.execPath, [simfile, "run", "./Simfile", "--local", "--ticks", String(ticks), "--seed", seed, "--out", simDir], { cwd: dir, maxBuffer: 1 << 26 });
+  const seconds = (performance.now() - started) / 1000;
+  const events = await ledgerEvents(simDir), direct = runRumor(config, seed);
+  const repeatTicks = Math.round((config.repeatHours * 60) / RUMOR_TICK_MINUTES), people = direct.world.schedule.people;
+  const curves = rumorCurves(events, people, ticks, repeatTicks), half = curves.heard.findIndex((h) => h >= people / 2);
+  await writeFile(path.join(seedDir, "events.jsonl"), events.map((e) => JSON.stringify(e)).join("\n") + "\n");
+  await writeFile(path.join(seedDir, "curves.csv"), curvesCsv(events, people, ticks, repeatTicks));
+  const provenance = record(JSON.parse(await readFile(path.join(simDir, "provenance.json"), "utf8")));
+  const receipt = {
+    format: "noopolis.lockdown-rumor-run.v1",
+    building: direct.world.building.name + ", " + direct.world.building.address, start: `${RUMOR_START_DATE} 07:00`,
+    condition: { k: config.k, chat: config.chat }, seed, config, config_sha256: sha(JSON.stringify(config)),
+    git_commit: commit, simfile_dynamics: provenance["dynamics"] ?? null,
+    ticks, events: events.length, event_sha256: rumorEventHash(events), direct_event_sha256: rumorEventHash(direct.events),
+    matches_direct_run: rumorEventHash(events) === rumorEventHash(direct.events),
+    result: {
+      people, heard_final: curves.heard[ticks - 1] ?? 0, heard_half_tick: half, heard_half_clock: half >= 0 ? rumorClock(half) : null,
+      repeating_peak: Math.max(...curves.repeating), first_heard_by_channel: curves.byChannel,
+      shelves_empty_tick: curves.shelvesEmpty, shelves_empty_clock: curves.shelvesEmpty >= 0 ? rumorClock(curves.shelvesEmpty) : null,
+    },
+    simfile_seconds: Number(seconds.toFixed(2)), model_calls: 0,
+    predictions: RUMOR_PREDICTIONS,
+  };
+  await writeFile(path.join(seedDir, "receipt.json"), JSON.stringify(receipt, null, 2) + "\n");
+  return receipt;
+}
+
+async function main(): Promise<void> {
+  const simfile = path.resolve(arg("simfile", "")), out = path.resolve(arg("out", ""));
+  if (!arg("simfile", "") || !arg("out", "")) throw new Error("Pass --simfile=<simfile dist/cli/index.js> and --out=<dir>.");
+  const ks = arg("k", "1,2").split(",").map(Number);
+  const chats = arg("chat", RUMOR_CHAT_MODES.join(",")).split(",").filter((c): c is RumorChatMode => RUMOR_CHAT_MODES.some((m) => m === c));
+  const seeds = Array.from({ length: Number(arg("seeds", "10")) }, (_, i) => `seed-${i + 1}`);
+  const commit = await gitCommit(), index: Record<string, unknown>[] = [];
+  for (const k of ks) for (const chat of chats) {
+    const config = parseRumorConfig({ k, chat }), name = `k${k}-${chat}`, dir = path.join(out, name);
+    await mkdir(dir, { recursive: true });
+    await copyProvider(dir);
+    await writeFile(path.join(dir, "Simfile"), simfileText(`lockdown-rumor-${name}`, config));
+    for (const seed of seeds) {
+      const r = await runOne(simfile, dir, config, seed, commit);
+      index.push({ condition: name, seed, event_sha256: r["event_sha256"], matches_direct_run: r["matches_direct_run"], result: r["result"] });
+      console.log(`${name} ${seed}: ${String(r["events"])} events, matches direct run: ${String(r["matches_direct_run"])}, ${String(r["simfile_seconds"])} s`);
+    }
+  }
+  await writeFile(path.join(out, "batch.json"), JSON.stringify({ format: "noopolis.lockdown-rumor-batch.v1", git_commit: commit, predictions: RUMOR_PREDICTIONS, runs: index }, null, 2) + "\n");
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
