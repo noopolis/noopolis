@@ -68,3 +68,29 @@ it("replaces only the landmark span and reuses a still view's depth and normal s
   far.dispose();
   materials.dispose();
 });
+
+it("borrows a fully distant tree group's instance buffer and leaves it intact when the cards retire", () => {
+  const { materials, far } = setup();
+  const { geometry, stream } = instanceStream(model, 2);
+  geometry.instanceCount = 2;
+  for (const i of [0, stream.stride]) {
+    stream.array[i + 3] = stream.array[i + 4] = stream.array[i + 11] = 1;
+    stream.array[i + 10] = 8;
+  }
+  const draw = (scale: number) => {
+    far.begin(frame(scale));
+    const draws: BufferGeometry[] = [];
+    far.draw(geometry, materials.model(true, "solid"), g => draws.push(g));
+    return draws;
+  };
+  const [card] = draw(1);
+  expect(card!.getAttribute("itemAtScale")).toBe(geometry.getAttribute("itemAtScale"));
+  expect(card!.getAttribute("position").count).toBe(6);
+  stream.array[3] = 5;
+  stream.needsUpdate = true;
+  expect(draw(1)).toHaveLength(2);
+  far.dispose();
+  expect(card!.hasAttribute("itemAtScale")).toBe(false);
+  expect(geometry.hasAttribute("itemAtScale")).toBe(true);
+  materials.dispose();
+});

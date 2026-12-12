@@ -1,7 +1,7 @@
-import { InterleavedBufferAttribute, Vector4, type BufferAttribute, type BufferGeometry, type InstancedBufferGeometry, type Material,
+import { InterleavedBufferAttribute, Vector4, BufferAttribute, type BufferGeometry, InstancedBufferGeometry, type Material,
   type RawShaderMaterial } from "three";
 import { Atlas, bakeMaterial, type Baker } from "./impostor-atlas.ts";
-import { boundsOf, LANDMARK_DIAMETER, meshShare, type Bounds } from "./impostor-view.ts";
+import { boundsOf, LANDMARK_DIAMETER, MAX_DIAMETER, meshShare, type Bounds } from "./impostor-view.ts";
 import { instanceStream } from "./tree-draws.ts";
 import { trafficInstanceFloats as stride } from "./shader-chunks.ts";
 import type { SceneFrame, Span } from "./scene-frame.ts";
@@ -16,6 +16,7 @@ type Frame = Pick<SceneFrame, "view" | "ratio" | "backdrop">;
 type Emit = (geometry: BufferGeometry, material: Material) => void;
 type Stream = ReturnType<typeof instanceStream>;
 interface Batch { near?: Stream; far: Stream; used: number; scale?: number; version?: number }
+const atlasLimit = 12;
 const bounds = new WeakMap<Float32Array, Bounds>();
 function sphere(model: Float32Array): Bounds {
   let b = bounds.get(model);
@@ -45,10 +46,38 @@ function send(batch: Stream, material: Material, emit: Emit): void {
   emit(batch.geometry, material);
 }
 
+// A whole group below the fade uses the shadow caster's existing instance
+// buffer. Only position and coverage belong to the card. Detach the borrowed
+// attributes before disposal so three.js leaves the caster's buffers intact.
+function sharedCard(source: InstancedBufferGeometry): InstancedBufferGeometry {
+  const card = new InstancedBufferGeometry();
+  card.setAttribute("position", new BufferAttribute(quad.filter((_, i) => i % 6 < 3), 3));
+  card.setAttribute("particleAlpha", new BufferAttribute(new Float32Array(6).fill(-1), 1));
+  for (const [name, attr] of Object.entries(source.attributes)) if (name.startsWith("item")) card.setAttribute(name, attr);
+  return card;
+}
+
+function releaseCard(card: InstancedBufferGeometry): void {
+  for (const name of Object.keys(card.attributes)) if (name.startsWith("item")) card.deleteAttribute(name);
+  card.dispose();
+}
+
+// An upper bound for a group of planted trees or street fixtures. Stop at
+// the first tree that might still need mesh pixels. No transforms or copies.
+function allFar(data: Float32Array, count: number, unitDiameter: number): boolean {
+  const limit = MAX_DIAMETER * (2 / 3) / unitDiameter;
+  for (let i = 0; i < count * stride; i += stride) {
+    const stretch = Math.max(1, data[i + 11]! * Math.max(1, data[i + 24]!)) + Math.abs(data[i + 14]!) + Math.abs(data[i + 15]!);
+    if (data[i + 10] !== 8 || data[i + 3]! * stretch >= limit) return false;
+  }
+  return true;
+}
+
 // Retain the source geometry for shadows. Only replace the visible pass, so a
 // camera turn cannot move a shadow. Limit resident colour, normal and depth
 // targets to 12 repeated shapes (about 60 MiB) and bake just one per frame.
 export class FarField {
+  private readonly cards = new Map<BufferGeometry, { card: InstancedBufferGeometry; used: number }>();
   private readonly atlases = new Map<Float32Array, Atlas>();
   private readonly batches = new Map<BufferGeometry | Float32Array, Batch>();
   private readonly eye = new Vector4();
@@ -74,6 +103,10 @@ export class FarField {
       atlas.dispose();
       this.atlases.delete(model);
     }
+    for (const [key, shared] of this.cards) if (shared.used < this.tick - 60) {
+      releaseCard(shared.card);
+      this.cards.delete(key);
+    }
     for (const [key, batch] of this.batches) if (batch.used < this.tick - 60) {
       batch.near?.geometry.dispose();
       batch.far.geometry.dispose();
@@ -84,7 +117,7 @@ export class FarField {
   private atlas(model: Float32Array, landmark: boolean, index: BufferAttribute | null = null): Atlas | undefined {
     let a = this.atlases.get(model);
     if (!a) {
-      if (this.baked || this.atlases.size >= 12) return;
+      if (this.baked || this.atlases.size >= atlasLimit) return;
       this.baked = true;
       a = new Atlas(sphere(model), landmark, this.materials.model(true, "solid"), this.eye);
       this.atlases.set(model, a);
@@ -122,6 +155,7 @@ export class FarField {
       return emit(part, material);
     const model = position.data.array, data = instance.data.array;
     if (!(model instanceof Float32Array) || !(data instanceof Float32Array) || (part.index?.count ?? model.length / 6) > 1800 * 3) return emit(part, material);
+    if ((this.baked || this.atlases.size >= atlasLimit) && !this.atlases.has(model)) return emit(part, material);
     const b = sphere(model), count = mesh.instanceCount;
     if (!b.radius || !count) return emit(part, material);
     // A turn or pan of a parallel camera changes the sampled directions on
@@ -138,6 +172,15 @@ export class FarField {
         emit(cached.far.geometry, known.pass(material));
         return;
       }
+    }
+    if (scale > 0 && data[10] === 8 && allFar(data, count, 2 * b.radius * scale)) {
+      const atlas = this.atlas(model, false, part.index);
+      if (!atlas) return emit(part, material);
+      let held = this.cards.get(part);
+      if (!held) this.cards.set(part, held = { card: sharedCard(mesh), used: this.tick });
+      held.used = this.tick;
+      held.card.instanceCount = count;
+      return emit(held.card, atlas.pass(material));
     }
     let far: Stream | undefined, near: Stream | undefined, atlas: Atlas | undefined;
     for (let j = 0; j < count; j++) {
@@ -183,6 +226,8 @@ export class FarField {
   }
 
   dispose(): void {
+    for (const { card } of this.cards.values()) releaseCard(card);
+    this.cards.clear();
     for (const atlas of this.atlases.values()) atlas.dispose();
     for (const batch of this.batches.values()) {
       batch.near?.geometry.dispose();
