@@ -214,7 +214,7 @@ void main(){
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
-  vec3 emit=lampFlag>1.5 ? min(vec3(1.),ink*1.15) : LAMP_EMIT;
+  vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
   if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
