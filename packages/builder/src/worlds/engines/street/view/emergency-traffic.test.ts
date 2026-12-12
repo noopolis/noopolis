@@ -64,7 +64,8 @@ it("keeps the session roads on ticks without network metadata and uses replaceme
   const frame = { tick: 3, renderTick: 3, tickSeconds: 5, agents: [] };
   const positions = (network?: typeof road) => render([], district, normalizeLiveFrame(
     { ...frame, ...(network && { traffic: { road: network } }) })).map(pose => pose.at);
-  const first = positions(road);
+  render.prepare(district, { road });
+  const first = positions();
   expect(first).toHaveLength(5);
   expect(positions()).toEqual(first);
   const changed = positions({ ...road, nodes: "110,10,190,10,190,90,110,90" });
