@@ -24,7 +24,7 @@ test("the Oude Kerk, the Westerkerk, the Zuiderkerk and the Paleis show no stree
 
 // Every landmark keeps the walls along its outline standing when opened: only gates, arches and columns stay open.
 test("no Amsterdam landmark drops a wall when opened", () => {
-  assert.deepEqual(landmarkWallFaults("amsterdam"), []);
+  assert.deepEqual(landmarkWallFaults(map), []);
 });
 
 // The Zuiderkerk's hall walls stand from the ground to its mapped eave (13 m), under the roof to its ridge.

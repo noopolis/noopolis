@@ -4,7 +4,7 @@
 import { cutawayBuilder } from "../../../shared/three/index.ts";
 import { frameBox, fromOrigin, inFootprint, toWorld, wallEdges, type MeshFace, type Point2 } from "../../../shared/layout/index.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
-import { cityMap } from "../layout/city-map-data.ts";
+import type { CityMap } from "../layout/city-map-data.ts";
 import { mapVisits, type MapVisit } from "../layout/city-map-visit.ts";
 
 /** A spot on the outline with no wall, the heading (radians) the camera looked from, whether the uncut building has a
@@ -104,10 +104,10 @@ export function landmarkWallGaps({ building: place, shell }: MapVisit): WallGap[
   return gaps;
 }
 
-/** The landmarks of a city whose opened ground floor drops a metre or more of the wall along its outline, each with
- *  the first spots, to a tenth, where it shows the street. */
-export function landmarkWallFaults(city: string): string[] {
-  const map = cityMap(city), visits = mapVisits(map, new Set());
+/** The landmarks on a city's map (or a page of it) whose opened ground floor drops a metre or more of the wall along
+ *  its outline, each with the first spots, to a tenth, where it shows the street. */
+export function landmarkWallFaults(map: CityMap): string[] {
+  const visits = mapVisits(map, new Set());
   return map.buildings.filter((b) => b.partOf === undefined && mapLandmark(map, b)).flatMap((b) => {
     const visit = visits.open(`map/${b.index}`);
     if (!visit) return [`map/${b.index} does not open`];
