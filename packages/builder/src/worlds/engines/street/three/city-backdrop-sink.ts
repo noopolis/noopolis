@@ -201,11 +201,9 @@ export function triangulate(rings: readonly (readonly Point2[])[]): [Point2, Poi
   if (!outer || outer.length < 3) return [];
   const contour = outer.map(([x, z]) => new Vector2(x, z));
   const inner = holes.filter((hole) => hole.length >= 3).map((hole) => hole.map(([x, z]) => new Vector2(x, z)));
-  const points = [...contour, ...inner.flat()];
+  const faces = ShapeUtils.triangulateShape(contour, inner);
+  const points: Point2[] = [...contour, ...inner.flat()].map(p => [p.x, p.y]);
   const triangles: [Point2, Point2, Point2][] = [];
-  for (const [i = 0, j = 0, k = 0] of ShapeUtils.triangulateShape(contour, inner)) {
-    const a = points[i], b = points[j], c = points[k];
-    if (a && b && c) triangles.push([[a.x, a.y], [b.x, b.y], [c.x, c.y]]);
-  }
+  for (const [i = 0, j = 0, k = 0] of faces) triangles.push([points[i]!, points[j]!, points[k]!]);
   return triangles;
 }
