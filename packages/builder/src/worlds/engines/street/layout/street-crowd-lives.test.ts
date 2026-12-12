@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { CITY_UNIT, crowdMember, memberTask, type PopulationDay, type PopulationWalk } from "@noopolis/model";
 import { normalizeCrowdSample } from "../../../core/index.ts";
-import { occupants, resolvePeople, type PersonPosition } from "./street-crowd-lives.ts";
+import { occupants, pavementRoom, resolvePeople, type PersonPosition } from "./street-crowd-lives.ts";
 
 function day(): PopulationDay {
   const walks = [1, -1].map((dir, i): PopulationWalk => ({
@@ -128,4 +128,65 @@ test("closed buildings and distant walkers need no personal poses", () => {
   expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
   expect(occupants(room, "market", 3)).toEqual(["cashiers.0", "cashiers.1", "cashiers.2"]);
   expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
+});
+
+test("simultaneous two-person trips do not leave as one crowd", () => {
+  const sample = day(), walk = sample.walks[0]!;
+  let singles = 0, pairs = 0, larger = 0;
+  for (let i = 0; i < 80; i++) {
+    const walks = Array.from({ length: 4 }, (_, j) => {
+      const first = 8 * i + 2 * j;
+      return { ...walk, members: ["cashiers." + first, "cashiers." + (first + 1)] };
+    });
+    const people = resolve({ ...sample, walks }, 0.5);
+    expect(people).toHaveLength(8);
+    const remaining = new Set(people);
+    for (const p of remaining) {
+      const group = [p];
+      remaining.delete(p);
+      for (const a of group) for (const b of remaining) {
+        if (Math.hypot(a.x - b.x, a.z - b.z) * CITY_UNIT > 1.35) continue;
+        remaining.delete(b);
+        group.push(b);
+      }
+      if (group.length === 1) singles++;
+      else if (group.length === 2) pairs++;
+      else larger++;
+    }
+  }
+  expect(singles).toBeGreaterThan(pairs + larger);
+  expect(pairs).toBeGreaterThan(larger);
+});
+
+test("mapped pedestrian streets use their width and narrow before a crossing", () => {
+  const room = pavementRoom([
+    { id: "shops", label: "", kind: "walkway", surface: "pavement", points: [[-16, 0, 0], [16, 0, 0]], halfWidth: 0.85, walkWidth: 2.6 },
+    { id: "kerb", label: "", kind: "walkway", surface: "sidewalk", points: [[-16, 0, 1], [16, 0, 1]], halfWidth: 0.34 },
+  ]);
+  expect(room(0, 0, 1, 0)).toBeGreaterThan(0.9);
+  expect(room(15.7, 0, -1, 0)).toBeCloseTo(0.1);
+  expect(room(0, 0, 0, 1)).toBe(0);
+  expect(room(0, 1, 1, 0)).toBe(0);
+  const sample = day(), people: PersonPosition[] = [];
+  resolvePeople(sample, 0.5, [-25, 25, -25, 25], [], p => people.push(p), undefined, 15, [], undefined, room);
+  expect(people).toHaveLength(20);
+  expect(people.every(p => Math.abs(p.z) <= 1.14)).toBe(true);
+  for (const sign of [-1, 1]) expect(people.some(p => sign * p.z > 0.6)).toBe(true);
+});
+
+test("pace and release offsets stay continuous across a recorded tick", () => {
+  const sample = day(), next = day();
+  for (const walk of next.walks) {
+    const [x, , end] = walk.path;
+    walk.path = [end!, 0, end! * 3, 0];
+    walk.approach = [x!, 0, ...walk.approach];
+  }
+  next.clock!.minute += 0.25;
+  const end = resolve(sample, 1), start = resolve(next, 0);
+  expect(start).toHaveLength(end.length);
+  for (const [i, p] of start.entries()) {
+    expect(p.id).toBe(end[i]!.id);
+    expect(p.x).toBeCloseTo(end[i]!.x, 8);
+    expect(p.z).toBeCloseTo(end[i]!.z, 8);
+  }
 });
