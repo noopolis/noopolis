@@ -15,8 +15,10 @@ export interface WorldProbe {
   name?: string | undefined;
   // The place, building or room it is in.
   place?: string | undefined;
-  // Where it stands, in world units.
+  // The clicked surface point, or the object position for a lookup by id.
   at?: WorldVec | undefined;
+  // A moving object's position when picked, so the marker follows it with the same offset.
+  origin?: WorldVec | undefined;
   // What draws it: the scene, a cutaway floor, the map backdrop and its tile.
   layer?: string | undefined;
   // A body's look and pose.
