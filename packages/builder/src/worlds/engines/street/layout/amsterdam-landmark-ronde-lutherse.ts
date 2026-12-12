@@ -1,7 +1,8 @@
 // The Ronde Lutherse Kerk on the Singel (Adriaan Dortsman, 1671; rebuilt after the fire of 1822 to Jan de Greef's dome),
 // the city's "Koepelkerk", drawn from its mapped parts at the heights the 3D BAG measures: a round drum of dark red
-// brick about 49 m across whose west side rises from the canal bank to 24 m, a lower brick body wrapped round its east
-// side to about 18 m under a ring roof that rises to the drum, tall round-headed windows in white frames in both, and
+// brick about 25 m across whose west side rises from the canal bank to 24 m, a lower round body about 46 m across on
+// the same middle wrapped round its east side to about 18 m under a ring roof (a gutter at the drum, a ridge halfway
+// out, the eave at the outer wall), tall round-headed windows in white frames in both, and
 // the great dome in green copper ribbed and lit by small round dormers, crowned at 46 m by a white lantern with its own
 // copper cupola and a gilded orb. Today it is the conference hall of the hotel round it.
 import { earClip, illuminated, inFootprint, type CitySolids, ringArea } from "../../../shared/layout/index.ts";
@@ -14,12 +15,15 @@ import { RONDE_LUTHERSE_LOOK as LOOK } from "./skin-amsterdam-landmarks.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 const TAU = Math.PI * 2;
-// The heights the 3D BAG measures: the body's eave and where its ring roof meets the drum, the drum's cornice, the dome's
-// crown, the lantern's cornice and the orb's tip.
-const EAVE = metres(17.8), RING = metres(20.9), DRUM = metres(24.5), CROWN = metres(36.4), LANTERN = metres(42), TIP = metres(46.3);
+// The heights the 3D BAG measures: the body's eave, the ring roof's gutter at the drum and its ridge, the drum's cornice,
+// the dome's crown, the lantern's cornice and the orb's tip.
+const EAVE = metres(17.8), GUTTER = metres(18.2), RIDGE = metres(20.9), DRUM = metres(24.5), CROWN = metres(36.4), LANTERN = metres(42),
+  TIP = metres(46.3);
 export const RONDE_LUTHERSE_TOP = TIP;
 // Sides of the drum and the dome, and the dome's ribs.
 const SIDES = 32, RIBS = 16;
+// Sectors of the ring roof, each cut at the ridge into its inner and outer slope.
+const SECTORS = 64;
 
 /** The church's parts: the dome (the largest domed part), the lantern on it, the body wrapped round the drum and the
  *  low annexes. */
@@ -31,9 +35,17 @@ export function rondeLutherseParts(map: CityMap, b: MapBuilding): { dome?: MapBu
   return { ...(dome && { dome }), ...(body && { body }), annexes: pieces.filter((p) => p !== dome && p !== body && p.roof !== "dome" && p.base < .3) };
 }
 
-/** The drum's middle and radius: the dome's mapped outline, or the building's when it maps no dome. */
+/** The drum's middle and radius: the circle that best fits the dome's mapped outline (its corners crowd where it was
+ *  traced finely, so their mean would pull it aside), or the building's when it maps no dome. */
 export function rondeLutherseDrum(map: CityMap, b: MapBuilding): { c: Point2; r: number } {
-  const ring = (rondeLutherseParts(map, b).dome ?? b).rings[0] ?? [], c = centreOf(ring);
+  const ring = (rondeLutherseParts(map, b).dome ?? b).rings[0] ?? [], [mx, mz] = centreOf(ring);
+  // Least squares over x² + z² = 2 a x + 2 b z + k, about the corners' mean.
+  let uu = 0, vv = 0, uv = 0, ur = 0, vr = 0;
+  for (const [x, z] of ring) {
+    const u = x - mx, v = z - mz, rr = (u * u + v * v) / 2;
+    [uu, vv, uv, ur, vr] = [uu + u * u, vv + v * v, uv + u * v, ur + u * rr, vr + v * rr];
+  }
+  const det = uu * vv - uv * uv, c: Point2 = Math.abs(det) > 1e-9 ? [mx + (ur * vv - uv * vr) / det, mz + (uu * vr - uv * ur) / det] : [mx, mz];
   return { c, r: ring.reduce((sum, p) => sum + Math.hypot(p[0] - c[0], p[1] - c[1]), 0) / Math.max(1, ring.length) };
 }
 
@@ -67,10 +79,14 @@ function annexWindows(m: CitySolids, e: Edge, from: number, to: number): void {
 }
 
 // The body round the drum's east side: its outer walls to the eave with a window to each stretch of the curve, and its
-// ring roof rising from the eave to the drum. The stretches along the drum are the drum's own wall.
+// ring roof, which the 3D BAG measures as a ridge round the drum halfway out, falling to a gutter at the drum and to the
+// eave at the outer wall. The stretches along the drum are the drum's own wall.
 function drawBody(m: CitySolids, body: MapBuilding, c: Point2, r: number): void {
-  const ring = body.rings[0] ?? [], far = Math.max(r + .1, ...ring.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1])));
-  const roofAt = (p: Point2): number => RING - (RING - EAVE) * Math.min(1, Math.max(0, (Math.hypot(p[0] - c[0], p[1] - c[1]) - r) / (far - r)));
+  const ring = body.rings[0] ?? [], far = Math.max(r + .2, ...ring.map((p) => Math.hypot(p[0] - c[0], p[1] - c[1]))), ridge = (r + far) / 2;
+  const roofAt = (p: Point2): number => {
+    const d = Math.hypot(p[0] - c[0], p[1] - c[1]);
+    return d < ridge ? GUTTER + (RIDGE - GUTTER) * Math.max(0, d - r) / (ridge - r) : RIDGE - (RIDGE - EAVE) * Math.min(1, (d - ridge) / (far - ridge));
+  };
   let k = 0;
   for (const e of edgesOf(ring, .05)) {
     const mid: Point2 = [(e.a[0] + e.b[0]) / 2, (e.a[1] + e.b[1]) / 2];
@@ -81,11 +97,35 @@ function drawBody(m: CitySolids, body: MapBuilding, c: Point2, r: number): void 
     band(m, e, Math.min(ha, hb) - .2, .2, .16, LOOK.stone);
     if (e.length > metres(3)) tallWindow(m, e, e.length / 2, metres(3.2), Math.min(ha, hb) - metres(3), k++ % 4 === 1);
   }
-  // Each triangle of the ring roof lit by the way it slopes: outward from the drum.
-  for (const tri of earClip(ring)) {
-    const [x, z] = centreOf(tri), d = Math.hypot(x - c[0], z - c[1]) || 1;
-    m.face(tri.map(([px, pz]): Point3 => [px, roofAt([px, pz]) + .02, pz]), LOOK.lead, facing([(x - c[0]) / d, (z - c[1]) / d]) + .08);
+  // The ring roof in narrow sectors round the drum, each slope of each sector cut to the body's outline and lit by the
+  // way it falls: the inner slope towards the drum, the outer one away from it.
+  const half = Math.PI / SECTORS, out = far / Math.cos(half) + 1;
+  for (let i = 0; i < SECTORS; i++) {
+    const a0 = i * TAU / SECTORS, a1 = a0 + TAU / SECTORS, u: Point2 = [Math.cos(a0 + half), Math.sin(a0 + half)];
+    const at = (a: number, d: number): Point2 => [c[0] + Math.cos(a) * d, c[1] + Math.sin(a) * d];
+    for (const [from, to, rise, inward] of [[r * .9, ridge, (RIDGE - GUTTER) / (ridge - r), true], [ridge, out, (RIDGE - EAVE) / (far - ridge), false]] as const) {
+      const cell = toConvex(ring, [at(a0, from), at(a0, to), at(a1, to), at(a1, from)]);
+      if (cell.length < 3) continue;
+      const n = Math.hypot(rise, 1), light = .74 + .26 / n + (inward ? -1 : 1) * (rise / n) * (.1 * u[0] + .08 * u[1]);
+      for (const tri of earClip(cell)) if (Math.abs(ringArea(tri)) > 1e-6) m.face(tri.map(([px, pz]): Point3 => [px, roofAt([px, pz]) + .02, pz]), LOOK.lead, light);
+    }
   }
+}
+
+// The part of a polygon inside a convex one (counter-clockwise in x/z, its inside left of each edge).
+function toConvex(subject: readonly Point2[], convex: readonly Point2[]): Point2[] {
+  let out: Point2[] = [...subject];
+  convex.forEach((a, i) => {
+    const b = convex[(i + 1) % convex.length]!, side = (p: Point2): number => (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]);
+    const kept: Point2[] = [];
+    out.forEach((p, j) => {
+      const q = out[(j + 1) % out.length]!, sp = side(p), sq = side(q);
+      if (sp >= 0) kept.push(p);
+      if ((sp >= 0) !== (sq >= 0)) kept.push([p[0] + (q[0] - p[0]) * sp / (sp - sq), p[1] + (q[1] - p[1]) * sp / (sp - sq)]);
+    });
+    out = kept;
+  });
+  return out;
 }
 
 // The drum: brick to its cornice, its free foot (the canal side) with the same tall windows as the body, and a ring of
@@ -94,14 +134,14 @@ function drawDrum(m: CitySolids, c: Point2, r: number, body: MapBuilding | undef
   const ring = polygon(c[0], c[1], r, SIDES);
   edgesOf(ring).forEach((e, i) => {
     const mid = onEdge(e, e.length / 2, .3), covered = !!body && inFootprint(mid, body.rings);
-    const foot = covered ? RING : 0;
+    const foot = covered ? GUTTER : 0;
     m.face([[e.a[0], foot, e.a[1]], [e.b[0], foot, e.b[1]], [e.b[0], DRUM, e.b[1]], [e.a[0], DRUM, e.a[1]]], LOOK.brick, facing(e.n));
     if (!covered) {
       band(m, e, 0, metres(1.2), .12, LOOK.stone);
       band(m, e, EAVE - .2, .2, .12, LOOK.stone);
       if (i % 2 === 0) tallWindow(m, e, e.length / 2, metres(3.2), EAVE - metres(3), i % 8 === 2);
     }
-    if (i % 2 === 1) opening(m, e, { at: e.length / 2, y: RING + .3, width: Math.min(metres(1.6), e.length * .7), height: DRUM - RING - .75,
+    if (i % 2 === 1) opening(m, e, { at: e.length / 2, y: GUTTER + .3, width: Math.min(metres(1.6), e.length * .7), height: DRUM - GUTTER - .75,
       head: "round", glass: illuminated(LOOK.glass, i % 6 === 1), frame: LOOK.trim, mullions: 1 });
   });
   lathe(m, c[0], c[1], [[r + .05, DRUM - .3], [r + .22, DRUM - .1], [r + .22, DRUM + .05], [r - .05, DRUM + .1]], SIDES, LOOK.stone);

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids, inFootprint, roomPieces } from "../../../shared/layout/index.ts";
 import type { Point2, PlaceFrame } from "../../../shared/layout/index.ts";
+import { rondeLutherseDrum, rondeLutherseParts } from "./amsterdam-landmark-ronde-lutherse.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { LANDMARK_TOP, mapLandmark } from "./city-map-landmarks.ts";
@@ -54,6 +55,30 @@ test("each landmark stands on its mapped footprint at its real height", () => {
   assert.ok(Math.abs(metres(palace[1] - palace[0]) - 65) < 8, "palace depth " + metres(palace[1] - palace[0]).toFixed(0) + " m");
   const church = model("Westerkerk").box;
   assert.ok(metres(Math.max(church[1] - church[0], church[3] - church[2])) > 50, "the Westerkerk is long");
+});
+
+test("the Koepelkerk's dome stands on the middle of its round body, whose ring roof rises from the drum to a ridge", () => {
+  const b = named("Koepelkerk"), { c, r } = rondeLutherseDrum(map, b), body = rondeLutherseParts(map, b).body!.rings[0]!;
+  const from = (p: readonly number[]): number => Math.hypot(p[0]! - c[0], p[1]! - c[1]);
+  // The body's outer wall is a circle's arc: find its middle, which the 3D BAG puts under the lantern.
+  const arc = body.filter((p) => from(p) > r + 2);
+  let best = { x: 0, z: 0, spread: Infinity };
+  for (let x = c[0] - 2; x <= c[0] + 2; x += .02) for (let z = c[1] - 2; z <= c[1] + 2; z += .02) {
+    const d = arc.map((p) => Math.hypot(p[0] - x, p[1] - z)), mean = d.reduce((a, q) => a + q, 0) / d.length;
+    const spread = d.reduce((a, q) => a + (q - mean) ** 2, 0);
+    if (spread < best.spread) best = { x, z, spread };
+  }
+  assert.ok(metres(Math.hypot(best.x - c[0], best.z - c[1])) < 1, "the dome stands off the body's middle");
+  // The ring roof, from the drum to the outer wall: highest halfway out, as the 3D BAG measures it, not at the drum.
+  const m = citySolids(), far = Math.max(...body.map(from)), ridge = (r + far) / 2, top = new Map<number, number>();
+  mapLandmark(map, b)!.draw(m, map, b);
+  for (const { points } of m.faces) for (const [x = 0, y = 0, z = 0] of points) {
+    const d = from([x, z]);
+    if (metres(y) < 22 && d > r + .3 && inFootprint([x, z], [body])) top.set(Math.round(d * 2), Math.max(top.get(Math.round(d * 2)) ?? 0, y));
+  }
+  const at = (d: number): number => metres(top.get(Math.round(d * 2)) ?? 0);
+  assert.ok(Math.abs(at(ridge) - 20.9) < .4, "ridge " + at(ridge).toFixed(1) + " m");
+  assert.ok(at(r + .5) < 19.6 && at(far - 1) < 19.6, "the roof falls to the drum and to the eave");
 });
 
 // Whether a plan point (about the frame's origin) stands on the footprint, `slack` units in from its walls at most.
