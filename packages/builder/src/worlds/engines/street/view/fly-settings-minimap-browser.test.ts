@@ -98,6 +98,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
     const fpv = dock.querySelector(".map-dock-camera .first-person")!.getBoundingClientRect();
     const inside = (r: DOMRect): boolean => r.left >= dockRect.left && r.right <= dockRect.right &&
       r.top >= dockRect.top && r.bottom <= dockRect.bottom;
+    const clock = document.querySelector(".live-strip")!.getBoundingClientRect();
     const hint = document.querySelector(".gesture-hint")!.getBoundingClientRect();
     return {
       isLeft: dockRect.left < paneRect.left + paneRect.width * 0.35,
@@ -107,7 +108,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
         camera.bottom <= layers.top && layers.bottom <= credit.top,
       fpvFits: fpv.width > 0 && fpv.left >= camera.left && fpv.right <= camera.right,
       creditShown: document.elementFromPoint(credit.x + credit.width / 2, credit.y + credit.height / 2)?.closest(".map-dock") === dock,
-      hintCenter: Math.round(hint.left + hint.width / 2 - (paneRect.left + paneRect.width / 2)),
+      hintCenter: Math.round(hint.left + hint.width / 2 - (dockRect.right + clock.left) / 2),
       hintBottom: Math.round(paneRect.bottom - hint.bottom) === Math.round(paneRect.bottom - dockRect.bottom),
     };
   });
@@ -118,7 +119,7 @@ test("follow from far flies smoothly, Cut fades instead, settings persist, and m
   assert.equal(dockCheck.creditShown, true, "nothing covers the map credit");
   assert.equal(dockCheck.inOrder, true, "the minimap, camera, layers and credit stack inside the dock");
   assert.equal(dockCheck.fpvFits, true, "the first-person control fits the camera row");
-  assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered, off by " + dockCheck.hintCenter);
+  assert.ok(Math.abs(dockCheck.hintCenter) <= 1, "the gesture hint is centered between the docks, off by " + dockCheck.hintCenter);
   assert.equal(dockCheck.hintBottom, true, "the gesture hint shares the dock's baseline");
 
   // The Layers popover opens beside the dock and its Transit and Activity heatmaps still switch on.

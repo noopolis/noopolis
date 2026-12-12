@@ -1,9 +1,9 @@
 /* The map dock: one glass card at the bottom left, always there. The minimap on top, then fit, zoom and camera mode,
    the map layers and the map data credit as rows of their own. The expanded timeline lifts it above, in the same
    corner. Its glass comes from world-hud.css. */
-.map-stage { --map-dock-width: 224px; }
+.map-stage { --map-dock-width: 224px; --map-dock-inset: 16px; }
 .map-dock {
-  position: absolute; z-index: 8; left: 16px; bottom: var(--space-5);
+  position: absolute; z-index: 8; left: var(--map-dock-inset); bottom: var(--space-5);
   display: flex; flex-direction: column; gap: 6px;
   width: var(--map-dock-width); padding: 8px; border-radius: var(--radius-lg);
 }
@@ -84,7 +84,7 @@
 
 /* Center the gesture hint in the free space between the map and playback docks. */
 .map-stage:has(.orbit-pane) .gesture-hint {
-  position: absolute; z-index: 7; left: calc((100% + var(--map-dock-width) - var(--clock-width, 0px)) / 2); bottom: var(--space-5); transform: translateX(-50%);
+  position: absolute; z-index: 7; left: calc((100% + var(--map-dock-inset) + var(--map-dock-width) - var(--float-inset) - var(--clock-width, 0px)) / 2); bottom: var(--space-5); transform: translateX(-50%);
   display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 12px;
   border: 1px solid var(--glass-line); border-radius: var(--radius-md);
   background: var(--glass); backdrop-filter: blur(14px) saturate(1.15);
