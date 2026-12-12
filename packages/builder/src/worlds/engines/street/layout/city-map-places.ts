@@ -12,7 +12,8 @@ import { cityRoofStyle, mansardProfile, zincRise } from "./city-roof-style.ts";
 import { typologyOf } from "./city-map-homes.ts";
 import { mansard } from "./buenos-aires-landmark-kit.ts";
 import { subdivideLine, subdivideTriangle } from "./city-map-terrain.ts";
-import { drawWindows } from "./city-map-windows.ts";
+import { drawWindows, placeWindows, type PlaceWindow } from "./city-map-windows.ts";
+export { windowBay } from "./city-map-windows.ts";
 import { amsterdamBrick } from "./skin-amsterdam.ts";
 import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_PIETRA_SERENA } from "./skin-florence.ts";
 import { parisLimestone } from "./skin-paris.ts";
@@ -131,14 +132,21 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
   const lift = map.hasTerrain ? GROUND_Y : 0;
   let top = b.top + lift;
   m.tag(id);
-  const pieces = b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b];
-  for (const piece of pieces) {
+  for (const { piece } of walledPieces(map, b)) {
     drawMapBuilding(m, piece, wall, roof, map.city, map);
     top = Math.max(top, piece.top + lift);
   }
-  drawWindows(m, map, b, pieces.map((piece) => ({ piece, eave: eaveOf(piece, map.city) + lift })), levels, seed, door);
+  drawWindows(m, map, b, walledPieces(map, b), levels, seed, door);
   return top;
 }
+
+// The pieces a place's building is drawn in (itself, or its parts), each with the height of its walls.
+const walledPieces = (map: CityMap, b: MapBuilding): { piece: MapBuilding; eave: number }[] =>
+  (b.parts?.length ? b.parts.map((index) => map.buildings[index]!) : [b]).map((piece) => ({ piece, eave: eaveOf(piece, map.city) + (map.hasTerrain ? GROUND_Y : 0) }));
+
+/** The windows drawPlaceBuilding draws on a place's building, on the storeys at `levels`, none by its street `door`. */
+export const placeBuildingWindows = (map: CityMap, b: MapBuilding, levels?: readonly number[], door?: Point2): PlaceWindow[] =>
+  placeWindows(map, b, walledPieces(map, b), levels, door);
 
 /** The door on the facade at `at`, facing out along `normal`. */
 export function drawDoor(m: CitySolids, at: Point2, normal: Point2, base: number): void {

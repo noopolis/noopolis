@@ -18,6 +18,7 @@ import { landmarkRings, mapLandmark, type MapLandmark } from "./city-map-landmar
 import { drawParts, partEave, standsOn } from "./city-map-parts.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 import { room, spareRoom } from "./city-map-rooms.ts";
+import { windowBay } from "./city-map-windows.ts";
 import { grandStation, stationFixtures } from "./city-map-station.ts";
 import { buildUndergroundStationVisit, findUndergroundStation, parseUndergroundStationId } from "./city-map-underground.ts";
 import { cityById } from "./city-registry.ts";
@@ -197,7 +198,7 @@ function visit(map: CityMap, b: MapBuilding, paint: ShellPaint): MapVisit | unde
     rings: b.rings, door, base: floor, eave: plan.eave ?? eave, kind, scale: RESIDENT_SCALE, body: PEOPLE_SCALE, floors: plan.floors,
     spare: home?.spare ?? ((level, slot) => spareRoom(b.use, kind, level, slot)), ...(plan.storeys && { storeys: plan.storeys }),
     ...(plan.rows && { rows: plan.rows }), ...(plan.fill === false && { fill: false }),
-    ...(home?.fixtures && { fixtures: home.fixtures }),
+    ...(home?.fixtures && { fixtures: home.fixtures }), ...(home && { windowBay: windowBay(b) }),
   });
   const { frame } = footprint;
   if (b.use === "station" && grandStation(b)) frame.fixtures = stationFixtures(map, b, frame, footprint.floors[0] ?? []);

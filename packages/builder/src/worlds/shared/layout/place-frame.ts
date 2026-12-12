@@ -98,6 +98,8 @@ export interface PlaceFrame {
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).
   guestFloor?: number | undefined;
+  // How wide its outer walls' window columns are, when its facade draws windows (the street's city-map-windows.ts).
+  windowBay?: number | undefined;
   layout: FootprintLayout;
   // Fixtures by floor.
   fixtures?: FloorFixtures[] | undefined;

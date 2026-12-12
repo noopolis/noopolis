@@ -57,6 +57,8 @@ export interface FootprintInput<R> {
   levelNames?: readonly string[] | undefined;
   // Floors whose rooms share one open space, with no walls between them.
   openFloors?: readonly number[] | undefined;
+  // How wide its outer walls' window columns are, so someone at a window stands at one.
+  windowBay?: number | undefined;
 }
 
 // What a frame keeps of its input as given: authored levels, ceilings, lifts, the guests' floor, wells and floor names.
@@ -65,6 +67,7 @@ const framed = <R>(input: FootprintInput<R>, { local }: Footing): Partial<PlaceF
   ...(input.ceilings && { ceilings: input.ceilings }),
   ...(input.lifts?.length && { lifts: input.lifts }),
   ...(input.guestFloor !== undefined && { guestFloor: input.guestFloor }),
+  ...(input.windowBay && { windowBay: input.windowBay }),
   ...(input.wells?.length && { wells: input.wells.map(({ centre, half: [hx, hz], ...well }): OpenWell => {
     const [x, z] = local(centre);
     return { ...well, rect: [x - hx, x + hx, z - hz, z + hz] };

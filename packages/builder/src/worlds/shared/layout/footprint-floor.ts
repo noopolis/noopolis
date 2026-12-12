@@ -138,7 +138,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       ? furnishRoom(local, place, room, { index, i, x: 0, z: 0, rw: width, far: -depth / 2, outerRight: width / 2, roman: false })
       : furnishPlanRoom(sink, place, room, { index, i, width, depth, front: FRONT, walk: { door: doorAt, apron: APRON } });
     const windows = !hall && !underground && WINDOW_ROOMS.has(room.type ?? "") && isHomeRoom(place, room)
-      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0]) : [];
+      ? windowPlaces(outer.map(([a, b]) => [toRoom(a), toRoom(b)] as const), width, depth, recorded, doorAt, [-turn, 0],
+        frame.windowBay && frame.windowBay / k) : [];
     const homePlaces = [...furnished.homePlaces ?? [], ...windows];
     for (const seat of furnished.seats) furnishRobot(local, seat);
     const inRoom = ([x, y, z]: readonly number[]): Point3 => [cx + turn * (x ?? 0) * k, (y ?? 0) * k, cz + turn * (z ?? 0) * k];
