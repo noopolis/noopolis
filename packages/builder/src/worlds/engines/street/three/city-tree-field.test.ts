@@ -5,7 +5,7 @@ import { decodeCityMap } from "../layout/city-map-data.ts";
 import { treeCodes } from "../layout/city-map-format.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { TREE_KINDS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, TREE_NEAR } from "../../../shared/three/index.ts";
+import { TREE_FAR, TREE_NEAR, loadTreeAsset } from "../../../shared/three/index.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 
@@ -23,6 +23,10 @@ test("Amsterdam draws every baked tree as its baked species, in the register's s
     const baked = treeCodes(file.treeSpecies!.kind).filter((k) => file.treeSpecies!.names[k] === kind).length;
     assert.ok(planted.filter((t) => t.kind === kind).length >= baked, kind);
   }
+  const counts = new Map<string, number>();
+  for (const kind of map.treeKinds!) if (kind !== "unknown") counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const mostCommon = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 5);
+  assert.deepEqual(mostCommon.map(([kind]) => kind), ["elm", "plane", "linden", "maple", "blossom"]);
   // The register's own mix inside the drawn centre (Bomen, Gemeente Amsterdam): elms first, then planes.
   assert.ok(share("elm") > .45 && share("plane") > .1 && share("linden") > .05, "elm, plane and linden lead");
   assert.equal(field.instances(105).length, field.count * field.stride);
@@ -34,9 +38,10 @@ test("two loads of the city plant the same trees with the same floats", { timeou
   for (const tree of [0, 100, 5000]) assert.equal(a.model(tree, TREE_NEAR, 200), b.model(tree, TREE_NEAR, 200));
 });
 
-test("each main kind has its own crown, and far trees are much lighter than near ones", { timeout: 30000 }, () => {
+test("each main kind has its own crown, and far trees are much lighter than near ones", { timeout: 30000 }, async () => {
   const map = amsterdam(), field = cityTreeField(map)!, planted = plantTrees(map);
   for (const kind of ["elm", "plane", "linden", "conifer", "willow", "poplar"]) {
+    await loadTreeAsset(kind);
     const tree = planted.findIndex((t) => t.kind === kind);
     const near = field.model(tree, TREE_NEAR, 200), far = field.model(tree, TREE_FAR, 200);
     assert.ok(far.length * 3 < near.length, kind);
@@ -59,7 +64,8 @@ test("Berlin draws its register's mix: lindens first, then maples, oaks, beeches
   assert.ok(planted.some((t) => t.kind === "oak") && planted.some((t) => t.kind === "robinia") && planted.some((t) => t.kind === "beech"));
 });
 
-test("a bare tree near the eye is wood only: thin branches and twigs, no lumps of twig haze", () => {
+test("a bare tree near the eye is wood only: thin branches and twigs, no lumps of twig haze", async () => {
+  await loadTreeAsset("oak");
   const map = { trees: [[0, 0]], treeKinds: ["oak"], treeHeights: [16], hasTerrain: false } as unknown as Parameters<typeof cityTreeField>[0];
   const field = cityTreeField(map)!, model = field.model(0, TREE_NEAR, 20);
   for (let i = 0; i < model.length; i += 18) {

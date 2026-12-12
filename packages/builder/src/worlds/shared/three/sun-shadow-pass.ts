@@ -19,6 +19,7 @@ export interface ShadowCaster {
   instanced: boolean;
   // An instanced caster that stays where it is (a tree): the frame's caster key tells when it changes.
   still?: boolean;
+  material?: Material;
 }
 
 const staticShadowVertex = `precision highp float;
@@ -220,7 +221,7 @@ export class SunShadowPass {
         this.scene.add(mesh);
       }
       mesh.geometry = c.geometry;
-      mesh.material = c.instanced ? this.instancedMaterial : this.staticMaterial;
+      mesh.material = c.material ?? (c.instanced ? this.instancedMaterial : this.staticMaterial);
       mesh.visible = true;
     }
     for (let i = casters.length; i < this.poolActive; i++) {

@@ -120,7 +120,7 @@ export function backdropPainter(): BackdropPainter {
     },
     // A frame that hid the backdrop leaves nothing to build.
     hidden: () => left,
-    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && treeAssetsPending()) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
+    stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
       tiles?.clear();
       tiles = source = trees = picked = plant = null;

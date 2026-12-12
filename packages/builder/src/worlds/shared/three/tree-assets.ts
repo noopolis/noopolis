@@ -9,14 +9,18 @@ let pending = 0;
 export const treeAssetsPending = (): boolean => pending > 0;
 export const treeAssetVersion = (): number => files.size;
 
+export function trackTreeLoad<T>(job: Promise<T>): Promise<T> {
+  pending++;
+  return job.finally(() => { pending--; });
+}
+
 export function loadTreeAsset(kind: string): Promise<void> {
   let request = requests.get(kind);
   if (!request) {
-    pending++;
-    request = Promise.all([loadModelFile("trees/" + kind), import("three/examples/jsm/libs/meshopt_decoder.module.js")]).then(async ([bytes, { MeshoptDecoder }]) => {
+    request = trackTreeLoad(Promise.all([loadModelFile("trees/" + kind), import("three/examples/jsm/libs/meshopt_decoder.module.js")]).then(async ([bytes, { MeshoptDecoder }]) => {
       await MeshoptDecoder.ready;
       files.set(kind, (await readGlbSliced(bytes, MeshoptDecoder.decodeGltfBuffer)).meshes);
-    }).finally(() => { pending--; });
+    }));
     requests.set(kind, request);
   }
   return request;
