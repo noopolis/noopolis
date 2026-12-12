@@ -173,8 +173,10 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       const quality = qualityProfile();
       const weather = order.prepare(quality.weather ? atmosphere : null, c);
       // A full house is thousands of bodies. Keep full detail on the ones nearest the camera.
-      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity;
-      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(traffic, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
+      const crowdCap = (traffic?.length ?? 0) > 1500 ? 48 : Infinity, ghosted = backdrop.hidden();
+      // A figure at the window of a building drawn as a ghost (last frame's) would float in it.
+      const standing = ghosted.size ? traffic?.filter((item) => item.standsOn === undefined || !ghosted.has(item.standsOn)) : traffic;
+      const bodies = bodyFrame(c, mesh, overlay, vehicleFrame(standing, c), Math.min(crowdCap, robotDetailBudget.instanced, quality.detailedRobots), selected, motion);
       let far = extent(mesh);
       for (const layer of overlay?.layers ?? []) far = Math.max(far, extent(layer.mesh));
       for (const slot of weather.slots) far = Math.max(far, slot.extent);
