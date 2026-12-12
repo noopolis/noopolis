@@ -35,9 +35,9 @@ export function reached(wake: string): string | undefined {
   return line === "none" ? undefined : line.split(",")[0]?.replace(/\.$/, "").replace(/\s*\(.*\)$/, "").trim();
 }
 
-/** The steps of a "Script:" in an agent's instructions. */
+/** The steps of a "Script:" line in an agent's instructions; the brief may go on after it. */
 export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
-  const script = /Script:\s*(.*)$/s.exec(brief ?? "")?.[1] ?? "";
+  const script = /Script:[ \t]*(.*)$/m.exec(brief ?? "")?.[1] ?? "";
   return script.split(" | ").map((step) => step.trim()).filter(Boolean).map((step) => {
     const space = step.indexOf(" ");
     const name = space < 0 ? step : step.slice(0, space);
