@@ -345,7 +345,8 @@ export interface LiveStep {
 }
 export interface LiveSession {
   step(loop?: number): LiveStep;
-  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean): LiveStep;
+  seekCoarse?(targetTick: number, loop?: number, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff?: boolean,
+    onEvents?: (events: readonly SimEvent[]) => void): LiveStep;
   readonly wasmCoreActive: boolean;
   readonly supportsCoarseSeek: boolean;
   warnings: string[];

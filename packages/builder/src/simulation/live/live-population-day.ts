@@ -13,14 +13,14 @@ export function shiftBoundary(input: SessionInput, tick: number): boolean {
 
 export function populationDay(input: SessionInput, sample: SimSample, events: SimEvent[]): void {
   const settings = input.settings.populationDay, day = sample.crowd?.detail;
-  if (!settings || !day) return;
+  if (!settings || (!day && !sample.crowd)) return;
   const { seed, roles, purposes, uses, offset } = settings;
   const dt = input.minutesPerTick ?? 1;
   const tick = sample.tick + Math.round(offset / dt);
   const minute = input.settings.startMinute + offset + sample.tick * dt;
-  day.clock = { seed, roles, ...(purposes ? { purposes } : {}), uses, minute };
+  if (day) day.clock = { seed, roles, ...(purposes ? { purposes } : {}), uses, minute };
   const slot = Math.floor(minute / SHIFT_MINUTES);
-  if (shiftBoundary(input, sample.tick)) {
+  if (day && shiftBoundary(input, sample.tick)) {
     for (const [place, value] of workBatches(day, slot)) {
       events.push({ kind: "population.work", payload: { place, tick, value } });
     }

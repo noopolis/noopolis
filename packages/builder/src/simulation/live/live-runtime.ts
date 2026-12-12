@@ -173,7 +173,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   const supportsCoarseSeek = typeof world.seek === "function", decisionAt = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
-    ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true): LiveStep => {
+    ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
       const jump = (to: number, last: boolean) => {
         let streamed = 0;
@@ -199,7 +199,9 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       }
       const res = jump(clamped, true);
       if (world.done) res.events.push(...world.finish());
-      return buildStep(res.sample, [...passed, ...res.events], [], messages, [], loop);
+      const landing = buildStep(res.sample, [...passed, ...res.events], [], messages, [], loop);
+      onEvents?.(landing.events);
+      return landing;
     }
     : undefined;
   const methods = (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,

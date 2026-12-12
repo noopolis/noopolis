@@ -106,17 +106,21 @@ cohorts:
   expect(jump.seekCoarse!(0).sample.tick).toBe(0);
   expect(jump.tick).toBe(0);
   for (let i = 0; i < 7; i++) jump.step();
+  const played: LiveStep["events"] = [], skipped: LiveStep["events"] = [];
   let moved = 0, worked = 0;
   while (!recording.done) {
     const next = recording.step();
     expect(recordedTick(replay.step())).toEqual(recordedTick(next));
+    if (next.sample.tick >= 7 && next.sample.tick <= 118) played.push(...next.events);
     if ([15, 30, 118].includes(next.sample.tick)) {
-      expect(recordedTick(jump.seekCoarse!(recording.tick, 0, undefined, 7))).toEqual(recordedTick(next));
+      const landing = jump.seekCoarse!(recording.tick, 0, undefined, 7, true, events => skipped.push(...events));
+      expect(recordedTick(landing)).toEqual(recordedTick(next));
     }
     if (next.sample.tick === 119) expect(recordedTick(jump.step())).toEqual(recordedTick(next));
     if (next.sample.crowd?.detail?.walks.length) moved++;
     if (next.events.some(event => event.kind === "population.work")) worked++;
   }
+  expect(skipped).toEqual(played);
   expect(recording.tick).toBe(120);
   expect(moved).toBeGreaterThan(0);
   expect(worked).toBeGreaterThan(0);
