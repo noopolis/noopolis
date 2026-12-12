@@ -20,7 +20,7 @@ const ID = "anneke-de-vries", NAME = "Anneke de Vries";
 const providers = (url: string): Record<string, string> => ({
   "noopolis-providers": JSON.stringify({
     memorySearch: "",
-    providers: [{ id: "local", type: "endpoint", label: "Local model", baseUrl: url, models: [{ id: MODEL, kind: "chat" }] }],
+    providers: [{ id: "ollama", type: "endpoint", label: "Ollama", baseUrl: url, models: [{ id: MODEL, kind: "chat" }] }],
   }),
 });
 
@@ -57,13 +57,15 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   const pause = page.getByRole("button", { name: "Pause live simulation" });
   if (await pause.count()) await pause.click();
-  await page.locator("#mind-model").selectOption("local/" + MODEL);
+  await page.locator("#mind-model").selectOption("ollama/" + MODEL);
   await page.locator("#inspector [data-needs-model]").waitFor({ state: "detached" });
   await page.reload();
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 }).catch(async (error: unknown) => {
     if (shots) await page.screenshot({ path: join(shots, "debug-amsterdam-reload.png") });
     const dock = await page.locator(".live-dock").evaluate((el) => JSON.stringify(el.dataset)).catch(() => "no dock");
-    throw Error(String(error) + " " + dock + " " + await page.locator("body").innerText().then((t) => t.slice(0, 600)));
+    await page.getByRole("button", { name: "Show session activity" }).click().catch(() => undefined);
+    const issue = await page.locator(".activity-alert").first().innerText({ timeout: 10000 }).catch(() => "no alert");
+    throw Error("RELOAD " + dock + " ISSUE " + issue + " " + String(error).slice(0, 200));
   });
 
   // Her Phone tab while the world plays: the run's own messages land in her Moltnet chats.
