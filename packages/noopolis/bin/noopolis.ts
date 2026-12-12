@@ -12,6 +12,10 @@ import { startNoopolis } from "../server/server.ts";
 
 export interface CliArgs { folder: string | undefined; port: number; help?: boolean }
 
+// Set by the build (tsup.config.ts): the commit it was built from. Running from source it is absent.
+declare const __NOOPOLIS_BUILD__: string | undefined;
+export const buildIdentity = (): string => (typeof __NOOPOLIS_BUILD__ === "string" ? __NOOPOLIS_BUILD__ : "source");
+
 const message = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 const usage = "Usage: noopolis [folder] [--port N]\n       noopolis create <society|organization|team|skin> <name> [dir] [--behavior <slug>]\n" +
   "       noopolis validate <folder> [--json]\n       noopolis compile <folder> --out <empty-dir>\n       noopolis open <folder> [--port N]\n";
@@ -62,6 +66,12 @@ async function create(argv: string[]): Promise<number> {
 
 export async function main(argv = process.argv.slice(2)): Promise<number | null> {
   const command = argv[0];
+  if (command === "--version") {
+    const { createRequire } = await import("node:module");
+    const { version } = createRequire(import.meta.url)("../package.json") as { version: string };
+    process.stdout.write(`noopolis ${version} ${buildIdentity()}\n`);
+    return 0;
+  }
   if (command === "validate" || command === "compile" || command === "open") {
     const { runDesignCommand } = await import("./design-commands.ts");
     return runDesignCommand(command, argv.slice(1), usage, stayOpen);

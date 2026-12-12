@@ -1,0 +1,30 @@
+# Authoring a noopolis.json
+
+`noopolis.design.v1.schema.json` is the full contract (JSON Schema 2020-12). `example.noopolis.json` is a complete scene.
+
+## Defaults reading fills in (frozen in v1)
+
+| Where | Field | Default |
+| --- | --- | --- |
+| project | `name` | the id in words: `evening` reads `Evening` |
+| project | `description`, `relations` | `""`, `[]` |
+| project | `sceneRenderer`, `behavior` | the layout's skin and behavior (`buenos-aires-almagro`: `city`, `behavior/modern-city`) |
+| project | `worldFocus` | `{ "place": <the one Household> }` when the design has a world and one home |
+| group | `name` | the id in words: `home-mara-julian` reads `Home Mara Julian` |
+| group | `parentId`, `color`, `mode`, `description`, `dynamics` | `null`, `blue`, `swarm`, `""`, `""` |
+| person | `name` | the id in words |
+| person | `role`, `story`, `goal`, `instructions`, `tools` | `Resident`, `""`, `""`, `""`, `[]` |
+| person | `teamIds` | `[<the one Household>]` when the design has exactly one |
+
+People are mechanical bodies and adults unless you say otherwise. Values you write always win.
+
+## Allowed values
+
+- `groupType`: `Team`, `Organization`, `Household`, `Circle`, `Mind`.
+- `color`: `blue`, `coral`, `green`, `gold`.
+- `homeDay.moments[].act`: `applaud` (clap at the window), `window` (look out).
+- `liveSession.startMinute`: 0 to 1439. `liveSession.date`: `YYYY-MM-DD`; 2020-03-25 is the first evening of the 2020 applause in Buenos Aires.
+
+## Almagro homes with a real address
+
+`home-mara-julian` is a third-floor flat on Avenida Rivadavia. Other ids take a free building, and `noopolis validate` warns with `no_city_anchor`.

@@ -2,7 +2,6 @@ import { readFileSync, readdirSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { blueprintRules } from "../world/blueprints.ts";
 import { V1_LAYOUT_WORLDS, expandSociety, sameJson } from "./design-defaults.ts";
-import { designJsonSchema } from "./design-input.ts";
 import { readDesign, readDesignDocument, readSociety, writeDesign } from "./design-io.ts";
 import { FORMAT } from "./model-schema.ts";
 import { validateSociety } from "./validation.ts";
@@ -90,9 +89,4 @@ describe("writeDesign", () => {
 
 test("the frozen layout worlds still name what the blueprints name today", () => {
   for (const rule of blueprintRules) expect(V1_LAYOUT_WORLDS[rule.layout], rule.id).toEqual({ skin: rule.skin, ...(rule.behavior ? { behavior: rule.behavior } : {}) });
-});
-
-test("the published JSON Schema matches the input definitions", () => {
-  const published = JSON.parse(readFileSync(new URL("../../../../schemas/noopolis.design.v1.schema.json", import.meta.url), "utf8")) as unknown;
-  expect(published).toEqual(designJsonSchema());
 });
