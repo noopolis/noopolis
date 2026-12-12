@@ -11,7 +11,7 @@ import { goldenCheck, hash, tileDigest, type Golden } from "./city-golden-test-s
 
 const GOLDEN: Golden = {
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
-  tiles: 922,
+  tiles: 923,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
   // kerb face round each kerb return, paint and crossings ending at the mouth, kerbs on the ground's tapered widths.
   // Streets bend in curves, tapers ease in enough pieces with kerbs on them and sidewalks keeping to the building line,
@@ -22,9 +22,10 @@ const GOLDEN: Golden = {
   // on, the road between them turns at their kerbs' meeting point. Deep blocks pitch as rows of ridges, shops gable,
   // elms grow rounder crowns and Amsterdammertjes line the kerbs of ordinary streets. Buildings with a 3D BAG roof
   // wear it at every level, its main forms only from afar, never below their ground. Houseboats float on their hull's
-  // band; its stripe, deck rails and fenders come with the street detail.
-  tileVertices: 8778201,
-  tileHash: "81e7f5f6508f51d6",
+  // band; its stripe, deck rails and fenders come with the street detail, as do the period gables, hoisting beams and
+  // chimneys of the houses the 3D BAG roofs and the map dates.
+  tileVertices: 9027981,
+  tileHash: "f2e878c9bd24b07a",
   sheds: "3171a402ab0ce3e9",
 };
 
