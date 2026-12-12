@@ -354,8 +354,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
           const { id, x, y, z, heading, moving, activity } = person;
           if (platformRiders.has(id)) return;
-          const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
-          const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
+          const colorSeed = hashId(id), group = groupCycle[colorSeed % groupCycle.length] ?? "blue";
+          const stride = moving ? (renderTick * 9 + (colorSeed % 97) / 97) % 1 : 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
         }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []));
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {

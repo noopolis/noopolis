@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
   checkedClothes, clothesOf, clothesPresets, clothesSource, clothingInstalled, clothingPopulations, clothingSlots, garmentById, garments,
-  populationPreset, readClothing, takeOffGarment, wearGarment, wornText,
+  memberDraws, populationPreset, readClothing, seededDraw, takeOffGarment, wearGarment, wornText,
 } from "./clothing.ts";
 import { personSchema } from "./schema.ts";
 import { wakeParts } from "../bundles/wake.ts";
 
 const project = (clothing?: unknown) => ({ id: "amsterdam", liveSession: clothing === undefined ? {} : { clothing } });
+
+it("keeps every seeded member draw identical when sharing its prefix", () => {
+  for (const [seed, member] of [["amsterdam", "shop:1"], ["", "café.3"]] as const) {
+    const draw = memberDraws(seed, member);
+    for (const key of ["", "stride", "pace", "pair"]) {
+      expect(draw(key)).toBe(seededDraw(seed, member + ":" + key));
+    }
+  }
+});
 
 describe("clothing catalogue", () => {
   it("has garments in every slot, each with warmth, rain protection and an icon", () => {

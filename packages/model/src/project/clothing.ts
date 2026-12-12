@@ -129,17 +129,27 @@ export function takeOffGarment(clothes: Clothes, id: string): Clothes {
   return out;
 }
 
-// FNV-1a, then a murmur finalizer so ids that differ in one character land far apart.
-const hash = (text: string): number => {
-  let h = 2166136261;
-  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+// FNV-1a, then a Murmur finalizer so ids that differ in one character land far apart.
+function hashText(text: string, initial = 2166136261): number {
+  let h = initial;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return h;
+}
+
+function drawFromHash(h: number): number {
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
-  return (h ^ (h >>> 16)) >>> 0;
-};
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
 
 /** A draw in [0, 1) from the seed and a key: the same seed and key always draw the same. */
-export const seededDraw = (seed: string, key: string): number => hash(seed + ":" + key) / 4294967296;
+export const seededDraw = (seed: string, key: string): number => drawFromHash(hashText(seed + ":" + key));
+
+/** Draw several keys for one member without hashing the same seed and member ID for every key. */
+export function memberDraws(seed: string, id: string): (key: string) => number {
+  const prefix = hashText(seed + ":" + id + ":");
+  return key => drawFromHash(hashText(key, prefix));
+}
 
 /** The outfit preset the population gives a person: a seeded draw against the era's shares, stable when people are
  * added or removed. */

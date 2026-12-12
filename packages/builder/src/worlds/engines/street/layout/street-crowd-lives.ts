@@ -1,6 +1,6 @@
 // Social force model (Helbing and Molnar). Keep right, repel approaching discs and enforce
 // a hard contact limit by queuing along the incoming path. The camera never advances a journey.
-import { CITY_UNIT, memberTask, seededDraw, type PopulationDay, type PopulationWalk } from "@noopolis/model";
+import { CITY_UNIT, memberTask, memberDraws, type PopulationDay, type PopulationWalk } from "@noopolis/model";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
 import type { RoadSection } from "./street-path-types.ts";
@@ -10,6 +10,7 @@ export const CLEARANCE = 0.60 / CITY_UNIT;
 const GAP = CLEARANCE * 1.12;
 const LANE = SIDEWALK_WIDTH / 4;
 const REACH = 1.8 / CITY_UNIT;
+const CELL = 2 * REACH;
 const MAX_LANE = 1.15;
 type Bounds = readonly [number, number, number, number];
 export interface PersonPosition {
@@ -24,7 +25,27 @@ export interface PersonPosition {
 }
 
 interface Segment {
-  x: number; z: number; dx: number; dz: number; start: number; end: number;
+  x: number; z: number; dx: number; dz: number; heading: number; start: number; end: number;
+}
+
+// A resident's gait is seeded by identity, independent of the current group, path or minute.
+function gait(seed: string, id: string) {
+  const draw = memberDraws(seed, id);
+  return { pairs: draw("pair") < .23, gap: (2 + 1.5 * draw("gap")) / CITY_UNIT, release: draw("release"),
+    passes: draw("pass") < .12, width: LANE * (MAX_LANE - (1 - draw("lane")) * .47),
+    spread: draw("spread"), phase: 2 * Math.PI * draw("stride"), offset: draw("offset") };
+}
+const gaits = new Map<string, ReturnType<typeof gait>>();
+let gaitSeed: string | undefined;
+function gaitOf(seed: string, id: string) {
+  if (seed !== gaitSeed) { gaits.clear(); gaitSeed = seed; }
+  let known = gaits.get(id);
+  if (!known) {
+    // Limit memory when a large city streams different residents through the view all day.
+    if (gaits.size >= 32768) gaits.clear();
+    gaits.set(id, known = gait(seed, id));
+  }
+  return known;
 }
 
 // Group packets carry many household trips, sometimes on the same train. Keep a member's
@@ -33,21 +54,24 @@ function formation(members: readonly string[], seed: string) {
   // Leave room for followers on the approach when a whole household shares a route.
   const releaseSpan = members.length === 1 ? 0 : Math.min(10, Math.max(0, 14 - 2 * members.length));
   let behind = 0, paired = false, phase = 0, lane = 0, spread = 0;
-  return members.map((id, i) => {
-    const draw = (key: string) => seededDraw(seed, id + ":" + key);
-    const companion = i > 0 && !paired && draw("pair") < 0.23;
+  const people: { id: string; companion: boolean; lane: number; spread: number; behind: number; phase: number }[] = [];
+  return (i: number) => {
+    const known = people[i];
+    if (known) return known;
+    const id = members[i]!, step = gaitOf(seed, id);
+    const companion = i > 0 && !paired && step.pairs;
     if (!companion) {
-      if (!i) behind = (0.65 + releaseSpan * draw("release")) / CITY_UNIT;
-      else behind += (2 + 1.5 * draw("gap")) / CITY_UNIT;
-      spread = draw("spread");
-      phase = 2 * Math.PI * draw("stride");
-      lane = draw("pass") < 0.12 ? -1 : 1;
+      if (!i) behind = (0.65 + releaseSpan * step.release) / CITY_UNIT;
+      else behind += step.gap;
+      spread = step.spread;
+      phase = step.phase;
+      lane = step.passes ? -1 : 1;
     } else lane = -lane;
     paired = companion;
-    const side = lane * LANE * (MAX_LANE - (1 - draw("lane")) * 0.47);
-    const offset = companion ? draw("offset") : 0;
-    return { id, companion, lane: side, spread, behind: behind + 0.06 * offset, phase: phase + 0.52 * offset };
-  });
+    const side = lane * step.width;
+    const offset = companion ? step.offset : 0;
+    return people[i] = { id, companion, lane: side, spread, behind: behind + 0.06 * offset, phase: phase + 0.52 * offset };
+  };
 }
 
 function route(walk: PopulationWalk, seed: string) {
@@ -59,7 +83,8 @@ function route(walk: PopulationWalk, seed: string) {
     if (!d) return;
     const sign = backwards ? -1 : 1;
     const start = backwards ? length - d : length;
-    segments.push({ x: backwards ? a : x, z: backwards ? b : z, dx: sign * (a - x) / d, dz: sign * (b - z) / d, start, end: start + d });
+    const dx = sign * (a - x) / d, dz = sign * (b - z) / d;
+    segments.push({ x: backwards ? a : x, z: backwards ? b : z, dx, dz, heading: Math.atan2(dz, dx), start, end: start + d });
     length += sign * d;
     x = a; z = b;
   };
@@ -67,7 +92,7 @@ function route(walk: PopulationWalk, seed: string) {
   segments.reverse();
   x = walk.path[0]!; z = walk.path[1]!; length = 0;
   for (let i = 2; i < walk.path.length; i += 2) add(walk.path[i]!, walk.path[i + 1]!, false);
-  return { segments, length, walk, people: formation(walk.members, seed) };
+  return { segments, length, walk, personAt: formation(walk.members, seed) };
 }
 
 const key = (x: number, z: number) => x + z * 1048576;
@@ -79,57 +104,64 @@ const bucket = (column: number, row: number): number => (column & 255) | ((row &
 class Neighbours {
   private readonly head = new Uint32Array(256 * 256);
   private readonly tail = new Uint32Array(256 * 256);
-  private next = new Uint32Array(1024);
-  private points = new Float64Array(1024 * 3);
+  private readonly lastContact = new Uint32Array(256 * 256);
+  private next = new Uint32Array(4096);
+  private readonly points: Obstacle[] = [];
   private count = 0;
 
   reset(): void {
     this.head.fill(0);
     this.count = 0;
+    this.points.length = 0;
   }
 
-  add({ x, z, heading }: Obstacle): number {
-    const index = ++this.count;
-    if (index >= this.next.length) {
-      const links = new Uint32Array(index * 2), points = new Float64Array(links.length * 3);
-      links.set(this.next); points.set(this.points);
-      this.next = links; this.points = points;
+  add(point: Obstacle): void {
+    const { x, z } = point;
+    const left = Math.floor((x - REACH) / CELL), right = Math.floor((x + REACH) / CELL);
+    const top = Math.floor((z - REACH) / CELL), bottom = Math.floor((z + REACH) / CELL);
+    if (this.count + (right - left + 1) * (bottom - top + 1) >= this.next.length) {
+      const links = new Uint32Array(this.next.length * 2);
+      links.set(this.next);
+      this.next = links;
     }
-    const cell = bucket(Math.floor(x / REACH), Math.floor(z / REACH));
-    this.points[index * 3] = x; this.points[index * 3 + 1] = z;
-    this.points[index * 3 + 2] = heading ?? NaN;
-    this.next[index] = 0;
-    // Keep insertion order, including when several people occupy the same cell.
-    if (this.head[cell]) this.next[this.tail[cell]!] = index;
-    else this.head[cell] = index;
-    this.tail[cell] = index;
-    return index;
+    for (let column = left; column <= right; column++) for (let row = top; row <= bottom; row++) {
+      const cell = bucket(column, row), index = ++this.count;
+      this.points[index] = point;
+      this.next[index] = 0;
+      if (this.head[cell]) this.next[this.tail[cell]!] = index;
+      else { this.head[cell] = index; this.lastContact[cell] = 0; }
+      this.tail[cell] = index;
+    }
   }
 
   // Project repulsion onto the path tangent. A hard contact disallows the position even at rest.
-  brake(x: number, z: number, dx: number, dz: number, braking = false, partner = 0): number {
-    const column = Math.floor(x / REACH), row = Math.floor(z / REACH);
+  brake(x: number, z: number, dx: number, dz: number, braking = false, partner?: Obstacle): number {
+    const cell = bucket(Math.floor(x / CELL), Math.floor(z / CELL));
+    const first = this.head[cell]!;
+    if (!first) return 0;
+    // Successive trials along a crowded approach often hit the same body in this cell.
+    const last = this.lastContact[cell]!;
+    if (last) {
+      const point = this.points[last]!;
+      const u = point.x - x, v = point.z - z;
+      if (u * u + v * v < CLEARANCE * CLEARANCE) return GAP;
+    }
     let force = 0;
-    for (let i = column - 1; i <= column + 1; i++) for (let j = row - 1; j <= row + 1; j++) {
-      for (let n = this.head[bucket(i, j)]!; n; n = this.next[n]!) {
-        const u = this.points[n * 3]! - x, v = this.points[n * 3 + 1]! - z, d2 = u * u + v * v;
-        if (d2 < CLEARANCE * CLEARANCE) return GAP;
-        if (braking || d2 >= REACH * REACH) continue;
-        const ahead = u * dx + v * dz, d = Math.sqrt(d2);
-        // Keep breathing room between unrelated walkers in the same stream. A pair
-        // can stay abreast, and everyone still has to pass the hard contact check.
-        const heading = this.points[n * 3 + 2]!;
-        if (n !== partner && !Number.isNaN(heading) && dx * Math.cos(heading) + dz * Math.sin(heading) > 0.86) {
-          force += ahead / d * (REACH - d);
-        } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
-      }
+    for (let n = first; n; n = this.next[n]!) {
+      const other = this.points[n]!;
+      const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
+      if (d2 < CLEARANCE * CLEARANCE) { this.lastContact[cell] = n; return GAP; }
+      if (braking || d2 >= REACH * REACH) continue;
+      const ahead = u * dx + v * dz, d = Math.sqrt(d2);
+      // Keep breathing room between unrelated walkers in the same stream. A pair
+      // can stay abreast, and everyone still has to pass the hard contact check.
+      if (other !== partner && other.heading !== undefined && dx * Math.cos(other.heading) + dz * Math.sin(other.heading) > 0.86) {
+        force += ahead / d * (REACH - d);
+      } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
     }
     return Math.max(-0.9 * GAP, Math.min(force, 0.9 * GAP));
   }
 }
-
-// An emit callback can resolve another view, so each active draw borrows its own grid.
-const availableGrids: Neighbours[] = [];
 
 // Navigation samples can start and end partway along a mapped pedestrian street.
 // Match the centreline at map precision, tapering back to sidewalk lanes at junctions.
@@ -166,13 +198,16 @@ export function pavementRoom(ways: readonly RoadSection[]) {
   };
 }
 
+// An emit callback can resolve another view, so each active draw borrows its own grid.
+const availableGrids: Neighbours[] = [];
+
 function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours,
   room: ReturnType<typeof pavementRoom> | undefined, emit: (p: PersonPosition) => void) {
   const { walk, segments, length } = group;
-  // Grid indices identify partners until reset. Zero means no partner.
-  let previousDistance = 0, previous = 0;
-  for (const person of group.people) {
-    const partner = person.companion ? previous : 0;
+  let previousDistance = 0, previous: Obstacle | undefined;
+  for (let i = 0; i < walk.members.length; i++) {
+    const person = group.personAt(i);
+    const partner = person.companion ? previous : undefined;
     // Bound a person's change of pace to 0.16 m/s, even across a tick boundary.
     const advance = length ? CLEARANCE * Math.sin(person.phase + time) : 0;
     let distance = length * amount - person.behind + advance;
@@ -197,8 +232,9 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
         continue;
       }
       const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
-        heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
-      previous = space.add(pose);
+        heading: s.heading, moving: length > 0, activity: length ? "walking" : "waiting" };
+      previous = pose;
+      space.add(pose);
       emit(pose);
       previousDistance = distance;
       break;
