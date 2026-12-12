@@ -106,9 +106,11 @@ function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
 
 /** The roof's faces over `rings` (outer first, then courtyards), `y` units above the heights the model gives. */
 export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces,
-  triangulate?: (rings: readonly (readonly Point2[])[]) => [Point2, Point2, Point2][]): void {
+  triangulateCourtyard?: (rings: readonly (readonly Point2[])[]) => [Point2, Point2, Point2][]): void {
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
-  const triangles = convexParts(triangulate ? triangulate(rings) : earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
+  const facesInFootprint = triangulateCourtyard && rings.length > 1 ? triangulateCourtyard(rings) : earClip(keyhole(rings));
+  const triangles = convexParts(facesInFootprint);
+  const alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
     // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
     // down to the ground).
