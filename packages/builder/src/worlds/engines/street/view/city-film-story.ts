@@ -80,8 +80,9 @@ export function filmStory(people: readonly FilmPerson[], groups: readonly FilmGr
         const depart = minuteOf(trip.departure), minutes = trip.minutes ?? 15, meet = byId.get(trip.to);
         if (trip.from !== household.id || depart < from || depart > until || !meet || meet.groupType === "Household") continue;
         const others = family.filter(p => p !== leaver);
-        // Family already there when the leaver arrives and still there twenty minutes on.
-        const waiting = others.filter(p => [depart + minutes, depart + minutes + 20].every(m => whereAt(p, m, household.id) === meet.id));
+        // Family already there when the leaver sets out and still there twenty minutes after they arrive: live walks
+        // drift from the plan by minutes, so someone only a little ahead may not be there first.
+        const waiting = others.filter(p => [depart, depart + minutes, depart + minutes + 20].every(m => whereAt(p, m, household.id) === meet.id));
         if (!waiting.length) continue;
         // Someone leaving with them is no meeting.
         if (others.some(p => p.trips?.some(t => t.from === household.id && t.to === meet.id && Math.abs(minuteOf(t.departure) - depart) < 10))) continue;
