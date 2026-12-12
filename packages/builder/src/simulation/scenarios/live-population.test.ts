@@ -104,6 +104,9 @@ for (const city of CITIES) {
     assert.deepEqual(session.warnings, []);
 
     const opening = session.step();
+    const detailed = city.preset === "population/amsterdam-centre";
+    assert.equal(opening.sample.crowd?.detail?.version, detailed ? 1 : undefined, city.name + " crowd protocol");
+    assert.equal(opening.events.some(e => e.kind === "population.decisions"), detailed, city.name + " decision events");
     const rushStart = Math.max(1, tickAt0800 - Math.round(5 / minutesPerTick));
     assert.ok(session.seekCoarse, "the browser supports jumping to rush hour");
     session.seekCoarse(rushStart);
