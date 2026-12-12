@@ -3,7 +3,7 @@
 // today's robot models. Looks only: the same id always draws the same body, and nothing here moves it.
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
-import { gaitKinds, robotSeatHeight, type BodyGait, type Palette, type Prop } from "../layout/index.ts";
+import { gaitKinds, robotSeatHeight, type BodyGait, type Palette, type PhoneScreen, type Prop } from "../layout/index.ts";
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import type { Carry } from "./people-motion.ts";
@@ -38,8 +38,8 @@ export interface LookModel {
   // The parts drawn closest (a person's rounded body, hands and head), and the face it shows there in an expression.
   readonly close: readonly CityMesh[];
   face(expression: FaceExpression, shut?: boolean): CityMesh | undefined;
-  // A person's things at rest (look-person-props.ts); undefined for other looks.
-  prop(prop: Prop): CityMesh | undefined;
+  // A person's things at rest (look-person-props.ts), a phone showing `screen`; undefined for other looks.
+  prop(prop: Prop, screen?: PhoneScreen): CityMesh | undefined;
   ink: readonly [number, number, number];
   // The body's own colours (look-palette.ts): a person's skin, hair, clothes and shoes; a pet's markings.
   palette: Palette;
@@ -52,7 +52,7 @@ export interface LookModel {
 interface Built {
   readonly carry?: Carry | undefined;
   mid: readonly CityMesh[]; readonly near: readonly CityMesh[]; readonly close?: readonly CityMesh[];
-  face?(expression: FaceExpression, shut?: boolean): CityMesh | undefined; prop?(prop: Prop): CityMesh; paint: string; palette: Palette; scale: number;
+  face?(expression: FaceExpression, shut?: boolean): CityMesh | undefined; prop?(prop: Prop, screen?: PhoneScreen): CityMesh; paint: string; palette: Palette; scale: number;
 }
 
 const g = gaitKinds, none = paletteOf([]);
@@ -203,7 +203,7 @@ export function lookModel(look: BodyLookId, id: string, pose: LookPose = "standi
   if (!model) {
     const b = build(look, id, pose, child, dressed ? worn : undefined, shown ? profile : undefined, task), [mid = cityMesh(), ...parts] = b.mid;
     model = { look, pose, mid, parts, get near() { return b.near; }, get close() { return b.close ?? b.near; }, get carry() { return b.carry; },
-      face: (expression, shut) => b.face?.(expression, shut), prop: (prop) => b.prop?.(prop), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
+      face: (expression, shut) => b.face?.(expression, shut), prop: (prop, screen) => b.prop?.(prop, screen), ink: ink(b.paint), palette: b.palette, scale: b.scale, child };
     if (bodies.size >= maxBodies) { bodies.clear(); lastAsked.clear(); }
     bodies.set(key, model);
   }

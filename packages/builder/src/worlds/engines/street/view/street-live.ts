@@ -1,5 +1,6 @@
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { HomeWalks } from "./street-home-walk.ts";
+import { streetPhones } from "./street-phones.ts";
 import {
   streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams,
 } from "../../../shared/layout/index.ts";
@@ -28,9 +29,7 @@ import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
-import {
-  trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps,
-} from "../../../shared/three/index.ts";
+import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -92,7 +91,7 @@ export const countRecordedCohortWalkers = (
 ): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
-  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve);
+  const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve), phones = streetPhones(project);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -190,7 +189,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? lookup.housePhase(home, minute, agent.id) : "day";
+        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
         const previous = still && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
@@ -282,7 +281,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get applause() { return applause.now; },
     get housePhase() { return currentPhase; },
     get lighting() { return layer.lighting; },
-    get motion() { return layer.motion; },
+    get motion() { return phones.motion(layer.motion); },
     get vitals() { return layer.frame?.vitals; },
     get frame() { return layer.frame; },
     get visibleWalkers() { return visibleWalkers; },

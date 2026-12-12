@@ -4,7 +4,7 @@ import {
   agentPose, robotEnamel, robotHardware, cityLighting, neutralLight, type CityLight, type SunContext, walkStepFromDistance,
 } from "../layout/index.ts";
 import type { FaceExpression, LiveDaylight, LiveWeather, NormalizedLiveFrame, WornNow } from "../../core/index.ts";
-import type { AgentPose, Located, Point3 } from "../layout/index.ts";
+import type { AgentPose, Located, PhoneScreen, Point3 } from "../layout/index.ts";
 import { idleSeconds } from "../layout/index.ts";
 import { neutralFace } from "./robot-avatars.ts";
 import { worldKpiPanel } from "./world-kpis.ts";
@@ -47,7 +47,7 @@ export interface LiveLayer {
   // How the frame moves, what its named agents wear (Clothing only) and the face each shows, for the detailed bodies.
   // `idle` is the idle bodies' clock in seconds (body-idle.ts idleSeconds).
   readonly motion: { tick: number; idle: number; minute: number | undefined; reducedMotion: boolean; worn?: WornNow | undefined;
-    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression } | null;
+    speech: ReadonlyMap<string, SpeechPose>; face(id: string): FaceExpression; phone?: ((id: string) => PhoneScreen | undefined) | undefined } | null;
   dispose(): void;
 }
 
