@@ -50,6 +50,20 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(3, 1);
   });
 
+  it("stops a slope that would sink below the ground on a base, even over a low annex", () => {
+    // A lean-to from 0.1 units at z = 2 up to 2.1 at z = 4: carried on to the front wall it would sink to -1.9, which the
+    // roof's height (stopped at the ground) cannot show.
+    const fit = fitRoof([[[0, 2, 0.1], [10, 2, 0.1], [10, 4, 2.1], [0, 4, 2.1]]], house, [0, 0])!;
+    expect(fit.model.base).toBeCloseTo(0.1, 5);
+  });
+
+  it("carries a fitted region on to the walls the survey's faces stop just short of", () => {
+    // Two flat roofs, each a fifth of a unit in from the outer walls: the higher one still meets them.
+    const face = (x0: number, x1: number, h: number): Face => [[x0, 0.2, h], [x1, 0.2, h], [x1, 3.8, h], [x0, 3.8, h]];
+    const fit = fitRoof([face(0.2, 5, 5), face(5, 9.8, 7)], house, [0, 0])!;
+    for (const [x, z] of [[9.95, 2], [7, 0.05], [7, 3.95]] as const) expect(roofHeight(fit.model, x, z), `${x},${z}`).toBeCloseTo(7, 1);
+  });
+
   it("keeps the steps of a large building's stepped flat roofs instead of one plane at their most common height", () => {
     // A 30 by 30 unit hotel block whose roof steps between three heights in 144 squares 2.5 units across: one plane
     // puts two thirds of it wrong, yet a piece per square costs more numbers than a house's roof may spend.

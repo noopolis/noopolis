@@ -237,7 +237,29 @@ function regional(cs: readonly Cluster[], judge: Judge, footprint: readonly (rea
         cut = accept(pieces.map((p, j) => j === i ? { ...piece, region: region.filter((_, c) => c !== k) } : p));
     }
   }
+  pieces = pieces.map((piece) => toWalls(piece, footprint, samples, lo));
   return { model: model(pieces), bad: badShare(model(pieces), samples), kind: "pieces" };
+}
+
+// The survey's faces stop short of the map's walls by its registration error, and nothing marks the strip between:
+// a region that comes this near a wall (units, 0.72 m) reaches on to it, unless that would stand it over lower roof.
+const WALL_REACH = 0.3;
+function toWalls(piece: RoofPiece, footprint: readonly (readonly P[])[], samples: readonly Sample[], lo: P): RoofPiece {
+  const region = piece.region;
+  if (!region) return piece;
+  const points: P[] = [...region];
+  for (const ring of footprint) ring.forEach((a, i) => {
+    const b = ring[(i + 1) % ring.length]!, ex = b[0] - a[0], ez = b[1] - a[1], square = ex * ex + ez * ez || 1;
+    if (inRegion(region, a[0], a[1], WALL_REACH)) points.push(a);
+    for (const [x, z] of region) {
+      const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[1]) * ez) / square)), q: P = [a[0] + ex * t, a[1] + ez * t];
+      if (Math.hypot(q[0] - x, q[1] - z) <= WALL_REACH) points.push(q);
+    }
+  });
+  const next = hullOf(points, lo);
+  if (next.length < 3 || samples.some((s) => inRegion(next, s.x, s.z) && !inRegion(region, s.x, s.z) && pieceAt({ planes: piece.planes }, s.x, s.z) - s.h > OFF))
+    return piece;
+  return { ...piece, region: next };
 }
 
 const area = (p: RoofPiece): number => p.region ? Math.abs(shoelace(p.region)) : Infinity;
@@ -291,6 +313,9 @@ function floored(fit: Fit, planed: readonly { face: Face }[], rings: readonly (r
   if (fit.model.base > 0) return fit;
   const floor = Math.max(0.1, Math.min(...planed.flatMap(({ face }) => face.map((p) => p[2]))));
   const walls = rings.map((ring) => ring.map(([x, z]): [number, number] => [x, z]));
-  const low = Math.min(roofRange(fit.model, walls)[0], ...footprintPoints(rings).map(([x, z]) => roofHeight(fit.model, x, z)));
+  // Read the pieces themselves: roofHeight stops at the ground, so a plane sunk below it, or a spot no piece covers,
+  // would read as a roof at the ground and keep no base.
+  const raw = ([x, z]: P): number => fit.model.pieces.reduce((h, piece) => Math.max(h, pieceAt(piece, x, z)), -Infinity);
+  const low = Math.min(roofRange(fit.model, walls)[0], ...footprintPoints(rings).map(raw), ...rings.flat().map(raw));
   return low < Math.max(floor - OFF, 0) ? { ...fit, model: { ...fit.model, base: floor } } : fit;
 }
