@@ -150,10 +150,14 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   sunken?: SunkenWater;
   facadeMode?: number;
+  streetSurface?: StreetSurface;
   horizon?: HorizonDraw | null;
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
 }
+
+// The canal district's masonry and paving, and the plane reflecting its walls.
+export interface StreetSurface { readonly waterY: number }
 
 // Water lying below the street (a flat map's canals under their quays): its ground layer, and how far up it lifts to
 // open at street level.

@@ -1,0 +1,58 @@
+// Material coordinates are in city units (2.4 metres). Sample continuous coordinates so the
+// mip level follows the surface even across a mortar joint or the repeat of the tile.
+export const streetUniforms = `
+uniform bool streetFinish;
+uniform sampler2D streetTile;
+`;
+
+export const masonryChunk = `
+vec3 masonry(vec3 paint,vec2 p,vec2 footprint,float seed){
+  float nearWall=1.-smoothstep(.05,.2,max(footprint.x,footprint.y));
+  vec2 origin=fract(seed*vec2(.31,.53));
+  vec4 surface=texture(streetTile,p/vec2(.80,.96)+vec2(origin.x,0.));
+  float stain=texture(streetTile,p*vec2(.48,.16)+origin).g;
+  float damp=1.-smoothstep(0.,.16+.68*stain,p.y);
+  float weather=1.+.21*(stain-.5)-.28*damp;
+  // Pale plaster retains its finish. The Amsterdam brick palette is darker, even in sunlight.
+  float brick=1.-smoothstep(.245,.31,paint.g);
+  float bond=1.-smoothstep(.012,.049,max(footprint.y,footprint.x*.4));
+  vec3 clay=paint*(1.+(surface.b-.5)*vec3(.69,.58,.52));
+  vec3 lime=paint*.75+vec3(.26,.23,.19)*shade;
+  vec3 face=mix(clay,lime,surface.a);
+  vec3 worn=mix(paint,face,bond*brick)*(weather+.14*(surface.r-.5));
+  return mix(paint,worn,nearWall);
+}`;
+
+export const pavingChunk = `
+vec3 paving(vec3 paint,vec2 u,vec2 p,float px,float n){
+  vec4 grit=texture(streetTile,p*.56);
+  float aggregate=grit.r-.5;
+  float wear=texture(streetTile,p*.163).g;
+  float mottling=.21*(grit.g-.5)+.19*(wear-.5)+.24*aggregate;
+  float close=sharp(.16,px);
+  if(code>7.5&&code<8.5){
+    // Worn tar with rough-edged repairs and an exposed aggregate underneath.
+    float repair=smoothstep(.57,.62,wear+.13*(n-.5)+.09*(grit.g-.5));
+    return paint*(1.+close*(mottling+.22*aggregate-.22*repair+.045));
+  }
+  if(code>16.5){
+    float polish=.5+.5*abs(dot(grain,viewAway));
+    return paint*mix(1.,.72+.43*polish+.08*mottling,close);
+  }
+  bool cycle=code>8.5&&code<9.5,clinker=code>6.5&&code<7.5;
+  float width=cycle?.051:clinker?.058:.104;
+  vec3 block=cycle?bond(u,width,2.):clinker?herring(vec2(u.x+u.y,u.y-u.x)*.7071,width):bond(u,width,1.3);
+  if(code>9.5){
+    width=code<10.5?.15:code<12.5?.40:.25;
+    vec2 grid=u/width,edge=abs(fract(grid)-.5);
+    bool kerb=code>10.5&&code<12.5;
+    block=vec3(floor(grid.x),kerb?0.:floor(grid.y),(.5-(kerb?edge.x:max(edge.x,edge.y)))*width);
+  }
+  float visible=sharp(width*.81,px);
+  float firing=hash(block.xy*1.83+7.)-.5;
+  float d=block.z+.002*(grit.g-.5)+.0015*aggregate;
+  float seam=joint(d,.0024,px),lip=joint(d,.005,px)-seam;
+  vec3 variation=(clinker||cycle)?vec3(.46,.59,.65):vec3(.28);
+  vec3 stone=paint*(1.+visible*variation*firing+close*mottling);
+  return stone*(1.-visible*(.53*seam-.11*lip));
+}`;

@@ -6,7 +6,8 @@
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type DataTexture, type Material, type Object3D } from "three";
-import { fresh, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
+import { CanalSurface } from "./canal-surface.ts";
+import { fresh, scissored, LIGHT_BAND, lightTexture } from "./scene-renderer-parts.ts";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
@@ -61,8 +62,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   renderer.sortObjects = false;
   const bodies = new BodyDraws(), props = new TileProps(), sections = new StoreySections(), compressed = renderer.extensions.has("WEBGL_compressed_texture_s3tc");
   const scene = new Scene(), camera = new AxisCamera(), sky = new SkyDraws(renderer), sun = new SunShadowPass(renderer, bodies.uniforms);
-  const looks = new LookPipeline(renderer);
-  const materials = new SceneMaterials({ ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
+  const looks = new LookPipeline(renderer), canal = new CanalSurface();
+  const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeDraws();
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
   type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
@@ -107,13 +108,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const ranges of held) ranges?.begin();
     }
     return held;
-  }
-  function scissored(probe: Scene): void {
-    const scissor = renderer.getScissorTest();
-    renderer.setScissorTest(true);
-    renderer.setScissor(0, 0, 0, 0);
-    renderer.render(probe, camera);
-    renderer.setScissorTest(scissor);
   }
   function dropTile(tile: MapTile): void {
     for (const ranges of tiles.get(tile) ?? []) ranges?.release();
@@ -297,6 +291,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const casterSig = `${tileSig}:${casters.length}:${frame.base?.spans.length ?? 0}:${frame.layers.length}:${trees.generation}:${props.generation}`;
       const deferShadow = uploadedTiles || (!!frame.backdrop && frame.backdrop.tiles.length === 0);
       sun.render(frame.lighting.sun, frame.view, frame.reach, casters, casterSig, deferShadow, isPixel, frame.lighting.moon);
+      scene.clear();
+      canal.render(renderer, camera, frame, look, list);
       const ghosts = frame.backdrop?.ghosts;
       if (ghosts) {
         towardViewer(frame.view, GHOST_LIFT, lifted);
@@ -364,7 +360,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       if (next) {
         useBatch.clear();
         useBatch.add(next);
-        scissored(useBatch);
+        scissored(renderer, camera, useBatch);
         useBatch.clear();
         return false;
       }
@@ -378,7 +374,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
       const probe = new Scene();
       probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      scissored(probe);
+      scissored(renderer, camera, probe);
     },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
     uploading: () => (!!light && light.rows < light.map.height && !light.texture.updateRanges.length) || sun.pending(),
@@ -391,7 +387,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light?.texture.dispose();
       light = null;
       idle.clear();
-      for (const part of [bodies, dots, weather, sky, sun, moon, looks, materials, sections, trees, props, empty]) part.dispose();
+      for (const part of [bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },

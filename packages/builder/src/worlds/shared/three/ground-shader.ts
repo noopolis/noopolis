@@ -8,8 +8,9 @@
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { pavingChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
-import { waterChunk } from "./water-chunks.ts";
+import { canalChunk, waterChunk } from "./water-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
@@ -120,7 +121,10 @@ vec3 basoli(vec2 p,float s){
 }
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
+${streetUniforms}
+${pavingChunk}
 ${waterChunk}
+${canalChunk}
 // What the water at p mirrors of the lamp heads and accent windows on its banks.
 const float RIPPLE=.38;
 // The eye's way along the ground (away) and its tilt over the water reach p as the view's own on an axis camera; a
@@ -155,7 +159,7 @@ void main(){
   vec3 c=albedo;
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
-  float waveDx=0.,waveDz=0.;
+  float waveDx=0.,waveDz=0.,shade=.5;
   if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
@@ -164,7 +168,7 @@ void main(){
     float waveA=noise(vec2(q.x*1.3+q.y*.4,q.y*3.2)),waveB=noise(q*7.),wave=waveA*.6+waveB*.4;
     // Each wave's shading fades into its average as it shrinks under a pixel: unfiltered, a wide canal seen from afar
     // turns to grain.
-    float shade=mix(.5,waveA,sharp(.31,px))*.6+mix(.5,waveB,sharp(.14,px))*.4;
+    shade=mix(.5,waveA,sharp(.31,px))*.6+mix(.5,waveB,sharp(.14,px))*.4;
     if(sunShadowParams.x>=-0.5){
       float mid=sharp(.45,px),detail=sharp(.18,px);
       float swell=noise(vec2(p.x*.14+p.y*.06,p.y*.28));
@@ -204,6 +208,8 @@ void main(){
     float speck=hash(p*34.);
     float earth=noise(p*.22)*.6+noise(p*1.4)*.4;
     c*=.84+.14*n+.12*(earth-.5)+(.22*speck-.11)*sharp(.03,px);
+  }else if(streetFinish&&(code<12.5||abs(code-14.)<.5||abs(code-17.)<.5)){
+    c=paving(c,u,p,px,n);
   }else if(code<6.5){
     vec3 b=bond(u,.11,1.2);
     float tone=hash(b.xy+7.);
@@ -291,15 +297,24 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   vec2 lamp=lightAt(world);
   if(code>.5&&code<1.5){
     if(sunShadowParams.x>=-0.5){
-      // The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them.
-      vec3 fronts=mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w;
-      lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
+      if(streetFinish){
+        float bank=1.-smoothstep(.21,.29,albedo.g);
+        lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
+      }else{
+        // The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them.
+        vec3 fronts=mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w;
+        lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
+      }
     }
     lit=waterSunReflection(lit,waveDx,waveDz,viewAway,viewTilt,shadowVis);
     if(lightOn>0.){
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
+    }
+    if(streetFinish){
+      float peak=max(lit.r,max(lit.g,lit.b));
+      lit/=1.+max(0.,peak-.76);
     }
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;

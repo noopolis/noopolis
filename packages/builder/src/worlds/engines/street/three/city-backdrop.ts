@@ -151,6 +151,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     reach: Math.max(-l, r) + Math.max(-n, f) + GROUND_Y + top + maxTerrain,
     ...(map.hasTerrain && { hasTerrain: true }),
     ...(sunken && { sunken }),
+    ...(map.city === "amsterdam" && { streetSurface: { waterY: water } }),
     ...(facadeMode && { facadeMode }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),

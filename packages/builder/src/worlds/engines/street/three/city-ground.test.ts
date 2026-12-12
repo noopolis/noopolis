@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { waterLevel } from "../layout/city-canal-level.ts";
 import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../layout/city-map-data.ts";
 import { Surface, groundFloats } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -41,6 +42,12 @@ function surfaceAt({ ground: data }: { ground: Float32Array }, x: number, z: num
 }
 
 describe("the Amsterdam ground", () => {
+  it("uses the mapped canal level for reflections and keeps the finish local to Amsterdam", () => {
+    const map = mapOf([]);
+    expect(cityBackdrop(map, new Set()).streetSurface?.waterY).toBe(waterLevel("amsterdam"));
+    expect(cityBackdrop({ ...map, city: "berlin" }, new Set()).streetSurface).toBeUndefined();
+  });
+
   it("lets a side street cut through the sidewalk it meets and runs the kerb on round the corner", () => {
     const drawn = ground(mapOf([street([[-20, 0], [20, 0]]), street([[0, 0], [0, 20]])]));
     // A two-way street with no mapped width is 2.1 units wide, its sidewalks 0.72.

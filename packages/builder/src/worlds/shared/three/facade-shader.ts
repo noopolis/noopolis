@@ -8,6 +8,7 @@ import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
+import { masonryChunk, streetUniforms } from "./street-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
 
 export const facadeFloats = 10;
@@ -111,6 +112,8 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
+${streetUniforms}
+${masonryChunk}
 ${facadeInteriorChunk}
 ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
@@ -140,8 +143,8 @@ void main(){
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
   }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);
-  vec3 wallAlbedo=albedo;
-  vec3 color=sunShade(albedo,N,false,shadowVis);`}
+  vec3 wallAlbedo=streetFinish&&style<4.5?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed):albedo;
+  vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
     fragColor=vec4(skyTint(outColor),opacity);return;
@@ -299,6 +302,15 @@ void main(){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
+  if(streetFinish&&shows&&house&&!redLit){
+    float reach=span(x,-hw-.056,hw+.056,wx)*obs;
+    float lintel=reach*span(y,hi,hi+.078,wy);
+    float under=reach*span(y,lo-.135,lo-.07,wy);
+    detail*=1.-.26*under;
+    detail=mix(detail,trim*.77,lintel);
+    detail*=1.-.31*reach*span(y,hi,hi+.017,wy);
+    trim*=1.-.21*span(y,lo-.07,lo-.046,wy)*obs;
+  }
   if(localFront){
     float wear=rand(seed,col,8.);
     float width=along*bay;

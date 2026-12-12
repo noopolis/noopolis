@@ -44,3 +44,31 @@ vec3 waterMirror(vec3 lit,vec3 world,vec2 slope,vec2 away,float tilt,vec3 facade
   vec3 mirrored=mix(facade,sky,smoothstep(.03,.4,R.y));
   return mix(lit,mirrored,clamp(fresnel,0.,.7));
 }`;
+
+// The planar pass stores colour with alpha coverage. Uncovered pixels reflect the sky.
+// The quay shadow is already a ribbon of darker vertex paint along the mapped bank.
+export const canalChunk = `
+uniform sampler2D canalMirror;
+uniform vec2 mirrorSize;
+uniform float mirrorStrength;
+vec3 canalWater(vec3 water,vec2 p,vec2 waves,float px,float shade,float bank){
+  vec3 deep=water*vec3(.62,.86,.89);
+  float swell=noise(p*.46);
+  vec3 body=mix(deep,water,.18+.57*swell);
+  body*=.88+.24*shade;
+  if(mirrorStrength<=0.)return body;
+  vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
+  vec2 uv=gl_FragCoord.xy/mirrorSize;
+  uv.y=1.-uv.y;
+  // Broad ripples stretch the image vertically. Keep the fine wavelets out of distant views.
+  float band=noise((p+waterDrift())*vec2(4.,13.))-.5;
+  float detail=sharp(.12,px);
+  vec2 ripple=vec2(waves.x*.0025,(waves.y*.007+band*.027*detail));
+  vec4 facade=texture(canalMirror,clamp(uv+ripple,0.,1.));
+  vec3 sky=mix(sunSkyTint,sunAmbient,.26)*(.88+.19*sunGrade.w);
+  vec3 reflection=facade.rgb+sky*(1.-facade.a);
+  float grazing=1.-clamp(eye.y+.027*waves.y,0.,1.);
+  float fraction=(.12+.55*grazing*grazing)*mirrorStrength;
+  vec3 result=mix(body,reflection*vec3(.84,.94,.98),fraction);
+  return result*mix(1.,.68,bank);
+}`;
