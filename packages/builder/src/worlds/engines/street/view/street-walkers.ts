@@ -79,6 +79,7 @@ function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
       z: building.z,
       halfW,
       halfD,
+      ...(building.rest?.length && { rest: building.rest }),
       ...(seats.length ? { seats } : {}),
     });
   }

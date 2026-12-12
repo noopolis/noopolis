@@ -39,6 +39,8 @@ export interface CrowdPlaceArea {
   readonly z: number;
   readonly halfW: number;
   readonly halfD: number;
+  // Mapped resting places on the square, clear of its doorway.
+  readonly rest?: readonly (readonly [number, number, number])[];
   // A flight of steps in the square: people further along this ground direction stand higher, on the treads.
   readonly step?: { readonly x: number; readonly z: number; readonly height: number };
   // Authored treads inside this square. A share of the standing crowd uses these instead of the plaza knots.

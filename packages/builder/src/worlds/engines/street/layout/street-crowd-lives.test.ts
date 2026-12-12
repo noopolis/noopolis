@@ -63,6 +63,21 @@ test("old packets stay unchanged and malformed walks cannot enter the renderer",
   expect(normalizeCrowdSample({ ...legacy, detail: damaged })?.detail).toBeUndefined();
 });
 
+test("park visitors use the mapped resting places before the surrounding floor", () => {
+  const sample = day();
+  sample.clock!.uses.market = "park";
+  sample.walks = [];
+  sample.stays.cashiers = "\x02".repeat(3);
+  const rest = [[2, .5, 1], [1, .6, 2], [-2, .7, -1]] as const;
+  const area = { id: "market", x: 0, y: .33, z: 0, halfW: 10, halfD: 10, rest };
+  const people: PersonPosition[] = [];
+  resolvePeople(sample, 1, [-20, 20, -20, 20], [area], person => people.push(person),
+    (x, z) => x === 1 && z === 2);
+  expect(people.map(person => person.id)).toEqual(["cashiers.0", "cashiers.1", "cashiers.2"]);
+  expect(people.map(({ x, y, z }) => [x, y, z]).slice(0, 2)).toEqual([rest[0], rest[2]]);
+  expect(people[2]?.y).toBe(area.y);
+});
+
 test("mechanical park occupants act silently on remembered crowding", () => {
   const sample = day();
   sample.clock!.uses.market = "park";

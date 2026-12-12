@@ -332,14 +332,16 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
     const pitch = park ? 1.2 : 0.95;
     const cols = Math.max(1, Math.floor(2 * area.halfW / pitch)), rows = Math.max(1, Math.floor(2 * area.halfD / pitch));
     const ids = occupants(day, area.id, cols * rows);
+    const rest = park ? area.rest : undefined, mapped = rest?.length ?? 0;
     let next = 0;
-    for (let slot = 0; slot < cols * rows && next < ids.length; slot++) {
-      const x = area.x + (slot % cols - (cols - 1) / 2) * pitch;
-      const z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch;
+    for (let slot = 0; slot < mapped + cols * rows && next < ids.length; slot++) {
+      const spot = rest?.[slot], grid = slot - mapped;
+      const x = spot?.[0] ?? area.x + (grid % cols - (cols - 1) / 2) * pitch;
+      const z = spot?.[2] ?? area.z + (Math.floor(grid / cols) - (rows - 1) / 2) * pitch;
       if ((park && blocked?.(x, z)) || space.brake(x, z, 0, 0)) continue;
       const id = ids[next++]!, minute = (day.clock?.minute ?? 0) + Math.min(progress * tickSeconds, Math.max(0, tickSeconds - 5)) / 60;
       const { activity, phase } = memberTask(day, id, minute);
-      const person = { id, to: area.id, x, z, y: area.y, heading: (slot % 2 ? Math.PI : 0) + (phase - 1.5) * 0.18, moving: false, activity };
+      const person = { id, to: area.id, x, z, y: spot?.[1] ?? area.y, heading: (slot % 2 ? Math.PI : 0) + (phase - 1.5) * 0.18, moving: false, activity };
       space.add(person);
       emit(person);
     }
