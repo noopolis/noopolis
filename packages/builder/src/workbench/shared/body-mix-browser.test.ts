@@ -5,10 +5,11 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import type { Page } from "playwright-core";
 import { test } from "vitest";
-import { emptyWorkspace } from "@noopolis/model";
+import { emptyWorkspace, projectPopulation, resolvePopulationGroups } from "@noopolis/model";
+import { populations } from "../../worlds/core/index.ts";
 import { amsterdamSociety } from "../../simulation/cities/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { painted } from "../../../scripts/time-driver.ts";
+import { jumpToRushTime, painted } from "../../../scripts/time-driver.ts";
 import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
 
 const shots = process.env["NOOPOLIS_SHOTS"];
@@ -78,18 +79,12 @@ test("Apply mix redraws a robots-only world's walkers in their body looks", { sk
   await page.addInitScript(({ key, value }) => { if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, value); }, { key: viewKey, value: JSON.stringify(view) });
   const url = new URL("../../../dist/offline.html?page=canvas&project=" + project.id + "&quality=high#world", import.meta.url);
   await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator('.orbit-pane[data-world-layer="meshes"][data-live-tick]').waitFor({ timeout: 120_000 });
-  await page.locator('.live-dock[aria-busy="false"]').waitFor({ state: "attached" });
-
-  // Pause, then jump to the morning rush so the same walkers stand still before and after the click.
-  const pause = page.getByRole("button", { name: "Pause live simulation" });
-  if (await pause.count()) await pause.click();
-  await page.getByRole("button", { name: "Show session activity" }).click();
-  await page.getByRole("button", { name: /^Jump to time/ }).click();
-  await page.getByLabel("Target time").fill("08:10");
-  await page.getByRole("button", { name: "Jump", exact: true }).click();
-  await page.waitForFunction(() => /08:10/.test(document.querySelector(".live-dock .live-time")?.textContent ?? "")
-    && document.querySelector(".live-dock")?.getAttribute("aria-busy") === "false", undefined, { timeout: 260_000 });
+  // The opening preview can hand over after a seek. Pause and seek the complete population.
+  const settings = projectPopulation(project, populations.preset);
+  assert.ok(settings);
+  const crowd = resolvePopulationGroups(settings).reduce((sum, group) => sum + group.count, 0);
+  await page.locator(`.orbit-pane[data-world-layer="meshes"][data-live-tick][data-crowd-total="${crowd}"]`).waitFor({ timeout: 120_000 });
+  await jumpToRushTime(page, "08:10");
   await page.getByRole("button", { name: "Close session panel" }).click();
   await frameRush(page, viewKey);
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".orbit-pane")?.dataset["drawnWalkerRobots"]) > 50, undefined, { timeout: 60_000 });
