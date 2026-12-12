@@ -53,21 +53,26 @@ uniform vec2 mirrorSize;
 uniform float mirrorStrength;
 vec3 canalWater(vec3 water,vec2 p,vec2 waves,float px,float shade,float bank){
   vec3 deep=water*vec3(.62,.86,.89);
-  float swell=noise(p*.46);
+  float swell=texture(streetTile,p*.083).g;
   vec3 body=mix(deep,water,.18+.57*swell);
   body*=.88+.24*shade;
   if(mirrorStrength<=0.)return body;
   vec3 eye=viewEye.w>.5?normalize(viewEye.xyz-world):vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
   vec2 uv=gl_FragCoord.xy/mirrorSize;
   uv.y=1.-uv.y;
-  // Broad ripples stretch the image vertically. Keep the fine wavelets out of distant views.
-  float band=noise((p+waterDrift())*vec2(4.,13.))-.5;
-  float detail=sharp(.12,px);
-  vec2 ripple=vec2(waves.x*.0025,(waves.y*.007+band*.027*detail));
-  vec4 facade=texture(canalMirror,clamp(uv+ripple,0.,1.));
+  // Cross two moving wave trains. Use the filtered noise channel so small crests
+  // converge to their mean under foreshortening. Spread the reflection along the waves.
+  vec2 flow=p+waterDrift()*.48;
+  float crest=texture(streetTile,flow*vec2(1.34,.26)).g-.5;
+  float chop=texture(streetTile,(p.yx-waterDrift())*vec2(.84,.37)).g-.5;
+  float tilt=(crest+.58*chop)*sharp(.19,px);
+  vec2 ripple=vec2(chop*.021+waves.x*.0015,tilt*.084+waves.y*.004);
+  vec2 spread=vec2(.001,.004+.018*abs(tilt));
+  vec4 facade=texture(canalMirror,uv+ripple)*.48+
+    (texture(canalMirror,uv+ripple+spread)+texture(canalMirror,uv+ripple-spread))*.26;
   vec3 sky=mix(sunSkyTint,sunAmbient,.26)*(.88+.19*sunGrade.w);
   vec3 reflection=facade.rgb+sky*(1.-facade.a);
-  float grazing=1.-clamp(eye.y+.027*waves.y,0.,1.);
+  float grazing=1.-clamp(eye.y+.027*waves.y+.33*tilt,0.,1.);
   float fraction=(.12+.55*grazing*grazing)*mirrorStrength;
   vec3 result=mix(body,reflection*vec3(.84,.94,.98),fraction);
   return result*mix(1.,.68,bank);

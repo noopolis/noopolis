@@ -312,12 +312,13 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
     }
-    if(streetFinish){
-      float peak=max(lit.r,max(lit.g,lit.b));
-      lit/=1.+max(0.,peak-.76);
-    }
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
+  // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
+  if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
+    float peak=max(lit.r,max(lit.g,lit.b));
+    lit/=1.+max(0.,peak-.76);
+  }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;

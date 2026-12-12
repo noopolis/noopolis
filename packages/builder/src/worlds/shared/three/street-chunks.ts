@@ -49,10 +49,10 @@ vec3 paving(vec3 paint,vec2 u,vec2 p,float px,float n){
     block=vec3(floor(grid.x),kerb?0.:floor(grid.y),(.5-(kerb?edge.x:max(edge.x,edge.y)))*width);
   }
   float visible=sharp(width*.81,px);
-  float firing=hash(block.xy*1.83+7.)-.5;
+  float firing=textureLod(streetTile,(floor(block.xy*2.)+.5)/256.,0.).r-.5;
   float d=block.z+.002*(grit.g-.5)+.0015*aggregate;
   float seam=joint(d,.0024,px),lip=joint(d,.005,px)-seam;
-  vec3 variation=(clinker||cycle)?vec3(.46,.59,.65):vec3(.28);
+  vec3 variation=(clinker||cycle)?vec3(.34,.44,.49):vec3(.19);
   vec3 stone=paint*(1.+visible*variation*firing+close*mottling);
   return stone*(1.-visible*(.53*seam-.11*lip));
 }`;
