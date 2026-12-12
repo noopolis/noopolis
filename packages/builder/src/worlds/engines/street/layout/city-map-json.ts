@@ -46,18 +46,23 @@ async function findEnd(s: string, start: number, limit: number, clock: SliceCloc
     // Number arrays occupy most of a page. Skip their digits and separators in native
     // scans, switching to string delimiters while inside a quoted field.
     const structure = /["{}[\]]/g, quoted = /["\\]/g;
-    let depth = 1, i = start + 1, inString = false, check = i + SCAN_CHECK_MASK;
+    let depth = 1, i = start + 1, inString = false;
     while (i < limit) {
-      const pattern = inString ? quoted : structure;
-      pattern.lastIndex = i;
-      if (!pattern.test(s) || pattern.lastIndex > limit) return limit;
-      i = pattern.lastIndex;
-      const c = s.charCodeAt(i - 1);
-      if (c === 34) inString = !inString;
-      else if (inString) i++; // An escaped character cannot close the string.
-      else if (c === 123 || c === 91) depth++;
-      else if (--depth === 0) return i;
-      if (i >= check) { await maybeYield(clock); check = i + SCAN_CHECK_MASK; }
+      const chunk = s.slice(i, Math.min(limit, i + SCAN_CHECK_MASK + 1));
+      let offset = 0;
+      while (offset < chunk.length) {
+        const pattern = inString ? quoted : structure;
+        pattern.lastIndex = offset;
+        if (!pattern.test(chunk)) { offset = chunk.length; break; }
+        offset = pattern.lastIndex;
+        const c = chunk.charCodeAt(offset - 1);
+        if (c === 34) inString = !inString;
+        else if (inString) offset++; // Skip the escaped character, even across a chunk boundary.
+        else if (c === 123 || c === 91) depth++;
+        else if (--depth === 0) return i + offset;
+      }
+      i += offset;
+      if (i < limit) await maybeYield(clock);
     }
     return limit;
   }
