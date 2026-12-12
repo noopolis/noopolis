@@ -1,7 +1,9 @@
 // A headless video of a lockdown rumor run (rumor-batch.ts writes replay.json): the Almagro scene on Palacio Raggio
-// with the rumor cutaway over it. Frame-stepped: each video frame seeks the cutaway to an exact tick before its
-// screenshot, so the clip's timing never depends on how fast the machine draws. `--measure` instead lets the page play
-// for 5 seconds and reports its frame gaps (60 fps is a 16.7 ms median). Run against a dev server:
+// with the rumor cutaway over it. Frame-stepped: each video frame seeks the cutaway to an exact tick, steps the paused
+// 3D session until its clock reaches the same minute and paints that minute's light, then takes the screenshot. So one
+// recording shows the cutaway and the street at one time, and its timing never depends on how fast the machine draws.
+// `--measure` instead lets the page play for 5 seconds and reports its frame gaps (60 fps is a 16.7 ms median). Both
+// start at 07:00 on 25 March 2020. Run against a dev server:
 //   node --conditions=noopolis-source scripts/rumor-shots.ts --origin=http://localhost:56891/ --replay=<replay.json>
 //   --out=<dir> [--seconds=5] [--fps=30] [--from=0] [--to=72] [--measure] [--anchor=x,y,z] [--zoom=] [--tilt=] [--yaw=]
 import { execFile } from "node:child_process";
@@ -9,10 +11,11 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import type { Page } from "playwright-core";
-import type { Society } from "@noopolis/model";
+import { RUMOR_START_MINUTE, RUMOR_TICK_MINUTES, type Society } from "@noopolis/model";
 import { registryDocument } from "../src/simulation/catalog/index.ts";
 import { openWorldForCapture, type CaptureCamera } from "./capture-helpers.ts";
 import { launchChrome } from "./chrome-driver.ts";
+import { captureSimulationStep } from "./landing-capture-page.ts";
 
 const run = promisify(execFile);
 const arg = (name: string, fallback: string): string =>
@@ -38,6 +41,19 @@ const frameGaps = (page: Page, ms: number): Promise<{ frames: number; median: nu
     requestAnimationFrame(tick);
   }), ms);
 
+// The session's minutes since midnight of its first day, from the dock clock, unwrapped past each midnight.
+function sessionClock(page: Page): () => Promise<number> {
+  let last = -1, days = 0;
+  return async () => {
+    const text = await page.locator(".live-dock .live-time").textContent() ?? "", match = /(\d{2}):(\d{2})/u.exec(text);
+    if (!match) throw new Error(`No session clock in "${text}".`);
+    const minute = Number(match[1]) * 60 + Number(match[2]);
+    if (minute < last - 720) days++;
+    last = minute;
+    return days * 1440 + minute;
+  };
+}
+
 const nextFrames = (page: Page): Promise<void> => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 
 async function main(): Promise<void> {
@@ -55,7 +71,8 @@ async function main(): Promise<void> {
     const project: Society = { ...scene, liveWeather: { mode: "scripted", pattern: ["sun"], interval: 60, chance: 0 } };
     const params: Record<string, string> = { rumor: "/__rumor/replay.json", rumorFrom: String(from) };
     if (!measure) params["rumorPaused"] = "1";
-    await openWorldForCapture(page, origin, project, { camera: CAMERA, settleTicks: 1, readyTimeoutMs: 240_000, params });
+    await openWorldForCapture(page, origin, project, { camera: CAMERA, readyTimeoutMs: 240_000, params,
+      ...(measure ? { settleTicks: 1 } : { capture: "landing", waitLiveTick: true }) });
     await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail })),
       { cityAnchor: CAMERA.anchor, zoom: CAMERA.zoom, tilt: CAMERA.tilt, yaw: CAMERA.yaw, orbitPan: { x: 0, y: 0 } });
     await page.locator('.rumor-overlay[data-rumor-ready="true"]').waitFor({ timeout: 60_000 });
@@ -68,8 +85,12 @@ async function main(): Promise<void> {
     const dir = path.join(out, "frames"), count = Math.round(seconds * fps);
     await rm(dir, { recursive: true, force: true });
     await mkdir(dir, { recursive: true });
+    const clock = sessionClock(page);
+    let steps = 0;
     for (let n = 0; n < count; n++) {
-      const tick = from + ((to - from) * n) / Math.max(1, count - 1);
+      const tick = from + ((to - from) * n) / Math.max(1, count - 1), minute = RUMOR_START_MINUTE + tick * RUMOR_TICK_MINUTES;
+      while (await clock() < Math.floor(minute)) { await captureSimulationStep(page); steps++; }
+      await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:capture-frame", { detail })), { fraction: 1, minute });
       await page.evaluate(({ name, detail }) => document.dispatchEvent(new CustomEvent(name, { detail })), { name: SEEK, detail: tick });
       await nextFrames(page);
       await page.screenshot({ path: path.join(dir, `${String(n).padStart(5, "0")}.jpg`), quality: 88 });
@@ -78,10 +99,10 @@ async function main(): Promise<void> {
     try {
       await run("ffmpeg", ["-y", "-loglevel", "error", "-framerate", String(fps), "-i", path.join(dir, "%05d.jpg"),
         "-c:v", "libx264", "-pix_fmt", "yuv420p", file]);
-      console.log(`wrote ${file} (${count} frames, ticks ${from} to ${to})`);
+      console.log(`wrote ${file} (${count} frames, ticks ${from} to ${to}, ${steps} session steps)`);
     } catch {
       // A machine without ffmpeg hands back the frames; encode them where it is installed.
-      console.log(`wrote ${count} frames to ${dir}, not encoded: ffmpeg did not run here`);
+      console.log(`wrote ${count} frames to ${dir} (${steps} session steps), not encoded: ffmpeg did not run here`);
     }
   } finally {
     await browser.close();
