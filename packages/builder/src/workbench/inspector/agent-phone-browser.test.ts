@@ -44,7 +44,7 @@ async function shot(page: Page, name: string, inspectorOnly = false): Promise<vo
   await (inspectorOnly ? page.locator("#inspector").screenshot({ path }) : page.screenshot({ path }));
 }
 
-const phoneSection = (page: Page, name: string): Promise<void> => page.locator("#inspector").getByRole("tab", { name }).click();
+const phoneSection = (page: Page, name: string): Promise<void> => page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name }).click();
 
 // Follows a person and waits for the camera to land on them.
 async function follow(page: Page, name: string): Promise<void> {

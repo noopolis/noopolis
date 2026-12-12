@@ -4,7 +4,7 @@
 import { agentBody } from "../project/agent-body.ts";
 import { seededDraw } from "../project/clothing.ts";
 import type { Person, Society } from "../project/schema.ts";
-import { CAPTIONS, DAY_PARTS, openers, replies, type DayPart } from "./moltnet-lines.ts";
+import { CAPTIONS, DAY_PARTS, openers, type DayPart } from "./moltnet-lines.ts";
 import { PUBLIC_ROOM, type CardScene, type MoltnetCard, type MoltnetMessage, type MoltnetRoom, type RoomTopic } from "./moltnet-types.ts";
 
 // How many exchanges a room holds in a day, by what it is for.
@@ -42,17 +42,19 @@ function roomDay(s: Society, room: MoltnetRoom): MoltnetMessage[] {
   for (let k = 0; k < count; k++) {
     const part = PARTS[(shift + k) % PARTS.length]!, key = `${room.id}/${k}`;
     if (room.topic === "work" && part === "evening") continue;
-    const opener = choose(voices, draw(s, key + "/who")), line = choose(openers(room.topic, part), draw(s, key + "/line"));
+    const opener = choose(voices, draw(s, key + "/who")), opening = choose(openers(room.topic, part), draw(s, key + "/line")), line = opening.line;
     let minute = within(DAY_PARTS[part], draw(s, key + "/at"));
     const card: MoltnetCard | undefined = MEME.test(line) ? { scene: "meme", minute, seed: cardSeed(s, key + "/card") } : undefined;
     out.push({ id: `seed:${key}:0`, target, from: { type: opener.startsWith("contact:") ? "contact" : "person", id: opener },
       parts: card ? [text(line), cardPart(card)] : [text(line)], minute, source: "seeded" });
     const others = voices.filter((id) => id !== opener), answers = others.length ? 1 + Math.floor(draw(s, key + "/n") * Math.min(2, others.length)) : 0;
+    // Each answer takes the next reply to the opener, so two people never send the same one.
+    const first = Math.floor(draw(s, key + "/reply") * opening.replies.length);
     for (let j = 1; j <= answers; j++) {
       const who = choose(others, draw(s, `${key}/${j}/who`));
       minute += 1 + Math.floor(draw(s, `${key}/${j}/gap`) * 6);
       out.push({ id: `seed:${key}:${j}`, target, from: { type: who.startsWith("contact:") ? "contact" : "person", id: who },
-        parts: [text(choose(replies(room.topic), draw(s, `${key}/${j}/line`)))], minute, source: "seeded" });
+        parts: [text(opening.replies[(first + j) % opening.replies.length] ?? "Ok")], minute, source: "seeded" });
     }
   }
   return out.sort((a, b) => a.minute - b.minute);

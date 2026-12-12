@@ -3,6 +3,7 @@ import { networkRoom, phoneRoom, type ChatMessage } from "../project/chat-rooms.
 import { teamFields } from "../project/model.ts";
 import type { Person, Society } from "../project/schema.ts";
 import { phoneInbox, registerMoltnetSource, runMessages } from "./moltnet-inbox.ts";
+import { DAY_PARTS, openers, type DayPart } from "./moltnet-lines.ts";
 import { buildingRoom, familyRoom } from "./moltnet-rooms.ts";
 import { cardOf, isPost, PUBLIC_ROOM, textOf } from "./moltnet-types.ts";
 
@@ -32,6 +33,19 @@ describe("a person's Moltnet", () => {
       ["dm", phoneRoom("mara", "contact:mara:mum"), "family"], ["dm", phoneRoom("mara", "contact:mara:sibling"), "family"],
       ["dm", phoneRoom("mara", "contact:mara:friend"), "friend"], ["room", PUBLIC_ROOM, "public"],
     ]);
+  });
+
+  it("answers each opener with one of its own replies", () => {
+    const inbox = at(block(), "mara", 1439), topics = new Map(inbox.rooms.map((r) => [r.id, r.topic]));
+    const parts = Object.keys(DAY_PARTS) as DayPart[];
+    const openedBy = new Map(inbox.messages.filter((m) => m.id.endsWith(":0")).map((m) => [m.id.slice(0, -2), m]));
+    const answers = inbox.messages.filter((m) => m.source === "seeded" && !isPost(m, inbox.rooms) && /:[1-9]$/.test(m.id));
+    expect(answers.length).toBeGreaterThan(3);
+    for (const answer of answers) {
+      const opener = openedBy.get(answer.id.replace(/:\d$/, ""))!, topic = topics.get(answer.target.id)!;
+      const exchange = parts.flatMap((part) => openers(topic, part)).find((e) => e.line === textOf(opener));
+      expect(exchange?.replies, textOf(opener)).toContain(textOf(answer));
+    }
   });
 
   it("gives the same threads for the same seed, and others for another seed", () => {

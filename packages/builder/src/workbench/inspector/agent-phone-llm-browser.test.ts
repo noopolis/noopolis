@@ -9,7 +9,7 @@ import type { Page } from "playwright-core";
 import { emptyWorkspace, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
-import { openWithWorkspace } from "../../../scripts/workspace-driver.ts";
+import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
 
 const app = new URL("../../../dist/offline.html", import.meta.url);
 const baseUrl = process.env["NOOPOLIS_LOCAL_MODEL"];
@@ -46,12 +46,13 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   url.searchParams.set("page", "canvas");
   url.searchParams.set("project", project.id);
   url.hash = "world";
-  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, providers(baseUrl));
+  await openWithWorkspace(page, url.href, { ...emptyWorkspace(), active: project.id, societies: [project] }, {}, { ...providers(baseUrl), ...technicalDetails });
   await page.locator(".orbit-pane[data-live-tick]").waitFor({ timeout: 120000 });
 
   // Promote her to an LLM agent on the local model; the choice is saved, so the run after the reload uses it.
   await select(page);
   await openTab(page, "memory");
+  await page.locator(`section[aria-label='Mind of ${NAME}']`).waitFor({ timeout: 60000 });
   await page.getByRole("tab", { name: "LLM agent" }).click();
   await page.locator(".mind-profile[data-mind-body='llm']").waitFor();
   const pause = page.getByRole("button", { name: "Pause live simulation" });
@@ -69,7 +70,7 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   if (await play.count()) await play.click();
   await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".agent-phone")?.dataset["run"]) > 0, undefined, { timeout: 600000, polling: 1000 });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
-  await page.locator("#inspector").getByRole("tab", { name: "Chats" }).click();
+  await page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name: "Chats" }).click();
   await page.locator(".moltnet-room").first().click();
   await page.locator(".moltnet-messages li[data-source='run']").first().waitFor();
   if (shots) {
