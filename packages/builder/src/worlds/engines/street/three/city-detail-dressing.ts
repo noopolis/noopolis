@@ -21,9 +21,14 @@ import { roofTrimmer } from "./city-roof-trim.ts";
 type Draw = (sink: BackdropSink, column: number, row: number, spans: Map<number, TileSpan>) => void;
 
 function highestRoof(buildings: readonly MapBuilding[]): number {
-  let high = -Infinity;
+  // Start with the tallest mapped building. Its fitted roof gives a lower bound for the skyline.
+  let tallest: MapBuilding | undefined;
+  for (const b of buildings)
+    if (!b.hidden && b.roofModel && (!tallest || b.top > tallest.top)) tallest = b;
+  if (!tallest?.roofModel) return -Infinity;
+  let high = roofRange(tallest.roofModel, tallest.rings)[1];
   for (const b of buildings) {
-    if (!b.hidden && b.roofModel && couldTop(b.roofModel, b.box, high))
+    if (b !== tallest && !b.hidden && b.roofModel && couldTop(b.roofModel, b.box, high))
       high = Math.max(high, roofRange(b.roofModel, b.rings)[1]);
   }
   return high;

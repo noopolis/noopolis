@@ -1,12 +1,13 @@
 import type { MapBox, MapBuilding } from "./city-map-buildings.ts";
-import { meetWalls, planeAt, REGION_STEP, type RoofModel } from "./city-map-roof-model.ts";
+import { boxOf } from "./city-map-plane.ts";
+import { FITTED_EDGE, meetWalls, planeAt, REGION_STEP, type RoofModel, type RoofPiece } from "./city-map-roof-model.ts";
 
 const unfitted = new WeakMap<RoofModel, { model: RoofModel; box: MapBox }>();
 
 /** Keep the baked footprint for fitting a roof when the renderer first needs its faces. */
 export function fittedRoof(model: RoofModel, building: MapBuilding): RoofModel {
   const { rings, box } = building;
-  const roof: RoofModel = { ...model, edgeSlack: 1e-6 };
+  const roof: RoofModel = { ...model, edgeSlack: FITTED_EDGE };
   if (!model.pieces.some(piece => piece.region)) return roof;
   Object.defineProperty(roof, "pieces", { configurable: true, enumerable: true, get() {
     const pieces = meetWalls(model, rings).pieces;
@@ -18,8 +19,12 @@ export function fittedRoof(model: RoofModel, building: MapBuilding): RoofModel {
   return roof;
 }
 
-// A piece lies below each of its planes. The plane's highest corner of this box
-// bounds it even when its fitted region extends beyond the footprint.
+// A piece lies below each plane. A plane reaches its maximum at a corner of the box.
+function reaches(piece: RoofPiece, [l, r, n, f]: MapBox, pad: number, high: number): boolean {
+  return piece.planes.every(p => planeAt(p, p.gx >= 0 ? r + pad : l - pad, p.gz >= 0 ? f + pad : n - pad) >= high);
+}
+
+// Reject low roofs before fitting them, then check steep slopes within each fitted region.
 export function couldTop(model: RoofModel, box: MapBox, high: number): boolean {
   if (model.base >= high) return true;
   const source = unfitted.get(model);
@@ -35,7 +40,10 @@ export function couldTop(model: RoofModel, box: MapBox, high: number): boolean {
   }
   // Fitting includes footprint corners and shifts a hull corner by at most one grid step.
   const pad = source ? REGION_STEP : 0;
-  left -= pad; right += pad; near -= pad; far += pad;
-  return pieces.some(piece => piece.planes.every(p =>
-    planeAt(p, p.gx >= 0 ? right : left, p.gz >= 0 ? far : near) >= high));
+  const bounds: MapBox = [left, right, near, far];
+  if (!pieces.some(piece => reaches(piece, bounds, pad, high))) return false;
+  // A steep dormer can project far above the ridge outside its own region.
+  return model.pieces.some(piece => piece.region && model.edgeSlack !== undefined
+    ? reaches(piece, boxOf(piece.region), model.edgeSlack, high)
+    : reaches(piece, bounds, pad, high));
 }

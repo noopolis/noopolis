@@ -28,6 +28,7 @@ export interface RoofModel {
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
+export const FITTED_EDGE = 1e-6;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 
@@ -273,7 +274,7 @@ export function meetWalls(model: RoofModel, rings: readonly (readonly Point2[])[
       return [x + nx * scale, z + nz * scale];
     }));
   };
-  return { ...model, edgeSlack: 1e-6, pieces: model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece)) };
+  return { ...model, edgeSlack: FITTED_EDGE, pieces: model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece)) };
 }
 
 // The convex hull of some points, counter-clockwise (Andrew's monotone chain).

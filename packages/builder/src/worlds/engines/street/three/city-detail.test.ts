@@ -1,8 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y, TRACK_Y, WALK_Y } from "../layout/city-map-levels.ts";
 import { MapTiles } from "../../../shared/three/index.ts";
-import { roofRange } from "../layout/city-map-roof-model.ts";
+import * as roof from "../layout/city-map-roof-model.ts";
 import { BackdropIndex } from "./city-backdrop-index.ts";
 import { GABLE_RISE } from "./city-canal-gables.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
@@ -30,9 +30,14 @@ describe("cityDetail", () => {
     return found;
   };
 
-  it("keeps the full height of the highest dressed roof in Amsterdam", () => {
+  it("finds the full Amsterdam skyline while measuring fewer than 1% of its roofs", () => {
+    const measure = vi.spyOn(roof, "roofRange");
     const dressing = detailDressing(map, new BackdropIndex(map, new Set()), GROUND_Y);
-    const roofs = map.buildings.flatMap(b => !b.hidden && b.roofModel ? [roofRange(b.roofModel, b.rings)[1]] : []);
+    const measured = measure.mock.calls.length;
+    measure.mockRestore();
+    const roofs = map.buildings.flatMap(b => !b.hidden && b.roofModel ? [roof.roofRange(b.roofModel, b.rings)[1]] : []);
+    expect(measured).toBeGreaterThan(0);
+    expect(measured).toBeLessThan(roofs.length / 100);
     expect(dressing.ceiling).toBe(GROUND_Y + Math.max(...roofs) + GABLE_RISE);
   });
 
