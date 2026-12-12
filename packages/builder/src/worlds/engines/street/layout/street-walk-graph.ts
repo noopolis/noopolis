@@ -38,9 +38,9 @@ const roundProgress = (n: number, min = -1, max = Infinity): number => {
 };
 const distance = (a: number[], b: number[]) => Math.hypot(...b.map((v, i) => v - a[i]!));
 
-function walkwayProfile(edge: WalkEdge, widths: ReadonlyMap<string, number>): WalkwayProfile | undefined {
+function walkwayProfile(edge: WalkEdge, widths: ReadonlyMap<string, number>, doorway: boolean): WalkwayProfile | undefined {
   // Walkers enter a building in file. At a short threshold, side-by-side lanes can cross while merging at the door.
-  if (edge.surface === "entrance" || edge.surface === "doorway") return { lanes: 1 };
+  if (doorway) return { lanes: 1 };
   if (edge.surface === "crossing" || edge.section?.startsWith("walk/crossing/")) return { lanes: 3 };
   const width = edge.section === undefined ? undefined : widths.get(edge.section);
   return width === undefined ? undefined : { width };
@@ -106,7 +106,9 @@ export function appendWalkGraph(graph: WalkTarget, streets: { walk: WalkNetwork;
       }
       const end = ids.get(next)!;
       if (from === end || destinations.has(end)) continue;
-      const profile = walkwayProfile(edge, widths);
+      const doorway = edge.surface === "doorway" || (edge.surface === "entrance" &&
+        [node, to].some(endpoint => adjacency.get(endpoint)?.some(step => step.edge.surface === "doorway")));
+      const profile = walkwayProfile(edge, widths, doorway);
       graph.links.push(edge.section && profile ? [from, end, edge.section, profile] : edge.section ? [from, end, edge.section] : [from, end]);
       destinations.add(end);
     }
