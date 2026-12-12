@@ -316,6 +316,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.
   if(streetFinish&&(code==1.||(code>=6.&&code<=12.)||code==14.||code==17.)){
+    // Keep reflected lamp colour on stone below the brightness of the windows.
+    if(code!=1.)lit*=mix(vec3(1.),vec3(.56,.68,.82),clamp(nightGlow,0.,1.));
     float peak=max(lit.r,max(lit.g,lit.b));
     // Night bloom adds the lamp halo later. Leave it room on lit paving.
     float knee=code==1.?.76:mix(.76,.48,nightGlow);
