@@ -1,19 +1,26 @@
-import type { LiveSession, LiveStep } from "./live-types.ts";
+import type { LiveSession, LiveStep, SimEvent } from "./live-types.ts";
 
-// The coarse schedule substitutes different stop queues and vehicle clearance rules. Even one
-// coarse interval can change which train a group takes. Use the same clock, commands and full
-// steps as live playback. Sampling changes only how many intermediate frames the caller sees.
-export function populationSteps(advance: LiveSession["step"], tick: () => number, end: number, initial: (loop: number) => LiveStep) {
+// The coarse schedule changes stop queues and vehicle clearance. Keep the same decisions,
+// traffic and events as play. Only the observations between samples can be cheaper.
+export function populationSteps(advance: (loop: number, summary: boolean) => LiveStep, tick: () => number,
+  end: number, collectEvents: boolean, initial: (loop: number) => LiveStep) {
   let last: LiveStep | undefined;
-  const step = (loop = 0): LiveStep => last = advance(loop);
-  const seekCoarse: NonNullable<LiveSession["seekCoarse"]> = (target, loop, onSample, every = 1) => {
+  const step = (loop = 0): LiveStep => last = advance(loop, false);
+  const seekCoarse: NonNullable<LiveSession["seekCoarse"]> = (target, loop = 0, onSample, every = 1) => {
     const from = tick(), to = Math.min(end, Math.max(from, Math.floor(target)));
     if (!Number.isInteger(every) || every < 1) throw new RangeError("Invalid sample interval");
+    // Population-day recordings always expose just the landing tick. Other sessions
+    // use the events passed during the jump for their activity feed.
+    const messages: unknown[] = [], events: SimEvent[] = [];
     while (tick() < to) {
-      const current = step(loop);
-      if (onSample && (tick() - from) % every === 0) onSample(current);
+      const sample = onSample && (tick() + 1 - from) % every === 0;
+      last = advance(loop, !sample && tick() + 1 < to);
+      if (sample) onSample(last);
+      if (collectEvents) for (const event of last.events) events.push(event);
+      for (const message of last.messages) messages.push(message);
     }
-    return last ??= initial(loop ?? 0);
+    last ??= initial(loop);
+    return { ...last, messages, events: collectEvents ? events : last.events };
   };
   return { step, seekCoarse };
 }

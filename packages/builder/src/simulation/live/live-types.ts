@@ -214,7 +214,7 @@ export interface BrowserWorld {
   readonly tick: number;
   readonly done: boolean;
   readonly warnings: string[];
-  step(actions: unknown[]): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
+  step(actions: unknown[], observation?: "full" | "summary"): { sample: SimSample; events: SimEvent[]; actResults: unknown[] };
   seek?(targetTick: number, options?: { fidelity?: LiveFidelity; handoff?: boolean; sampleEvery?: number; onSample?: (sample: SimSample) => void }): BrowserWorldSeekResult;
   finish(): SimEvent[];
   scheduleNavigation(changes: RoadChange[]): string[];

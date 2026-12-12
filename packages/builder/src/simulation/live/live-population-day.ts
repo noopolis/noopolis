@@ -3,6 +3,14 @@
 import { crowdMember, memberTask, SHIFT_MINUTES, shiftOutcome, type PopulationDay } from "@noopolis/model";
 import type { SessionInput, SimEvent, SimSample } from "./live-types.ts";
 
+// Work totals need the members present at the shift boundary, even during a jump.
+export function shiftBoundary(input: SessionInput, tick: number): boolean {
+  if (!input.settings.populationDay) return false;
+  const dt = input.minutesPerTick ?? 1;
+  const minute = input.settings.startMinute + input.settings.populationDay.offset + tick * dt;
+  return Math.floor(minute / SHIFT_MINUTES) !== Math.floor((minute - dt) / SHIFT_MINUTES);
+}
+
 export function populationDay(input: SessionInput, sample: SimSample, events: SimEvent[]): void {
   const settings = input.settings.populationDay, day = sample.crowd?.detail;
   if (!settings || !day) return;
@@ -12,7 +20,7 @@ export function populationDay(input: SessionInput, sample: SimSample, events: Si
   const minute = input.settings.startMinute + offset + sample.tick * dt;
   day.clock = { seed, roles, ...(purposes ? { purposes } : {}), uses, minute };
   const slot = Math.floor(minute / SHIFT_MINUTES);
-  if (slot !== Math.floor((minute - dt) / SHIFT_MINUTES)) {
+  if (shiftBoundary(input, sample.tick)) {
     for (const [place, value] of workBatches(day, slot)) {
       events.push({ kind: "population.work", payload: { place, tick, value } });
     }

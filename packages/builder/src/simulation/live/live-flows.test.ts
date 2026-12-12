@@ -186,3 +186,45 @@ test("a seek into a later day of an open-ended session opens that day's world in
   assert.equal(settled?.frame?.tick, 13);
   assert.deepEqual(seeds, ["s1", "s1#3"], "only the first day and the day sought open a world");
 });
+
+test("the worker keeps messages across chunks and applies a scheduled decision at its own tick", async () => {
+  const ticks = 76;
+  const samples = Array.from({ length: ticks }, (_, tick) => ({
+    tick, sim_time: tick, occupancy: {}, transit: [], variables: { minute: tick },
+  }));
+  const engines = fakeEngines(samples);
+  const create = engines.createBrowserWorld;
+  const applied: [number, unknown][] = [];
+  engines.createBrowserWorld = (...args) => {
+    const world = create(...args);
+    const step = world.step;
+    world.step = (actions, observation) => {
+      for (const action of actions) applied.push([world.tick, action]);
+      return step(actions, observation);
+    };
+    world.seek = () => { throw Error("a population jump must preserve full traffic"); };
+    return world;
+  };
+  engines.createBrowserOrganization = () => ({
+    agentIds: [],
+    step: (tick, variables) => ({
+      messages: tick === 4 || tick === 38 ? [tick] : [],
+      actions: tick === 38 ? [variables.minute] : [],
+    }),
+  });
+  const result = new Promise<unknown>((resolve, reject) => {
+    const port: WorkerPort = { onmessage: null, postMessage: (message) => {
+      if (!message || typeof message !== "object") return;
+      if ("sought" in message) resolve(message);
+      if ("type" in message && message.type === "error") reject(Error(JSON.stringify(message)));
+    } };
+    attachLiveWorker(port, engines);
+    port.onmessage!({ data: { type: "open", input: { ...baseInput, publicVariables: ["minute"], cohortIds: ["crowd"],
+      settings: { ...baseInput.settings, ticks } } } });
+    port.onmessage!({ data: { type: "seek", tick: 70, fidelity: "coarse" } });
+  });
+  const landing = await result as { messages: unknown[]; frame: { tick: number } };
+  assert.deepEqual(applied, [[38, 37]]);
+  assert.deepEqual(landing.messages, [4, 38]);
+  assert.equal(landing.frame.tick, 70);
+});
