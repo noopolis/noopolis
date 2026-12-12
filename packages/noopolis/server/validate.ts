@@ -3,7 +3,7 @@
 import { createRequire } from "node:module";
 import { promises as fs } from "node:fs";
 import {
-  designInputSchema, expandSociety, knownLayout, layoutRegistry, readSociety, societyInputSchema, personInputSchema, teamInputSchema,
+  designInputSchema, dynamicsIssues, sceneDynamicsSchema, expandSociety, knownLayout, layoutRegistry, readSociety, societyInputSchema, personInputSchema, teamInputSchema,
   type AppliedDefault, type Society,
 } from "@noopolis/model";
 import { readContained, sha256 } from "@noopolis/model/folder";
@@ -55,7 +55,7 @@ function schemaIssues(c: Context, doc: unknown, base: string): void {
   for (const issue of parsed.error.issues) {
     const at = pointerOf(issue.path);
     if (issue.code === "unrecognized_keys") {
-      for (const key of issue.keys) report(c, at + "/" + key, "unknown_field", `"${key}" is not part of a design document.`, use(nearest(key, ["format", "society"]), "Remove it."));
+      for (const key of issue.keys) report(c, at + pointerOf([key]), "unknown_field", `"${key}" is not part of a design document.`, use(nearest(key, ["format", "society"]), "Remove it."));
     } else if (issue.code === "invalid_value" && "values" in issue) {
       const allowed = issue.values.map(String);
       const given = issue.path.reduce<unknown>((v, k) => (record(v) || Array.isArray(v) ? (v as Loose)[String(k)] : undefined), doc);
@@ -82,6 +82,13 @@ function typoIssues(c: Context, society: Loose, base: string): void {
 function referenceIssues(c: Context, society: Loose, base: string, cities: (layout: string) => Loose | undefined): void {
   const teams = list(society.teams).filter(record), people = list(society.people).filter(record);
   const teamIds = teams.map((t) => String(t.id)), personIds = people.map((p) => String(p.id));
+  if (society.dynamics !== undefined) {
+    const parsed = sceneDynamicsSchema.safeParse(society.dynamics);
+    const places = [...teamIds, ...list(society.outdoorPlaces).filter(record).map(p => String(p.id))];
+    if (parsed.success) for (const i of dynamicsIssues(parsed.data, record(society.liveSession) ? society.liveSession : {},
+      places, [String(society.id), ...places, ...personIds]))
+      report(c, base + i.path, i.code, i.message, i.choices && i.value ? use(nearest(i.value, i.choices), i.fix) : i.fix);
+  }
   const seen = new Map<string, string>();
   const entities: [unknown, string][] = [[society.id, base], ...teams.map((t, i): [unknown, string] => [t.id, `${base}/teams/${i}`]),
     ...people.map((p, i): [unknown, string] => [p.id, `${base}/people/${i}`])];

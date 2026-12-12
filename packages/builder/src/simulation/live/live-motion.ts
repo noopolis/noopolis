@@ -124,7 +124,7 @@ export function frameTransition(before: LiveFrame | null | undefined, after: Liv
   const cars = new Map((before.vehicles || []).map(car => [car.id, car]));
   const vehicleTracks = after.vehicles?.map(car => journey(cars.get(car.id), car, after.tick));
   const traffic = Number.isFinite(before.trafficDistance) && Number.isFinite(after.trafficDistance) && before.trafficDistance !== after.trafficDistance;
-  if (!after.weather && !after.daylight && !traffic && !(after.crowd?.travelling) && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
+  if (!after.scene && !after.weather && !after.daylight && !traffic && !(after.crowd?.travelling) && !tracks.some(Boolean) && !vehicleTracks?.some(Boolean) &&
       !after.vehicles?.some(car => Number(car.trail?.length) > 1)) {
     if (!idle) return null;
     return fraction => fraction >= 1 ? after : { ...before, renderTick: before.tick + Math.max(0, fraction) };

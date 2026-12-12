@@ -17,7 +17,7 @@ export const COPIES: Readonly<Record<string, string>> = { "skills/noopolis-simul
 
 /** Every file generated from the model and what it must hold. */
 export function generated(): Record<string, string> {
-  return { [SCHEMA]: json(designJsonSchema()), "skills/noopolis-simulation/references/example.noopolis.json": json(DESIGN_EXAMPLE) };
+  return { [SCHEMA]: JSON.stringify(designJsonSchema()) + "\n", "skills/noopolis-simulation/references/example.noopolis.json": json(DESIGN_EXAMPLE) };
 }
 
 function main(check: boolean): number {

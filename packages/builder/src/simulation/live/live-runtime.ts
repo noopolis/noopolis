@@ -6,6 +6,7 @@ import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
 import { populationSteps } from "./live-population-seek.ts";
 import { populationDay, shiftBoundary } from "./live-population-day.ts";
+import { sceneCapture, sendScene } from "./live-scene.ts";
 import { recordRun, recordedTick } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
 import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
@@ -26,7 +27,9 @@ export function playLiveSession(input: SessionInput, engines: BrowserEngines, fr
 // The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
   const { world: source, worldFiles, manifests, seed, settings } = input;
-  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), ...(record && { record }) });
+  const world = engines.createBrowserWorld(source, { runId: "noopolis-live", seed, ticks: settings.ticks, wasmCore, ...(settings.flowDetail && { flowDetail: settings.flowDetail }), ...(worldFiles && { files: worldFiles }), ...((record || settings.sceneDesign) && { record: true }), ...(input.inputTape && { inputTape: input.inputTape }) });
+  const runRecord = () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [];
+  const scene = sceneCapture(input, engines.simfileEngine, runRecord);
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
   const actors = new Set(organization?.agentIds);
@@ -52,8 +55,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       ...(settings.trafficRoad ? { road: settings.trafficRoad } : {}),
     }
     : undefined;
-  let observed: Record<string, number | undefined> = {};
-  let stopped: ReadonlySet<string> = new Set();
+  let observed: Record<string, number | undefined> = {}, stopped: ReadonlySet<string> = new Set();
   function buildStep(
     sample: SimSample, events: SimEvent[],
     actions: unknown[], messages: unknown[], actResults: unknown[], loop: number,
@@ -163,15 +165,17 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   function step(loop = 0, summary = false): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
-    const { sample, events, actResults } = world.step([...actions, ...acts.drain(world.tick, stopped)], summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
+    const submitted = [...actions, ...acts.drain(world.tick, stopped)];
+    const { sample, events, actResults } = world.step(submitted, summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
     acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
-    const next = buildStep(sample, events, actions, messages, actResults, loop);
+    const next = buildStep(sample, events, scene ? submitted : actions, messages, actResults, loop);
+    scene?.add(next);
     stopped = stoppedRiders(next.frame);
     return next;
   }
-  const supportsCoarseSeek = typeof world.seek === "function", decisionAt = decisionTicks(manifests);
+  const supportsCoarseSeek = !scene && typeof world.seek === "function", decisionAt = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
     ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
@@ -204,14 +208,14 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       return landing;
     }
     : undefined;
-  const methods = (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
+  const methods = !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
     loop => buildStep(world.seek!(0, { fidelity: "full" }).sample, [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
   return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add,
-    runRecord: () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
+    runRecord, ...(scene && { sceneRecord: scene.files }) };
 }
 export { recordedTick };
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
@@ -240,14 +244,11 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       : undefined;
     const outFrame = { ...frame, ...(trafficMeta && { traffic: trafficMeta }), ...(extra?.forceFull && { fidelity: "full" as const }) };
     port.postMessage({
-      type: "frame",
-      frame: outFrame,
+      type: "frame", frame: outFrame,
       simTime: sample.sim_time,
       localMinute: frame.daylight?.minute ?? sample.variables.local_minute,
       events: events.filter((event) => event.kind !== "clock.sync"),
-      messages,
-      actResults,
-      done,
+      messages, actResults, done,
       warnings: live.warnings,
       supportsCoarseSeek: live.supportsCoarseSeek,
       wasmCoreActive: live.wasmCoreActive,
@@ -256,6 +257,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
   };
   port.onmessage = ({ data }) => {
     try {
+      if (data.type === "scene-record") return sendScene(data.port, session?.sceneRecord);
       if (data.type === "record") {
         const changes: RoadChange[] = data.roadChanges || [];
         // A recorded world refuses road edits, which simfile run --local cannot replay: an edited run keeps its playback only.
@@ -266,8 +268,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
       }
       if (data.type === "open") {
         seekId++;
-        seekingCoarse = false;
-        lastSeekResult = null;
+        seekingCoarse = false; lastSeekResult = null;
         input = data.input;
         edits = [];
         nextPass = null;
@@ -290,8 +291,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         const settled = seekingCoarse && live.seekCoarse
           ? live.seekCoarse(live.tick, loop, undefined, undefined, true)
           : (lastSeekResult ?? live.step(loop));
-        seekingCoarse = false;
-        lastSeekResult = null;
+        seekingCoarse = false; lastSeekResult = null;
         postSettledFrame(live, settled, { sought: true, forceFull: true });
         return;
       } else if (data.type === "seek") {
@@ -301,8 +301,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         const later = !!session && !!input && passStart(session.tick, input.settings) < passStart(target, input.settings);
         if (data.restart || !session || session.done || session.tick > target || later) {
           session = nextPass ?? fresh(input, edits, target);
-          nextPass = null;
-          loop = 0;
+          nextPass = null; loop = 0;
           seekingCoarse = false;
         }
         const live = current();
@@ -383,8 +382,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         return;
       } else if (data.type === "restart" || data.type === "loop") {
         seekId++;
-        seekingCoarse = false;
-        lastSeekResult = null;
+        seekingCoarse = false; lastSeekResult = null;
         session = nextPass ?? fresh(input, edits);
         nextPass = null;
         loop = data.type === "loop" ? loop + 1 : 0;

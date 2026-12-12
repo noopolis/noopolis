@@ -103,7 +103,7 @@ export function createDispatcher(shell: Shell, projects: ProjectActions): Dispat
         render();
         break;
       case "outline":
-        ui.outline = !ui.outline;
+        ui.outline = !(ui.outline ?? !!current().dynamics);
         saveView(ui);
         render(true);
         break;

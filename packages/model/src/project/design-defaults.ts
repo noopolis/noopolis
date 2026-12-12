@@ -28,6 +28,7 @@ export const V1_LAYOUT_WORLDS: Readonly<Record<string, { skin: string; behavior?
 /** Every value v1 fills in, by where it applies. */
 export const V1_DEFAULTS = Object.freeze({
   society: Object.freeze({ description: "", relations: Object.freeze([]), teams: Object.freeze([]), people: Object.freeze([]) }),
+  dynamics: Object.freeze({ stocks: {}, sources: {}, queues: {}, rules: [], probes: {} }),
   team: Object.freeze({ parentId: null, color: "blue", description: "", mode: "swarm", dynamics: "" }),
   person: Object.freeze({ role: "Resident", story: "", goal: "", instructions: "", tools: Object.freeze([]) }),
 });
@@ -75,6 +76,7 @@ function worldDefaults(society: Loose): Loose {
 export function expandSociety(input: unknown): { society: unknown; applied: AppliedDefault[] } {
   if (!record(input)) return { society: input, applied: [] };
   const society = clone(input), applied: AppliedDefault[] = [];
+  if (record(society.dynamics)) fill(society.dynamics, V1_DEFAULTS.dynamics, "/society/dynamics", applied);
   named(society, "/society", applied);
   fill(society, V1_DEFAULTS.society, "/society", applied);
   fill(society, worldDefaults(society), "/society", applied);
@@ -131,6 +133,7 @@ export function compactSociety(society: Loose): Loose {
     if (both) delete out.behavior;
     if (both || out.behavior !== undefined || world.behavior === undefined) delete out.sceneRenderer;
   }
+  if (record(out.dynamics)) omit(out.dynamics, V1_DEFAULTS.dynamics);
   omit(out, { description: "", relations: [] });
   if (typeof out.id === "string") omit(out, { name: nameFromId(out.id) });
   return same(expandSociety(out).society, society) ? out : society;
