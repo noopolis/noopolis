@@ -66,6 +66,7 @@ export class TileOcclusion {
   private readonly held = new WeakMap<MapTile, TileBounds>();
   private readonly buffer = new Occlusion();
   active: Occlusion | null = null;
+  private enabled = false;
 
   capture(tile: MapTile, data: NonNullable<ReturnType<MapTile["take"]>>): void {
     this.held.set(tile, {
@@ -77,10 +78,13 @@ export class TileOcclusion {
 
   begin(frame: SceneFrame, disabled: boolean): void {
     this.active = null;
+    this.enabled = !disabled;
     const { view, backdrop } = frame;
     if (!backdrop || disabled || (!view.perspective && (view.scale < 3 || view.front[1] > .45))) return;
     const buffer = this.active = this.buffer;
     buffer.begin(view, frame.reach);
+    const open = backdrop.openWindows;
+    const x = open?.origin[0] ?? 0, z = open?.origin[1] ?? 0, width = open ? open.cell * open.size : 0;
     let remaining = 2400;
     for (const { tile, fade, facades, sections } of backdrop.tiles) {
       if ((fade ?? 1) < 1 || facades.length || sections?.length) continue;
@@ -91,10 +95,18 @@ export class TileOcclusion {
       const q = held.quads, eye = view.perspective?.eye;
       for (let i = 0; i < q.length; i += 8) {
         if (eye && ((q[i]! - eye[0]!) ** 2 + (q[i+1]! - eye[2]!) ** 2 > 80 ** 2)) continue;
+        // The facade shader discards open panes. A segment can cross
+        // the window grid even when both ends are outside it.
+        if (open && Math.min(q[i]!,q[i+4]!) <= x+width+.01 && Math.max(q[i]!,q[i+4]!) >= x-.01
+          && Math.min(q[i+1]!,q[i+5]!) <= z+width+.01 && Math.max(q[i+1]!,q[i+5]!) >= z-.01) continue;
         buffer.wall(q, i);
         if (!--remaining) return;
       }
     }
+  }
+
+  casterBounds(tile: MapTile, kind: "flat" | "wall"): Bounds3 | undefined {
+    return this.enabled ? this.held.get(tile)?.[kind]?.whole : undefined;
   }
 
   groundHidden(tile: MapTile, lift: number): boolean {

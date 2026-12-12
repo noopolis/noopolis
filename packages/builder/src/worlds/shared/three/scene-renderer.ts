@@ -6,7 +6,7 @@
 // A section below full opacity lays down its depth first and then blends its colour once over exactly
 // that depth, so a fading cover never shows its own trim through a wall.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { fresh, NightLight } from "./scene-renderer-parts.ts";
+import { fresh, NightLight, paintTile } from "./scene-renderer-parts.ts";
 import { AxisCamera, towardViewer } from "./axis-camera.ts";
 import { createSurface, type GpuMemory } from "./surface.ts";
 import { AtmosphereDraws } from "./atmosphere-draws.ts";
@@ -16,13 +16,13 @@ import { BodyDraws } from "./body-draws.ts";
 import { DotDraws } from "./dot-draws.ts";
 import { TreeDraws } from "./tree-draws.ts";
 import { TileProps } from "./tile-props.ts";
-import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, Span, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
+import type { BodyInstance, DistrictDraw, LayerDraw, SceneFrame, SunkenWater, TileDraw, Vertices } from "./scene-frame.ts";
 import { InstanceOcclusion } from "./instance-occlusion.ts";
 import { TileOcclusion } from "./tile-occlusion.ts";
 import type { MapTile } from "./map-tiles.ts";
 import { StoreySections } from "./storey-section.ts";
 import { SceneMaterials, type ModelPass } from "./scene-material.ts";
-import { around, VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
+import { VertexRanges, type VertexLayout } from "./vertex-ranges.ts";
 import { facadeLayout } from "./facade-shader.ts";
 import { groundLayout, terrainGroundFloats, terrainGroundLayout, topFirstGround } from "./ground-shader.ts";
 import { renderLook } from "../../core/index.ts";
@@ -84,7 +84,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     const object = line ? (lines[usedLines++] ??= fresh(new LineSegments())) : (meshes[usedMeshes++] ??= fresh(new Mesh()));
     object.geometry = geometry;
     object.material = material;
-    object.matrix.copy(place);
+    object.matrixWorldAutoUpdate = false;
+    object.matrixWorld.copy(place);
     target.push(object);
   }
   const emit = (geometry: BufferGeometry, material: Material, line = false, place: Matrix4 = identity): void => emitTo(list, geometry, material, line, place);
@@ -113,6 +114,13 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     }
     return held;
   }
+  // These are already ordered, parentless leaves in world space. Attach
+  // the list for one render without unlinking and reparenting every leaf.
+  function renderList(objects: Object3D[]): void {
+    const children = scene.children;
+    scene.children = objects;
+    try { renderer.render(scene, camera); } finally { scene.children = children; }
+  }
   function scissored(probe: Scene): void {
     const scissor = renderer.getScissorTest();
     renderer.setScissorTest(true);
@@ -130,11 +138,11 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   function backdropGround(draws: readonly TileDraw[], hasTerrain = false, sunken?: SunkenWater): void {
     const material = hasTerrain ? materials.groundTerrain(detailedLook) : materials.ground(detailedLook);
     const sink = hasTerrain ? undefined : sunken;
-    draws = draws.filter(({ tile }) => tile.ground && !visibility.groundHidden(tile, sink?.lift ?? 0));
+    draws = draws.filter(({ tile }) => tile.ground && (!visibility.active || !visibility.groundHidden(tile, sink?.lift ?? 0)));
     const layers = Math.max(0, ...draws.map(({ tile }) => tile.layers.length - 1));
     const range = (tile: MapTile, layer: number): BufferGeometry | undefined => {
-      const ground = tileRanges(tile)?.[2], from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
-      return ground && to > from ? ground.range(from, to - from) : undefined;
+      const from = tile.layers[layer] ?? 0, to = tile.layers[layer + 1] ?? from;
+      return to > from ? tiles.get(tile)?.[2]?.range(from, to - from) : undefined;
     };
     if (sink) street.makeTranslation(0, sink.lift, 0);
     for (let layer = layers - 1; layer >= 0; layer--)
@@ -154,7 +162,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
     for (const draw of draws) {
       const { tile, flats, facades, sections: cuts, fade = 1 } = draw;
-      const held = tileRanges(tile);
+      const held = ghost ? tileRanges(tile) : tiles.get(tile);
       if (!held || !fade) continue;
       const flat = materials.faded(solidFlat, fade), wall = materials.faded(solidWall, fade);
       const [plain, walls] = held;
@@ -162,16 +170,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         if (b > a) for (const material of sections.materials(flat, height)) emit(plain.range(a, b - a), material);
         if (walls && d > c) for (const material of sections.materials(wall, height)) emit(walls.range(c, d - c), material);
       }
-      const place = ghost ? lifted : identity;
-      const castShadow = !ghost && tile.level < 3 && fade > 0;
-      const paint = (ranges: VertexRanges, count: number, spans: readonly Span[], material: Material, kind: "flat" | "wall"): void => {
-        const parts = ghost ? spans.map(([from, to]) => ranges.range(from, to - from)) : around(ranges, count, spans);
-        if (castShadow) for (const geometry of parts) casters.push({ geometry, instanced: false });
-        const holes = ghost ? spans : visibility.holes(draw, kind, spans);
-        for (const part of holes === spans ? parts : around(ranges, count, holes)) emit(part, material, false, place);
-      };
-      paint(plain, tile.flats, flats, flat, "flat");
-      if (walls) paint(walls, tile.facades, facades, wall, "wall");
+      const shadow = !ghost && tile.level < 3 ? casters : null;
+      paintTile(draw, plain, flats, flat, "flat", visibility, shadow, emit, ghost ? lifted : null);
+      if (walls) paintTile(draw, walls, facades, wall, "wall", visibility, shadow, emit, ghost ? lifted : null);
     }
   }
   // The hovered district's wash blends over the ground, its line and every title draw solid; each title
@@ -262,7 +263,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
-      if (frame.backdrop) for (const { tile } of frame.backdrop.tiles) tileRanges(tile);
+      if (frame.backdrop) for (const draw of frame.backdrop.tiles) {
+        tileRanges(draw.tile);
+        let id = tileIds.get(draw.tile);
+        if (!id) tileIds.set(draw.tile, (id = nextTileId++));
+        tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
+      }
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
       if (frame.backdrop) {
@@ -271,12 +277,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         backdropTiles(frame.backdrop.tiles);
         for (const geometry of [...trees.draw(frame.backdrop.trees ?? null), ...props.visible(frame.backdrop.tiles, frame.view)]) {
-          emit(geometry, materials.model(true, "solid")); casters.push({ geometry, instanced: true, still: true });
-        }
-        for (const draw of frame.backdrop.tiles) {
-          let id = tileIds.get(draw.tile);
-          if (!id) tileIds.set(draw.tile, (id = nextTileId++));
-          tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
+          if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
+          casters.push({ geometry, instanced: true, still: true });
         }
       }
       if (frame.base) layer(frame.base);
@@ -319,9 +321,9 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         renderer.render(scene, camera); renderer.clearDepth();
         camera.set(activeView, frame.reach);
       } else if (state.snapped) camera.set(state.snapped.view, frame.reach);
-      scene.clear(); if (list.length) scene.add(...list); renderer.render(scene, camera);
+      renderList(list);
       looks.finishScene(state, frame.view, frame.reach, frame.lighting.glow);
-      if (sharp.length) { camera.set(frame.view, frame.reach); scene.clear(); scene.add(...sharp); renderer.render(scene, camera); }
+      if (sharp.length) { camera.set(frame.view, frame.reach); renderList(sharp); }
       for (const [vertices, ranges] of models) {
         const frames = drawn.has(vertices) ? 0 : (idle.get(vertices) ?? 0) + 1;
         if (frames <= keptFrames) idle.set(vertices, frames);

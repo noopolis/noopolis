@@ -63,6 +63,17 @@ describe("current-frame occlusion", () => {
     expect(hidden({ ...draw, tile: red })).toBe(false);
   });
 
+  it("reveals through the open window grid on the frame it appears", () => {
+    const solid = facade(), tiles = new TileOcclusion();
+    tiles.capture(solid, solid.take()!);
+    const f = frame({ tile: solid, flats: [], facades: [] });
+    for (const x of [10, -1, 10]) {
+      f.backdrop!.openWindows = { key: String(x), origin: [x, -6], size: 1, cell: 2, bits: new Uint8Array([1,0,0,0]) };
+      tiles.begin(f, false);
+      expect(tiles.active!.box(0,2,-10,1,1,1)).toBe(x === 10);
+    }
+  });
+
   it("culls hidden ground, building and detail ranges, retaining cutaway holes on reveal", () => {
     const solid = facade(), tiles = new TileOcclusion();
     const flats = triangle.slice();

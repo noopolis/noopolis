@@ -1,6 +1,10 @@
+import type { TileDraw, Span } from "./scene-frame.ts";
+import type { ShadowCaster } from "./sun-shadow-pass.ts";
+import type { TileOcclusion } from "./tile-occlusion.ts";
+import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type Object3D } from "three";
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Material, type Matrix4, type Object3D } from "three";
 import type { LightMap } from "./map-tiles.ts";
 
 // Texels of the night light uploaded a frame (about 1 MB).
@@ -52,4 +56,30 @@ export class NightLight {
     materials.lightWith(light && { texture: light.texture, frame: light.map.frame, floor: light.map.floor, sources: light.map.sources,
       ...(light.map.accent && { accent: light.map.accent }) });
   }
+}
+
+// Keep the full set of shadow casters, even when only part of a building
+// draws in the camera pass. Share a single geometry for the common case.
+export function paintTile(
+  draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
+  visibility: TileOcclusion, casters: ShadowCaster[] | null,
+  emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
+): void {
+  const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
+  if (!count) return;
+  if (ghost) {
+    for (const [from, to] of spans) emit(ranges.range(from, to - from), material, false, ghost);
+    return;
+  }
+  const holes = visibility.active ? visibility.holes(draw, kind, spans) : spans;
+  const bounds = visibility.casterBounds(draw.tile, kind);
+  if (!spans.length && !holes.length) {
+    const geometry = ranges.range(0, count);
+    if (casters) casters.push({ geometry, instanced: false, bounds });
+    emit(geometry, material);
+    return;
+  }
+  const parts = around(ranges, count, spans);
+  if (casters) for (const geometry of parts) casters.push({ geometry, instanced: false, bounds });
+  for (const part of holes === spans ? parts : around(ranges, count, holes)) emit(part, material);
 }

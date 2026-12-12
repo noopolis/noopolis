@@ -104,6 +104,10 @@ export class InstanceOcclusion {
     if (visible < total) this.counts.set(geometry, visible);
   }
 
+  visible(geometry: InstancedBufferGeometry): boolean {
+    return this.counts.get(geometry) !== 0;
+  }
+
   afterShadows(): void {
     for (const [geometry, count] of this.counts) geometry.instanceCount = count;
     this.counts.clear();
