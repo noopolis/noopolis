@@ -75,7 +75,10 @@ export function wallStretches(e: Edge, others: readonly MapBuilding[], against: 
     const t0 = cuts[i]!, t = (t0 + t1) / 2, at = (d: number): Point2 => [e.a[0] + e.u[0] * t + e.n[0] * d, e.a[1] + e.u[1] * t + e.n[1] * d];
     const from = against(at(OUT)), crack = others.some((other) => inFootprint(at(CRACK), other.rings)), last = runs.at(-1);
     if (!last || Math.abs(last.from - from) > 1e-6) runs.push({ from, crack, ts: [t0, t1] });
-    else last.ts.splice(-1, 1, ...last.crack === crack ? [t1] : [t0, t1]), last.crack = crack;
+    else {
+      last.ts.splice(-1, 1, ...last.crack === crack ? [t1] : [t0, t1]);
+      last.crack = crack;
+    }
   });
   const span = (t0: number, t1: number): Edge =>
     ({ a: [e.a[0] + e.u[0] * t0, e.a[1] + e.u[1] * t0], b: [e.a[0] + e.u[0] * t1, e.a[1] + e.u[1] * t1], length: t1 - t0, u: e.u, n: e.n });
