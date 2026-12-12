@@ -5,7 +5,7 @@
 // and shows the city far below and the sky over it. The outer ring of the floor is the Drehring, the turning floor
 // along the windows, set with tables for two all round: the rooms' own where they lie, more at the open ends of the hall.
 import {
-  bodyScale, cafeTable, citySolids, inFootprint, outlook, placeFixture, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
+  MODEL_PER_METRE, bodyScale, cafeTable, citySolids, inFootprint, outlook, placeFixture, selfLit, type CitySolids, type Material, type MeshFace, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { lathe } from "./amsterdam-landmark-kit.ts";
 import { middleFloor } from "./berlin-landmark-fernsehturm-band.ts";
@@ -118,11 +118,11 @@ function windowTables(m: CitySolids, frame: PlaceFrame, cx: number, cz: number, 
     const a = i * TAU / count, x = cx + ring * Math.cos(a), z = cz + ring * Math.sin(a);
     if (z > h0 + .65 * k && z < h1 - .65 * k && inside(frame, x, z, .9 * k)) cafeTable(local, x / k, z / k, a + Math.PI / 2, true);
   }
-  for (const face of local.faces) m.surface(face.points.map(([x = 0, y = 0, z = 0]): Point3 => [x * k, y * k, z * k]), face.paint, face.owner);
+  for (const face of local.faces) m.surface(face.points.map(([x = 0, y = 0, z = 0]): Point3 => [x * k, FLOOR + (y - .14) * k, z * k]), face.paint, face.owner);
 }
 
 /** Where the walk round the core runs, from the core's middle: the core and the clear walk round it, in plan units. */
-export const coreHalf = (k: number): number => (SPHERE_CORE_M + CORE_WALK_M) * k;
+export const coreHalf = (k: number): number => (SPHERE_CORE_M + CORE_WALK_M) * k * MODEL_PER_METRE;
 
 /** The Sphere café's own fixtures round its rooms' furniture: floors, the middle floor's dressing, core and glazing. */
 export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number): MeshFace[] {
@@ -131,9 +131,9 @@ export function sphereCafe(frame: PlaceFrame, cx: number, cz: number, r: number)
   ring(m, frame, cx, cz, (SPHERE_CORE_M + .9) * k, r - DREHRING * k, FLOOR, LOOK.oak);
   ring(m, frame, cx, cz, r - DREHRING * k, r - DREHRING * k + .05 * k, FLOOR + .002, LOOK.drehJoint);
   ring(m, frame, cx, cz, r - DREHRING * k + .05 * k, r, FLOOR, LOOK.drehring);
-  middleFloor(m, cx, cz, k);
-  liftCore(m, cx, cz, k);
-  glazing(m, frame, cx, cz, r, k);
-  windowTables(m, frame, cx, cz, r, k);
+  middleFloor(m, cx, cz, k, k * MODEL_PER_METRE);
+  liftCore(m, cx, cz, k * MODEL_PER_METRE);
+  glazing(m, frame, cx, cz, r, k * MODEL_PER_METRE);
+  windowTables(m, frame, cx, cz, r, k * MODEL_PER_METRE);
   return m.faces;
 }

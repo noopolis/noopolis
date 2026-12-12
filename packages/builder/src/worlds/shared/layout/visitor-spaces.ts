@@ -5,6 +5,7 @@ import { citySurfaceIndex } from "./city-surfaces.ts";
 import type { SurfaceFace, SurfaceIndex } from "./city-surfaces.ts";
 import { seatExitLanes } from "./indoor-walk.ts";
 import type { GuestPlace, SeatedFloor, WalkPassage } from "./indoor-walk.ts";
+import { MODEL_PER_METRE } from "./vehicle-sizes.ts";
 import { CHAIR_OUT, TABLE_RADIUS } from "./plan-furnish-cafe.ts";
 import type { StreetEdge } from "./street-paths-graph.ts";
 import type { Point3 } from "./street-turns.ts";
@@ -183,7 +184,7 @@ const RAISED_FLOOR = .136;
 // Where one who serves a seated guest stands: the tray lane's node at the open side of the table before the guest
 // (clear of its top, within a lane step), the one nearest the door, so a runner comes and goes by the room's side.
 function servingNode(wide: readonly GridNode[], guest: GuestPlace, sy: number): GridNode | undefined {
-  const h = guest.heading, mx = guest.at[0] + Math.cos(h) * CHAIR_OUT * sy, mz = guest.at[2] + Math.sin(h) * CHAIR_OUT * sy;
+  const h = guest.heading, mx = guest.at[0] + Math.cos(h) * CHAIR_OUT * MODEL_PER_METRE * sy, mz = guest.at[2] + Math.sin(h) * CHAIR_OUT * MODEL_PER_METRE * sy;
   const reach = (TABLE_RADIUS + TRAY_REACH + .3) * sy, gap = (node: GridNode): number => Math.hypot(node.at[0] - mx, node.at[2] - mz);
   let best: GridNode | undefined;
   for (const node of wide) {

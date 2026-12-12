@@ -4,7 +4,7 @@
 // first seen at the cafe, so it starts over on a seek. Looks only: the session's sales are the mind run's.
 import { isStationary, postOf, type Society } from "@noopolis/model";
 import {
-  cafeService, serviceAt, taskTune, type Anchor, type CafeService, type Placed, type Point3, type ServiceGuest,
+  MODEL_PER_METRE, cafeService, serviceAt, taskTune, type Anchor, type CafeService, type Placed, type Point3, type ServiceGuest,
 } from "../../../shared/layout/index.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 import { WALK_MPS } from "../layout/street-walk-pace.ts";
@@ -75,7 +75,7 @@ export function createCafeServices(project: Society): CafeServices {
         if (runner >= 0 && walk) poses[runner] = { ...poses[runner]!, at: [...walk.at], heading: walk.heading, seated: false,
           posture: "standing", moving: walk.moving, stride: walk.moving ? walk.walked : 0, step: undefined, inside, tray: walk.carrying };
         const prop = (key: string, model: string, point: Point3, heading = service.front): void => {
-          props.push({ id: cafe.place + "/" + key, mode: "cart", vehicleModel: model, parked: true, at: [...point], heading, scale: m, inside });
+          props.push({ id: cafe.place + "/" + key, mode: "cart", vehicleModel: model, parked: true, at: [...point], heading, scale: m * MODEL_PER_METRE, inside });
         };
         prop("till", "till", service.till);
         if (now.sale !== undefined) prop("sale", "sale", service.till);

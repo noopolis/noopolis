@@ -73,11 +73,12 @@ test("whoever comes in puts coat and bag by, on the chair while seated, and take
   assert.ok(putBy, "the coat and bag hang behind the guest's back, on the chair");
 });
 
-test("Max Blackwood is drawn as a woman in a teal shirt and a white waist apron, auburn hair up in a ponytail", () => {
+test("Max Blackwood is drawn as a woman in a red diner dress and a short waist apron with long dark hair", () => {
   const project = validateSociety(registryDocument("society/scene-brewed-awakening"));
   const max = project.people.find((person) => person.id === "max-blackwood")!, profile = profileLookOf(max);
   assert.equal(profile?.presents, "woman", "her profile speaks of her as she");
-  assert.deepEqual([profile?.picks.hair, profile?.picks.hairColor, profile?.picks.top], ["ponytail", "auburn", "teal"]);
+  assert.deepEqual([profile?.picks.hair, profile?.picks.hairColor, profile?.picks.top], ["long", "black", "red"]);
+  assert.ok(personOf(max.id, false, profile).diner);
   assert.equal(clothesOf(project, max).accessory, "apron");
   assert.equal(dressPerson(personOf(max.id, false, profile), { carry: "apron", settled: "hook" }).bag, "none", "at work she wears no bag");
   const f = frameOf(personOf(max.id, false, profile).build, "adult", "woman");

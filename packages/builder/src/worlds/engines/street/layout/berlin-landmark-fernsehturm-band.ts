@@ -50,9 +50,10 @@ function place(m: CitySolids, cx: number, cz: number, k: number, [degrees, metre
 }
 
 /** Dresses the middle floor of the Sphere café round the core at (cx, cz), `k` plan units to the metre. */
-export function middleFloor(m: CitySolids, cx: number, cz: number, k: number): void {
-  place(m, cx, cz, k, BAND_SPOTS.rug, (local) => patternedRug(local, 0, 0, 2.6, 1.7, LOOK.rug));
-  for (const spot of BAND_SPOTS.stands) place(m, cx, cz, k, spot, (local) => roundTable(local, 0, 0, .32, STAND_TOP, LOOK.standTop, LOOK.standFoot));
-  for (const spot of BAND_SPOTS.plants) place(m, cx, cz, k, spot, (local) => pottedPlant(local, 0, 0, 0, 1.05, LOOK.pot));
-  place(m, cx, cz, k, BAND_SPOTS.pastry, pastryCase);
+export function middleFloor(m: CitySolids, cx: number, cz: number, spacing: number, k: number): void {
+  const spot = ([degrees, radius]: Spot): Spot => [degrees, radius * spacing / k];
+  place(m, cx, cz, k, spot(BAND_SPOTS.rug), (local) => patternedRug(local, 0, 0, 2.6, 1.7, LOOK.rug));
+  for (const point of BAND_SPOTS.stands) place(m, cx, cz, k, spot(point), (local) => roundTable(local, 0, 0, .32, STAND_TOP, LOOK.standTop, LOOK.standFoot));
+  for (const point of BAND_SPOTS.plants) place(m, cx, cz, k, spot(point), (local) => pottedPlant(local, 0, 0, 0, 1.05, LOOK.pot));
+  place(m, cx, cz, k, spot(BAND_SPOTS.pastry), pastryCase);
 }
