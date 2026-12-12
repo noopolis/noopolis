@@ -50,6 +50,8 @@ export function drawEaves(sink: BackdropSink, model: RoofModel, rings: readonly 
     if (Math.abs(h1 - h0) > LEVEL || rise < PITCHED) continue;
     const laid = coverOf(covers, rise), light = planeLight({ h: 0, x: 0, z: 0, gx: -ox * rise, gz: -oz * rise });
     const y = GROUND_Y + (h0 + h1) / 2, drop = rise * EAVE, low = y - drop, under = low - FASCIA;
+    // An eave too near the ground (a lean-to's foot, a shed) hangs no gutter.
+    if (under < GROUND_Y + 0.25) continue;
     const out = (q: Point2, k: number, height: number): Point3 => {
       const along = (q === p ? backP : -backR) * k / length;
       return [q[0] + ox * k + dx * along, height, q[1] + oz * k + dz * along];

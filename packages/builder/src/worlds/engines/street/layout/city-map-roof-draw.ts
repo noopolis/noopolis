@@ -115,8 +115,9 @@ export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
   const triangles = convexParts(earClip(keyhole(rings))), alone = model.pieces.length === 1 && !model.pieces[0]!.region && model.base <= 0;
   const emit = (cell: readonly Point2[], plane: RoofPlane, piece: RoofPiece | undefined): void => {
-    // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof).
-    const ground = Math.max(model.base, 0), sinks = piece && !alone && cell.some((p) => planeAt(plane, p[0], p[1]) < ground);
+    // A slope ends where it sinks into the base or the ground: what lies under them is hidden (a lone piece is the roof,
+    // down to the ground).
+    const ground = piece && !alone ? Math.max(model.base, 0) : 0, sinks = cell.some((p) => planeAt(plane, p[0], p[1]) < ground);
     const polygon = sinks ? keep(cell, plane.gx, plane.gz, plane.h - plane.gx * plane.x - plane.gz * plane.z - ground) : cell;
     if (polygon.length < 3 || Math.abs(area(polygon)) < 1e-4) return;
     // A piece wholly under another there is hidden: leave it out (a lone piece over the whole footprint never is).
@@ -172,11 +173,13 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
         // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
         const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
         const outer = (q: Point2, to: Point2): number => besides(model, piece, q[0] + ox + (to[0] - q[0]) * 1e-4, q[1] + oz + (to[1] - q[1]) * 1e-4);
-        const hi = [inner(s), inner(t)] as const, lo = [outer(s, t), outer(t, s)] as const;
-        if (!(hi[0] > lo[0] + HIDDEN || hi[1] > lo[1] + HIDDEN)) { flush(); continue; }
-        // A side stands on the roof beside it, never below the base or the ground.
+        // A plane sunk below the base or the ground there ends on it, as its slope does.
+        const sunk = Math.max(model.base, 0), hi = [Math.max(inner(s), sunk), Math.max(inner(t), sunk)] as const;
+        const lo = [outer(s, t), outer(t, s)] as const;
+        // A side stands on the roof beside it, never below the base or the ground, and shows only where it rises.
         const floor = (h: number, top: number): number => Math.min(Math.max(Number.isFinite(h) ? h : top, model.base, 0), top);
         const foot: [number, number] = [y + floor(lo[0], hi[0]), y + floor(lo[1], hi[1])], top: [number, number] = [y + hi[0], y + hi[1]];
+        if (!(top[0] > foot[0] + HIDDEN || top[1] > foot[1] + HIDDEN)) { flush(); continue; }
         if (run && straightOn(run.s, s, t, run.lo, foot) && straightOn(run.s, s, t, run.hi, top)) [run.t, run.lo[1], run.hi[1]] = [t, foot[1], top[1]];
         else { flush(); run = { s, t, lo: foot, hi: top }; }
       }
