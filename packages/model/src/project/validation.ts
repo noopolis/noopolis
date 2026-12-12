@@ -10,6 +10,7 @@ import { societySchema, type Society } from "./schema.ts";
 import { checkCivics } from "../civics/civics-rules.ts";
 import { validatePopulation } from "../population/validate.ts";
 import { migrateNetworks } from "../bundles/bundle-migration.ts";
+import { dynamicsIssues, sceneDynamicsSchema } from "./scene-dynamics.ts";
 import { settleBodies } from "./agent-body.ts";
 
 type Loose = Record<string, unknown>;
@@ -121,6 +122,11 @@ export function validateSociety(input: unknown): Society {
         fail();
   }
   const teamIds = new Set(s.teams.map((t) => t.id));
+  if (s.dynamics !== undefined) {
+    s.dynamics = sceneDynamicsSchema.parse(s.dynamics);
+    const problems = dynamicsIssues(s.dynamics, s.liveSession, [...teamIds, ...(s.outdoorPlaces ?? []).map(p => p.id)], [...ids]);
+    if (problems.length) throw Error(problems.map(i => i.path + " " + i.message + " " + i.fix).join("\n"));
+  }
   checkWorldAxes(s, nodes);
   if (s.cityLandscape !== undefined && !["park", "canal"].includes(s.cityLandscape)) fail();
   for (const t of s.teams) {

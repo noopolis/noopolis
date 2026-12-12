@@ -1,6 +1,7 @@
 // The project document's shape. The TypeScript types are inferred from these schemas.
 // Objects stay loose: a design may carry fields this version does not read, and they survive a round trip.
 // validateSociety enforces the finer rules with friendly messages and then checks this shape.
+import { sceneDynamicsSchema } from "./scene-dynamics.ts";
 import { z } from "zod";
 import { mapAreaSchema, worldFocusSchema } from "./world-place-schema.ts";
 import { NETWORK_RECIPES, attachedBundleSchema, itemSchema, sensesSchema } from "../bundles/bundle-schema.ts";
@@ -330,6 +331,7 @@ export const societySchema = z.looseObject({
   projectType: z.string().optional(),
   rootGroupId: z.string().optional(),
   liveSession: liveSessionSchema.optional(),
+  dynamics: sceneDynamicsSchema.optional(),
   liveWeather: forecastSchema.optional(),
   liveDecisions: z.array(record).optional(),
   worldFiles: z.record(z.string(), z.string()).optional(),

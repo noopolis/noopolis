@@ -8,6 +8,7 @@ export * from "./project/model.ts";
 export * from "./project/validation.ts";
 export * from "./project/design-defaults.ts";
 export * from "./project/design-input.ts";
+export * from "./project/scene-dynamics.ts";
 export * from "./project/design-io.ts";
 export * from "./project/access.ts";
 export * from "./project/agent-execution.ts";
