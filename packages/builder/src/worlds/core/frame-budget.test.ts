@@ -32,12 +32,23 @@ it("makes progress once per queue on busy frames and shares the exception betwee
   for (let frame = 0; frame < 5; frame++) {
     budget.begin(frame * 33, "pixel");
     budget.charge("labels", 8);
-    for (const kind of ["decode", "prepare"] as const) {
+    for (const kind of ["decode", "prepare", "firstFrame"] as const) {
       expect(budget.slice(kind)).toBeGreaterThan(0);
       budget.charge(kind, 0);
       expect(budget.slice(kind)).toBe(0);
     }
   }
+});
+
+it("shares the first live frame allowance with work already done and subsequent repaints", () => {
+  const budget = new FrameBudget();
+  budget.begin(40, "current");
+  budget.charge("labels", 3);
+  expect(budget.slice("firstFrame")).toBe(5);
+  budget.charge("firstFrame", 5);
+  budget.begin(40, "current");
+  expect(budget.slice("firstFrame")).toBe(0);
+  expect(budget.slice("tiles")).toBe(0);
 });
 
 it("resumes a busy decoder next frame and cancels superseded files before reading them", async () => {

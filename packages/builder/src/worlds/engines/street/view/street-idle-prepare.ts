@@ -15,7 +15,7 @@ export function createIdlePreparer(steps: Generator<Promise<unknown> | void, voi
     if (hurry) timer = setTimeout(() => { timer = undefined; prepare(); });
     else idle = requestIdleCallback(prepare, waitIdle);
   };
-  const prepare = (deadline?: IdleDeadline): void => frameWork("prepare", ms => {
+  const prepare = (deadline?: IdleDeadline): void => frameWork(hurry ? "firstFrame" : "prepare", ms => {
     idle = undefined;
     if (!ms) { schedule(); return; }
     const started = performance.now();
