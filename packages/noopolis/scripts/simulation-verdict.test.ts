@@ -38,6 +38,8 @@ function good(): Evidence {
     ticks: { requested: [1, 4, 8], shown: [1, 4, 8], clocks: ["20:59", "21:02", "21:06"], expectedClocks: ["20:59", "21:02", "21:06"] },
     event: { act: "applaud", people, at: "21:02" },
     samples: { before: acts("read"), during: acts("applaud"), after: {} },
+    close: { acts: acts("applaud"), pixels: Object.fromEntries(people.map((p) => [p, 120])),
+      at: { mara: [0, 0, 0], julian: [0.6, 0, 0], ines: [-0.6, 0, 0] } },
     errors: { console: [], page: [], requests: [], http: [], contextLost: 0 },
   };
 }
@@ -91,4 +93,19 @@ test("the wrong project or a missing resident fails", () => {
   const fewer = good();
   fewer.project.residents = 2;
   assert.ok(failed(fewer).includes("project loaded"));
+});
+
+test("residents too small to see their hands fail, even when they are drawn doing the act", () => {
+  const far = good();
+  far.close.pixels = { mara: 40, julian: 120, ines: 120 };
+  assert.ok(failed(far).includes("act legible"), failed(far).join());
+  const away = good();
+  away.close.acts = { mara: "applaud", julian: "applaud" };
+  assert.ok(failed(away).includes("act legible"));
+});
+
+test("residents drawn on one spot fail: one hides the other whatever the camera", () => {
+  const stacked = good();
+  stacked.close.at = { mara: [0, 0, 0], julian: [0.6, 0, 0], ines: [0, 0, 0] };
+  assert.ok(failed(stacked).includes("act legible"), failed(stacked).join());
 });

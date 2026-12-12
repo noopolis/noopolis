@@ -42,17 +42,24 @@ const watchContexts = (): void => {
   } as typeof original;
 };
 
-interface Sample { tick: number; worldTick: number; clock: string; acts: Record<string, string> }
+interface Sample { tick: number; worldTick: number; clock: string; acts: Record<string, string>; pixels: Record<string, number>; at: Record<string, number[]>;
+  facing: Record<string, number[]> }
 async function sample(page: Page): Promise<Sample> {
   await painted(page);
   return page.evaluate((pane) => {
     const dock = document.querySelector<HTMLElement>(".live-dock");
     const world = document.querySelector<HTMLElement>(pane + " .orbit-pane");
-    const acts: Record<string, string> = {};
-    for (const item of Array.from(document.querySelectorAll<HTMLElement>(".world-activity li")))
-      if (item.dataset["person"]) acts[item.dataset["person"]] = item.dataset["act"] ?? "";
+    const acts: Record<string, string> = {}, pixels: Record<string, number> = {}, at: Record<string, number[]> = {}, facing: Record<string, number[]> = {};
+    for (const item of Array.from(document.querySelectorAll<HTMLElement>(".world-activity li"))) {
+      const id = item.dataset["person"];
+      if (!id) continue;
+      acts[id] = item.dataset["act"] ?? "";
+      pixels[id] = Number(item.dataset["pixels"] ?? 0);
+      at[id] = (item.dataset["at"] ?? "").split(",").map(Number);
+      facing[id] = (item.dataset["facing"] ?? "").split(",").map(Number);
+    }
     return { tick: Number(dock?.dataset["liveTick"]), worldTick: Number(world?.dataset["liveTick"]),
-      clock: document.querySelector(".live-time")?.textContent?.trim() ?? "", acts };
+      clock: document.querySelector(".live-time")?.textContent?.trim() ?? "", acts, pixels, at, facing };
   }, worldPane);
 }
 
@@ -63,6 +70,28 @@ async function settled(page: Page, timeout: number): Promise<void> {
     return !!world && (world.dataset["mapTilesPending"] ?? "0") === "0" && !document.querySelector(".load-progress");
   }, worldPane, { timeout, polling: 100 });
   await painted(page);
+}
+
+// Frames the event close on the people doing it: the camera centres on them, looks at their faces three-quarter on
+// (people facing one window stand in a row a head-on view would stack) from a raised angle that sees into an opened floor, and steps in until the smallest stands CLOSE_PIXELS
+// tall (the act's hands read from MIN_ACT_PIXELS).
+const CLOSE_PIXELS = 110, CLOSE_TILT = 0.5, THREE_QUARTER = 0.6, FIRST_ZOOM = 2, ZOOM_STEP = 1.4, MAX_ZOOM = 60;
+async function frameClose(page: Page, people: readonly string[], timeout: number): Promise<Sample> {
+  let shown = await sample(page);
+  const spots = people.flatMap((p) => { const at = shown.at[p]; return at && at.length >= 3 && at.every(Number.isFinite) ? [at] : []; });
+  if (!spots.length) return shown;
+  const anchor = [0, 1, 2].map((k) => spots.reduce((sum, at) => sum + (at[k] ?? 0), 0) / spots.length);
+  const faced = people.map((p) => shown.facing[p] ?? []).filter((f) => f.length >= 2 && f.every(Number.isFinite));
+  const [fx, fz] = [0, 1].map((k) => faced.reduce((sum, f) => sum + (f[k] ?? 0), 0));
+  const yaw = fx || fz ? Math.atan2(fx ?? 0, fz ?? 0) + THREE_QUARTER : undefined;
+  const smallest = (s: Sample): number => Math.min(...people.map((p) => s.pixels[p] ?? 0));
+  for (let zoom = FIRST_ZOOM; zoom <= MAX_ZOOM && smallest(shown) < CLOSE_PIXELS; zoom *= ZOOM_STEP) {
+    await page.evaluate((detail) => window.dispatchEvent(new CustomEvent("noopolis:camera-pose", { detail })),
+      { cityAnchor: anchor, zoom, tilt: CLOSE_TILT, orbitPan: { x: 0, y: 0 }, ...(yaw === undefined ? {} : { yaw }) });
+    await settled(page, timeout);
+    shown = await sample(page);
+  }
+  return shown;
 }
 
 // What the page shows when a step fails: the dock, the world pane's data and the last errors.
@@ -108,8 +137,10 @@ export async function runInBrowser(browser: Browser, plan: Plan): Promise<Run> {
     await step("live dock", () => page.locator('.live-dock[aria-busy="false"][data-live-tick]').waitFor({ state: "attached", timeout: plan.timeoutMs }));
     const summary = await page.locator(".map-title p").first().textContent({ timeout: plan.timeoutMs }).catch(() => "");
     const counted = /(\d+) residents?/u.exec(summary ?? "")?.[1];
-    const shots = { before: path.join(plan.out, "before.png"), world: path.join(plan.out, "world.png"), page: path.join(plan.out, "page.png") };
+    const shots = { before: path.join(plan.out, "before.png"), world: path.join(plan.out, "world.png"), close: path.join(plan.out, "close.png"),
+      page: path.join(plan.out, "page.png") };
     const samples: Sample[] = [];
+    let close: Sample | undefined;
     for (const [i, tick] of plan.ticks.entries()) {
       // The page clock moves one of the dock's own steps at a time (a minute a tick plays for a minute at 1x).
       const stepMs = Number(await page.locator(".live-dock").getAttribute("data-live-step-ms")) || 650;
@@ -117,7 +148,11 @@ export async function runInBrowser(browser: Browser, plan: Plan): Promise<Run> {
       await step(`settle at tick ${tick}`, () => settled(page, plan.timeoutMs));
       samples.push(await sample(page));
       if (i === 0) await captureWorld(page, { world: shots.before });
-      if (i === 1) await captureWorld(page, { world: shots.world, page: shots.page });
+      if (i === 1) {
+        await captureWorld(page, { world: shots.world, page: shots.page });
+        close = await step("frame the event close", () => frameClose(page, plan.event.people, plan.timeoutMs));
+        await captureWorld(page, { world: shots.close });
+      }
     }
     // The scene is the largest canvas in the world pane; small ones are dials and badges.
     const canvas = await page.locator(worldPane + " canvas").evaluateAll((els: HTMLCanvasElement[]) =>
@@ -134,6 +169,7 @@ export async function runInBrowser(browser: Browser, plan: Plan): Promise<Run> {
         clocks: samples.map((s) => s.clock), expectedClocks: [...plan.clocks] },
       event: plan.event,
       samples: { before: b?.acts ?? {}, during: d?.acts ?? {}, after: a?.acts ?? {} },
+      close: { acts: close?.acts ?? {}, pixels: close?.pixels ?? {}, at: close?.at ?? {} },
       errors,
     };
     return { evidence, files: Object.values(shots), requests: { total, external, modelCalls } };

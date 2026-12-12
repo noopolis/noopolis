@@ -51,13 +51,16 @@ export interface ScenePainter {
   tiles(): TileStats | null;
   memory(): GpuMemory | null;
   // What each body posed at home was drawn doing in the last paint, by body id.
-  posed(): ReadonlyMap<string, string>;
+  posed(): ReadonlyMap<string, PosedBody>;
   dispose(): void;
 }
 
 interface BodySection { hidden: ReadonlySet<string>; parts: TrafficItem[] }
 interface BodyFrame { base?: BodySection; layers: Map<MeshLayer, BodySection>; traffic?: TrafficItem[]; idleVisible: boolean; pending: boolean;
-  acts: Map<string, string> }
+  acts: Map<string, PosedBody> }
+/** A body drawn doing something at home: the act, its height on screen in CSS pixels, its place in the scene and the
+ *  way it faces there (x, z). */
+export interface PosedBody { act: string; pixels: number; at: readonly number[]; facing: readonly number[] }
 interface WeatherSlot extends AirSlot { extent: number }
 interface Software { surfaceAt: ScenePainter["surfaceAt"]; draw(...args: unknown[]): boolean; replace(mesh: SceneMesh): void; dispose(): void }
 
@@ -126,7 +129,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
     atmosphereOrder();
   const floats = new WeakMap<SceneMesh, Float32Array>(), extents = new WeakMap<SceneMesh, number>(), skins = new WeakMap<SceneMesh, Float32Array>();
   const backdrop = backdropPainter();
-  let posed: ReadonlyMap<string, string> = new Map();
+  let posed: ReadonlyMap<string, PosedBody> = new Map();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
     if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));

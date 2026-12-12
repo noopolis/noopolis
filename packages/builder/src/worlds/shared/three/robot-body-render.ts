@@ -29,8 +29,9 @@ export interface BodyFrame<K> {
   idleVisible: boolean;
   // Bodies drawn plainer this frame while their detailed parts wait for a later frame's build budget.
   pending: boolean;
-  // What each body posed doing something at home was drawn doing this frame, by body id ("applaud").
-  acts: Map<string, string>;
+  // What each body posed doing something at home was drawn doing this frame, by body id: the act ("applaud"), its
+  // height on screen in CSS pixels, where it stands in the scene and the way it faces there (x, z).
+  acts: Map<string, { act: string; pixels: number; at: Point; facing: readonly number[] }>;
 }
 
 export interface FrameLayer {
@@ -279,7 +280,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
     mates: matesOf(sofas.map(({ id, at, scale, body, item }) => ({ id, at, scale, turn: turnOf({ body, item }), posture: body.posture, rest: body.rest }))) };
   const tick = motionTick(motion), idleAt = idleTime(motion, tick), frameBudget = buildBudget(budget);
   let pending = false;
-  const acts = new Map<string, string>();
+  const acts: BodyFrame<L>["acts"] = new Map();
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
     const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(frameBudget, () =>
@@ -293,7 +294,7 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
       if (!parts) continue;
     }
     idleVisible ||= candidate.idle;
-    if (body.rest?.act) acts.set(candidate.id, body.rest.act);
+    if (body.rest?.act) acts.set(candidate.id, { act: body.rest.act, pixels: candidate.pixels, at: candidate.at, facing: turnOf(candidate) });
     if (candidate.traffic?.riderRig && body.posture === "riding") for (const part of parts) part.rig = candidate.traffic.riderRig;
     if (rider) {
       detailedRiders ??= new Map();
