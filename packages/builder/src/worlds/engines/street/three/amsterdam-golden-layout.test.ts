@@ -18,10 +18,10 @@ const GOLDEN: Golden = {
   // The walk network from before the kerb series, with footway chords bent out at the kerb, packs smaller; walk links
   // along the Centraal forecourt tram loop step clear of its tracks, and walk chords through a carriageway step out to
   // the kerb again. Places furnished as their own kind (a bakery's counter, a cafe's tables) lay out their guests' places.
-  layoutParts: "d23caf8cafb4370d",
+  layoutParts: "b797cdb259376b0b",
   finishes: "0caa326b3abbdc02",
   // Interiors moved when each kind of place got a furnished program of its own (counters, kitchens, classrooms).
-  floors: "c1f07a70009692a9",
+  floors: "c2cf57263744439a",
   // Every map building's typology (homeType on main, the city's first matching typology now).
   typologies: "9dfb441f85e6afc0",
 };

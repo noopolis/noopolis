@@ -78,11 +78,10 @@ const rangeOf = new WeakMap<RoofModel, { rings: readonly (readonly Point2[])[]; 
 
 function rangeOver(model: RoofModel, rings: readonly (readonly Point2[])[]): [low: number, high: number] {
   let low = Infinity, high = -Infinity;
+  // Each run of the walls' roof line read as the walls read it, so both sides of a step count.
   for (const ring of rings) ring.forEach((a, i) => {
-    for (const p of roofBreaks(model, a, ring[(i + 1) % ring.length]!)) {
-      const h = roofHeight(model, p[0], p[1]);
-      [low, high] = [Math.min(low, h), Math.max(high, h)];
-    }
+    const points = roofBreaks(model, a, ring[(i + 1) % ring.length]!);
+    for (let k = 0; k + 1 < points.length; k++) for (const h of runHeights(model, points[k]!, points[k + 1]!)) [low, high] = [Math.min(low, h), Math.max(high, h)];
   });
   // Ridges and peaks inside the footprint: where three planes of a piece meet, or a plane's highest corner of a region.
   for (const piece of model.pieces) for (const p of piece.region ?? []) {
@@ -117,29 +116,49 @@ function inside(rings: readonly (readonly Point2[])[], [x, z]: Point2): boolean 
   return hit;
 }
 
-/** The roof as seen from afar: its largest piece over the whole footprint when that piece covers at least `main` of the
- *  footprint's `area`, else only the pieces over at least `share` of it, so dormers and small set-backs drop out. */
-export function simplerRoof(model: RoofModel, area: number, main: number, share: number): RoofModel {
-  const size = (piece: RoofPiece): number => {
-    if (!piece.region) return area;
-    let sum = 0;
-    piece.region.forEach((p, i) => { const q = piece.region![(i + 1) % piece.region!.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
-    return Math.abs(sum / 2);
-  };
+/** The roof over `rings` as seen from afar: its largest piece over the whole footprint when that piece covers at least
+ *  `main` of it, else only the pieces over at least `share` of it, so dormers and small set-backs drop out. What a
+ *  piece carried over the whole footprint or one left bare falls to stops on a base at the real roof's lowest. */
+export function simplerRoof(model: RoofModel, rings: readonly (readonly Point2[])[], main: number, share: number): RoofModel {
+  const kept = simpler.get(model);
+  if (kept) return kept;
+  const outer = rings[0] ?? [], area = Math.abs(shoelace(outer));
+  const size = (piece: RoofPiece): number => piece.region ? Math.abs(shoelace(piece.region)) : area;
   const sizes = model.pieces.map(size), most = Math.max(...sizes);
-  if (most >= main * area) return { base: 0, pieces: [{ planes: model.pieces[sizes.indexOf(most)]!.planes }] };
-  const pieces = model.pieces.filter((_, i) => sizes[i]! >= share * area);
-  return pieces.length === model.pieces.length ? model : { ...model, pieces };
+  let far = model;
+  if (most >= main * area) far = { base: 0, pieces: [{ planes: model.pieces[sizes.indexOf(most)]!.planes }] };
+  else {
+    const pieces = model.pieces.filter((_, i) => sizes[i]! >= share * area);
+    if (pieces.length < model.pieces.length) far = { ...model, pieces };
+  }
+  const low = roofRange(model, rings)[0];
+  if (far !== model && far.base < low && roofRange(far, rings)[0] < Math.max(low - FLOOR, 0)) far = { ...far, base: Math.max(low, 0.1) };
+  simpler.set(model, far);
+  return far;
+}
+const simpler = new WeakMap<RoofModel, RoofModel>();
+// How far (units) a roof carried on may fall below the real one's lowest before a base stops it.
+const FLOOR = 0.15;
+
+function shoelace(ring: readonly Point2[]): number {
+  let sum = 0;
+  ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
+  return sum / 2;
 }
 
-/** The segment from a to b split wherever the roof over it may fold or step: where two planes cross over it and where
- *  it crosses a region's edge. Each piece between two neighbours is one straight run of the roof (or a step's side). */
+/** The segment from a to b split wherever the roof over it may fold or step: where two planes cross over it or one
+ *  crosses the base, and where it crosses a region's edge. Each piece between two neighbours is one straight run of the roof (or a step's side). */
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   const planes = planesOf(model);
   for (let i = 0; i < planes.length; i++) for (let j = i + 1; j < planes.length; j++) {
     const p = planes[i]!, q = planes[j]!;
     const d0 = planeAt(p, a[0], a[1]) - planeAt(q, a[0], a[1]), d1 = planeAt(p, b[0], b[1]) - planeAt(q, b[0], b[1]);
+    if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
+  }
+  // And where a plane rises out of the flat base.
+  if (model.base > 0) for (const p of planes) {
+    const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
   for (const { region } of model.pieces) region?.forEach((r, i) => {

@@ -22,6 +22,7 @@ import { groundPalette } from "./city-ground-layers.ts";
 import { coverLookup, junctionsInSteps, type CoverAt } from "./city-ground-ways.ts";
 import { GroundWidths } from "./city-ground-widths.ts";
 import { junctionCores } from "./city-junction-cores.ts";
+import { HULL_REACH } from "./city-houseboat-hull.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 
 export const GROUND_TILE = 192, HOUSE_TILE = 96;
@@ -171,7 +172,7 @@ export class BackdropIndex {
           const whole = landmarkOwner(this.map, building, this.outlineOf(building));
           const lm = whole && drawsLandmark(building, whole) ? mapLandmark(this.map, whole) : undefined;
           const [l, r, n, f] = lm && whole ? (lm.bounds?.(this.map, whole) ?? whole.box) : building.box;
-          const pad = lm ? 1.5 : overhangPad;
+          const pad = lm ? 1.5 : building.use === "houseboat" ? Math.max(overhangPad, HULL_REACH) : overhangPad;
           grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {
