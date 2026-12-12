@@ -104,8 +104,8 @@ function tableHtml(conditions: readonly Condition[]): string {
   return `<table><thead><tr><th>Condition</th><th>Seeds</th><th>Half heard it (median)</th><th>Heard it by the end (median)</th><th>Peak repeating (median)</th><th>Shelf empty (median)</th></tr></thead><tbody>${rows}</tbody></table>`;
 }
 
-async function main(): Promise<void> {
-  const out = path.resolve(process.argv.find((a) => a.startsWith("--out="))?.slice(6) ?? "");
+/** Writes a batch folder's chart.svg, chart.html and chart.png; returns the PNG's path. */
+export async function writeChart(out: string): Promise<string> {
   const conditions = await readBatch(out);
   if (!conditions.length) throw new Error(`No runs in ${out}.`);
   const svg = chartSvg(conditions);
@@ -121,7 +121,8 @@ table{border-collapse:collapse;margin:0 0 0 70px;font-size:13px}th,td{text-align
     await page.setContent(html);
     await page.locator("#chart").screenshot({ path: path.join(out, "chart.png") });
   } finally { await browser.close(); }
-  console.log(`wrote ${path.join(out, "chart.png")}`);
+  return path.join(out, "chart.png");
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url))
+  console.log(`wrote ${await writeChart(path.resolve(process.argv.find((a) => a.startsWith("--out="))?.slice(6) ?? ""))}`);

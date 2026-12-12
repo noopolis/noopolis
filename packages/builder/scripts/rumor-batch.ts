@@ -1,11 +1,13 @@
 // The lockdown rumor batch: for each condition (k by chat) and seed, a Simfile run of the Palacio Raggio building in
 // Node, then a receipt that checks the run against a direct run of the same model (same seed, same event hash). Each
 // condition folder holds its Simfile and the provider source; each seed folder holds Simfile's run (`sim/`), the
-// events as JSONL, the per-tick curves as CSV and the receipt. Modeled behavior, not validated human behavior.
-//   node --conditions=noopolis-source scripts/rumor-batch.ts --simfile=<simfile dist/cli/index.js> --out=<dir>
-//   [--k=1,2] [--chat=off,group,forwards] [--seeds=10]
+// events as JSONL, the per-tick curves as CSV and the receipt; the batch ends with the chart (rumor-chart.ts). Modeled
+// behavior, not validated human behavior. Simfile is the sibling checkout's build (simfile/dist/cli/index.js beside
+// this repo, `npm ci && npm run build` there), or SIMFILE_CLI / --simfile. See docs/lockdown-rumor.md.
+//   pnpm --filter @noopolis/builder rumor:batch [--out=<dir>] [--k=1,2] [--chat=off,group,forwards] [--seeds=10]
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { copyFile, mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -14,6 +16,7 @@ import {
   parseRumorConfig, rumorClock, rumorCurves, rumorEventHash, runRumor, RUMOR_CHAT_MODES, RUMOR_START_DATE,
   RUMOR_TICK_MINUTES, rumorAddressId, sectionPositions, SECTION_BOUNDS, type RumorReplay, type RumorChatMode, type RumorConfig, type RumorEventKind, type TickedRumorEvent,
 } from "@noopolis/model";
+import { writeChart } from "./rumor-chart.ts";
 
 const run = promisify(execFile);
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -107,12 +110,23 @@ function curvesCsv(events: readonly TickedRumorEvent[], people: number, ticks: n
   return rows.join("\n") + "\n";
 }
 
-async function gitCommit(): Promise<string> {
-  try { return (await run("git", ["rev-parse", "HEAD"], { cwd: here })).stdout.trim(); } catch { return "unknown"; }
+async function gitCommit(cwd: string): Promise<string> {
+  try { return (await run("git", ["rev-parse", "HEAD"], { cwd })).stdout.trim(); } catch { return "unknown"; }
+}
+
+/** The Simfile CLI: --simfile, SIMFILE_CLI, or the build of the simfile checkout beside this repo (the first
+ * `simfile/dist/cli/index.js` up from here). */
+export function simfileCli(given = arg("simfile", "") || process.env["SIMFILE_CLI"] || ""): string {
+  if (given) return path.resolve(given);
+  for (let dir = here; ; dir = path.dirname(dir)) {
+    const cli = path.join(dir, "simfile/dist/cli/index.js");
+    if (existsSync(cli)) return cli;
+    if (path.dirname(dir) === dir) throw new Error("No Simfile build found: run `npm ci && npm run build` in the simfile checkout, or pass --simfile.");
+  }
 }
 
 /** One run: Simfile, then the receipt. Returns the receipt. */
-async function runOne(simfile: string, dir: string, config: RumorConfig, seed: string, commit: string): Promise<Record<string, unknown>> {
+async function runOne(simfile: string, dir: string, config: RumorConfig, seed: string, commits: Commits): Promise<Record<string, unknown>> {
   const seedDir = path.join(dir, seed), simDir = path.join(seedDir, "sim");
   await mkdir(seedDir, { recursive: true });
   const ticks = config.days * (1440 / RUMOR_TICK_MINUTES), started = performance.now();
@@ -129,7 +143,7 @@ async function runOne(simfile: string, dir: string, config: RumorConfig, seed: s
     format: "noopolis.lockdown-rumor-run.v1",
     building: direct.world.building.name + ", " + direct.world.building.address, start: `${RUMOR_START_DATE} 07:00`,
     condition: { k: config.k, chat: config.chat }, seed, config, config_sha256: sha(JSON.stringify(config)),
-    git_commit: commit, simfile_dynamics: provenance["dynamics"] ?? null,
+    git_commit: commits.noopolis, simfile_commit: commits.simfile, simfile_dynamics: provenance["dynamics"] ?? null,
     ticks, events: events.length, event_sha256: rumorEventHash(events), direct_event_sha256: rumorEventHash(direct.events),
     matches_direct_run: rumorEventHash(events) === rumorEventHash(direct.events),
     replay_frames_match_model: replayMatches,
@@ -145,26 +159,30 @@ async function runOne(simfile: string, dir: string, config: RumorConfig, seed: s
   return receipt;
 }
 
+interface Commits { noopolis: string; simfile: string }
+
 async function main(): Promise<void> {
-  const simfile = path.resolve(arg("simfile", "")), out = path.resolve(arg("out", ""));
-  if (!arg("simfile", "") || !arg("out", "")) throw new Error("Pass --simfile=<simfile dist/cli/index.js> and --out=<dir>.");
+  const simfile = simfileCli(), out = path.resolve(arg("out", path.join(here, "../../../.sim/lockdown-rumor")));
   const ks = arg("k", "1,2").split(",").map(Number);
   const chats = arg("chat", RUMOR_CHAT_MODES.join(",")).split(",").filter((c): c is RumorChatMode => RUMOR_CHAT_MODES.some((m) => m === c));
   const seeds = Array.from({ length: Number(arg("seeds", "10")) }, (_, i) => `seed-${i + 1}`);
-  const commit = await gitCommit(), index: Record<string, unknown>[] = [];
+  const commits: Commits = { noopolis: await gitCommit(here), simfile: await gitCommit(path.dirname(simfile)) }, index: Record<string, unknown>[] = [];
+  console.log(`simfile ${simfile} (${commits.simfile}), out ${out}, ${ks.length * chats.length} conditions x ${seeds.length} seeds`);
   for (const k of ks) for (const chat of chats) {
     const config = parseRumorConfig({ k, chat }), name = `k${k}-${chat}`, dir = path.join(out, name);
     await mkdir(dir, { recursive: true });
     await copyProvider(dir);
     await writeFile(path.join(dir, "Simfile"), simfileText(`lockdown-rumor-${name}`, config));
     for (const seed of seeds) {
-      const r = await runOne(simfile, dir, config, seed, commit);
+      const r = await runOne(simfile, dir, config, seed, commits);
       index.push({ condition: name, seed, event_sha256: r["event_sha256"], matches_direct_run: r["matches_direct_run"],
         replay_frames_match_model: r["replay_frames_match_model"], result: r["result"] });
       console.log(`${name} ${seed}: ${String(r["events"])} events, matches direct run: ${String(r["matches_direct_run"])}, replay matches: ${String(r["replay_frames_match_model"])}, ${String(r["simfile_seconds"])} s`);
     }
   }
-  await writeFile(path.join(out, "batch.json"), JSON.stringify({ format: "noopolis.lockdown-rumor-batch.v1", git_commit: commit, predictions: RUMOR_PREDICTIONS, runs: index }, null, 2) + "\n");
+  await writeFile(path.join(out, "batch.json"), JSON.stringify({ format: "noopolis.lockdown-rumor-batch.v1", git_commit: commits.noopolis,
+    simfile_commit: commits.simfile, predictions: RUMOR_PREDICTIONS, runs: index }, null, 2) + "\n");
+  console.log(`wrote ${await writeChart(out)}`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
