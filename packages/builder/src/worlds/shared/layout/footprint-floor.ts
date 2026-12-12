@@ -50,6 +50,8 @@ export interface FootprintFloor extends WalkFloor {
 }
 
 const SLAB = "#dfcfab", HALL = "#d7bd93", STUB = "#d9cbb0";
+// The faces turned into the world in one step.
+const PLACE_FACES = 3000;
 // The home rooms someone stands at the window of; the street front is the plan's -x (place-frame.ts).
 const WINDOW_ROOMS = new Set(["living", "apartment", "kitchen", "bedroom"]);
 
@@ -77,7 +79,10 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   shell.tag(place.id);
   const underground = !!frame.underground;
   if (!underground) for (const triangle of triangles(frame)) shell.face(flat(triangle, .1 * k), SLAB);
+  yield;
+  // A landmark's fixtures (pews, pillars, a vault) are laid out on first ask, a step of their own.
   const fixtures = frame.fixtures?.[index];
+  yield;
   const { pieces, lanes } = floorCut(frame, rooms);
   yield;
   // A floor of fixtures alone (a station's platforms) has no hall to its rooms. A finish paves the ground floor's hall
@@ -171,13 +176,25 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   suiteDoors(shell, walls, pieces, k, .62 * k);
   if (rooms.some((room) => room.type === "attic")) hoist(shell, frame, k, ceiling - base, finish);
   walls.draw(shell);
-  if (full && fixtures) furniture.push(...fixtures.faces.map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
-  if (full) furniture.push(...wellView(frame, index, k).map((face) => ({ ...face, owner: place.id, points: face.points.map(plan) })));
+  yield;
+  // Into the world a few thousand faces a step: a landmark's floor holds tens of thousands.
+  function* placed(from: readonly MeshFace[], into: MeshFace[], owner?: string): WorkSteps<void> {
+    for (let i = 0; i < from.length; i++) {
+      if (i && i % PLACE_FACES === 0) yield;
+      const face = from[i]!;
+      into.push({ ...face, ...(owner && { owner }), points: face.points.map(plan) });
+    }
+  }
+  if (full && fixtures) yield* placed(fixtures.faces, furniture, place.id);
+  if (full) yield* placed(wellView(frame, index, k), furniture, place.id);
   for (const label of fixtures?.labels ?? []) labels.push({ name: label.name, at: plan(label.at) });
+  yield;
   // The floor above a flight opens over it: the well shows the flights up from below.
   const opened = down ? cutFlat(openWells(shell.faces, frame, index, .14 * k), wellRect(site, down), .14 * k) : openWells(shell.faces, frame, index, .14 * k);
   const stepFaces = "faces" in steps ? steps.faces : [];
-  const faces = [...[...opened, ...stepFaces].map((face) => ({ ...face, points: face.points.map(plan) })), ...furniture];
+  const faces: MeshFace[] = [];
+  yield* placed([...opened, ...stepFaces], faces);
+  faces.push(...furniture);
   const aisle = wellAisle(frame, index, k);
   const walk = projectWalkFloor(walkable({ hallZ, aisle, passages, stairs, ...(lifts.length && { lifts }) }), index, base, k, plan);
   const partitions = walls.edges().map(([a, b]): Edge => [plan(a), plan(b)]);
