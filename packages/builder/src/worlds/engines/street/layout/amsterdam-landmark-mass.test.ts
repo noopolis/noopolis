@@ -10,7 +10,8 @@ const part = (ring: Point2[], top: number): MapBuilding => ({ rings: [ring], top
 // A nave's north wall, x 0 to 10 along z 0, its inside to the south.
 const nave = edgesOf([[0, 0], [0, 4], [10, 4], [10, 0]]).find((e) => e.n[1] < -.5)!;
 const spans = (others: MapBuilding[]): [number, number, number][] => wallStretches(nave, others, (p) => Math.max(0, ...others.filter((o) => inFootprint(p, o.rings)).map((o) => o.top)))
-  .map(({ e, from }) => [Math.min(e.a[0], e.b[0]), Math.max(e.a[0], e.b[0]), from].map((n) => Math.round(n * 100) / 100) as [number, number, number]).sort((p, q) => p[0] - q[0]);
+  .flatMap(({ walls, from }) => walls.map((e) => [Math.min(e.a[0], e.b[0]), Math.max(e.a[0], e.b[0]), from].map((n) => Math.round(n * 100) / 100) as [number, number, number]))
+  .sort((p, q) => p[0] - q[0]);
 
 // A chapel against part of the wall: the wall stands to the ground either side of it, not over the chapel's eave
 // along its whole length.

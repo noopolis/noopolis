@@ -64,25 +64,22 @@ function crossings(e: Edge, others: readonly MapBuilding[]): number[] {
   return found;
 }
 
-/** An edge cut into the stretches with the same height of the building standing against them, each with that height.
- *  A stretch along a crack the floors close over stays apart from one past it, which stands outside the floor. */
-export function wallStretches(e: Edge, others: readonly MapBuilding[], against: (p: Point2) => number): { e: Edge; from: number }[] {
+/** An edge cut into the stretches with the same height of the building standing against them, each with that height
+ *  and its walls: one, or more where a crack the floors close over runs along part of it, which keeps the wall along
+ *  the crack (inside the floor) apart from the wall past it (outside) for the cut. */
+export function wallStretches(e: Edge, others: readonly MapBuilding[], against: (p: Point2) => number): { e: Edge; from: number; walls: Edge[] }[] {
   const cuts = [0, ...crossings(e, others).sort((p, q) => p - q), e.length].filter((t, i, all) => i === 0 || t - all[i - 1]! >= SHORTEST);
   if (e.length - cuts.at(-1)! > 1e-9) cuts[cuts.length - 1] = e.length;
-  const out = cuts.slice(1).map((t1, i) => {
+  const runs: { from: number; crack: boolean; ts: number[] }[] = [];
+  cuts.slice(1).forEach((t1, i) => {
     const t0 = cuts[i]!, t = (t0 + t1) / 2, at = (d: number): Point2 => [e.a[0] + e.u[0] * t + e.n[0] * d, e.a[1] + e.u[1] * t + e.n[1] * d];
-    return { from: against(at(OUT)), crack: others.some((other) => inFootprint(at(CRACK), other.rings)), t0, t1 };
+    const from = against(at(OUT)), crack = others.some((other) => inFootprint(at(CRACK), other.rings)), last = runs.at(-1);
+    if (!last || Math.abs(last.from - from) > 1e-6) runs.push({ from, crack, ts: [t0, t1] });
+    else last.ts.splice(-1, 1, ...last.crack === crack ? [t1] : [t0, t1]), last.crack = crack;
   });
-  const joined = out.filter((s, i) => {
-    const next = out[i + 1];
-    // A stretch along a crack stands inside the floor and one past it outside: they stay apart for the cut.
-    if (next && Math.abs(next.from - s.from) < 1e-6 && next.crack === s.crack) [next.t0, s.t1] = [s.t0, s.t0];
-    return s.t1 > s.t0;
-  });
-  return joined.map(({ from, t0, t1 }) => {
-    const a: Point2 = [e.a[0] + e.u[0] * t0, e.a[1] + e.u[1] * t0], b: Point2 = [e.a[0] + e.u[0] * t1, e.a[1] + e.u[1] * t1];
-    return { e: { a, b, length: t1 - t0, u: e.u, n: e.n }, from };
-  });
+  const span = (t0: number, t1: number): Edge =>
+    ({ a: [e.a[0] + e.u[0] * t0, e.a[1] + e.u[1] * t0], b: [e.a[0] + e.u[0] * t1, e.a[1] + e.u[1] * t1], length: t1 - t0, u: e.u, n: e.n });
+  return runs.map(({ from, ts }) => ({ e: span(ts[0]!, ts.at(-1)!), from, walls: ts.slice(1).map((t1, i) => span(ts[i]!, t1)) }));
 }
 
 /** Each part's free walls, its dress and its roof. A wall runs down to the ground, or to the eave of a lower part
@@ -94,9 +91,9 @@ export function drawMass(m: CitySolids, pieces: readonly MapBuilding[], style: M
     const others = pieces.filter((other) => other !== piece && other.base <= piece.base + .3);
     // How high the building stands just outside a wall: the tallest other part there, to its eave.
     const against = (p: Point2): number => Math.max(piece.base, ...others.filter((other) => inFootprint(p, other.rings)).map((other) => eaves.get(other)!));
-    for (const edge of edgesOf(piece.rings[0] ?? [], SHORTEST)) for (const { e, from } of wallStretches(edge, others, against)) {
+    for (const edge of edgesOf(piece.rings[0] ?? [], SHORTEST)) for (const { e, from, walls } of wallStretches(edge, others, against)) {
       if (from >= eave - 1e-3) continue;
-      m.face([[e.a[0], from, e.a[1]], [e.b[0], from, e.b[1]], [e.b[0], eave, e.b[1]], [e.a[0], eave, e.a[1]]], wall, facing(e.n));
+      for (const { a, b } of walls) m.face([[a[0], from, a[1]], [b[0], from, b[1]], [b[0], eave, b[1]], [a[0], eave, a[1]]], wall, facing(e.n));
       if (e.length >= STRETCH) style.dress?.(m, e, from, eave, piece, roof.kind === "ridge" && gableEnd(piece, edge));
     }
     const ring = piece.rings[0] ?? [], color = style.roofColor(piece);
