@@ -9,8 +9,8 @@ def arms(model, long=False):
         elbow, wrist = arm + 1, arm + 2
         upper = [
             (.64, -.018, across, .030, .028, arm),
-            (.68, -.014, across - side * .003, .03, .028, arm),
-            (.712, -.01, across - side * .005, .033, .03, arm),
+            (.68, -.014, across - side * .003, .029, .026, arm),
+            (.712, -.01, across - side * .005, .034, .028, arm),
             (.737, -.006, across - side * .006, .035, .029, (arm, 2, .24)),
             (.752, -.005, across - side * .009, .03, .027, (arm, 2, .65)),
             (.763, -.005, across - side * .012, .022, .021, 2),
@@ -21,11 +21,11 @@ def arms(model, long=False):
         lower = [
             (.422, .015, .016, wrist),
             (.436, .012, .017, (elbow, wrist, .18)),
-            (.478, .002, .021, elbow),
+            (.478, .002, .02, elbow),
             (.521, -.009, .027, elbow),
-            (.543, -.015, .028, (elbow, arm, .08)),
-            (.57, -.024, .024, (elbow, arm, .5)),
-            (.588, -.023, .025, (arm, elbow, .19)),
+            (.543, -.015, .026, (elbow, arm, .08)),
+            (.57, -.024, .022, (elbow, arm, .5)),
+            (.588, -.023, .024, (arm, elbow, .19)),
             (.614, -.02, .028, arm),
             (.64, -.018, .029, arm),
         ]
@@ -37,17 +37,22 @@ def arms(model, long=False):
             if long:
                 lower[0:1] = [(.42, .015, .016, wrist), (.421, .015, .019, wrist),
                               (.43, .013, .02, (elbow, wrist, .4)), (.432, .013, .018, (elbow, wrist, .3))]
-            lower = list(shape_rings(lower, .006))
-            if long:
-                lower = list(shape_rings(lower, .007))
-            cuff = (across + shoulder) / 2
-            model.loft("top", [(.637, -.018, cuff, .032, .029, arm), (.639, -.018, cuff, .033, .03, arm),
-                               (.646, -.018, cuff, .033, .03, arm), (.648, -.018, cuff, .032, .029, arm)],
-                       22, shade=.86)
-        model.loft("top", upper, 24 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
-        model.loft("sleeve", [(height, ahead, across, radius, radius * .9, joint)
-                              for height, ahead, radius, joint in lower], 22 if model.fine else 6,
-                   sculpt=forearm(side, long) if model.fine else None)
+            lower = list(shape_rings(lower, .012))
+        fore = [(height, ahead, across - side * .006 * max(0, (height - .57) / .07),
+                 radius, radius * .9, joint) for height, ahead, radius, joint in lower]
+        if long:
+            # One long sleeve, without a second cuff halfway up the biceps.
+            below, above = forearm(side, True), sleeve(side)
+            model.loft("top", fore[:-1] + upper, 16,
+                       sculpt=lambda x, y, z, a: (below if y < .64 else above)(x, y, z, a))
+        else:
+            if model.fine:
+                upper[0:1] = [(.637, -.018, shoulder, .032, .029, arm),
+                              (.639, -.018, shoulder, .033, .03, arm),
+                              (.646, -.018, shoulder, .033, .03, arm),
+                              (.648, -.018, shoulder, .032, .029, arm)]
+            model.loft("top", upper, 16 if model.fine else 6, sculpt=sleeve(side) if model.fine else None)
+            model.loft("sleeve", fore, 16 if model.fine else 6, sculpt=forearm(side, False) if model.fine else None)
         hand(model, across, side, wrist)
 
 
@@ -68,7 +73,6 @@ def hand(model, across, side, wrist):
                                 (.385, ahead, across, .0055, .008, wrist)], 7)
     else:
         model.oval("skin", (.029, .363, across), (.019, .026, .009), wrist)
-
 
 
 def bare_arms(model):

@@ -14,9 +14,9 @@ from body_glb import write_glb
 
 def torso(model, kind):
     chest, waist, hip, front, depth = {
-        "woman": (.094, .082, .106, .012, .073),
-        "man": (.109, .096, .098, .005, .076),
-        "elder": (.097, .092, .101, .014, .072),
+        "woman": (.096, .078, .106, .009, .073),
+        "man": (.111, .091, .099, .004, .076),
+        "elder": (.101, .098, .101, .012, .074),
         "child": (.087, .078, .088, .008, .067),
     }[kind]
     lean = .016 if kind == "elder" else 0
@@ -26,27 +26,27 @@ def torso(model, kind):
         (.446, -.005, .064, hip * .88, 1),
         (.461, -.003, .069, hip * .93, 1),
         (.49, .001, .075, hip * 1.01, (1, 2, .12)),
-        (.523, .003, .074, waist * 1.055, (1, 2, .4)),
-        (.56, .004, .07, waist, (1, 2, .78)),
-        (.596, .005, .068, waist * 1.02, 2),
-        (.64, front, depth * .98, chest * .97, 2),
+        (.523, .003, .069, waist * 1.07, (1, 2, .4)),
+        (.56, .001, .064, waist, (1, 2, .78)),
+        (.596, .001, .067, waist * 1.055, 2),
+        (.64, front * .58, depth * .966, chest * .925, 2),
         (.675, front, depth, chest, 2),
         (.705, .003, depth * .97, chest * 1.025, 2),
-        (.734, -.003, .064, chest * 1.09, 2),
+        (.734, -.003, .064, chest * 1.055, 2),
         (.753, -.006, .052, .111, 2),
         (.765, -.006, .044, .103, 2),
         (.776, -.004, .039, .071, 2),
         (.79, .002, .034, .04, 2),
     ]
     if not model.fine:
-        rings = [rings[index] for index in (0, 2, 5, 8, 11, 14)]
+        rings = [rings[index] for index in (0, 2, 5, 8, 10, 14)]
     if model.fine:
         rings[-4:] = [(.746, -.005, .059, .113, 2), (.755, -.006, .055, .112, 2), (.763, -.006, .051, .104, 2),
                       (.768, -.005, .049, .095, 2), (.774, -.004, .045, .078, 2), (.78, -.004, .039, .055, 2)]
-        rings = shape_rings(rings)
+        rings = shape_rings(rings, .026)
     model.loft("top", [(height, ahead - lean * max(0, 1 - abs(height - .687) / .12), 0, deep, wide, joint)
-                       for height, ahead, deep, wide, joint in rings], 32 if model.fine else 8, .89,
-               sculpt=shirt(kind) if model.fine else None)
+                       for height, ahead, deep, wide, joint in rings], 22 if model.fine else 8, .975,
+               sculpt=shirt(kind, model.fine))
     if model.fine:
         neck(model, kind)
         return
@@ -61,22 +61,24 @@ def legs(model):
     for side, hip in [(-1, 10), (1, 13)]:
         knee, ankle = hip + 1, hip + 2
         across = side * .051
-        thigh = [(.24, .012, .035, .032375, (hip, knee, .5)), (.263, .01, .037, .036, (hip, knee, .15)),
-                 (.314, .008, .043, .041, hip), (.363, .004, .052, .047, hip), (.401, -.002, .058, .05, hip),
+        thigh = [(.24, .012, .031, .028675, (hip, knee, .5)), (.263, .01, .034, .032, (hip, knee, .15)),
+                 (.314, .008, .044, .042, hip), (.363, .004, .052, .047, hip), (.401, -.002, .058, .05, hip),
                  (.438, -.005, .061, .051, (hip, 1, .32)), (.475, -.006, .049, .042, 1)]
-        calf = [(.046, .001, .024, ankle), (.073, -.002, .022, (knee, ankle, .2)), (.107, -.004, .023, knee),
-                (.148, -.005, .029, knee), (.181, -.003, .033, knee), (.202, .003, .034, knee),
-                (.224, .009, .033, (knee, hip, .25)), (.24, .012, .035, (hip, knee, .5))]
+        calf = [(.046, .001, .024, ankle), (.073, -.002, .019, (knee, ankle, .2)), (.107, -.005, .021, knee),
+                (.148, -.009, .03, knee), (.181, -.006, .034, knee), (.202, .003, .034, knee),
+                (.224, .009, .029, (knee, hip, .25)), (.24, .012, .031, (hip, knee, .5))]
         if not model.fine:
             thigh = [thigh[index] for index in (0, 3, 5, 6)]
             calf = [calf[index] for index in (0, 4, 7)]
         else:
             calf.insert(1, (.052, .001, .0245, ankle))
             thigh, calf = shape_rings(thigh, .009), shape_rings(calf, .009)
+        # No internal caps at the knee. The shared loop has identical weights,
+        # even where shorts change paint from fabric to skin.
         model.loft("lower", [(height, ahead, across, depth, width, joint) for height, ahead, depth, width, joint in thigh],
-                   20 if model.fine else 6, sculpt=leg(side) if model.fine else None)
+                   16 if model.fine else 6, sculpt=leg(side) if model.fine else None, cap_bottom=False)
         model.loft("shin", [(height, ahead, across, radius, radius * .925, joint) for height, ahead, radius, joint in calf],
-                   20 if model.fine else 6, sculpt=leg(side) if model.fine else None)
+                   16 if model.fine else 6, sculpt=leg(side) if model.fine else None, cap_top=False)
         if model.fine:
             shoes(model, across, ankle)
             continue

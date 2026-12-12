@@ -6,7 +6,7 @@ import { accent, hair, lookPart, lower, shin, shoes, skin, sleeve, tinted, trim,
 import { headOf, skullRing } from "./look-person-head.ts";
 import { drawPutBy, drawTrayOnly } from "./look-person-tray.ts";
 import { drawCane, drawScarf, drawUmbrella } from "./look-person-gear.ts";
-import { seatContact, type Frame, type Person, type PersonPose } from "./look-person-traits.ts";
+import { seatContact, type Frame, type Person, type PersonPose, type Physique } from "./look-person-traits.ts";
 import { remapped } from "./look-rest.ts";
 import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
@@ -20,6 +20,26 @@ export const peopleFile = (close: boolean): string => close ? "people-near" : "p
 const still = [gaitKinds.person, 1] as const;
 type Joint = readonly [string, Triple, number];
 type Weights = Map<readonly number[], readonly [number, number]>;
+
+// Morph the same rings on the torso, its clothes and the thigh openings. The
+// width also sets the stance and identifies the cached build. Heads, bags and
+// hand contacts keep the original rig dimensions.
+const builds: Record<Physique, { width: number; hip: number; waist: number; chest: number; belly: number }> = {
+  slim:    { width: .89, hip: -.02, waist: -.06, chest: -.02, belly: -.04 },
+  average: { width: 1, hip: 0, waist: 0, chest: 0, belly: 0 },
+  curvy:   { width: 1.05, hip: .105, waist: -.075, chest: .015, belly: .025 },
+  heavy:   { width: 1.23, hip: .035, waist: .16, chest: .02, belly: .235 },
+  broad:   { width: 1.14, hip: -.075, waist: -.11, chest: .055, belly: -.04 },
+};
+
+function fitBuild(point: Triple, build: typeof builds[Physique]): void {
+  const [x, y, z] = point;
+  const hip = Math.max(0, 1 - Math.abs(y - .445) / .117);
+  const waist = Math.max(0, 1 - Math.abs(y - .555) / .1);
+  const chest = Math.max(0, 1 - Math.abs(y - .682) / .108);
+  point[2] = z * (1 + build.hip * hip + build.waist * waist + build.chest * chest);
+  point[0] = x * (1 + build.hip * hip + build.chest * chest + build.belly * waist * (x > 0 ? 1 : .25));
+}
 
 function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: number): MeshSkin {
   const measures = { armZ: .118 * width, legZ: .051 * width, legR: .049 * width, tune: .095 * width };
@@ -114,7 +134,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   umbrella: boolean | undefined): AuthoredPerson | undefined {
   const level = peopleFile(close), file = bodyModels(level);
   if (!file) return undefined;
-  const width = { slim: .89, average: 1, tall: 1, short: .92, heavy: 1.23, broad: 1.14 }[person.build];
+  const build = builds[person.physique], { width } = build;
   const base = modelSkin(file, pose, width, scale), { rest, measures } = base;
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
@@ -150,6 +170,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
     const authored = name.startsWith("figure") || name === "legs-heels";
+    const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
       + name + variant + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
@@ -173,6 +194,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[0] *= 1 + .59 * cuff;
           raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .59 * cuff;
         }
+        if (fitted && person.physique !== "average") fitBuild(raw, build);
         let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
         else if (onHead) {

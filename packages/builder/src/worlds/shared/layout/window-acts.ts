@@ -23,14 +23,20 @@ export function windowActPose(act: string, p: HeldPose, v: number): HeldPose | u
       p.chest = [.02, 0, -s * .05];
       p.head = [.04, -s * .12, -s * .06];
       return p;
-    case "lean":
+    case "lean": {
       // A shoulder against the frame beside her, the hip out the other way, one hand on it.
       p.root = [0, 0, s * .05];
       p.pelvis = [0, 0, -s * .1];
       p.chest = [0, s * .1, s * .12];
       p.head = [.02, -s * .2, s * .1];
-      p.hands = s < 0 ? [p.hands[0], onHip(1)] : [onHip(-1), p.hands[1]];
+      // Move the hanging wrist with the leaning shoulder. Leaving the hand
+      // at its world-space rest point puts it inside the shifted thigh.
+      const wrist = p.hands[s < 0 ? 0 : 1]!;
+      const reach = "at" in wrist ? Math.abs(wrist.at[2]) : .118;
+      const down = at([.031, -.102, s * (reach + .046)], [-1, -.4, s * .25]);
+      p.hands = s < 0 ? [down, onHip(1)] : [onHip(-1), down];
       return p;
+    }
     case "mirror":
       // A hand mirror held up before her face in the left hand, the right at her hair.
       p.hands = [at([.17, -.03, -.05], [-.3, -1, -.6], [-.6, 0, .4], "head"), at([-.01, .1, .07], [0, -1, 1], [0, 0, -.6], "head")];

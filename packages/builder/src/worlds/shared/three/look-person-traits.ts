@@ -9,6 +9,7 @@ import type { Presentation, ProfileLook, WindowOutfit } from "../../core/index.t
 export type Age = "child" | "adult" | "elder";
 export type PersonPose = "standing" | "seated" | "sleeping";
 export type Build = "slim" | "average" | "broad" | "heavy" | "tall" | "short";
+export type Physique = Exclude<Build, "tall" | "short"> | "curvy";
 export type Garment = "fitted" | "tee" | "hoodie" | "jacket" | "coat" | "dress" | "skirt";
 export type HeadShape = "round" | "oval" | "square" | "long";
 export type HairStyle = HairStyleId;
@@ -26,6 +27,7 @@ export interface Person {
   // A woman or a man: from the profile when it says, else from the id.
   presents: Presentation;
   build: Build;
+  physique: Physique;
   garment: Garment;
   shape: HeadShape;
   hair: HairStyle;
@@ -141,6 +143,9 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
   const height = build === "tall" ? 1.3 : build === "short" ? 1.1 : build === "slim" ? 1.2 : 1.17;
   return {
     age, presents, build, garment, hair, hat, beard,
+    // Height and silhouette vary independently on the fitted meshes.
+    physique: build === "tall" || build === "short" ? pickOf(["slim", "average", "curvy", "broad"] as const, id, 52)
+      : build === "average" && !child && unitOf(id, 53) < .24 ? "curvy" : build,
     shape: woman ? pickOf(["round", "oval", "oval"] as const, id, 37) : pickOf(["round", "oval", "square", "long"] as const, id, 37),
     eyes: child ? pickOf(["round", "wide", "dot"] as const, id, 38)
       : woman ? pickOf(["almond", "round", "wide", "almond"] as const, id, 38) : pickOf(["dot", "round", "almond", "narrow"] as const, id, 38),
