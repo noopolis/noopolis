@@ -326,7 +326,7 @@ export function installPopulationCohorts(
     // This is the end of a train ride outside the city. Keep its exact position
     // without connecting it to a sidewalk that lets commuters walk off the map.
     if (place.at === undefined && world.navigation)
-      place.at = world.navigation.nodes.push([...board.at]) - 1;
+      place.at = world.navigation.nodes.push([...board.at, 0]) - 1;
   }
   for (const placeId of compiled.usedPlaces) {
     if (!world.places[placeId]) {
