@@ -1,12 +1,12 @@
 // An LLM agent's Phone tab in Amsterdam, on the local model: Anneke de Vries thinks on a real model, and the
-// messages she sends over the in-browser Moltnet show in her Chats with no copy. It needs the local model server,
+// messages she sends over the in-browser Moltnet (to Wim Jansen, across town) show in her Chats with no copy. It needs the local model server,
 // so it runs only when NOOPOLIS_LOCAL_MODEL names its OpenAI-style base URL. NOOPOLIS_SHOTS=<folder> saves the shots.
 import assert from "node:assert/strict";
 import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
-import { emptyWorkspace, validateSociety } from "@noopolis/model";
+import { emptyWorkspace, setPhone, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace, technicalDetails } from "../../../scripts/workspace-driver.ts";
@@ -38,7 +38,13 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   const project = validateSociety(registryDocument("society/amsterdam"));
   const anneke = project.people.find((p) => p.id === ID);
   assert.ok(anneke, "Anneke lives in Amsterdam");
-  anneke.goal = "Message Pieter on Moltnet to plan dinner tonight, then answer anyone who writes to you.";
+  const wim = project.people.find((p) => p.id === "wim-jansen");
+  assert.ok(wim, "Wim Jansen lives across town");
+  // A phone message needs a phone: both carry one, and she means to write to someone who is not at home with her.
+  setPhone(anneke, true);
+  setPhone(wim, true);
+  anneke.goal = "Text Wim Jansen on your phone (Moltnet) to ask him to dinner tonight, then answer anyone who writes to you.";
+  project.liveSession = { ...project.liveSession, speed: 30 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -74,7 +80,14 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await page.locator(".phone-mirror").waitFor();
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".agent-phone")?.dataset["run"]) > 0, undefined, { timeout: 600000, polling: 1000 });
+  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".agent-phone")?.dataset["run"]) > 0, undefined, { timeout: 480000, polling: 1000 })
+    .catch(async (error: unknown) => {
+      if (shots) await page.screenshot({ path: join(shots, "debug-amsterdam-wait.png") });
+      const dock = await page.locator(".live-dock").evaluate((el) => JSON.stringify(el.dataset));
+      await openTab(page, "live");
+      const live = await page.locator("#inspector").innerText().then((t) => t.slice(0, 1200));
+      throw Error("WAIT " + dock + " LIVE " + live + " " + String(error).slice(0, 120));
+    });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   await page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name: "Chats" }).click();
   await page.locator(".moltnet-room").first().click();
