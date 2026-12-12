@@ -12,7 +12,7 @@ import { bubblesShown, FADE_MS, hasSpeech, nearEnough, onePerSpeaker, shownLines
 import { placeSpeech, type SpeechBox, type SpeechSpot } from "./city-speech-place.ts";
 
 // Robot head top and the bottom of its face, in body heights (robot-body-head.ts).
-const HEAD_TOP = 1.18, FACE_BOTTOM = 0.72, SLEEPING_HEAD_TOP = 0.65;
+const HEAD_TOP = 1.18, FACE_BOTTOM = 0.72;
 const HEAD_GAP_PX = 6, TAIL_PX = 7;
 // Faces clear of bubbles are those of robots drawn at least this many pixels tall.
 const TEXT_MIN_PX = 4;
@@ -172,9 +172,9 @@ export function citySpeechOverlay(layer: HTMLElement, society: Society, ui: City
     const speakers: Speaking[] = [];
     const where = (id: string): { inView: boolean; px: number; x: number; y: number; face: Occupied } | null => {
       const pose = agentPose?.(id);
-      if (!pose?.at || pose.offstage) return null;
+      if (!pose?.at || pose.offstage || pose.posture === "sleeping") return null;
       const scale = pose.scale ?? 1, [px = 0, py = 0, pz = 0] = pose.at;
-      const top = camera.project([px, py + (pose.posture === "sleeping" ? SLEEPING_HEAD_TOP : HEAD_TOP) * scale, pz]);
+      const top = camera.project([px, py + HEAD_TOP * scale, pz]);
       const chin = camera.project([px, py + FACE_BOTTOM * scale, pz]);
       const robotPx = 1.2 * scale * camera.scale;
       const inView = !pose.inside || Boolean(inside && pose.inside.id === inside.id && pose.inside.floor === inside.index);

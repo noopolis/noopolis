@@ -103,6 +103,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
     };
 
   const say: Handler = async (params) => {
+      if (world.sleeping(agentId)) return "You are asleep.";
       const said = str(params, "text");
       if (!said) return "Say something: text is empty.";
       const toName = str(params, "to");
