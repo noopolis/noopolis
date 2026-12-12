@@ -2,7 +2,7 @@
 // Daimon owns their names, argument shapes and descriptions, the same every turn for every agent; this file is the
 // browser world's port behind them. Only the targets change, and they live in the wake text, not in the schemas.
 // Out of reach is an answer, not a missing tool: a verb that cannot happen says why in plain words.
-import { findItem, isVolume, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
+import { findItem, isVolume, MOLTNET, readItemRef, reachableNetworks, removeItem, type NetworkReach, type NetworkSpec } from "@noopolis/model";
 import type { AgentTool, MoltnetTransport, SocietyModule } from "./society-payload.ts";
 import type { World } from "./society-world.ts";
 import { networkRoom } from "./society-networks.ts";
@@ -96,7 +96,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
           const { lines, total } = await roomLines(room, from ? Math.max(0, cursor - READ) : cursor);
           world.setCursor(agentId, room, total);
           const theirs = lines.filter((line) => !line.startsWith(world.nameOf(agentId) + ":"));
-          if (theirs.length) out.push("To your phone:", ...theirs.map((line) => "- " + line));
+          if (theirs.length) out.push("To your phone, on " + MOLTNET + ":", ...theirs.map((line) => "- " + line));
         }
       }
       return out.length ? out.join("\n") : from ? "Nothing in " + from + "." : "Nothing new.";
@@ -116,7 +116,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         world.log("phone", { agent: agentId, to, text: said });
         options.acted(agentId, "texts " + world.nameOf(to) + ": “" + said + "”");
         options.wake(to, "a message");
-        return "Sent to " + world.nameOf(to) + "'s phone.";
+        return "Sent to " + world.nameOf(to) + " on " + MOLTNET + ".";
       }
       if (on) {
         const nets = reach();
@@ -128,7 +128,7 @@ export function verbTools(options: VerbOptions, agentId: string): VerbTool[] {
         return "Posted on " + net.name + ".";
       }
       const place = world.placeOf(agentId);
-      if (!place) return "You are on the move. Say it when you get there, or send it with on: phone.";
+      if (!place) return "You are on the move. Say it when you get there, or send it on " + MOLTNET + " with on: phone.";
       const volume = isVolume(str(params, "volume")) ? str(params, "volume") as "whisper" | "normal" | "shout" : "normal";
       const { heardBy } = world.speak(agentId, said, volume, to);
       options.said(agentId, place.id, said);
