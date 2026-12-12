@@ -64,36 +64,6 @@ function nearObserver(x: number, z: number, avoid: readonly (readonly [number, n
   return false;
 }
 
-/** Map-edge rail portals can sit away from the main walk component; snap them to the nearest pedestrian node. */
-function bindPortalWalkNodes(
-  world: LiveWorld,
-  usedPlaces: readonly string[],
-  bakedById: ReadonlyMap<string, BakedPopulationPlace>,
-): void {
-  const nodes = world.navigation && Array.isArray(world.navigation.nodes) ? (world.navigation.nodes as number[][]) : undefined;
-  if (!nodes?.length) return;
-  for (const placeId of usedPlaces) {
-    if (!placeId.startsWith("map-portal-")) continue;
-    const place = world.places?.[placeId];
-    if (!place || place.at !== undefined) continue;
-    const baked = bakedById.get(placeId);
-    const target = baked?.at;
-    if (!target || target.length < 3) continue;
-    let bestIdx: number | undefined;
-    let bestDist = Infinity;
-    for (let i = 0; i < nodes.length; i++) {
-      const pose = nodes[i];
-      if (!pose || pose.length < 3) continue;
-      const dist = Math.hypot(pose[0]! - target[0]!, pose[2]! - target[2]!);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
-    if (bestIdx !== undefined) place.at = bestIdx;
-  }
-}
-
 function bindPlaceWalkNodes(
   world: LiveWorld,
   session: SessionSettings,
@@ -352,7 +322,11 @@ export function installPopulationCohorts(
   world.places ??= {};
   for (const board of boards) {
     const id = `map-portal-${board.origin.portal}`;
-    world.places[id] ??= { label: board.origin.portal };
+    const place = world.places[id] ??= { label: board.origin.portal };
+    // This is the end of a train ride outside the city. Keep its exact position
+    // without connecting it to a sidewalk that lets commuters walk off the map.
+    if (place.at === undefined && world.navigation)
+      place.at = world.navigation.nodes.push([...board.at]) - 1;
   }
   for (const placeId of compiled.usedPlaces) {
     if (!world.places[placeId]) {
@@ -370,7 +344,6 @@ export function installPopulationCohorts(
     ...transitEndpointPlaces(world),
   ])].sort();
   bindPlaceWalkNodes(world, session, streets, bindPlaces, bakedById, observers);
-  bindPortalWalkNodes(world, bindPlaces, bakedById);
 
   world.movement = { ...world.movement, walk_speed: Math.min(3, Math.max(0.3, round3(1.34 * speedScale))) };
   if (Object.keys(compiled.instruments).length) world.instruments = { ...world.instruments, ...compiled.instruments };
