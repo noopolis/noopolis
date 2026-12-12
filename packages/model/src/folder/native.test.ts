@@ -11,8 +11,8 @@ import { BoundaryError } from "./fsafe.ts";
 import { readSource } from "./import.ts";
 import { nativeWorldFiles } from "./native.ts";
 
-test("nativeWorldFiles accepts Simfile 0.1 and 0.2 for root, board and preview worlds", async () => {
-  for (const version of ["0.1", "0.2"] as const) {
+test("nativeWorldFiles accepts Simfile 0.1, 0.2 and 0.3 for root, board and preview worlds", async () => {
+  for (const version of ["0.1", "0.2", "0.3"] as const) {
     const society = demo();
     const unmapped = new Set<string>();
     const files: Record<string, string> = {
@@ -26,7 +26,7 @@ test("nativeWorldFiles accepts Simfile 0.1 and 0.2 for root, board and preview w
         "  tick: 1s",
         "world:",
         "  id: district",
-        ...(version === "0.2"
+        ...(version !== "0.1"
           ? ["actors:", "  ada:", "    policy: agent", "    entity: entity:ada", "    senses: [sense:board]"]
           : ["  grants:", "    ada:", "      entity: entity:ada", "      senses: [sense:board]"]),
         "",
@@ -49,7 +49,7 @@ test("nativeWorldFiles rejects unsupported Simfile versions and sidecars", async
   const unmapped = new Set<string>();
   await nativeWorldFiles(
     society,
-    async (rel) => (rel === "Simfile" ? 'simfile_version: "0.3"\nname: next\nclock: { seed: s, tick: 1s }\n' : undefined),
+    async (rel) => (rel === "Simfile" ? 'simfile_version: "0.4"\nname: next\nclock: { seed: s, tick: 1s }\n' : undefined),
     unmapped,
   );
   assert.equal(society.worldFiles, undefined);
@@ -61,7 +61,7 @@ test("nativeWorldFiles rejects unsupported Simfile versions and sidecars", async
       badPreview,
       async (rel) => {
         if (rel === "live-session.json") return JSON.stringify({ version: 1, world: "preview/Simfile", ticks: 5, startMinute: 0 });
-        if (rel === "preview/Simfile") return 'simfile_version: "0.3"\nspawnfile: ../Spawnfile\nclock: { seed: s, tick: 1s }\n';
+        if (rel === "preview/Simfile") return 'simfile_version: "0.4"\nspawnfile: ../Spawnfile\nclock: { seed: s, tick: 1s }\n';
         return undefined;
       },
       new Set(),
