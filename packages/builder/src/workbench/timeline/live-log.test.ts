@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { Society } from "@noopolis/model";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
-import { lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
+import { lawLine, lawLogLine, lawParts, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { strFromU8, unzipSync } from "fflate";
 import { dayCaption, eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
 
@@ -253,4 +253,12 @@ test("the day caption counts the run's days from its clock and names the weekday
   assert.equal(dayCaption((4 * 1440 + 960 - 420) * 4, run), "Friday, day 5");
   assert.equal(dayCaption((5 * 1440 + 600 - 420) * 4, run), "Saturday, day 6");
   assert.equal(dayCaption((7 * 1440 - 420) * 4, run), "Monday, day 8");
+});
+
+test("a worker handover reports each scheduled law change once in the current history", () => {
+  const change = (id: string, tick: number): LawEntry => ({ tick, event: { version: 1, rule: undefined,
+    change: { kind: "repeal", id, day: 0, time: "06:16", by: "senator", ruleId: id } } });
+  const first = change("repeal-water", 2), repeated = change("repeal-water", 3), other = change("repeal-fine", 3);
+  assert.deepEqual(newLawEntries([first], [repeated, other, other]), [other]);
+  assert.deepEqual(newLawEntries([], [first, repeated]), [first]);
 });

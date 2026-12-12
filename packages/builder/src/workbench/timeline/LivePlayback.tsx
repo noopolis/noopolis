@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
 import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
 import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
@@ -231,17 +231,18 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
-        const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
+        const prior = resetLog ? [] : lawHistory.current;
+        const passed = newLawEntries(prior, data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; }));
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
         if (checkpoint) {
           restored.current = true;
           timelineHistory.current.restore(checkpoint.timeline, checkpoint.tick, checkpoint.loop);
           replay.restore(checkpoint.log, tick);
-          lawHistory.current = checkpoint.laws;
+          lawHistory.current = newLawEntries([], checkpoint.laws);
         } else {
           replay.record(data, lines);
-          lawHistory.current = [...(resetLog ? [] : lawHistory.current), ...passed].slice(-1000);
+          lawHistory.current = [...prior, ...passed].slice(-1000);
         }
         const timeline = checkpoint?.timeline ?? timelineHistory.current.record(data.frame, data.localMinute, data.events, input);
         setTimelineSnap(timeline);
