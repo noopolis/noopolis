@@ -73,7 +73,9 @@ test("the facts say why the family is there and what happens there, and a line m
   assert.equal(groundedMessage("I'm at the church, the organ recitals start soon. See you, Greet!", reply), "I'm at the church, the organ recitals start soon. See you, Greet!");
   // A guidebook line or the facts read back is no message.
   for (const line of ["Oude Kerk is the oldest church in the city.", "The oldest church in the city, with services and recitals.",
-    "I am here. The oldest church in the city: services and organ recitals!"])
+    "I am here. The oldest church in the city: services and organ recitals!", "the oldest church, a quiet nave.",
+    // Nor is someone already there on their way, or a line about another as if from outside.
+    "Walking to Oude Kerk for my church volunteer work.", "I'm at the church. Greet is here, see you!"])
     assert.equal(groundedMessage(line, reply), null, line);
 });
 

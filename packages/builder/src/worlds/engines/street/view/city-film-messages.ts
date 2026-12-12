@@ -47,8 +47,9 @@ const OPENERS: ReadonlySet<string> = new Set([...PLAIN, ...("leaving heading com
   "sure great see say tell love thanks thank hi hey hello home here ready me my mine you you'll you're be can will can't don't won't " +
   "safe have enjoy wait save sounds glad nice happy bye").split(" ")]);
 
-// A guidebook line rather than a message: it opens on a place or a person as its subject ("Oude Kerk is the oldest...").
-const DESCRIBES = /^(the|a|an)\s|^\p{Lu}[\p{L}']*(\s\p{Lu}[\p{L}']*)*\s(is|are|was|were)\s/u;
+// A guidebook line rather than a message: a sentence that opens on a place or a person as its subject ("Oude Kerk is
+// the oldest...", "The oldest church...", "Greet is here").
+const describes = (sentence: string): boolean => /^(the|a|an)\s/i.test(sentence) || /^\p{Lu}[\p{L}']*(\s\p{Lu}[\p{L}']*)*\s(is|are|was|were)\s/u.test(sentence);
 // How many words in a row a line may share with a fact before it is the fact read back, not a message. Names do not
 // count: any line may name the place.
 const COPIED = 5;
@@ -77,7 +78,7 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   if (!/^\p{Lu}/u.test(line)) return null;
   const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
   if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
-  if (DESCRIBES.test(line) || copies(line, message.facts)) return null;
+  if (sentences.some(describes) || copies(line, message.facts)) return null;
   // A line with no concrete detail (where, someone's work there, what happens there) is small talk, not the film's.
   if (BLAND.test(line) || !message.details.some(word => said.has(word))) return null;
   const now = wordsOf([...message.facts, message.from.name, ...message.to.map(t => t.name)].join(" "));
