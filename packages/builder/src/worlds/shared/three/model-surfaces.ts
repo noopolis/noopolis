@@ -123,6 +123,11 @@ export class ModelSurfaces {
   async warm(renderer: WebGLRenderer): Promise<void> {
     if (this.uniforms.surfaceAtlas.value || this.disposed) return;
     try {
+      // KTX2Loader probes these formats on import completion. Cache the answers before
+      // compileAsync queues the shaders, or getExtension blocks behind their compilation.
+      for (const name of ["WEBGL_compressed_texture_astc", "WEBGL_compressed_texture_etc1", "WEBGL_compressed_texture_etc",
+        "WEBGL_compressed_texture_s3tc", "EXT_texture_compression_bptc", "WEBGL_compressed_texture_pvrtc", "WEBKIT_WEBGL_compressed_texture_pvrtc"])
+        renderer.extensions.has(name);
       const { loadSurfaces } = await import("./basis-surfaces.ts");
       const [surface, radiance] = await loadSurfaces(renderer);
       if (this.disposed || this.uniforms.surfaceAtlas.value) {
