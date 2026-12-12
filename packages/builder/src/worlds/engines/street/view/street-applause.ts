@@ -9,13 +9,13 @@
 // Sound: the engine has no audio path. `now` is the hook an audio layer reads each frame: how many clap, cheer and bang
 // pots, and whether a car horn sounds.
 import { applauseNear, sceneDate, type ApplauseOccasion, type ApplauseStyle, type Society } from "@noopolis/model";
-import type { HomeAct, Point2 } from "../../../shared/layout/index.ts";
+import type { HomeAct } from "../../../shared/layout/index.ts";
 import type { OpenWindows } from "../../../shared/three/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
-import { openWindowGrid, windowSpots, type WindowSpot } from "../three/facade-window-spots.ts";
+import { openWindowGrid, windowSpots, type OpenedHome, type WindowSpot } from "../three/facade-window-spots.ts";
 import type { StreetPose } from "../three/street-movement.ts";
 
 /** What the applause sounds like this frame: its custom, how it is kept, and how many neighbours do what; and the
@@ -88,10 +88,11 @@ interface Night { key: string; people: Neighbour[]; from: number; to: number; ro
 /** The applause around a street scene's home, or one that never shows where no date, city or custom gives one. */
 export function streetApplause(city: StreetScene, project: Society, scale: number): StreetApplause {
   const timeZone = city.mapCity ? cityById(city.mapCity).definition.timeZone : undefined, start = project.liveSession?.date;
-  const homes: Point2[] = [...city.places.values()].filter((site) => site.kind === "house").map((site) => [site.building.x, site.building.z]);
+  const homes: OpenedHome[] = [...city.places.values()].filter((site) => site.kind === "house")
+    .map((site) => ({ at: [site.building.x, site.building.z], floorY: site.building.frame?.levels[site.floor] ?? 0 }));
   let now: ApplauseNow | undefined, spots: WindowSpot[] | undefined, night: Night | undefined;
   const none: StreetApplause = { poses: () => [], now: undefined };
-  const centre = homes[0];
+  const centre = homes[0]?.at;
   if (!timeZone || !start || !centre || !city.mapCity) return none;
   const mapCity = city.mapCity;
   return {

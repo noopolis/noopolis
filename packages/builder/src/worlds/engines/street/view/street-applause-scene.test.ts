@@ -26,6 +26,9 @@ test("Almagro's block claps at 21:00 on 25 March 2020 from opened windows and ba
   const poses = applause.poses(...run(21 * 60 + 1.6)), rooms = poses.filter((p) => String(p.vehicleModel).startsWith("window-room"));
   const landmark = poses.filter((p) => p.mode === "walk" && p.id.includes(".lm.")).length;
   assert.ok(landmark > 0 && rooms.length === peak - landmark && rooms.every((room) => room.standsOn !== undefined));
+  // Mara and Julián live in Palacio Raggio: the view cuts it open at their floor, so its balconies stand empty from there up.
+  const home = city.places.get("home-mara-julian")!, floorY = home.building.frame!.levels[home.floor]!;
+  assert.ok(poses.filter((p) => p.mode === "walk" && p.id.includes(".lm.")).every((p) => (p.at?.[1] ?? 0) < floorY), "nobody over the cut");
   assert.equal(applause.poses(...run(20 * 60 + 59.95)).filter((p) => String(p.vehicleModel).startsWith("window-room")).length, starting);
   const open = applause.now?.open;
   assert.ok(open && open.bits.some((b) => b > 0) && applause.now?.custom === "ar-aplauso-21");
