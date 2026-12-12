@@ -110,7 +110,13 @@ test("a crowd compiles later: an early ask answers without the crowd, and each i
   try {
     const project = validateSociety(registryDocument("society/amsterdam-ndsm"));
     const whole = prepareSession(project), without = prepareSession(project, false);
-    assert.ok(whole.input?.world.includes("cohorts") && !without.input?.world.includes("cohorts"), "only the whole session places the crowd");
+    assert.equal(whole.error, undefined);
+    assert.equal(without.error, undefined);
+    const traffic = ["city-taxis", "delivery-vans"];
+    assert.deepEqual(without.input?.cohortIds, traffic, "only the city's vehicle cohorts run before the population arrives");
+    const cohorts = whole.input?.cohortIds ?? [];
+    for (const id of traffic) assert.ok(cohorts.includes(id));
+    for (const id of ["ferry-commuters", "wharf-visitors"]) assert.ok(cohorts.some(name => name === id || name.startsWith(id + "-")), id);
     assert.equal(without.crowdLater, true);
     assert.equal(JSON.stringify(await ask(project, true)), JSON.stringify(without), "the session without its crowd");
     assert.equal(JSON.stringify(await ask(project, false)), JSON.stringify(whole));
