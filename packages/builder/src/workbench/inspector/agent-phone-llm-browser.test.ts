@@ -10,7 +10,7 @@ import { emptyWorkspace, setPhone, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace, technicalDetails, testProviders } from "../../../scripts/workspace-driver.ts";
-import { closeUp, follow } from "./agent-phone-test-support.ts";
+import { closeUp, follow, turn } from "./agent-phone-test-support.ts";
 
 const app = new URL("../../../dist/offline.html", import.meta.url);
 const baseUrl = process.env["NOOPOLIS_LOCAL_MODEL"];
@@ -103,8 +103,10 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await page.getByRole("button", { name: "Pause live simulation" }).click();
   // Her phone in her hand in the world, the same screen as the tab's mirror.
   if (!baseUrl) assert.equal(await page.locator(".phone-mirror").getAttribute("data-hold"), "hand");
+  // A street tree hides her window from the default side: a quarter turn shows her facing the camera.
   await follow(page, NAME);
-  await closeUp(page, ID, shots, "11-amsterdam-llm-phone-close");
+  await turn(page, 90);
+  await closeUp(page, ID, shots, "11-amsterdam-llm-phone-close", 8);
   if (shots) await page.screenshot({ path: join(shots, "11-amsterdam-llm-world.png") });
   await page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name: "Chats" }).click();
   await page.locator(".moltnet-room").first().click();
