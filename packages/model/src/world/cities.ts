@@ -336,6 +336,11 @@ export const cityDefinitionSchema = z.strictObject({
       stretches: z.array(stretchSchema).optional(),
       uses: z.array(z.string().min(1)).min(1),
       frontReach: z.number().positive().optional(),
+      // The window rooms themselves, each where a mapped point stands (an OpenStreetMap node id and its position):
+      // when given, only the facade bays at these points light up, not every front along the streets.
+      rooms: z.array(z.strictObject({ osm: z.number().int().positive(), at: latLon })).optional(),
+      // Where the rooms' positions come from, credited with the city's map.
+      source: z.string().min(1).optional(),
     })),
     // Stacked lit screens and billboards on the facades facing the named open spaces (Times Square's plazas) within
     // `reach` units, from the shopfronts up to `rise` units over the ground floor.

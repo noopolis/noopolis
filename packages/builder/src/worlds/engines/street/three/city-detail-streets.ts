@@ -193,7 +193,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
             const p0 = lerp2(a, b, at(from)), p1 = lerp2(a, b, at(j));
             const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
             edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
-            if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards);
+            if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards, (x, z) => index.inBuilding(x, z));
             from = -1;
           }
         }

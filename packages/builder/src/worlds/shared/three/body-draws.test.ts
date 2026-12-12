@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vitest";
+import assert from "node:assert/strict";
+import { describe, expect, it, test } from "vitest";
 import type { InterleavedBufferAttribute } from "three";
-import { BodyDraws } from "./body-draws.ts";
+import { BodyDraws, idleFrames } from "./body-draws.ts";
 import type { BodyInstance } from "./scene-frame.ts";
 
 const shape = new Float32Array(18);
-const body = (fields: Partial<BodyInstance>): BodyInstance =>
+const body = (fields: Partial<BodyInstance> = {}): BodyInstance =>
   ({ shape, at: [1, 2, 3], scale: .5, turn: [0, 1], step: .25, ink: [.1, .2, .3], deformation: null, ...fields });
 const stream = (geometry: ReturnType<BodyDraws["draw"]>[number]): Float32Array =>
   (geometry.getAttribute("itemAtScale") as InterleavedBufferAttribute).data.array as Float32Array;
@@ -24,4 +25,18 @@ describe("body draws", () => {
     draws.end();
     draws.dispose();
   });
+});
+
+test("a body shape out of view keeps its geometry a while, so coming back uploads nothing again", () => {
+  const draws = new BodyDraws();
+  const frame = (bodies: BodyInstance[]) => { draws.begin(); const drawn = draws.draw(bodies); draws.end(); return drawn; };
+  const [first] = frame([body()]);
+  let disposed = false;
+  first!.addEventListener("dispose", () => { disposed = true; });
+  for (let i = 0; i < idleFrames; i++) frame([]);
+  assert.ok(!disposed);
+  assert.equal(frame([body()])[0], first, "the same geometry draws it again");
+  for (let i = 0; i <= idleFrames; i++) frame([]);
+  assert.ok(disposed, "unused for longer, it is let go");
+  draws.dispose();
 });

@@ -12,12 +12,13 @@ import { surfaceLight } from "./robot-body-geometry.ts";
 import type { Carry } from "./people-motion.ts";
 import { drawPortrait, portraitGlasses } from "./look-portrait.ts";
 import { finishPerson } from "./person-surface.ts";
+import { lingeriePaint } from "./look-lingerie.ts";
 import type { FaceExpression } from "../../core/index.ts";
 
 export const peopleFile = (close: boolean): string => close ? "people-near" : "people-mid";
 const still = [gaitKinds.person, 1] as const;
 type Joint = readonly [string, Triple, number];
-type Weights = NonNullable<MeshSkin["weights"]>;
+type Weights = Map<readonly number[], readonly [number, number]>;
 
 function modelSkin(file: GlbModels, pose: PersonPose, width: number, scale: number): MeshSkin {
   const measures = { armZ: .118 * width, legZ: .051 * width, legR: .049 * width, tune: .095 * width };
@@ -67,22 +68,37 @@ function skull(person: Person, [ahead, height, across]: Triple): Triple {
     .8 + (line - .8) * size, across * width * .96 / originalWidth * size * flare];
 }
 
+// The bones of a part's points as the drawing set them, kept as a buffer of two floats a corner, in face order, for the
+// GPU. Only drawing on the CPU (the software painter, a name over a head) asks for them by point: then, and only for
+// that part, they are read back from the buffer, into a plain map that goes with the part. A weak map of every point
+// of every close-up body would hold hundreds of thousands of weak entries, which slow every full garbage collection.
 function weightedPart(key: string, base: MeshSkin, draw: (sink: MeshSink, weights: Weights) => void): CityMesh {
-  const weights: Weights = new WeakMap();
+  const weights: Weights = new Map();
   const mesh = lookPart(key, still, (sink) => draw(sink, weights), true);
   if (!mesh.skin) {
     // A negative red is the shirt tint. Its original magenta marker's blue no longer carries paint.
     const vertices = mesh.vertices;
     for (let i = 3; i < vertices.length; i += 6) if (vertices[i]! < 0) vertices[i + 2] = 0;
-    const buffer = new Float32Array(mesh.vertexCount * 2);
+    const buffer = new Float32Array(mesh.vertexCount * 2), faces = mesh.faces;
     let offset = 0;
-    for (const face of mesh.faces) for (const point of face.points) {
+    for (const face of faces) for (const point of face.points) {
       buffer.set(weights.get(point)!, offset);
       offset += 2;
     }
-    mesh.skin = { ...base, weights, buffer };
+    let byPoint: Weights | undefined;
+    mesh.skin = Object.defineProperty({ ...base, buffer }, "weights", { get: () => byPoint ??= pointWeights(faces, buffer) });
   }
   return mesh;
+}
+
+function pointWeights(faces: CityMesh["faces"], buffer: Float32Array): Weights {
+  const weights: Weights = new Map();
+  let offset = 0;
+  for (const face of faces) for (const point of face.points) {
+    weights.set(point, [buffer[offset]!, buffer[offset + 1]!]);
+    offset += 2;
+  }
+  return weights;
 }
 
 export interface AuthoredPerson {
@@ -121,10 +137,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
       if (weight) jaw?.set(fitted, weight);
       return fitted;
     });
+  const underwear = person.lingerie;
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
+    const repaint = underwear && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant, base, (sink, weights) => {
+      + name + variant + (repaint ? "/lingerie" + underwear.stockings : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -163,7 +181,8 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
         return value;
       });
       for (let index = 0; index < indices.length; index += 3) {
-        const vertex = indices[index]!, paint = source.parts[partOf[vertex]!]!;
+        const vertex = indices[index]!, own = source.parts[partOf[vertex]!]!;
+        const paint = repaint ? repaint(own, (positions[vertex * 3 + 1]! + positions[indices[index + 1]! * 3 + 1]! + positions[indices[index + 2]! * 3 + 1]!) / 3) : own;
         if (lying && paint === "eye") continue;
         const triangle = [points[vertex]!, points[indices[index + 1]!]!, points[indices[index + 2]!]!];
         const a = fields[vertex * 4]!, b = fields[indices[index + 1]! * 4]!, c = fields[indices[index + 2]! * 4]!;

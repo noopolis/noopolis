@@ -8,25 +8,14 @@
 // buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
 // stands in for it draws until it can. No DOM and no three.js.
 import type { AxisView } from "../layout/index.ts";
-import { eyeScale, eyeTileDistance, viewFootprint, type TileBox, type TileProp } from "./map-tiles-view.ts";
+import type { WorkSteps } from "../../core/index.ts";
+import { eyeScale, eyeTileDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
+import { MapTile, TileBuilds, type TileData } from "./map-tile.ts";
+
+export { MapTile, levelSteps, type TileData, type TileSpan } from "./map-tile.ts";
 
 export type { TileBox } from "./map-tiles-view.ts";
-// The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
-export type TileSpan = readonly [number, number, number, number];
-
-// A tile's drawing: six-float vertices (x, y, z, r, g, b; a negative blue marks a lamp), ten-float facade vertices
-// (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
-// tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
-export interface TileData {
-  props?: readonly TileProp[];
-  flats: Float32Array;
-  facades?: Float32Array;
-  ground?: Float32Array;
-  layers?: readonly number[];
-  spans?: ReadonlyMap<number, TileSpan>;
-}
-
 // The night light of a map baked once into a four-channel texture over its ground: the light the lamps and the red
 // windows throw on the ground round them (first and second), sampled by every lit surface by its x and z, and where
 // those lights themselves are (third and fourth), which the water mirrors.
@@ -57,8 +46,9 @@ export interface TileLevel {
   readonly ceiling: number;
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
-  // The same drawing for the same tile every time.
+  // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
   build(column: number, row: number): TileData;
+  buildInSteps?(column: number, row: number): WorkSteps<TileData>;
   // True while a tile's part of the map is still on its way (asking for it); its stand-in draws meanwhile.
   pending?(column: number, row: number): boolean;
 }
@@ -82,41 +72,6 @@ export interface TileSource {
   step?(deadline: number): void;
   // A count that changes whenever tile boxes may have changed (a part of the map came in or went).
   generation?(): number;
-}
-
-// One built tile. Its arrays go to the renderer once (`take`); it keeps their sizes and the building spans.
-export class MapTile {
-  readonly level: number;
-  readonly column: number;
-  readonly row: number;
-  readonly flats: number;
-  readonly facades: number;
-  readonly ground: number;
-  readonly groundFloats: number;
-  // Where each ground layer starts, in vertices, then where the last ends.
-  readonly layers: readonly number[];
-  readonly spans: ReadonlyMap<number, TileSpan> | null;
-  readonly props: readonly TileProp[];
-  private data: TileData | null;
-  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
-    [this.level, this.column, this.row] = [level, column, row];
-    this.data = data;
-    this.props = data.props ?? [];
-    this.flats = data.flats.length / 6;
-    this.facades = (data.facades?.length ?? 0) / facadeFloats;
-    this.groundFloats = groundFloats;
-    this.ground = (data.ground?.length ?? 0) / groundFloats;
-    this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
-    this.spans = data.spans?.size ? data.spans : null;
-  }
-  get vertices(): number { return this.flats + this.facades + this.ground + this.props.length * 3; }
-
-  // The vertex arrays, handed over once; null after.
-  take(): { flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null } | null {
-    const data = this.data;
-    this.data = null;
-    return data && { flats: data.flats, facades: data.facades?.length ? data.facades : null, ground: data.ground?.length ? data.ground : null };
-  }
 }
 
 // What a frame draws, in level order, and the tiles dropped since the last frame, whose GPU buffers can go. A tile
@@ -163,6 +118,7 @@ export class MapTiles {
   private readonly idle: number;
   private readonly now: () => number;
   private readonly resident = new Map<number, Resident>();
+  private readonly building = new TileBuilds();
   private readonly boxes = new Map<number, TileBox | null>();
   private readonly grids: { columns: number; rows: number }[];
   // Levels another stands in for are never dropped: they are what the map falls back on.
@@ -214,6 +170,7 @@ export class MapTiles {
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
       this.boxes.clear();
+      this.building.clear();
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
     const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
@@ -268,18 +225,22 @@ export class MapTiles {
       }
     });
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
-    let full = this.evict(frame, released), made = 0;
-    const standIns = new Set(first);
-    for (const key of new Set([...first, ...later])) {
+    let full = this.evict(frame, released), made = 0, spent = false;
+    const standIns = new Set(first), over = (): boolean => this.now() - start > this.slice;
+    // A tile half built in an earlier frame goes on first.
+    for (const key of [...new Set([...first, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
       if (this.resident.has(key)) continue;
-      if ((full && !standIns.has(key)) || (made && this.now() - start + this.typical > this.slice)) {
+      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > this.slice)) {
         this.waiting += full ? 0 : 1;
         continue;
       }
       const level = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[level]!;
       const column = place % columns, row = Math.floor(place / columns);
-      const began = this.now(), tile = new MapTile(level, column, row, this.source.levels[level]!.build(column, row), 10, this.source.groundFloats ?? 7);
+      const began = this.now(), data = this.building.build(key, this.source.levels[level]!, column, row, over);
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
+      // A tile built in steps whose slice ran out goes on in the next frame.
+      if (!data) { spent = true; this.waiting++; continue; }
+      const tile = new MapTile(level, column, row, data, 10, this.source.groundFloats ?? 7);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
@@ -306,6 +267,7 @@ export class MapTiles {
   clear(): MapTile[] {
     const tiles = [...this.resident.values()].map((held) => held.tile);
     this.resident.clear();
+    this.building.clear();
     this.fades?.clear();
     this.total = this.waiting = 0;
     return tiles;

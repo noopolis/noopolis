@@ -16,8 +16,13 @@ export function linesKerbs(city: string, kind: string): boolean {
   return city === "amsterdam" && kind === "street";
 }
 
-/** A row of bollards along the kerb run a to b, set in toward `inward` (any point on the sidewalk side). */
-export function kerbBollards(sink: BackdropSink, a: Point2, b: Point2, inward: Point2, y: number, body: Rgb, cap: Rgb): number {
+// How far round its centre a post must find open ground: its own radius and a little more.
+const CLEAR = 0.08;
+
+/** A row of bollards along the kerb run a to b, set in toward `inward` (any point on the sidewalk side). Where a narrow
+ * street's kerb runs into a building (`walled`), the post there is left out so it never stands in a room. */
+export function kerbBollards(sink: BackdropSink, a: Point2, b: Point2, inward: Point2, y: number, body: Rgb, cap: Rgb,
+  walled: (x: number, z: number) => boolean = () => false): number {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz), count = Math.floor(length / BOLLARD_GAP);
   if (count < 1) return 0;
   const mid = lerp2(a, b, 0.5), ux = dx / length, uz = dz / length;
@@ -25,6 +30,7 @@ export function kerbBollards(sink: BackdropSink, a: Point2, b: Point2, inward: P
   const nx = -uz * side * INSET, nz = ux * side * INSET, yaw = Math.atan2(dz, dx);
   for (let j = 0; j < count; j++) {
     const p = lerp2(a, b, (j + 0.5) / count), x = p[0] + nx, z = p[1] + nz;
+    if ([[0, 0], [CLEAR, 0], [-CLEAR, 0], [0, CLEAR], [0, -CLEAR]].some(([ox, oz]) => walled(x + ox!, z + oz!))) continue;
     if (!streetProp(sink, "bollard", x, y, z, yaw, HEIGHT / .84)) post(sink, x, y, z, Math.cos(yaw), Math.sin(yaw), body, cap);
   }
   return count;

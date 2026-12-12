@@ -3,8 +3,9 @@
 // wall's shaded colour, and the facade coordinates (along the wall in bays, height above the building's floor, the
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
-import { lamplight } from "../layout/index.ts";
+import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
+import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { lodFadeChunk, skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
 import { sunFragmentChunk, sunVertexChunk } from "./sun-chunks.ts";
@@ -20,7 +21,7 @@ export interface FacadeCode {
   // A building's seed, any non-negative integer (only its low bits are kept).
   seed: number;
   style: FacadeStyleId;
-  // Ground-floor windows that glow red after dusk.
+  // A ground-floor bay drawn as a red-light window door (layout/red-door.ts), the room behind it glowing after dusk.
   red: boolean;
   // Width of one window column in units.
   bay: number;
@@ -110,6 +111,7 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
+${facadeInteriorChunk}
 ${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
@@ -128,7 +130,7 @@ void main(){
   float shadowVis=1.;
   float wx=fwidth(along)*bay+1e-4,wy=fwidth(up)+1e-4;
   ${detailed ? `float obs=1.-smoothstep(.16,.48,max(wx,wy));
-  mat3 wFrame=obs>.001?wallFrame(N,point,along):mat3(1.);
+  mat3 wFrame=wallFrame(N,point,along);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
   vec3 wallAlbedo=sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
@@ -136,7 +138,9 @@ void main(){
     vec3 H=normalize(viewFront+sunDir);
     float spec=pow(max(dot(surfN,H),0.),mix(6.,24.,clamp(1.-surfRough,0.,1.)));
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
-  }` : `vec3 wallAlbedo=albedo;
+  }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
+  mat3 wFrame=wallFrame(N,point,along);
+  vec3 wallAlbedo=albedo;
   vec3 color=sunShade(albedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
@@ -210,6 +214,9 @@ void main(){
     door=k<.5&&mod(col+seed,3.)<.5;
     hw=min(.23,.29*bay);lo=k<.5?.23:.12;hi=.91;
   }
+  // A red-light window door: a glass door from a step over the pavement, its room drawn behind it as geometry.
+  bool redLit=red&&k<.5&&house&&!classical;
+  if(redLit){door=false;lo=${glsl(RED_DOOR.sill)};hi=${glsl(RED_DOOR.head)};hw=min(${glsl(RED_DOOR_HALF.most)},${glsl(RED_DOOR_HALF.share)}*bay);}
   if(door&&!classical){lo=0.;hi=zinc?.93:1.3;hw=min(.24,.3*bay);}
   vec2 gu=vec2(dFdx(along),dFdy(along)),gr=vec2(dFdx(roof),dFdy(roof));
   float slope=dot(gu,gu)>1e-12?clamp(dot(gr,gu)/dot(gu,gu),-8.,8.):0.;
@@ -220,8 +227,6 @@ void main(){
   if(classical)share=taberna?.72:(k>=1.?.32:.15);
   if(style>3.5&&!classical)share=style<4.5?.3:style<5.5?.55:curtain?(k<.5?.72:.42+.2*rand(seed,k,13.)):.2;
   bool lit=rand(seed,col,k)<share&&!door&&!shutterClosed;
-  bool redRoom=col<1.||(col<2.&&rand(seed,0.,91.)<.28);
-  bool redLit=red&&k<.5&&house&&!door&&!classical&&redRoom;
   vec3 warm=classical?vec3(.98,.64,.26)*(.8+.2*rand(seed,col,k+57.)):mix(vec3(1.,.74,.4),vec3(1.,.9,.72),rand(seed,col,k+31.))*(.82+.18*rand(seed,col,k+57.));
   vec3 day=classical?(taberna?vec3(.12,.085,.06):vec3(.14,.105,.08)):vec3(.11,.135,.17)+.08*clamp((y-lo)/max(hi-lo,.01),0.,1.);
   if(style>3.5&&style<4.5)day=vec3(.1,.09,.12);
@@ -238,6 +243,8 @@ void main(){
   }
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
+  // The door's frame is a red neon tube after dusk.
+  if(redLit)trim=mix(trim,vec3(1.4,.16,.34)*tint,nightGlow);
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
@@ -251,7 +258,7 @@ void main(){
     }else{outer=span(x,-hw,hw,wx)*span(y,lo,hi,wy);pane=span(x,-hw+f,hw-f,wx)*span(y,lo+f,hi-f,wy);}
     if(house&&!door&&!classical){
       float bars=(1.-span(x,-.022,.022,wx))*(1.-span(y,lo+(hi-lo)*.6-.022,lo+(hi-lo)*.6+.022,wy));
-      pane*=k<.5&&style>1.5?1.:bars;
+      pane*=(k<.5&&style>1.5)||redLit?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
     if(classical&&!door&&!taberna){
@@ -286,10 +293,11 @@ void main(){
     if(shows&&house&&!door&&y<lo-.07&&y>lo-.22&&abs(x)<hw+.05)contact*=mix(.78,1.,smoothstep(lo-.07,lo-.22,y));
     if(house&&roof-up>.14&&roof-up<.44)contact*=mix(.74,1.,smoothstep(.14,.44,roof-up));
     base*=mix(1.,contact,obs);
-  }
+  }` : ""}
+  // Near the eye, the room behind the pane (facade-interior-chunks.ts).
   if(obs>.01&&shows&&!door&&pane>.01){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
-  }` : ""}
+  }
   vec3 detail=base;
   if(localFront){
     float wear=rand(seed,col,8.);
