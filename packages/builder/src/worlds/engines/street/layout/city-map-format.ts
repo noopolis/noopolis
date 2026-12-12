@@ -40,6 +40,8 @@ export interface BridgeSpan {
   surface?: string; overhead?: "single" | "double"; structure?: string; movable?: string; name?: string;
   // Width from the deck polygon in scene units, where the way has no explicit measurement.
   width?: number; festoon?: true;
+  // Portal placement across the whole bridge, including any sidewalk beside a mapped bike lane.
+  edges?: number[]; paint?: "iron" | "yellow" | "split"; bowstring?: true;
 }
 export interface BridgeData { ways: Record<number, BridgeSpan>; hidden: number[]; piers: Record<number, number[]> }
 
