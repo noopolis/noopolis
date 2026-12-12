@@ -391,6 +391,6 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     debug: () => (debugView ??= streetDebug({ project, ui, city, mesh, buildings, visits, live, pane, camera: () => camera, overlay: () => overlay, faded: () => fadedIds,
       surfaceAt: painter.surfaceAt, setScope, stop: () => { halt(); follow.stop(); flight.cancel(); tip.hide(); }, draw })),
     setLiveFrame(frame: Parameters<WorldView["setLiveFrame"]>[0], animate?: boolean): void { live.set(frame, animate, follow.sync); finder.refresh(); director?.frame(frame); },
-    dispose(): void { abort.abort(); minimap?.dispose(); finder.dispose(); live.dispose(); painter.dispose(); },
+    dispose,
   };
 }
