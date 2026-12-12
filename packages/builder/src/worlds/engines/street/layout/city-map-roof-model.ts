@@ -28,6 +28,7 @@ export interface RoofModel {
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
+export const FITTED_EDGE = 1e-6;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import { defaultClientConditions, defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import { marketplace } from "./scripts/vite-marketplace.ts";
-import { offlineOutput, staticPages } from "./scripts/vite-static.ts";
+import { staticPages } from "./scripts/vite-static.ts";
 import { appShell } from "./scripts/vite-shell.ts";
 import { generatedFiles } from "./scripts/generated-files.ts";
 
@@ -54,7 +54,7 @@ export default defineConfig({
     assetsInlineLimit: file => /\/libs\/basis\/basis_transcoder\.(js|wasm)$|\.ktx2$/.test(file) ? true : undefined,
     cssCodeSplit: false,
     modulePreload: false,
-    rollupOptions: { output: [{}, offlineOutput], treeshake: { moduleSideEffects: actsOnLoad } },
+    rollupOptions: { treeshake: { moduleSideEffects: actsOnLoad } },
   },
   server: {
     host: "127.0.0.1", port: 55520, strictPort: true, cors: false,

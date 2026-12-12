@@ -1,6 +1,6 @@
 // A real roof's regions carried to its footprint's walls: the bake snaps their corners to whole steps, so a region the
 // fit took up to a wall may stop short of it, and two regions that met may open a seam between them.
-import { inRegion, regionEdges, REGION_STEP, shoelace, type RoofModel } from "./city-map-roof-model.ts";
+import { FITTED_EDGE, inRegion, regionEdges, REGION_STEP, shoelace, type RoofModel } from "./city-map-roof-model.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 /** Include footprint corners within a rounding step and close seams between regions.
@@ -24,7 +24,7 @@ export function meetWalls(model: RoofModel, rings: readonly (readonly Point2[])[
   };
   // A region that snaps down to a line or a point covers nothing: drop its piece, as no region would read as the whole roof.
   const pieces = model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece));
-  return { ...model, edgeSlack: 1e-6, pieces: pieces.filter(({ region }) => !region || Math.abs(shoelace(region)) > 1e-6) };
+  return { ...model, edgeSlack: FITTED_EDGE, pieces: pieces.filter(({ region }) => !region || Math.abs(shoelace(region)) > 1e-6) };
 }
 
 // The convex hull of some points, counter-clockwise (Andrew's monotone chain).

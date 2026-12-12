@@ -63,3 +63,34 @@ it("resumes a busy decoder next frame and cancels superseded files before readin
     expect(await result).toBe(17);
   } finally { vi.unstubAllGlobals(); }
 });
+
+it("leaves half a busy frame for preparation until that queue drains", () => {
+  const budget = new FrameBudget();
+  budget.begin(0, "current");
+  budget.charge("tiles", 4);
+  budget.charge("prepare", .1);
+  budget.begin(33, "current");
+  expect(budget.slice("tiles")).toBeCloseTo(1.1);
+  budget.charge("tiles", 1.1);
+  expect(budget.slice("prepare")).toBeCloseTo(1.1);
+  budget.charge("prepare", 1.1);
+  expect(budget.allowance("tiles")).toBeCloseTo(0);
+  budget.begin(50, "current");
+  budget.charge("prepare", 1.5);
+  expect(budget.slice("tiles")).toBeCloseTo(.95);
+  budget.begin(67, "current");
+  budget.begin(84, "current");
+  expect(budget.slice("tiles")).toBeCloseTo(2.95);
+});
+
+it("uses healthy frames to finish resident preparation while tiles keep streaming", () => {
+  const budget = new FrameBudget();
+  for (let i = 0; i < 10; i++) budget.begin(i * 16.7, "current");
+  budget.charge("prepare", 1);
+  budget.begin(167, "current");
+  expect(budget.slice("tiles")).toBe(1.25);
+  budget.charge("tiles", 1.25);
+  expect(budget.slice("prepare")).toBe(3.75);
+  budget.begin(183.7, "current");
+  expect(budget.slice("tiles")).toBe(4);
+});

@@ -1,8 +1,8 @@
-import { streetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
-import type { Society } from "@noopolis/model";
+import { streetLive, type StreetLive, type TrackedPose, type TrackEntry } from "./street-live.ts";
+import { openingDaylight, type Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera, ResolveSite } from "../../../shared/layout/index.ts";
 import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
-import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
+import { scenePainterInSteps, type ScenePainter, type Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot } from "../layout/vehicle-inspection.ts";
@@ -16,7 +16,7 @@ import { activeLandmarkNightEffects } from "../three/city-landmark-effects.ts";
 import { streetRoadControls } from "./street-road-controls.ts";
 import { streetDistrictControls } from "./street-district-controls.ts";
 import { pedestrianFlow, mountMapLayersPicker, type TrafficFilter } from "../../../shared/view/index.ts";
-import { bodyCrowns } from "../../../shared/three/index.ts";
+import { bodyCrowns, renderRatio } from "../../../shared/three/index.ts";
 import { createStreetTrafficHeatmap } from "./street-traffic-heatmap.ts";
 import { StreetRepaint } from "./street-repaint.ts";
 import { vehicleStates } from "./street-vehicle-states.ts";
@@ -73,10 +73,28 @@ export interface StreetPlayback {
 
 const noVehicles: Pick<VehicleSnapshot, "vehicles" | "parked" | "driving" | "waiting"> = { vehicles: 0, parked: 0, driving: 0, waiting: 0 };
 const isActor = (item: TrafficInstance): item is TrafficInstance & StreetActor => item.vehicleId === undefined || typeof item.vehicleId === "string";
+// Use idle time during mesh preparation and shader linking to prepare the first frame's residents.
+export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, city: DrawnStreetScene,
+  project: Society, resolve: ResolveSite) {
+  const playback = streetLive(canvas, city, project, resolve);
+  let ready = false;
+  try {
+    yield;
+    openingDaylight(project);
+    yield;
+    while (!city.mesh.deriveVertices(750)) yield;
+    yield;
+    const painter = yield* scenePainterInSteps(canvas, () => [space.clientWidth, space.clientHeight, renderRatio()], city.mesh);
+    ready = true;
+    return { playback, painter };
+  } finally {
+    if (!ready) playback.dispose();
+  }
+}
+
 // A moving resident needs another picture, and its name moves with it in the same frame.
-export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, resolve: ResolveSite, painter: ScenePainter,
+export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetScene, project: Society, live: StreetLive, painter: ScenePainter,
   toolbar: HTMLElement, ui: PlaybackUi, redrawCamera: () => void, inspectDriver: (driver: string) => void): StreetPlayback {
-  const live = streetLive(canvas, city, project, resolve);
   let early: Parameters<StreetPlayback["set"]> | null = null, disposed = false;
   const wrongPlace = (): never => { throw Error("The street playback needs its world pane"); };
   const pane: HTMLElement = canvas.closest<HTMLElement>(".orbit-pane") ?? wrongPlace();
@@ -297,7 +315,9 @@ export function streetPlaybackView(canvas: HTMLCanvasElement, city: DrawnStreetS
       // A real map's first frame waits for the floors its people stay on; a later frame takes its place meanwhile.
       const waiting = frame ? live.whenPrepared() : null;
       if (waiting || early) {
-        early = [frame, animate, track];
+        // Resolving the first street poses can take a full task. Paint them on the
+        // next animation frame instead of drawing in the preparation callback.
+        early = [frame, true, track];
         if (waiting) void waiting.then(() => {
           const pending = early;
           early = null;

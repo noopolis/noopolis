@@ -185,8 +185,9 @@ export function mapNetwork({ id, ways, rideWays, doors, stops, piers = [], gate,
     ...stops.map((stop): PinTarget => ({ curb: stop.curb ?? stop.walk, toward: stop.toward ?? stop.walk })),
     { curb: gate.curb, toward: [gate.door[0], gate.door[2]] },
   ];
-  const sidewalk = buildSidewalkNetwork(keptRuns, ways, pinTargets, map);
-  const rails = map ? new SidewalkObstacles(ways, map) : undefined;
+  const obstacles = new SidewalkObstacles(ways, map);
+  const sidewalk = buildSidewalkNetwork(keptRuns, ways, pinTargets, map, obstacles);
+  const rails = map ? obstacles : undefined;
   const besideRails = (points: Point2[]): Point2[] => {
     if (!rails || points.length < 2) return points;
     const copy = points.map((p): Point2 => [p[0], p[1]]);

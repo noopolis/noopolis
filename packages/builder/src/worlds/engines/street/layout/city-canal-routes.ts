@@ -102,7 +102,7 @@ function resample(points: readonly Point2[]): Point2[] {
 /** The walls and houseboats a boat keeps clear of: their edges, and the areas themselves, filed by cell. */
 export class Obstacles {
   private readonly edges = new Map<number, [Point2, Point2][]>();
-  private readonly areas = new Map<number, { rings: readonly (readonly Point2[])[]; boat: boolean }[]>();
+  private readonly areas = new Map<number, { contains(x: number, z: number): boolean; boat: boolean }[]>();
 
   /** The map's water and houseboats filed in, a few dozen areas a step. */
   static *of(map: CityMap): Generator<void, Obstacles> {
@@ -120,10 +120,12 @@ export class Obstacles {
     const outer = rings[0] ?? [];
     if (outer.length < 3) return;
     for (const ring of rings) for (let i = 0; i < ring.length; i++) this.fileEdge(ring[i]!, ring[(i + 1) % ring.length]!);
+    const [shore, ...islands] = rings.map(shoreline);
+    const area = { boat, contains: (x: number, z: number) => shore!(x, z) && !islands.some(contains => contains(x, z)) };
     const xs = outer.map((p) => p[0]), zs = outer.map((p) => p[1]);
     for (const k of cells(Math.min(...xs), Math.max(...xs), Math.min(...zs), Math.max(...zs))) {
       const list = this.areas.get(k);
-      if (list) list.push({ rings, boat }); else this.areas.set(k, [{ rings, boat }]);
+      if (list) list.push(area); else this.areas.set(k, [area]);
     }
   }
 
@@ -155,8 +157,8 @@ export class Obstacles {
   /** Whether a point stands on open water: on the map's water and out of every houseboat. */
   open(x: number, z: number): boolean {
     let wet = false;
-    for (const { rings, boat } of this.areas.get(cellOf(x, z)) ?? []) {
-      if (!inside(rings, x, z)) continue;
+    for (const { contains, boat } of this.areas.get(cellOf(x, z)) ?? []) {
+      if (!contains(x, z)) continue;
       if (boat) return false;
       wet = true;
     }
@@ -171,16 +173,27 @@ function cells(l: number, r: number, n: number, f: number): number[] {
     for (let j = Math.floor(n / CELL); j <= Math.floor(f / CELL); j++) out.push(i * 65536 + j);
   return out;
 }
-// Inside the outline and out of its islands.
-const inside = (rings: readonly (readonly Point2[])[], x: number, z: number): boolean =>
-  rings.reduce((hit, ring, i) => (i === 0 ? crosses(ring, x, z) : hit && !crosses(ring, x, z)), false);
-function crosses(ring: readonly Point2[], x: number, z: number): boolean {
-  let hit = false;
+// A point's horizontal ray can cross only the shoreline edges in the same row of cells.
+function shoreline(ring: readonly Point2[]): (x: number, z: number) => boolean {
+  const rows = new Map<number, number[]>();
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-    const a = ring[i]!, b = ring[j]!;
-    if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+    const a = ring[i]![1], b = ring[j]![1];
+    if (a === b) continue;
+    const first = Math.floor(Math.min(a, b) / CELL), end = Math.ceil(Math.max(a, b) / CELL);
+    for (let row = first; row < end; row++) {
+      const edges = rows.get(row);
+      if (edges) edges.push(i);
+      else rows.set(row, [i]);
+    }
   }
-  return hit;
+  return (x, z) => {
+    let hit = false;
+    for (const i of rows.get(Math.floor(z / CELL)) ?? []) {
+      const a = ring[i]!, b = ring[i ? i - 1 : ring.length - 1]!;
+      if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) hit = !hit;
+    }
+    return hit;
+  };
 }
 
 /** The corridor along a chain: at each sample, the left of the chain and how far to its left the free water's middle

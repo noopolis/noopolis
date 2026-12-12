@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { describe, it } from "vitest";
+import { describe, it, vi } from "vitest";
 import { validateSociety, type Society } from "@noopolis/model";
 import { amsterdamSociety, berlinSociety, florenceSociety, parisSociety, tokyoSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap, type CityMap, type MapBuilding, type MapWay } from "./city-map-data.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 import { mapNetwork } from "./city-map-network.ts";
 import { WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT } from "./city-map-format.ts";
-import { projectOnSegment } from "./city-map-plane.ts";
+import * as plane from "./city-map-plane.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { buildSidewalkNetwork } from "./city-map-sidewalks.ts";
 import { nudgeParallelFootway, SidewalkObstacles } from "./city-map-sidewalk-obstacles.ts";
@@ -23,6 +23,26 @@ const flatMapTerrain = {
 };
 
 describe("city-map sidewalk projection", () => {
+  it("checks each rail once where two tracks cross several grid cells", () => {
+    const obstacles = new SidewalkObstacles([], {
+      ...flatMapTerrain, city: "test", attribution: "", bounds: [-24, 24, -24, 24], outline: [],
+      buildings: [], water: [], cover: [], ways: [], canals: [], trees: [], stops: [], furniture: [], barriers: [],
+      buildingsNear: () => [],
+      rails: [
+        { kind: "tram", flags: 0, points: [[4, -24], [4, 24]] },
+        { kind: "tram", flags: 0, points: [[-24, 4], [24, 4]] },
+      ],
+    });
+    const project = vi.spyOn(plane, "projectOnSegment");
+    try {
+      assert.equal(obstacles.nearestRail(4, 4)?.dx, 1, "equal distances keep the first grid hit");
+      assert.equal(project.mock.calls.length, 2);
+      assert.equal(obstacles.alongRail(4, 4, 0, 1)?.dz, 1);
+      assert.equal(obstacles.nearestRail(7, 7), undefined);
+      assert.equal(project.mock.calls.length, 4);
+    } finally { project.mockRestore(); }
+  });
+
   it("offsets drivable ways onto drawn sidewalks, keeps pedestrian streets centred, and resolves a 4-way corner", () => {
     const ew: MapWay = {
       kind: "main", flags: WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT, layer: 0, name: "East-West Ave",
@@ -211,8 +231,8 @@ describe("city-map sidewalk projection", () => {
       for (let i = 0; i + 1 < c.points.length; i++) {
         const a = c.points[i]!, b = c.points[i + 1]!;
         const mid: Point2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
-        const d1 = projectOnSegment(mid, curved.points[0]!, curved.points[1]!).distance;
-        const d2 = projectOnSegment(mid, curved.points[1]!, curved.points[2]!).distance;
+        const d1 = plane.projectOnSegment(mid, curved.points[0]!, curved.points[1]!).distance;
+        const d2 = plane.projectOnSegment(mid, curved.points[1]!, curved.points[2]!).distance;
         assert.ok(Math.min(d1, d2) >= curveHalf + 0.16, `curved sidewalk midpoint stays clear of drawn way (d=${Math.min(d1, d2).toFixed(3)}, half=${curveHalf})`);
       }
     }

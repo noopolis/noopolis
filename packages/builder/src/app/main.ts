@@ -216,7 +216,8 @@ function render(keepWorld = false): void {
     return;
   }
   if (!loadedWorkbench() && needsWorkbench(ui)) {
-    void loadWorkbench().then(() => render(keepWorld), report);
+    // Let the browser finish evaluating the workbench before laying out its first view.
+    void loadWorkbench().then(() => setTimeout(() => render(keepWorld)), report);
     return;
   }
   const workbench = loadedWorkbench();
@@ -287,11 +288,12 @@ reset(society());
 // the saved one when it is read, so that page keeps the static shell (its chrome and skeletons) until then
 // instead of drawing the world twice.
 const page = session.page;
-if (!document.querySelector('meta[name="noopolis-folder"]') || (page !== "map" && page !== "agents")) render();
+const waitingForFolder = !!document.querySelector('meta[name="noopolis-folder"]') && (page === "map" || page === "agents");
+if (!waitingForFolder) render();
 folderRead()
   .then((folder) => {
     if (!folder) {
-      render();
+      if (waitingForFolder) render();
       return;
     }
     session.folderState = folder;

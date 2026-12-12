@@ -1,8 +1,20 @@
 // Plane helpers for the real-map world, in the x/z ground plane.
 import { pointInRing } from "../../../shared/layout/index.ts";
+import type { MapBox } from "./city-map-buildings.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export { pointInRing, ringArea } from "../../../shared/layout/index.ts";
+
+export function boxOf(points: readonly Point2[]): MapBox {
+  let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+  for (const [x, z] of points) {
+    l = Math.min(l, x);
+    r = Math.max(r, x);
+    n = Math.min(n, z);
+    f = Math.max(f, z);
+  }
+  return [l, r, n, f];
+}
 
 export interface Projection { at: Point2; t: number; distance: number; segment: number }
 

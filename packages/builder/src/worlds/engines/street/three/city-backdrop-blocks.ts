@@ -119,10 +119,11 @@ export function blockRings(building: MapBuilding): Point2[][] {
 export const blockRing = (building: MapBuilding): Point2[] => blockRings(building)[0] ?? [];
 
 /** Draws each building as its block (`ringsOf`); `spans` records each one's vertices by its index. */
-export function drawBlocks(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
-  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf, map?: CityMap): void {
+export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buildings: readonly MapBuilding[], spans: Map<number, TileSpan>,
+  ringsOf: (building: MapBuilding) => readonly (readonly Point2[])[] = blockRings, city = "amsterdam", outlineOf?: OutlineOf, map?: CityMap): Generator<void> {
   const elev = map ? cityRailElevation(map) : undefined;
-  for (const building of buildings) {
+  for (const [i, building] of buildings.entries()) {
+    if (i && i % 8 === 0) yield;
     const rings = ringsOf(building), outer = rings[0] ?? [];
     if (outer.length < 3) continue;
     const shell = shellOf(building, outlineOf?.(building) ?? building, city, elev?.buildingCap(building.index)), { floor, top, seed } = shell, size = Math.abs(area(outer));

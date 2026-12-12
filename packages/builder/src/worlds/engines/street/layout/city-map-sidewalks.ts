@@ -119,6 +119,7 @@ export function buildSidewalkNetwork(
   allWays: readonly MapWay[],
   pins: readonly PinTarget[],
   map?: CityMap,
+  obstacles = new SidewalkObstacles(allWays, map),
 ): SidewalkResult {
   // 1. Count undirected centreline vertex degrees and track where distinct runs meet.
   const adj = new Map<string, Set<string>>();
@@ -158,7 +159,6 @@ export function buildSidewalkNetwork(
   const canCrossHere = (key: string, point: Point2): boolean =>
     markedCrossings.has(key) || (junctions.has(key) && !junctionCrossings.some(existing => dist2(point, existing) < 22));
   const emittedCrossings: Point2[] = [];
-  const obstacles = new SidewalkObstacles(allWays, map);
 
   // 3. Split runs into junction-to-junction corridors, emitting both sidewalks where both are drawn.
   const usedSegs = new Set<string>();

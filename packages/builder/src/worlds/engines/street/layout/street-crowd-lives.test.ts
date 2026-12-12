@@ -130,6 +130,18 @@ test("closed buildings and distant walkers need no personal poses", () => {
   expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
 });
 
+test("nested and interrupted draws do not share obstacles, even after the grid grows", () => {
+  const sample = day(), expected = resolve(sample, .5), actual: PersonPosition[] = [];
+  const reserved = Array.from({ length: 1100 }, (_, i) => ({ x: i + 100, z: -100 }));
+  resolvePeople(sample, .5, [-100, 100, -100, 100], [], person => {
+    if (!actual.length) expect(resolve(sample, .5)).toEqual(expected);
+    actual.push(person);
+  }, undefined, 15, reserved);
+  expect(actual).toEqual(expected);
+  expect(() => resolvePeople(sample, .5, [-100, 100, -100, 100], [], () => { throw Error("cancel"); })).toThrow("cancel");
+  expect(resolve(sample, .5)).toEqual(expected);
+});
+
 test("a person travelling alone stays within one stride of the recorded position", () => {
   const sample = day(), walk = sample.walks[0]!;
   for (const id of walk.members) {
@@ -200,4 +212,21 @@ test("pace and release offsets stay continuous across a recorded tick", () => {
     expect(p.x).toBeCloseTo(end[i]!.x, 8);
     expect(p.z).toBeCloseTo(end[i]!.z, 8);
   }
+});
+
+test("partners stay abreast but a stranger moving in the same direction gets extra space", () => {
+  const sample = day();
+  sample.walks = [{ ...sample.walks[0]!, members: ["cashiers.4", "cashiers.5"] }];
+  const [leader, partner] = resolve(sample, 0.5);
+  expect(Math.abs(leader!.x - partner!.x)).toBeLessThan(0.015);
+
+  function withStranger(heading?: number) {
+    const people: PersonPosition[] = [];
+    const obstacle = { x: leader!.x + 0.5, z: leader!.z, ...(heading === undefined ? {} : { heading }) };
+    resolvePeople(sample, 0.5, [-100, 100, -100, 100], [], p => people.push(p), undefined, 15, [obstacle]);
+    return leader!.x - people[0]!.x;
+  }
+  expect(withStranger(0)).toBeCloseTo(1.8 / CITY_UNIT - 0.5, 10);
+  expect(withStranger(Math.PI)).toBeLessThan(0.01);
+  expect(withStranger()).toBe(withStranger(Math.PI));
 });

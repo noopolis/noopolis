@@ -24,7 +24,7 @@ import { useHandover } from "./live-handover.ts";
 import { useLiveReplay } from "./live-replay.ts";
 import { usePlaybackPaint, type Playback, type LiveView } from "./playback-paint.ts";
 import { useDebugSeek } from "./debug-seek.ts";
-import { readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
+import { checkpointFrame, checkpointSource, readCheckpoint, resumeWorld, saveCheckpoint, type SessionCheckpoint } from "./session-resume.ts";
 import { ReplayBanner } from "./ReplayBanner.tsx";
 export type { LiveView } from "./playback-paint.ts";
 export interface LivePlaybackProps {
@@ -38,7 +38,6 @@ export interface LivePlaybackProps {
   activityOpen?: boolean; onActivityChange?(open: boolean): void;
 }
 type Frame = FrameReply["frame"];
-
 export function LivePlayback({ project, revision, target, handle, persist, activityOpen, onActivityChange }: LivePlaybackProps): React.JSX.Element | null {
   // The session input compiles on a worker once the world's layout is in, while the meshes mount: the main thread
   // stays free, and a large city's compile (a second or more) no longer waits for the mount to start.
@@ -182,9 +181,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     }
     setError(""); roads.current = { edits: [], preview: null };
     setSeeking(false);
-    const input = prepared?.input;
     if (!prepared) return;
+    const { input } = prepared;
     if (!input) { handle.current?.setLiveFrame(null); return; }
+    const source = checkpointSource(prepared.key).catch(() => undefined), recording = globalThis.crypto?.randomUUID?.();
     let engine: Worker | null = null, next: Worker | null = null, open = true;
     if (!upgrade) pending(true);
     // The engines arrive in their own chunk; nothing above the dock waits for them, nor for a session catching up.
@@ -251,7 +251,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         setLaws(lawHistory.current);
         if (!checkpoint) recordLiveFrame(data, design, input);
         edits.current = checkpoint?.edits ?? continuationEdits(resetLog || handedOver ? [] : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
-        if (!checkpoint) void saveCheckpoint(design.id, { tick, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log() }, prevTick, lines)
+        if (!checkpoint) void saveCheckpoint(design.id, { tick, recording, loop: data.frame.loop, edits: edits.current, timeline, laws: lawHistory.current, log: replay.log() }, prevTick, lines, source)
           .catch(() => setSeekingLabel("Session could not be saved in this browser."));
         checkpoint = undefined;
         setOutput(data);
@@ -263,17 +263,18 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       };
       opened.onmessage = receive;
       opened.onerror = (event) => { pending(false); clearSeekTimer(); setSeekingLabel(""); pendingSeek.current = null; setError(event.message || "The world worker could not open."); setRunning(false); };
-      if (handed) { replay.connect(opened); return receive(handed, true); }
+      if (handed) { replay.connect(opened, false, recording); return receive(handed, true); }
       if (checkpoint) {
+        const saved = checkpointFrame(checkpoint, source, replay.recorded, data => { if (open && composedWorld.get().mode === "idle") show(readyFrame(data, input)); }).catch(() => null);
         resumeWorld(opened, checkpoint, (event) => {
-          replay.connect(opened, true);
-          void replay.recorded(event.data.frame.tick).then(async (row) => {
+          replay.connect(opened, true, recording);
+          void saved.then(async (row) => {
             if (!open) return;
             if (row?.frame.tick === event.data.frame.tick) Object.assign(event.data, row);
             await resumeProfiles(projectRef.current, event.data, input);
           }).finally(() => { if (open) { opened.onmessage = receive; receive(event, true); } }).catch(() => {});
         }, (message) => { pending(false); setError(message); });
-      } else replay.connect(opened);
+      } else replay.connect(opened, false, recording);
       opened.postMessage({ type: "open", input });
     };
     if (upgrade) {
@@ -395,5 +396,4 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     {replayed && createPortal(<ReplayBanner tick={replayed.tick} time={minute === undefined ? "" : timeText(minute)} liveTime={output && input ? timeText(output.localMinute ?? input.settings.startMinute + output.simTime / 60) : ""} playing={running} onTogglePlay={toggleRun} onBackToLive={replay.backToLive} />, drawerHost)}
   </>;
 }
-
 type FrameRoadEdits = ReturnType<typeof mergeRoadChanges>;

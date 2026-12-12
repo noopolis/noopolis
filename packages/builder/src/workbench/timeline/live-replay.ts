@@ -22,7 +22,7 @@ export function pastTick(targetMinute: number, liveTick: number, liveMinute: num
 export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => lines.filter((line) => line.tick <= tick).slice(-LOG_SHOWN);
 
 /** What a live tick keeps in the recording. */
-export type RecordedTick = Pick<FrameReply, "frame" | "simTime" | "localMinute" | "events" | "messages" | "actResults">;
+export type RecordedTick = Pick<FrameReply, "frame" | "simTime" | "localMinute" | "events" | "messages" | "actResults"> & { recording?: string | undefined };
 
 export const replyOfRecord = ({ frame, simTime, localMinute, events, messages, actResults }: RecordedTick): FrameReply =>
   ({ type: "frame", frame, simTime, localMinute, events, messages, actResults, done: false, warnings: [], sought: true });
@@ -37,7 +37,7 @@ export interface ReplayView {
 export interface LiveReplay {
   view: ReplayView | null;
   /** Records a live world worker's ticks from now on. */
-  connect(world: Worker, resume?: boolean): void;
+  connect(world: Worker, resume?: boolean, recording?: string): void;
   recorded(tick: number): Promise<RecordedTick | null>;
   /** What happened on up to `max` recorded ticks after `tick`, without their frames: the events console reads these. */
   scan(tick: number, max: number): Promise<ScannedTick[]>;
@@ -150,7 +150,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       store().saw(0);
       store().saw(tick);
     },
-    connect: (world, resume) => store().connect(world, resume),
+    connect: (world, resume, recording) => store().connect(world, resume, recording),
     recorded: (tick) => store().read(tick),
     scan: (tick, max) => store().scan(tick, max),
     record(data, lines) {
