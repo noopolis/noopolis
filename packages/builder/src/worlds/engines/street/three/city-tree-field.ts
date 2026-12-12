@@ -3,7 +3,7 @@
 // (city-tree-models.ts), and its 28 instance floats: place and height, turn, leaf colour, the tree flag, width, trunk
 // stretch and fork, lean, and its palette (bark, mottle, blossom, twigs).
 import type { CityMap } from "../layout/city-map-data.ts";
-import { leafState, plantTrees, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
+import { leafState, plantTrees, treeColor, TREE_VARIANTS, type LeafStage, type PlantedTree } from "../layout/city-tree-plan.ts";
 import { TREE_FORMS, TREE_KINDS } from "../layout/city-tree-species.ts";
 import { TREE_FAR, trafficInstanceFloats, type TreeCell, type TreeSource } from "../../../shared/three/index.ts";
 import { treeModel } from "./city-tree-models.ts";
@@ -16,22 +16,20 @@ const STAGES: readonly LeafStage[] = ["bare", "sparse", "full"];
 const kinds = TREE_KINDS.filter(kind => kind !== "unknown");
 const layers = TREE_VARIANTS * 2 + 1;
 
-const rgbOf = (hex: string): [number, number, number] =>
-  [parseInt(hex.slice(1, 3), 16) / 255, parseInt(hex.slice(3, 5), 16) / 255, parseInt(hex.slice(5, 7), 16) / 255];
 const packed = ([r, g, b]: readonly number[]): number =>
   Math.round(Math.max(0, Math.min(1, r!)) * 255) * 65536 + Math.round(Math.max(0, Math.min(1, g!)) * 255) * 256 + Math.round(Math.max(0, Math.min(1, b!)) * 255);
-const TWIG = rgbOf("#5e544c");
+const TWIG = treeColor("#5e544c");
 
 /** The tree's 28 instance floats on a day, written at `at`; its leaf stage returned. */
 export function treeInstance(tree: PlantedTree, day: number, out: Float32Array, at: number): LeafStage {
   const form = TREE_FORMS[tree.kind], state = leafState(tree, day);
-  const blossom = state.blossom && form.leaves.blossom ? rgbOf(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
+  const blossom = state.blossom && form.leaves.blossom ? treeColor(form.leaves.blossom) : null, share = ["blossom", "cherry", "lapacho", "jacaranda"].includes(tree.kind) ? .77 : .13;
   const leaf = blossom ? state.leaf.map((c, i) => c + (blossom[i]! - c) * share) : state.leaf;
-  const base = kinds.indexOf(tree.kind) * layers;
+  const base = kinds.indexOf(tree.kind) * layers, leafColor = packed(leaf);
   out.set([tree.x, tree.y, tree.z, tree.height, tree.turn[0], tree.turn[1], tree.width, leaf[0]!, leaf[1]!, leaf[2]!, TREE_ROOM,
     tree.width / form.width, tree.trunk / form.trunk, form.trunk, tree.lean[0], tree.lean[1],
-    packed(rgbOf(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(rgbOf(form.bark[1])), packed(blossom ?? leaf),
-    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), packed(leaf), base + layers - 1, 0, 0,
+    packed(treeColor(form.bark[0]).map((c, i) => c * tree.tint[i]! * .96)), packed(treeColor(form.bark[1])), blossom ? packed(blossom) : leafColor,
+    packed(TWIG.map((c, i) => c * (.9 + .1 * tree.tint[i]!))), leafColor, base + layers - 1, 0, 0,
     tree.density, base + tree.variant * 2, STAGES.indexOf(state.stage), 0], at);
   return state.stage;
 }
