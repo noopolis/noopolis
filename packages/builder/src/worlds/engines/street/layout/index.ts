@@ -20,6 +20,7 @@ export * from "./street-pedestrian-navigation.ts";
 export * from "./street-place-index.ts";
 export * from "./street-road-trail.ts";
 export * from "./street-scene.ts";
+export { mapSight } from "./street-shot-world.ts";
 export * from "./street-service.ts";
 export * from "./street-traffic-placement.ts";
 export * from "./street-transit-capacity.ts";
