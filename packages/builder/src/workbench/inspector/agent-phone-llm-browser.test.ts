@@ -85,7 +85,11 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   await page.locator(".phone-mirror").waitFor();
   const play = page.getByRole("button", { name: "Play live simulation" });
   if (await play.count()) await play.click();
-  await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".agent-phone")?.dataset["run"]) > 0, undefined, { timeout: baseUrl ? 480000 : 240000, polling: 1000 })
+  // The script texts Wim, then posts on the Agora: the world plays until both are in (a model needs only one).
+  await page.waitForFunction((both) => {
+    const phone = document.querySelector<HTMLElement>(".agent-phone")?.dataset;
+    return Number(phone?.["run"]) > 0 && (!both || Number(phone?.["runPosts"]) > 0);
+  }, !baseUrl, { timeout: baseUrl ? 480000 : 240000, polling: 1000 })
     .catch(async (error: unknown) => {
       if (shots) await page.screenshot({ path: join(shots, "debug-amsterdam-wait.png") });
       const dock = await page.locator(".live-dock").evaluate((el) => JSON.stringify(el.dataset));

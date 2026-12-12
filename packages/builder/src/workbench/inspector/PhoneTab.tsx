@@ -33,7 +33,8 @@ export function PhoneTab({ society, person }: { society: Society; person: Person
   );
   return (
     <PanelBody label="Phone" head={head}>
-      <div className="agent-phone" data-section={section} data-run={now.inbox.messages.filter((m) => m.source === "run").length}>
+      <div className="agent-phone" data-section={section} data-run={now.inbox.messages.filter((m) => m.source === "run").length}
+        data-run-posts={now.inbox.agora.filter((p) => p.source === "run").length}>
         {section === "screen" && (
           <>
             <PhoneMirror society={society} person={person} now={now} />
