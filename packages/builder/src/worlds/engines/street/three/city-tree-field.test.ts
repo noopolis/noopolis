@@ -5,7 +5,7 @@ import { decodeCityMap } from "../layout/city-map-data.ts";
 import { treeCodes } from "../layout/city-map-format.ts";
 import { plantTrees } from "../layout/city-tree-plan.ts";
 import { TREE_KINDS } from "../layout/city-tree-species.ts";
-import { TREE_FAR, TREE_NEAR, loadTreeAsset } from "../../../shared/three/index.ts";
+import { TREE_FAR, TREE_NEAR, loadTreeAsset, treeAsset } from "../../../shared/three/index.ts";
 import { joinedTrees } from "./city-paged-trees.ts";
 import { cityTreeField } from "./city-tree-field.ts";
 
@@ -68,12 +68,15 @@ test("a bare tree near the eye is wood only: thin branches and twigs, no lumps o
   await loadTreeAsset("oak");
   const map = { trees: [[0, 0]], treeKinds: ["oak"], treeHeights: [16], hasTerrain: false } as unknown as Parameters<typeof cityTreeField>[0];
   const field = cityTreeField(map)!, model = field.model(0, TREE_NEAR, 20);
-  for (let i = 0; i < model.length; i += 18) {
-    const p = [0, 6, 12].map((o) => [model[i + o]!, model[i + o + 1]!, model[i + o + 2]!] as const);
-    const edge = (a: readonly number[], b: readonly number[]): number => Math.hypot(a[0]! - b[0]!, a[1]! - b[1]!, a[2]! - b[2]!);
-    const sides = [edge(p[0]!, p[1]!), edge(p[1]!, p[2]!), edge(p[2]!, p[0]!)], s = (sides[0]! + sides[1]! + sides[2]!) / 2;
-    const area = Math.sqrt(Math.max(0, s * (s - sides[0]!) * (s - sides[1]!) * (s - sides[2]!))), longest = Math.max(...sides);
-    assert.ok(longest >= 3 * (2 * area / longest), "triangle " + i / 18 + " is a sliver of a branch");
+  // The actual trunk includes end caps. Check the skeleton directly instead of
+  // assuming each of its triangles has the proportions of a whole branch.
+  const mesh = treeAsset("oak", plantTrees(map)[0]!.variant)!;
+  const wood = mesh.indices.filter(i => ["wood", "twig"].includes(mesh.parts[mesh.partOf[i]!]!));
+  assert.ok(wood.length > 0 && wood.length < mesh.indices.length);
+  assert.equal(model.length, wood.length * 6);
+  for (let i = 0; i < model.length; i += 6) {
+    assert.equal(model[i + 5], 0);
+    assert.ok([1, 2, 4].includes(model[i + 3]!));
   }
 });
 
