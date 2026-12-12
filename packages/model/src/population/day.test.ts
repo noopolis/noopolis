@@ -22,8 +22,10 @@ test("city shares and project overrides allocate exact jobs to real sites", () =
   expect([jobs.stock?.count, jobs.cashiers?.count, jobs.clerks?.count]).toEqual([50, 30, 20]);
   expect(jobs.cashiers?.anchors).toEqual({ home: ["house"], work: ["store"] });
   expect(jobs.clerks?.anchors).toEqual({ home: ["house"], work: ["bank"] });
-  const override = mergePopulation(preset, { groups: [{ id: "staff", label: "Local staff", size: { count: 20 } }] });
+  const override = mergePopulation(preset, { groups: [{ id: "staff", label: "Local staff", flowWindowSeconds: 30, size: { count: 20 } }] });
   const local = compile(override);
+  expect(jobs.stock).not.toHaveProperty("flow_window_seconds");
+  expect(local.cashiers?.flow_window_seconds).toBe(30);
   expect([local.stock?.count, local.cashiers?.count, local.clerks?.count]).toEqual([10, 6, 4]);
   expect(() => compilePopulation({ places: places.slice(0, 2), settings: preset, seed: "jobs" })).toThrow("No eligible work at bank");
 });

@@ -239,6 +239,7 @@ export function compilePopulation(options: CompilePopulationOptions): CompiledPo
           ? roundTo(Math.max(0.5, (spec.cohesion ?? (spec.kind === "tour" ? 8 : 5)) * walkSpeedScale), 2)
           : undefined;
         cohorts[cohortId] = {
+          ...(leaf.flowWindowSeconds && { flow_window_seconds: leaf.flowWindowSeconds }),
           count: slice.count,
           seed: cohortId,
           policy: policyId,

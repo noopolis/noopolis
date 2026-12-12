@@ -4,6 +4,7 @@ import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./li
 import { stopFlowTracker } from "./live-stop-flows.ts";
 import { createActQueue, stoppedRiders } from "./live-acts.ts";
 import { footObservation } from "./live-foot-observation.ts";
+import { populationSteps } from "./live-population-seek.ts";
 import { populationDay } from "./live-population-day.ts";
 import { recordRun } from "./live-record.ts";
 import { openPasses, passStart } from "./live-passes.ts";
@@ -54,8 +55,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   let observed: Record<string, number | undefined> = {};
   let stopped: ReadonlySet<string> = new Set();
   function buildStep(
-    sample: SimSample,
-    events: SimEvent[],
+    sample: SimSample, events: SimEvent[],
     actions: unknown[],
     messages: unknown[],
     actResults: unknown[],
@@ -203,14 +203,15 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       return buildStep(res.sample, [...passed, ...res.events], [], [], [], loop);
     }
     : undefined;
-  return { step, ...(seekCoarse ? { seekCoarse } : {}), supportsCoarseSeek,
+  const methods = settings.populationDay && world.seek ? populationSteps(step, () => world.tick, settings.ticks,
+    loop => buildStep(world.seek!(0, { fidelity: "full" }).sample, [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
+  return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
     get wasmCoreActive() { return world.wasmCoreActive ?? false; },
     get tick() { return world.tick; }, get done() { return world.done; },
     scheduleNavigation: changes => world.scheduleNavigation(changes), act: acts.add,
     runRecord: () => world.record?.({ sourcePath: "Simfile", ...(engines.simfileEngine && { engine: engines.simfileEngine }) }) ?? [] };
 }
-
 export function recordedTick({ frame, sample, events, actions, messages, actResults }: LiveStep): string {
   // A recording keeps where each vehicle is, not how it moved there.
   const vehicles = frame.vehicles?.map((car) => {
@@ -220,7 +221,6 @@ export function recordedTick({ frame, sample, events, actions, messages, actResu
   });
   return JSON.stringify({ sample, events, actions, messages, actResults, ...(vehicles?.length && { vehicles }) }) + "\n";
 }
-
 export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): void {
   port.__noopolisSeek = "v2";
   let session: LiveSession | undefined, input: SessionInput | undefined, nextPass: LiveSession | null = null, loop = 0, edits: RoadChange[] = [];
@@ -314,7 +314,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
         }
         const live = current();
         const startTick = live.tick;
-        const seekFidelity: LiveFidelity = data.fidelity ?? "coarse";
+        const seekFidelity: LiveFidelity = input?.settings.populationDay ? "full" : data.fidelity ?? "coarse";
         const span = Math.max(1, target - startTick);
         let fromMinute: number | undefined;
         let lastPostedTick = -1;

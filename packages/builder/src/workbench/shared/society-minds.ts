@@ -353,7 +353,6 @@ export function clothingRules(project: Society): DressRules | undefined {
   const settings = readClothing(project);
   return settings && { coatBelowC: settings.coatBelowC ?? defaultDressRules.coatBelowC, umbrellaFrom: settings.umbrellaFrom ?? defaultDressRules.umbrellaFrom };
 }
-
 /** Every agent's starting memory (MEMORY.md) by agent id, planted in its Mneme bank when a run starts. */
 export const startingMemoryOf = (project: Society): Record<string, string> =>
   Object.fromEntries(project.people.flatMap((person) => {

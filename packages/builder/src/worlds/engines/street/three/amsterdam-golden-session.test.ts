@@ -31,8 +31,9 @@ const GOLDEN: Golden = {
   // who leave by train. Places furnished as their own kind seat their staff and lay out their guests' places.
   // The centre requests v1 member observations. Retail and bank staff have workplaces, and local errands
   // use mapped shops. Broader shopping hours and staggered arrivals match four weekday morning counters.
-  sessionBytes: 2563653,
-  session: "6d92a7151fb39c04",
+  // Local errands use multiple doors, two-way demand and shorter departure windows.
+  sessionBytes: 2620764,
+  session: "13e63cd85988da6a",
 };
 
 describe("Amsterdam golden: session", () => {

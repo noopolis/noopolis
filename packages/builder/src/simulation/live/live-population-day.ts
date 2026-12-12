@@ -45,7 +45,7 @@ export function workBatches(day: PopulationDay, slot: number) {
 }
 
 /** Expand one recorded actor's decisions without starting another run or a model. */
-export function* recordedMemberDecisions(sample: SimSample, actor: string, seconds: number): Generator<SimEvent> {
+export function* recordedMemberDecisions(sample: Pick<SimSample, "tick" | "crowd">, actor: string, seconds: number): Generator<SimEvent> {
   const day = sample.crowd?.detail;
   if (!day?.clock) return;
   const [group, member] = actor.split(".");
@@ -55,4 +55,29 @@ export function* recordedMemberDecisions(sample: SimSample, actor: string, secon
     const task = memberTask(day, actor, day.clock.minute + elapsed / 60);
     yield { kind: "population.action", actor, payload: { place, tick: sample.tick, value: { elapsed, ...task } } };
   }
+}
+
+// Expand the recorded decisions only when the console reads a tick. Named counters can
+// be inspected in the scene. The remaining statistical workplaces keep their batch rows.
+export function counterActions(sample: Pick<SimSample, "tick" | "crowd">, events: readonly unknown[]): SimEvent[] {
+  const day = sample.crowd?.detail;
+  if (!day?.clock) return [];
+  const stream = events.find((e): e is SimEvent => !!e && typeof e === "object" && "kind" in e && e.kind === "population.decisions");
+  const value = stream?.payload?.value;
+  if (!value || typeof value !== "object" || !("version" in value) || value.version !== 1 || !("seconds" in value)
+    || typeof value.seconds !== "number" || !Number.isFinite(value.seconds) || value.seconds <= 0) return [];
+  const actions: SimEvent[] = [];
+  for (const [place, use] of Object.entries(day.clock.uses)) {
+    if (place.startsWith("map-") || (use !== "bank" && use !== "market")) continue;
+    const code = day.places.indexOf(place) + 1;
+    if (!code) continue;
+    const key = String.fromCharCode(code);
+    for (const [group, row] of Object.entries(day.stays)) {
+      for (let i = row.indexOf(key); i >= 0; i = row.indexOf(key, i + 1)) {
+        const actor = group + "." + i;
+        for (const action of recordedMemberDecisions(sample, actor, value.seconds)) actions.push(action);
+      }
+    }
+  }
+  return actions;
 }

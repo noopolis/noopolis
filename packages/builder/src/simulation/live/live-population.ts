@@ -130,8 +130,11 @@ function bindPlaceWalkNodes(
     let bestDist = Infinity;
     let fallbackNode: number | undefined;
     let fallbackDist = Infinity;
+    // Several actual front doors can lead to the same sidewalk node. Forcing unique nodes
+    // pushes adjacent addresses onto side streets or across the canal.
+    const address = baked && placeId.startsWith("osm-building-");
     for (const nodeIdx of component) {
-      if (used.has(nodeIdx)) continue;
+      if ((session.flowDetail !== "v1" || !address) && used.has(nodeIdx)) continue;
       const pose = nodes[nodeIdx];
       if (!pose) continue;
       const px = pose[0] ?? 0, py = pose[1] ?? 0, pz = pose[2] ?? 0;
@@ -141,7 +144,7 @@ function bindPlaceWalkNodes(
         fallbackDist = d2;
         fallbackNode = nodeIdx;
       }
-      if (baked && !placeId.startsWith("osm-building-") && nearObserver(px, pz, avoidObservers)) continue;
+      if (baked && !address && nearObserver(px, pz, avoidObservers)) continue;
       if (d2 < bestDist) {
         bestDist = d2;
         bestNode = nodeIdx;

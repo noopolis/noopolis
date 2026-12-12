@@ -234,6 +234,7 @@ export const populationGroupSchema = z.strictObject({
   work: anchorSpecSchema.optional(),
   routine: groupRoutineSchema.optional(),
   dress: populationIdSchema.optional(),
+  flowWindowSeconds: z.number().int().positive().max(600).optional(),
   walkSpeed: speedSpreadSchema.optional(),
   marginMinutes: durationSpreadSchema.optional(),
   learn: z.number().finite().min(0).max(1).optional(),

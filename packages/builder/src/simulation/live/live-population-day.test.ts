@@ -102,10 +102,18 @@ cohorts:
   };
   const recording = engine.createSession(source, true, true);
   const replay = engine.createSession(source, true, false);
+  const jump = engine.createSession(source, true, false);
+  expect(jump.seekCoarse!(0).sample.tick).toBe(0);
+  expect(jump.tick).toBe(0);
+  for (let i = 0; i < 7; i++) jump.step();
   let moved = 0, worked = 0;
   while (!recording.done) {
     const next = recording.step();
     expect(recordedTick(replay.step())).toEqual(recordedTick(next));
+    if ([15, 30, 118].includes(next.sample.tick)) {
+      expect(recordedTick(jump.seekCoarse!(recording.tick, 0, undefined, 7))).toEqual(recordedTick(next));
+    }
+    if (next.sample.tick === 119) expect(recordedTick(jump.step())).toEqual(recordedTick(next));
     if (next.sample.crowd?.detail?.walks.length) moved++;
     if (next.events.some(event => event.kind === "population.work")) worked++;
   }
