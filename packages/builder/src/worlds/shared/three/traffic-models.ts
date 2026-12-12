@@ -325,7 +325,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
     if (mode === "walk") {
       const posture: Posture = pose.posture === "sleeping" || pose.posture === "seated" || pose.posture === "working"
         ? pose.posture : "standing", dressed = pose.dressed;
-      const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture) }
+      const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
+        ...(dressed.outfit && { outfit: dressed.outfit }) }
         : momentLook(pose.tray, !!pose.inside, posture);
       const look = looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
         dressed?.profile ?? looks.profile?.(poseId), pose.task);
@@ -376,7 +377,8 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       if (riders?.length) instance.riders = riders;
       instance.canopy = { mesh: vehicleCanopyMesh(model, mode, roadVehicles), alpha: .20 };
     }
-    if (pose.roomLight || pose.inside || pose.windowLit) instance.roomLight = (pose.roomLight ? 1 : 0) + (pose.inside || pose.windowLit ? 4 : 0); // lamp-lit 1, indoors 4
+    // Lamp-lit 1, indoors 4: a pose may give both (a red-light window's figure, 5) without settling as indoors does.
+    if (pose.roomLight || pose.inside || pose.windowLit) instance.roomLight = (pose.roomLight ?? 0) | (pose.inside || pose.windowLit ? 4 : 0);
     if (pose.underground) instance.underground = true;
     if (pose.standsOn !== undefined) instance.standsOn = pose.standsOn;
     if (pose.footFlow) instance.footFlow = pose.footFlow;

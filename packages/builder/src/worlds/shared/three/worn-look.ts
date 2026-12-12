@@ -3,6 +3,7 @@
 // era's, everything else over it. An umbrella opens only in the rain outdoors; anywhere else it is carried furled.
 import type { Clothes } from "@noopolis/model";
 import type { Posture } from "./city-mesh.ts";
+import type { WindowOutfit } from "../../core/index.ts";
 
 export type WornHead = "hat" | "cap" | "hood" | "headscarf";
 export type WornTop = "shirt" | "tunic" | "sweater" | "bra";
@@ -24,6 +25,8 @@ export interface WornLook {
   // What the moment adds: a tray carried, and coat and bag put by indoors, on the chair once seated, else on a hook.
   tray?: Tray;
   settled?: "chair" | "hook";
+  // A window figure's lingerie in its own colours (live-presentation.ts).
+  outfit?: WindowOutfit;
 }
 
 const heads: readonly string[] = ["hat", "cap", "hood", "headscarf"];

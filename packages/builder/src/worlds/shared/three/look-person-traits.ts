@@ -4,7 +4,7 @@
 // palette (look-palette.ts), so they vary freely at no cost.
 import { CLOTHES_COLORS, HAIR_COLORS, SKIN_TONES, type FacialHairId, type GlassesId, type HairStyleId } from "@noopolis/model";
 import { pickOf, paletteOf, unitOf, type Palette } from "./look-kit.ts";
-import type { Presentation, ProfileLook } from "../../core/index.ts";
+import type { Presentation, ProfileLook, WindowOutfit } from "../../core/index.ts";
 
 export type Age = "child" | "adult" | "elder";
 export type PersonPose = "standing" | "seated" | "sleeping";
@@ -53,7 +53,7 @@ export interface Person {
   tray?: "full" | "empty";
   // Underwear (the Clothing bra and briefs): the people look paints the body's skin with an opaque bra and briefs over
   // it (look-authored-person.ts), the shins stockinged or bare.
-  lingerie?: { stockings: boolean };
+  lingerie?: { stockings: boolean; outfit?: WindowOutfit };
   // Seated indoors: the coat, bag and hat put by on the chair behind them, in the accent colour.
   putBy?: { coat: boolean; bag: Bag; hat?: Hat };
 }

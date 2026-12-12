@@ -214,14 +214,24 @@ void main(){
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
   if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
     c+=inkBase*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
-  if(lampFlag<0.5 && roomLampDir.y>0.1){
+  if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // A figure in a red-light window (lamp-lit and inside): the soft warm light of the room's lamp from above, wrapped
+    // round her so skin reads as skin, and the red neon of the frame in front, rising toward the glass.
+    vec3 lamp=normalize(roomLampDir+vec3(0.,.9,0.)),neon=normalize(vec3(roomLampDir.x,-.15,roomLampDir.z));
+    float key=clamp(dot(N,lamp)*.5+.5,0.,1.),front=clamp(dot(N,neon)*.5+.5,0.,1.);
+    c=inkBase*(vec3(.68,.45,.39)*(.18+.6*key*key)+vec3(.5,.08,.11)*front*front*.45+vec3(.04,.02,.05));
+  }else if(lampFlag<0.5 && roomLampDir.y>0.1){
     // A close-up body wraps the room's light round its curves, so a chin or a cheek turned from the lamp stays skin.
     float facing=dot(N,roomLampDir), ndl=smoothLit>0.5 ? clamp(facing*.5+.5,0.,1.) : clamp(facing,0.,1.);
     vec3 warm=mix(vec3(.62,.34,.38),vec3(1.45,.62,.55),ndl);
     c=shaded*warm+vec3(.28,.05,.06)*ndl;
+  }else if(lampFlag>1.5 && lampFlag<2.5 && roomLampDir.y>0.1 && indoorLit>0.5){
+    // White and neon fabric under the window's black light glows its own colour, its folds still showing.
+    c=mix(shaded,emit*(.62+.38*clamp(dot(N,normalize(roomLampDir+vec3(0.,.5,0.)))*.5+.5,0.,1.)),nightGlow);
   }
   // A close-up body takes a soft fill from the viewer's side, in the scene's own ambient, so a face in shade still reads.
-  if(smoothLit>0.5 && lampFlag<0.5){
+  // A window figure has the neon in front instead.
+  if(smoothLit>0.5 && lampFlag<0.5 && !(roomLampDir.y>0.1 && indoorLit>0.5)){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=inkBase*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);

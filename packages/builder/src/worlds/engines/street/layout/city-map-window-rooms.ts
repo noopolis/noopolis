@@ -11,9 +11,13 @@ import { RED_DOOR, redDoorHalf, takesRedDoor, wallBay, wallStyle } from "./facad
 import { pointInRing, ringArea } from "../../../shared/layout/index.ts";
 import type { Point2 } from "./street-path-types.ts";
 
-/** What the person in an open window does: stands, looks at a phone, sits on the stool, or adjusts the curtain. */
-export type WindowPose = "stand" | "phone" | "stool" | "curtain";
-const POSES: readonly WindowPose[] = ["stand", "phone", "stool", "curtain"];
+/** What the person in an open window does: stands in the doorway, leans on the frame, looks at a phone standing or on the
+ * stool, fixes her hair at the mirror, knocks on the glass, chats through the door left ajar, or sets the curtain. */
+export type WindowPose = "doorway" | "lean" | "phone" | "stool" | "mirror" | "knock" | "chat" | "curtain";
+// Each pose and how often it shows, as press photographs of the windows show them.
+const POSES: readonly (readonly [WindowPose, number])[] = [["doorway", 3], ["lean", 3], ["stool", 3], ["phone", 2], ["mirror", 2],
+  ["chat", 2], ["knock", 1], ["curtain", 1]];
+export const WINDOW_POSES: readonly WindowPose[] = POSES.map(([pose]) => pose);
 
 export interface WindowRoom {
   // "win.<building>.<edge>.<column>": one room per bay.
@@ -56,8 +60,11 @@ function hash(text: string): number {
 }
 
 /** The pose and curtain of a room, seeded by its id. */
-export const roomMood = (id: string): Pick<WindowRoom, "drawn" | "pose"> =>
-  ({ drawn: hash(id + ":drawn") < DRAWN, pose: POSES[Math.floor(hash(id + ":pose") * POSES.length)]! });
+export function roomMood(id: string): Pick<WindowRoom, "drawn" | "pose"> {
+  let roll = hash(id + ":pose") * POSES.reduce((sum, [, weight]) => sum + weight, 0), pose = POSES[0]![0];
+  for (const [each, weight] of POSES) if ((roll -= weight) < 0) { pose = each; break; }
+  return { drawn: hash(id + ":drawn") < DRAWN, pose };
+}
 
 const segmentsOf = (map: CityMap, names: readonly string[]): Segment[] => map.ways
   .filter((way) => way.name && names.includes(way.name))

@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, os.path.dirname(__file__))
 from people_mesh import JOINTS, Model, armature
 from people_tailoring import shape_rings, shirt, neck, sleeve, forearm, leg, shoes
+from people_figure import figures
 from body_glb import write_glb
 
 
@@ -353,6 +354,7 @@ def main():
         if model.fine:
             arms(model, True)
         legs(model)
+        figures(model)
         head(model)
         hats(model)
         garments(model)
