@@ -8,7 +8,6 @@ import {
   type BridgeSpan, type CityHorizonFeaturesFile, type CityMapFile, type CoverKind, type RailKind, type StopKind, type WayKind,
 } from "./city-map-format.ts";
 import type { MapBox, MapBuilding, MapRings } from "./city-map-buildings.ts";
-import { yieldMapTask } from "./city-map-json.ts";
 import { boxOf } from "./city-map-plane.ts";
 import { ringsOffWater } from "./city-map-squares.ts";
 import { settleBuildings } from "./city-map-settle.ts";
