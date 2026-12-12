@@ -18,6 +18,8 @@ import { driver, launch } from "./browser.ts";
 
 const example = fileURLToPath(new URL("../../../skills/noopolis-simulation/references/example.noopolis.json", import.meta.url));
 const built = existsSync(CLI);
+// What the request asks for: these residents applauding at 21:00 (the check frames the event two minutes in).
+const asked = { people: ["mara", "julian", "ines"], act: "applaud", clock: /^21:0[0-4]$/u };
 
 /** The smoke run's folder and the reopen command the agent returned, or the example design in a fresh folder. */
 async function scene(t: { onTestFinished: (fn: () => Promise<void>) => void }): Promise<{ folder: string; reopen: string }> {
@@ -54,10 +56,11 @@ test("the returned command reopens the same applause after the launcher stops, i
   await assert.rejects(fetch(first.link), "the stopped launcher no longer answers");
   const second = await play(reopen, folder, path.join(out, "second"));
   for (const check of judge(second.run.evidence)) assert.ok(check.pass, `${check.name}: ${check.detail}`);
-  const { event, samples } = second.run.evidence;
+  const { samples, ticks } = second.run.evidence;
   assert.deepEqual(samples.during, first.run.evidence.samples.during, "the same residents do the same thing at the event");
-  assert.deepEqual(second.run.evidence.ticks.clocks, first.run.evidence.ticks.clocks, "at the same times");
-  assert.ok(event.people.length >= 3 && event.people.every((p) => samples.during[p] === event.act), `${event.people.join(", ")} ${event.act}`);
+  assert.deepEqual(ticks.clocks, first.run.evidence.ticks.clocks, "at the same times");
+  assert.match(ticks.clocks[1] ?? "", asked.clock, "the event frame is at 21:00");
+  for (const person of asked.people) assert.equal(samples.during[person], asked.act, `${person} applauds at ${ticks.clocks[1] ?? ""}`);
 });
 
 test("the editor's Export ZIP and noopolis compile write the same bytes for the same revision", { skip: !driver || !built, timeout: 600_000 }, async (t) => {
