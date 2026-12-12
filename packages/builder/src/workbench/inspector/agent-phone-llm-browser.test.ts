@@ -3,7 +3,6 @@
 // copy. By default she thinks on the scripted test model, which plays a short script; NOOPOLIS_LOCAL_MODEL=<base URL>
 // runs her on the local model with a goal instead. NOOPOLIS_SHOTS=<folder> saves the shots.
 import assert from "node:assert/strict";
-import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import type { Page } from "playwright-core";
@@ -11,6 +10,7 @@ import { emptyWorkspace, setPhone, validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../simulation/catalog/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace, technicalDetails, testProviders } from "../../../scripts/workspace-driver.ts";
+import { closeUp, follow } from "./agent-phone-test-support.ts";
 
 const app = new URL("../../../dist/offline.html", import.meta.url);
 const baseUrl = process.env["NOOPOLIS_LOCAL_MODEL"];
@@ -27,7 +27,7 @@ const providers = (url: string): Record<string, string> => ({
   }),
 });
 const SCRIPT = 'Script: say {"on":"phone","to":"@wim","text":"Dinner at ours tonight, Wim? Pieter is cooking."} | '
-  + 'say {"on":"agora","text":"Morning shift at the care post, the canal is quiet."}';
+  + 'say {"on":"agora","text":"A morning off at home, the canal is quiet."}';
 
 const openTab = (page: Page, id: string): Promise<void> => page.locator(`#inspector button[data-action='tab'][data-id='${id}']`).dispatchEvent("click");
 
@@ -49,7 +49,9 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
   setPhone(wim, true);
   anneke.goal = "Text Wim Jansen on your phone (Moltnet) to ask him to dinner tonight, then answer anyone who writes to you.";
   if (!baseUrl) anneke.instructions = [anneke.instructions, SCRIPT].filter(Boolean).join("\n");
-  project.liveSession = { ...project.liveSession, speed: 30 };
+  // A morning off at home: she scrolls her phone from 08:20, so the world shows it in her hand while she writes.
+  delete anneke.trips;
+  project.liveSession = { ...project.liveSession, speed: 30, startMinute: 8 * 60 + 18 };
   const browser = await launchChrome();
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -99,14 +101,15 @@ test("an Amsterdam LLM agent's real Moltnet messages show in her Phone tab", { s
       throw Error("WAIT " + dock + " LIVE " + live + " " + String(error).slice(0, 120));
     });
   await page.getByRole("button", { name: "Pause live simulation" }).click();
+  // Her phone in her hand in the world, the same screen as the tab's mirror.
+  if (!baseUrl) assert.equal(await page.locator(".phone-mirror").getAttribute("data-hold"), "hand");
+  await follow(page, NAME);
+  await closeUp(page, ID, shots, "11-amsterdam-llm-phone-close");
+  if (shots) await page.screenshot({ path: join(shots, "11-amsterdam-llm-world.png") });
   await page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name: "Chats" }).click();
   await page.locator(".moltnet-room").first().click();
   await page.locator(".moltnet-messages li[data-source='run']").first().waitFor();
-  if (shots) {
-    await mkdir(shots, { recursive: true });
-    await page.screenshot({ path: join(shots, "11-amsterdam-llm-world.png") });
-    await page.locator("#inspector").screenshot({ path: join(shots, "12-amsterdam-llm-chats.png") });
-  }
+  if (shots) await page.locator("#inspector").screenshot({ path: join(shots, "12-amsterdam-llm-chats.png") });
   if (baseUrl) return;
   // The script's text went to Wim on Moltnet, and its post stands in the Agora, both marked as the run's own.
   assert.match(await page.locator(".moltnet-thread").getAttribute("data-room") ?? "", /^anneke-de-vries--wim-jansen$/);

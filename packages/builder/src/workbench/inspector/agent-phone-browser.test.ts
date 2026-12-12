@@ -12,6 +12,7 @@ import { registryDocument } from "../../simulation/catalog/index.ts";
 import { phoneActivity, phoneScreen, screenPictureKey } from "../../worlds/contract/index.ts";
 import { driver, launchChrome } from "../../../scripts/chrome-driver.ts";
 import { openWithWorkspace, testProviders } from "../../../scripts/workspace-driver.ts";
+import { closeUp, follow } from "./agent-phone-test-support.ts";
 
 const app = new URL("../../../dist/offline.html", import.meta.url);
 const axeSource = readFile(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
@@ -45,35 +46,6 @@ async function shot(page: Page, name: string, inspectorOnly = false): Promise<vo
 }
 
 const phoneSection = (page: Page, name: string): Promise<void> => page.getByRole("tablist", { name: "Phone sections" }).getByRole("tab", { name }).click();
-
-// Follows a person and waits for the camera to land on them.
-async function follow(page: Page, name: string): Promise<void> {
-  const button = page.locator("#inspector").getByRole("button", { name: "Follow " + name });
-  if (await button.count()) await button.click();
-  const pane = page.locator(".orbit-pane[data-following]").first();
-  await pane.waitFor();
-  await pane.and(page.locator("[data-camera-transition]")).waitFor({ timeout: 3000 }).catch(() => undefined);
-  await page.locator(".orbit-pane[data-following]:not([data-camera-transition])").first().waitFor();
-}
-
-// Zooms in a little at a person's feet and saves the view around them.
-async function closeUp(page: Page, id: string, name: string): Promise<void> {
-  const tag = page.locator(`[data-orbit-id='${id}']`).first();
-  const feet = async (): Promise<{ x: number; y: number }> => {
-    const box = await tag.boundingBox();
-    assert.ok(box, id + " has a name tag in the world");
-    return { x: box.x + box.width / 2, y: box.y + box.height + 30 };
-  };
-  for (let i = 0; i < 5; i++) {
-    const { x, y } = await feet();
-    await page.mouse.move(x, y);
-    await page.mouse.wheel(0, -200);
-    await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
-  }
-  const { x, y } = await feet();
-  await page.mouse.move(5, 450);
-  if (shots) await page.screenshot({ path: join(shots, name + ".png"), clip: { x: Math.max(0, x - 260), y: Math.max(0, y - 200), width: 520, height: 400 } });
-}
 
 // Opens the couple's day at `minute`, lets a few ticks play so the phone is live, and opens `person`'s Phone tab.
 async function openPhone(browser: Browser, project: Society, person: string, minute: number): Promise<Page> {
@@ -119,7 +91,7 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora 
   assert.equal(await mirror.getAttribute("data-screen"), await worldScreen(page, project, "julian"), "tab and world paint one screen");
   await follow(page, "Julián");
   await shot(page, "01-julian-holds-phone-world");
-  await closeUp(page, "julian", "02-julian-holds-phone-close");
+  await closeUp(page, "julian", shots, "02-julian-holds-phone-close");
   assert.deepEqual(await axeViolations(page), [], "Screen passes axe-core");
 
   // Chats: the building group, with neighbours talking.
@@ -142,7 +114,7 @@ test("the Phone tab mirrors the held phone and browses Moltnet chats, the Agora 
   assert.equal(await mirror.getAttribute("data-screen"), await worldScreen(page, project, "mara"), "tab and world paint one screen");
   await follow(page, "Mara");
   await shot(page, "04-mara-call-world");
-  await closeUp(page, "mara", "05-mara-call-close");
+  await closeUp(page, "mara", shots, "05-mara-call-close");
 
   // Mara on the sofa at 20:00, writing to Julián: the mirror shows their 1:1 thread, which opens in Chats.
   await page.close();
