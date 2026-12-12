@@ -157,9 +157,10 @@ export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = fal
   } else {
     m.box(x, FLOOR, z, .1, BAR.table, .1, DARK);
     m.oval(x, FLOOR + .7, z, TABLE_RADIUS, TABLE_RADIUS, MARBLE, 14);
+    const seat = .38, backDepth = .06, back = CHAIR_OUT + (seat + backDepth) / 2;
     for (const side of [-1, 1]) {
-      m.box(x + side * CHAIR_OUT * c, FLOOR, z + side * CHAIR_OUT * s, .38, .44, .38, LEATHER, yaw);
-      m.box(x + side * .78 * c, FLOOR + .44, z + side * .78 * s, .06, .42, .36, LEATHER, yaw);
+      m.box(x + side * CHAIR_OUT * c, FLOOR, z + side * CHAIR_OUT * s, seat, .44, seat, LEATHER, yaw);
+      m.box(x + side * back * c, FLOOR + .44, z + side * back * s, backDepth, .42, .36, LEATHER, yaw);
     }
   }
   if (!lamp || fitFixture(m, "pendant", x, FLOOR + 2.06, z, .36, .84, .36)) return;
