@@ -99,8 +99,10 @@ describe("cityBackdrop", () => {
   it("draws windows without adding vertices, and the far blocks with a fraction of the houses' walls and roofs", () => {
     // Before facades the backdrop held 2,587,113 six-float vertices, and windows added under a tenth. Real roofs fitted
     // close to the 3D BAG's faces (each wing, dormer and set-back, and the party walls that follow them) brought it to
-    // 4,099,419 with the frame time unchanged; hold it within a twentieth of that.
-    expect(vertexCount(ground) + vertexCount(houses)).toBeLessThan(4_099_419 * 1.05);
+    // 4,099,419 with the frame time unchanged. Keeping the steps of large buildings' roofs (a hotel's, an office
+    // block's) brought it to 5,354,202, with the Amsterdam lag probe's p95 and long tasks as before on the 4090; hold it
+    // within a twentieth of that.
+    expect(vertexCount(ground) + vertexCount(houses)).toBeLessThan(5_354_202 * 1.05);
     const only = buildingsOnly(map), bare = cityBackdrop(only, none);
     expect(vertexCount(tilesOf(bare, BLOCKS))).toBeLessThan(vertexCount(tilesOf(bare, HOUSES)) * 0.5);
   });
