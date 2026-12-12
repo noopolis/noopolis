@@ -4,6 +4,7 @@
 // this provider uses, written out so the model imports nothing outside itself. Event ends are Simfile object addresses:
 // residents become `object:resident.<id>`, since an address part starts with a letter.
 import { parseRumorConfig } from "./config.ts";
+import { rumorInputs, RUMOR_WARNING, type RumorRecording } from "./decisions.ts";
 import { sectionPositions, SECTION_BOUNDS } from "./section.ts";
 import { RumorWorld, type RumorSnapshot } from "./world.ts";
 
@@ -48,8 +49,18 @@ function readSnapshot(value: unknown): { config: unknown; seed: string; state: R
 
 /** A fresh provider; Simfile calls `initialize` before the first step. */
 export function createDynamicsProvider(): RumorDynamicsProvider {
+  return buildRumorProvider();
+}
+
+export function buildRumorProvider(tape?: RumorRecording): RumorDynamicsProvider {
   let world: RumorWorld | undefined;
-  let config: unknown;
+  let inputs: ReturnType<typeof rumorInputs>;
+  const initialize = ({ config, seed }: { config: unknown; seed: string }): RumorWorld => {
+    const settings = parseRumorConfig(config);
+    inputs = rumorInputs(settings, seed, tape);
+    world = new RumorWorld(settings, seed);
+    return world;
+  };
   const current = (): RumorWorld => {
     if (!world) throw new Error("The rumor world is not initialized.");
     return world;
@@ -57,12 +68,11 @@ export function createDynamicsProvider(): RumorDynamicsProvider {
   return {
     api_version: "simfile.dynamics-provider.v1",
     id: "noopolis-lockdown-rumor",
-    integration: { model: "Dose-threshold rumor contagion in a 2020 Buenos Aires lockdown building (modeled, not validated)" },
+    integration: { model: tape ? RUMOR_WARNING : "Dose-threshold rumor contagion in a 2020 Buenos Aires lockdown building (modeled, not validated)" },
     state_schema_version: "noopolis.lockdown-rumor.v1",
     version: "1.0.0",
     initialize(context) {
-      config = context.config;
-      world = new RumorWorld(parseRumorConfig(config), context.seed);
+      initialize(context);
     },
     observe: () => ({ channels: [] }),
     snapshot() {
@@ -72,9 +82,7 @@ export function createDynamicsProvider(): RumorDynamicsProvider {
     },
     restore(snapshot) {
       const saved = readSnapshot(snapshot);
-      config = saved.config;
-      world = new RumorWorld(parseRumorConfig(config), saved.seed);
-      world.restore(saved.state);
+      initialize(saved).restore(saved.state);
     },
     spatial() {
       const w = current();
@@ -88,7 +96,7 @@ export function createDynamicsProvider(): RumorDynamicsProvider {
     step(input) {
       const w = current();
       if (input.tick !== w.now) throw new Error(`Rumor world is at tick ${w.now}, asked for ${input.tick}.`);
-      const events = w.step().map((e): EventDraft => ({ cause_action_sequences: [], kind: e.kind, payload: { ...e.payload }, source: rumorAddress(e.source), target: rumorAddress(e.target) }));
+      const events = w.step(inputs.get(w.now)).map((e): EventDraft => ({ cause_action_sequences: [], kind: e.kind, payload: { ...e.payload }, source: rumorAddress(e.source), target: rumorAddress(e.target) }));
       return { action_results: [], events, tick: input.tick };
     },
   };

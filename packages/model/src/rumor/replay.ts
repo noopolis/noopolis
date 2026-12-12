@@ -1,7 +1,7 @@
 // A finished run as the browser replays it: the residents, Simfile's recorded motion track (where each resident stood
 // in each tick, in section units) and the rumor events. The batch writes it from a Simfile run folder; the browser only
 // reads it and never simulates. `replayAt` answers what the cutaway shows at any moment.
-import { rumorClock } from "./config.ts";
+import { rumorClock, type RumorConfig } from "./config.ts";
 import type { TickedRumorEvent } from "./run.ts";
 import type { RumorEventKind } from "./world.ts";
 
@@ -9,8 +9,9 @@ export interface RumorReplayResident { readonly id: string; readonly name: strin
 
 export interface RumorReplay {
   readonly format: "noopolis.lockdown-rumor-replay.v1";
-  readonly condition: { readonly k: number; readonly chat: string };
+  readonly condition: { readonly k: RumorConfig["k"]; readonly chat: string };
   readonly seed: string;
+  readonly warning?: string;
   readonly eventSha256: string;
   readonly ticks: number;
   readonly stock: number;
@@ -22,7 +23,7 @@ export interface RumorReplay {
   readonly events: readonly TickedRumorEvent[];
 }
 
-/** 0 never heard it, 1 heard it from fewer than k people, 2 repeating it, 3 stopped repeating it. */
+/** 0 never heard it, 1 heard it but not yet repeating, 2 repeating it, 3 stopped repeating it. */
 export type RumorMindState = 0 | 1 | 2 | 3;
 
 export interface RumorReplayIndex {
@@ -93,7 +94,9 @@ export function replayAt(index: RumorReplayIndex, tick: number, trail = 6): Rumo
     if (e.kind === "rumor.shelves-empty") { shelvesEmpty = true; caption = `${rumorClock(e.tick)}. Dia Market's shelf of toilet paper is empty.`; }
     if (e.kind === "rumor.adopt" && !shelvesEmpty) {
       const channel = String(e.payload["channel"]), count = Number(e.payload["distinct"]);
-      caption = `${rumorClock(e.tick)}, ${PLACE_WORDS[channel] ?? channel}: ${names.get(lastTold.get(e.target) ?? "") ?? "a neighbour"} tells ${names.get(e.target) ?? e.target}. ` +
+      if (typeof e.payload["line"] === "string") {
+        caption = `${rumorClock(e.tick)}, ${names.get(e.target) ?? e.target}: “${e.payload["line"]}”`;
+      } else caption = `${rumorClock(e.tick)}, ${PLACE_WORDS[channel] ?? channel}: ${names.get(lastTold.get(e.target) ?? "") ?? "a neighbour"} tells ${names.get(e.target) ?? e.target}. ` +
         `${count === 1 ? "One person" : `${count} different people`} now, so ${names.get(e.target) ?? e.target} starts repeating it.`;
     }
     if (SHOWN.has(e.kind) && t - e.tick < trail) recent.push({ event: e, age: t - e.tick });

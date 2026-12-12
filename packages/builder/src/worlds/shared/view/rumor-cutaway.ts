@@ -99,7 +99,9 @@ export function drawRumorMoment(ctx: CanvasRenderingContext2D, index: RumorRepla
   ctx.fillStyle = MUTED;
   const { k, chat } = index.replay.condition;
   const mode = chat === "off" ? "no chat" : chat === "group" ? "group chat" : "chat forwards";
-  ctx.fillText(`Palacio Raggio, Almagro, March 2020 · k = ${k}, ${mode} · ${index.replay.seed} · modeled, not validated`, 16, 50);
+  const label = k === "recorded" ? "Recorded decisions" : `k = ${k}`;
+  const warning = index.replay.warning ?? "modeled, not validated";
+  ctx.fillText(`Palacio Raggio · ${label}, ${mode} · ${index.replay.seed} · ${warning}`, 16, 50, Math.max(1, width - 510));
   ctx.textAlign = "right";
   ctx.fillStyle = INK;
   ctx.fillText(`Heard it ${moment.heard} of ${index.people} · repeating ${moment.repeating} · Dia shelf ${moment.stock} packs`, width - 16, 32);

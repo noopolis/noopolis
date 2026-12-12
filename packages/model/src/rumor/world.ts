@@ -7,6 +7,7 @@
 import { drawUnitForStream } from "../population/sha256.ts";
 import { raggioBuilding, type RumorBuilding } from "./building.ts";
 import { RUMOR_TICK_MINUTES, type RumorChannel, type RumorConfig, type RumorPlace } from "./config.ts";
+import { checkedDecisions, type RumorDecision, type RumorObservation } from "./decisions.ts";
 import { rumorEncounters } from "./encounters.ts";
 import { rumorSchedule, placeOf, type RumorSchedule } from "./schedule.ts";
 
@@ -70,11 +71,39 @@ export class RumorWorld {
     return a < tick && tick <= a + this.repeatTicks;
   }
 
-  /** Advances one tick and returns what happened in it. */
-  step(): RumorEvent[] {
-    const t = this.tick, events: RumorEvent[] = [], heard: Hearing[] = [];
-    if (t >= this.ticks) return events;
-    if (t === 0) for (const id of this.config.plant) events.push({ kind: "rumor.plant", source: id, target: id, payload: {} });
+  // The recorder can inspect the next set of simultaneous deliveries without advancing the world.
+  preview(): RumorObservation[] {
+    if (this.tick >= this.ticks) return [];
+    const before = this.snapshot();
+    try { return this.observations(this.collect([])); }
+    finally { this.restore(before); }
+  }
+
+  private observations(heard: Hearing[]): RumorObservation[] {
+    const byListener = new Map<number, Hearing[]>();
+    for (const h of heard) {
+      const group = byListener.get(h.to) ?? [];
+      group.push(h);
+      byListener.set(h.to, group);
+    }
+    const out: RumorObservation[] = this.tick === 0 ? this.config.plant.map((who) => ({
+      tick: 0, who, phase: "plant", heard: [], previous: [], distinct: 0,
+    })) : [];
+    for (const [to, group] of byListener) {
+      const mind = this.minds[to];
+      if (!mind) throw new Error("Unknown listener.");
+      const previous = [...mind.sources].filter(([, at]) => this.tick - at < this.windowTicks)
+        .map(([from, tick]) => ({ from: this.id(from), tick }));
+      const incoming = group.map(({ from, channel }) => ({ from: this.id(from), channel }));
+      const phase = mind.adopted === NEVER ? "eligible" : this.repeating(to, this.tick) ? "repeating" : "stopped";
+      out.push({ tick: this.tick, who: this.id(to), phase, heard: incoming, previous,
+        distinct: new Set([...previous, ...incoming].map((h) => h.from)).size });
+    }
+    return out;
+  }
+
+  private collect(events: RumorEvent[]): Hearing[] {
+    const t = this.tick, heard: Hearing[] = [];
     this.moves(t, events);
     for (const { a, b, channel } of rumorEncounters(this.building, this.schedule, t, this.seed)) {
       for (const [from, to] of [[a, b], [b, a]] as const) {
@@ -83,7 +112,21 @@ export class RumorWorld {
     }
     if (this.config.chat !== "off") this.chat(t, heard, events);
     this.shop(t, events);
-    for (const h of heard) this.hear(h, t, events);
+    return heard;
+  }
+
+  /** Advances one tick synchronously. All inputs are data, never callbacks. */
+  step(inputs: readonly RumorDecision[] = []): RumorEvent[] {
+    const t = this.tick, events: RumorEvent[] = [];
+    if (t >= this.ticks) return events;
+    const heard = this.collect(events);
+    const decisions = checkedDecisions(this.config.k === "recorded" ? this.observations(heard) : [], inputs);
+    if (t === 0) events.unshift(...this.config.plant.map((id): RumorEvent => ({
+      kind: "rumor.plant", source: id, target: id, payload: this.response(decisions.get(id)),
+    })));
+    // Keep every exposure in ledger order. A joint answer follows the last delivery to this listener.
+    const last = new Map(heard.map((h) => [h.to, h]));
+    for (const h of heard) this.hear(h, t, events, last.get(h.to) === h ? decisions.get(this.id(h.to)) : undefined);
     this.minds.forEach((mind, who) => {
       if (mind.adopted > NEVER && t === mind.adopted + this.repeatTicks + 1) events.push({ kind: "rumor.stop", source: this.id(who), target: this.id(who), payload: {} });
     });
@@ -144,19 +187,24 @@ export class RumorWorld {
     }
   }
 
-  private hear({ from, to, channel }: Hearing, t: number, events: RumorEvent[]): void {
+  private response(d?: RumorDecision): RumorEvent["payload"] {
+    return d ? { believe: d.believe, repeat: d.repeat, line: d.line, promptHash: d.promptHash } : {};
+  }
+
+  private hear({ from, to, channel }: Hearing, t: number, events: RumorEvent[], decision?: RumorDecision): void {
     const mind = this.minds[to];
     if (!mind) return;
     const adoptedAlready = mind.adopted > NEVER;
     mind.sources.set(from, t);
     let distinct = 0;
     for (const at of mind.sources.values()) if (t - at < this.windowTicks) distinct++;
-    const adopts = !adoptedAlready && distinct >= this.config.k;
+    const repeat = this.config.k === "recorded" ? decision?.repeat === true : distinct >= this.config.k;
+    const adopts = !adoptedAlready && repeat;
     events.push({ kind: "rumor.exposure", source: this.id(from), target: this.id(to),
-      payload: { channel, distinct, k: this.config.k, adopts } });
+      payload: { channel, distinct, k: this.config.k, adopts, ...this.response(decision) } });
     if (!adopts) return;
     mind.adopted = t;
-    events.push({ kind: "rumor.adopt", source: this.id(to), target: this.id(to), payload: { channel, distinct } });
+    events.push({ kind: "rumor.adopt", source: this.id(to), target: this.id(to), payload: { channel, distinct, ...(decision && { line: decision.line }) } });
   }
 
   /** The run state, enough with the config and seed to continue exactly. */

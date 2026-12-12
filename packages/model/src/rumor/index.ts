@@ -7,3 +7,4 @@ export * from "./world.ts";
 export * from "./run.ts";
 export { rumorAddress, rumorAddressId } from "./provider.ts";
 export * from "./replay.ts";
+export * from "./decisions.ts";
