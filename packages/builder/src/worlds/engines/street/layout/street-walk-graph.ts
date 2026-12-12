@@ -39,6 +39,8 @@ const roundProgress = (n: number, min = -1, max = Infinity): number => {
 const distance = (a: number[], b: number[]) => Math.hypot(...b.map((v, i) => v - a[i]!));
 
 function walkwayProfile(edge: WalkEdge, widths: ReadonlyMap<string, number>): WalkwayProfile | undefined {
+  // Walkers enter a building in file. At a short threshold, side-by-side lanes can cross while merging at the door.
+  if (edge.surface === "entrance" || edge.surface === "doorway") return { lanes: 1 };
   if (edge.surface === "crossing" || edge.section?.startsWith("walk/crossing/")) return { lanes: 3 };
   const width = edge.section === undefined ? undefined : widths.get(edge.section);
   return width === undefined ? undefined : { width };
