@@ -79,25 +79,64 @@ function pieceBoxes(model: RoofModel): Float64Array {
 const meets = (boxes: Float64Array, i: number, l: number, r: number, n: number, f: number): boolean =>
   boxes[i * 4]! <= r && boxes[i * 4 + 1]! >= l && boxes[i * 4 + 2]! <= f && boxes[i * 4 + 3]! >= n;
 
+// The pieces whose boxes reach each cell of a grid CELL units square, and the whole pieces, worked out once per model
+// of more than GRIDDED pieces, so a read over a large roof looks at the few pieces near it.
+const CELL = 2, GRIDDED = 12;
+interface PieceGrid { cells: Map<number, number[]>; whole: number[] }
+const gridsOf = new WeakMap<RoofModel, PieceGrid>();
+const cellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
+function pieceGrid(model: RoofModel): PieceGrid {
+  let grid = gridsOf.get(model);
+  if (grid) return grid;
+  const boxes = pieceBoxes(model), cells = new Map<number, number[]>(), whole: number[] = [];
+  model.pieces.forEach(({ region }, i) => {
+    if (!region) return void whole.push(i);
+    const cell = (v: number): number => Math.floor(v / CELL);
+    for (let cx = cell(boxes[i * 4]! - EDGE); cx <= cell(boxes[i * 4 + 1]! + EDGE); cx++)
+      for (let cz = cell(boxes[i * 4 + 2]! - EDGE); cz <= cell(boxes[i * 4 + 3]! + EDGE); cz++) {
+        const key = cellKey(cx, cz), list = cells.get(key);
+        if (list) list.push(i);
+        else cells.set(key, [i]);
+      }
+  });
+  gridsOf.set(model, grid = { cells, whole });
+  return grid;
+}
+const NONE: readonly number[] = [];
+// Each piece that may stand over (x, z), as an index into the model's pieces.
+function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) => void): void {
+  if (model.pieces.length <= GRIDDED) {
+    const boxes = pieceBoxes(model);
+    for (let i = 0; i < model.pieces.length; i++) if (meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) each(i);
+    return;
+  }
+  const { cells, whole } = pieceGrid(model);
+  whole.forEach(each);
+  for (const i of cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NONE) each(i);
+}
+
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
-  const boxes = pieceBoxes(model);
-  for (let i = 0; i < model.pieces.length; i++)
-    if (meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) h = Math.max(h, pieceAt(model.pieces[i]!, x, z));
+  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(model.pieces[i]!, x, z)); });
   // A slope fitted over part of a footprint may carry on below the ground at a far corner: the roof stops there.
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
+}
+
+/** The roof of every piece but `skip` over (x, z): the base where none stands there, -Infinity under a sunk base. */
+export function roofBeside(model: RoofModel, skip: RoofPiece, x: number, z: number): number {
+  let h = model.base > 0 ? model.base : -Infinity;
+  forPiecesAt(model, x, z, (i) => { if (model.pieces[i] !== skip) h = Math.max(h, pieceAt(model.pieces[i]!, x, z)); });
+  return h;
 }
 
 /** The piece whose roof stands highest over (x, z), or -1 where only the flat base does. */
 export function pieceOver(model: RoofModel, x: number, z: number): number {
   let best = -1, h = model.base > 0 ? model.base : -Infinity;
-  const boxes = pieceBoxes(model);
-  for (let i = 0; i < model.pieces.length; i++) {
-    if (!meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) continue;
+  forPiecesAt(model, x, z, (i) => {
     const here = pieceAt(model.pieces[i]!, x, z);
     if (here > h + 1e-3) [best, h] = [i, here];
-  }
+  });
   return best;
 }
 

@@ -3,7 +3,7 @@
 // piece stands above the roof beside it (a dormer's cheeks, a raised wing's wall, a penthouse's walls). The walls
 // along the footprint are the caller's, up to `roofBreaks` and `runHeights`. Plain geometry over footprint points.
 import { earClip, keyhole } from "../../../shared/layout/index.ts";
-import { inRegion, lowest, pieceAt, planeAt, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
+import { inRegion, lowest, planeAt, roofBeside, roofBreaks, roofHeight, type RoofModel, type RoofPiece, type RoofPlane } from "./city-map-roof-model.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 export interface RoofFaces {
@@ -24,8 +24,6 @@ const CLEAR = 0.15;
 const SEAM = 0.25;
 // How far along a side (units) its foot may be read, to find the roof beside it over the footprint.
 const ALONG = [0, 0.1, 0.25, 0.5];
-// How far (units) a side's foot may stray from the roof beside it before the side splits, at most SPLITS times over.
-const FOOT_OFF = 0.3, SPLITS = 4;
 // A side narrower than this (units) is a sliver between two breaks a hair apart: it draws nothing one could see.
 const SLIVER = 0.05;
 
@@ -112,13 +110,6 @@ function lowestPlane(piece: RoofPiece, [x, z]: Point2): number {
   return best;
 }
 
-// The roof of every piece but `skip` over (x, z).
-function besides(model: RoofModel, skip: RoofPiece, x: number, z: number): number {
-  let h = model.base > 0 ? model.base : -Infinity;
-  for (const piece of model.pieces) if (piece !== skip) h = Math.max(h, pieceAt(piece, x, z));
-  return h;
-}
-
 /** The roof's faces over `rings` (outer first, then courtyards), `y` units above the heights the model gives. */
 export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2[])[], y: number, faces: RoofFaces): void {
   // The footprint in as few convex parts as its triangles merge into, so each is cut once.
@@ -131,7 +122,7 @@ export function drawRoofModel(model: RoofModel, rings: readonly (readonly Point2
     if (polygon.length < 3 || Math.abs(area(polygon)) < 1e-4) return;
     // A piece wholly under another there is hidden: leave it out (a lone piece over the whole footprint never is).
     const lift = polygon.map((p) => planeAt(plane, p[0], p[1]));
-    if (!alone && polygon.every((p, i) => lift[i]! < (piece ? besides(model, piece, p[0], p[1]) : roofHeight(model, p[0], p[1])) - HIDDEN)) return;
+    if (!alone && polygon.every((p, i) => lift[i]! < (piece ? roofBeside(model, piece, p[0], p[1]) : roofHeight(model, p[0], p[1])) - HIDDEN)) return;
     const at = (i: number): Point3 => [polygon[i]![0], y + lift[i]!, polygon[i]![1]];
     for (let i = 1; i + 1 < polygon.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
   };
@@ -176,23 +167,16 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
       // The piece's own height along its region's edge: read off its planes, as a corner may fall just past the region.
       const inner = (q: Point2): number => lowest(piece.planes, q[0], q[1]);
       const outer = (q: Point2, to: Point2): number => {
-        // Read just past the run's end, moved along it to where the roof beside stands over the footprint (an end at
-        // a light well would read the base below it).
+        // Read just past the run's end. Where no piece stands there, read again across a seam, moved along the run to
+        // where the roof beside stands over the footprint (an end at a light well would read the base below it).
         const run = Math.hypot(to[0] - q[0], to[1] - q[1]) || 1, at = (f: number, d: number): Point2 =>
           [q[0] + (to[0] - q[0]) * f + nx * d, q[1] + (to[1] - q[1]) * f + nz * d];
+        const near = roofBeside(model, piece, ...at(1e-4, 2e-3));
+        if (near > Math.max(model.base, 0)) return near;
         const f = ALONG.map((d) => Math.min(d / run, 0.5) + 1e-4).find((f) => insideRings(rings, at(f, 2e-3))) ?? 1e-4;
-        return Math.max(...[2e-3, SEAM].map((d) => besides(model, piece, ...at(f, d))));
+        return Math.max(...[2e-3, SEAM].map((d) => roofBeside(model, piece, ...at(f, d))));
       };
-      // A run whose foot, drawn straight from end to end, misses the roof beside it halfway splits there.
-      const points = [p], footAt = (q: Point2, to: Point2): number => Math.max(outer(q, to), model.base, 0);
-      const split = (s: Point2, t: Point2, depth: number): void => {
-        const m: Point2 = [(s[0] + t[0]) / 2, (s[1] + t[1]) / 2];
-        if (depth < SPLITS && Math.abs((footAt(s, t) + footAt(t, s)) / 2 - footAt(m, t)) > FOOT_OFF) {
-          split(s, m, depth + 1);
-          split(m, t, depth + 1);
-        } else points.push(t);
-      };
-      withOuterBreaks(model, p, r, nx * 2e-3, nz * 2e-3).forEach((t, k, breaks) => k && split(breaks[k - 1]!, t, 0));
+      const points = sideBreaks(model, piece, p, r, nx * 2e-3, nz * 2e-3);
       // Runs that carry straight on (both their foot and their top) draw as one side.
       let run: { s: Point2; t: Point2; lo: [number, number]; hi: [number, number] } | undefined;
       const flush = (): void => {
@@ -216,13 +200,19 @@ function sides(model: RoofModel, piece: RoofPiece, region: readonly Point2[], ri
   });
 }
 
-// The breaks of the roof line over p to r and of the roof beside it (read `ox`, `oz` across), in order from p, so a
-// side's foot steps where that roof steps rather than slanting from one end's height to the other's.
-function withOuterBreaks(model: RoofModel, p: Point2, r: Point2, ox: number, oz: number): Point2[] {
+// The breaks along a piece's side from p to r, in order from p: where the piece's own planes cross (or cross the
+// base it ends on) and where the roof beside it (read `ox`, `oz` across) folds or steps, so the side's top follows the
+// piece and its foot steps where that roof steps rather than slanting from one end's height to the other's.
+function sideBreaks(model: RoofModel, piece: RoofPiece, p: Point2, r: Point2, ox: number, oz: number): Point2[] {
   const dx = r[0] - p[0], dz = r[1] - p[1], length2 = dx * dx + dz * dz || 1;
   const along = (q: Point2): number => ((q[0] - p[0]) * dx + (q[1] - p[1]) * dz) / length2;
-  const ts = [...roofBreaks(model, p, r), ...roofBreaks(model, [p[0] + ox, p[1] + oz], [r[0] + ox, r[1] + oz])]
-    .map((q) => Math.min(1, Math.max(0, along(q)))).sort((a, b) => a - b);
+  const levels = [...piece.planes.map((plane) => (q: Point2): number => planeAt(plane, q[0], q[1])), () => Math.max(model.base, 0)], own: number[] = [];
+  levels.forEach((f, i) => levels.slice(i + 1).forEach((g) => {
+    const d0 = f(p) - g(p), d1 = f(r) - g(r);
+    if (d0 * d1 < 0) own.push(d0 / (d0 - d1));
+  }));
+  const ts = [0, 1, ...own, ...roofBreaks(model, [p[0] + ox, p[1] + oz], [r[0] + ox, r[1] + oz]).map((q) => Math.min(1, Math.max(0, along(q))))]
+    .sort((a, b) => a - b);
   return ts.filter((t, i) => i === 0 || t - ts[i - 1]! > 1e-6).map((t) => [p[0] + dx * t, p[1] + dz * t]);
 }
 
