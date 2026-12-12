@@ -7,6 +7,8 @@
 import type { CityMap, MapBuilding, MapCover } from "../layout/city-map-data.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { LightMap, TileBox } from "../../../shared/three/index.ts";
+import { houseboatPrism } from "../layout/city-canal-level.ts";
+import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { nightWindowFrontsInSteps } from "../layout/city-map-night-windows.ts";
 import { screenFrontsInSteps, type ScreenFront } from "../layout/city-map-screens.ts";
@@ -66,6 +68,7 @@ export class BackdropIndex {
   readonly trees = new Map<number, number[]>();
   readonly groundBoxes = new Map<number, Box>();
   readonly blockBoxes = new Map<number, Box>();
+  readonly houseTops = new Map<number, number>();
   readonly houseBoxes = new Map<number, Box>();
   // Each block's rings (outer and courtyard holes), by building index.
   readonly blockRings = new Map<number, Point2[][]>();
@@ -152,7 +155,7 @@ export class BackdropIndex {
   readonly coverAt: CoverAt = (x, z) => coverLookup(this.covers.get(Math.floor(x / COVER_CELL) + "/" + Math.floor(z / COVER_CELL)) ?? [])(x, z);
 
   private *work(streamed: boolean): Generator<void, void> {
-    const { map } = this, overhangPad = cityStreetscape(map.city)?.overhangPad ?? 0;
+    const { map } = this, { overhangPad = 0, rooftopHeadroom = 0 } = cityStreetscape(map.city) ?? {};
     const expanded = new Set(this.skip);
     for (const b of map.buildings) {
       if (!b.name || b.hidden || b.partOf !== undefined || expanded.has(b.index)) continue;
@@ -173,6 +176,9 @@ export class BackdropIndex {
           const lm = whole && drawsLandmark(building, whole) ? mapLandmark(this.map, whole) : undefined;
           const [l, r, n, f] = lm && whole ? (lm.bounds?.(this.map, whole) ?? whole.box) : building.box;
           const pad = lm ? 1.5 : building.use === "houseboat" ? Math.max(overhangPad, HULL_REACH) : overhangPad;
+          const roof = building.use === "houseboat" ? houseboatPrism(building, map.city)[1]
+            : GROUND_Y + (lm ? this.top : Math.max(building.top, building.base + .4) + rooftopHeadroom);
+          this.houseTops.set(key, Math.max(this.houseTops.get(key) ?? 0, roof));
           grow(this.houseBoxes, key, pad ? [l - pad, r + pad, n - pad, f + pad] : [l, r, n, f]);
         }
         if (block) {

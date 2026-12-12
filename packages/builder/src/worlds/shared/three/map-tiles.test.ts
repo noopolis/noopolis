@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AxisView } from "../layout/index.ts";
+import { sceneCamera, type AxisView } from "../layout/index.ts";
 import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
 
 // A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.
@@ -37,6 +37,52 @@ describe("MapTiles", () => {
     expect(tiles.frame(plan(2, 50, 50)).tiles.every((tile) => tile.level === 0)).toBe(true);
     settle(tiles, plan(10, 55, 55));
     expect(tiles.frame(plan(10, 55, 55)).tiles.every((tile) => tile.level === 1)).toBe(true);
+  });
+
+  it("keeps an offscreen house between the sun and the street across a turn, without drawing it twice", () => {
+    const log: string[] = [];
+    const houses = level("house", 20, 1, log, 10, { ceiling: 5, shadowTop: () => 5 });
+    const tiles = new MapTiles(square([houses]), { slice: 1e9 });
+    // The target is just west of a tile boundary. A wall at (62, 2, 50) blocks the low eastern sun.
+    for (const degrees of [178, 172, 90, 0, 270]) {
+      const pose = { yaw: degrees * Math.PI / 180, tilt: .15, zoom: 25, orbitPan: { x: 0, y: 0 } };
+      const camera = sceneCamera([0, 100, 0, 100], 5, pose, 800, 400, false, [54, 0, 50]);
+      const draw = () => tiles.frame(camera, 1e9, [4, 1, 0]);
+      draw();
+      const frame = draw();
+      const east = (tile: { column: number; row: number }): boolean => tile.column === 3 && tile.row === 2;
+      if (degrees === 178) expect(frame.tiles.some(east)).toBe(false);
+      if (degrees === 270) expect(frame.tiles.some(east)).toBe(true);
+      expect([...frame.tiles, ...(frame.shadowTiles ?? [])].filter(east)).toHaveLength(1);
+      expect(tiles.frame(camera).shadowTiles).toBeUndefined();
+    }
+    expect(log.filter(key => key === "house:3,2")).toHaveLength(1);
+  });
+
+  it("only requests extra roofs that can reach the ground in view, and releases them at night", () => {
+    const log: string[] = [];
+    const houses = level("roof", 10, 0, log, 10, { ceiling: 12, shadowTop: column => column === 6 ? 1 : 12 });
+    const tiles = new MapTiles(square([houses]), { idle: 0 });
+    const camera = plan(40, 55, 55);
+    // A one-unit roof at x=60 cannot reach x=57.5. A twelve-unit roof at x=70 can.
+    const draw = () => tiles.frame(camera, 1e9, [.8, .6, 0]);
+    draw();
+    const day = draw();
+    expect(log).toEqual(["roof:5,5", "roof:7,5"]);
+    expect(day.shadowTiles?.map(tile => tile.column)).toEqual([7]);
+    const released = Array.from({ length: 30 }, () => tiles.frame(camera).released).flat();
+    expect(released).toEqual(day.shadowTiles);
+  });
+
+  it("evicts an extra caster when a pan needs its budget for a visible tile", () => {
+    const houses = level("roof", 10, 0, [], 100, { ceiling: 12, shadowTop: () => 12 });
+    const tiles = new MapTiles(square([houses]), { budget: 150 });
+    const draw = (x: number) => tiles.frame(plan(40, x, 55), 1e9, [.8, .6, 0]);
+    draw(55);
+    expect(draw(55).shadowTiles?.length).toBe(1);
+    // Both old tiles can shade the new target. The camera must still get its own tile.
+    draw(45);
+    expect(draw(45).tiles.map(tile => tile.column)).toEqual([4]);
   });
 
   it("builds the walking destination on approach and keeps detail behind the eye for a turn", () => {

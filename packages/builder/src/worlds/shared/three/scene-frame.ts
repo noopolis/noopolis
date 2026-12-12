@@ -143,6 +143,7 @@ export interface HorizonDraw {
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
   tiles: readonly TileDraw[];
+  shadowTiles?: readonly TileDraw[];
   // The map's baked night light, once there is one.
   light?: LightMap | null;
   released: readonly MapTile[];
