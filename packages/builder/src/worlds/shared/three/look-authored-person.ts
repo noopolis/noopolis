@@ -135,6 +135,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const level = peopleFile(close), file = bodyModels(level);
   if (!file) return undefined;
   const build = builds[person.physique], { width } = build;
+  const depth = 1 + (width - 1) * .65;
   const base = modelSkin(file, pose, width, scale), { rest, measures } = base;
   const sitting = pose === "seated", lying = pose === "sleeping", cut = person.garment;
   const coat = cut === "coat" || cut === "jacket", top = coat ? accent : tinted;
@@ -142,7 +143,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const untucked = cut === "tee" || cut === "hoodie";
   const trousers = !skirt && person.palette[5] === person.palette[2];
   const long = person.palette[4] !== person.palette[0];
-  const palette: Record<string, Material> = { top, lower: skirt ? shin : lower, sleeve: long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
+  const palette: Record<string, Material> = { top, lower: skirt ? shin : lower, sleeve: !close || long ? sleeve : skin, shin, shoe: shoes, skin, collar: top, coat: accent, jacket: accent,
     eye: trim, hair, lips: "#703d33", hat: accent, lace: "#aaa398",
     lapel: tinted, dress: tinted, skirt: lower, tie: "#d8d0c2", apron: "#efe9de", button: "#cda967", strap: "#392b23", bag: accent, belt: "#493526" };
   const key = level + "/" + pose + "/" + width + (sitting ? "/" + scale : "") + "/";
@@ -195,7 +196,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .59 * cuff;
         }
         if (fitted && person.physique !== "average") fitBuild(raw, build);
-        let value: Triple = [raw[0] * (1 + (width - 1) * .65), raw[1], raw[2] * width];
+        let value: Triple = [raw[0] * depth, raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
         else if (onHead) {
           const factor = person.age === "child" ? .82 * 1.14 : .75;
@@ -238,7 +239,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   };
   const shape = person.age === "adult" ? person.presents : person.age;
   const torso = figure ? (outfit.full ? "figure-full" : "figure") : shape;
-  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top + long),
+  const parts = lying ? [part("quilt")] : [part(torso, top + untucked), figure ? part("arms-bare") : part(close && long ? "arms-long" : "arms", top),
     heels ? part("legs-heels", "/" + outfit.shoes) : part("legs", skirt ? "/bare" : trousers ? "/trousers" : "/shorts")];
   parts.push(part("head", "/" + person.age + "/" + person.presents + "/" + person.shape + (close ? "/" + person.nose : ""), true));
   if (!lying && person.hat !== "none") parts.push(part(person.hat, "/" + person.age, true));
@@ -254,8 +255,16 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   if (!skirt && !coat && !figure) parts.push(part(untucked ? "untucked" : "waist"));
   if (cut !== "fitted" && cut !== "tee") parts.push(part(cut));
   if (person.apron && !sitting) parts.push(part("apron"));
-  if (person.scarf) parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, frame, coat, true),
-    ([ahead = 0, height = 0, across = 0]) => [ahead * .83, height + offset, across * .76])));
+  if (person.scarf) {
+    // Start in the shirt's rest frame so the tails expand with the chest.
+    const wrap = { ...frame, depth: .092, shoulder: .115, belly: 0 };
+    parts.push(fixed("scarf/" + top, bone.chest, remapped((sink) => drawScarf(sink, wrap, coat, true),
+      ([ahead = 0, height = 0, across = 0]) => {
+        const point: Triple = [ahead, height, across * .76];
+        fitBuild(point, build);
+        return [point[0] * depth, height + offset, point[2] * width];
+      })));
+  }
   const { bag, putBy, tray } = person;
   if (!sitting && bag !== "none") {
     parts.push(part(bag));

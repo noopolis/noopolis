@@ -143,9 +143,8 @@ export function personOf(id: string, child: boolean, profile?: ProfileLook): Per
   const height = build === "tall" ? 1.3 : build === "short" ? 1.1 : build === "slim" ? 1.2 : 1.17;
   return {
     age, presents, build, garment, hair, hat, beard,
-    // Height and silhouette vary independently on the fitted meshes.
-    physique: build === "tall" || build === "short" ? pickOf(["slim", "average", "curvy", "broad"] as const, id, 52)
-      : build === "average" && !child && unitOf(id, 53) < .24 ? "curvy" : build,
+    // Keep the five original groups of shared meshes, including one for tall and average adults.
+    physique: build === "tall" ? "average" : build === "short" ? "curvy" : build,
     shape: woman ? pickOf(["round", "oval", "oval"] as const, id, 37) : pickOf(["round", "oval", "square", "long"] as const, id, 37),
     eyes: child ? pickOf(["round", "wide", "dot"] as const, id, 38)
       : woman ? pickOf(["almond", "round", "wide", "almond"] as const, id, 38) : pickOf(["dot", "round", "almond", "narrow"] as const, id, 38),

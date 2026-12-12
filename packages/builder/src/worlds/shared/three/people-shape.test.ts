@@ -5,7 +5,8 @@ import { lookModel } from "./body-look-models.ts";
 import { loadedBodyModels, preloadBodyModels } from "./body-models.ts";
 import { restingPose } from "./body-rest-acting.ts";
 import type { CityMesh } from "./city-mesh.ts";
-import { personOf, type Physique } from "./look-person-traits.ts";
+import { authoredPerson } from "./look-authored-person.ts";
+import { frameOf, personOf, type Physique } from "./look-person-traits.ts";
 
 const levels = ["people-mid", "people-near"] as const;
 beforeAll(async () => preloadBodyModels(levels));
@@ -81,5 +82,20 @@ test("the hanging wrist stays beside the hip when leaning against a jamb", () =>
     const across = (joint: number): number => skinPoint(skin.rest.joints[joint]!, joint, joint, pose)[2];
     const hip = across(bone.pelvis);
     for (const hand of bone.hand) assert.ok(Math.abs(across(hand) - hip) > skin.measures.legZ * 2);
+  }
+});
+
+test("the two scarf tails stay outside each fitted chest", () => {
+  for (const physique of ["slim", "average", "broad", "curvy", "heavy"] as const) {
+    for (const presents of ["woman", "man"] as const) for (const close of [false, true]) {
+      const person = personOf("scarf", false, { presents, years: 40, key: "scarf", picks: { topCut: "fitted" } });
+      Object.assign(person, { physique, scarf: true, bag: "none", tray: undefined, cane: false });
+      const { parts } = authoredPerson(person, frameOf(person.build, person.age, presents), "standing", 1, close, undefined)!;
+      const chest = (mesh: CityMesh): number[] => mesh.faces.flatMap(face => face.points)
+        .filter(p => p[1]! > .63 && p[1]! < .71).map(p => p[0]!);
+      const shirt = chest(parts[0]!), scarf = chest(parts.at(-1)!);
+      assert.ok(shirt.length && scarf.length);
+      assert.ok(Math.min(...scarf) > Math.max(...shirt), physique + " " + presents + " " + close);
+    }
   }
 });
