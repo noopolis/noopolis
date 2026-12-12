@@ -49,6 +49,10 @@ function ask(request: object, progress?: (progress: InstallProgress) => void): P
 export const installModel = (model: LocalModel, progress: (progress: InstallProgress) => void): Promise<unknown> =>
   ask({ op: "install", ...model }, progress);
 
+/** Downloads a model into this browser's cache without loading it: no GPU work, so it may run while the world draws. */
+export const fetchModel = (model: LocalModel, progress: (progress: InstallProgress) => void = () => {}): Promise<unknown> =>
+  ask({ op: "fetch", ...model }, progress);
+
 export const removeModel = (model: LocalModel): Promise<unknown> => ask({ op: "remove", ...model });
 
 export const isModelCached = async (model: LocalModel): Promise<boolean> => (await ask({ op: "cached", ...model })) === true;
@@ -56,6 +60,18 @@ export const isModelCached = async (model: LocalModel): Promise<boolean> => (awa
 /** One chat turn on a browser model, at most `maxTokens` long. */
 export const chatLocal = (model: LocalModel, messages: readonly { role: "system" | "user" | "assistant"; content: string }[], maxTokens: number): Promise<unknown> =>
   ask({ op: "chat", ...model, messages, maxTokens });
+
+/** A chat reply on a browser model with its tokens, when the engine reports them. */
+export interface LocalSaid { text: string; tokens?: { input: number; output: number; total: number } | undefined }
+
+/** One chat turn on a browser model with the tokens it used. */
+export const chatLocalUsed = async (model: LocalModel, messages: readonly { role: "system" | "user" | "assistant"; content: string }[],
+  maxTokens: number): Promise<LocalSaid> => {
+  const said = await ask({ op: "chat", ...model, messages, maxTokens, usage: true });
+  const text = said && typeof said === "object" && "text" in said && typeof said.text === "string" ? said.text : "";
+  const tokens = said && typeof said === "object" && "tokens" in said ? said.tokens as LocalSaid["tokens"] : undefined;
+  return { text, ...(tokens && { tokens }) };
+};
 
 /** A port a mind worker uses to run chat turns on the browser models. */
 export function localModelsPort(): MessagePort {

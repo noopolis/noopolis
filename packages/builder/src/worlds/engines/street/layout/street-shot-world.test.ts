@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import type { StreetBuilding } from "./street-scene.ts";
-import { roomLevels, shotWorld } from "./street-shot-world.ts";
+import { metres, roadVehicleSize } from "../../../shared/layout/index.ts";
+import { roomLevels, shotWorld, vehicleObstacles } from "./street-shot-world.ts";
 
 // A square map building from -2 to 2 on both axes, up to 3 units, and a fake map that finds it anywhere.
 const block = (extra: Partial<MapBuilding> = {}): MapBuilding =>
@@ -31,4 +32,16 @@ test("indoors the eye stays on the subject's floor, between its floor and ceilin
   assert.equal(world.open(10, .5, 0), false, "on the floor below");
   assert.equal(world.open(12.5, 1.5, 0), false, "through the wall");
   assert.equal(world.open(10, 1.5, 2.8), true, "the box is deeper than wide");
+});
+
+test("a parked car keeps the eye out at the height it is drawn, and the vehicle followed is the shot's own", () => {
+  // A car parked along x at the origin, drawn at unit scale: its roof stands over a street eye's height.
+  const car = { id: "parked-1", mode: "car", at: [0, 0, 0], heading: 0 }, roof = metres(roadVehicleSize("car").height);
+  const world = shotWorld(undefined, undefined, vehicleObstacles([car], [3, 0, 0], undefined, {}));
+  assert.ok(roof > .89 && !world.open(.5, .89, 0), "an eye at street level inside the car is not in the open");
+  assert.ok(world.open(.5, roof + .05, 0) && world.open(0, .89, 3), "above the roof and beside the car it is");
+  // At a smaller scale the car is smaller; a tram uses the boxes given; the followed vehicle and those far off are left out.
+  assert.ok(vehicleObstacles([{ ...car, scale: .5 }], [0, 0, 0], undefined, {}).every(o => o.top < roof * .51));
+  assert.equal(vehicleObstacles([{ id: "t", mode: "tram", at: [0, 0, 0] }], [0, 0, 0], undefined, { tram: [10, .55, 1.5] }).at(0)?.top, 1.5);
+  assert.deepEqual(vehicleObstacles([car, { ...car, id: "far", at: [100, 0, 0] }], [0, 0, 0], "parked-1", {}), []);
 });
