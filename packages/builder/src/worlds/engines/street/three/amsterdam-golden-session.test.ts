@@ -37,8 +37,9 @@ const GOLDEN: Golden = {
   // Retaken with the bridge piers and building drift fixes in the map.
   // The actual doorway is single file, while the approach has room to queue.
   // The regional rail destination has its own off-map pose, reachable by train.
-  sessionBytes: 2653422,
-  session: "d3b92014cf76a9a2",
+  // Habitual rail passengers change at their declared station on each cross-boundary trip.
+  sessionBytes: 2655549,
+  session: "8508c15a5e247784",
 };
 
 describe("Amsterdam golden: session", () => {

@@ -82,6 +82,11 @@ for (const city of CITIES) {
         assert.ok(Object.values(world.routes ?? {}).some(route =>
           route.from === from && route.to === to && route.mode === "train" && route.ride), "NS connects the portal to Centraal in both directions");
       }
+      const visitor = world.cohorts?.["independent-visitors-habit"];
+      assert.deepEqual(visitor?.goals?.map(g => typeof g.at === "object" ? "venue" : g.at),
+        ["home", "hub-centraal-station", "venue", "venue", "hub-centraal-station", "home"]);
+      const resident = world.cohorts?.["outbound-rail-habit"];
+      assert.deepEqual(resident?.goals?.map(g => g.at), ["home", "hub-centraal-station", "work", "hub-centraal-station", "home"]);
       assert.ok(!placeIds.some((id) => id.startsWith("map-gate-") && world.places?.[id]?.label === "Rembrandtplein"),
         "the same stop has no separate gateway to walk to");
       assert.ok(Object.values(world.routes ?? {}).some((route) => route.from === "hub-rembrandtplein" && route.ride),

@@ -280,7 +280,8 @@ export function installPopulationCohorts(
   const speedScale = worldUnitsPerMeter(streetScale);
   const network = resolveCityTransit(project);
   const transitNetwork = network && { ...network, lines: network.lines.filter(line => world.services?.[`line-${line.id}`]) };
-  const boards = railBoardPlaces(project.population, settings, transitNetwork);
+  const connections = installRailOriginRoutes(world, mergedPopulationSettings(project.population, settings), transitNetwork);
+  const boards = railBoardPlaces(project.population, settings, transitNetwork, connections);
   for (const board of boards) {
     const portal = board.origin.portal;
     const kind = `portal-${portal}`;
@@ -363,6 +364,5 @@ export function installPopulationCohorts(
       world.navigation.detail_radius = round3(spacing * 3);
     }
   }
-  installRailOriginRoutes(world, mergedPopulationSettings(project.population, settings), transitNetwork);
   return aliases;
 }
