@@ -254,3 +254,24 @@
   --mind-room-glow: var(--brand-soft);
   --mind-followed: var(--group-green);
 }
+
+/* Moltnet, the network everything in the world runs on, as a phone shows it: green on near-black, from Moltnet's own
+   console. The same values paint the phone in a hand (canvas-colors.ts moltnetTones). Dark in both themes: a phone
+   screen is its own surface. */
+:root {
+  --moltnet-bg: #070908;
+  --moltnet-panel: #0d100e;
+  --moltnet-panel-2: #131714;
+  --moltnet-line: #2a322c;
+  --moltnet-ink: #eef3ef;
+  --moltnet-sub: #b4beb7;
+  --moltnet-mute: #8a958d;
+  --moltnet-green: #3ddc84;
+  --moltnet-green-hi: #6ef5a7;
+  --moltnet-green-dim: #1f6b43;
+  --moltnet-on-green: #03170b;
+  --moltnet-coral: #ff6a5c;
+  --moltnet-cyan: #8bd3ff;
+  --moltnet-amber: #f5c451;
+  --moltnet-tint: rgb(61 220 132 / 0.12);
+}

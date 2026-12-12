@@ -5,7 +5,7 @@
 // (tree-field.ts), leaving out those its buildings' spans would hide, on the day of the year the frame shows. They are
 // planted once its tiles in view are built, and count as pending until then.
 import { frameWork } from "../../core/index.ts";
-import type { AxisView } from "../layout/index.ts";
+import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { BuildingSection, Backdrop, BackdropFocus, BackdropDraw, Span, TileDraw } from "../three/index.ts";
 import { MapTiles, pickTrees, treeAssetsPending, type MapTile, type TileStats, type TreeFrame, type TreeSource } from "../three/index.ts";
 
@@ -17,7 +17,7 @@ const LOD_FADE = 250;
 export interface BackdropPainter {
   // What a frame draws of `backdrop` (`shown` false when the cutaway covers the whole view) on a day of the year.
   frame(backdrop: Backdrop | null, view: AxisView, shown: boolean, opened?: string | null, focus?: BackdropFocus | null, sections?: readonly BuildingSection[],
-    day?: number, glow?: number): BackdropDraw | null;
+    day?: number, glow?: number, sun?: Vec3): BackdropDraw | null;
   stats(): TileStats | null;
   // The buildings the last frame left out of the solid city: the opened one and those drawn as ghosts.
   hidden(): ReadonlySet<number>;
@@ -44,7 +44,7 @@ export function backdropPainter(): BackdropPainter {
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
-    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0) {
+    frame(backdrop, view, show, opened, focus, sections, day = DEFAULT_DAY, glow = 0, sun) {
       if (source !== backdrop) {
         trees = picked = null;
         plant = backdrop?.trees ? backdrop : null;
@@ -55,7 +55,7 @@ export function backdropPainter(): BackdropPainter {
         lines = null;
       }
       shown = show;
-      const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms)) : null, gone = [...released, ...drawn?.released ?? []];
+      const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms, sun)) : null, gone = [...released, ...drawn?.released ?? []];
       released.length = 0;
       if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
       const inside = opened ? backdrop.buildingsOf(opened) : [];
@@ -108,6 +108,7 @@ export function backdropPainter(): BackdropPainter {
         lines = ghosts.size && backdrop.ghostLines ? backdrop.ghostLines([...ghosts]) : null;
       }
       return {
+        ...(drawn.shadowTiles && { shadowTiles: drawn.shadowTiles.map(tile => ({ tile, ...spansIn(tile, hidden) })) }),
         tiles: draws, released: gone, ghosts: faint.length || lines ? { tiles: faint, lines } : null,
         light: backdrop.light?.(glow > .01 ? view : undefined) ?? null,
         ...(backdrop.hasTerrain && { hasTerrain: true }),

@@ -35,15 +35,33 @@ export function reached(wake: string): string | undefined {
   return line === "none" ? undefined : line.split(",")[0]?.replace(/\.$/, "").replace(/\s*\(.*\)$/, "").trim();
 }
 
-/** The steps of a "Script:" in an agent's instructions. */
+// The JSON object `text` starts with, ignoring what follows it.
+function leadingObject(text: string): string {
+  let depth = 0, quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) { if (c === "\\") i++; else if (c === '"') quoted = false; }
+    else if (c === '"') quoted = true;
+    else if (c === "{") depth++;
+    else if (c === "}" && --depth === 0) return text.slice(0, i + 1);
+  }
+  return text;
+}
+
+/** The steps of a "Script:" in an agent's brief. The brief goes on after the script, on the same line too. */
 export function scriptSteps(brief: string | undefined): { name: string; arguments: object }[] {
   const script = /Script:\s*(.*)$/s.exec(brief ?? "")?.[1] ?? "";
-  return script.split(" | ").map((step) => step.trim()).filter(Boolean).map((step) => {
-    const space = step.indexOf(" ");
-    const name = space < 0 ? step : step.slice(0, space);
-    const args: unknown = space < 0 ? {} : JSON.parse(step.slice(space + 1));
-    return { name, arguments: args && typeof args === "object" ? args : {} };
-  });
+  const steps: { name: string; arguments: object }[] = [];
+  for (let rest = script.trim(); /^[a-z_]+(\s+\{|\s*(\||$))/.test(rest);) {
+    const name = /^[a-z_]+/.exec(rest)![0], after = rest.slice(name.length).trimStart();
+    const json = after.startsWith("{") ? leadingObject(after) : "";
+    const args: unknown = json ? JSON.parse(json) : {};
+    steps.push({ name, arguments: args && typeof args === "object" ? args : {} });
+    const tail = after.slice(json.length).trimStart();
+    if (!tail.startsWith("|")) break;
+    rest = tail.slice(1).trimStart();
+  }
+  return steps;
 }
 
 /** A verb's answer that means it did not happen, so a script tries the step again. */

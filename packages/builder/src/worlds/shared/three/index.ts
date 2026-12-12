@@ -42,4 +42,5 @@ export * from "./vehicle-interiors.ts";
 export * from "./vehicle-parts.ts";
 // Two files name a Surface; other folders use the ground shader's.
 export { Surface } from "./ground-shader.ts";
+export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";

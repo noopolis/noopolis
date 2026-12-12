@@ -2,18 +2,10 @@
 // base URL and an optional key. Connect lists its models from /models; tick the ones agents may use.
 import * as React from "react";
 import { SettingsSection } from "@noopolis/ui/react";
-import { updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
+import { endpointProviderId, updateProvider, type ProviderEntry, type ProvidersState } from "../shared/index.ts";
 import { corsHint, discoverModels, normalizeBase, PRESETS, testChat, type ChatTest, type Discovery } from "./endpoint-api.ts";
 import { KeyField, ModelChecklist } from "./KeyField.tsx";
 
-const RESERVED = new Set(["anthropic", "openai", "google", "openrouter", "groq", "mistral", "deepseek", "xai", "together", "cerebras", "fireworks", "transformers-js", "webllm", "faux"]);
-const slug = (name: string): string => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "endpoint";
-const idFor = (name: string, taken: readonly string[]): string => {
-  const base = RESERVED.has(slug(name)) ? "custom-" + slug(name) : slug(name);
-  let id = base;
-  for (let n = 2; taken.includes(id); n += 1) id = base + "-" + n;
-  return id;
-};
 
 function CertificateHint({ origin }: { origin: string }): React.JSX.Element {
   return <span> Your browser may not trust the gateway certificate. Open <a href={origin} target="_blank" rel="noreferrer">{origin}</a> once
@@ -110,7 +102,7 @@ export function EndpointProviders({ state }: { state: ProvidersState }): React.J
     if (!result.ok) { setFailure(result); return; }
     setFailure(null);
     const label = name.trim() || "Endpoint";
-    const id = idFor(label, state.providers.map((provider) => provider.id));
+    const id = endpointProviderId(label, state.providers.map((provider) => provider.id));
     updateProvider({ id, type: "endpoint", label, baseUrl: normalizeBase(baseUrl), key: key.trim() || undefined }, (entry) => entry);
     setKey("");
   }

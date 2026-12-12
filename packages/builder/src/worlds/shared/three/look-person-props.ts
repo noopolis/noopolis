@@ -2,8 +2,8 @@
 // phone (or one showing a meme), a fork, a spoon, a book, a game controller or a plate in the right hand at its rest
 // wrist, and a laptop, a plate, a pot or a mixer under repair at the origin of the prop bone, which the acting places on
 // the table or the stove. The phone and the controller are the interior kit's once it is in (`kitProp`), the phone
-// showing a feed or a meme. Looks only.
-import { bone, feedPicture, hasInteriorKit, memePicture, placeFixture, type MeshSink, type Point, type Prop,
+// showing its holder's Moltnet screen (phone-picture.ts), else a feed or a meme. Looks only.
+import { bone, feedPicture, hasInteriorKit, memePicture, placeFixture, type MeshSink, type Picture, type Point, type Prop,
   type RestSkeleton } from "../layout/index.ts";
 import { remapped } from "./look-rest.ts";
 
@@ -14,14 +14,14 @@ const K = .6;
 export const kitProp = (prop: Prop): boolean => prop === "phone" || prop === "meme" || prop === "controller";
 
 // A kit phone lying in the palm, screen up; a controller held across both hands, sticks up.
-function kitInHand(m: MeshSink, prop: Prop, [x = 0, y = 0, z = 0]: Point): boolean {
+function kitInHand(m: MeshSink, prop: Prop, [x = 0, y = 0, z = 0]: Point, screen?: Picture): boolean {
   if (!hasInteriorKit("near")) return false;
   const phone = prop !== "controller";
   // Both stand upright in the kit, their face to +z: laid down face up, their top ahead.
   const [cx, cy, cz, half] = phone ? [.05, .03, .03, .075] : [.035, .03, .05, .046];
   const map = ([px = 0, py = 0, pz = 0]: Point): Point => [x + cx + (py - half) * K, y - cy + pz * K, z - cz + px * K];
   remapped((into) => {
-    if (phone) placeFixture(into, "phone", [0, 0, 0], Math.PI / 2, { detail: "near", image: prop === "meme" ? memePicture() : feedPicture() });
+    if (phone) placeFixture(into, "phone", [0, 0, 0], Math.PI / 2, { detail: "near", image: screen ?? (prop === "meme" ? memePicture() : feedPicture()) });
     else placeFixture(into, "game-controller", [0, 0, 0], Math.PI / 2, { detail: "near" });
   }, map)(m);
   return true;
@@ -31,10 +31,10 @@ function kitInHand(m: MeshSink, prop: Prop, [x = 0, y = 0, z = 0]: Point): boole
 const inHand = new Set<Prop>(["phone", "fork", "spoon", "cup", "book", "controller", "meme", "dish"]);
 export const propBone = (prop: Prop): number => inHand.has(prop) ? bone.hand[1]! : bone.prop;
 
-/** Draws a prop where its bone lies at rest. */
-export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton): void {
+/** Draws a prop where its bone lies at rest; a phone shows `screen` when given. */
+export function drawProp(m: MeshSink, prop: Prop, rest: RestSkeleton, screen?: Picture): void {
   const [x, y, z] = rest.joints[bone.hand[1]!]!, seated = rest.kind === "seated";
-  if (kitProp(prop) && kitInHand(m, prop, [x, y, z])) return;
+  if (kitProp(prop) && kitInHand(m, prop, [x, y, z], screen)) return;
   switch (prop) {
     case "phone":
       // Flat under the palm, reaching toward the other hand.

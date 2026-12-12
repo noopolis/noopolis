@@ -315,7 +315,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
         const points = cutAtColumns(splitAtBoth(shell, twin ?? neighbour, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
-          const [hp, hr] = runOf(shell, p, r), run = shell.model ? [hp, hr] as const : undefined;
+          const [hp, hr] = runOf(shell, p, r, true), run = shell.model ? [hp, hr] as const : undefined;
           const plot = plotOf(shell, p, r), color = plot === shell.seed || !shell.plots ? shell.wall : shell.plots(plot);
           const front = plot === shell.seed ? open : facadeWall(style, plot, length, shell.area, shade, false);
           const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : front, run, color);
@@ -324,7 +324,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
             const [tp, tr] = runOf(twin, p, r).map((h) => Math.max(shell.floor, h)) as [number, number];
             if (twin.floor > shell.floor)
               piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
-            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, face, p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
+            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, face, p, r, tp, tr, hp, hr);
             continue;
           }
           if (!neighbour) {
@@ -336,7 +336,7 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
           if (neighbour.floor > shell.floor)
             piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
           const [np, nr] = runOf(neighbour, p, r).map((h) => Math.max(shell.floor, h)) as [number, number];
-          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run, color), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
+          if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run, color), p, r, np, nr, hp, hr);
         }
       }
       if (coveredOuter && ri === 0 && covered >= 0.5) coveredOuter[i] = 1;

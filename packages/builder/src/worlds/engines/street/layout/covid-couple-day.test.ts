@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { validateSociety } from "@noopolis/model";
 import { registryDocument } from "../../../../simulation/catalog/index.ts";
-import { fixturesInUse, floorInWorld, streetLocator, streetNavigation, type HouseRoutineSpot, type WalkPoint } from "../../../shared/layout/index.ts";
+import { fixturesInUse, floorInWorld, householdSleep, streetLocator, streetNavigation, type HouseRoutineSpot, type WalkPoint } from "../../../shared/layout/index.ts";
 import { loadStreetData, streetContext } from "./street-paths-context.ts";
 
 const clock = (m: number): string => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
@@ -25,7 +25,10 @@ async function almagroDay() {
 test("Mara and Julián live a whole lockdown day in their flat, with the sofa only in the evening", async () => {
   const { project, home, locate, fixtures, day } = await almagroDay();
   assert.deepEqual(home.members.map((person) => person.trips?.length ?? 0), [0, 0], "nobody walks to their own flat's common area");
+  const asleep = householdSleep(project);
   for (const [id, minutes] of day) {
+    for (const { spot, minute } of minutes)
+      assert.equal(asleep(id, home.id, minute), spot?.posture === "sleeping", id + " at " + clock(minute));
     assert.ok(minutes.every(({ spot }) => spot), id + " always has a place in the flat");
     const awake = minutes.filter(({ spot }) => spot?.posture !== "sleeping");
     const sofa = awake.filter(({ spot }) => spot?.rest?.kind === "sofa");
@@ -47,6 +50,12 @@ test("Mara and Julián live a whole lockdown day in their flat, with the sofa on
     }
   }
   const at = (id: string, time: number) => day.get(id)!.find(({ minute }) => minute === time)!;
+  const covers = ["mara", "julian"].map(id => at(id, 60).spot?.cover);
+  assert.ok(covers[0] && covers[1] && covers[0].id === covers[1].id && covers[0].offset * covers[1].offset < 0);
+  assert.equal(asleep("mara", project.id, 60), true);
+  assert.equal(asleep("visitor", home.id, 60), false);
+  assert.equal(asleep("julian", "outside", 60), false);
+  assert.deepEqual(["mara", "julian"].map(id => asleep(id, home.id, 7 * 60 + 20)), [false, true]);
   // The day the story asks for: Mara teaching at the table on her laptop, Julián at his repair, lunch and dinner together.
   assert.equal(at("mara", 9 * 60 + 30).spot?.rest?.kind, "desk");
   assert.equal(at("julian", 10 * 60).spot?.rest?.act, "tinker");

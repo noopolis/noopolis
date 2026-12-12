@@ -64,6 +64,18 @@ describe("roof fitting", () => {
       expect(roofHeight(fit.model, x, z)).toBeCloseTo(3 + ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 3) * 2, 1);
   });
 
+  it("uses the median surveyed height when one flat plane must stand for a complex roof", () => {
+    // A small roof whose largest single face is a low annex. The higher terraces, sixty strips too narrow to pay for
+    // a piece each, cover twice as much ground.
+    const strip = (x: number, end: number, y: number): Face => [[x, 0, y], [end, 0, y], [end, 0.2, y], [x, 0.2, y]];
+    const faces = [strip(0, 9, 2), ...Array.from({ length: 60 }, (_, i) => strip(9 + i * 0.3, 9.3 + i * 0.3, 6 + (i % 2)))];
+    const footprint = [[[0, 0], [27, 0], [27, 0.2], [0, 0.2]] as [number, number][]];
+    const fit = fitRoof(faces, footprint, [0, 0], true)!;
+    expect(fit.kind).toBe("single");
+    expect(roofHeight(fit.model, 18, 0.1)).toBeCloseTo(6);
+    expect(roofHeight(fitRoof(faces, footprint, [0, 0])!.model, 18, 0.1)).toBeCloseTo(2);
+  });
+
   it("finds nothing to fit on walls alone", () => {
     expect(fitRoof([[[0, 0, 0], [10, 0, 0], [10, 0, 5], [0, 0, 5]]], house, [0, 0])).toBeUndefined();
   });

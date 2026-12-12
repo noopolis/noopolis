@@ -2,6 +2,7 @@
 // walls), and between neighbours of different heights a wall closes the step from the lower roof line to the higher.
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { wallPanels } from "./city-wall-panels-test-support.ts";
 import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
 import { projectOnSegment } from "../layout/city-map-plane.ts";
 import { cityMap, type MapBuilding } from "../layout/city-map-data.ts";
@@ -62,18 +63,11 @@ test("a real roof stays over its own ground, and only an eave passes its walls",
 });
 
 test("a wall closes the step between neighbouring roofs of different heights", () => {
-  // Each wall quad of a building: its foot from p to r and its top and bottom at either end.
-  const quads = new Map<number, { p: Point2; r: Point2; lo: [number, number]; hi: [number, number] }[]>();
-  for (const b of roofed) {
-    const [, , from, to] = spans.get(b.index)!, list = [];
-    for (let v = from; v + 5 < to; v += 6) {
-      const at = (k: number): [number, number, number] => [walls[(v + k) * 10]!, walls[(v + k) * 10 + 1]!, walls[(v + k) * 10 + 2]!];
-      const [p0, r0, r1, , , p1] = [0, 1, 2, 3, 4, 5].map(at) as [number, number, number][];
-      list.push({ p: [p0![0], p0![2]] as Point2, r: [r0![0], r0![2]] as Point2, lo: [p0![1], r0![1]] as [number, number], hi: [p1![1], r1![1]] as [number, number] });
-    }
-    quads.set(b.index, list);
-  }
-  const covered = (b: MapBuilding, q: Point2): [number, number][] => (quads.get(b.index) ?? []).flatMap(({ p, r, lo, hi }) => {
+  const panels = new Map(roofed.map(b => {
+    const [, , from, to] = spans.get(b.index)!;
+    return [b.index, wallPanels(walls, from, to)];
+  }));
+  const covered = (b: MapBuilding, q: Point2): [number, number][] => (panels.get(b.index) ?? []).flatMap(({ p, r, lo, hi }) => {
     const { distance, t } = projectOnSegment(q, p, r);
     return distance < 0.01 ? [[lo[0] + (lo[1] - lo[0]) * t, hi[0] + (hi[1] - hi[0]) * t] as [number, number]] : [];
   });

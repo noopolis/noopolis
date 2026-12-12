@@ -137,8 +137,15 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
       if (council) options.inner?.(speaker.id, at, { dropped: text ?? "", why: why || "it breaks the scene" });
       return false;
     }
+    // A reply can finish after the speaker or the last listener has gone to bed.
+    const awake = (agent: AgentMindSpec): boolean => {
+      const now = view.where(agent.id);
+      return !now.sleeping && !now.moving && now.place === place;
+    };
+    if (!awake(speaker) || !present.some(agent => agent !== speaker && awake(agent))) return false;
     turnedDown.delete(speaker.id);
     await options.say(speaker.id, text);
+    if (!awake(speaker)) return false;
     today.set(place, [...said, { who: speaker.id, text }]);
     pulse.answered(place);
     if (council) {
@@ -169,7 +176,7 @@ export function roomTalk(options: TalkOptions): (beat: number) => void {
     const here = new Map<string, AgentMindSpec[]>(), everyone = new Map<string, AgentMindSpec[]>();
     for (const agent of agents) {
       const where = view.where(agent.id);
-      if (where.moving || !where.place) continue;
+      if (where.sleeping || where.moving || !where.place) continue;
       everyone.set(where.place, [...everyone.get(where.place) ?? [], agent]);
       if ((agent.voice || agent.parts?.length) && options.speak(agent)) here.set(where.place, [...here.get(where.place) ?? [], agent]);
     }

@@ -6,7 +6,7 @@ export { dressingOf, plainDressing, transportKindOf, transportName, word } from 
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
 export { buildingLocator, indoorWalkLength } from "../shared/layout/index.ts";
-export { cityLayout, cityPlaces, householdRole } from "../shared/layout/index.ts";
+export { cityLayout, cityPlaces, householdRole, householdSleep } from "../shared/layout/index.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";
 export { anchorLiftTiming, tripIndoorFractions } from "../shared/layout/index.ts";
@@ -25,6 +25,7 @@ export { auditCityCycleRides, CYCLE_SURFACES, type CycleSurface, type RiddenStre
 export { cityMapLayout, mapSight } from "../engines/street/layout/index.ts";
 export { buildingDetail, buildingDistance, buildingLabel, freeMapBuildings, mapBuildingChoice, mapBuildingChoices, onMapLaidOut, placedBuilding, type BuildingChoice, type BuildingWant } from "../engines/street/layout/index.ts";
 export { sceneCamera } from "../shared/layout/index.ts";
+export { cardPicture, phoneActivity, phoneScreen, screenPictureKey, type Picture, type PhoneHold, type PhoneScreen, type PhoneView } from "../shared/layout/index.ts";
 export * from "./services.ts";
 export { skins } from "../core/index.ts";
 export { qualityChoice, qualityChoices, qualityProfiles, setQualityChoice, type QualityChoice, type QualityProfile, type QualityTier } from "../core/index.ts";

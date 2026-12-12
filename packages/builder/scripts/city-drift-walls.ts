@@ -24,7 +24,23 @@ export function inspectWalls(shell: Shell, walls: Float32Array, roof: (x: number
   for (let at = 0; at < walls.length; at += 30) {
     const triangle: Triangle = [vertex(walls, at), vertex(walls, at + 10), vertex(walls, at + 20)];
     const code = unpackFacade(walls[at + 9]!);
-    const edge = edges.find(({ a, end }) => triangle.every(p => projectOnSegment(ground(p), a, end).distance < 0.0002));
+    // A very narrow panel can fit both edges at a corner. Use the closest edge
+    // before comparing the shader coordinates, independent of the order of the ring.
+    let edge: typeof edges[number] | undefined, nearest = 0.0002;
+    // A retraced edge has two sides. The first two vertices of each facade
+    // triangle advance along the edge the renderer used for this panel.
+    const dx = triangle[1][0] - triangle[0][0], dz = triangle[1][2] - triangle[0][2];
+    for (const candidate of edges) {
+      const { a, end } = candidate;
+      if ((end[0] - a[0]) * dx + (end[1] - a[1]) * dz < 0) continue;
+      let error = 0;
+      for (const p of triangle) {
+        error = Math.max(error, projectOnSegment(ground(p), a, end).distance);
+        if (error >= nearest) break;
+      }
+      if (error < nearest) { edge = candidate; nearest = error; }
+      if (!nearest) break;
+    }
     if (!edge) { if (code.style) offWall++; continue; }
     const list = panels.get(edge.a) ?? [];
     list.push({ triangle, code, at });

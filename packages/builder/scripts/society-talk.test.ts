@@ -96,3 +96,30 @@ describe("room talk", () => {
     expect(spokenLine("word ".repeat(50), "Ada")).toMatch(/^(word ){31}word\.\.\.$/);
   });
 });
+
+it("keeps sleepers out of room chat, including replies that finish after bedtime", async () => {
+  const logged: string[] = [], events: string[] = [];
+  let sleeping = true, asks = 0;
+  const talk = roomTalk({
+    agents: [agent("ada", "Ada"), agent("bo", "Bo")], cast: () => "", heard: () => [],
+    view: { time: "23:30", minute: 1410, places: [], where: id => ({ place: "home", moving: false, sleeping: sleeping && id === "ada" }) },
+    speak: () => async () => { asks++; await settle(); return "Did you water the basil?"; },
+    say: id => { logged.push(id); }, said: id => events.push(id), failed: error => { throw error; },
+  });
+  talk(0);
+  await settle();
+  await settle();
+  expect(asks).toBe(0);
+  sleeping = false;
+  talk(10);
+  sleeping = true;
+  await settle();
+  await settle();
+  expect(asks).toBe(1);
+  expect([logged, events]).toEqual([[], []]);
+  sleeping = false;
+  talk(20);
+  await settle();
+  await settle();
+  expect(events).toHaveLength(1);
+});

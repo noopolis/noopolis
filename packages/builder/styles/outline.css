@@ -121,3 +121,14 @@
   .project-outline { left: 0; right: 0; top: var(--header-height, 48px); bottom: 43px; width: auto; }
 }
 @media (hover: none) { .outline-tool { opacity: 1; } }
+
+.scene-counters {
+  padding: 0 var(--space-2); margin-bottom: var(--space-3); border-bottom: 1px solid var(--line);
+  font-size: var(--text-md); font-variant-numeric: tabular-nums;
+}
+.scene-counters header, .scene-counters dl > div { display: flex; justify-content: space-between; gap: var(--space-2); }
+.scene-counters dl { margin: var(--space-2) 0 var(--space-3); display: grid; gap: var(--space-1); }
+.scene-counters dt { color: var(--ink-dim); overflow-wrap: anywhere; }
+.scene-counters dd { margin: 0; color: var(--ink-strong); font-weight: var(--weight-medium); }
+.scene-counters [data-passed="true"], .scene-counters time { color: var(--lime); }
+.scene-counters [data-passed="false"] { color: var(--outline-error-ink); }

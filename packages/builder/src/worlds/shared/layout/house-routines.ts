@@ -3,11 +3,11 @@ import { scaleRest, type HomePlace, type KitchenWork, type RestTag } from "./hom
 import type { HomeAct } from "./home-acts.ts";
 import { stayHomeActivity, type StayActivity } from "./home-day.ts";
 import { passageOf, type WalkFloor } from "./indoor-walk.ts";
-import type { Point3 } from "./interior-types.ts";
+import type { BedCover, Point3 } from "./interior-types.ts";
 import { headingToWorld, toWorld } from "./place-frame.ts";
 import type { LocatedBuilding, LocatedSite, PlacedBedSite } from "./live-anchor-types.ts";
 import { robotSeatHeight } from "./robot-measures.ts";
-import { ageGroup, bodyScaleOf, mealAt, type HomeMoment, type HouseholdMeals } from "@noopolis/model";
+import { ageGroup, bodyScaleOf, householdMeals, mealAt, type Person, type Society, type HomeMoment, type HouseholdMeals } from "@noopolis/model";
 
 // Household room-to-room routines mapped by local minute of the day.
 export type HousePhase = "sleep" | "kitchen" | "living" | "day";
@@ -24,6 +24,7 @@ export interface HouseRoutineSpot {
   aisleX?: number;
   floorY: number;
   posture: Posture;
+  cover?: BedCover;
   room: HouseRoomType;
   // What the body rests on there, when the furniture says (home-place.ts).
   rest?: RestTag | undefined;
@@ -59,6 +60,27 @@ export function isBedtime(minute: number | undefined): boolean {
   return housePhase(minute) === "sleep";
 }
 
+// Minds use the same local clock and household order as the street locator, even when the frame
+// represents someone at home by the society id. A visitor does not inherit the hosts' sleep.
+export function householdSleep(project: Society): (id: string, place: string | undefined, minute: number) => boolean {
+  const meals = householdMeals(project), own = new Map<string, string>();
+  const homes = new Map(project.teams.filter(t => meals.has(t.id))
+    .map(t => [t.id, { kind: "house", members: [] as Person[], moments: t.homeDay?.moments }]));
+  for (const person of project.people) for (const team of person.teamIds) {
+    const home = homes.get(team);
+    if (!home) continue;
+    home.members.push(person);
+    if (!own.has(person.id)) own.set(person.id, team);
+  }
+  return (id, place, minute) => {
+    const key = !place || place === project.id || place === project.rootGroupId && !homes.has(place) ? own.get(id) : place;
+    const home = key && homes.get(key);
+    if (!home || !home.members.some(person => person.id === id)) return false;
+    const activity = homeActivity(home, id, minute, meals.get(key), home.moments);
+    return activity === "sleep" || activity === "nap";
+  };
+}
+
 // The half hour before dinner one member cooks, the household taking turns by member.
 const COOK_LEAD = 35;
 // Working hours at home for the first member, while home: a morning and an afternoon at the kitchen table.
@@ -67,12 +89,16 @@ const WORK_HOURS: readonly (readonly [number, number])[] = [[9 * 60 + 15, 12 * 6
 // Someone with no trips stays home and lives a whole day there (home-day.ts). For the others, while home: a short wash
 // after breakfast, a rest on the bed before sleep, and time in the living room between meals. Members use the bathroom
 // in turn; one cooks before dinner and works at the kitchen table through the day whenever home.
-export function homeActivity(site: LocatedSite | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
+export function homeActivity(site: Pick<LocatedSite, "kind" | "members"> | undefined, id: string, minute: number | undefined, meals = USUAL_MEALS,
   moments: readonly HomeMoment[] = []): HomeActivity {
   const index = site?.kind === "house" ? site.members.findIndex(person => person.id === id) : -1;
   if (site && index >= 0 && minute !== undefined && Number.isFinite(minute) && !site.members[index]?.trips?.length)
     return stayHomeActivity(site.members, index, minute, meals, moments);
   const phase = housePhase(minute, meals);
+  // Residents with trips also get up in turn, before the household gathers for breakfast.
+  if (phase === "sleep" && index > 0 && minute !== undefined &&
+    normalizeMinute(minute) >= Math.min(SLEEP_END, meals.breakfast.start) - index * 3 && normalizeMinute(minute) < SLEEP_END)
+    return "living";
   if (site?.kind !== "house" || minute === undefined || phase === "sleep" || phase === "kitchen") return phase;
   if (index < 0) return phase;
   const m = normalizeMinute(minute), wash = meals.breakfast.end + index * 8;
@@ -195,7 +221,7 @@ export function houseRoutineSpot(
     const berth = bed(site.id, personId);
     if (!berth) return undefined;
     return {
-      at: berth.at,
+      at: berth.at, cover: berth.cover,
       heading: berth.heading,
       scale: berth.scale, floorY: readFloor(site.building, berth.inside.floor).base,
       inside: berth.inside,

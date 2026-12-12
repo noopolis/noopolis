@@ -233,8 +233,9 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
   function prepare(passage: WalkPassage): RoomSpot[] {
     const { surface, exits } = finishSteps(surfaceSteps());
     const [left, right, back, front] = passage.bounds, [doorX, , doorZ] = passage.door;
-    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * sy, radius = .23 * sy, kerb = Math.max(.23 * sy, RAISED_FLOOR + .01);
-    const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * sy)];
+    const unit = (passage.guests?.[0]?.unit ?? 1) * sy;
+    const side = Math.sign((front + back) / 2 - doorZ), step = .39 * unit, radius = .23 * unit, kerb = Math.max(.23 * sy, RAISED_FLOOR + .01);
+    const entry: Point3 = [doorX, base, doorZ + side * (radius + .12 * unit)];
     const seatR2 = (.7 * sy) ** 2;
     const gap2 = (ax: number, az: number, bx: number, bz: number): number => {
       const dx = ax - bx, dz = az - bz;
@@ -295,7 +296,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
     let wide: GridNode[] | undefined;
     if (passage.guests?.length) return passage.guests.flatMap((guest): RoomSpot[] => {
       let best: GridNode | undefined;
-      for (const nodes of [wide ??= lanes(TRAY_REACH * sy), queue]) {
+      for (const nodes of [wide ??= lanes(TRAY_REACH * unit), queue]) {
         let gap = (1.1 * sy) ** 2;
         for (const node of nodes) {
           const d = gap2(node.at[0], node.at[2], guest.at[0], guest.at[2]);
@@ -304,7 +305,7 @@ export function floorVisitorSpaces(floor: SeatedFloor, geometry: () => WorkSteps
         if (best) break;
       }
       if (!best) return [];
-      const serve = guest.seated ? servingNode(wide, guest, sy) : undefined;
+      const serve = guest.seated ? servingNode(wide, guest, unit) : undefined;
       return [{ at: guest.at, guestPath: [...lane(best), [guest.at[0], base, guest.at[2]]], heading: guest.heading,
         ...(guest.seated && { sits: true as const }), ...(serve && { servePath: lane(serve) }) }];
     });

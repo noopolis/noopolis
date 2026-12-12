@@ -256,8 +256,8 @@ function footprintPoints(rings: readonly (readonly P[])[]): P[] {
 }
 
 /** The roof that fits `faces` over the footprint `rings`, both in the footprint's frame whose box starts at `lo`, or
- *  undefined when no face is a roof. */
-export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[], lo: P): Fit | undefined {
+ *  undefined when no face is a roof. A unique BAG reference ties the full height distribution to one footprint. */
+export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[], lo: P, uniqueMatch = false): Fit | undefined {
   const planed = faces.flatMap((face) => {
     const plane = planeOf(face), area = Math.abs(shoelace(face.map(([x, z]) => [x, z] as const)));
     return plane && area > 0.05 ? [{ face, plane, area }] : [];
@@ -268,7 +268,21 @@ export function fitRoof(faces: readonly Face[], rings: readonly (readonly P[])[]
   const cs = clusters(planed), one = single(cs, judge);
   if (one.bad <= ACCEPT) return floored(one, planed, rings);
   const many = regional(cs, judge, rings, lo);
-  return floored(costOf(many.model, judge) < costOf(one.model, judge) ? many : one, planed, rings);
+  if (costOf(many.model, judge) < costOf(one.model, judge)) return floored(many, planed, rings);
+  // A low annex can be the largest individual face on a complex building. When the
+  // file budget leaves one flat plane, the median minimizes absolute vertical error.
+  // Never pool heights across uncertain registrations or neighbouring BAG buildings.
+  const planes = one.model.pieces[0]!.planes, p = planes[0]!;
+  if (uniqueMatch && planes.length === 1 && !p.gx && !p.gz) {
+    const { samples } = judge;
+    const heights = samples.filter(({ x, z }) => rings.filter(ring => inRing(ring, x, z)).length % 2).map(s => s.h).sort((a, b) => a - b);
+    const h = heights[Math.floor(heights.length / 2)];
+    if (h !== undefined && h > 0 && Math.abs(h - p.h) > OFF) {
+      const model = { base: 0, pieces: [{ planes: [{ ...p, h }] }] };
+      return { kind: "single", model, bad: badShare(model, samples) };
+    }
+  }
+  return floored(one, planed, rings);
 }
 
 // Planes fitted to faces over part of a footprint run on over the rest and may fall below every real roof point, even

@@ -12,7 +12,7 @@ import {
   buildCrowdWalkIndex, nearestWalkCorridor, placeVisibleCrowd,
   type CrowdGroupBand, type CrowdPlaceArea, type CrowdSnapshot, type CrowdWalkIndex,
 } from "../layout/street-crowd-placement.ts";
-import { resolvePeople } from "../layout/street-crowd-lives.ts";
+import { pavementRoom, resolvePeople } from "../layout/street-crowd-lives.ts";
 import { applyGroupFormations } from "../layout/street-group-formation.ts";
 import { carriagewayBlock, squareOccupants, type SquareMemory } from "../layout/street-square-life.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
@@ -133,6 +133,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
   const offCarriageway = carriagewayBlock(roads);
+  let room: ReturnType<typeof pavementRoom> | undefined;
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
   let dotBuffer = new Float32Array(dotCapacity * DOT_INSTANCE_FLOATS);
@@ -359,7 +360,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
-        }, offCarriageway, tickSeconds, reserved);
+        }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []));
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;

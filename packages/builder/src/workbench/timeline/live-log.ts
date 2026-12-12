@@ -174,9 +174,12 @@ export function startSessionRecording(
   onError: (message: string) => void,
   onDone: () => void,
   runFiles: () => Promise<RunFile[]> = async () => [],
-): Worker {
-  const runner = openWorldWorker(), chunks: string[] = [];
-  const finish = (): void => { runner.terminate(); onDone(); };
+  active?: Worker | null,
+): Pick<Worker, "terminate"> {
+  const channel = active && input?.settings.sceneDesign ? new MessageChannel() : undefined;
+  const runner = channel?.port1 ?? openWorldWorker(), chunks: string[] = [];
+  const terminate = (): void => { if ("terminate" in runner) runner.terminate(); else runner.close(); };
+  const finish = (): void => { terminate(); onDone(); };
   const save = async (world: readonly RecordFile[]): Promise<void> => {
     const files = [...world, ...(await runFiles()).map((file) => ({ path: file.path, chunks: [file.text] }))];
     if (!files.length) saveDownload(projectId + "-session.jsonl", new Blob(chunks), "application/x-ndjson");
@@ -192,7 +195,8 @@ export function startSessionRecording(
     if ("message" in data) onError(data.message);
     finish();
   };
-  runner.onerror = (e) => { onError(e.message || "The recording could not finish."); finish(); };
-  runner.postMessage({ type: "record", input, roadChanges });
-  return runner;
+  if ("onerror" in runner) runner.onerror = (e) => { onError(e.message || "The recording could not finish."); finish(); };
+  if (channel && active) active.postMessage({ type: "scene-record", port: channel.port2 }, [channel.port2]);
+  else runner.postMessage({ type: "record", input, roadChanges });
+  return { terminate };
 }

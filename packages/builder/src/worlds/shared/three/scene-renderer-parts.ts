@@ -59,6 +59,17 @@ export class NightLight {
   }
 }
 
+export type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
+
+// A building tile outside the camera needs only the solid spans in the depth pass.
+export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
+  visibility: TileOcclusion, casters: ShadowCaster[]): void {
+  for (const geometry of around(plain, draw.tile.flats, draw.flats))
+    casters.push({ geometry, instanced: false, bounds: visibility.casterBounds(draw.tile, "flat") });
+  if (walls) for (const geometry of around(walls, draw.tile.facades, draw.facades))
+    casters.push({ geometry, instanced: false, bounds: visibility.casterBounds(draw.tile, "wall") });
+}
+
 // Keep the full set of shadow casters, even when only part of a building
 // draws in the camera pass. Share a single geometry for the common case.
 export function paintTile(

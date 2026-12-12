@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookIds, bodyLookResolver } from "@noopolis/model";
 import type { Presentation, ProfileLook } from "../../core/index.ts";
-import { eyeCamera, packRgb, type SceneCamera } from "../layout/index.ts";
+import { metres, eyeCamera, packRgb, type SceneCamera } from "../layout/index.ts";
 import { lookModel } from "./body-look-models.ts";
 import { personOf } from "./look-person-traits.ts";
 import { robotBodyFrame } from "./robot-body-render.ts";
@@ -163,7 +163,7 @@ test("a counter barista's task picks its arms' motion and the traffic pose hands
   const rest = lookModel("counter-bot", "c")!, pulling = lookModel("counter-bot", "c", "standing", false, undefined, undefined, 3)!;
   assert.deepEqual(rest.mid.gait, [9, 0]);
   assert.deepEqual(pulling.mid.gait, [9, 3], "the task is the gait's tune");
-  assert.ok(top([rest.mid]) * rest.scale > 1.4, "its head stands above a 1.08 m counter top");
+  assert.ok(top([rest.mid]) * rest.scale > metres(1.6), "its head stands above the machine");
   const [drawn] = trafficInstances([{ id: "c", mode: "walk", at: [0, 0, 0], stride: 1, step: .5, task: 3 }], "modern", {}, undefined,
     Object.assign(() => "counter-bot" as const, {}));
   assert.deepEqual(drawn?.mesh.gait, [9, 3]);

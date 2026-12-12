@@ -1,7 +1,7 @@
 // People at rest in a frame: what each rests on, who sits beside whom on one sofa, and each one's bone matrices from
 // the acting (body-acting.ts), for the painters to skin their near and close models with. Looks only.
 import { act, bone, fixtureSheet, poseFloats, scaleRest, skinMatrices, sofaMeasures,
-  type MeshSkin, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
+  type MeshSkin, type PhoneScreen, type Point, type Prop, type RestPlace, type RestTag } from "../layout/index.ts";
 import type { Posture } from "./city-mesh.ts";
 import type { SpeechPose } from "../../core/index.ts";
 
@@ -20,7 +20,11 @@ export function restPlaceOf(posture: Posture, rest: RestTag | undefined, size: n
 
 export interface Mate { id: string; side: -1 | 1; gap: number }
 /** How a frame's people at rest act: who sits beside whom and who is talking. */
-export interface FrameActing { mates: Map<string, Mate>; talking(id: string): boolean; speech?: ReadonlyMap<string, SpeechPose> | undefined }
+export interface FrameActing {
+  mates: Map<string, Mate>; talking(id: string): boolean; speech?: ReadonlyMap<string, SpeechPose> | undefined;
+  // What a person's phone shows now (phone-screen.ts), for the phone in their hand.
+  phone?: ((id: string) => PhoneScreen | undefined) | undefined;
+}
 
 /** Who sits beside whom on a sofa: the nearest other sofa sitter facing the same way, side by side within a sofa's
  * length. `gap` and `side` are in the sitter's own model frame (+Z its right). */

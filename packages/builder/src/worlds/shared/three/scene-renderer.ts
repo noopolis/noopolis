@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { fresh, NightLight, paintTile, renderList, scissored } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
@@ -68,7 +68,6 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   const materials = new SceneMaterials({ ...canal.uniforms, ...sky.uniforms, ...sun.uniforms, ...bodies.uniforms });
   const dots = new DotDraws(), weather = new AtmosphereDraws(), moon = new MoonDisc(), trees = new TreeLayer(materials.model(true, "solid"));
   const models = new Map<Vertices, VertexRanges>(), drawn = new Set<Vertices>(), idle = new Map<Vertices, number>();
-  type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
   const groundBatches = new GroundBatches(renderer.getContext());
   const tiles = new Map<MapTile, TileRanges | null>(), tilesDrawn = new Set<MapTile>();
   const tileIds = new WeakMap<MapTile, number>();
@@ -258,16 +257,19 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         emit(whole(frame.groundCut.cavity), materials.stencilMask(1));
         if (frame.groundCut.cap?.length) emit(whole(frame.groundCut.cap), materials.stencilMask(0));
       }
-      if (frame.backdrop) for (const draw of frame.backdrop.tiles) {
-        tileRanges(draw.tile);
+      const collect = (draw: TileDraw, shadowOnly = false): void => {
+        const held = tileRanges(draw.tile);
+        if (shadowOnly && held) castTile(draw, held, visibility, casters);
         let id = tileIds.get(draw.tile);
         if (!id) tileIds.set(draw.tile, (id = nextTileId++));
         tileSig = ((tileSig * 31 + id) + draw.flats.length * 7 + draw.facades.length * 13) | 0;
-      }
+      };
+      for (const draw of frame.backdrop?.tiles ?? []) collect(draw);
       const reflecting = canal.begin(frame, look);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
       if (frame.backdrop) {
+        for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);
         for (const tile of frame.backdrop.released) dropTile(tile);
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);

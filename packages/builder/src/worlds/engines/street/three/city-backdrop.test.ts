@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { wallPanels } from "./city-wall-panels-test-support.ts";
 import { cityMap, type CityMap } from "../layout/city-map-data.ts";
 import { facadeFloats, FacadeStyle, packFacade, unpackFacade } from "../../../shared/three/index.ts";
 import type { Backdrop, TileData } from "../../../shared/three/index.ts";
@@ -71,9 +72,7 @@ describe("cityBackdrop", () => {
       for (let i = 0; i < facades.length; i += facadeFloats) {
         const [along = -1, up = -1, roof = -1, code = -1] = facades.subarray(i + 6, i + 10);
         const facade = unpackFacade(code);
-        // A blank piece of party wall may rise past its own roof line where the neighbour's roof crosses it.
-        const under = facade.style === FacadeStyle.blank || roof >= up - 1e-3;
-        if (along < -1e-3 || up < -1e-3 || !under || !Number.isInteger(code) || code >= 2 ** 24) bad++;
+        if (along < -1e-3 || up < -1e-3 || roof < up - 1e-3 || !Number.isInteger(code) || code >= 2 ** 24) bad++;
         if (packFacade(facade) !== code) bad++;
         styles.add(facade.style);
         if (facade.red) red++;
@@ -193,12 +192,8 @@ describe("cityBackdrop", () => {
     for (let i = 1; i < flats.length; i += 6) roofTop = Math.max(roofTop, flats[i]!);
     expect(roofTop).toBeGreaterThan(wallTop + 2);
     // No two wall triangles lie in one plane facing one way over the same ground: they would fight for the pixels.
-    const quads: { a: number[]; b: number[]; lo: number; hi: number }[] = [];
-    for (let i = 0; i < facades.length; i += 6 * facadeFloats) {
-      const p = [facades[i]!, facades[i + 2]!], r = [facades[i + facadeFloats]!, facades[i + facadeFloats + 2]!];
-      const ys = [0, 1, 2, 5].map((k) => facades[i + k * facadeFloats + 1]!);
-      if (Math.hypot(r[0]! - p[0]!, r[1]! - p[1]!) > 0.05) quads.push({ a: p, b: r, lo: Math.min(...ys), hi: Math.max(...ys) });
-    }
+    const quads = wallPanels(facades).filter(({ p, r }) => Math.hypot(r[0] - p[0], r[1] - p[1]) > 0.05)
+      .map(({ p, r, lo, hi }) => ({ a: p, b: r, lo: Math.min(...lo), hi: Math.max(...hi) }));
     let fights = 0;
     for (let i = 0; i < quads.length; i++)
       for (let j = i + 1; j < quads.length; j++) {

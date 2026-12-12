@@ -86,3 +86,14 @@ test("a focus that names people frames them close once all of them stand in the 
     .opening(pose, (mark) => later.push(mark));
   assert.equal(later.length, 0, "a viewer who left for the city is not pulled back to them");
 });
+
+test("a queue focus leaves room for visitors in front of the staff", () => {
+  const staff = society.people[0]!;
+  const place = "fernsehturm";
+  const shop = { ...society, worldFocus: { place }, people: [{ ...staff, teamIds: [place], stationary: true }],
+    dynamics: { stocks: {}, queues: { queue: { at: place } }, probes: {}, rules: [], sources: {} } };
+  const lock = streetFocusLock(pane as unknown as HTMLElement, shop, fresh(), buildings, () => {}, () => {}, new AbortController().signal);
+  let span = 0;
+  lock.opening(id => id === staff.id ? { at: [3, 0, 4] } : undefined, mark => { span = mark.span ?? 0; });
+  assert.ok(span >= 8);
+});

@@ -30,7 +30,9 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
   const place = building?.id;
   const floor = building ? Math.min(focus?.floor ?? building.frame?.guestFloor ?? 0, Math.max(0, building.plan.floors.length - 1)) : 0;
   const lockable = !!place && !!focus?.lock, opens = !!place && (lockable && !ui.cityUnlocked || !ui.cityFocused);
-  let close = opens && focus?.people?.length ? focus.people : undefined;
+  const atQueue = !focus?.people?.length && Object.values(project.dynamics?.queues ?? {}).some(q => q.at === place);
+  const people = atQueue && place ? project.people.filter(p => p.stationary && p.teamIds.includes(place)).map(p => p.id) : focus?.people;
+  let close = opens && people?.length ? people : undefined;
   const lock: StreetFocusLock = {
     place,
     floor,
@@ -46,7 +48,7 @@ export function streetFocusLock(pane: HTMLElement, project: Society, ui: StreetU
       close = undefined;
       const mid = [0, 1, 2].map((k) => spots.reduce((sum, at) => sum + (at[k] ?? 0), 0) / spots.length) as [number, number, number];
       const reach = Math.max(...spots.map((at) => Math.hypot((at[0] ?? 0) - mid[0], (at[2] ?? 0) - mid[2])));
-      frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(2.4, reach * 1.6 + 1.6) });
+      frame({ at: mid, anchor: [mid[0], mid[1] + .55, mid[2]], span: Math.max(atQueue ? 9 : 2.4, reach * 1.6 + 1.6) });
     },
   };
   if (opens) {

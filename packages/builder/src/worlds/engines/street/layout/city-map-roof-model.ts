@@ -17,6 +17,9 @@ export interface RoofPlane { h: number; x: number; z: number; gx: number; gz: nu
 export interface RoofPiece { planes: RoofPlane[]; region?: Point2[] }
 export interface RoofModel {
   pieces: RoofPiece[];
+  // A raw fit tolerates small sample offsets. After closing rounding seams, the
+  // wall must change height at the same edge that clips the rendered roof.
+  edgeSlack?: number;
   // A flat roof under the pieces where they leave the footprint uncovered, or 0 when they cover it all.
   base: number;
 }
@@ -25,8 +28,6 @@ export interface RoofModel {
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
-// How far past a region's corner a wall's crossing of its side's slack may lie and still count.
-const REACH = 0.5;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 
@@ -39,7 +40,7 @@ export const lowest = (planes: readonly RoofPlane[], x: number, z: number): numb
 
 // Each region's edges as start point and unit direction, worked out once.
 const edgesOf = new WeakMap<readonly Point2[], Float64Array>();
-function regionEdges(region: readonly Point2[]): Float64Array {
+export function regionEdges(region: readonly Point2[]): Float64Array {
   let edges = edgesOf.get(region);
   if (edges) return edges;
   edges = new Float64Array(region.length * 4);
@@ -59,8 +60,8 @@ export function inRegion(region: readonly Point2[], x: number, z: number, slack 
 }
 
 /** A piece's roof over (x, z), or -Infinity outside its region. */
-export const pieceAt = (piece: RoofPiece, x: number, z: number): number =>
-  piece.region && !inRegion(piece.region, x, z) ? -Infinity : lowest(piece.planes, x, z);
+export const pieceAt = (piece: RoofPiece, x: number, z: number, slack = EDGE): number =>
+  piece.region && !inRegion(piece.region, x, z, slack) ? -Infinity : lowest(piece.planes, x, z);
 
 // Each piece's region box (left, right, near, far; all space for a whole piece), worked out once per model, so a read
 // skips the pieces nowhere near it.
@@ -104,10 +105,10 @@ function pieceGrid(model: RoofModel): PieceGrid {
 }
 const NONE: readonly number[] = [];
 // Each piece that may stand over (x, z), as an index into the model's pieces.
-function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) => void): void {
+function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) => void, slack = EDGE): void {
   if (model.pieces.length <= GRIDDED) {
     const boxes = pieceBoxes(model);
-    for (let i = 0; i < model.pieces.length; i++) if (meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) each(i);
+    for (let i = 0; i < model.pieces.length; i++) if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) each(i);
     return;
   }
   const { cells, whole } = pieceGrid(model);
@@ -116,28 +117,27 @@ function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) =
 }
 
 /** The pieces whose boxes meet the box from l to r and n to f, in order: on a large roof, only those in its grid's cells. */
-export function piecesIn(model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] {
-  const boxes = pieceBoxes(model), { pieces } = model;
-  if (pieces.length <= GRIDDED || (r - l) * (f - n) > CELL * CELL * pieces.length) return pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
+export const piecesIn = (model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] =>
+  indicesIn(model, l, r, n, f).map((i) => model.pieces[i]!);
+function indicesIn(model: RoofModel, l: number, r: number, n: number, f: number): number[] {
+  const boxes = pieceBoxes(model), count = model.pieces.length, out: number[] = [];
+  if (count <= GRIDDED || (r - l) * (f - n) > CELL * CELL * count) {
+    for (let i = 0; i < count; i++) if (meets(boxes, i, l, r, n, f)) out.push(i);
+    return out;
+  }
   const { cells, whole } = pieceGrid(model), found = new Set(whole);
   for (let cx = Math.floor(l / CELL); cx <= Math.floor(r / CELL); cx++) for (let cz = Math.floor(n / CELL); cz <= Math.floor(f / CELL); cz++)
     for (const i of cells.get(cellKey(cx, cz)) ?? NONE) found.add(i);
-  return [...found].sort((i, j) => i - j).filter((i) => meets(boxes, i, l, r, n, f)).map((i) => pieces[i]!);
+  return [...found].sort((i, j) => i - j).filter((i) => meets(boxes, i, l, r, n, f));
 }
 
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
-  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(model.pieces[i]!, x, z)); });
+  const slack = model.edgeSlack ?? EDGE;
+  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(model.pieces[i]!, x, z, slack)); }, slack);
   // A slope fitted over part of a footprint may carry on below the ground at a far corner: the roof stops there.
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
-}
-
-/** The roof of every piece but `skip` over (x, z): the base where none stands there, -Infinity under a sunk base. */
-export function roofBeside(model: RoofModel, skip: RoofPiece, x: number, z: number): number {
-  let h = model.base > 0 ? model.base : -Infinity;
-  forPiecesAt(model, x, z, (i) => { if (model.pieces[i] !== skip) h = Math.max(h, pieceAt(model.pieces[i]!, x, z)); });
-  return h;
 }
 
 /** The roof beside `skip` along a run from s to t: the pieces whose regions hold the run's middle `m`, read at both
@@ -248,7 +248,9 @@ export function shoelace(ring: readonly Point2[]): number {
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
-  const near = piecesIn(model, Math.min(a[0], b[0]) - REACH, Math.max(a[0], b[0]) + REACH, Math.min(a[1], b[1]) - REACH, Math.max(a[1], b[1]) + REACH);
+  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
+  const n = Math.min(a[1], b[1]) - EDGE, f = Math.max(a[1], b[1]) + EDGE;
+  const nearby = indicesIn(model, l, r, n, f), near = nearby.map((i) => model.pieces[i]!);
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
   const holds = (piece: RoofPiece, t: number): boolean => !piece.region || inRegion(piece.region, a[0] + dx * t, a[1] + dz * t, 0.02);
@@ -264,21 +266,28 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
     const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
-  // Inside the footprint a step follows the exact clipped polygon. Along exterior walls allow slack.
-  const margin = side ? 0 : EDGE;
-  // And where the edge leaves a region as inRegion reads it, past its slack: an edge that grazes a region's side
-  // crosses that slack far from where it crosses the side itself. Crossings off the region fall to the check below.
-  for (const { region } of near) if (region) {
+  // Clip to the same box and half-planes as roofHeight. At a sharp corner the slack
+  // on a grazing edge can reach well beyond the box and start a run on the wrong roof.
+  const margin = side ? 0 : model.edgeSlack ?? EDGE;
+  for (const k of nearby) {
+    const { region } = model.pieces[k]!;
+    if (!region) continue;
+    let from = 0, to = 1;
+    const clip = (d: number, change: number): void => {
+      if (change > 0) from = Math.max(from, -d / change);
+      else if (change < 0) to = Math.min(to, -d / change);
+      else if (d < 0) to = -1;
+    };
+    clip(a[0] - boxes[k * 4]! + margin, dx);
+    clip(boxes[k * 4 + 1]! - a[0] + margin, -dx);
+    clip(a[1] - boxes[k * 4 + 2]! + margin, dz);
+    clip(boxes[k * 4 + 3]! - a[1] + margin, -dz);
     const edges = regionEdges(region);
-    for (let i = 0; i < edges.length; i += 4) {
-      const d0 = edges[i + 2]! * (a[1] - edges[i + 1]!) - edges[i + 3]! * (a[0] - edges[i]!) + margin;
-      const d1 = edges[i + 2]! * (b[1] - edges[i + 1]!) - edges[i + 3]! * (b[0] - edges[i]!) + margin;
-      if (d0 * d1 >= 0) continue;
-      // Only where it crosses near the region's side itself (its slack reaches past the corners on a grazing edge).
-      const t = d0 / (d0 - d1), x = a[0] + dx * t - edges[i]!, z = a[1] + dz * t - edges[i + 1]!;
-      const along = x * edges[i + 2]! + z * edges[i + 3]!, next = region[(i / 4 + 1) % region.length]!;
-      if (along >= -REACH && along <= Math.hypot(next[0] - edges[i]!, next[1] - edges[i + 1]!) + REACH) cuts.push(t);
+    for (let i = 0; from < to && i < edges.length; i += 4) {
+      const ex = edges[i + 2]!, ez = edges[i + 3]!;
+      clip(ex * (a[1] - edges[i + 1]!) - ez * (a[0] - edges[i]!) + margin, ex * dz - ez * dx);
     }
+    if (from < to) cuts.push(from, to);
   }
   cuts.sort((p, q) => p - q);
   const ts = [0];

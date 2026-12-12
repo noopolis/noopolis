@@ -28,18 +28,34 @@ export interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: reado
 export function piece(sink: FacadeSink, shell: WallShell, { a, wall, shade, roof, color }: Face, p: Point2, r: Point2, loP: number, loR: number, hiP: number,
   hiR: number): void {
   if (hiP - loP < 1e-4 && hiR - loR < 1e-4) return;
+  // A party wall spans the positive difference between two straight roof lines. Where
+  // they cross, the exposed triangle ends there, not at the taller neighbour's far corner.
+  const dp = hiP - loP, dr = hiR - loR;
+  if (dp < 0 || dr < 0) {
+    const t = dp / (dp - dr), h = hiP + t * (hiR - hiP);
+    const at: Point2 = [p[0] + t * (r[0] - p[0]), p[1] + t * (r[1] - p[1])];
+    if (dp < 0) { p = at; loP = hiP = h; }
+    else { r = at; loR = hiR = h; }
+    if (roof) roof = [hiP, hiR];
+  }
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
     sink.vertex(q[0], y, q[1], color, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
       roof - shell.floor, wall.code);
   // A real roof's run brings its own roof line.
   const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
-  vertex(p, loP, foot(loP), roofP);
-  vertex(r, loR, foot(loR), roofR);
-  vertex(r, hiR, shade, roofR);
-  vertex(p, loP, foot(loP), roofP);
-  vertex(r, hiR, shade, roofR);
-  vertex(p, hiP, shade, roofP);
+  // A tapered panel has just one triangle. Test its area at the buffer's precision.
+  const length = Math.hypot(Math.fround(r[0]) - Math.fround(p[0]), Math.fround(r[1]) - Math.fround(p[1]));
+  if ((Math.fround(hiR) - Math.fround(loR)) * length > 1e-8) {
+    vertex(p, loP, foot(loP), roofP);
+    vertex(r, loR, foot(loR), roofR);
+    vertex(r, hiR, shade, roofR);
+  }
+  if ((Math.fround(hiP) - Math.fround(loP)) * length > 1e-8) {
+    vertex(p, loP, foot(loP), roofP);
+    vertex(r, hiR, shade, roofR);
+    vertex(p, hiP, shade, roofP);
+  }
 }
 
 // The plot (a seed) of the roof piece over a wall from p to r, read just inside the footprint.

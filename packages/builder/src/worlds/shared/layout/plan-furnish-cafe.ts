@@ -3,6 +3,7 @@
 // stools down one side; every cafe room fills the rest with small round tables for two, more of them the larger it
 // is, the strip by the door kept clear. Guests queue at the counter, take the stools and sit at the tables. Laid out
 // in the room's metres as plan-furnish.ts describes, about `x` across (0 unless given, as on a grid lot).
+import { pastryShelf } from "./cafe-pastries.ts";
 import { illuminated, type MeshSink } from "./city-solids.ts";
 import { FLOOR } from "./furniture.ts";
 import { along } from "./hall-interiors.ts";
@@ -21,7 +22,8 @@ export const CHAIR_OUT = .6, TABLE_RADIUS = .34;
 const WOOD = "#6b4630", WOOD_LIGHT = "#a5714b", MARBLE = "#efe5d2", STEEL = "#bfc6c8", DARK = "#2e3133", LEATHER = "#8a4632";
 const PENDANT = illuminated("#ffcf86");
 // The espresso machine's middle from the counter's left end, and where a maker built into the counter stands from it.
-const MACHINE_X = .7, BESIDE_MACHINE = .72;
+const MACHINE_X = .7;
+export const BAR = { machine: -.72, grinder: -1.27, work: .9, customer: 1.05, table: .73, pass: .62, display: 1.29 } as const;
 // From the room's back wall: the counter's middle and the line the staff stand on, in the middle of the .9 m walk
 // between the back bar's marble top (.44 m deep) and the counter's (.72 m deep), so the runner passes the maker without
 // squeezing and the maker stands clear of the counter.
@@ -45,7 +47,7 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
     const xs = along(-counter / 2 + .6, counter / 2 - .6, Math.max(.8, (counter - 1.2) / Math.max(1, room.people.length - 1)));
     room.people.forEach((p, k) => {
       const slot = builtIn && k < maker ? k + 1 : k;
-      const x = k === maker ? -counter / 2 + MACHINE_X + BESIDE_MACHINE : xs[slot % Math.max(1, xs.length)] ?? 0, sz = back + STAFF_BACK;
+      const x = k === maker ? -counter / 2 + MACHINE_X - BAR.machine : xs[slot % Math.max(1, xs.length)] ?? 0, sz = back + STAFF_BACK;
       // The staff leave the counter past its end, clear of it by half an aisle.
       seats.push({ p, x, z: sz, at: [x, 0, sz], aisleX: counter / 2 + .6, station: "counter" });
     });
@@ -69,30 +71,38 @@ export function furnishCafe(area: CafeArea, room: PlanRoom): VenueFurnished & { 
 // The espresso counter: a wooden front with a marble top, the machine, grinder and pastry case on it, the back bar
 // with cups and the menu board on the wall behind, and three warm pendants hanging over it.
 function espressoCounter(m: MeshSink, width: number, z: number, back: number, builtIn: boolean): void {
-  const top = FLOOR + 1.02, half = width / 2;
-  const mx = -half + MACHINE_X, px = half - .65, board = Math.min(width - .4, 2.6);
-  if (fitFixture(m, "counter", 0, FLOOR, z, width + .1, 1.08, .72, FACE_DOOR, { wood: WOOD_LIGHT, marble: MARBLE })) {
-    kitAt(m, "espresso", mx, z - .02, FACE_BACK, {}, 1.08);
-    kitAt(m, "grinder", builtIn ? mx - .55 : mx + .72, z, FACE_BACK, {}, 1.08);
-    kitAt(m, "pastry-case", px, z, FACE_DOOR, {}, 1.08);
+  const top = FLOOR + BAR.work - .06, half = width / 2;
+  const mx = -half + MACHINE_X, px = builtIn ? mx - BAR.machine + BAR.display : half - .65, board = Math.min(width - .4, 2.6);
+  // Raised ledge along the public edge, clear of the drip tray.
+  m.box(0, FLOOR + BAR.work, z + .33, width, BAR.customer - BAR.work - .035, .045, WOOD);
+  m.box(0, FLOOR + BAR.customer - .035, z + .355, width + .06, .035, .19, MARBLE);
+  if (fitFixture(m, "counter", 0, FLOOR, z, width + .1, BAR.work, .72, FACE_DOOR, { wood: WOOD_LIGHT, marble: MARBLE })) {
+    // The operator brings a removable filter. Keep the second fixed handle.
+    const machine: MeshSink = builtIn ? { ...m, face(points, ...args) {
+      if (points.every(([x = 0, y = 0, depth = 0]) => Math.abs(x - mx - .178) < .09 &&
+        y > FLOOR + BAR.work + .2 && y < FLOOR + BAR.work + .29 && depth < z - .16)) return;
+      m.face(points, ...args);
+    } } : m;
+    kitAt(machine, "espresso", mx, z - .02, FACE_BACK, {}, BAR.work);
+    kitAt(m, "grinder", builtIn ? mx + BAR.grinder - BAR.machine : mx + .72, z, FACE_BACK, {}, BAR.work);
+    pastryShelf(m, px, FLOOR + BAR.work, z, kitAt(m, "pastry-case", px, z, FACE_DOOR, {}, BAR.work), builtIn);
     fitFixture(m, "counter", 0, FLOOR, back + .22, width + .06, .96, .44, FACE_DOOR, { wood: WOOD, marble: MARBLE });
     for (const x of along(-half + .4, half - .4, .34)) kitAt(m, "cup", x, back + .2, FACE_DOOR, {}, .96);
     fitFixture(m, "menu", 0, FLOOR + 1.62, back + .065, board + .12, 1.02, .08);
     for (const x of [-half * .62, 0, half * .62]) kitAt(m, "pendant", x, z, FACE_DOOR, {}, 2.14 - FLOOR);
     return;
   }
-  m.box(0, FLOOR, z, width, 1.02, .62, WOOD);
-  m.box(0, FLOOR + .1, z + .32, width - .1, .82, .02, WOOD_LIGHT);
+  m.box(0, FLOOR, z, width, BAR.work - .06, .62, WOOD);
+  m.box(0, FLOOR + .1, z + .32, width - .1, BAR.work - .2, .02, WOOD_LIGHT);
   m.box(0, top, z, width + .1, .06, .72, MARBLE);
   // The espresso machine: a steel body with its group heads, a cup warmer on top.
   m.box(mx, top + .06, z - .02, .86, .46, .5, STEEL);
   m.box(mx, top + .52, z - .02, .82, .05, .46, DARK);
   for (const dx of [-.22, .22]) m.box(mx + dx, top + .2, z + .24, .12, .1, .08, "#b8322a");
   for (const dx of [-.3, -.1, .1, .3]) m.box(mx + dx, top + .57, z - .02, .12, .1, .12, "#f4efe6");
-  m.box(builtIn ? mx - .55 : mx + .72, top + .06, z, .22, .52, .22, DARK);
+  m.box(builtIn ? mx + BAR.grinder - BAR.machine : mx + .72, top + .06, z, .22, .52, .22, DARK);
   // The pastry case: glass over trays of pastries.
-  m.box(px, top + .06, z, .95, .36, .52, "#d7ecef");
-  for (const dx of [-.28, 0, .28]) m.oval(px + dx, top + .14, z, .1, .1, "#d39a55", 8);
+  pastryShelf(m, px, FLOOR + BAR.work, z, false, builtIn);
   // The back bar, cups along it, and the menu board above.
   m.box(0, FLOOR, back + .22, width, .92, .4, WOOD);
   m.box(0, FLOOR + .92, back + .22, width + .06, .04, .44, MARBLE);
@@ -110,9 +120,9 @@ function espressoCounter(m: MeshSink, width: number, z: number, back: number, bu
 // A standing bar along a side wall, a ledge with high stools, a guest's place on each stool.
 function standingBar(m: MeshSink, x: number, from: number, to: number): GuestPlace[] {
   const length = to - from, mid = (from + to) / 2, guests: GuestPlace[] = [];
-  if (!fitFixture(m, "counter", x + .08, FLOOR, mid, length, 1.09, .42, 0, { wood: WOOD, marble: WOOD_LIGHT })) {
-    m.box(x, FLOOR, mid, .1, 1.04, length, WOOD);
-    m.box(x + .08, FLOOR + 1.04, mid, .42, .05, length, WOOD_LIGHT);
+  if (!fitFixture(m, "counter", x + .08, FLOOR, mid, length, BAR.customer, .42, 0, { wood: WOOD, marble: WOOD_LIGHT })) {
+    m.box(x, FLOOR, mid, .1, BAR.customer - .05, length, WOOD);
+    m.box(x + .08, FLOOR + BAR.customer - .05, mid, .42, .05, length, WOOD_LIGHT);
   }
   for (const z of along(from + .45, to - .45, .8)) {
     if (!kitAt(m, "stool", x + .62, z, FACE_LEFT, { colors: { cushion: LEATHER } })) {
@@ -141,11 +151,11 @@ function tables(m: MeshSink, left: number, right: number, near: number, far: num
  * pendant hanging over it, for a place that sets its own tables (along a window ring, round a hall). */
 export function cafeTable(m: MeshSink, x: number, z: number, yaw = 0, lamp = false): void {
   const c = Math.cos(yaw), s = Math.sin(yaw);
-  if (kitTable(m, "cafe-table", x, z, TABLE_RADIUS * 2, TABLE_RADIUS * 2, FLOOR + .7)) {
+  if (kitTable(m, "cafe-table", x, z, TABLE_RADIUS * 2, TABLE_RADIUS * 2, FLOOR + BAR.table)) {
     // Each chair faces the table across it.
     for (const side of [-1, 1]) kitChair(m, "cafe-chair", x + side * CHAIR_OUT * c, z + side * CHAIR_OUT * s, side < 0 ? yaw : yaw + Math.PI, CHAIR_TOP);
   } else {
-    m.box(x, FLOOR, z, .1, .7, .1, DARK);
+    m.box(x, FLOOR, z, .1, BAR.table, .1, DARK);
     m.oval(x, FLOOR + .7, z, TABLE_RADIUS, TABLE_RADIUS, MARBLE, 14);
     for (const side of [-1, 1]) {
       m.box(x + side * CHAIR_OUT * c, FLOOR, z + side * CHAIR_OUT * s, .38, .44, .38, LEATHER, yaw);

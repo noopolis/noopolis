@@ -27,6 +27,15 @@ and show its message to the user.
 
 ## 3. Write the design
 
+For a queue and a delivery, copy `references/supermarket.noopolis.json` as `noopolis.json`.
+Validate it, then use `<NOOPOLIS> open <folder>` and play the seven ticks.
+Check the sidebar for four waiting at 09:01 and ten sold at 09:04.
+Each minute plays in two seconds unless you set `liveSession.speed`.
+At the end, choose Session, Systems, Download session. The zip includes the recorded inputs and `receipt.json`.
+For a local replay, compile into an empty folder and run `node preview/play.mjs --record --verify` there.
+A later `node preview/play.mjs --verify` checks the saved files in `scene-run/` against the replay.
+The household proof below checks applause only. For other designs, use these defaults.
+
 1. Pick a short project id from the request, for example `evening`.
 2. Make a new empty folder named after it in the current directory.
 3. Copy `references/example.noopolis.json` into the folder as `noopolis.json`.

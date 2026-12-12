@@ -34,6 +34,16 @@ describe("real roofs", () => {
     expect(runHeights(gable, end[0]!, end[1]!)).toEqual([expect.closeTo(5, 2), expect.closeTo(7, 2)]);
   });
 
+  it("starts a wall run at the region box when a sharp corner extends past it", () => {
+    const model: RoofModel = { base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[2, 0], [10, 0], [10, 0.4]] },
+    ] };
+    const wall = roofBreaks(model, [0, 0], [10, 0]);
+    const start = wall.at(-2)!;
+    expect(start[0]).toBeCloseTo(1.999, 5);
+    expect(runHeights(model, start, [10, 0])).toEqual([6, 6]);
+  });
+
   it("counts the low side of a step in the roof's range", () => {
     // The gable over the first 6 units, and behind it a slope rising from 1 unit at the step to 5 at the end wall.
     const behind: RoofModel = { base: 0, pieces: [stepped.pieces[0]!, { planes: [{ h: 1, x: 6, z: 2, gx: 1, gz: 0 }] }] };
@@ -120,9 +130,28 @@ describe("real roofs", () => {
     const met = meetWalls(snapped, [jogged]);
     for (const [x, z] of walls) expect(roofHeight(met, x, z), `${x},${z}`).toBe(6);
     expect(roofHeight(met, 3, 2)).toBe(6);
-    // A sliver of a region at a corner snaps down to that corner and covers nothing: its steep plane stays off the roof.
-    const sliver: RoofModel = { base: 2, pieces: [...snapped.pieces, { planes: [{ h: 6, x: 0, z: 0, gx: 3, gz: 0 }], region: [[0, 3.95], [0.05, 3.95], [0.05, 4]] }] };
+    // A region snapped down to a line covers nothing: its steep plane stays off the roof.
+    const sliver: RoofModel = { base: 2, pieces: [...snapped.pieces, { planes: [{ h: 6, x: 0, z: 0, gx: 3, gz: 0 }], region: [[2, 2], [3, 2], [4, 2]] }] };
     expect(meetWalls(sliver, [jogged]).pieces).toHaveLength(2);
+  });
+
+  it("closes a one-step rounding seam without filling a wider setback", () => {
+    const strip = (left: number, right: number) => ({
+      planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }],
+      region: [[left, 0], [right, 0], [right, 4], [left, 4]] as Point2[],
+    });
+    const model = meetWalls({ base: 2, pieces: [strip(0, 4.9), strip(5, 8)] }, [house]);
+    expect(roofHeight(model, 4.95, 2)).toBe(6);
+    expect(roofHeight(model, 8.1, 2)).toBe(2);
+  });
+
+  it("does not extend the wall beyond a corrected roof edge", () => {
+    const model = meetWalls({ base: 2, pieces: [
+      { planes: [{ h: 6, x: 0, z: 0, gx: 0, gz: 0 }], region: [[0, 0], [5, 0], [5, 4], [0, 4]] },
+    ] }, [house]);
+    const edge = Math.max(...model.pieces[0]!.region!.map(([x]) => x));
+    expect(roofHeight(model, edge + 0.0005, 0)).toBe(2);
+    expect(roofBreaks(model, [0, 0], [10, 0])[1]![0]).toBeCloseTo(edge, 5);
   });
 
   it("reads back what it writes, in the footprint's frame", () => {

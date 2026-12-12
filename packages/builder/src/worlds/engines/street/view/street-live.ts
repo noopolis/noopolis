@@ -1,5 +1,7 @@
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
+import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks } from "./street-home-walk.ts";
+import { streetPhones } from "./street-phones.ts";
 import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSeat, visibleGroundBounds, applyFrontage, terraceCrowd, createCityWeather, type WeatherStreams } from "../../../shared/layout/index.ts";
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
@@ -37,12 +39,10 @@ import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-pre
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
 import { streetApplause, type ApplauseNow } from "./street-applause.ts";
-
 // What follows an agent or a vehicle: its pose, or an anchor when the live frame has not placed it.
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
 export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
-
 export interface DrawnTraffic {
   readonly items: TrafficInstance[];
   readonly dots: DotDraw | null;
@@ -50,7 +50,6 @@ export interface DrawnTraffic {
   readonly drawnDots: number;
   readonly drawnRobots: number;
 }
-
 export interface StreetLive {
   set(frame: unknown): void;
   // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
@@ -89,7 +88,7 @@ export const countRecordedCohortWalkers = (
 
 export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
-  const guests = catchUpPreparer(() => lookup.catchUp());
+  const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -157,6 +156,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
     return anchor;
   }
+  const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
   return {
     whenPrepared() {
       return preparer.whenPrepared(Boolean(city.mapSkip));
@@ -179,7 +179,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const agents = layer.frame?.agents || [], queue = waitingRiders(agents.map(waitingAgent), city.transit);
       if (queue.size) recordedPlaces ??= crowdPlaces(project, router);
       const minute = layer.motion?.minute, tick = layer.motion?.tick;
-      stationary.frame(tick, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1);
+      stationary.frame(tick, layer.frame?.playbackSecondsPerTick ?? layer.frame?.tickSeconds ?? 1, minute);
       currentPhase = housePhase(minute); bedtime = currentPhase === "sleep";
       recordedCohortMoving = countRecordedCohortWalkers(agents);
       poses = agents.map(record => {
@@ -188,7 +188,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const still = !cohort && !agent.moving && !agent.offstage;
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
-        const phase = home ? lookup.housePhase(home, minute, agent.id) : "day";
+        const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
         const previous = still && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
@@ -280,8 +280,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     get bedtime() { return bedtime; },
     get applause() { return applause.now; }, get shut() { return applause.shut; },
     get housePhase() { return currentPhase; },
-    get lighting() { return layer.lighting; },
-    get motion() { return layer.motion; },
+    get lighting() { return layer.lighting; }, get motion() { return phones.motion(layer.motion); },
     get vitals() { return layer.frame?.vitals; },
     get frame() { return layer.frame; },
     get visibleWalkers() { return visibleWalkers; },
@@ -334,6 +333,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         : undefined;
       const interior = overlay && (overlay.amount ?? 0) > .5 ? poses.filter(p => !p.offstage && !atSeat(p) &&
         insideOf(p).id === overlay.id && (insideOf(p).floor === floor || p["surface"] === "lift")) : [];
+      visitors?.(interior, layer.frame, (overlay?.amount ?? 0) > .5 ? overlay?.id : undefined, floor);
       const props = interior.length ? cafeProps.filter(p => insideOf(p).id === overlay?.id && insideOf(p).floor === floor) : [];
       const renderTick = layer.frame?.renderTick ?? 0;
       if (layer.frame?.traffic) syncRoadView(layer.frame.traffic);
