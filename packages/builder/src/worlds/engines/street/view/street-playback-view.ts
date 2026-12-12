@@ -2,7 +2,7 @@ import type { StreetLive, TrackedPose, TrackEntry } from "./street-live.ts";
 import type { Society } from "@noopolis/model";
 import type { Point, UndergroundCutSpec, SceneCamera } from "../../../shared/layout/index.ts";
 import { frameWork, type LiveFrame, type LiveAgentVitals, type LiveAgentSentiment } from "../../../core/index.ts";
-import { scenePainterInSteps, type ScenePainter, type Occupied } from "../../../shared/view/index.ts";
+import type { ScenePainter, Occupied } from "../../../shared/view/index.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import type { BuildingSection, BackdropFocus, Span, TrafficInstance, TrafficPose } from "../../../shared/three/index.ts";
 import type { VehicleSnapshot } from "../layout/vehicle-inspection.ts";
