@@ -130,6 +130,17 @@ test("closed buildings and distant walkers need no personal poses", () => {
   expect(occupants(room, "market", 1)).toEqual(["cashiers.0"]);
 });
 
+test("a person travelling alone stays within one stride of the recorded position", () => {
+  const sample = day(), walk = sample.walks[0]!;
+  for (const id of walk.members) {
+    const solo = { ...sample, walks: [{ ...walk, members: [id] }] };
+    for (const t of [0, 0.5, 1]) {
+      const [person] = resolve(solo, t);
+      expect(Math.abs(person!.x - (-5 + 10 * t)) * CITY_UNIT).toBeLessThanOrEqual(1.25);
+    }
+  }
+});
+
 test("simultaneous two-person trips do not leave as one crowd", () => {
   const sample = day(), walk = sample.walks[0]!;
   let singles = 0, pairs = 0, larger = 0;

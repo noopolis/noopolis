@@ -31,7 +31,7 @@ interface Segment {
 // headway, walking rhythm and side preference across frames, camera moves and route corners.
 function formation(members: readonly string[], seed: string) {
   // Leave room for followers on the approach when a whole household shares a route.
-  const releaseSpan = Math.min(10, Math.max(0, 14 - 2 * members.length));
+  const releaseSpan = members.length === 1 ? 0 : Math.min(10, Math.max(0, 14 - 2 * members.length));
   let behind = 0, paired = false, phase = 0, lane = 0, spread = 0;
   return members.map((id, i) => {
     const draw = (key: string) => seededDraw(seed, id + ":" + key);
