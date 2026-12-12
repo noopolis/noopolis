@@ -289,7 +289,7 @@ export const walkingDaySchema = z.strictObject({
   walkingMinutes: z.array(z.number().nonnegative()).length(6),
   flexible: z.array(populationIdSchema),
   streets: z.array(z.strictObject({
-    sensor: z.string().min(1), groups: z.array(populationIdSchema).min(1),
+    sensor: z.string().min(1), estimated: z.boolean().optional(), approachSeconds: z.number().nonnegative().optional(), groups: z.array(populationIdSchema).min(1),
     line: z.tuple([z.number(), z.number(), z.number(), z.number()]),
     crossings: z.array(z.number().nonnegative()).length(24),
   })).min(1),

@@ -7,7 +7,7 @@ type Day = NonNullable<PopulationSettings["walkingDay"]>;
 // Apportion each bin's person-minutes by the measured weekday traffic within that bin.
 // Synthetic residential estimates are not additional counters.
 export function hourlyWalkers(day: Day, people: number): number[] {
-  const sensors = day.streets.filter(s => s.sensor !== "local" && s.sensor !== "quiet");
+  const sensors = day.streets.filter(s => !s.estimated);
   const totals = Array.from({ length: 24 }, (_, i) => sensors.reduce((sum, s) => sum + s.crossings[i]!, 0));
   const result: number[] = [];
   let from = 0;
@@ -25,7 +25,7 @@ export function hourlyWalkers(day: Day, people: number): number[] {
 export function walkingDemand(day: Day, nav: NonNullable<LiveWorld["navigation"]>, roles: Record<string, string>, people: number) {
   const nodes = nav.nodes as number[][];
   const eligible = (groups: string[]) => Object.keys(roles).filter(id => groups.includes(roles[id]!) && !id.endsWith("-riders"));
-  const visits = day.streets.flatMap(({ groups, line: [x, z, dx, dz], crossings }) => {
+  const visits = day.streets.flatMap(({ groups, approachSeconds, line: [x, z, dx, dz], crossings }) => {
     const cohorts = eligible(groups);
     const edges: number[][] = [];
     for (const [a, b] of nav.links ?? []) {
@@ -37,7 +37,7 @@ export function walkingDemand(day: Day, nav: NonNullable<LiveWorld["navigation"]
       const t = -start / span;
       if (Math.abs((u + t * sx) * dz - (v + t * sz) * dx) <= 4) edges.push([a, b]);
     }
-    return cohorts.length && edges.length ? [{ cohorts, edges, departures: crossings, anchor: "work", stay_minutes: 25 }] : [];
+    return cohorts.length && edges.length ? [{ cohorts, edges, approach_seconds: approachSeconds ?? 0, departures: crossings, anchor: "work", stay_minutes: 25 }] : [];
   });
   const flexible = eligible(day.flexible);
   return { version: 1, walkers: hourlyWalkers(day, people),

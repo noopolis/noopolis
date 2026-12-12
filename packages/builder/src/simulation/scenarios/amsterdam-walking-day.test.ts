@@ -28,10 +28,10 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
   const session = engine.createSession(input);
   const day = populations.preset("amsterdam-centre")!.walkingDay!;
   const target = hourlyWalkers(day, 230000);
-  const counters = Object.entries(references).map(([id, expected]) => ({
-    id, expected, line: day.streets.find(s => s.sensor === id)!.line, actual: times.map(() => 0),
+  const counters = day.streets.map(({ sensor, line }) => ({
+    id: sensor, line, actual: times.map(() => 0),
   }));
-  const hours = target.map(() => ({ frames: 0, walkers: 0 }));
+  const hours = target.map(() => ({ frames: 0, walkers: 0, travelling: 0 }));
   while (!session.done) {
     const { frame } = session.step();
     const crowd = frame.crowd!;
@@ -40,6 +40,7 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
     const total = Object.values(crowd.at).reduce((a, b) => a + b, crowd.travelling);
     assert.equal(total, 230000, "population at tick " + frame.tick);
     hours[hour]!.frames++;
+    hours[hour]!.travelling += crowd.travelling;
     for (const { path, members } of detail.walks) {
       hours[hour]!.walkers += members.length;
       if (index < 0) continue;
@@ -54,11 +55,21 @@ test("a full Amsterdam day conserves every person and matches pedestrian hours",
       }
     }
   }
+  console.info("Walking day", hours.map(({ frames, walkers, travelling }, h) => ({
+    hour: h, mean: Math.round(walkers / frames), expected: target[h], atPlaces: Math.round(230000 - travelling / frames),
+  })));
+  console.info("Amsterdam crossings", counters.map(({ id, actual }) => [id, ...actual]));
   const check = (name: string, value: number, ref: number) =>
     assert.ok(Math.abs(value / ref - 1) <= 0.15, name + " observed " + value + " expected " + ref);
   for (const [h, { frames, walkers }] of hours.entries()) {
     assert.equal(frames, 240);
     check("hour " + h, walkers / frames, target[h]!);
   }
-  for (const c of counters) for (const [i, hour] of times.entries()) check(c.id + " at " + hour, c.actual[i]!, c.expected[i]!);
+  for (const [id, expected] of Object.entries(references)) {
+    const actual = counters.find(c => c.id === id)!.actual;
+    for (const [i, hour] of times.entries()) check(id + " at " + hour, actual[i]!, expected[i]!);
+  }
+  const quiet = counters.find(c => c.id === "quiet")!.actual;
+  const mixed = counters.find(c => c.id === "CMSA-GAWW-22")!.actual;
+  for (const [i, hour] of times.entries()) assert.ok(quiet[i]! < mixed[i]! / 3, "quiet canal at " + hour);
 });
