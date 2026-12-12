@@ -140,7 +140,7 @@ export async function bakeCityRoofs(id: string): Promise<boolean> {
     if (!chosen.length || covered < 0.5) { counts.none++; continue; }
     const frame = frames[b.index]!, local = ([x, z]: readonly number[]): P => [x! * frame.u[0] + z! * frame.u[1], x! * frame.v[0] + z! * frame.v[1]];
     const faces = chosen.flatMap((bag) => bag.faces).map((face): Face => face.map(([x, z, h]) => [...local([x, z]), h] as const));
-    const fit = fitRoof(faces, b.rings.map((ring) => ring.map(local)), frame.lo);
+    const fit = fitRoof(faces, b.rings.map((ring) => ring.map(local)), frame.lo, named.length === 1 && chosen.length === 1);
     if (!fit) { counts.none++; continue; }
     counts[named.length ? "tag" : "overlap"]++;
     counts[fit.kind]++;

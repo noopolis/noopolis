@@ -67,3 +67,29 @@ test("moving actual facade vertices detects gaps, protrusions, misplaced bays an
   data[2] = 1;
   expect(check().offWall).toBeGreaterThan(0);
 });
+
+test("a narrow corner panel belongs to its closest wall even when both pass the distance check", () => {
+  const sink = new BackdropSink(128), facades = new FacadeSink(256);
+  drawBuildings(sink, { facades, red: new Map() }, [house], [], () => undefined);
+  const { drawn, party } = dressedShells([house], [], () => undefined);
+  const data = facades.result().slice(60, 120);
+  // Keep the first 0.0001 units of the second wall and its matching facade coordinates.
+  for (let i = 0; i < data.length; i += 10) {
+    data[i + 2] = data[i + 2]! * 0.00005;
+    data[i + 6] = data[i + 6]! * 0.00005;
+  }
+  const check = () => inspectWalls(drawn[0]!, data, () => GROUND_Y + 5, party, []).offWall;
+  expect(check()).toBe(0);
+  data[6] = 1;
+  expect(check()).toBe(1);
+});
+
+test("opposite sides of a retraced footprint edge each get their own panels", () => {
+  const spur: MapBuilding = { ...house, rings: [[[0, 0], [4, 0], [4, 2], [2, 2], [2, 1.5], [2, 2], [0, 2]]] };
+  const sink = new BackdropSink(128), facades = new FacadeSink(256);
+  drawBuildings(sink, { facades, red: new Map() }, [spur], [], () => undefined);
+  const { drawn, party } = dressedShells([spur], [], () => undefined);
+  const result = inspectWalls(drawn[0]!, facades.result(), () => GROUND_Y + 5, party, []);
+  expect(result.shortM).toBeLessThan(0.001);
+  expect(result.offWall).toBe(0);
+});

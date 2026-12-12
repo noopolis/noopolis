@@ -15,6 +15,18 @@ describe("PartyWalls", () => {
       [0, .25, undefined], [.25, .75, "next"], [.75, 1, undefined]]);
   });
 
+  it("never clips a wall to a roof across a narrow gap", () => {
+    const walls = new PartyWalls<string>();
+    walls.add("next", [[[4, -0.02], [2, -0.04], [2, -3]]]);
+    expect(walls.stretches("self", [0, 0], [5, 0], () => 1)).toEqual([{ from: 0, to: 1 }]);
+  });
+
+  it("keeps seams along subdivisions of a larger outline closed", () => {
+    const walls = new PartyWalls<string>();
+    walls.add("part", [[[4, -0.02], [2, -0.04], [2, -3]]], 1);
+    expect(walls.stretches("self", [0, 0], [5, 0], () => 1)[1]!.neighbour).toBe("part");
+  });
+
   it("indexes a long askew edge in the cells along it, not every cell of its box", () => {
     const walls = new PartyWalls<string>();
     walls.add("long", [[[0, 0], [600, 450]]]);

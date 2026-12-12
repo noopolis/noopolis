@@ -17,6 +17,9 @@ export interface RoofPlane { h: number; x: number; z: number; gx: number; gz: nu
 export interface RoofPiece { planes: RoofPlane[]; region?: Point2[] }
 export interface RoofModel {
   pieces: RoofPiece[];
+  // A raw fit tolerates small sample offsets. After closing rounding seams, the
+  // wall must change height at the same edge that clips the rendered roof.
+  edgeSlack?: number;
   // A flat roof under the pieces where they leave the footprint uncovered, or 0 when they cover it all.
   base: number;
 }
@@ -25,8 +28,6 @@ export interface RoofModel {
 const DM = 10 * CITY_UNIT;
 // A point this near a region's edge (units) counts as inside it.
 const EDGE = 1e-3;
-// How far past a region's corner a wall's crossing of its side's slack may lie and still count.
-const REACH = 0.5;
 
 export const planeAt = (p: RoofPlane, x: number, z: number): number => p.h + p.gx * (x - p.x) + p.gz * (z - p.z);
 
@@ -59,8 +60,8 @@ export function inRegion(region: readonly Point2[], x: number, z: number, slack 
 }
 
 /** A piece's roof over (x, z), or -Infinity outside its region. */
-export const pieceAt = (piece: RoofPiece, x: number, z: number): number =>
-  piece.region && !inRegion(piece.region, x, z) ? -Infinity : lowest(piece.planes, x, z);
+export const pieceAt = (piece: RoofPiece, x: number, z: number, slack = EDGE): number =>
+  piece.region && !inRegion(piece.region, x, z, slack) ? -Infinity : lowest(piece.planes, x, z);
 
 // Each piece's region box (left, right, near, far; all space for a whole piece), worked out once per model, so a read
 // skips the pieces nowhere near it.
@@ -82,9 +83,9 @@ const meets = (boxes: Float64Array, i: number, l: number, r: number, n: number, 
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
-  const boxes = pieceBoxes(model);
+  const boxes = pieceBoxes(model), slack = model.edgeSlack ?? EDGE;
   for (let i = 0; i < model.pieces.length; i++)
-    if (meets(boxes, i, x - EDGE, x + EDGE, z - EDGE, z + EDGE)) h = Math.max(h, pieceAt(model.pieces[i]!, x, z));
+    if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) h = Math.max(h, pieceAt(model.pieces[i]!, x, z, slack));
   // A slope fitted over part of a footprint may carry on below the ground at a far corner: the roof stops there.
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
 }
@@ -174,8 +175,8 @@ function shoelace(ring: readonly Point2[]): number {
 export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false): Point2[] {
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, cuts: number[] = [];
   // Only the pieces near the segment can fold or step the roof over it.
-  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - REACH, r = Math.max(a[0], b[0]) + REACH;
-  const n = Math.min(a[1], b[1]) - REACH, f = Math.max(a[1], b[1]) + REACH;
+  const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
+  const n = Math.min(a[1], b[1]) - EDGE, f = Math.max(a[1], b[1]) + EDGE;
   const near = model.pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
@@ -192,21 +193,28 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
     const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
-  // Inside the footprint a step follows the exact clipped polygon. Along exterior walls allow slack.
-  const margin = side ? 0 : EDGE;
-  // And where the edge leaves a region as inRegion reads it, past its slack: an edge that grazes a region's side
-  // crosses that slack far from where it crosses the side itself. Crossings off the region fall to the check below.
-  for (const { region } of near) if (region) {
+  // Clip to the same box and half-planes as roofHeight. At a sharp corner the slack
+  // on a grazing edge can reach well beyond the box and start a run on the wrong roof.
+  const margin = side ? 0 : model.edgeSlack ?? EDGE;
+  for (let k = 0; k < model.pieces.length; k++) {
+    const { region } = model.pieces[k]!;
+    if (!region || !meets(boxes, k, l, r, n, f)) continue;
+    let from = 0, to = 1;
+    const clip = (d: number, change: number): void => {
+      if (change > 0) from = Math.max(from, -d / change);
+      else if (change < 0) to = Math.min(to, -d / change);
+      else if (d < 0) to = -1;
+    };
+    clip(a[0] - boxes[k * 4]! + margin, dx);
+    clip(boxes[k * 4 + 1]! - a[0] + margin, -dx);
+    clip(a[1] - boxes[k * 4 + 2]! + margin, dz);
+    clip(boxes[k * 4 + 3]! - a[1] + margin, -dz);
     const edges = regionEdges(region);
-    for (let i = 0; i < edges.length; i += 4) {
-      const inside = (p: Point2): number => edges[i + 2]! * (p[1] - edges[i + 1]!) - edges[i + 3]! * (p[0] - edges[i]!) + margin;
-      const d0 = inside(a), d1 = inside(b);
-      if (d0 * d1 >= 0) continue;
-      // Only where it crosses near the region's side itself (its slack reaches past the corners on a grazing edge).
-      const t = d0 / (d0 - d1), x = a[0] + dx * t - edges[i]!, z = a[1] + dz * t - edges[i + 1]!;
-      const along = x * edges[i + 2]! + z * edges[i + 3]!, next = region[(i / 4 + 1) % region.length]!;
-      if (along >= -REACH && along <= Math.hypot(next[0] - edges[i]!, next[1] - edges[i + 1]!) + REACH) cuts.push(t);
+    for (let i = 0; from < to && i < edges.length; i += 4) {
+      const ex = edges[i + 2]!, ez = edges[i + 3]!;
+      clip(ex * (a[1] - edges[i + 1]!) - ez * (a[0] - edges[i]!) + margin, ex * dz - ez * dx);
     }
+    if (from < to) cuts.push(from, to);
   }
   cuts.sort((p, q) => p - q);
   const ts = [0];
@@ -246,28 +254,26 @@ export function runHeights(model: RoofModel, p: Point2, r: Point2): [number, num
   return [at(p, r), at(r, p)];
 }
 
-/** A roof read up to its footprint's walls. Region corners snap to whole REGION_STEPs, so a region the fit took up to
- *  a wall may stop up to a step short of it or cut off a jog in it, and the wall would read the base or the roof beside
- *  it there: a low wall top under a high roof. Each corner that near a wall moves onto it (onto the footprint's corner
- *  where it is that near two walls), and the region takes in the footprint's corners that near it. */
+/** Include footprint corners within a rounding step and close seams between regions.
+ *  Keep the fitted corners: pulling them back onto a wall can cut a slope off inside it.
+ *  The renderer clips each region to the actual footprint. */
 export function meetWalls(model: RoofModel, rings: readonly (readonly Point2[])[]): RoofModel {
-  const corners = rings.flat(), walls = rings.flatMap((ring) => ring.map((a, i) => [a, ring[(i + 1) % ring.length]!] as const));
-  const gap = (p: Point2, q: Point2): number => Math.hypot(q[0] - p[0], q[1] - p[1]);
-  const onto = (p: Point2): Point2 => {
-    let best: Point2 = p, near = 0;
-    for (const [a, b] of walls) {
-      const ex = b[0] - a[0], ez = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez || 1)));
-      const q: Point2 = [a[0] + ex * t, a[1] + ez * t];
-      if (gap(p, q) > REGION_STEP) continue;
-      near++;
-      if (best === p || gap(p, q) < gap(p, best)) best = q;
-    }
-    const corner = near > 1 ? corners.find((c) => gap(c, p) <= REGION_STEP * Math.SQRT2) : undefined;
-    return corner ? [corner[0], corner[1]] : best;
+  const corners = rings.flat();
+  const meet = (region: readonly Point2[]): Point2[] => {
+    const hull = convexHull([...region, ...corners.filter(c => inRegion(region, c[0], c[1], REGION_STEP))]);
+    if (hull.length < 3) return [...region];
+    // Rounding can separate adjacent pieces by one step. Offset each edge by half
+    // a step, limiting a sharp corner to the diagonal of a half grid cell.
+    const edges = regionEdges(hull);
+    return convexHull(hull.map(([x, z], i): Point2 => {
+      const prev = (i + hull.length - 1) % hull.length * 4;
+      const nx = edges[prev + 3]! + edges[i * 4 + 3]!, nz = -edges[prev + 2]! - edges[i * 4 + 2]!;
+      const length = Math.hypot(nx, nz);
+      const scale = length ? REGION_STEP / (length * Math.max(length, Math.SQRT2)) : 0;
+      return [x + nx * scale, z + nz * scale];
+    }));
   };
-  const meet = (region: readonly Point2[]): Point2[] =>
-    convexHull([...region.map(onto), ...corners.filter((c) => inRegion(region, c[0], c[1], REGION_STEP))]);
-  return { ...model, pieces: model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece)) };
+  return { ...model, edgeSlack: 1e-6, pieces: model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece)) };
 }
 
 // The convex hull of some points, counter-clockwise (Andrew's monotone chain).

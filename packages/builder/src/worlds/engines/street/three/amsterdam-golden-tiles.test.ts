@@ -25,8 +25,9 @@ const GOLDEN: Golden = {
   // band; its stripe, deck rails and fenders come with the street detail, as do the period gables, hoisting beams and
   // chimneys of the houses the 3D BAG roofs and the map dates.
   // Upright roof steps follow the adjacent lower roof. Collapsed triangles no longer reach the buffer.
-  tileVertices: 10820472,
-  tileHash: "6254a963c88bd9a2",
+  // Party walls stop at roof crossings. Seams retain exposed faces and use the same roof outline as the walls.
+  tileVertices: 10618989,
+  tileHash: "b02836b35d9b5626",
   sheds: "3171a402ab0ce3e9",
 };
 
