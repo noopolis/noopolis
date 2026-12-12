@@ -44,6 +44,8 @@ vec2 sourcesAt(highp vec2 p){
   if(uv.x<0.||uv.y<0.||uv.x>1.||uv.y>1.)return vec2(0.);
   return ${glsl3 ? "texture" : "texture2D"}(lightMap,uv).ba;
 }
-// The light a surface of albedo 1 takes from a sample.
-vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+lightAccent*l.y*.85;}`;
+// The light a surface of albedo 1 takes from a sample: the street lamps' and the accent windows' (a red-light window's
+// glow on the street).
+vec3 accentLight(vec2 l){return lightAccent*l.y*.85;}
+vec3 lampLight(vec2 l){return LIGHT_LAMP*l.x*1.3+accentLight(l);}`;
 }
