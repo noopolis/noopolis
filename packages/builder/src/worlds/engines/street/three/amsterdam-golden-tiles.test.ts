@@ -24,8 +24,9 @@ const GOLDEN: Golden = {
   // wear it at every level, its main forms only from afar, never below their ground. Houseboats float on their hull's
   // band; its stripe, deck rails and fenders come with the street detail, as do the period gables, hoisting beams and
   // chimneys of the houses the 3D BAG roofs and the map dates.
-  tileVertices: 10615359,
-  tileHash: "8bf2624c3a65fa48",
+  // Includes the landmark walls and the Zuiderkerk hall fitted to its roof sections.
+  tileVertices: 10632873,
+  tileHash: "a082af075caa4a6d",
   sheds: "3171a402ab0ce3e9",
 };
 
