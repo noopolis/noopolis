@@ -157,15 +157,15 @@ export class MapTiles {
   }
 
   // The tiles to draw in a view, building a few more.
-  frame(view: AxisView): TileFrame {
+  frame(view: AxisView, slice = this.slice): TileFrame {
     const frame = ++this.frameNumber, start = this.now(), released: MapTile[] = [];
     this.waiting = 0;
     // The first frame is a view's first paint, which has enough to do: the work every tile needs starts with the next.
-    if (!this.ready && (frame === 1 || !this.prepare(start))) {
+    if (!this.ready && (frame === 1 || !this.prepare(start, slice))) {
       this.waiting = 1;
       return { tiles: [], released };
     }
-    if (this.source.step) this.source.step.call(this.source, start + this.slice);
+    if (this.source.step) this.source.step.call(this.source, start + slice);
     const generation = this.source.generation?.call(this.source) ?? 0;
     if (generation !== this.boxGeneration) {
       this.boxGeneration = generation;
@@ -226,11 +226,11 @@ export class MapTiles {
     });
     // A stand-in builds past the budget: over it, the tiles it stands for stay unbuilt and it draws in their place.
     let full = this.evict(frame, released), made = 0, spent = false;
-    const standIns = new Set(first), over = (): boolean => this.now() - start > this.slice;
+    const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
     // A tile half built in an earlier frame goes on first.
     for (const key of [...new Set([...first, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a))) {
       if (this.resident.has(key)) continue;
-      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > this.slice)) {
+      if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
         this.waiting += full ? 0 : 1;
         continue;
       }
@@ -273,14 +273,14 @@ export class MapTiles {
     return tiles;
   }
 
-  private prepare(start: number): boolean {
+  private prepare(start: number, slice: number): boolean {
     const prepare = this.source.prepare;
     if (!prepare) return (this.ready = true);
     do {
       const began = this.now();
       this.ready = prepare.call(this.source);
       this.worst = Math.max(this.worst, this.now() - began);
-    } while (!this.ready && this.now() - start < this.slice);
+    } while (!this.ready && this.now() - start < slice);
     return this.ready;
   }
 
