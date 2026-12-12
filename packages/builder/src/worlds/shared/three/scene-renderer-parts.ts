@@ -5,7 +5,7 @@ import type { TileOcclusion } from "./tile-occlusion.ts";
 import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
-import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, type Scene, type WebGLRenderer } from "three";
+import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
 
 // Texels of the night light uploaded a frame (about 1 MB).
@@ -105,12 +105,21 @@ export function paintTile(
   }
 }
 
-export function scissored(renderer: WebGLRenderer, camera: Camera, probe: Scene): void {
-  const scissor = renderer.getScissorTest();
-  renderer.setScissorTest(true);
-  renderer.setScissor(0, 0, 0, 0);
-  renderer.render(probe, camera);
-  renderer.setScissorTest(scissor);
+/** Reuses one empty draw scene to upload a mesh or prime its shader without changing the displayed frame. */
+export function prepareObject(renderer: WebGLRenderer, camera: Camera): (object: Object3D) => void {
+  const probe = new Scene();
+  return object => {
+    const scissor = renderer.getScissorTest();
+    probe.add(object);
+    try {
+      renderer.setScissorTest(true);
+      renderer.setScissor(0, 0, 0, 0);
+      renderer.render(probe, camera);
+    } finally {
+      renderer.setScissorTest(scissor);
+      probe.remove(object);
+    }
+  };
 }
 
 // The lists are ordered, parentless leaves in world space. Attach each

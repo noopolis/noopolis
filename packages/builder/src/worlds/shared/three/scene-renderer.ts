@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -79,7 +79,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   bodies.visibility = props.visibility = trees.visibility = instances;
   const meshes: Mesh[] = [], lines: LineSegments[] = [], list: Object3D[] = [], sharp: Object3D[] = [], casters: ShadowCaster[] = [];
   const horizonMesh = fresh(new Mesh()), horizonPropsMesh = fresh(new Mesh());
-  const programs = new Scene(), useBatch = new Scene(), empty = new BufferGeometry();
+  const programs = new Scene(), prime = prepareObject(renderer, camera), empty = new BufferGeometry();
   const pendingUse: Mesh[] = [];
   let usedMeshes = 0, usedLines = 0, surfaceCount = 0, castTraffic = false, uploadedTiles = false, shadowPrepared = false, detailedLook = false;
   const identity = new Matrix4(), lifted = new Matrix4(), street = new Matrix4();
@@ -362,10 +362,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       // allocates in one final step of its own.
       const next = pendingUse.shift();
       if (next) {
-        useBatch.clear();
-        useBatch.add(next);
-        scissored(renderer, camera, useBatch);
-        useBatch.clear();
+        prime(next);
         return false;
       }
       if (!shadowPrepared) {
@@ -376,9 +373,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     upload(vertices) {
       // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
-      const probe = new Scene();
-      probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
-      scissored(renderer, camera, probe);
+      prime(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
     },
     uploadFloor(vertices) {
       return floors.prepare(vertices, part => {
@@ -398,7 +393,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       light.dispose();
       idle.clear();
       for (const part of [bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
-      programs.clear(); useBatch.clear(); pendingUse.length = 0;
+      programs.clear(); pendingUse.length = 0;
       surface.dispose(scene);
     },
   };
