@@ -16,9 +16,11 @@ export type FilmSubject =
 /** A story moment a shot waits for before it may end: the leaver sets out, the leaver arrives. */
 export type FilmCue = "leaves" | "arrives";
 
-/** One message of the family's chat: who sends it, to whom, the facts it may use, an authored line from them, and the
- *  first names it must not use (the sender, and whoever it would get wrong, such as someone it is not going to see). */
-export interface FilmMessage { from: FilmCast; to: FilmCast[]; facts: string[]; ask: string; authored: string; avoid: string[] }
+/** One message of the family's chat: who sends it, to whom, the facts it may use, an authored line from them, the
+ *  first names it must not use (the sender, and whoever it would get wrong, such as someone it is not going to see), and
+ *  the words that carry its part of the story (the meeting place, where someone is, what happens next), at least one
+ *  of which it must say. */
+export interface FilmMessage { from: FilmCast; to: FilmCast[]; facts: string[]; ask: string; authored: string; avoid: string[]; anchors: string[] }
 
 export interface FilmShot {
   id: string;
@@ -70,18 +72,24 @@ function messages(story: FilmStory, city: string): Record<"leave" | "reply" | "h
   const { leaver, waiting, staying, meet } = story, family = [...waiting, ...staying], facts = storyFacts(story, city);
   const short = meet.name.replace(/^(Café|Cafe|Bar|Restaurant)\s+/i, "");
   const [host] = waiting, [kid] = staying, firsts = (people: readonly FilmCast[]) => people.map(p => p.first);
+  // The meeting place by its own words ("jordaan", "basisschool", "school"), any line may carry the story with.
+  const place = [...new Set((meet.name + " " + (meet.use ?? "")).toLowerCase().match(/\p{L}{4,}/gu) ?? [])];
+  const anchors = (...words: string[]): string[] => [...place, ...words];
   return {
     leave: { from: leaver, to: family, facts, ask: "You are leaving home now for " + meet.name + ". Tell your family.",
-      authored: "Leaving home now, on my way to " + meet.name + ".", avoid: firsts([leaver, ...staying]) },
+      authored: "Leaving home now, on my way to " + meet.name + ".", avoid: firsts([leaver, ...staying]),
+      anchors: anchors("way", "leaving", "leave", "heading", "walking", "cycling", "coming", "going", "there") },
     reply: host && { from: host, to: [leaver, ...family.filter(f => f !== host)], facts,
       ask: "You" + (waiting.length > 1 ? " and " + list(waiting.filter(w => w !== host).map(w => w.first)) : "") + " are at " + meet.name + ". Answer " +
         leaver.first + ": you are waiting there and will see each other soon.",
       authored: (waiting.length > 1 ? list(waiting.filter(w => w !== host).map(w => w.first)) + " and I are" : "I am") + " here at " + short + ". See you soon!",
-      avoid: firsts([host, ...staying]) },
+      avoid: firsts([host, ...staying]), anchors: anchors("soon", "waiting", "wait", "here", "there", "see") },
     home: kid && { from: kid, to: [leaver, ...waiting], facts, ask: "You are at home. Ask " + leaver.first + " to say hello to " + list(waiting.map(w => w.first)) + " for you.",
-      authored: "Say hello to " + list(waiting.map(w => w.first)) + " from home!", avoid: [kid.first] },
+      authored: "Say hello to " + list(waiting.map(w => w.first)) + " from home!", avoid: [kid.first],
+      anchors: anchors("say", "tell", "give", "from", "home", "enjoy", "fun") },
     here: { from: leaver, to: family, facts, ask: "You have arrived at " + meet.name + " and are with " + list(waiting.map(w => w.first)) + " now. Tell your family.",
-      authored: "Made it to " + short + ". With " + list(waiting.map(w => w.first)) + " now.", avoid: firsts([leaver, ...staying]) },
+      authored: "Made it to " + short + ". With " + list(waiting.map(w => w.first)) + " now.", avoid: firsts([leaver, ...staying]),
+      anchors: anchors("arrived", "made", "here", "with", "together") },
   };
 }
 

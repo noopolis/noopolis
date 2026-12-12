@@ -1,15 +1,21 @@
 // The family's messages in a tour film (city-film-plan.ts), written live by a small model in the browser: each one a
 // short text in the family's group chat, from the story's facts. A reply is kept only when it names nobody and
-// nothing the facts do not (the storyteller's own check, city-story-voice.ts) and none of the names the message must
-// avoid, such as its own sender's, since a small model easily writes about the sender instead of as them; until it comes, and whenever it fails
-// that check, is late, or there is no model, the message is the authored line from the same facts.
+// nothing the facts do not (the storyteller's own check, city-story-voice.ts), none of the names the message must avoid
+// (such as its own sender's, since a small model easily writes about the sender instead of as them), and carries the
+// story: no small talk, and at least one of the message's story words. A reply that fails is asked for once more; until
+// one comes, and whenever both fail, are late, or there is no model, the message is the authored line from the same facts.
 import type { FilmMessage } from "./city-film-plan.ts";
 import { backed, PLAIN, wordsOf, type Narration, type StoryAsk, type StoryTeller } from "./city-story-voice.ts";
 
-/** The browser model the messages are written on: loaded in the background once the film starts, ready or not. */
+/** The browser model the messages are written on: downloaded once the film starts, set up behind a dark veil. */
 export interface FilmWriter {
+  /** Downloads the model, without setting it up. */
   warm(): void;
   loading(): boolean;
+  /** Downloaded, and waiting to be set up. */
+  fetched(): boolean;
+  /** Sets the model up on the GPU, which holds the world's frames back: only behind a dark veil. */
+  setUp(): Promise<boolean>;
   ready(): boolean;
   tell: StoryTeller;
 }
@@ -38,8 +44,12 @@ const OPENERS: ReadonlySet<string> = new Set([...PLAIN, ...("leaving heading com
   "sure great see say tell love thanks thank hi hey hello home here ready me my mine you you'll you're be can will can't don't won't " +
   "safe have enjoy wait save sounds glad nice happy bye").split(" ")]);
 
+// Small talk a small model falls back on, which carries no story.
+const BLAND = /\b(hope (you'?re|you are|all is|everyone is)|how are you|have a (nice|good|great) (day|time)|doing well)\b/i;
+
 /** A model reply as the chat shows it: no thinking, markup, quotes or sender prefix, at most two sentences; null when it is
- *  empty, too long (in letters or words), names a person, place or number the facts do not, or a name the message avoids. */
+ *  empty, too long (in letters or words), names a person, place or number the facts do not, or a name the message avoids,
+ *  or carries none of the story (small talk, or none of the message's story words). */
 export function groundedMessage(reply: string, message: FilmMessage): string | null {
   const sender = new RegExp("^" + message.from.first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(\\s+(says|writes|texts))?\\s*[:,]\\s*", "iu");
   const text = reply.replace(/<think>[\s\S]*?(<\/think>|$)/g, "").replace(/[*_#`>]+/g, "").replace(/\p{Extended_Pictographic}/gu, "")
@@ -49,6 +59,8 @@ export function groundedMessage(reply: string, message: FilmMessage): string | n
   if (line.length < 8 || line.length > LONGEST || line.split(" ").length > WORDS) return null;
   const said = new Set(line.toLowerCase().match(/\p{L}+/gu));
   if (message.avoid.some(name => said.has(name.toLowerCase()))) return null;
+  // A line that says nothing of the story (where, who is where, what happens next) is small talk, not the film's.
+  if (BLAND.test(line) || !message.anchors.some(word => said.has(word))) return null;
   const now = wordsOf([...message.facts, message.from.name, ...message.to.map(t => t.name)].join(" "));
   return backed(sentences, now, new Set(), OPENERS) ? line : null;
 }

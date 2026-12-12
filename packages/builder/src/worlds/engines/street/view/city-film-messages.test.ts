@@ -11,6 +11,7 @@ const LEAVE: FilmMessage = {
     "Marco and Jesse are at Café 't Mandje already.", "Yara stays at home."],
   ask: "You are leaving home now for Café 't Mandje. Tell your family.",
   authored: "Leaving home now, on my way to Café 't Mandje.", avoid: ["Fatima", "Yara"],
+  anchors: ["cafe", "mandje", "way", "leaving", "heading", "walking", "there"],
 };
 const settle = (): Promise<void> => new Promise(done => setTimeout(done, 0));
 
@@ -39,6 +40,12 @@ test("a model line is dropped when it invents, names the sender or someone it av
     "ok",
     "Leaving home now and walking to Café 't Mandje where Marco and Jesse are already waiting for me, I will be there very soon, see you all!",
   ]) assert.equal(groundedMessage(reply, LEAVE), null, reply);
+});
+
+test("a line that carries none of the story is dropped as small talk, however grounded", () => {
+  for (const reply of ["Hello Marco, Jesse! I hope you're doing well.", "Hi Marco! How are you?", "Love you all, Marco!"])
+    assert.equal(groundedMessage(reply, LEAVE), null, reply);
+  assert.equal(groundedMessage("Heading out now, see you soon Marco!", LEAVE), "Heading out now, see you soon Marco!");
 });
 
 test("the authored line shows at once and stays when there is no model, it fails, or its line is not grounded", async () => {

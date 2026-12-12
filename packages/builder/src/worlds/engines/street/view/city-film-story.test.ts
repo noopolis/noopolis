@@ -43,6 +43,12 @@ test("with the clock's minute, the story is the one it reaches soonest, at any t
   assert.equal(filmStory(people, groups, { golden: 19 * 60 })?.leaver.first, "Ingrid");
 });
 
+test("a family with anyone in the story drawn as a robot tells no story", () => {
+  const people = (id: string) => id !== "joost";
+  assert.equal(filmStory(family(), groups, { golden: 19 * 60, person: people }), undefined);
+  assert.equal(filmStory(family(), groups, { golden: 19 * 60, person: () => true })?.leaver.first, "Ingrid");
+});
+
 test("a person is on the way during a trip and at its end after it", () => {
   const [ingrid] = family();
   assert.equal(whereAt(ingrid!, 18 * 60, "home-visser"), "home-visser");

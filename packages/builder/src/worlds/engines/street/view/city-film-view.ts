@@ -1,7 +1,7 @@
 // The tour film (city-film.ts) as the street view hosts it: the story the design tells (city-film-story.ts) and its shots,
 // the poses its aerial shots take over this city's map, the tram or train its transit beat glances at, and the clock it
 // asks to jump (`noopolis:tour-seek`) and to pace (`noopolis:tour-pace`). A design with no family story has no film.
-import { daylightLight, type Society } from "@noopolis/model";
+import { bodyLook, bodyLookResolver, daylightLight, type Society } from "@noopolis/model";
 import { cityLighting, sceneCamera as cityCamera, type Point } from "../../../shared/layout/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { ShotMode } from "../layout/street-shot.ts";
@@ -43,7 +43,9 @@ export function cityFilmFor(d: CityFilmViewDeps): ((card: StoryCard, ended: () =
   const { project, city, ui, space } = d, sun = streetSunContext(project, city.mapCity);
   // The sun as the view lights it: the simulation's daylight sets how high it stands, so its dusk is the film's gold.
   const lit = (minute: number) => cityLighting({ minute, light: daylightLight(minute) }, null, sun).sun?.elevation ?? 90;
-  const golden = goldenMinute(lit), tell = (now?: number) => filmStory(project.people, project.teams, { golden, now });
+  // The family are people: a story whose cast the design draws as robots or animals is not told.
+  const looks = bodyLookResolver(project), person = looks && ((id: string) => bodyLook(looks(id)).family === "people");
+  const golden = goldenMinute(lit), tell = (now?: number) => filmStory(project.people, project.teams, { golden, now, person });
   // Any story at any time of day: which one plays is chosen when it starts, by the clock then.
   if (!tell(0)) return undefined;
   const home = city.frame || city.bounds, [l = 0, r = 0, b = 0, t = 0] = home, extent = Math.max(r - l, t - b);

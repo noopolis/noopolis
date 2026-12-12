@@ -54,6 +54,8 @@ export interface StoryOptions {
   golden: number;
   /** The clock's minute of the day now: the story comes soonest after it, at any time of day. */
   now?: number | undefined;
+  /** Whether a person draws as a person (not a robot or an animal): the whole cast of a story must. */
+  person?: ((id: string) => boolean) | undefined;
   /** The earliest and latest departure the film tells (the evening, or the whole day from `now`). */
   from?: number;
   until?: number;
@@ -85,6 +87,7 @@ export function filmStory(people: readonly FilmPerson[], groups: readonly FilmGr
         if (others.some(p => p.trips?.some(t => t.from === household.id && t.to === meet.id && Math.abs(minuteOf(t.departure) - depart) < 10))) continue;
         const district = byId.get(household.parentId ?? "")?.name;
         const staying = others.filter(p => whereAt(p, depart, household.id) === household.id);
+        if (options.person && ![leaver, ...waiting, ...staying].every(p => options.person!(p.id))) continue;
         const score = 4 * waiting.length + 2 * Math.min(2, staying.length) + (EATING.test(meet.buildingUse ?? "") || EATING.test(meet.name) ? 3 : 0) +
           (/walk|bicycle|bike|cycle/i.test(trip.mode) ? 2 : 0) - (now === undefined ? Math.abs(depart - golden) / 30 : ahead(now, depart - OPENS) * JUMP_COST);
         if (best && score <= best.score) continue;
