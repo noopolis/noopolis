@@ -3,6 +3,7 @@ import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.t
 import { projectOnSegment } from "../src/worlds/engines/street/layout/city-map-plane.ts";
 import { RED_DOOR, redDoorHalf, takesRedDoor, wallBay } from "../src/worlds/engines/street/layout/facade-bays.ts";
 import type { WindowRoom } from "../src/worlds/engines/street/layout/city-map-window-rooms.ts";
+import { roofBreaks } from "../src/worlds/engines/street/layout/city-map-roof-model.ts";
 import { heightAt, type Shell } from "../src/worlds/engines/street/three/city-backdrop-buildings.ts";
 import type { PartyWalls } from "../src/worlds/engines/street/three/city-backdrop-party.ts";
 import { FacadeStyle, unpackFacade, type FacadeCode } from "../src/worlds/shared/three/facade-shader.ts";
@@ -77,12 +78,19 @@ export function inspectWalls(shell: Shell, walls: Float32Array, roof: (x: number
       }
       return out;
     };
+    // Where the roof line steps along the wall. A sample right on a step reads the wall's upright end against the
+    // lower roof: move it off the step, along the wall, toward the middle of its stretch.
+    const steps = shell.model ? roofBreaks(shell.model, a, end).map(q => projectOnSegment(q, a, end).t) : [];
+    const offStep = (t: number, middle: number): number => {
+      const near = steps.find(s => Math.abs(s - t) * length < 0.003);
+      return near === undefined ? t : near + Math.sign(middle - near || 1) * 0.004 / length;
+    };
     for (const { from, to, neighbour, twin } of stretches) {
       // A twin is a coincident part of this same building. The other part may own the entire wall.
       if (twin) continue;
       const n = Math.ceil((to - from) * length / 0.16);
       for (let k = 0; k < n; k++) {
-        const p = at(from + (to - from) * (k + 0.5) / n);
+        const p = at(offStep(from + (to - from) * (k + 0.5) / n, (from + to) / 2));
         // The layout accepts a 0.001 unit margin at piece boundaries. A step within a few
         // millimetres of the edge is not a protruding wall. Check both sides of that margin.
         const inward = (d: number) => roof(p[0] - dz / length * d, p[1] + dx / length * d);
