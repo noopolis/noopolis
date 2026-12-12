@@ -10,6 +10,7 @@ export class FrameBudget {
   private last = -Infinity;
   private room = 4;
   private spent = 0;
+  private reserved = 0;
   private readonly used = { tiles: 0, bodies: 0, labels: 0, decode: 0, prepare: 0 };
 
   // Allow more streaming behind the reduced pixel buffer, less behind an extra full-screen pass.
@@ -18,12 +19,16 @@ export class FrameBudget {
     const gap = stamp - this.last, cap = look === "pixel" ? 7 : look === "current" ? 5 : 4;
     this.room = Math.min(cap, gap > 150 || gap <= 0 ? 4 : gap > 19 ? Math.max(1, this.room * .55) : this.room + .25);
     this.last = stamp;
+    // Tiles run before idle work. Leave up to half the frame for the first live tick
+    // while preparation is active. The reservation expires after one quiet frame.
+    this.reserved = this.used.prepare ? Math.min(2, this.room / 2) : 0;
     this.spent = 0;
     this.used.tiles = this.used.bodies = this.used.labels = this.used.decode = this.used.prepare = 0;
   }
 
   allowance(work: Work): number {
-    return Math.max(0, Math.min(this.room - this.spent, limits[work] - this.used[work]));
+    const hold = work === "tiles" ? Math.max(0, this.reserved - this.used.prepare) : 0;
+    return Math.max(0, Math.min(this.room - this.spent - hold, limits[work] - this.used[work]));
   }
 
   // Reserve one step for queued work even if mandatory layout overran. The exception is per kind,
