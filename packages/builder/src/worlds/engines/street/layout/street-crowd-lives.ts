@@ -3,12 +3,14 @@
 import { CITY_UNIT, memberTask, seededDraw, type PopulationDay, type PopulationWalk } from "@noopolis/model";
 import type { CrowdPlaceArea } from "./street-crowd-index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
+import type { RoadSection } from "./street-path-types.ts";
 import { WALK_Y } from "./city-map-levels.ts";
 
 export const CLEARANCE = 0.60 / CITY_UNIT;
 const GAP = CLEARANCE * 1.12;
 const LANE = SIDEWALK_WIDTH / 4;
-const REACH = CLEARANCE * 2;
+const REACH = 1.8 / CITY_UNIT;
+const MAX_LANE = 1.15;
 type Bounds = readonly [number, number, number, number];
 export interface PersonPosition {
   id: string;
@@ -28,16 +30,23 @@ interface Segment {
 // Group packets carry many household trips, sometimes on the same train. Keep a member's
 // headway, walking rhythm and side preference across frames, camera moves and route corners.
 function formation(members: readonly string[], seed: string) {
-  let behind = 0, paired = false;
+  // Leave room for followers on the approach when a whole household shares a route.
+  const releaseSpan = members.length === 1 ? 0 : Math.min(10, Math.max(0, 14 - 2 * members.length));
+  let behind = 0, paired = false, phase = 0, lane = 0, spread = 0;
   return members.map((id, i) => {
     const draw = (key: string) => seededDraw(seed, id + ":" + key);
-    const companion = i > 0 && !paired && draw("pair") < 0.42;
-    if (i && !companion) behind += (0.78 + 1.48 * draw("gap")) / CITY_UNIT;
+    const companion = i > 0 && !paired && draw("pair") < 0.23;
+    if (!companion) {
+      if (!i) behind = (0.65 + releaseSpan * draw("release")) / CITY_UNIT;
+      else behind += (2 + 1.5 * draw("gap")) / CITY_UNIT;
+      spread = draw("spread");
+      phase = 2 * Math.PI * draw("stride");
+      lane = draw("pass") < 0.12 ? -1 : 1;
+    } else lane = -lane;
     paired = companion;
-    const side = companion || draw("pass") < 0.20 ? -1 : 1;
-    const lane = side * LANE * (0.72 + draw("lane") * 0.43);
-    return { id, lane, behind: behind + (companion ? 0.1 * draw("offset") : 0),
-      phase: 2 * Math.PI * draw("stride"), pace: 0.08 + 0.16 * draw("pace") };
+    const side = lane * LANE * (MAX_LANE - (1 - draw("lane")) * 0.47);
+    const offset = companion ? draw("offset") : 0;
+    return { id, companion, lane: side, spread, behind: behind + 0.06 * offset, phase: phase + 0.52 * offset };
   });
 }
 
@@ -62,7 +71,7 @@ function route(walk: PopulationWalk, seed: string) {
 }
 
 const key = (x: number, z: number) => x + z * 1048576;
-type Obstacle = Pick<PersonPosition, "x" | "z">;
+type Obstacle = Pick<PersonPosition, "x" | "z"> & { heading?: number };
 class Neighbours {
   cells = new Map<number, Obstacle[]>();
   add(person: Obstacle) {
@@ -72,7 +81,7 @@ class Neighbours {
     else this.cells.set(cell, [person]);
   }
   // Project repulsion onto the path tangent. A hard contact disallows the position even at rest.
-  brake(x: number, z: number, dx: number, dz: number): number {
+  brake(x: number, z: number, dx: number, dz: number, braking = false, partner?: Obstacle): number {
     const a = Math.floor(x / REACH), b = Math.floor(z / REACH);
     let force = 0;
     for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) {
@@ -81,44 +90,89 @@ class Neighbours {
       for (const other of row) {
         const u = other.x - x, v = other.z - z, d2 = u * u + v * v;
         if (d2 < CLEARANCE * CLEARANCE) return GAP;
-        const ahead = u * dx + v * dz;
-        if (ahead > 0 && d2 < REACH * REACH) {
-          const d = Math.sqrt(d2);
-          force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
-        }
+        if (braking || d2 >= REACH * REACH) continue;
+        const ahead = u * dx + v * dz, d = Math.sqrt(d2);
+        // Keep breathing room between unrelated walkers in the same stream. A pair
+        // can stay abreast, and everyone still has to pass the hard contact check.
+        if (other !== partner && other.heading !== undefined && dx * Math.cos(other.heading) + dz * Math.sin(other.heading) > 0.86) {
+          force += ahead / d * (REACH - d);
+        } else if (ahead > 0) force += 0.04 * ahead / d * Math.exp((CLEARANCE - d) / 0.09);
       }
     }
-    return Math.min(force, GAP / 2);
+    return Math.max(-0.9 * GAP, Math.min(force, 0.9 * GAP));
   }
 }
 
-function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours, emit: (p: PersonPosition) => void) {
+// Navigation samples can start and end partway along a mapped pedestrian street.
+// Match the centreline at map precision, tapering back to sidewalk lanes at junctions.
+export function pavementRoom(ways: readonly RoadSection[]) {
+  const cells = new Map<number, { x: number; z: number; dx: number; dz: number; length: number; room: number }[]>();
+  const cell = (v: number) => Math.floor(v / 8);
+  for (const way of ways) {
+    if (way.surface !== "pavement") continue;
+    const room = (way.walkWidth ?? 2 * way.halfWidth) / 2 - 0.16 - LANE * MAX_LANE;
+    if (room <= 0) continue;
+    for (let i = 1; i < way.points.length; i++) {
+      const [x, , z] = way.points[i - 1]!, [u, , v] = way.points[i]!;
+      const length = Math.hypot(u - x, v - z);
+      if (!length) continue;
+      const segment = { x, z, dx: (u - x) / length, dz: (v - z) / length, length, room };
+      for (let a = cell(Math.min(x, u)); a <= cell(Math.max(x, u)); a++) {
+        for (let b = cell(Math.min(z, v)); b <= cell(Math.max(z, v)); b++) {
+          const bucket = cells.get(key(a, b));
+          if (bucket) bucket.push(segment);
+          else cells.set(key(a, b), [segment]);
+        }
+      }
+    }
+  }
+  return (x: number, z: number, dx: number, dz: number) => {
+    const bucket = cells.get(key(cell(x), cell(z)));
+    if (bucket) for (const s of bucket) {
+      const u = x - s.x, v = z - s.z;
+      if (Math.abs(u * s.dz - v * s.dx) > 0.002 || Math.abs(dx * s.dx + dz * s.dz) < 0.99) continue;
+      const along = u * s.dx + v * s.dz;
+      if (along >= 0 && along <= s.length) return Math.min(s.room, along / 3, (s.length - along) / 3);
+    }
+    return 0;
+  };
+}
+
+function queue(group: ReturnType<typeof route>, amount: number, time: number, space: Neighbours,
+  room: ReturnType<typeof pavementRoom> | undefined, emit: (p: PersonPosition) => void) {
   const { walk, segments, length } = group;
-  let tail = 0;
+  let previousDistance = 0, previous: Obstacle | undefined;
   for (const person of group.people) {
-    // Smooth speed changes return to the simulation's anchor at the tick boundary. A faster
-    // follower can move ahead in the passing lane without changing the packet's arrival.
-    const advance = Math.min(1.6, length / Math.PI) * person.pace * Math.sin(person.phase + time) * Math.sin(Math.PI * amount);
-    let distance = Math.min(length, length * amount - person.behind + advance);
+    const partner = person.companion ? previous : undefined;
+    // Bound a person's change of pace to 0.16 m/s, even across a tick boundary.
+    const advance = length ? CLEARANCE * Math.sin(person.phase + time) : 0;
+    let distance = length * amount - person.behind + advance;
     let index = segments.length - 1, braking = false;
-    distance = Math.min(distance, length * amount - tail + GAP);
+    if (partner) distance = Math.min(distance, previousDistance + GAP);
     while (index >= 0) {
       const s = segments[index]!;
       if (distance < s.start) { index--; continue; }
       const u = s.x + (distance - s.start) * s.dx, v = s.z + (distance - s.start) * s.dz;
-      let lane = person.lane;
-      let correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz);
+      const extra = room?.(u, v, s.dx, s.dz) ?? 0;
+      const spread = extra * person.spread;
+      let lane = person.lane + spread;
+      let correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz, braking, partner);
       if (correction >= GAP) {
         // Try the free side first, then yield on the approach if neither side fits.
-        lane = -lane;
-        correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz);
+        lane = -person.lane + spread;
+        correction = space.brake(u - s.dz * lane, v + s.dx * lane, s.dx, s.dz, braking, partner);
       }
-      if (correction >= GAP || (!braking && correction > 0)) { distance -= correction; braking = true; continue; }
+      if (correction) {
+        distance = Math.min(s.end, distance - correction);
+        braking = true;
+        continue;
+      }
       const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
         heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
+      previous = pose;
       space.add(pose);
       emit(pose);
-      tail = length * amount - distance;
+      previousDistance = distance;
       break;
     }
     if (index < 0) break;
@@ -184,15 +238,16 @@ export function occupants(day: PopulationDay, place: string, capacity: number): 
 
 export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked?: (x: number, z: number) => boolean, tickSeconds = 15, reserved: readonly Obstacle[] = [],
-  counts?: Readonly<Record<string, number>>) {
+  counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>) {
   const space = new Neighbours(), [left, right, top, bottom] = bounds;
   for (const point of reserved) space.add(point);
   const progress = Math.max(0, Math.min(1, amount));
   const index = indexOf(day);
+  const phase = ((day.clock?.minute ?? 0) * 60 + progress * tickSeconds) * 0.26;
   for (const packet of index.nearby(left, right, top, bottom)) {
     if (!index.intersects(packet, left, right, top, bottom)) continue;
     const group = packet.group ??= route(packet.walk, day.clock?.seed ?? "");
-    queue(group, progress, (day.clock?.minute ?? 0) * 0.6, space, emit);
+    queue(group, progress, phase, space, room, emit);
   }
   for (const area of areas) {
     if (area.x + area.halfW < left || area.x - area.halfW > right || area.z + area.halfD < top || area.z - area.halfD > bottom) continue;
