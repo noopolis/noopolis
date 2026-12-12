@@ -2,7 +2,8 @@
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cabinFloor, houseboatPrism } from "../layout/city-canal-level.ts";
-import { redRoomEdge } from "../layout/city-map-night-windows.ts";
+import { roomColumns, windowRoomsByBuilding, type WindowRoom } from "../layout/city-map-window-rooms.ts";
+import { cutAtColumns, inRedColumn } from "./city-backdrop-red-bays.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
@@ -251,13 +252,14 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
       if (++added % STEP_BUILDINGS === 0) yield;
     }
   }
-  const signatureRed = cityPalette(map?.city).signatureRedWindows;
+  const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
   for (const [i, s] of drawn.entries()) {
     if (i && i % STEP_BUILDINGS === 0) yield;
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
-    const covered = walls(walled, s, party, signatureRed, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
-    if (signatureRed) layRedRooms(sink, s.building, walled.red.get(s.building.index));
+    const mine = rooms?.get(s.building.index);
+    const covered = walls(walled, s, party, signatureRed, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     roof(sink, s, covered);
@@ -278,10 +280,9 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
 }
 
 function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
-  exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
+  rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
-  const fronts = red.get(shell.building.index), room = redRoomEdge(shell.building.rings[0] ?? [], fronts);
-  const reds = signatureRed && room !== undefined ? new Set([room]) : undefined;
+  const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
   const tallest = (neighbour: Shell, at: Point2): number => heightAt(neighbour, at[0], at[1]);
   const platformEave = shell.platform ? shell.platform.eave - 0.15 : undefined;
   const coveredOuter = platformEave !== undefined ? new Uint8Array(shell.building.rings[0]?.length ?? 0) : undefined;
@@ -292,33 +293,35 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (length < 1e-6) continue;
       const shade = light * wallLight(dz / length, -dx / length);
       const style = fronts?.has(i) && shell.style <= 3 && shell.style > 0 && shell.porteno ? 2 : shell.style;
-      const open = facadeWall(style, shell.seed, length, shell.area, shade, ri === 0 && !!reds?.has(i));
+      const open = facadeWall(style, shell.seed, length, shell.area, shade, false), columns = ri === 0 ? reds?.get(i) : undefined;
+      const door = columns && facadeWall(style, shell.seed, length, shell.area, shade, true);
       const blank = blankWall(shell.seed, shade);
       const at = (wall: FacadeWall, roof?: readonly [number, number]): Face => roof ? { a, wall, shade, roof } : { a, wall, shade };
       let exposed = false, covered = 0;
       for (const { from, to, neighbour, twin } of party.stretches(shell, a, b, tallest, shell.group)) {
         const peer = coveredOuter && ri === 0 ? twin ?? neighbour : undefined;
         if (peer && tallest(peer, [a[0] + dx * (from + to) / 2, a[1] + dz * (from + to) / 2]) >= platformEave!) covered += to - from;
-        const points = splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]);
+        const points = cutAtColumns(splitAtRidge(shell, [a[0] + dx * from, a[1] + dz * from], [a[0] + dx * to, a[1] + dz * to]), a, open.bay, columns);
         for (let j = 0; j + 1 < points.length; j++) {
           const p = points[j]!, r = points[j + 1]!;
           const [hp, hr] = runOf(shell, p, r), run = shell.model ? [hp, hr] as const : undefined;
+          const face = at(door && inRedColumn(a, p, r, open.bay, columns) ? door : open, run);
           if (twin && covers(twin, shell, p, r)) {
             // Only what shows above the twin, and under its raised floor.
             const tp = Math.max(shell.floor, heightAt(twin, p[0], p[1])), tr = Math.max(shell.floor, heightAt(twin, r[0], r[1]));
             if (twin.floor > shell.floor)
-              piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
-            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, at(open, run), p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
+              piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, twin.floor), Math.min(hr, twin.floor));
+            if (hp > tp + 1e-3 || hr > tr + 1e-3) piece(sink, shell, face, p, r, Math.min(tp, hp), Math.min(tr, hr), hp, hr);
             continue;
           }
           if (!neighbour) {
             exposed = true;
-            piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, hp, hr);
+            piece(sink, shell, face, p, r, shell.floor, shell.floor, hp, hr);
             continue;
           }
           // What the neighbour does not cover: under its raised floor, and above its roof line.
           if (neighbour.floor > shell.floor)
-            piece(sink, shell, at(open, run), p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
+            piece(sink, shell, face, p, r, shell.floor, shell.floor, Math.min(hp, neighbour.floor), Math.min(hr, neighbour.floor));
           const np = Math.max(shell.floor, heightAt(neighbour, p[0], p[1])), nr = Math.max(shell.floor, heightAt(neighbour, r[0], r[1]));
           if (hp > np + 1e-3 || hr > nr + 1e-3) piece(sink, shell, at(blank, run), p, r, np, nr, Math.max(hp, np), Math.max(hr, nr));
         }

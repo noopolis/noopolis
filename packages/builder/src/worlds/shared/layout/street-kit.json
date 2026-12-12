@@ -180,11 +180,12 @@
   },
   "amsterdam-bollard": {
    "colors": {
+    "cross": "#7a352c",
     "iron": "#682923"
    },
    "contacts": {},
    "far": 12,
-   "near": 160,
+   "near": 394,
    "size": [
     0.17,
     0.84,

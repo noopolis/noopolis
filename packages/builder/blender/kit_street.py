@@ -30,18 +30,25 @@ def lamp(shape, city):
 
 
 def bollard(shape, city):
-    radius = .072 if city == "amsterdam" else .084
-    lathe(shape, "iron", [(radius, 0), (radius * .72, .77), (.048, .84)] if shape.near else [(radius, 0), (.047, .84)],
-          seg(shape, 8, 4))
-    if shape.near:
-        lathe(shape, "iron", [(.055, .777), (.059, .801), (.056, .823)], 8)
-        if city == "amsterdam":
-            for level in (.48, .57, .66):
+    amsterdam = city == "amsterdam"
+    radius = .072 if amsterdam else .084
+    if not shape.near:
+        lathe(shape, "iron", [(radius, 0), (.047, .84)], seg(shape, 8, 4))
+    elif amsterdam:
+        # The Amsterdammertje: a round cast-iron post, a little slimmer toward its collar, under a domed head, with
+        # Amsterdam's three St Andrew's crosses raised one over another on its street side and its walk side.
+        lathe(shape, "iron", [(radius, 0), (.07, .05), (.062, .5), (.056, .7), (.064, .715), (.064, .745), (.054, .76),
+                              (.05, .79), (.04, .82), (.024, .838), (0, .845)], 12)
+        for level in (.42, .5, .58):
+            for face in (-1, 1):
                 for sign in (-1, 1):
-                    tube(shape, "steel", [(-.022, level - sign * .022, .057), (.022, level + sign * .022, .057)], .004, 4)
-        else:
-            cylinder(shape, "paper", (0, .66, 0), .062, .046, 8)
-    return sheet((.17, .84, .17), {}, False, colors={"iron": {"amsterdam": "#682923", "berlin": "#354942", "almagro": "#666860"}[city]})
+                    tube(shape, "cross", [(-.024, level - sign * .024, face * .062), (.024, level + sign * .024, face * .062)], .007, 4)
+    else:
+        lathe(shape, "iron", [(radius, 0), (radius * .72, .77), (.048, .84)], seg(shape, 8, 4))
+        lathe(shape, "iron", [(.055, .777), (.059, .801), (.056, .823)], 8)
+        cylinder(shape, "paper", (0, .66, 0), .062, .046, 8)
+    iron = {"amsterdam": "#682923", "berlin": "#354942", "almagro": "#666860"}[city]
+    return sheet((.17, .84, .17), {}, False, colors={"iron": iron, **({"cross": "#7a352c"} if amsterdam else {})})
 
 
 def bench(shape, city):

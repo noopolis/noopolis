@@ -22,6 +22,8 @@ function tileTransforms(tile: TileDraw["tile"]): Float32Array {
     instances![offset + 10] = 8;
     instances![offset + 11] = prop.widthScale ?? 1;
     instances![offset + 12] = 1;
+    // treePoint widens a crown by itemIdle.x from just over the ground (the fork at 0 above): 1 keeps a prop's own width.
+    instances![offset + 24] = 1;
   });
   transformsOf.set(tile, instances);
   return instances;

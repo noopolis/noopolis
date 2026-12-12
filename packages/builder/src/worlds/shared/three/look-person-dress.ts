@@ -7,9 +7,11 @@ import type { WornHead, WornLook, WornOuter } from "./worn-look.ts";
 
 // A headscarf is the look's own headscarf hair under no hat.
 const hats: Readonly<Record<WornHead, Hat>> = { hat: "brim", cap: "cap", hood: "beanie", headscarf: "none" };
-const outers: Readonly<Record<WornOuter, Garment>> = { coat: "coat", raincoat: "coat", cloak: "coat", jacket: "jacket" };
+const outers: Readonly<Record<WornOuter, Garment>> = { coat: "coat", raincoat: "coat", cloak: "coat", jacket: "jacket", robe: "coat" };
 // Outerwear with a colour of its own; a coat or jacket keeps the person's accent.
-const outerColors: Partial<Record<WornOuter, string>> = { raincoat: "#e2b43a", cloak: "#5b4a3c" };
+const outerColors: Partial<Record<WornOuter, string>> = { raincoat: "#e2b43a", cloak: "#5b4a3c", robe: "#5b2a3e" };
+// Opaque dark stockings.
+const STOCKINGS = "#1d191b";
 const shoeColors = { boots: "#4a3324", sandals: "#7a4f2e" } as const;
 // Palette slots (look-person-traits.ts): skin, hair, lower, accent, sleeve, shin, shoes, eyes.
 const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
@@ -17,6 +19,7 @@ const SKIN = 0, LOWER = 2, ACCENT = 3, SLEEVE = 4, SHIN = 5, SHOES = 6;
 /** The body garment a look wears: outerwear first, then a tunic or skirt, else a plain top. */
 function bodyGarment(person: Person, look: WornLook): Garment {
   if (look.outer) return outers[look.outer];
+  if (look.top === "bra" || look.legs === "briefs") return "fitted";
   // A top the profile names (a hoodie, a tee) stays over a plain outfit's.
   if (person.ownCut && look.top !== "tunic") return person.garment;
   if (look.top === "tunic") return "dress";
@@ -38,9 +41,16 @@ export function dressPerson(person: Person, look: WornLook): Person {
   if (look.legs === "shorts" || garment === "dress" || garment === "skirt") palette[SHIN] = palette[SKIN]!;
   else if (look.legs === "trousers") palette[SHIN] = palette[LOWER]!;
   if (look.feet === "boots" || look.feet === "sandals") set(SHOES, shoeColors[look.feet]);
+  // Underwear: the bra in the top's colour and the briefs in the lower colour, bare arms, the shins bare or stockinged.
+  const underwear = look.top === "bra" || look.legs === "briefs", stockings = look.feet === "stockings";
+  if (underwear) {
+    if (garment !== "coat") palette[SLEEVE] = palette[SKIN]!;
+    palette[SHIN] = stockings ? packRgb(STOCKINGS) : palette[SKIN]!;
+  }
   const headscarf = look.head === "headscarf";
   const dressed: Person = {
     ...person, garment, palette: palette as Palette,
+    ...(underwear && { lingerie: { stockings }, bag: "none" as const, scarf: false, cane: false, hat: "none" as const }),
     ...(look.head && { hat: hats[look.head], ...(headscarf && { hair: "headscarf" as const }) }),
     ...(look.carry === "bag" && { bag: "shoulder" as const }), ...(look.carry === "basket" && { bag: "tote" as const }),
     ...(look.carry === "scarf" && { scarf: true }), ...(look.carry === "apron" && { apron: true }), ...(look.tray && { tray: look.tray }),
