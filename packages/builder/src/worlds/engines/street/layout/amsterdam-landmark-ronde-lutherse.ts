@@ -144,7 +144,8 @@ function drawDrum(m: CitySolids, c: Point2, r: number, body: MapBuilding | undef
     if (i % 2 === 1) opening(m, e, { at: e.length / 2, y: GUTTER + .3, width: Math.min(metres(1.6), e.length * .7), height: DRUM - GUTTER - .75,
       head: "round", glass: illuminated(LOOK.glass, i % 6 === 1), frame: LOOK.trim, mullions: 1 });
   });
-  lathe(m, c[0], c[1], [[r + .05, DRUM - .3], [r + .22, DRUM - .1], [r + .22, DRUM + .05], [r - .05, DRUM + .1]], SIDES, LOOK.stone);
+  // The cornice's top runs in under the dome's foot, so no ring of sky shows between them from above.
+  lathe(m, c[0], c[1], [[r + .05, DRUM - .3], [r + .22, DRUM - .1], [r + .22, DRUM + .05], [r - .15, DRUM + .1]], SIDES, LOOK.stone);
 }
 
 // The copper dome with its ribs and a ring of round dormers near its foot.
