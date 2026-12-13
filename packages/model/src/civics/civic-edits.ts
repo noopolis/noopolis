@@ -53,6 +53,18 @@ export function pruneCivics(project: Pick<Society, "civics">, teams: ReadonlySet
     } catch { /* depended on a change that left */ }
   }
   civics.agenda = kept;
+  if (civics.policing) {
+    civics.policing.cameras = civics.policing.cameras.filter((camera) => !teams.has(camera.place));
+    const cameraIds = new Set(civics.policing.cameras.map((camera) => camera.id));
+    civics.policing.assignments = civics.policing.assignments
+      .filter((assignment) => !people.has(assignment.officer))
+      .map((assignment) => ({ ...assignment, cameraIds: assignment.cameraIds.filter((id) => cameraIds.has(id)) }));
+    if (civics.policing.station !== undefined && teams.has(civics.policing.station)) delete civics.policing.station;
+    if (civics.policing.incidentRules) {
+      civics.policing.incidentRules = civics.policing.incidentRules.map((binding) =>
+        binding.places ? { ...binding, places: binding.places.filter((place) => !teams.has(place)) } : binding);
+    }
+  }
 }
 
 /**

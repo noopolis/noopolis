@@ -6,6 +6,7 @@ import payload from "./rulebook-payload.json" with { type: "json" };
 import type { Person, Society } from "../project/schema.ts";
 import type { AgentManifest } from "../project/tool-wiring.ts";
 import { tarArchive } from "../export/tar.ts";
+import { assignedCameraIds } from "./civics-policing.ts";
 import { civicRoles, roleOf, ruleSentence } from "./civics-rules.ts";
 import { permissionLabels, type CivicPermission, type CivicRole } from "./civics-schema.ts";
 
@@ -28,7 +29,8 @@ export function rulebookData(project: Society): string {
   if (!civics) return "";
   const holdersById = Object.fromEntries(project.people.flatMap((p) => (roleOf(project, p) ? [[p.id, p.civicRole]] : [])));
   return JSON.stringify({ name: civics.rulebook.name, roles: civics.roles, holders: holdersById, rules: civics.rulebook.rules,
-    ...(civics.government ? { government: civics.government } : {}) }, null, 2) + "\n";
+    ...(civics.government ? { government: civics.government } : {}),
+    ...(civics.policing ? { policing: civics.policing } : {}) }, null, 2) + "\n";
 }
 
 /** The bundle every rulebook user mounts: the server and its data. */
@@ -89,10 +91,12 @@ export function civicRoleDoc(project: Society, person: Person): string {
   const superior = civicRoles(project).find((r) => r.id === role.reportsTo);
   const above = superior ? project.people.filter((p) => p.civicRole === superior.id).map((p) => "`" + p.id + "`") : [];
   const tools = rulebookTools(project, person).map((tool) => "`" + tool + "`").join(", ");
+  const cameras = assignedCameraIds(project, person.id).map((id) => "`" + id + "`").join(", ");
   return [
     "You are " + roleLabel(role) + ", rank " + role.rank + ".",
     superior ? "You report to " + roleLabel(superior) + (above.length ? ": " + above.join(", ") + "." : ", a role no one holds yet.") : "You report to no one.",
     "You may " + may(role) + ".",
     ...(tools ? ["Use the `" + rulebookServer + "` tool (" + tools + ") to do so."] : []),
+    ...(cameras ? ["Assigned simulated cameras: " + cameras + "."] : []),
   ].join(" ");
 }

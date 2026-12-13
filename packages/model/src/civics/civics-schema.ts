@@ -86,16 +86,64 @@ export const governmentSchema = z.strictObject({
 });
 export type Government = z.infer<typeof governmentSchema>;
 
+// Abstract, non-graphic simulated activity kinds representing events and behaviors, never permanent identities.
+export const simulatedActivityKinds = [
+  "peaceful-cannabis-use",
+  "aggressive-incident",
+  "reported-robbery",
+  "everyday-errand",
+  "quiet-conversation",
+  "carrying-parcel",
+] as const;
+export type SimulatedActivityKind = (typeof simulatedActivityKinds)[number];
+
+// A simulated camera mounted at a named simulation location (multiple cameras may share one place).
+export const locationCameraSchema = z.strictObject({
+  id: civicId,
+  place: z.string().min(1),
+  label: label(80),
+});
+export type LocationCamera = z.infer<typeof locationCameraSchema>;
+
+// Which simulated cameras an officer with enforce permission may read reports from.
+export const cameraAssignmentSchema = z.strictObject({
+  officer: z.string().min(1),
+  cameraIds: z.array(civicId).max(64),
+});
+export type CameraAssignment = z.infer<typeof cameraAssignmentSchema>;
+
+// Explicit binding between a simulated activity kind and an in-world rule in the rulebook.
+export const incidentRuleBindingSchema = z.strictObject({
+  activity: z.enum(simulatedActivityKinds),
+  ruleId: civicId,
+  places: z.array(z.string().min(1)).max(64).optional(),
+  escortAuthorized: z.boolean(),
+});
+export type IncidentRuleBinding = z.infer<typeof incidentRuleBindingSchema>;
+
+// Optional fictional simulated policing setup: location cameras, officer camera assignments, station and rule bindings.
+export const policingConfigSchema = z.strictObject({
+  cameras: z.array(locationCameraSchema).max(200),
+  assignments: z.array(cameraAssignmentSchema).max(64),
+  station: z.string().min(1).optional(),
+  incidentRules: z.array(incidentRuleBindingSchema).max(64).optional(),
+});
+export type PolicingConfig = z.infer<typeof policingConfigSchema>;
+
 export const civicsSchema = z.strictObject({
   roles: z.array(civicRoleSchema).max(64),
   government: governmentSchema.optional(),
   rulebook: z.strictObject({ name: label(80), rules: z.array(civicRuleSchema).max(200) }),
   agenda: z.array(lawChangeSchema).max(500),
+  policing: policingConfigSchema.optional(),
 });
 export type Civics = z.infer<typeof civicsSchema>;
 
 // The place kinds a government may sit in: the city hall, drawn as a curia in Rome.
 export const governmentPlaceKinds: readonly string[] = ["city-hall"];
+
+// The place kinds a simulated police station may sit in.
+export const policeStationPlaceKinds: readonly string[] = ["police-station"];
 
 // The catalog a project uses until it declares its own.
 export const defaultCivicRoles: readonly CivicRole[] = Object.freeze([

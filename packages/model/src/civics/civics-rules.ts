@@ -4,8 +4,8 @@ import { characterRoleIds, type CharacterRole } from "../skins/character-dressin
 import { jobOf } from "../project/person-role.ts";
 import type { Person, Society } from "../project/schema.ts";
 import {
-  civicsSchema, governmentPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule, type Civics,
-  type LawChange, type RuleText,
+  civicsSchema, governmentPlaceKinds, policeStationPlaceKinds, startingRoles, type CivicPermission, type CivicRole, type CivicRule,
+  type Civics, type LawChange, type RuleText,
 } from "./civics-schema.ts";
 import { lawMinute, lawWhen } from "./civics-effects.ts";
 
@@ -168,6 +168,38 @@ export function checkCivics(project: CivicProject): void {
     for (const id of rule.attributes) if (!roles.has(id)) throw Error("Rule " + rule.id + " applies to " + id + ", which is not in the role catalog.");
     if (rule.effect?.kind === "closed" && !places.has(rule.effect.place))
       throw Error("Rule " + rule.title + " closes " + rule.effect.place + ", which is not a place in this project.");
+  }
+  if (civics.policing) {
+    const cameraIds = new Set<string>();
+    for (const camera of civics.policing.cameras) {
+      if (cameraIds.has(camera.id)) throw Error("Two cameras share the id " + camera.id + ".");
+      cameraIds.add(camera.id);
+      if (!places.has(camera.place)) throw Error("Camera " + camera.id + " is placed at " + camera.place + ", which is not a place in this project.");
+    }
+    const assignedOfficers = new Set<string>();
+    for (const assignment of civics.policing.assignments) {
+      if (assignedOfficers.has(assignment.officer)) throw Error("Officer " + assignment.officer + " has duplicate camera assignments.");
+      assignedOfficers.add(assignment.officer);
+      const officer = people.get(assignment.officer);
+      if (!officer) throw Error("Camera assignment names " + assignment.officer + ", who is not in this project.");
+      if (!roleOf(project, officer)?.permissions.includes("enforce"))
+        throw Error(officer.name + " has no role that may read police camera reports.");
+      for (const cameraId of assignment.cameraIds)
+        if (!cameraIds.has(cameraId)) throw Error("Officer " + officer.name + " is assigned camera " + cameraId + ", which is not configured.");
+    }
+    if (civics.policing.station !== undefined) {
+      const station = project.teams.find((team) => team.id === civics.policing?.station);
+      if (!station) throw Error("The police station " + civics.policing.station + " is not a group in this project.");
+      if (!policeStationPlaceKinds.includes(station.buildingUse ?? ""))
+        throw Error("The police station must be a police-station building; " + station.name + " is not one.");
+    }
+    const allRuleIds = new Set(civicRuleIds(civics));
+    for (const binding of civics.policing.incidentRules ?? []) {
+      if (!allRuleIds.has(binding.ruleId))
+        throw Error("Incident rule binding for " + binding.activity + " names " + binding.ruleId + ", which is not in the rulebook.");
+      for (const place of binding.places ?? [])
+        if (!places.has(place)) throw Error("Incident rule binding for " + binding.activity + " names " + place + ", which is not a place in this project.");
+    }
   }
   lawHistory(civics);
 }

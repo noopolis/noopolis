@@ -112,4 +112,5 @@ export * from "./civics/civics-effects.ts";
 export * from "./civics/civics-simfile.ts";
 export * from "./civics/civics-spawnfile.ts";
 export * from "./civics/civic-edits.ts";
+export * from "./civics/civics-policing.ts";
 export { sha256Hex } from "./population/sha256.ts";
