@@ -111,16 +111,17 @@ export function bindStreetWorldInput(d: StreetWorldInputDeps): {
     const camera = d.getCamera();
     if (!camera || follow.active) return;
     const overlay = d.getOverlay(), target = d.getTarget();
-    const planeY = overlay && overlay.amount > .5
+    const selected = ui.selected ? buildings.get(ui.selected) ?? places.get(ui.selected)?.building ?? visits.get(ui.selected) : undefined;
+    const active = selected && (selected === target || selected.id === overlay?.id) ? selected : undefined;
+    const level = target ? floors.cameraFloor(target, d.floorIndex(target)) : 0;
+    const planeY = overlay && overlay.amount > .5 && (!active || active.id === overlay.id)
       ? overlay.inside.base
-      : target
-        ? target.frame?.customLevels
-          ? levelHeightAt(target.frame.levels, floors.cameraFloor(target, d.floorIndex(target)), target.frame.ceilings)
-          : target.shell.base + target.shell.height / target.plan.floors.length * floors.cameraFloor(target, d.floorIndex(target))
-        : 0;
+      : target?.frame?.customLevels ? levelHeightAt(target.frame.levels, level, target.frame.ceilings)
+      : target ? target.shell.base + target.shell.height / target.plan.floors.length * level : 0;
     const floor = target && [target.anchor[0], planeY, target.anchor[2]];
     const landmark = d.getLandmark();
     pivotForOrbit(camera, ui, planeY, {
+      selectedFloor: active,
       focus: floor ?? landmark?.walk ?? landmark?.at,
       agentAt: id => {
         if (!project.people.some(p => p.id === id)) return undefined;
