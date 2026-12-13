@@ -46,3 +46,16 @@ function standIn(m: MeshSink, x: number, z: number, heading: number): void {
   box(-.068, .65, 1.04, .2, .004, selfLit("#4f9a4a"));
   m.figure(null);
 }
+
+/** A flush screen with the same playback figures as the freestanding set. */
+export function mountedScreen(m: MeshSink, x: number, z: number, heading: number): void {
+  const at: [number, number, number] = [x, FLOOR + .21, z];
+  const yaw = heading - Math.PI / 2;
+  m.fixture?.({ name: "tv-unit", at, heading, scale: [1, 1, .2], id: ID, watch: SCREEN_REACH });
+  m.box(x - .05 * Math.cos(heading), at[1] + .56, z - .05 * Math.sin(heading), 1.16, .68, .06, "#191c20", yaw);
+  m.figure(ID + "/off");
+  m.box(x, at[1] + .594, z, 1.088, .612, .01, "#101419", yaw);
+  m.figure(ID + "/on");
+  fixtureImage(m, "tv-unit", at, heading, gamePicture());
+  m.figure(null);
+}

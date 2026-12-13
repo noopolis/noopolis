@@ -13,13 +13,13 @@ import { books, diningChair, floorLamp, legs, table, tableLamp } from "./furnitu
 import { fridge, kitchenRun, tableThings } from "./kitchen-detail.ts";
 import { standingSpots } from "./plan-standing.ts";
 import { fitFixture, kitAt, kitBathroom, kitBed, kitchenWork } from "./kit-furnish.ts";
-import { screenInset, wallScreen } from "./home-screen.ts";
+import { mountedScreen, screenInset, wallScreen } from "./home-screen.ts";
 import type { Block, RoomWalk, Spot } from "./plan-standing.ts";
 
 export const FLOOR = .14;
 // `walk`: the room's door and the walk in from it, in the room's own metres (plan-standing.ts).
 export interface PlanSlot { balcony?: boolean; index: number; i: number; width: number; depth: number; front: number; walk?: RoomWalk }
-export interface PlanFurnished { label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined; homePlaces?: HomePlace[] | undefined }
+export interface PlanFurnished { apron?: number; label: string; seats: InteriorSeat[]; beds: Bed[]; guests?: GuestPlace[] | undefined; homePlaces?: HomePlace[] | undefined }
 export interface Area { m: MeshSink; w: number; d: number; back: number; front: number }
 
 const HOME = new Set(["living", "apartment", "kitchen", "bath", "bedroom", "wc", "attic"]);
@@ -51,17 +51,17 @@ export function furnishHome(area: Area, place: InteriorPlace, room: PlanRoom, sl
     return { label: room.name, seats: [], beds: [], homePlaces };
   }
   if (slot.balcony && room.type === "living" && w >= 6) {
-    // Keep the seating beside the central doorway and the walk to the balcony open.
-    const x = w / 4, z = area.d / 2 - .54, clearX = x - 2.15 / 2 - .42, laneZ = z - .75;
-    const homePlaces = sofa(m, x, z, 2.15, .54, -Math.PI / 2).map(p => ({
-      ...p, aisleX: clearX, approach: [[p.at[0], FLOOR, laneZ] as Point3, [clearX, FLOOR, laneZ] as Point3],
+    const x = -.5, z = -.16, aisleX = x + .8;
+    const homePlaces = sofa(m, x, z, 1.95, .54, 0).map(p => ({
+      ...p, aisleX, approach: [[aisleX, FLOOR, p.at[2]] as Point3],
     }));
-    rug(m, x, z - 1, 2.3, 1.45, "#91aaa0");
-    table(m, x, z - 1.32, 1.08, .55, .44, "#aa855f");
-    books(m, x - .24, x + .04, .44, z - 1.32, .2, .05, 2);
-    const heading = Math.PI - .56;
-    wallScreen(m, w / 2 - screenInset(heading), z - 1.05, heading);
-    return { label: room.name, seats: [], beds: [], homePlaces };
+    rug(m, x + 1, z, 1.85, 2.15, "#91aaa0");
+    table(m, x + 1.65, z, .54, .98, .44, "#aa855f");
+    books(m, x + 1.5, x + 1.72, .44, z - .18, .2, .05, 2);
+    mountedScreen(m, w / 2 - .075, 0, Math.PI);
+    pingPong(m, -w / 2 + 1.35, z);
+    // The path to the side windows runs between the sofa arm and the hall wall.
+    return { apron: .34, label: room.name, seats: [], beds: [], homePlaces };
   }
   if (slot.balcony && room.type === "bath" && room.closet && w >= 1.9) {
     // Line up shower, basin and toilet along the solid back plumbing wall so the side window stays completely open.
@@ -281,4 +281,17 @@ function shelf(m: MeshSink, x: number, z: number, length: number): void {
   for (const y of [0, .45, .9, 1.36]) m.box(x, FLOOR + y, z, length, .04, .4, "#8d6e52");
   for (const sx of [-1, 1]) m.box(x + sx * (length / 2 - .02), FLOOR, z, .04, 1.4, .4, "#8d6e52");
   for (const [i, y] of [.04, .49, .94].entries()) books(m, x - length / 2 + .05, x + length / 2 - .05, FLOOR + y, z + .02, .3, .36, i * 4);
+}
+
+// A compact table behind the sofa. Keep the centre line and net visible from above.
+function pingPong(m: MeshSink, x: number, z: number): void {
+  table(m, x, z, .95, 1.8, .9, "#286c70");
+  for (const side of [-1, 1]) {
+    m.box(x + side * .46, .901, z, .02, .005, 1.79, "#faf5de");
+    m.box(x, .901, z + side * .88, .93, .005, .02, "#faf5de");
+    m.box(x + side * .49, .9, z, .022, .16, .022, "#232931");
+  }
+  m.box(x, .901, z, .01, .005, 1.79, "#faf5de");
+  m.box(x, .91, z, .98, .14, .012, "#24363b");
+  m.box(x, 1.05, z, .99, .012, .014, "#faf5de");
 }

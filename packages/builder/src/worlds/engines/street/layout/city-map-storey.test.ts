@@ -81,6 +81,21 @@ test("Raggio routes the couple through a clear French door and climbs the rounde
   assert.ok(appliances.every(f => Math.abs(f.at[0]! - kitchen.bounds[1]) < .3), "galley against the service partition");
   const locate = streetLocator(scene, project, streetNavigation(scene, project).resolve);
   assert.ok(!kitchen.balconies && !room("bedroom").balconies);
+  const [dx, , dz] = toWorld(frame, lounge.balconies![0]!.balcony!.door);
+  assert.ok(Math.hypot(dx + 274.052, dz - 319.06) < .35, `street door at ${dx}, ${dz}`);
+  const cushions = floor.fixtures.filter(f => f.name === "sofa-seat");
+  assert.equal(cushions.length, 2);
+  const centre = cushions[0]!.at.map((v, i) => (v + cushions[1]!.at[i]!) / 2);
+  const [sx, , sz] = toWorld(frame, centre);
+  assert.ok(Math.hypot(sx + 273.005, sz - 317.207) < .2, "sofa at the marked spot");
+  const tv = floor.fixtures.find(f => f.name === "tv-unit")!;
+  const [tx, , tz] = toWorld(frame, tv.at);
+  assert.ok(Math.hypot(tx + 275.327, tz - 318.189) < .25 && tv.at[1]! > floor.base + .15, "mounted on the marked wall");
+  assert.ok(cushions.every(f => Math.cos(f.heading - tv.heading) < -.99), "both cushions face the TV");
+  assert.ok(floor.fixtures.some(f => {
+    const [x, , z] = toWorld(frame, f.at);
+    return f.name === "dining-table" && Math.hypot(x + 271.984, z - 316.766) < .25;
+  }), "table tennis behind the sofa");
   for (const passage of [lounge]) {
     assert.ok(passage.balconies?.length);
     for (const { at: [x, , z] } of passage.balconies) for (const fixture of floor.fixtures) {

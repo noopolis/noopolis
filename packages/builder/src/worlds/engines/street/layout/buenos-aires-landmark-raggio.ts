@@ -14,7 +14,7 @@ import { ALMAGRO_PALETTE as P, RAGGIO_FINISH } from "./skin-buenos-aires-landmar
 import type { Point2 } from "./street-path-types.ts";
 
 const BASE = metres(5.2), STEP = metres(3), STOREYS = 7, FLAT = 18;
-const BAY_HALF = .31, SILL_LIFT = .21, HEAD_RISE = .825, BALCONY_W = .95, BALCONY_SPOTS = [-.2, .2] as const;
+const BAY_HALF = .31, SILL_LIFT = .21, HEAD_RISE = .825, BALCONY_W = 1.65, BALCONY_SPOTS = [-.2, .2] as const;
 export const RAGGIO_CORNICE = BASE + STOREYS * STEP;
 const PARAPET = RAGGIO_CORNICE + metres(1.1);
 const DRUM_TOP = RAGGIO_CORNICE + metres(4.4), DOME_TOP = DRUM_TOP + metres(5), LANTERN_TOP = DOME_TOP + metres(2.4);
@@ -73,13 +73,20 @@ function spansBetween(length: number, centers: readonly number[], half: number):
   return spans;
 }
 
-// The broad end has a single French door off the lounge. The other bays have raised sills.
+// The avenue side has a single French door off the lounge. The other bays have raised sills.
 function raggioBays(outer: Point2[]) {
   const edges = edgesOf(outer, 1.2), { out } = wedgeTip(outer);
-  const end = edges.filter(e => e.n[0] * out[0] + e.n[1] * out[1] < -.95).sort((a, b) => b.length - a.length)[0];
-  return frenchWindows(ROWS, edges).map(w => {
-    const balcony = w.e === end && Math.abs(w.at - end.length * .7) < ROWS.bay / 2;
-    return { ...w, balcony, sill: w.y + (balcony ? 0 : SILL_LIFT), head: w.y + HEAD_RISE };
+  const back = Math.min(...outer.map(([x, z]) => x * out[0] + z * out[1]));
+  const bays = frenchWindows(ROWS, edges);
+  const distance = (w: typeof bays[number]) => {
+    const [x, z] = onEdge(w.e, w.at);
+    return Math.abs(x * out[0] + z * out[1] - back - metres(FLAT) / 2);
+  };
+  const door = bays.filter(w => !w.storey && w.e.n[0] * out[1] - w.e.n[1] * out[0] > .8)
+    .sort((a, b) => distance(a) - distance(b))[0];
+  return bays.map(w => {
+    const balcony = w.key === door?.key;
+    return { ...w, balcony, depth: balcony ? .56 : w.depth, sill: w.y + (balcony ? 0 : SILL_LIFT), head: w.y + HEAD_RISE };
   });
 }
 

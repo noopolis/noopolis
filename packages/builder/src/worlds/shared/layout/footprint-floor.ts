@@ -197,7 +197,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
       heading: bed.heading + spin })));
     labels.push({ name: furnished.label, at: into([0, .15, depth / 2 - .4]) });
     // The walk leaves by the door: onto the hall, or along the lane from the room's near edge.
-    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: APRON * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),
+    const apron = "apron" in furnished && typeof furnished.apron === "number" ? furnished.apron : APRON;
+    passages.push({ door: [doorX, 0, doorZ], bounds: [l, r, Math.min(n, doorZ), Math.max(f, doorZ)], apron: apron * k, room: rooms.indexOf(room), ...(room.staffOnly && { staffOnly: true }),
       ...(homePlaces.length && { homePlaces: homePlaces.map(p => {
         const spot = projectHomePlace(p, inRoom, spin);
         if (across) spot.aisleX = (spot.approach?.at(-1) ?? spot.at)[0];
@@ -241,7 +242,8 @@ export function* footprintFloorInSteps(place: FramedPlace, index: number, mesh?:
   }
   // A French door belongs to the room just inside the facade. Two people can share its iron balcony.
   for (const { door: [u, v], out: [nx, nz], depth, y } of fixtures?.balconies ?? []) {
-    const heading = Math.atan2(nz, nx), at = plan([u - nx * .35, .14 * k, v - nz * .35]);
+    const inset = Math.max(.35, depth);
+    const heading = Math.atan2(nz, nx), at = plan([u - nx * inset, .14 * k, v - nz * inset]);
     const passage = walk.passages.find(({ bounds: [l, r, n, f], homePlaces }) =>
       homePlaces?.length && at[0] > l && at[0] < r && at[2] > n && at[2] < f);
     if (!passage) continue;
