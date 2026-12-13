@@ -1,3 +1,4 @@
+import { isHearingEvent, openHearing } from "./live-hearing.ts";
 import { sampleWeather, sampleDaylight, mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
 import { trackPrivateVehicles, vehicleDeclarations, type FleetWorld } from "./live-fleet.ts";
@@ -13,16 +14,13 @@ import { decisionStops, decisionTicks } from "./live-seek-decisions.ts";
 import type { BrowserEngines, EventPayload, FrameAgent, FrameVehicle, LiveFidelity, LiveFrame, LiveSession, LiveStep, LiveWeather,
   SessionInput, SimEvent, SimSample, WorkerPort } from "./live-types.ts";
 export type { LiveSession, LiveStep, WorkerCommand, WorkerPort } from "./live-types.ts";
-
 const frameWeather = (variables: Record<string, number>): LiveWeather | undefined => sampleWeather(variables);
-
 /** The session the dock plays: open-ended in passes when the design sets no length, from the pass holding `from`, else
  * its `ticks`. */
 export function playLiveSession(input: SessionInput, engines: BrowserEngines, from = 0): LiveSession {
   const passTicks = input.settings.passTicks;
   return passTicks ? openPasses(input, passTicks, (pass) => openLiveSession(pass, engines), from) : openLiveSession(input, engines);
 }
-
 // One Simfile world of `settings.ticks` ticks, as `simfile run --local` plays it. Both clocks advance once per step.
 // The scene only receives observations.
 export function openLiveSession(input: SessionInput, engines: BrowserEngines, wasmCore = true, record = false): LiveSession {
@@ -32,6 +30,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   const scene = sceneCapture(input, engines.simfileEngine, runRecord);
   const organization = settings.worldOnly ? null : engines.createBrowserOrganization(manifests, { seed, root: input.organizationRoot });
   const acts = createActQueue();
+  const hearing = settings.hearing && openHearing(settings.hearing, acts.add);
   const actors = new Set(organization?.agentIds);
   const cohortIds = new Set(input.cohortIds ?? []);
   const tourCohorts = new Set(input.groupMeta?.tourCohorts ?? []);
@@ -165,17 +164,19 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
   }
   function step(loop = 0, summary = false): LiveStep {
     const { actions, messages } = organization?.step(world.tick, observed) || { actions: [], messages: [] };
+    if (hearing) actions.push(...hearing.before(world.tick));
     const submitted = [...actions, ...acts.drain(world.tick, stopped)];
-    const { sample, events, actResults } = world.step(submitted, summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
+    const { sample, events, actResults } = world.step(submitted, !hearing && summary && !shiftBoundary(input, world.tick) ? "summary" : "full");
+    hearing?.after(sample, events);
     acts.settle(actResults);
     observed = Object.fromEntries(input.publicVariables.map(key => [key, sample.variables[key]]));
     if (world.done) events.push(...world.finish());
-    const next = buildStep(sample, events, scene ? submitted : actions, messages, actResults, loop);
+    const next = buildStep(sample, events, scene || hearing ? submitted : actions, messages, actResults, loop);
     scene?.add(next);
     stopped = stoppedRiders(next.frame);
     return next;
   }
-  const supportsCoarseSeek = !scene && typeof world.seek === "function", decisionAt = decisionTicks(manifests);
+  const supportsCoarseSeek = !hearing && !scene && typeof world.seek === "function", decisionAt = decisionTicks(manifests);
   const seekCoarse = supportsCoarseSeek
     ? (targetTick: number, loop = 0, onSample?: (step: LiveStep) => void, sampleEvery?: number, handoff = true, onEvents?: (events: readonly SimEvent[]) => void): LiveStep => {
       const clamped = Math.min(settings.ticks, Math.max(world.tick, Math.floor(targetTick)));
@@ -208,7 +209,7 @@ export function openLiveSession(input: SessionInput, engines: BrowserEngines, wa
       return landing;
     }
     : undefined;
-  const methods = !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
+  const methods = !hearing && !scene && (settings.populationDay || input.cohortIds?.length) && world.seek ? populationSteps(step, () => world.tick, settings.ticks, !settings.populationDay,
     loop => buildStep(world.seek!(0, { fidelity: "full" }).sample, [], [], [], [], loop)) : { step, ...(seekCoarse && { seekCoarse }) };
   return { ...methods, supportsCoarseSeek,
     warnings: [...settings.warnings, ...world.warnings], organization,
@@ -325,7 +326,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             frame: { ...step.frame, fidelity: seekFidelity, seeking }, events,
           });
         };
-        const messages: unknown[] = [];
+        const messages: unknown[] = [], passed: SimEvent[] = [];
         const runChunk = (): void => {
           if (mySeek !== seekId) return;
           try {
@@ -353,6 +354,7 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             } else {
               result = live.step(loop);
               while (result.frame.tick < target && !result.done && Date.now() < sliceEnd) {
+                if (input?.settings.hearing) passed.push(...result.events.filter(isHearingEvent));
                 messages.push(...result.messages);
                 result = live.step(loop);
               }
@@ -360,12 +362,13 @@ export function attachLiveWorker(port: WorkerPort, engines: BrowserEngines): voi
             }
             messages.push(...result.messages);
             if (messages.length) result = { ...result, messages };
-            lastSeekResult = result;
+            lastSeekResult = passed.length ? { ...result, events: [...passed, ...result.events] } : result;
             if (result.frame.tick >= target || result.done) {
               seekingCoarse = false;
+              postSettledFrame(live, lastSeekResult, { sought: true });
               lastSeekResult = null;
-              postSettledFrame(live, result, { sought: true });
             } else {
+              if (input?.settings.hearing) passed.push(...result.events.filter(isHearingEvent));
               const filteredEvents = result.events.filter((event) => event.kind !== "clock.sync");
               if (lastPostedTick !== result.frame.tick || filteredEvents.length > 0) {
                 emitProgress(result, filteredEvents);

@@ -58,6 +58,12 @@ function weighDecisions(decisions: LiveDecision[], chance: number): void {
 export function liveSessionFiles(declared: Society, projectFiles: Readonly<ProjectFiles>, crowd = true): Record<string, string> {
   // Everyone without trips of their own lives the day their home and workplace give them (whereabouts.ts); the rules
   // in force then reshape those days below.
+  const hearing = declared.civics?.hearing;
+  if (hearing) {
+    const agents = [...new Set([...(declared.liveSession?.agents ?? []), ...hearing.activities.map(p => p.actor),
+      ...(declared.civics?.policing?.assignments ?? []).map(a => a.officer)])];
+    declared = { ...declared, liveSession: { ...declared.liveSession, agents } };
+  }
   const planned = sceneKind(declared) === "hierarchy" ? declared : withDailyPlans(declared), unruled = withoutSteeredTrips(planned);
   const authoredSimfile = typeof projectFiles.Simfile === "string" ? upgradeSimfileSource(projectFiles.Simfile) : undefined;
   const source = authoredSimfile || simulationSource(unruled);
@@ -99,6 +105,10 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
     } else timing = addRoutines(project, world, decisions, warnings, behavior, getStreets);
   }
   const steered = !authored && !worldOnly && installSteeredAgents(project, world, getStreets()?.city.residentScale, steeredStarts(planned, opening));
+  if (hearing) {
+    if (!steered || !declared.liveSession?.ticks) throw Error("A hearing needs a finite generated city session.");
+    for (const plan of hearing.activities) (world.presence ??= {})[plan.actor] = plan.place;
+  }
   const addedPopulation = crowd && authored && !worldOnly && addPopulationPresence(project, world);
   const installedStreetService = installStreetService(project.liveSession ? { liveSession: project.liveSession } : {}, world);
   if (path !== "Simfile") world.spawnfile = "../" + (world.spawnfile || "Spawnfile").replace(/^\.\//, "");
@@ -114,15 +124,18 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   // The agenda's law changes and reports always happen: the action chance does not weigh them.
   const civicChanged = !worldOnly && installCivicVariables(world, project);
   const clock = { startMinute: settings.startMinute ?? timing.startMinute, minutesPerTick: tickMinutes(world.clock) };
-  for (const decision of worldOnly ? [] : civicDecisions(project, clock)) {
+  const agenda = worldOnly ? [] : civicDecisions(project, clock);
+  for (const decision of agenda) {
     if (limited && decision.tick >= ticks) warnings.push("The agenda item " + decision.id.slice(6) + " comes after the session ends.");
-    decisions.push({ ...decision });
+    if (!hearing) decisions.push({ ...decision });
   }
   const explicitSpeed = typeof settings.speed === "number" && Number.isFinite(settings.speed) && settings.speed > 0
     ? settings.speed
     : undefined;
   const session: SessionSettings = {
     version: 1,
+    ...(hearing && project.civics && { hearing: { civics: { ...project.civics, hearing }, decisions: agenda,
+      people: project.people, teams: project.teams } }),
     ...(declared.dynamics && { sceneDesign: writeDesign(declared), speed: Math.max(1, tickMinutes(world.clock) * 30) }),
     world: path,
     ticks,

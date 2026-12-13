@@ -263,6 +263,7 @@ export interface SessionTransport {
 
 // live-session.json as the builder writes it.
 export interface SessionSettings {
+  hearing?: import("./live-hearing.ts").HearingInput;
   sceneDesign?: string;
   version: number;
   world: string;
