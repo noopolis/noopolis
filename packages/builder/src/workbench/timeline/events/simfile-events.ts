@@ -38,7 +38,8 @@ function simEvent(raw: unknown, tick: number, time: string | undefined, index: n
   const who = actor && actor !== "@world" ? name(actor) : "World";
   let text: string;
   const value = loose(payload["value"]);
-  if (kind === "population.action") {
+  if (kind.startsWith("civic.")) text = who + " · " + kind.slice(6) + " · " + field(payload, "content");
+  else if (kind === "population.action") {
     text = who + " · " + field(value, "activity") + " at " + name(place ?? "?") + " · +" + field(value, "elapsed") + "s";
   } else if (kind === "population.work") {
     text = name(place ?? "?") + " · " + field(value, "success") + " completed, " + field(value, "failure") + " failed, " + field(value, "sales") + " sales";

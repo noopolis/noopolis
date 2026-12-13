@@ -16,6 +16,12 @@ export function ModelNotice({ project, running }: { project: Society; running: b
   const close = <button type="button" className="icon-btn" aria-label="Dismiss" title="Dismiss" onClick={dismiss}><Icon name="x" /></button>;
   if (!running || dismissed.has(project.id)) return null;
   const onRules = project.people.filter((person) => agentBody(project, person) === "mechanical");
+  if (project.civics?.hearing && onRules.length === project.people.length) return (
+    <div className="live-model-notice" data-tone="info" role="status">
+      <p>Rules-based hearing. Members use tagged memories and individual thresholds. See Session for votes and visits.</p>
+      {close}
+    </div>
+  );
   if (!waiting.length && !models.length && isSimulation(project) && onRules.length) return (
     <div className="live-model-notice" data-tone="info" role="status">
       <p><Icon name="people" /><span><b>{onRules.length === project.people.length ? "Everyone runs" : onRules.length + " of " + project.people.length + " agents run"} on rules:</b> they keep their daily routine but do not talk or make choices of their own. Set up a model to let them think.</span></p>

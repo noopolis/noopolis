@@ -27,7 +27,7 @@ export function AgendaEditor({ project, apply }: { project: Society; apply(chang
     {problem && <p className="form-error" role="alert">{problem}</p>}
     {!played.length && <p className="civic-hint">Nothing scheduled. Changes you make while the city plays take effect at once.</p>}
     <ol className="civic-agenda">{played.map(({ change, version, rule }) => <li key={change.id}>
-      <span>{lawWhen(change)} · {name(change.by)} {verbs[change.kind]} {change.kind === "enact" || change.kind === "amend" ? change.rule.title : title(change.ruleId)}
+      <span>{lawWhen(change)} · {civics.hearing ? (change.kind === "enact" ? "Council votes on" : "Conditional expiry of") : name(change.by) + " " + verbs[change.kind]} {change.kind === "enact" || change.kind === "amend" ? change.rule.title : title(change.ruleId)}
         {change.kind !== "report" && version ? " (version " + version + ")" : ""}</span>
       {rule && change.kind !== "report" && <p>{ruleSentence(rule, roles)}</p>}
       <button type="button" className="button quiet" aria-label={"Remove scheduled change " + change.id}

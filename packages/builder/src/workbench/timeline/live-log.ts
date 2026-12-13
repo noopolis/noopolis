@@ -84,7 +84,12 @@ export function eventLines(data: FrameReply, project: Society, input: SessionInp
     lines.push(lineFromParts(tick, time, [actor, suffix], actor));
   }
   for (const e of data.events) {
-    if (e.kind === "presence.left" || e.kind === "presence.arrived") {
+    if (e.kind.startsWith("civic.") && e.payload.content) {
+      const actor = resolver.resolveActor(e.actor) ?? String(e.actor);
+      const at = e.payload.tick ?? tick;
+      const when = at === tick ? time : timeText(input.settings.startMinute + at * (input.minutesPerTick ?? 1 / 60));
+      lines.push(lineFromParts(at, when, [actor, " · " + e.kind.slice(6) + " · " + e.payload.content], actor));
+    } else if (e.kind === "presence.left" || e.kind === "presence.arrived") {
       // At a session's first tick everyone is set down where their day starts: that is no journey, so no arrival.
       if (e.kind === "presence.arrived" && (e.payload.tick ?? tick) === 0) continue;
       const actor = resolver.resolveActor(e.actor) ?? String(e.actor);

@@ -3,7 +3,7 @@ import { test } from "vitest";
 import type { Society } from "@noopolis/model";
 import type { SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
-import { lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLine, lawLogLine, lawParts, type LawEntry } from "./LawPanel.tsx";
 import { strFromU8, unzipSync } from "fflate";
 import { dayCaption, eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
 
@@ -253,4 +253,17 @@ test("the day caption counts the run's days from its clock and names the weekday
   assert.equal(dayCaption((4 * 1440 + 960 - 420) * 4, run), "Friday, day 5");
   assert.equal(dayCaption((5 * 1440 + 600 - 420) * 4, run), "Saturday, day 6");
   assert.equal(dayCaption((7 * 1440 - 420) * 4, run), "Monday, day 8");
+});
+
+test("a jump keeps the accepted ballot time in the law history and activity feed", () => {
+  const town: Society = { ...project, civics: {
+    roles: [], rulebook: { name: "Code", rules: [] },
+    hearing: { proposal: "vote", members: [], evidence: [], activities: [] },
+    agenda: [{ id: "vote", day: 0, time: "08:05", by: "mara", kind: "enact",
+      rule: { id: "quiet", title: "Quiet", attributes: [], deontic: "must-not", aim: "sing", conditions: "", orElse: "" } }],
+  } };
+  const act = { act_id: "browser-agent:civic.vote", value: 1 };
+  const reply = frameReply({ frame: { tick: 22, loop: 0, agents: [] }, events: [{ kind: "world.act", payload: act }] });
+  const entries = frameLaws(town, reply, { ...baseInput, minutesPerTick: 1 });
+  assert.deepEqual(entries.map(row => [row.tick, lawLogLine(town, row, "08:22").time]), [[5, "08:05"]]);
 });

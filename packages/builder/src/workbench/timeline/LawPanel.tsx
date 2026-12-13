@@ -3,11 +3,23 @@
 // live session, or replays a recorded session file with a tick slider.
 import * as React from "react";
 import { Card, Note, Section, Stack } from "@noopolis/ui/react";
-import { civicRecording, civicRoles, lawWhen, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
+import { civicEventOf, lawTick, civicRecording, civicRoles, lawWhen, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
 import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
-import { sessionPlayback, type LogLine } from "./live-log.ts";
+import type { SessionInput } from "../../simulation/live/index.ts";
+import { sessionPlayback, type FrameReply, type LogLine } from "./live-log.ts";
 
 export interface LawEntry { tick: number; event: LawEvent }
+
+// A jump may deliver several accepted law acts in the landing frame.
+export function frameLaws(project: Society, data: FrameReply, input: SessionInput): LawEntry[] {
+  return data.events.flatMap((raw): LawEntry[] => {
+    const event = civicEventOf(project, raw);
+    if (!event) return [];
+    const tick = project.civics?.hearing && input.minutesPerTick
+      ? lawTick(event.change, input.settings.startMinute, input.minutesPerTick) : data.frame.tick;
+    return [{ tick, event }];
+  });
+}
 
 const verbs: Readonly<Record<LawEvent["change"]["kind"], string>> = {
   enact: "enacted", amend: "amended", repeal: "repealed", report: "reported a violation of",
@@ -19,7 +31,9 @@ export function lawParts(project: Society, { event: { change, version, rule } }:
   const by = resolver.resolveActor(change.by) ?? change.by;
   const title = rule?.title ?? (change.kind === "enact" || change.kind === "amend" ? change.rule.title : change.ruleId);
   const suffix = change.kind === "report" || !version ? "" : " (v" + version + ")";
-  const parts: FeedPart[] = [by, " " + verbs[change.kind] + " " + title + suffix];
+  const parts: FeedPart[] = project.civics?.hearing
+    ? [change.kind === "repeal" ? "Scheduled expiry of " : "Council majority approved ", title + suffix]
+    : [by, " " + verbs[change.kind] + " " + title + suffix];
   if (change.kind === "report" && change.subject) {
     const subject = resolver.resolveActor(change.subject) ?? change.subject;
     parts.push(" against ", subject);
@@ -38,7 +52,7 @@ export function lawLogLine(project: Society, entry: LawEntry, time?: string): Lo
   const actor = first && isMentionPart(first) ? first : undefined;
   return {
     tick: entry.tick,
-    time,
+    time: project.civics?.hearing ? entry.event.change.time : time,
     ...(actor ? { actorId: actor.id, actorName: actor.label } : {}),
     text: feedText(parts),
     parts,
@@ -70,6 +84,8 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
   }
   return <Stack className="law-panel">
     <p className="t-meta">{civics.government ? civics.government.name + " · " : ""}{civics.rulebook.name}</p>
+    {civics.hearing && <p className="t-meta">Rules-based council · Majority required. Each member needs evidence of need.
+      Score = need + capacity minus objections. Session activity shows the votes and visits.</p>}
     <div className="law-replay">
       {replay ? <>
         <label className="law-scrub">Replay of {replay.name}, tick {scrub}

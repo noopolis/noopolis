@@ -1,11 +1,10 @@
-// The live dock over the world: plays the design's session in a worker and hands each observed frame
-// (blended between ticks) to the world, with the activity log, transport lists and session settings.
+// The live dock plays the session in a worker and sends each observed frame to the world.
 import * as React from "react";
 import { createPortal } from "react-dom";
-import { civicEventOf, mergeRoadChanges, type Society } from "@noopolis/model";
+import { mergeRoadChanges, type Society } from "@noopolis/model";
 import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLogLine, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
 import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
@@ -233,9 +232,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
-        const passed = data.events.flatMap((e): LawEntry[] => { const law = civicEventOf(design, e); return law ? [{ tick, event: law }] : []; });
+        const passed = frameLaws(design, data, input);
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
+        if (design.civics?.hearing) lines.sort((a, b) => a.tick - b.tick);
         if (checkpoint) {
           restored.current = true;
           timelineHistory.current.restore(checkpoint.timeline, checkpoint.tick, checkpoint.loop);
