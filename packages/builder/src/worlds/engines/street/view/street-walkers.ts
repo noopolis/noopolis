@@ -20,6 +20,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
+import { outdoorAreas, parkDog } from "./park-activity.ts";
 import { populationVisuals } from "./street-walker-visuals.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
@@ -74,26 +75,6 @@ const spot = (x: number, y: number, z: number, heading: number, stride: number):
   return spotPose;
 };
 const INITIAL_DOT_CAPACITY = 128;
-
-function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
-  const areas: CrowdPlaceArea[] = [];
-  for (const building of city.buildings.values()) {
-    if (building.kind !== "park") continue;
-    const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
-    const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
-    const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
-    areas.push({
-      id: building.id,
-      x: building.x,
-      y,
-      z: building.z,
-      halfW,
-      halfD,
-      ...(seats.length ? { seats } : {}),
-    });
-  }
-  return areas;
-}
 
 function cutawayArea(city: StreetScene, overlay: StreetCut | undefined): CrowdPlaceArea | undefined {
   if (!overlay || (overlay.amount ?? 0) <= 0.5 || !overlay.id) return undefined;
@@ -193,7 +174,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const eyeView = eye && { ...camera, perspective: eye }, screen = { x: 0, y: 0, depth: 0 }, lod = { dotAlpha: 0, robotAlpha: 0 };
       // `at` holds x, y, z, heading and stride: numbers handed over one by one would each be a heap number.
       const pushWalker = (at: ArrayLike<number>, group: GroupColorKey, id: string, named: boolean, moving: boolean,
-        existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string): void => {
+        existing?: StreetPose, groupSize = 1, guide = false, child = false, activity?: string, dog = false): void => {
         if (id === eye?.viewer) return;
         const x = at[0]!, y = at[1]!, z = at[2]!;
         const perspective = eyeView ? projectEye(eyeView, x, y, z, screen) : undefined;
@@ -216,6 +197,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           dotCount++;
         }
         if (robotAlpha > 0) {
+          if (dog) robots.push(parkDog(id, at, scale, robotAlpha));
           if (existing) {
             const baseAlpha = typeof existing.alpha === "number" ? existing.alpha : 1;
             robots.push(robotAlpha < 1 ? { ...existing, alpha: baseAlpha * robotAlpha } : existing);
@@ -255,9 +237,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         }
         const group = existing ? walkerGroupColor(square.id, namedGroups) : (groupCycle[hashId(square.id) % groupCycle.length] ?? "blue");
         const pose = existing && { ...existing, at: [square.x, square.y, square.z], heading: square.heading, moving: square.moving,
-          stride: square.stride, step: undefined, activity: square.activity };
+          stride: square.stride, step: undefined, ...(square.activity === "sitting" && { posture: "seated" }), activity: square.activity };
         pushWalker(spot(square.x, square.y, square.z, square.heading, square.stride), group, square.id, !square.id.includes("."), square.moving, pose,
-          square.groupSize, false, false, square.activity);
+          square.groupSize, false, false, square.activity, square.dog);
       }, squareMemories, offCarriageway);
       const bowl = city.bleachers;
       if (bowl && !crowd?.detail) for (let i = 0; i < bowl.length; i++) {
@@ -358,7 +340,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
         resolvePeople(crowd.detail, progress, squareBounds, areas, person => {
           const { id, x, y, z, heading, moving, activity } = person;
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
-          const stride = moving ? (renderTick * 9 + (hashId(id) % 97) / 97) % 1 : 0;
+          const stride = person.stride ?? 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
         }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []));
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
@@ -380,7 +362,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           openCutaway: openArea,
           maxTotal: Math.max(0, MAX_CROWD_DRAW - drawnWalkers),
           emit: (at, group, id, moving, groupSize, guide, child) => {
-            pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child));
+            pushWalker(at, group, id, false, moving, undefined, groupSize ?? 1, Boolean(guide), Boolean(child),
+              moving ? undefined : (groupSize ?? 1) > 1 ? "talking" : "browsing");
           },
         });
       }

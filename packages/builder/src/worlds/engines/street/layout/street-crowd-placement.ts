@@ -269,7 +269,15 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
         const span = chosen ? Math.max(1, chosen.maxSize - chosen.minSize + 1) : 1;
         const size = chosen ? chosen.minSize + Math.floor(stream[next++]! * span) : 1;
         const cluster = chosen && count - i >= 2 ? Math.min(3, count - i, size) : 1;
-        const travel = renderTick * speed;
+        // Stop together on broad pedestrian paths. Integrate moving time instead of
+        // multiplying the clock by a changing speed, so a pause never skips distance.
+        const broad = poly.halfWidth >= 1 && len >= 6;
+        const jog = broad && cluster === 1 && phase < .12;
+        const stroll = broad && phase >= .25;
+        const cycle = renderTick + phase * 24;
+        const lap = Math.floor(cycle / 24), part = cycle - lap * 24;
+        const resting = stroll && part >= 16;
+        const travel = stroll ? (lap * 16 + Math.min(16, part)) * speed * .74 : renderTick * speed * (jog ? 1.85 : 1);
         const body = Math.max(0.32, 0.42 * residentScale);
         // As many walk abreast as the path is wide; the rest follow behind.
         const perRow = Math.max(1, Math.min(cluster, Math.floor((poly.halfWidth * 2) / body) + 1));
@@ -306,7 +314,8 @@ export function placeVisibleCrowd(input: VisibleCrowdInput): number {
           }
           if (x >= minX && x <= maxX && z >= minZ && z <= maxZ && (!view || inGroundView(view, x, z))) {
             const isChild = chosen?.kind === "family" && cluster >= 3 && m >= 2;
-            emit(pose(x, y, z, heading, travel), group, crowdId(poly.index, i + m), true, cluster, false, isChild);
+            const facing = resting ? heading + (cluster > 1 ? (col ? -1 : 1) : Math.sign(lat)) * Math.PI / 2 : heading;
+            emit(pose(x, y, z, facing, resting ? 0 : travel), group, crowdId(poly.index, i + m), !resting, cluster, false, isChild);
             placed++;
           }
         }

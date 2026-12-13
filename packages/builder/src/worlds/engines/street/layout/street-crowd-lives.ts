@@ -19,6 +19,7 @@ export interface PersonPosition {
   z: number;
   y: number;
   heading: number;
+  stride?: number;
   activity: string;
   moving: boolean;
 }
@@ -197,7 +198,7 @@ function queue(group: ReturnType<typeof route>, amount: number, time: number, sp
         continue;
       }
       const pose = { x: u - s.dz * lane, z: v + s.dx * lane, y: WALK_Y, id: person.id, to: walk.to,
-        heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
+        stride: length ? distance : 0, heading: Math.atan2(s.dz, s.dx), moving: length > 0, activity: length ? "walking" : "waiting" };
       previous = space.add(pose);
       emit(pose);
       previousDistance = distance;

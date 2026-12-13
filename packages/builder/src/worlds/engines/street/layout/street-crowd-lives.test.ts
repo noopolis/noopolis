@@ -230,3 +230,10 @@ test("partners stay abreast but a stranger moving in the same direction gets ext
   expect(withStranger(Math.PI)).toBeLessThan(0.01);
   expect(withStranger()).toBe(withStranger(Math.PI));
 });
+
+test("detailed footsteps advance with path distance rather than an independent clock", () => {
+  const sample = day();
+  sample.walks = [{ ...sample.walks[0]!, members: ["cashiers.0"] }];
+  const a = resolve(sample, .3)[0]!, b = resolve(sample, .7)[0]!;
+  expect(b.stride! - a.stride!).toBeCloseTo(b.x - a.x);
+});

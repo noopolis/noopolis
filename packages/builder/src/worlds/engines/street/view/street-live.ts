@@ -1,3 +1,4 @@
+import { nightStreetLife } from "./night-street-life.ts";
 import { emergencyTraffic, type SirenMix } from "./emergency-traffic.ts";
 import { createSceneQueues } from "./street-scene-queues.ts";
 import { HomeWalks } from "./street-home-walk.ts";
@@ -213,16 +214,16 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       });
       const clock = typeof minute === "number" ? minute : layer.frame?.daylight?.minute;
       const now = typeof clock === "number" ? ((clock % 1440) + 1440) % 1440 : -1;
-      const figureMap = (now >= 11 * 60 || (now >= 0 && now < 3 * 60)) && city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
-      const figures = figureMap ? redWindowFigures(figureMap) : [];
+      const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
+      const figures = terrainMap && (now >= 660 || (now >= 0 && now < 180)) ? redWindowFigures(terrainMap) : [];
       const claimed = new Set<string>();
       poses = staffAtWindows(applyFrontage(poses, agents, city.places, clock, layer.frame?.weather, false, figures, claimed), figures);
       poses.push(...crowdWindowPoses(figures, claimed, clock), ...applause.poses(clock, (layer.frame?.renderTick ?? 0) * (layer.frame?.tickSeconds ?? 60) / 60, poses));
       const terrace = terraceCrowd(city.places, clock, layer.frame?.weather, false);
       if (!layer.frame?.crowd?.detail) for (const person of terrace.people) poses.push({ id: person.id, at: [...person.at], heading: person.heading, mode: "walk", posture: person.posture ?? "standing", moving: false, offstage: false });
-      terraceTables = terrace.tables.map((table) => ({
-        id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
+      terraceTables = terrace.tables.map((table) => ({ id: table.id, mode: "cart", vehicleModel: "table", parked: true, at: [...table.at], heading: table.heading, scale: 1,
       }));
+      nightStreetLife(terrainMap, now, p => poses.push(p), terraceTables);
       cafeProps = cafes.frame(agents, poses, (layer.frame?.renderTick ?? tick ?? 0) * (layer.frame?.tickSeconds ?? 1), locate);
       byId.clear(); residents.clear();
       for (const pose of poses) {
@@ -232,7 +233,6 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
             ...(pose.mode !== undefined && { mode: pose.mode }) });
       }
       walkGait.prune(byId);
-      const terrainMap = city.mapCity && cityMapLoaded(city.mapCity) ? cityMapFor(city.mapCity, city.mapArea) : undefined;
       if (terrainMap) groundStreetPoses(poses, terrainMap);
       outside = poses.filter(p => !p.offstage && !p.inside);
       const nativeRail = [...vehicles.values()].some(body => body.mode !== "bus");

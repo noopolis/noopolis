@@ -180,3 +180,22 @@ describe("view-only crowd placement", () => {
     for (const [id, at] of onCanvas) assert.deepEqual(kept.get(id), at, id + " is on the canvas");
   });
 });
+
+it("a promenade has lingering groups, strollers and joggers without losing anyone on pause or replay", () => {
+  const index = buildCrowdWalkIndex([{ ...edge(0, 0, 600, 0), surface: "pavement" }], []);
+  function frame(renderTick: number) {
+    const people = new Map<string, { stride: number; x: number; moving: boolean }>();
+    placeVisibleCrowd({ index, bounds: [-1, 601, -3, 3], crowd: { at: {}, travelling: 160 }, recordedMoving: 0,
+      seed: "promenade", renderTick, residentScale: 1,
+      emit: (p, _color, id, moving) => people.set(id, { x: p[0]!, stride: p[4]!, moving }) });
+    return people;
+  }
+  const a = frame(8), b = frame(8.1);
+  assert.equal(a.size, 160);
+  assert.deepEqual(frame(8), a);
+  const stayed = [...a].filter(([id, p]) => !p.moving && !b.get(id)!.moving);
+  assert.ok(stayed.length > 10);
+  for (const [id, p] of stayed) assert.deepEqual(b.get(id), p);
+  const steps = [...a].filter(([id, p]) => p.moving && b.get(id)!.moving).map(([id, p]) => b.get(id)!.stride - p.stride);
+  assert.ok(Math.max(...steps) > 1.8 * Math.min(...steps));
+});

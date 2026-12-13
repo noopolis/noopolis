@@ -40,8 +40,7 @@ import { vehicleOccupants } from "./vehicle-occupants.ts";
 // Local +X is the direction of travel. Every dimension is in the city's model metres.
 export type TrafficMode = "walk" | "drive" | "van" | "taxi" | "signal" | "cycle" | "bus" | "rail" | "train" | "tram" | "subway" | "ferry" | "horse" | "cart" | "boat";
 // A walker is a robot; every other body is a vehicle model a skin or transit line may choose.
-export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table" | "cup" | "cup-empty" | "till" | "sale" | "window-room" | "window-room-narrow" | WindowLeafModel;
-// The vehicle model each transport kind is drawn as, from the skin's dressing.
+export type DrawnModel = VehicleModel | "sbahn-br481" | "metro-small" | "metro-large" | "at-minibus" | "ratp-bus" | "ratp-metro" | TokyoTrainModel | "van" | "taxi" | "signal-green" | "signal-amber" | "signal-red" | "robot" | "table" | "cup" | "cup-empty" | "bottle" | "till" | "sale" | "window-room" | "window-room-narrow" | WindowLeafModel;
 export type VehicleModels = Readonly<Partial<Record<TransportKindId, VehicleModel>>>;
 // What one traffic body is drawn from: the mode it serves, the model it is drawn as and the finish.
 interface Style {
@@ -58,7 +57,7 @@ export interface TrafficPose {
   heading?: number | undefined;
   scale?: number | undefined;
   child?: boolean | undefined;
-  guide?: boolean | undefined;
+  guide?: boolean | undefined; companionDog?: boolean;
   posture?: string | undefined;
   // What a body at home rests on (home-place.ts RestTag).
   bed?: BedMotion | undefined;
@@ -249,6 +248,7 @@ function smallBus(m: MeshSink): void {
 }
 
 const build: Readonly<Record<DrawnModel, (m: MeshSink, style: Style) => void>> = { car, van: (m, s) => { cityVan(m, s.roadVehicles, s.braking, s.signal); },
+  bottle: m => { m.box(0, 0, 0, .13, .051, .051, "#396649"); m.box(.084, .013, 0, .05, .025, .025, "#315739"); m.box(0, 0, 0, .052, .054, .054, cream); },
   table: (m) => { cafeTable(m); }, cup: (m) => { coffeeCup(m, true); }, "cup-empty": (m) => { coffeeCup(m, false); },
   till: (m) => { cafeTill(m); }, sale: (m) => { cafeSale(m); }, "window-room": (m) => { windowRoom(m); }, "window-room-narrow": (m) => { windowRoom(m, true); }, ...windowLeafModels, ...personalModels<Style>((m, s, x, y) => { if (!s.parked && !s.bare) robot(m, s, x, y, true); }),
   taxi: (m, s) => { cityTaxi(m, s.roadVehicles, s.braking, s.signal); }, "signal-green": (m) => { trafficSignalPost(m, "green"); },
@@ -331,7 +331,7 @@ export function trafficInstances(poses: readonly TrafficPose[], architecture = "
       const moment = dressed ? { ...wornLook(dressed.clothes, posture, false, 0), ...momentLook(pose.tray, !!pose.inside, posture),
         ...(dressed.outfit && { outfit: dressed.outfit }) }
         : momentLook(pose.tray, !!pose.inside, posture);
-      const look = looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
+      const look = pose.companionDog ? lookModel("dog", poseId) : looks && lookModel(dressed ? "person" : looks(poseId), poseId, lookPose(posture), !!pose.child, moment,
         dressed?.profile ?? looks.profile?.(poseId), pose.task);
       const rest = restTagOf(pose.rest), walker: TrafficBody = { id: poseId, hardware, posture,
         idle: posture !== "standing" || (!pose.moving && !pose.stride) || pose.stage === "waiting" || pose.footFlow === "waiting" };
