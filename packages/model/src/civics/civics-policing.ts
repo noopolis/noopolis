@@ -233,7 +233,7 @@ export function verifyCameraReport(
     };
   }
   const confirmed = matchingIncidentRule(project, activeRules, subject, report.place, localPresence.activity);
-  if (!confirmed) {
+  if (!confirmed || confirmed.rule.id !== report.ruleId || localPresence.activity !== report.reportedActivity) {
     return {
       ...base,
       outcome: "false-positive-cleared",

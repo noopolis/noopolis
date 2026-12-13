@@ -130,12 +130,29 @@ export const policingConfigSchema = z.strictObject({
 });
 export type PolicingConfig = z.infer<typeof policingConfigSchema>;
 
+// A bounded browser experiment. The enactment time is a ballot deadline. A repeal is a sunset.
+export const hearingSchema = z.strictObject({
+  proposal: civicId,
+  members: z.array(z.strictObject({ actor: label(100), minimum: z.int().min(1).max(64) })).min(2).max(64),
+  evidence: z.array(z.strictObject({
+    actor: label(100), excerpt: label(240), kind: z.enum(["need", "capacity", "objection", "unverified", "context"]),
+  })).min(1).max(64),
+  // Activity intentions apply only while physically present. A new destination requests a real walk.
+  activities: z.array(z.strictObject({
+    actor: label(100), place: label(100), activity: z.enum(simulatedActivityKinds),
+    misreadAs: z.enum(simulatedActivityKinds).optional(),
+    leaveAfter: z.int().positive().optional(), destination: label(100).optional(),
+  })).max(64),
+});
+export type CouncilHearing = z.infer<typeof hearingSchema>;
+
 export const civicsSchema = z.strictObject({
   roles: z.array(civicRoleSchema).max(64),
   government: governmentSchema.optional(),
   rulebook: z.strictObject({ name: label(80), rules: z.array(civicRuleSchema).max(200) }),
   agenda: z.array(lawChangeSchema).max(500),
   policing: policingConfigSchema.optional(),
+  hearing: hearingSchema.optional(),
 });
 export type Civics = z.infer<typeof civicsSchema>;
 

@@ -169,6 +169,29 @@ export function checkCivics(project: CivicProject): void {
     if (rule.effect?.kind === "closed" && !places.has(rule.effect.place))
       throw Error("Rule " + rule.title + " closes " + rule.effect.place + ", which is not a place in this project.");
   }
+  const hearing = civics.hearing;
+  if (hearing) {
+    const proposal = civics.agenda.find(c => c.id === hearing.proposal);
+    if (proposal?.kind !== "enact" || proposal.rule.effect || proposal.rule.deontic !== "must-not")
+      throw Error("A hearing needs a proposed prohibition without routine effects.");
+    for (const change of civics.agenda) {
+      if (change === proposal) continue;
+      if (change.kind !== "repeal" || change.ruleId !== proposal.rule.id)
+        throw Error("Only a sunset may accompany a hearing.");
+    }
+    const unique = (rows: { actor: string }[]) => new Set(rows.map(row => row.actor)).size === rows.length;
+    if (![hearing.members, hearing.evidence, hearing.activities].every(unique)) throw Error("Duplicate hearing participant in a list.");
+    for (const { actor } of hearing.members) {
+      const member = people.get(actor);
+      if (!member || !mayAct(project, member, "enact")) throw Error("Only lawmakers can vote.");
+    }
+    for (const { actor } of hearing.evidence) if (!people.has(actor)) throw Error("Unknown hearing witness.");
+    for (const plan of hearing.activities) {
+      if (!people.has(plan.actor) || !places.has(plan.place) || (plan.destination && !places.has(plan.destination))
+        || Boolean(plan.destination) !== Boolean(plan.leaveAfter) || civics.policing?.assignments.some(a => a.officer === plan.actor))
+        throw Error("Invalid hearing activity or destination.");
+    }
+  }
   if (civics.policing) {
     const cameraIds = new Set<string>();
     for (const camera of civics.policing.cameras) {
