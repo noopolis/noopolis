@@ -43,7 +43,8 @@ export class TileFades<T> {
   // tile's share for lodFade: s in (0, 1] fading in, -s fading out, and 0 for a tile to leave out this frame. The tiles
   // fading out are added to `tiles`.
   frame(now: number, input: FadeInput<T>, tiles: Set<T>, keep: (key: number) => T | undefined): Map<T, number> {
-    const last = this.last, step = this.time === undefined ? 0 : Math.min(100, now - this.time) / this.ms;
+    // After a stall, resume the dissolve instead of skipping most of it in one paint.
+    const last = this.last, step = this.time === undefined ? 0 : Math.min(2 / FADE_STEPS, Math.max(0, now - this.time) / this.ms);
     this.last = input;
     this.time = now;
     const shares = new Map<T, number>();

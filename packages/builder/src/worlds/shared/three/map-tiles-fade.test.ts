@@ -62,6 +62,18 @@ describe("MapTiles crossfade", () => {
     for (const tile of panned.tiles) if (!before.has(tile)) expect(panned.fades?.has(tile)).toBe(false);
   });
 
+  it("limits the first detail change after a stalled frame to two dither steps", () => {
+    const clock = { now: 0 }, tiles = new MapTiles(city(), { slice: 1e9, fade: 250, now: () => clock.now });
+    settle(tiles, plan(5, 50, 50), clock);
+    settle(tiles, plan(3, 50, 50), clock);
+    clock.now += 105;
+    const frame = tiles.frame(plan(5, 50, 50));
+    const house = frame.tiles.find(tile => tile.level === 2)!;
+    expect(kept(frame.fades?.get(house)).size).toBe(2);
+    settle(tiles, plan(5, 50, 50), clock);
+    expect(tiles.pending).toBe(0);
+  });
+
   it("swaps at once without a fade", () => {
     const clock = { now: 0 }, tiles = new MapTiles(city(), { slice: 1e9, now: () => clock.now });
     settle(tiles, plan(5, 50, 50), clock);

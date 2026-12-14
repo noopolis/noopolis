@@ -130,6 +130,7 @@ export class MapTiles {
   private readonly fades: TileFades<MapTile> | null;
   private ready: boolean;
   private warmed = false;
+  private yielded = false;
   private boxGeneration = 0;
   private frameNumber = 0;
   private total = 0;
@@ -266,6 +267,9 @@ export class MapTiles {
     const standIns = new Set(first), over = (): boolean => this.now() - start > slice;
     // A tile half built in an earlier frame goes on first.
     const queue = [...new Set([...first, ...warm, ...later])].sort((a, b) => +this.building.has(b) - +this.building.has(a));
+    // If indexing spent this frame, keep drawing the coarse map. Never defer twice in a row.
+    this.yielded = !this.yielded && !first.length && !!tiles.size && !!(queue.length || missing.length) && over();
+    spent = this.yielded;
     for (const key of queue.concat(missing)) {
       if (this.resident.has(key)) continue;
       if ((full && !standIns.has(key)) || spent || (made && this.now() - start + this.typical > slice)) {
@@ -309,6 +313,7 @@ export class MapTiles {
     this.resident.clear();
     this.building.clear();
     this.fades?.clear();
+    this.yielded = false;
     this.total = this.waiting = 0;
     return tiles;
   }

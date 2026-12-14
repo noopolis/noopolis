@@ -16,6 +16,24 @@ const level = (size: number, from: number, log: string[], extra: Partial<TileLev
 });
 
 describe("MapTiles streaming", () => {
+  it("yields after expensive indexing while keeping coverage and making forward progress", () => {
+    let now = 0;
+    const log: string[] = [];
+    const tiles = new MapTiles({
+      left: 0, near: 0, width: 100, depth: 100,
+      step() { now += 6; },
+      levels: [level(100, 0, log, { until: 4 }), level(50, 4, log, { standIn: 0 })],
+    }, { slice: 4, now: () => now });
+    const view = plan(10, 25, 25);
+    tiles.frame(view);
+    expect(tiles.frame(view).tiles[0]?.level).toBe(0);
+    expect(log).toEqual(["100:0,0"]);
+    expect(tiles.pending).toBeGreaterThan(0);
+    tiles.frame(view);
+    expect(tiles.frame(view).tiles[0]?.level).toBe(1);
+    expect(tiles.pending).toBe(0);
+  });
+
   it("draws the stand-in, once, while its children are pending, and the children once they come in", () => {
     const log: string[] = [], loaded = new Set<string>();
     let generation = 0;
