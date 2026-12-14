@@ -3,7 +3,7 @@
 // today's robot models. Looks only: the same id always draws the same body, and nothing here moves it.
 import type { BodyLookId, BodyLookOf } from "@noopolis/model";
 import { cityMesh, materialRgb, type CityMesh } from "./city-mesh.ts";
-import { metres, gaitKinds, robotSeatHeight, type BodyGait, type Palette, type PhoneScreen, type Prop } from "../layout/index.ts";
+import { catTune, metres, gaitKinds, robotSeatHeight, type BodyGait, type Palette, type PhoneScreen, type Prop } from "../layout/index.ts";
 import { finishLookMesh, horseCoats, idHash, lookMesh, paletteOf, pickOf, pigeonGreys, robotPaints, type LookDraw, type MeshSink } from "./look-kit.ts";
 import { personModel, type PersonPose } from "./look-people.ts";
 import type { Carry } from "./people-motion.ts";
@@ -144,7 +144,7 @@ function build(look: Exclude<BodyLookId, "robot">, id: string, pose: LookPose, c
     }
     case "cat": {
       const kind = pickOf(catCoats, id, 4), { coat, palette } = catCoat(kind, id);
-      return shaped("cat/" + kind, "cat", [g.trot, .25], (m, pose, near) => drawCat(m, kind, pose, near), catMarking(kind), coat,
+      return shaped("cat/" + kind, "cat", [g.trot, catTune], (m, pose, near) => drawCat(m, kind, pose, near), catMarking(kind), coat,
         catScale(kind), palette, catLegs);
     }
     case "horse": {

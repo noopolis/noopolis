@@ -85,12 +85,15 @@ function skull(person: Person, [ahead, height, across]: Triple): Triple {
   const size = kid ? .82 : .75;
   const bridge = Math.max(0, ahead - .094) * ({ broad: .05, button: -.18, long: .17, straight: 0, small: -.22 }[person.nose]);
   const jaw = Math.exp(-(((level - .15) / .2) ** 2)), cheek = Math.exp(-(((level - .4) / .135) ** 2));
-  const full = kid ? .044 : aged ? -.028 : person.shape === "round" ? .032 : .012;
-  const flare = 1 + (square ? .19 : aged ? .05 : kid ? .03 : -.012) * jaw + full * cheek;
+  const full = kid ? .044 : aged ? -.028 : person.shape === "round" ? .046 : .027;
+  const flare = 1 + (square ? .19 : aged ? .05 : kid ? .03 : .036) * jaw + full * cheek;
   const chin = square ? .003 * jaw : kid ? -.003 * jaw : 0;
   const plane = (aged ? -.002 : kid ? .001 : 0) * cheek * Math.exp(-(((Math.abs(across) - .04) / .021) ** 2));
+  // Ease the square edge of the bottom ring into the sides of the chin.
+  const taper = Math.max(0, 1 - level / .14) ** 2;
+  const round = Math.min(1, Math.abs(across) / .026) ** 2;
   return [.01 + (center + (ahead + bridge + plane + chin - old) * depth / originalDepth - .01) * size,
-    .8 + (line - .8) * size, across * width * .96 / originalWidth * size * flare];
+    .8 + (line - .8) * size + .0027 * taper * round, across * width * .96 / originalWidth * size * flare * (1 - .18 * taper)];
 }
 
 // The bones of a part's points as the drawing set them, kept as a buffer of two floats a corner, in face order, for the
@@ -156,7 +159,7 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const offset = sitting ? rest.joints[bone.pelvis]![1] - .42 : 0;
   // Keep the crown fixed while fitting the face, hair, hats and spectacles as a unit.
   const fit = person.age === "child" ? 1 : person.shape === "round" ? .99 : person.shape === "long" ? .87 : .905;
-  const breadth = person.age === "child" ? 1 : .81;
+  const breadth = person.age === "child" ? 1 : .89;
   const crown = sitting || person.age === "child" ? .954 : .983;
   const headMap = ([ahead = 0, height = 0, across = 0]: Point): Triple => lying
     ? [height - .56, .164 + ahead, -across] : [.015 + (ahead - .01) * breadth, crown + (height - .954) * fit + offset, across * breadth];
@@ -178,11 +181,12 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
   const outfitKey = outfit ? "/" + [outfit.set, outfit.glow].join(",") : "";
   const part = (name: string, variant = "", onHead = false): CityMesh => {
     let coordinates: WeakMap<Point, Point> | undefined;
+    const fittedLeg = name === "legs" && person.presents === "woman" && person.age === "adult" && pose === "standing";
     const authored = name.startsWith("figure") || name === "legs-heels";
     const fitted = authored || name === shape || name === "legs" || name === "waist" || name === "untucked" || name === cut || name === "apron";
     const repaint = underwear && !authored && lingeriePaint(name, underwear.stockings);
     const mesh = weightedPart((onHead && !sitting ? level + "/" + pose + "/" : key)
-      + name + variant + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
+      + name + variant + (fittedLeg ? "/woman" : "") + (person.diner ? "/diner" : "") + (repaint ? "/lingerie" + underwear.stockings : "") + (name.startsWith("figure") ? outfitKey : ""), base, (sink, weights) => {
       const source = file.meshes.get(name);
       if (!source) throw new Error("Missing person mesh: " + name);
       const { indices, positions, partOf, fields } = source;
@@ -208,6 +212,18 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           raw[0] *= 1 + .59 * cuff;
           raw[2] += (raw[2] - Math.sign(raw[2]) * .051) * .59 * cuff;
         }
+        if (fittedLeg && (source.parts[partOf[index]!] === "lower" || source.parts[partOf[index]!] === "shin")) {
+          // Follow the centre of each femur. Let the trouser hem meet the
+          // shoe and preserve the common loop on both sides of the knee.
+          const y = raw[1], sign = Math.sign(raw[2]);
+          const thigh = Math.exp(-(((y - .341) / .075) ** 2));
+          const calf = Math.exp(-(((y - .157) / .071) ** 2));
+          const aboveHem = Math.min(1, Math.max(0, (y - .052) / .055));
+          const lean = person.physique === "slim" ? .185 : person.physique === "heavy" ? .04 : .12;
+          const taper = (lean * thigh + .13 * calf) * aboveHem;
+          raw[2] += (.051 * sign - raw[2]) * taper + sign * .002 * thigh;
+          raw[0] *= 1 - .42 * taper;
+        }
         if (fitted && person.physique !== "average") fitBuild(raw, build);
         let value: Triple = [raw[0] * depth, raw[1], raw[2] * width];
         if (name === "head") value = headMap(skull(person, raw));
@@ -224,6 +240,15 @@ export function authoredPerson(person: Person, frame: Frame, pose: PersonPose, s
           if (name === "shoulder") value[1] += .022 * Math.max(0, Math.min(1, (y - .52) / .23));
           else if (name === "tote" || name === "briefcase") value[1] += .02;
           else value[1] = stature(y, name.startsWith("arms"));
+          // Blend the upper arm into the shoulder cap. Taper the trapezius
+          // only above the straps so the two fabric edges remain seated.
+          if (authored && name.startsWith("figure")) {
+            const neck = Math.max(0, Math.min(1, (value[1] - .812) / .026));
+            const edge = Math.max(0, Math.min(1, (Math.abs(value[2]) / width - .075) / .024));
+            value[2] *= 1 - .135 * neck - .078 * edge * Math.max(0, Math.min(1, (value[1] - .768) / .028));
+          } else if (name === "arms-bare") {
+            value[1] += .008 * Math.max(0, Math.min(1, (value[1] - .762) / .04));
+          }
         }
         if (close && name === "head" && !lying && raw[1] < .874) {
           const weight = Math.min(.98, (.874 - raw[1]) / .012) * Math.max(0, Math.min(1, (raw[0] + .02) / .084));

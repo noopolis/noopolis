@@ -16,7 +16,6 @@ FACES = {
     "terrier": (.537,.167,.193,.363,"fold",.587),
     "dalmatian": (.549,.111,.187,.369,"drop",.796),
     "spaniel": (.633,.208,.28,.351,"plume",1.283),
-    "cat": (.55,.205,.211,.317,"up",.68),
 }
 
 
@@ -42,9 +41,8 @@ def collar(skin, section):
 def portrait(skin, x, y):
     fit = skin.fit
     name = skin.name
-    feline = name == "cat"
     dome, stop, drop, spread, style, length = FACES[name]
-    skull, half = fit["skull"]*(1.286 if feline else 1.237), fit["headW"]*.672
+    skull, half = fit["skull"]*1.237, fit["headW"]*.672
     if name == "frenchie":
         half *= .87
     if name in ("retriever","husky","shepherd"):
@@ -68,7 +66,7 @@ def portrait(skin, x, y):
     skin.oval("nose", (nose+.026*skull,nose_y,0), (.112*skull,.105*skull,.735*muzzle), 14, 7)
     for side in (-1, 1):
         ear(skin, side, x, y, skull, half, style, length)
-        eye(skin, side, x, y, skull, half, spread, feline)
+        eye(skin, side, x, y, skull, half, spread)
         if not skin.near:
             continue
         skin.oval("nostril", (nose+.114*skull,nose_y+.008*skull,side*.333*muzzle),
@@ -81,21 +79,16 @@ def portrait(skin, x, y):
                           (x+.478*skull,y-.162*skull,side*muzzle*1.01,.021*skull),
                           (nose-.082*skull,y-(drop-.082)*skull,side*muzzle*.872,.019*skull),
                           (nose+.049*skull,y-(drop-.099)*skull,side*muzzle*.562,.01*skull)], 6)
-        if feline:
-            for index in range(5):
-                skin.path("whisker", [(nose-.125*skull,y-(.08+.029*index)*skull,side*.73*muzzle,.0009),
-                                      (nose+.013*skull,y-(.049+.046*index)*skull,side*.476*skull,.00065),
-                                      (nose+(.21-.058*index)*skull,y-(.012+.113*index)*skull,side*.986*skull,.00014)], 4)
     if name == "poodle":
         skin.oval("head", (x-.101*skull,y+.465*skull,0), (.561*skull,.395*skull,half*1.092), 16, 10)
 
 
-def eye(skin, side, x, y, skull, width, spread, feline):
+def eye(skin, side, x, y, skull, width, spread):
     x += .265*skull
     y += .136*skull
     z = width*spread*2.114
-    size = skull*(.127 if feline else .083)
-    turn = side*(.53 if feline else .85)
+    size = skull*.083
+    turn = side*.85
     def lens(paint, distance, radius, height, up=0, across=0):
         skin.oval(paint, (x+size*(math.cos(turn)*distance-math.sin(turn)*across),
                           y+size*up, side*z+size*(math.sin(turn)*distance+math.cos(turn)*across)),
@@ -107,7 +100,7 @@ def eye(skin, side, x, y, skull, width, spread, feline):
     if not skin.near:
         return
     lens("eye",.122,1,.902)
-    lens("pupil",.221,.342 if feline else .669,.8 if feline else .674)
+    lens("pupil",.221,.669,.674)
     lens("glint",.403,.205,.177,.34,-side*.107)
 
 
@@ -154,10 +147,6 @@ def tail(skin, height):
                      (-.427,radius,.1,radius*.861),(-.365+length*.365,radius,.154,.004)])
     elif kind == "stub":
         rows += [(-.39,height-.014,0,radius),(-.389-length*.68,height-.05,0,.007)]
-    elif kind == "cat":
-        rows += [(-.442,height+.038,0,radius),(-.51,height+.16,.018,radius*.884),
-                 (-.506,height+length*.743,.043,radius*.842),(-.466,height+length*.964,.062,radius*.787),
-                 (-.402,height+length,.067,radius*.711),(-.38,height+length-.028,.059,.009)]
     elif kind == "curl":
         rows += [(-.417,height+.04,0,radius*1.136),(-.454,height+.114,0,radius*1.312),
                  (-.443,height+.203,.016,radius*1.39),(-.391,height+.257,.026,radius*1.481),

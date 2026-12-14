@@ -15,6 +15,8 @@ export type CoatMarking = "none" | "saddle" | "chest" | "points" | "spots" | "pa
 
 export interface Coat {
   marking: CoatMarking;
+  // The cat mesh stores a second threshold in the face mask for the Siamese points.
+  feline?: true;
   // The inside of an upright ear and the nose, which a coat does not paint.
   earIn?: string;
   nose?: string;
@@ -34,7 +36,8 @@ function furOf(coat: Coat, part: string, pattern: number, patches: number, under
     case "saddle": return part === "muzzle" || part === "ear" || (part === "body" || part === "neck" || part === "tail") && under < .4 ? mark : tinted;
     case "chest": return under > .64 || part === "foot" || part === "muzzle" && under > .5 ? mark : tinted;
     case "socks": return part === "foot" || part === "muzzle" && under > .6 ? mark : tinted;
-    case "points": return part === "ear" || part === "muzzle" || part === "foot" || part === "tail" ? mark : tinted;
+    case "points": return part === "ear" || part === "foot" || part === "tail" ||
+      ((part === "head" || part === "leg") && under > .29) ? mark : tinted;
     case "mask": return part === "muzzle" || part === "ear" ? mark : tinted;
     // Patches gather on the head and ears; the body keeps only a few.
     case "patches": return patches > (part === "head" || part === "ear" ? .5 : .72) ? mark : patches < .26 ? second : tinted;
@@ -104,6 +107,20 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
     surface[uv] = fibre ? (66 + 11 * Math.min(1, Math.max(0, (x + .85) * .61))) / 256 : .125;
     surface[uv + 1] = fibre ? (2 + 27 * under) / 128 : .125;
     surface[uv + 2] = fibre ? .83 : name === "eye" || name === "pupil" ? .19 : .48;
+    if (name === "street") {
+      // The study bakes literal RGB for facial features and a dye number plus intensity for fur.
+      const dye = Math.round(under * 255), at = corner * 6 + 3;
+      if (dye) {
+        const light = Math.max(.01, 2 * fields[offset]!);
+        vertices[at] = dye === 1 ? -light : dye - 1;
+        vertices[at + 1] = dye === 1 ? 0 : -light;
+        vertices[at + 2] = 0;
+        surface[uv + 2] = .83;
+      } else {
+        for (let j = 0; j < 3; j++) vertices[at + j] = fields[offset + j]!;
+      }
+      continue;
+    }
     if (!animal || name === "tail" && coat.mane) continue;
     let paint = furOf(coat, name, fields[offset + 1]!, fields[offset + 2]!, under);
     if (coat.marking === "spots") {
@@ -128,7 +145,7 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
     if ((coat.marking === "chest" || coat.marking === "tricolor") && name === "head" && x > .478 && Math.abs(z) < .028)
       paint = coat.marking === "chest" ? mark : tinted;
     let pigment = paint === tinted ? 0 : paint === mark ? 1 : 2;
-    if (name === "body" || name === "neck" || name === "leg") {
+    if (name === "body" || name === "neck" || name === "leg" || (coat.feline && name === "head")) {
       if (coat.marking === "patches") {
         const patches = fields[offset + 2]!;
         const fade = name === "leg" ? Math.max(0, .39 - y) * 18 : 0;
@@ -137,8 +154,9 @@ export function coatSurface(mesh: CityMesh, source: GlbMesh, coat: Coat): void {
       if (coat.marking === "chest") pigment = edge((under - .64) * 5);
       if (coat.marking === "saddle") pigment = edge((.41 - under) * 5);
       if (coat.marking === "tricolor") pigment = under < .38 ? 2 : edge((.62 - under) * 6);
-      if (coat.marking === "stripes") pigment = edge((fields[offset + 1]! - .58) * 3) * Number(under < .82);
+      if (coat.marking === "points" && name !== "body") pigment = edge((under - .29) * 4);
     }
+    if (coat.marking === "stripes") pigment = edge((fields[offset + 1]! - .58) * 3) * Number(under < .82);
     const normal = corner * 3, at = corner * 6 + 3;
     const light = fields[offset]! * 1.3 * (.94 - .11 * normals[normal + 1]!);
     vertices[at] = pigment || -light;

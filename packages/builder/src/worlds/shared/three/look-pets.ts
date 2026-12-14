@@ -84,7 +84,7 @@ const catColors: Readonly<Record<CatCoat, readonly (readonly [string, string, st
 };
 const catEyes = ["#8fb14a", "#d9b23a", "#5a9ac8", "#c98a3a"] as const;
 /** How a cat's coat is marked on its authored model: a pink nose and inner ears on pale coats. */
-export const catMarking = (coat: CatCoat): Coat => ({ marking: { ...cat, ...catLooks[coat] }.marking, earIn: "#d9a49c",
+export const catMarking = (coat: CatCoat): Coat => ({ marking: { ...cat, ...catLooks[coat] }.marking, feline: true, earIn: "#d9a49c",
   nose: coat === "siamese" || coat === "tuxedo" || coat === "solid" ? "#3a2c2a" : "#c98078" });
 
 // The last four slots feather both marking colours into the coat at the edges of a patch.
@@ -102,7 +102,8 @@ function coatOf(coats: readonly (readonly [string, string, string?])[], eyeList:
     ...transitions(coat, first), ...transitions(coat, extra ?? first)]) };
 }
 export const dogCoat = (breed: DogBreed, id: string): { coat: string; palette: Palette } => coatOf(dogCoats[breed], ["#3a2618", "#5a3a22", "#2a1c14"], id);
-export const catCoat = (kind: CatCoat, id: string): { coat: string; palette: Palette } => coatOf(catColors[kind], catEyes, id);
+export const catCoat = (kind: CatCoat, id: string): { coat: string; palette: Palette } =>
+  coatOf(catColors[kind], kind === "siamese" ? [catEyes[2]] : catEyes, id);
 
 function ears(m: MeshSink, p: Pet, hx: number, hy: number, sides: number): void {
   const r = p.headR;

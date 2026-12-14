@@ -35,16 +35,26 @@ def leg_angles(fine):
             + [math.pi - start + (math.pi + 2 * start) * i / inner for i in range(1, inner)])
 
 
+# Fractions of stature from the adult ANSUR II hip-breadth 20-40% band
+# measurements. Invert the standing leg scale before authoring.
+HIP = .2091 / 2
+RISE = .24 + (.4818 - .282) * .21 / .23
+
+
 def opening(angle, side):
     # The outer arc maps to half the pelvis. Both inner arcs follow the same
     # centre line, in the same bone, down to the lowest point of the gusset.
     t = (angle + math.pi / 3) / (5 * math.pi / 3)
-    if t >= 1 or t <= 0:
+    if t >= 1 - 1e-8 or t <= 1e-8:
         u = 2 * math.cos(angle)
-        return .056 * u, .406 + .022 * u * u, 0, 1
+        return .047 * u, RISE + .009 * u * u, 0, 1
     c, s = math.cos(math.pi * t), math.sin(math.pi * t)
-    x = (.056 + .024 * s) * c - .006 * s
-    return x, .428 + .047 * s ** 1.65, side * .109 * s, 1
+    # Rise from the gusset around the front of the hip. The back covers
+    # more of the seat. Both halves share the same central endpoints.
+    y = RISE + .009 + .041 * s ** 1.53 * (1 + .77 * c)
+    x = (.047 + .026 * s ** .7) * c - .004 * s
+    x -= .021 * max(0, -c) * mound(s, .46, .38)
+    return x, y, side * HIP * s, 1
 
 
 def brief_edge(angles):
@@ -75,8 +85,8 @@ def torso_rows(fine, full):
         (.49, -.005, .071, hips * .976, (1, 2, .12)),
         (.498, -.004, .07, hips * .946, (1, 2, .2)),
         (.511, -.003, .068, hips * .895, (1, 2, .24)),
-        (.532, -.002, .062, waist * 1.075, (1, 2, .4)),
-        (.555, -.003, .058 + .005 * extra, waist, (1, 2, .78)),
+        (.532, -.002, .062, waist * 1.12, (1, 2, .4)),
+        (.555, -.003, .058 + .005 * extra, waist * 1.036, (1, 2, .78)),
         (.584, -.002, .061, rib * .957, 2),
         (.621, .001, .066, rib, 2),
         (.628, .002, .066, rib, 2),
@@ -115,7 +125,19 @@ def fitted_torso(model, name, full):
             c = math.cos(angle)
             y = level
             if index < 4:
-                y -= .01 * c * c
+                # The waistband dips in front and rises over the hips.
+                dx, low, dz, _ = bottom[len(points)]
+                top = .509 - .026 * max(0, c) ** 2 - .011 * max(0, -c) ** 2
+                if index < 3:
+                    t = (.43, .76, 1)[index]
+                    tx = -.004 + .07 * c - .009 * max(0, -c) * mound(abs(math.sin(angle)), .44, .37)
+                    tz = (.096 + .002 * full) * math.sin(angle)
+                    bulge = math.sin(math.pi * t)
+                    x = dx + t * (tx - dx) + c * bulge * (.003 if c > 0 else .005)
+                    z = dz + t * (tz - dz) + .002 * math.sin(angle) * bulge
+                    points.append((x, low + (top - low) * t, z, joint))
+                    continue
+                y = .518 - .015 * max(0, c) ** 2
             if 7 <= index <= 12:
                 low = .619 + .011 * (1 - max(0, c))
                 top = bra_line(angle, full)
@@ -125,6 +147,18 @@ def fitted_torso(model, name, full):
                 y = .68 + .033 * max(0, c)
             relief = .0007 if index < 3 or 8 <= index <= 12 else 0
             points.append(torso_point(angle, y, ahead, depth, width, joint, full, relief))
+        if model.fine and index in (4, 5, 6, 7):
+            # Two tangent handles keep the arc from the hip crest to the
+            # waist smooth, including after the height remap in the viewer.
+            a, b = rows[-1], points
+            mid = []
+            for u, v, angle in zip(a, b, angles):
+                y = .5 * (u[1] + v[1])
+                z = .5 * (u[2] + v[2]) + math.sin(angle) * (.00018 if index == 4 else -.00056)
+                x = .5 * (u[0] + v[0]) - .00062 * math.cos(angle)
+                mid.append((x, y, z, {4: (1, 2, .32), 5: (1, 2, .59), 6: (1, 2, .89), 7: 2}[index]))
+            rows.append(mid)
+            paints.append(["skin"] * count)
         if model.fine and index in (10, 11, 12, 13, 14):
             # Follow the rib cage across the changing height of the cup.
             mid = []
@@ -223,16 +257,16 @@ def heeled_legs(model):
             (.148, -.009, *leg_section(.148), knee),
             (.179, -.007, *leg_section(.179), knee),
             (.206, .001, *leg_section(.206), knee),
-            (.227, .009, *leg_section(.227), (knee, hip, .25)),
-            (.24, .012, *leg_section(.24), (hip, knee, .5)),
-            (.266, .012, *leg_section(.266), (hip, knee, .15)),
+            (.227, .008, *leg_section(.227), (knee, hip, .25)),
+            (.24, .01, *leg_section(.24), (hip, knee, .5)),
+            (.266, .011, *leg_section(.266), (hip, knee, .15)),
             (.295, .009, *leg_section(.295), hip),
             (.331, .007, *leg_section(.331), hip),
             (.364, .002, *leg_section(.364), (hip, 1, .075)),
             (.392, -.001, *leg_section(.392), (hip, 1, .38)),
         ]
         if model.fine:
-            rings = list(shape_rings(rings, .018))
+            rings = list(shape_rings(rings, .012))
         else:
             rings = [rings[i] for i in (0, 1, 4, 7, 10, 12)]
         rows = []
@@ -241,9 +275,50 @@ def heeled_legs(model):
             for a in angles:
                 c, s = math.cos(a), math.sin(a)
                 x, z = leg_point(ahead + depth * c, y, across + side * width * s, a * side, side)
-                ring.append((x, y - .007 * c if joint == ankle else y, z, joint))
+                # Keep the patella in line with the ankle. The thigh widens
+                # laterally first, then turns in under the seat. Lift the
+                # outer loops to follow the opening and keep a curved inseam.
+                outer = (1 + s) * .5
+                calf = mound(y, .166, .058)
+                thigh = min(1., max(0., (y - .238) / .094))
+                radius = (z - across) * (1 - .098 * calf - .114 * thigh - .059 * mound(y, .24, .034))
+                z = across + radius + side * (.002 * thigh - .002 * mound(y, .236, .032))
+                x = ahead + (x - ahead) * (1 + .026 * calf + .04 * thigh)
+                # Round the knee cap and fill the medial quadriceps above
+                # it. The silhouettes of the thigh and shin turn in at
+                # different heights on the inside and outside of the leg.
+                x -= .0027 * max(0, c) * mound(y, .24, .012)
+                x += .0019 * max(0, c) * mound(y, .227, .01)
+                z += side * (.0011 * mound(y, .24, .027) - .0022 * max(0, -s) * mound(y, .273, .033))
+                upper = max(0, (y - .295) / .097) ** 1.6
+                h = y + upper * (.031 * outer ** 1.65 + .003)
+                x -= upper * .017 * max(0, -c) * (.8 + .2 * s)
+                z += side * .003 * upper * outer
+                z -= side * (.0011 * mound(y, .33, .035) + .002 * mound(y, .182, .034))
+                # Carry the last two thigh sections into the opening.
+                # This avoids a flat triangular fan beneath the briefs.
+                if upper > 0:
+                    tx, ty, tz, _ = opening(a, side)
+                    blend = upper * .39
+                    z += (tz - z) * blend
+                    x += (tx - x) * blend
+                    h += (ty - h) * blend * .54
+                ring.append((x, h - .007 * c if joint == ankle else h, z, joint))
             rows.append(ring)
         rows.append([opening(a, side) for a in angles])
+        if model.fine:
+            # Relax the inner rings without moving the shared borders.
+            for _ in range(2):
+                new = [rows[0]]
+                for a, b, c in zip(rows, rows[1:], rows[2:]):
+                    ring = []
+                    for left, point, right in zip(a, b, c):
+                        t = (point[1] - left[1]) / (right[1] - left[1])
+                        def relax(k):
+                            return .61 * point[k] + .39 * ((1 - t) * left[k] + t * right[k])
+                        ring.append((relax(0), point[1], relax(2), point[3]))
+                    new.append(ring)
+                rows = new + [rows[-1]]
         if side < 0:
             rows = [list(reversed(row)) for row in rows]
         paints = [["skin"] * len(angles)] * len(rings)

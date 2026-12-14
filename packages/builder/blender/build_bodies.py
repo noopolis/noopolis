@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from quadrupeds import SPECIES, fitted
 from canine import pet
+from feline import cat, pigment
 from equine import horse
 from body_glb import write_glb
 from body_mesh import Skin
@@ -44,8 +45,7 @@ def fields(skin, part, point):
     patches = .55+.24*math.sin(13*x+11*z)+.187*math.cos(14*y-7*z)
     pattern = 0
     if skin.name == "cat":
-        phase = y*6 if part=="tail" or (part in ("leg","foot") and y<leg) else z*13 if part == "head" else x*6.8+z*.83
-        pattern = .5+.5*math.cos(math.tau*phase+math.sin(13*y+6*z))
+        return pigment(skin,part,point,shade,patches)
     if skin.name == "dalmatian":
         # Regularly distributed spots with displaced centres. The midline wraps over the back.
         column, row = x*9.4, (y+abs(z)*.46)*9.4
@@ -61,7 +61,7 @@ def build(name, directory):
     for pose in ("standing","lying","sleeping"):
         for near in (True,False):
             skin = Skin(fit, pose, near)
-            (horse if name == "horse" else pet)(skin)
+            {"horse": horse, "cat": cat}.get(name, pet)(skin)
             prims = skin.export(fields)
             count = sum(len(part[3]) for part in prims)
             if not near and count >= 420:

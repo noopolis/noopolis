@@ -14,7 +14,6 @@ BUILDS = {
     "terrier": (.33,.03,.98,.89,.86,.46,.409),
     "dalmatian": (.34,.04,1,.84,.83,.52,.414),
     "spaniel": (.2,.08,1,.94,1,.41,.405),
-    "cat": (.23,.02,.94,.93,.84,.32,.412),
 }
 
 
@@ -72,7 +71,7 @@ def pet(skin):
             skin.subdivide()
         for paw in paws:
             paw_shape(skin,*paw)
-    if skin.near and skin.name != "cat":
+    if skin.near:
         collar(skin, sections[3] if skin.low else nape[2])
     portrait(skin, hx, hy)
     tail(skin, low+depth*(.816-slope))
@@ -134,5 +133,5 @@ def paw_shape(skin, x, z, paw):
         cx = x+paw*(1.011-.139*abs(digit))
         cz = z+digit*paw*.365
         skin.oval("foot", (cx,paw*.331,cz), (paw*.458,paw*.325,paw*.236), 8, 5, turn=digit*.12)
-        if skin.fine and skin.name != "cat":
+        if skin.fine:
             skin.oval("claw", (cx+paw*.389,paw*.193,cz+digit*paw*.025), (paw*.151,paw*.078,paw*.065), 6, 4, tilt=-.36)

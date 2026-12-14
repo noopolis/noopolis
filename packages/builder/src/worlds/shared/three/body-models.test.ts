@@ -88,6 +88,24 @@ test("close faces have nostrils, sleeping eyes have shut lids, and cats have whi
   }
 });
 
+test("the cat keeps a short muzzle, a small nose and two raised ear tips in every pose", async () => {
+  await preloadBodyModels(["cat"]);
+  const cat = loadedBodyModels("cat");
+  for (const pose of poses) {
+    const mesh = bodyMesh(cat, pose + "/near")!;
+    const head = partPoints(mesh, "head"), nose = partPoints(mesh, "nose"), ears = partPoints(mesh, "ear");
+    const width = Math.max(...head.map((p) => Math.abs(p[2]))) * 2;
+    const crown = Math.max(...head.map((p) => p[1]));
+    assert.ok(width > 0 && nose.length > 0);
+    assert.ok(Math.max(...nose.map((p) => Math.abs(p[2]))) < width * .1, pose + " nose is under a fifth of head width");
+    const forward = Math.max(...nose.map((p) => p[0])) - Math.max(...head.map((p) => p[0]));
+    assert.ok(forward > 0 && forward < width * .04, pose + " nose sits at the whisker pads");
+    for (const side of [-1, 1]) {
+      assert.ok(ears.some(([, y, z]) => y > crown + width * .16 && z * side > width * .38), pose + " ear " + side);
+    }
+  }
+});
+
 test("the looks draw the authored animals once their files are in, light enough for crowds", async () => {
   await preloadBodyModels(files);
   assert.ok(bodyModels("far") && bodyModelsVersion() > 0);
@@ -118,4 +136,35 @@ test("the horse reaches 1.6 m at its withers and tracks distance even when the r
     return trafficPoint([-.27, 0, -.086], { ...walker, turn: [1, 0] })[0]!;
   };
   assert.ok(Math.abs(contact(.01) - contact(.11)) < 1e-7);
+});
+
+test("the street plants each cat's rear paw as the camera sees the close or distant mesh", async () => {
+  await preloadBodyModels(["far", "cat"]);
+  const contact = (distance: number, close: boolean) => {
+    const [walker] = trafficInstances([{ id: "tabby", mode: "walk", at: [distance, 0, 0], moving: true, step: 0, groundDistance: distance }],
+      "modern", {}, undefined, () => "cat");
+    assert.ok(walker?.body?.look && walker.step >= 2);
+    const mesh = close ? walker.body.look.near[0]! : walker.body.look.mid;
+    return trafficPoint([-.288, 0, -.065], { ...walker, mesh, turn: [1, 0] });
+  };
+  for (const close of [false, true]) {
+    const heel = contact(0, close);
+    for (let i = 1; i <= 12; i++) {
+      const at = contact(i * .01, close);
+      assert.ok(Math.abs(at[0] - heel[0]) < 1e-6 && at[1] < 1e-6);
+    }
+  }
+});
+
+test("every close street dog loads its fitted head and keeps a separate low cost crowd body", async () => {
+  await preloadBodyModels(files);
+  for (const name of animals.filter(n=>n !== "horse" && n !== "cat")) {
+    const dog = bodyMesh(loadedBodyModels(name),"street/near");
+    assert.ok(dog && dog.indices.length > 30000, name);
+    assert.ok(dog.fields.every(Number.isFinite));
+    assert.ok(dog.positions.every(Number.isFinite));
+  }
+  const model = lookModel("dog","park-dog.test")!;
+  assert.ok(model.near[0]!.vertexCount > 30000);
+  assert.ok(model.mid.vertexCount < 1260);
 });

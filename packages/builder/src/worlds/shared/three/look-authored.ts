@@ -18,17 +18,18 @@ export interface Authored {
 /** An animal of a model file in a coat, or undefined until any of its models has loaded. */
 export function authoredAnimal(file: string, coat: Coat): Authored | undefined {
   const far = bodyModels("far"), own = loadedBodyModels(file);
+  const close = (pose: PetPose) => (pose === "standing" ? bodyMesh(own, "street/near") : undefined) ?? bodyMesh(own, pose + "/near");
   if (!far && !own) return undefined;
   return {
     tag: "@" + (far ? "f" : "") + (own ? "o" : ""),
     finish(mesh, pose) {
-      const source = bodyMesh(own, pose + "/near");
+      const source = close(pose);
       if (source) coatSurface(mesh, source, coat);
     },
     draw(m, pose, near) {
       // Drawing close starts the animal's own file loading.
       if (near && !own) bodyModels(file);
-      const parts = (near ? bodyMesh(own, pose + "/near") : undefined) ?? bodyMesh(far, file + "/" + pose + "/mid") ?? bodyMesh(own, pose + "/near");
+      const parts = (near ? close(pose) : undefined) ?? bodyMesh(far, file + "/" + pose + "/mid") ?? bodyMesh(own, pose + "/near");
       if (parts) drawGlbAnimal(m, parts, coat);
     },
   };

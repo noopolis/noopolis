@@ -1,6 +1,7 @@
 import { test } from "vitest";
 import assert from "node:assert/strict";
 import { gaitKinds, gaitPoint, robotGait } from "./body-gait.ts";
+import { baristaTasks } from "./barista-gait.ts";
 import { trafficPoint } from "./traffic-render.ts";
 import { walkArmSwing, walkFootLift, walkLegSwing, walkStepBob } from "./walk-gait.ts";
 import type { Point } from "./scene-camera.ts";
@@ -29,7 +30,9 @@ test("the robot walks exactly as before, with or without a gait", () => {
 
 test("every gait stands still at rest and moves once it walks", () => {
   for (const kind of Object.values(gaitKinds)) {
-    for (const p of points) assert.deepEqual(gaitPoint(p, 0, [kind, 1]).map((n) => Math.round(n * 1e9) / 1e9), p.map((n) => Math.round(n * 1e9) / 1e9));
+    // A counter bot at task 1 is grinding even at the middle of its stroke.
+    const tune = kind === gaitKinds.barista ? baristaTasks.idle : 1;
+    for (const p of points) assert.deepEqual(gaitPoint(p, 0, [kind, tune]).map((n) => Math.round(n * 1e9) / 1e9), p.map((n) => Math.round(n * 1e9) / 1e9));
     assert.ok(points.some((p) => gaitPoint(p, .8, [kind, 1]).some((n, i) => Math.abs(n - p[i]!) > 1e-3)), "gait " + kind + " moves");
   }
 });
