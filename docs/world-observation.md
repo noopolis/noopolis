@@ -42,3 +42,44 @@ Test the same scene and tick from a direct camera and an identical CCTV pose.
 Check matching visible people, actions and objects. Open overlapping feeds,
 close one, and verify one simulation update per tick with full detail retained.
 Check that access removal closes the feed for that viewer.
+
+## Instruments for simulation administrators and external agents
+
+An instrument is a read-only measurement outside the simulated society.
+A probe specifies the evidence it collects or the condition it tests.
+Measure is the workspace for installing instruments, inspecting results
+and comparing runs. The following catalog is proposed.
+
+Weather stations and CCTV are services inside the world. Their outputs
+can affect decisions. An external instrument can score a weather agency's
+predictions or audit camera reports without giving residents new knowledge.
+Replaying recorded observations must never activate a camera. If a measurement
+needs finer simulation detail, declare that requirement before running and
+mark gaps in earlier evidence as unknown.
+
+Each instrument defines a question, scope, evidence source, sampling rule
+(on event, each tick or every N ticks), units, denominator and views. Link
+each chart point to its tick and supporting records. External agents must
+be able to read the same results as the administrator. Keep interventions
+such as planting a rumor separate from observations.
+
+| Instrument | Question | View |
+|---|---|---|
+| Memetics | How far and how fast did a claim spread, and how did it change? | Transmission graph, reach curve and message comparison |
+| Mobility | Where do trips stall? | Travel times and congestion map |
+| Social mixing | Which groups meet, and which remain isolated? | Contact matrix and encounter timeline |
+| Economy | Who gains or loses purchasing power? | Income distribution and price trends |
+| Public services | Who waits longest for care or transport? | Wait percentiles and unmet demand by area |
+| Forecast quality | How accurate were forecasts at each lead time? | Issued forecast against observed weather |
+| Policy outcomes | What changed after a rule took effect? | Matched runs with and without the rule |
+
+For the lockdown example, follow the invitation to applaud at 20:00.
+Track delivery, observed exposure, explicit belief, retransmission and
+participation separately. Watch the chain from television to group chat
+to a conversation on the stairs. Show competing sources when attribution
+is uncertain. An attendee may have joined without receiving the message.
+Count each resident once for reach. Count repeat exposures separately.
+
+Verify a read-only instrument by replaying the same recorded run twice.
+Results must agree. For a live instrument, compare the state and event
+hashes with and without measurement under the same seed and inputs.
