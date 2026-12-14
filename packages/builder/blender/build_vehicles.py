@@ -11,7 +11,8 @@ from body_glb import write_glb
 from fleet_mesh import wheel_model
 from fleet_rescue import ambulances, rescue
 from fleet_heritage import houseboat, wagon
-from fleet_street import bike, boat, car
+from fleet_street import boat, car
+from fleet_amsterdam import two_wheeler, touring
 from fleet_transit import coach, door, pantograph
 
 
@@ -99,6 +100,10 @@ def build():
         total = write_glb(path,meshes,extras,reach=20,generator="noopolis blender/build_vehicles.py")
         print(path.name,count,"triangles",total,"bytes")
     for near in (False,True):
+        for name,base in (("bakfiets-family","cargo-bike"), ("bakfiets-freight","cargo-bike"), ("motorcycle","moped"), ("touring",None)):
+            if not only or name in only:
+                piece = two_wheeler(name,[x/unit for x in saddles[base]],near) if base else touring(near)
+                save(name,near,{"body":piece},{})
         for city in ambulances:
             for service in ("ambulance","police"):
                 name = city+"-"+service
@@ -125,7 +130,7 @@ def build():
             if name in ("cart","carriage","ox-wagon","ox-long"):
                 piece = wagon(name,near)
             elif name in saddles:
-                piece = bike(name,[component/unit for component in saddles[name]],near)
+                piece = two_wheeler(name,[component/unit for component in saddles[name]],near)
             elif name in sizes:
                 piece = car(name,sizes[name],near)
             else:

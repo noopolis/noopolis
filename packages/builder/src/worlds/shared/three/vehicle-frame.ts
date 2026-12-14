@@ -29,6 +29,7 @@ function roadPart(model: string, state: FleetState): FleetPart | undefined {
     const long = model === "ox-wagon" && (pose.mode === "rail" || pose.mode === "train");
     return { name: long ? "ox-long" : model, section: "body", unit: MODEL_PER_METRE };
   }
+  if (pose.streetVariant) return { name: pose.streetVariant, section: "body", unit: MODEL_PER_METRE };
   const name = model === "car" ? road?.carForm ?? "sedan" : model === "van" ? road?.van.cabOver ? "cab-over" : "van"
     : model === "taxi" ? road?.taxi.tall ? "tall-taxi" : "taxi" : model === "bus" && road?.bus?.form === "colectivo"
       ? "colectivo" : aliases[model] ?? model;
@@ -119,6 +120,21 @@ function replace(item: Draw, part: FleetPart, near: boolean): BodyTraffic {
     drawn.body = undefined;
     drawn.riders = [{ ...item.body, at, id: item.body.id ?? item.id ?? "", scale: item.scale*(look?.scale ?? 1),
       ink: look?.ink ?? item.ink, fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware) }];
+  }
+  if (part.name === "bakfiets-family" && drawn.riders && item.body?.carrierMesh) {
+    // Two seated children are visual passengers, never extra simulation agents.
+    const children = [-1, 1].map((side): SeatedRider => {
+      const id = item.id + "/child/" + side, hardware = robotHardware(id);
+      const look = lookModel("person", id, "seated", true);
+      const size = .96;
+      const at = vehicleSeatWorld(item.at, [item.turn[0] ?? 1,item.turn[1] ?? 0], item.scale * part.unit,
+        { x: .414, y: .664, z: side * .14, scale: size, posture: "seated" });
+      return { id, hardware, at, heading: item.heading ?? 0, posture: "seated", idle: true,
+        scale: item.scale * part.unit * size * (look?.scale ?? 1),
+        ink: look?.ink ?? materialRgb(robotEnamel(hardware)), fallbackMesh: look ? lookWhole(look) : seatedRobotMesh(hardware),
+        ...(look && { look }) };
+    });
+    drawn.riders = [...drawn.riders, ...children];
   }
   return drawn;
 }

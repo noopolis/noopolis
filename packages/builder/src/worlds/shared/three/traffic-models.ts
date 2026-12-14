@@ -48,8 +48,8 @@ interface Style {
   parked: boolean | undefined; bare: boolean; roadVehicles: RoadVehicleStyle | undefined; braking: boolean; signal: number;
 }
 
-// One moving body as the street's live frame describes it: a walker, rider, vehicle or passenger.
 export interface TrafficPose {
+  streetVariant?: "bakfiets-family" | "bakfiets-freight" | "touring" | "motorcycle";
   response?: { model: string; siren: boolean; flash: "port" | "starboard" | null };
   id?: string | undefined;
   mode?: string | undefined;

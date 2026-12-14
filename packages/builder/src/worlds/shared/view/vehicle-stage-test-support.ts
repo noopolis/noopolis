@@ -8,7 +8,7 @@ import type { RoadVehicleStyle } from "@noopolis/model";
 
 /** One vehicle on the stage: where it stands and how it moves at each frame. */
 export interface StageVehicle {
-  mode: string; vehicleModel?: string; at: Point; heading?: number; scale?: number; parked?: boolean;
+  mode: string; vehicleModel?: string; streetVariant?: TrafficPose["streetVariant"]; at: Point; heading?: number; scale?: number; parked?: boolean;
   /** The car form its city dresses cars in, and whether its taxi is the tall kind. */
   carForm?: RoadVehicleStyle["carForm"]; tallTaxi?: boolean;
   /** How it runs: steady at `speed` m/s, braking from 9 m/s to a stop or pulling away; `turn` bends its path (rad/m), a
@@ -76,7 +76,7 @@ export function renderVehicleStage(shot: VehicleShot): string[] {
       const traffic = shot.vehicles.flatMap((v, k) => {
         const motion = driven[k]?.[i];
         const pose: TrafficPose = { id: `stage/${k}`, mode: v.mode, at: v.at, heading: v.heading ?? 0, scale: v.scale ?? 1,
-          driver: `rider-${k}`, moving: !v.parked, ...(v.parked && { parked: true }), ...(v.vehicleModel && { vehicleModel: v.vehicleModel }),
+          ...(v.streetVariant && { streetVariant: v.streetVariant }), driver: `rider-${k}`, moving: !v.parked, ...(v.parked && { parked: true }), ...(v.vehicleModel && { vehicleModel: v.vehicleModel }),
           ...(motion && { motion: () => motion }) };
         return trafficInstances([pose], "modern", {}, styleOf(v), looks);
       });

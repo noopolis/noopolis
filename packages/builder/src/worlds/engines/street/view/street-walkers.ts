@@ -1,6 +1,7 @@
 // View-only walker LOD and on-demand crowd assembly for the street engine:
 // combines outdoor named walkers, recorded cohort walkers and unrecorded/park crowd into a
 // single zero-allocation instanced DotDraw when far and culled 3D robot poses when close.
+import { amsterdamRoad, cycleAppearance } from "./amsterdam-fleet.ts";
 import { agentBody, cycleVehicleIds, personalVehicleLooks, readPersonalTransport, type PersonalTransport, type Society } from "@noopolis/model";
 import type { SceneCamera } from "../../../shared/layout/index.ts";
 import {
@@ -139,7 +140,9 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
   const outdoorIds = new Set(outdoor.map(area => area.id));
   const squareMemories = new Map<string, SquareMemory>();
   // The model each cycle vehicle slot draws as, from the personal transport package's looks; undefined is the skin's own.
-  let lookSource: unknown = null, riderModels: readonly (string | undefined)[] = [];
+  const local = city.mapCity === "amsterdam";
+  let mixCars = false;
+  let lookSource: unknown = Symbol(), riderModels: readonly (string | undefined)[] = [];
   const modelsOfRiders = (): readonly (string | undefined)[] => {
     const saved = project.liveSession?.personalTransport;
     if (saved === lookSource) return riderModels;
@@ -147,6 +150,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     let transport: PersonalTransport | undefined;
     try { transport = readPersonalTransport(project); } catch { transport = undefined; }
     const looks = personalVehicleLooks(transport);
+    mixCars = local && !looks.car?.carForm;
     riderModels = cycleVehicleIds.map((id) => looks[id]?.model);
     return riderModels;
   };
@@ -261,13 +265,16 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       }
 
       const { dotAlpha } = namedLod;
+      const models = modelsOfRiders();
       // Crossfade road vehicles (cars, vans, taxis) to far dots when zoomed out, and draw far dots for transit riders.
       if (vehicles?.length) {
         for (const vehicle of vehicles) {
           const isRoad = vehicle.mode !== undefined && ROAD_DOT_MODES.has(vehicle.mode);
           const at = vehicle.at;
           if (!isRoad) {
-            keptVehicles.push(vehicle);
+            const key = vehicle.rideId || vehicle.id;
+            keptVehicles.push(local && key && vehicle.mode === "cycle" && !vehicle.vehicleModel && !vehicle.parked && !vehicle.child
+              ? { ...vehicle, ...cycleAppearance(key, 0, models[0], true) } : vehicle);
           } else if (!vehicle.offstage && at && at.length >= 3 && Number.isFinite(at[0]) && Number.isFinite(at[1]) && Number.isFinite(at[2])) {
             const p = camera.project([at[0]!, at[1]!, at[2]!]);
             const inView = p.x >= -margin - 16 && p.x <= camera.w + margin + 16 && p.y >= -margin - 16 && p.y <= camera.h + margin + 16;
@@ -281,7 +288,8 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
             }
             if (vMeshAlpha > 0) {
               const baseAlpha = typeof vehicle.alpha === "number" ? vehicle.alpha : 1;
-              keptVehicles.push(vMeshAlpha < 1 ? { ...vehicle, alpha: baseAlpha * vMeshAlpha } : vehicle);
+              const visible = mixCars ? amsterdamRoad(vehicle) : vehicle;
+              keptVehicles.push(vMeshAlpha < 1 ? { ...visible, alpha: baseAlpha * vMeshAlpha } : visible);
             }
           }
           if (dotAlpha <= 0 || isRoad || vehicle.offstage || vehicle.parked) continue;
@@ -327,11 +335,10 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
       const openArea = cutawayArea(city, overlay);
       const byProfile = crowd && "byProfile" in crowd ? (crowd as { byProfile?: Readonly<Record<string, number>> }).byProfile : undefined;
       // Riders draw along their cycle links as people on bikes, and leave the walking crowd.
-      const models = cycleLinks ? modelsOfRiders() : riderModels;
       const riders = cycleLinks ? placeRiders({ rows: cycleLinks, bounds: visibleGroundBounds(camera, ROAD_Y, 12), clock: renderTick, residentScale: street,
         y: ROAD_Y, maxTotal: MAX_CROWD_DRAW - drawnWalkers }, (at, moving, id, slot) => pushWalker(at, "green", id, false, moving,
         // The ridden bike only draws close up; a far rider is a dot and needs no pose.
-        eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, vehicleModel: models[slot] } : undefined)) : 0;
+        eye || crowdLod.robotAlpha > 0 ? { id, mode: "cycle", at: [at[0]!, at[1]!, at[2]!], heading: at[3]!, stride: at[4]!, scale, moving, driver: id, ...cycleAppearance(id, slot, models[slot], local) } : undefined)) : 0;
       const drivingCrowd = (byProfile?.["car"] ?? 0) + (byProfile?.["van"] ?? 0) + (byProfile?.["taxi"] ?? 0) + riders;
       const walkCrowd = crowd ? { ...crowd, travelling: Math.max(0, crowd.travelling - drivingCrowd) } : undefined;
       const needStreets = Boolean(walkCrowd && walkCrowd.travelling > recordedCohortMoving);

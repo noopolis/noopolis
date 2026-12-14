@@ -53,7 +53,7 @@ export function appendPassengers(out: (BodyPart | BodyTraffic)[], item: BodyTraf
     out.push({
       ...(shared ? sharedPlace(rider,lookWhole(shared),shared.scale) : { mesh: rider.fallbackMesh, at, scale: rider.scale }), id, cabin,
       turn: heading === undefined ? item.turn : [Math.cos(heading), Math.sin(heading)],
-      step: 0, ink: rider.ink, rig: item.riderRig, ...(look && { palette: look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
+      step: 0, ink: rider.ink, rig: rider.posture === "riding" ? item.riderRig : undefined, ...(look && { palette: look.palette }), ...(item.alpha !== undefined && { alpha: item.alpha }),
     });
   }
   if (item.canopy) {

@@ -44,7 +44,7 @@ it("exports matched close and distant variants with seats inside the body", asyn
   expect(names).toContain("sbahn-br481");
   for (const name of names) {
     await Promise.all(["near","far"].map(detail => loadVehicleFile(name + "-" + detail)));
-    const road = ["cart","carriage","ox-wagon","ox-long","sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over","sloep",
+    const road = ["touring","motorcycle","bakfiets-family","bakfiets-freight","cart","carriage","ox-wagon","ox-long","sedan","hatchback","compact-hatchback","kei","van","taxi","tall-taxi","cab-over","sloep",
       "sloep-wood","tour-boat","tour-boat-green","sailboat","bicycle","omafiets","racer-bike","cargo-bike","e-bike","moped","e-moped","ferry"];
     const part = { name, unit: 1, section: road.includes(name) || /-(ambulance|police)$/.test(name) ? "body" as const : "cab" as const };
     const close = vehicleAsset(part,true)!, far = vehicleAsset(part,false)!;
@@ -231,6 +231,26 @@ it("uses the service colour on both ends of each bar and on nearby surfaces", as
       vehicleFrame(items,camera,day);
       expect(calm.beacons).toBeUndefined();
       expect(day.beacons).toBeUndefined();
+    }
+  }
+});
+
+it("mounts both child passengers inside the front box and keeps parcels on freight bikes", async () => {
+  pinQuality("high");
+  for (const streetVariant of ["bakfiets-family","bakfiets-freight","motorcycle","touring"] as const) {
+    await loadVehicleFile(streetVariant + "-near");
+    const bike = streetVariant.startsWith("bakfiets");
+    const traffic = trafficInstances([{ id:"rider", mode:bike?"cycle":"drive", at:[0,0,0], streetVariant,
+      vehicleModel:bike?"cargo-bike":streetVariant==="motorcycle"?"moped":"car", driver:"rider", stride:8 }]);
+    const drawn = vehicleFrame(traffic,eyeCamera([0,1,6],0,.1,40,1280,800))![0]!;
+    expect(drawn.mesh).toBe(vehicleAsset({name:streetVariant,section:"body",unit:MODEL_PER_METRE},true)!.body);
+    expect(drawn.riders?.length).toBe(streetVariant === "bakfiets-family" ? 3 : 1);
+    expect(rollingParts(drawn,80).length).toBe(streetVariant === "touring" ? 5 : 3);
+    for (const child of drawn.riders!.slice(1)) {
+      expect(child.at[0]).toBeCloseTo(.414 * MODEL_PER_METRE);
+      expect(Math.abs(child.at[2]!)).toBeCloseTo(.14 * MODEL_PER_METRE);
+      expect(child.posture).toBe("seated");
+      expect(child.look?.look).toBe("person");
     }
   }
 });
