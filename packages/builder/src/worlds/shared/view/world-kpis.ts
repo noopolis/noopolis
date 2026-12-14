@@ -131,12 +131,14 @@ function economyCaption(economy: LiveEconomySummary | undefined): { text: string
 
 // The expanded choice outlives a remount of the world view.
 let trendsOpen = false;
-export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame): void } {
+export function worldKpiPanel(expectCrowd = false): { element: HTMLElement; update(frame: KpiFrame): void } {
   const element = node("div", "world-kpis-block");
   const list = node("dl", "world-kpis"), caption = node("span");
   const crowdLine = node("p", "world-kpis-crowd");
   crowdLine.dataset["crowdCounter"] = "";
-  crowdLine.hidden = true;
+  // A first live frame can arrive before the crowd. Keep the placeholder until counts arrive.
+  crowdLine.hidden = !expectCrowd;
+  if (expectCrowd) crowdLine.textContent = "– in the crowd";
   const economyBadge = node("span", "world-kpis-economy");
   economyBadge.hidden = true;
   const toggle = node("button", "world-kpis-expand ds-chip is-button", "Trends");
@@ -205,6 +207,8 @@ export function worldKpiPanel(): { element: HTMLElement; update(frame: KpiFrame)
         if (crowdLine.hidden) crowdLine.hidden = false;
         // One line that never wraps (nothing below it moves); the whole line shows as its tooltip.
         if (crowdLine.textContent !== crowdText) { crowdLine.textContent = crowdText; crowdLine.title = crowdText; }
+      } else if (expectCrowd) {
+        if (crowdLine.title) { crowdLine.textContent = "– in the crowd"; crowdLine.title = ""; }
       } else if (!crowdLine.hidden) {
         crowdLine.hidden = true;
       }

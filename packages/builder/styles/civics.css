@@ -42,8 +42,6 @@
   .civic-role-head, .civic-role-line { grid-template-columns: minmax(0, 1fr); }
 }
 
-/* A world with a government gets a Laws button in the playback dock, between Timeline and Session. */
-.editor-deck [data-pane="world"] .live-strip:has(.live-laws) { width: 412px; }
 .law-panel p { margin: 0; }
 .law-replay { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .law-open { position: relative; cursor: pointer; }

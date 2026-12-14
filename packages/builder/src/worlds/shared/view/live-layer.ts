@@ -180,7 +180,7 @@ export function liveLayer(canvas: HTMLCanvasElement, project: Society, sun?: Sun
     // The world toolbox shows the same run at a glance, with each figure's hourly trend.
     const card = pane.querySelector(".world-card");
     if (card) {
-      kpis ??= worldKpiPanel();
+      kpis ??= worldKpiPanel(!!card.querySelector('[data-pending-hud="kpis"] .world-kpis-crowd'));
       if (!kpis.element.isConnected) {
         // The figures replace their stand-in (workbench/world-pane) in the same frame, at the same size.
         card.querySelector('[data-pending-hud="kpis"]')?.remove();
