@@ -1,5 +1,7 @@
 # Weather
 
+Planned behavior is documented in [Weather knowledge and forecasts](world-observation.md).
+
 A city's weather is drawn by a stochastic weather generator in the spirit of WGEN (Richardson, 1981) and
 LARS-WG (Semenov and Barrow, 1997), written as plain Simfile content
 (`packages/model/src/project/weather-generator.ts`). Simfile supplies the mechanics it needs: a `markov`
