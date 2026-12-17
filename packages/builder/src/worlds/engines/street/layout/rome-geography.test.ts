@@ -1,0 +1,94 @@
+// Rome's AD 320 geography against the published evidence (docs/cities/rome/terrain.md and streets.md): the Tiber's
+// course, the dated ground levels, the gate and bridge positions and a street graph free of invented names.
+import assert from "node:assert/strict";
+import { test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import { cityMap } from "./city-map-data.ts";
+import { cityById } from "./city-registry.ts";
+
+type Pt = readonly [number, number];
+
+function inRing(p: Pt, ring: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, zi] = ring[i]!, [xj, zj] = ring[j]!;
+    if ((zi > p[1]) !== (zj > p[1]) && p[0] < ((xj - xi) * (p[1] - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const rome = () => {
+  const city = cityById("rome"), map = cityMap("rome");
+  const at = (lat: number, lon: number): Pt => city.projection.project(lat, lon);
+  const wet = (p: Pt): boolean => map.water.some(([outer, ...holes]) => inRing(p, outer!) && !holes.some((h) => inRing(p, h)));
+  const elev = (lat: number, lon: number): number => map.groundOffset(...at(lat, lon)) * CITY_UNIT;
+  return { map, at, wet, elev };
+};
+
+test("the Tiber bends west of the Campus Martius and round the Insula Tiberina", () => {
+  const { at, wet } = rome();
+  for (const [place, lat, lon] of [
+    ["Area Sacra di Largo Argentina", 41.8953, 12.4768], ["Porticus Octaviae", 41.8926, 12.4786],
+    ["Theatre of Marcellus", 41.8919, 12.4799], ["Forum Boarium", 41.8888, 12.481], ["Insula Tiberina", 41.8906, 12.4772],
+    ["Piazza in Piscinula", 41.8889, 12.4774],
+  ] as const) assert.ok(!wet(at(lat, lon)), `${place} is dry ground`);
+  for (const [reach, lat, lon] of [
+    ["above the island", 41.8916, 12.4760], ["left channel", 41.8910, 12.4786], ["right channel", 41.8900, 12.4773],
+    ["at Pons Aemilius", 41.88934, 12.47937], ["below the Aventine", 41.8850, 12.4780],
+  ] as const) assert.ok(wet(at(lat, lon)), `the river runs ${reach}`);
+});
+
+test("AD 320 ground levels follow the dated excavation levels above the river datum (6 m a.s.l.)", () => {
+  const { elev } = rome();
+  const near = (label: string, h: number, want: number, tol: number) =>
+    assert.ok(Math.abs(h - want) <= tol, `${label} ${h.toFixed(1)} m, want ${want} +/- ${tol}`);
+  near("Colosseum valley (20 m a.s.l., Asciutti 2015)", elev(41.8902, 12.4915), 14, 1.5);
+  near("Forum near the Lacus Curtius (13 m a.s.l., Nisio and Madonna 2021)", elev(41.8923, 12.4855), 7, 1.5);
+  assert.ok(elev(41.8861, 12.4859) <= 7, "Circus Maximus arena below 13 m a.s.l.");
+  assert.ok(elev(41.89395, 12.48318) >= 37, "the Arx stands 43 m a.s.l. or more (Platner 1911)");
+  assert.ok(elev(41.8890, 12.4875) >= 38, "the Palatine stands near 50 m a.s.l. (Platner 1911)");
+  assert.ok(elev(41.8895, 12.4785) < 1, "the river is the datum");
+});
+
+test("gates, bridges and streets sit where the sources place them", () => {
+  const { map, at, wet } = rome();
+  const named = (name: string) => map.ways.filter((w) => w.name === name);
+  const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]) * CITY_UNIT;
+  const capena = at(41.884, 12.491);
+  const appia = named("Via Appia")[0];
+  assert.ok(appia && dist(appia.points[0]!, capena) < 15, "Via Appia leaves Porta Capena at its Pleiades point");
+  for (const bridge of ["Pons Fabricius", "Pons Cestius", "Pons Aemilius", "Pons Sublicius"]) {
+    const [deck] = named(bridge);
+    assert.ok(deck, `${bridge} is mapped`);
+    assert.ok(!wet(deck.points[0]!) && !wet(deck.points.at(-1)!), `${bridge} lands on dry ground`);
+    const mid: Pt = [(deck.points[0]![0] + deck.points.at(-1)![0]) / 2, (deck.points[0]![1] + deck.points.at(-1)![1]) / 2];
+    assert.ok(wet(mid), `${bridge} crosses water`);
+  }
+  for (const made of ["Alta Semita", "Via Circensis", "Via Tusculana", "Clivus Pullius", "Vicus Argentarius", "Via Transtiberina",
+    "Ripa Tiberis", "Via Triumphalis", "Via Triumphalis Flaminia", "Semita Palatina", "Ambulatio Colossei"]) {
+    assert.equal(named(made).length, 0, `${made} is not an attested street on this line`);
+  }
+  for (const w of map.ways) {
+    if (w.flags & 1) continue;
+    for (const p of w.points) assert.ok(!wet(p), `${w.name ?? "street"} stays out of the river`);
+  }
+  const lata = named("Via Lata")[0]!;
+  assert.ok(lata.points.every((p) => dist(p, at(41.8949, 12.4855)) > 120), "Via Lata keeps out of the Forum of Trajan");
+});
+
+test("Rome's streets form one connected graph", () => {
+  const { map } = rome();
+  const key = (p: Pt) => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
+  const parent = new Map<string, string>();
+  const find = (k: string): string => {
+    let r = k;
+    while (parent.get(r) !== r) r = parent.get(r)!;
+    return r;
+  };
+  for (const w of map.ways) for (const p of w.points) if (!parent.has(key(p))) parent.set(key(p), key(p));
+  for (const w of map.ways) {
+    for (let i = 1; i < w.points.length; i++) parent.set(find(key(w.points[i - 1]!)), find(key(w.points[i]!)));
+  }
+  const roots = new Set([...parent.keys()].map(find));
+  assert.equal(roots.size, 1, `expected one street network, got ${roots.size}`);
+});

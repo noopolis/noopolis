@@ -10,7 +10,8 @@ import type { CityProjection } from "@noopolis/model";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
 import { CITY_UNIT, WAY_BRIDGE, type FurnitureKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { pointInPolygon, type P } from "./city-map-geometry.ts";
-import { courtyardRings, metres, rectRing, type RawBuilding, type RawCover, type RawWay } from "./city-map-bake-rome-monuments.ts";
+import { courtyardRings, metres, rectRing, type RawBuilding } from "./city-map-bake-rome-monuments.ts";
+import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
 
 interface Zone {
   id: string;
@@ -115,8 +116,8 @@ const URBAN_ZONES: readonly Zone[] = [
   { id: "subura-east", bounds: [41.8934, 12.4956, 41.8978, 12.4984], bearingDeg: 10, kind: "domus" },
   // Quirinal / North Imperial Fora flanks.
   { id: "quirinal", bounds: [41.8957, 12.4808, 41.8980, 12.4879], bearingDeg: 32, kind: "insula" },
-  // Campus Martius / Theatre of Marcellus flank.
-  { id: "campus", bounds: [41.8931, 12.4764, 41.8978, 12.4816], bearingDeg: -22, kind: "insula" },
+  // Campus Martius south of Via Lata, down to the left bank of the Tiber.
+  { id: "campus", bounds: [41.8915, 12.4740, 41.8978, 12.4816], bearingDeg: -22, kind: "insula" },
   // Velabrum & Forum Boarium shops and river horrea.
   { id: "velabrum", bounds: [41.8893, 12.4810, 41.8917, 12.4846], bearingDeg: 16, kind: "insula" },
   { id: "portus", bounds: [41.8858, 12.4798, 41.8887, 12.4825], bearingDeg: 8, kind: "horrea" },
@@ -126,17 +127,9 @@ const URBAN_ZONES: readonly Zone[] = [
   { id: "caelian", bounds: [41.8836, 12.4904, 41.8895, 12.4984], bearingDeg: -6, kind: "domus" },
   // Aventine northern slope aristocratic domus overlooking Circus Maximus.
   { id: "aventine", bounds: [41.8835, 12.4800, 41.8863, 12.4890], bearingDeg: 30, kind: "domus" },
-  // Transtiberim bank: dense working-class insulae & river warehouses west of Tiber.
-  { id: "transtiberim", bounds: [41.8838, 12.4740, 41.8970, 12.4778], bearingDeg: -12, kind: "insula" },
+  // Transtiberim: dense working-class insulae on the right bank, south and west of the river.
+  { id: "transtiberim", bounds: [41.8838, 12.4740, 41.8905, 12.4795], bearingDeg: -12, kind: "insula" },
 ];
-
-const STREET_RIBBON_WAYS = new Set([
-  "Argiletum", "Clivus Suburanus", "Vicus Patricius", "Vicus Sandaliarius", "Vicus Cyprius", "Clivus Pullius",
-  "Via Lata", "Alta Semita", "Vicus Tuscus", "Vicus Iugarius", "Via Transtiberina", "Via Ostiensis",
-  "Via Labicana", "Via Tusculana", "Clivus Scauri", "Clivus Publicius",
-]);
-
-const DOMUS_WAYS = new Set(["Clivus Scauri", "Clivus Publicius", "Via Labicana", "Via Tusculana"]);
 
 /** Generates dense street-fronting Roman insulae, aristocratic courtyard domus and anchored households. */
 export function buildUrbanFabric(
@@ -217,8 +210,8 @@ export function buildUrbanFabric(
 
   // Phase 2: Tight street-fronting insula/domus ribbons directly facing every attested Roman street.
   for (const way of ways) {
-    if (!way.name || !STREET_RIBBON_WAYS.has(way.name) || (way.flags ?? 0) & WAY_BRIDGE) continue;
-    const isDomusWay = DOMUS_WAYS.has(way.name);
+    if (!way.fabric || (way.flags ?? 0) & WAY_BRIDGE) continue;
+    const isDomusWay = way.fabric === "domus";
     const halfWayM = (way.widthM ?? 7.5) * 0.5;
     for (let i = 0; i + 1 < way.points.length; i++) {
       const a = way.points[i]!, b = way.points[i + 1]!;
@@ -344,7 +337,7 @@ export function buildTrees(
 export function buildFurniture(ways: readonly RawWay[]): { kind: FurnitureKind; at: P }[] {
   const out: { kind: FurnitureKind; at: P }[] = [];
   for (const way of ways) {
-    if (way.kind !== "main" && way.kind !== "street") continue;
+    if ((way.kind !== "main" && way.kind !== "street") || (way.flags ?? 0) & WAY_BRIDGE) continue;
     const offset = metres((way.widthM ?? 8) * 0.5 + 1.2);
     for (let i = 0; i + 1 < way.points.length; i++) {
       const a = way.points[i]!, b = way.points[i + 1]!, dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);

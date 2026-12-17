@@ -1,6 +1,6 @@
 // Deterministically bakes Imperial Rome (AD 320) into packages/registry/cities/rome/map.json and settled.json
 // using the exact CityMapFile format shared by all real-city worlds. Run:
-//   node --conditions=noopolis-source packages/builder/scripts/rome-map-bake.ts
+//   node --conditions=noopolis-source packages/builder/scripts/city-map-bake-rome.ts
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
@@ -10,10 +10,12 @@ import {
 import { signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
-import { buildCovers, buildMonuments, buildTiber, buildWays } from "./city-map-bake-rome-monuments.ts";
+import { buildMonuments } from "./city-map-bake-rome-monuments.ts";
+import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
+import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
 
-const ATTRIBUTION = "Imperial Rome AD 320: Forma Urbis Romae, Lanciani, Pleiades, DARMC, LTUR & Copernicus DEM GLO-30";
+const ATTRIBUTION = "Imperial Rome AD 320 after Gismondi and Lanciani: Pleiades (CC BY), LTUR, Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0)";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
@@ -34,14 +36,15 @@ const nameOf = (name: string | undefined): number => {
   return idx;
 };
 
-const { water, canals, island } = buildTiber(proj);
+const tiber = buildTiber(proj);
+const { water, canals, island } = tiber;
 const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
 ];
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
 const monuments = buildMonuments(proj);
 const covers = buildCovers(proj);
-const ways = buildWays(proj);
+const ways = buildWays(proj, tiber);
 const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
 const buildings = [...monuments, ...fabric].map((b) => {
   const baseM = terrain.buildingBaseM(b.rings[0] ?? []);

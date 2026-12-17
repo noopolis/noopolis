@@ -1,8 +1,8 @@
-// Attested AD 320 Imperial Rome monuments, water (Tiber & Tiber Island), plazas, gardens and major road corridors.
+// Attested AD 320 Imperial Rome monuments and the footprint helpers the Rome bake shares.
 // All centres are WGS84 [lat, lon] projected via cityProjection at CITY_UNIT = 2.4 m/unit; dimensions follow
 // published archaeological surveys (Forma Urbis Romae, Lanciani, LTUR, Digital Augustan Rome; docs/cities/rome/sources.md).
 import type { CityProjection } from "@noopolis/model";
-import { CITY_UNIT, WAY_BRIDGE, type BuildingUse, type CoverKind, type RoofShape, type WayKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { CITY_UNIT, type BuildingUse, type RoofShape } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { signedArea, type P } from "./city-map-geometry.ts";
 
 export interface RawBuilding {
@@ -13,20 +13,6 @@ export interface RawBuilding {
   baseM?: number;
   year?: number;
   name?: string;
-}
-
-export interface RawCover {
-  kind: CoverKind;
-  name?: string;
-  rings: P[][];
-}
-
-export interface RawWay {
-  kind: WayKind;
-  flags?: number;
-  name?: string;
-  widthM?: number;
-  points: P[];
 }
 
 export const metres = (m: number): number => m / CITY_UNIT;
@@ -86,32 +72,6 @@ export function circusRing(cx: number, cz: number, lengthM: number, widthM: numb
   for (let i = 0; i <= 4; i++) pts.push(pt(straight - (straight + hl) * (i / 4), hw));
   for (let i = 1; i < 6; i++) pts.push(pt(-hl, hw - (2 * hw * i) / 6));
   return ccw(pts, true);
-}
-
-/** The Tiber river polygon with Insula Tiberina carved out as an island hole, plus navigable fairway centerline. */
-export function buildTiber(proj: CityProjection): { water: P[][][]; canals: { name: string; points: P[] }[]; island: P[] } {
-  const p = (lat: number, lon: number): P => proj.project(lat, lon);
-  // Real S-bend of the Tiber from N of Ponte Sisto past Tiber Island, Forum Boarium and Aventine.
-  const westBank: P[] = [
-    p(41.8986, 12.4730), p(41.8962, 12.4736), p(41.8940, 12.4744), p(41.8920, 12.4756),
-    p(41.8908, 12.4763), p(41.8897, 12.4771), p(41.8886, 12.4783), p(41.8872, 12.4788),
-    p(41.8854, 12.4785), p(41.8830, 12.4774),
-  ];
-  const eastBank: P[] = [
-    p(41.8830, 12.4789), p(41.8854, 12.4799), p(41.8872, 12.4803), p(41.8888, 12.4799),
-    p(41.8902, 12.4794), p(41.8914, 12.4785), p(41.8927, 12.4773), p(41.8945, 12.4759),
-    p(41.8965, 12.4749), p(41.8986, 12.4744),
-  ];
-  const riverOuter = ccw([...westBank, ...eastBank], true);
-  // Insula Tiberina (~255 m x 65 m boat-shaped island between Pons Fabricius and Pons Cestius).
-  const [ix, iz] = p(41.8906, 12.4778);
-  const islandOuter = ellipseRing(ix, iz, 122, 30, 40, 16);
-  const islandHole = ccw(islandOuter, false);
-  const fairway: P[] = [
-    p(41.8982, 12.4737), p(41.8950, 12.4748), p(41.8924, 12.4766), p(41.8911, 12.4780),
-    p(41.8894, 12.4790), p(41.8872, 12.4795), p(41.8852, 12.4792), p(41.8834, 12.4781),
-  ];
-  return { water: [[riverOuter, islandHole]], canals: [{ name: "Tiberis", points: fairway }], island: islandOuter };
 }
 
 /** All attested AD 320 monumental buildings (landmarks + secondary temples/fora/horrea). */
@@ -177,103 +137,5 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.8874, 12.4808, 72, 34, 8, "works", "hipped", 13, "Horrea Portus Tiberini"),
     // Temple of Aesculapius on Tiber Island.
     rect(41.8904, 12.4780, 32, 18, 40, "church", "gabled", 13, "Temple of Aesculapius"),
-  ];
-}
-
-/** Open civic squares, sacred groves, imperial gardens and public fountain plazas. */
-export function buildCovers(proj: CityProjection): RawCover[] {
-  const at = (lat: number, lon: number): P => proj.project(lat, lon);
-  const sq = (lat: number, lon: number, w: number, d: number, deg: number, kind: CoverKind, name?: string): RawCover => {
-    const [x, z] = at(lat, lon);
-    return { kind, ...(name && { name }), rings: [rectRing(x, z, w, d, deg)] };
-  };
-  return [
-    sq(41.8924, 12.4854, 130, 52, 28, "square", "Forum Romanum"),
-    sq(41.8949, 12.4855, 118, 86, 34, "square", "Forum of Trajan"),
-    sq(41.8942, 12.4864, 92, 68, 34, "square", "Forum of Augustus"),
-    sq(41.8939, 12.4848, 82, 46, 34, "square", "Forum of Caesar"),
-    sq(41.8902, 12.4910, 125, 95, 18, "square", "Area Colossei"),
-    sq(41.8888, 12.4810, 95, 70, 6, "square", "Forum Boarium"),
-    sq(41.8949, 12.4904, 34, 30, 18, "square", "Compitum Suburae"),
-    sq(41.8925, 12.4824, 85, 72, 20, "square", "Area Capitolina"),
-    // Gardens & groves on Oppian (Baths of Trajan peribolus), Palatine, Caelian, Aventine.
-    sq(41.8921, 12.4958, 295, 225, 30, "garden", "Horti Traiani"),
-    sq(41.8893, 12.4867, 250, 175, 26, "garden", "Horti Palatini"),
-    sq(41.8878, 12.4922, 155, 115, -8, "garden", "Nemus Claudii"),
-    sq(41.8928, 12.4876, 68, 56, 32, "garden", "Hortus Pacis"),
-    sq(41.8842, 12.4820, 210, 110, 26, "trees", "Collis Aventinus"),
-    sq(41.8968, 12.4962, 150, 110, 10, "garden", "Horti Maecenatis"),
-  ];
-}
-
-/** Attested ancient Roman road network with shared intersection vertices (guaranteed single connected graph). */
-export function buildWays(proj: CityProjection): RawWay[] {
-  const p = (lat: number, lon: number): P => proj.project(lat, lon);
-  // Shared junction nodes in WGS84.
-  const n = {
-    capWest: p(41.8930, 12.4824), forumNW: p(41.8928, 12.4844), forumMid: p(41.8924, 12.4855),
-    forumSE: p(41.8919, 12.4867), velia: p(41.8913, 12.4883), archTitus: p(41.8906, 12.4896),
-    metaSudans: p(41.8900, 12.4908), colNorth: p(41.8911, 12.4918), colSouth: p(41.8891, 12.4921),
-    colEast: p(41.8904, 12.4941), oppianW: p(41.8924, 12.4938), oppianE: p(41.8928, 12.4976),
-    caelianW: p(41.8866, 12.4903), caelianE: p(41.8864, 12.4976),
-    trajanS: p(41.8944, 12.4853), trajanN: p(41.8966, 12.4844), viaLataN: p(41.8976, 12.4832),
-    augForum: p(41.8937, 12.4868), argiletumMid: p(41.8944, 12.4886), suburaHub: p(41.8950, 12.4905),
-    suburaNE: p(41.8968, 12.4935), suburaE: p(41.8948, 12.4958), suburaN: p(41.8974, 12.4895),
-    patriciusE: p(41.8972, 12.4968), suburaSE: p(41.8930, 12.4912),
-    velabrumN: p(41.8913, 12.4836), velabrumS: p(41.8897, 12.4824), boariumN: p(41.8895, 12.4809),
-    boariumS: p(41.8881, 12.4808), circusNW: p(41.8878, 12.4825), circusSW: p(41.8850, 12.4842),
-    circusSE: p(41.8842, 12.4888), portaCapena: p(41.8852, 12.4906), viaAppiaS: p(41.8835, 12.4922),
-    palatineN: p(41.8902, 12.4845), palatineS: p(41.8876, 12.4866),
-    marcellusE: p(41.8918, 12.4810), marcellusW: p(41.8914, 12.4787),
-    islandNE: p(41.8910, 12.4781), islandSW: p(41.8903, 12.4774),
-    trastN: p(41.8934, 12.4751), trastCestius: p(41.8900, 12.4768), trastAemilius: p(41.8888, 12.4778),
-    trastSublicius: p(41.8865, 12.4782), trastS: p(41.8842, 12.4768),
-    portusS: p(41.8866, 12.4805), aventineN: p(41.8850, 12.4818),
-  };
-  const way = (kind: WayKind, name: string, widthM: number, points: P[], flags = 0): RawWay =>
-    ({ kind, name, widthM, points, ...(flags ? { flags } : {}) });
-  return [
-    // Via Sacra: Capitoline -> Forum Romanum -> Velia -> Arch of Titus -> Colosseum.
-    way("main", "Via Sacra", 10, [n.capWest, n.forumNW, n.forumMid, n.forumSE, n.velia, n.archTitus, n.metaSudans]),
-    // Argiletum & Clivus Suburanus: Forum Romanum -> Forum of Nerva -> Subura -> Esquiline.
-    way("main", "Argiletum", 9, [n.forumMid, n.augForum, n.argiletumMid, n.suburaHub]),
-    way("main", "Clivus Suburanus", 8.5, [n.suburaHub, n.suburaE, n.oppianE]),
-    way("street", "Vicus Patricius", 7.5, [n.suburaHub, n.suburaNE, n.patriciusE]),
-    way("street", "Vicus Sandaliarius", 7, [n.velia, n.suburaSE, n.suburaHub, n.suburaN]),
-    way("street", "Vicus Cyprius", 7, [n.suburaSE, n.oppianW, n.suburaE]),
-    way("street", "Clivus Pullius", 6.5, [n.suburaN, n.suburaNE]),
-    way("street", "Via Lata", 9.5, [n.forumNW, n.trajanS, n.trajanN, n.viaLataN]),
-    way("street", "Vicus Argentarius", 7, [n.trajanS, n.augForum]),
-    way("street", "Alta Semita", 8, [n.trajanN, n.suburaN]),
-    // Via Triumphalis & Via Appia: Colosseum -> Septizodium -> Porta Capena -> Via Appia.
-    way("main", "Via Triumphalis", 10, [n.metaSudans, n.colSouth, n.caelianW, n.portaCapena, n.viaAppiaS]),
-    way("main", "Via Labicana", 9, [n.metaSudans, n.colNorth, n.colEast, n.oppianW]),
-    way("street", "Via Tusculana", 8, [n.colSouth, n.colEast, n.caelianE]),
-    way("street", "Clivus Scauri", 7, [n.caelianW, n.caelianE]),
-    // Vicus Tuscus & Vicus Iugarius: Forum Romanum -> Velabrum -> Forum Boarium -> Circus Maximus.
-    way("main", "Vicus Tuscus", 8.5, [n.forumMid, n.velabrumN, n.velabrumS, n.circusNW]),
-    way("main", "Vicus Iugarius", 8.5, [n.forumNW, n.marcellusE, n.boariumN, n.boariumS, n.portusS]),
-    way("street", "Via Nova", 7.5, [n.forumSE, n.palatineN, n.velabrumN]),
-    way("street", "Clivus Palatinus", 6.5, [n.archTitus, n.palatineS, n.circusNW]),
-    way("main", "Via Circensis", 9.5, [n.circusNW, n.circusSW, n.circusSE, n.portaCapena]),
-    way("street", "Via Ostiensis", 9, [n.boariumS, n.circusNW]),
-    way("street", "Clivus Publicius", 7.5, [n.portusS, n.aventineN, n.circusSW]),
-    // Campus Martius & Tiber approaches.
-    way("main", "Via Triumphalis Flaminia", 8.5, [n.capWest, n.marcellusE, n.marcellusW]),
-    way("street", "Ripa Tiberis", 7.5, [n.marcellusW, n.boariumN]),
-    // Four ancient Tiber bridges (with WAY_BRIDGE for stone decks & travertine parapets).
-    way("street", "Pons Fabricius", 7, [n.marcellusW, n.islandNE], WAY_BRIDGE),
-    way("footway", "Insula Tiberina", 5, [n.islandNE, n.islandSW]),
-    way("street", "Pons Cestius", 7, [n.islandSW, n.trastCestius], WAY_BRIDGE),
-    way("main", "Pons Aemilius", 8, [n.boariumS, n.trastAemilius], WAY_BRIDGE),
-    way("street", "Pons Sublicius", 6.5, [n.portusS, n.trastSublicius], WAY_BRIDGE),
-    // Transtiberim bank road (Via Campana / Via Aurelia Vetus).
-    way("main", "Via Transtiberina", 8.5, [n.trastN, n.trastCestius, n.trastAemilius, n.trastSublicius, n.trastS]),
-    // Footways & stepped approaches to Capitoline, Palatine, Forum plazas & Oppian baths.
-    way("steps", "Clivus Capitolinus", 5.5, [n.forumNW, n.capWest]),
-    way("footway", "Via Fori Traiani", 6, [n.trajanS, n.trajanN]),
-    way("footway", "Ambulatio Colossei", 6, [n.colNorth, n.oppianW, n.oppianE]),
-    way("footway", "Semita Palatina", 5, [n.palatineN, n.palatineS, n.caelianW]),
-    way("footway", "Vicus Suburanus Minor", 4.5, [n.argiletumMid, n.suburaSE]),
   ];
 }
