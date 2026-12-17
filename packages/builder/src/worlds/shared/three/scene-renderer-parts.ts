@@ -1,4 +1,3 @@
-import type { FarField } from "./far-field.ts";
 import type { TileDraw, Span } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
@@ -71,13 +70,18 @@ export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
     casters.push({ geometry, instanced: false, bounds: visibility.casterBounds(draw.tile, "wall") });
 }
 
+interface LandmarkPass {
+  readonly active: boolean;
+  landmarks(tile: TileDraw["tile"], ranges: VertexRanges, emit: (geometry: BufferGeometry, material: Material) => void): readonly Span[];
+}
+
 // Keep the full set of shadow casters, even when only part of a building
 // draws in the camera pass. Share a single geometry for the common case.
 export function paintTile(
   draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
   visibility: TileOcclusion, casters: ShadowCaster[] | null,
   emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
-  far?: FarField, order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
+  far?: LandmarkPass, order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
 ): void {
   const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
   if (!count) return;
