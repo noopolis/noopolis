@@ -8,7 +8,7 @@ import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.t
 import { footprintOverlap, inFootprint } from "../src/worlds/shared/layout/index.ts";
 import { cityById } from "../src/worlds/engines/street/layout/city-registry.ts";
 import {
-  ERIDANOS_MEASURED, FOOTPRINT_BEARING, LANDMARK_CENTRES, PANATHENAIC_WAY_AGORA, WALL_COURSE, type LatLon,
+  ERIDANOS_MEASURED, FOOTPRINT_BEARING, LANDMARK_CENTRES, PANATHENAIC_WAY_AGORA, STOA_ZEUS, WALL_COURSE, type LatLon,
 } from "./athens-geography.ts";
 
 type XZ = readonly [number, number];
@@ -112,4 +112,12 @@ test("the Agora buildings stand clear of each other and of the streets", () => {
   // OSM node 8262155401 marks the excavated west part of the Stoa Poikile; its full length is unknown.
   const poikile = agora[2]!;
   assert.ok(inFootprint([...at([37.97641, 23.72262])], poikile.rings), "the Stoa Poikile covers its excavated west end");
+  // Stoa of Zeus Eleutherios carries its 8-vertex Pi-shaped Classical stylobate (Thompson 1937; Agora XIV), excluding the Roman annex.
+  const zeus = agora[1]!;
+  const ring = zeus.rings[0]!;
+  assert.equal(ring.length, 8, "Stoa of Zeus footprint has 8 vertices for its Pi-shaped wings");
+  const edges = ring.map((a, i) => metres(Math.hypot(ring[(i + 1) % ring.length]![0] - a[0], ring[(i + 1) % ring.length]![1] - a[1])));
+  assert.ok(Math.abs(Math.max(...edges) - STOA_ZEUS.lengthM) < 0.6, `Stoa of Zeus back wall ${Math.max(...edges).toFixed(2)} m, want ${STOA_ZEUS.lengthM} m`);
+  assert.ok(edges.filter((e) => Math.abs(e - STOA_ZEUS.wingWidthM) < 0.6).length === 2, "Stoa of Zeus has two 10.60 m wing fronts");
+  assert.ok(edges.filter((e) => Math.abs(e - STOA_ZEUS.wingProjectionM) < 0.6).length === 2, "Stoa of Zeus wings project 5.86 m east");
 });

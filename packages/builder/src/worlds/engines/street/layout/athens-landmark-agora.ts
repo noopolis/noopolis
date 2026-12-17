@@ -133,17 +133,89 @@ export function drawBouleuterion(m: CitySolids, map: CityMap, b: MapBuilding): n
   });
 }
 
-/** Classical Athenian Doric-Ionic stoa oriented dynamically toward the Agora plaza, with period-specific features. */
-export function drawStoa(m: CitySolids, map: CityMap, b: MapBuilding, variant: "poikile" | "zeus" | "royal" | "south"): number {
+/** Stoa of Zeus Eleutherios (c. 430-420 BC): Pi-shaped Pentelic/poros Doric stoa with hexastyle projecting wings,
+ *  wider central colonnade, unfluted inner Ionic row, Hymettian bottom step and wing Nike acroteria (Thompson 1937; Agora XIV). */
+function drawStoaOfZeus(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
   const [acx, acz] = agoraCenter(map);
   const openSide = towardsV(f, acx, acz);
-  const styleY = crepidoma(m, outer, baseY, m2u(0.85), variant === "zeus" ? 3 : 2, variant === "zeus" ? L.marbleShade : L.poros, m2u(0.42), skirtY);
-  const colH = variant === "royal" ? m2u(4.6) : variant === "zeus" ? m2u(5.6) : m2u(5.3);
+  const mainDepth = Math.min(f.wid * 0.72, m2u(10.73));
+  const wingW = Math.min(f.len * 0.28, m2u(10.6));
+  const tBack = -openSide * (f.wid / 2);
+  const tMainFront = tBack + openSide * mainDepth;
+  const tWingFront = openSide * (f.wid / 2);
+  const colH = m2u(4.323), colR = m2u(0.393), entH = m2u(1.28), pedRise = m2u(1.2);
+  const wallT = m2u(0.7);
+
+  // Main hall crepidoma (3 steps, 0.35 m tread; dark Hymettian marble bottom step under two Pentelic steps).
+  const mainRect = localRect(f, -f.len / 2, f.len / 2, Math.min(tBack, tMainFront), Math.max(tBack, tMainFront));
+  const styleY = crepidoma(m, mainRect, baseY, m2u(0.85), 3, L.marbleShade, m2u(0.35), skirtY, L.eleusinian);
+  // Solid Aeginetan poros back wall.
+  prism(m, localRect(f, -f.len / 2, f.len / 2, Math.min(tBack, tBack + openSide * wallT), Math.max(tBack, tBack + openSide * wallT)), styleY, styleY + colH, L.limestone, L.limestone);
+  // Central recessed Doric colonnade (wider 3-metope spacing, 8 bays between the two projecting wings).
+  const mainColT = tMainFront - openSide * m2u(0.45);
+  colonnadeRow(m, local2(f, -f.len / 2 + wingW, mainColT), local2(f, f.len / 2 - wingW, mainColT), 9, styleY, colH, colR, "doric", L.marble, 8);
+  // Interior unfluted Ionic colonnade along the central axis (6.036 m spacing, rising to support the sloped roof).
+  colonnadeRow(m, local2(f, -f.len / 2 + m2u(4.5), tBack + openSide * mainDepth * 0.5), local2(f, f.len / 2 - m2u(4.5), tBack + openSide * mainDepth * 0.5), 7, styleY, m2u(5.25), m2u(0.343), "ionic", L.marbleShade, 8);
+  const mainEave = doricEntablature(m, mainRect, styleY + colH, entH);
+  let topY = pedimentRoof(m, mainRect, mainEave, pedRise, L.terracotta, L.marble, {
+    acroteria: false, sculptures: false, tympanumColor: L.tympanumBlue, ribColor: L.terracottaRib,
+  });
+
+  // North and south projecting wings (10.60 m wide, projecting 5.86 m east) with hexastyle prostyle facades.
+  for (const sign of [-1, 1] as const) {
+    const sInner = sign * (f.len / 2 - wingW), sOuter = sign * (f.len / 2);
+    const s0 = Math.min(sInner, sOuter), s1 = Math.max(sInner, sOuter);
+    const wingRect = localRect(f, s0, s1, Math.min(tMainFront, tWingFront), Math.max(tMainFront, tWingFront));
+    const wStyle = crepidoma(m, wingRect, baseY, m2u(0.85), 3, L.marbleShade, m2u(0.35), skirtY, L.eleusinian);
+    // Outer flank wall ends in an anta one intercolumniation (2.012 m) short of the prostyle east front.
+    const tAnta = tWingFront - openSide * m2u(2.012);
+    const wS0 = Math.min(sOuter, sOuter - sign * wallT), wS1 = Math.max(sOuter, sOuter - sign * wallT);
+    prism(m, localRect(f, wS0, wS1, Math.min(tBack, tAnta), Math.max(tBack, tAnta)), wStyle, wStyle + colH, L.limestone, L.limestone);
+    // Hexastyle (6-column) east Doric facade and 3-bay inner flank return.
+    const frontT = tWingFront - openSide * m2u(0.45);
+    colonnadeRow(m, local2(f, s0 + m2u(0.45), frontT), local2(f, s1 - m2u(0.45), frontT), 6, wStyle, colH, colR, "doric", L.marble, 8);
+    const innerS = sInner + sign * m2u(0.45);
+    colonnadeRow(m, local2(f, innerS, tMainFront + openSide * m2u(1.45)), local2(f, innerS, tWingFront - openSide * m2u(2.0)), 2, wStyle, colH, colR, "doric", L.marble, 8);
+    const wEave = doricEntablature(m, wingRect, wStyle + colH, entH);
+    // Wing roof ridge meets the main hall ridge and projects east to a pedimented facade crowned by Nike acroteria.
+    const tRidge = tBack + openSide * (mainDepth * 0.5);
+    const wingRoofRect = localRect(f, s0, s1, Math.min(tRidge, tWingFront), Math.max(tRidge, tWingFront));
+    const wingTop = pedimentRoof(m, wingRoofRect, wEave, pedRise, L.terracotta, L.marble, {
+      acroteria: false, sculptures: false, tympanumColor: L.tympanumBlue, ribColor: L.terracottaRib,
+    });
+    // Acroteria only on the east-facing wing pediment (flying marble Nikai at corners, central acroterion at apex; Thompson 1937 p. 37).
+    const rakingH = Math.min(m2u(0.38), pedRise * 0.16), acroT = tWingFront + openSide * m2u(0.35), sMid = (s0 + s1) / 2;
+    const [ax, az] = local2(f, sMid, acroT);
+    m.box(ax, wEave + pedRise + rakingH, az, m2u(0.65), m2u(0.55), m2u(0.45), L.terracotta, f.yaw);
+    for (const cS of [s0, s1]) {
+      const [kx, kz] = local2(f, cS, acroT);
+      m.box(kx, wEave + rakingH, kz, m2u(0.45), m2u(0.58), m2u(0.38), L.marble, f.yaw);
+    }
+    topY = Math.max(topY, wingTop + m2u(0.55));
+  }
+
+  // Bronze statue of Zeus Eleutherios on a marble pedestal in the forecourt between the projecting wings.
+  const [zx, zz] = local2(f, 0, tMainFront + openSide * m2u(4.5));
+  const zy = groundYAt(map, zx, zz);
+  m.box(zx, zy, zz, m2u(2.4), m2u(1.3), m2u(2.4), L.marbleShade, f.yaw);
+  lathe(m, zx, zz, [[m2u(0.55), zy + m2u(1.3)], [m2u(0.45), zy + m2u(3.2)], [m2u(0.3), zy + m2u(3.7)]], 8, L.bronze);
+  return topY;
+}
+
+/** Classical Athenian Doric-Ionic stoa oriented dynamically toward the Agora plaza, with period-specific features. */
+export function drawStoa(m: CitySolids, map: CityMap, b: MapBuilding, variant: "poikile" | "zeus" | "royal" | "south"): number {
+  if (variant === "zeus") return drawStoaOfZeus(m, map, b);
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const { baseY, skirtY } = landmarkElevation(map, b);
+  const [acx, acz] = agoraCenter(map);
+  const openSide = towardsV(f, acx, acz);
+  const styleY = crepidoma(m, outer, baseY, m2u(0.85), 2, L.poros, m2u(0.42), skirtY);
+  const colH = variant === "royal" ? m2u(4.6) : m2u(5.3);
   const backT0 = openSide > 0 ? -f.wid * 0.48 : f.wid * 0.12;
   const backT1 = openSide > 0 ? -f.wid * 0.12 : f.wid * 0.48;
-  const wallColor = variant === "zeus" ? L.marble : L.limestone;
+  const wallColor = L.limestone;
   // Back wall & rear rooms (South Stoa I: 15 dining chambers; Poikile: mural panels + captured Spartan bronze shields).
   prism(m, localRect(f, -f.len * 0.49, f.len * 0.49, backT0, backT1), styleY, styleY + colH, wallColor, wallColor);
   const innerFaceT = openSide > 0 ? backT1 + m2u(0.08) : backT0 - m2u(0.08);
@@ -161,19 +233,10 @@ export function drawStoa(m: CitySolids, map: CityMap, b: MapBuilding, variant: "
       m.box(dx, styleY, dz, m2u(1.35), m2u(2.7), 0.1, L.timber, f.yaw);
     }
   }
-  // End walls + Stoa of Zeus Eleutherios Pi-shaped wings & Royal Stoa c. 400 BC law-code wings.
+  // End walls & Royal Stoa c. 400 BC law-code wings.
   for (const sign of [-1, 1] as const) {
     prism(m, localRect(f, sign * f.len * 0.46, sign * f.len * 0.49, -f.wid * 0.48, f.wid * 0.48), styleY, styleY + colH, wallColor, wallColor);
-    if (variant === "zeus") {
-      const wing = localRect(f, sign * f.len * 0.28, sign * f.len * 0.49, openSide * f.wid * 0.18, openSide * f.wid * 0.74);
-      const wStyle = crepidoma(m, wing, baseY, m2u(0.85), 3, L.marbleShade, m2u(0.36), skirtY);
-      colonnadeRow(m, local2(f, sign * f.len * 0.3, openSide * f.wid * 0.7), local2(f, sign * f.len * 0.47, openSide * f.wid * 0.7), 4, wStyle, colH, m2u(0.36), "doric", L.marble, 8);
-      colonnadeRow(m, local2(f, sign * f.len * 0.3, openSide * f.wid * 0.44), local2(f, sign * f.len * 0.3, openSide * f.wid * 0.7), 2, wStyle, colH, m2u(0.36), "doric", L.marble, 8);
-      const wEave = doricEntablature(m, wing, wStyle + colH, m2u(1.2));
-      pedimentRoof(m, wing, wEave, m2u(1.65), L.terracotta, L.marble, {
-        acroteria: true, sculptures: true, tympanumColor: L.tympanumBlue, ribColor: L.terracottaRib,
-      });
-    } else if (variant === "royal") {
+    if (variant === "royal") {
       // Attested c. 400 BC projecting small end wings holding the revised law stelae (kyrbeis) of Solon & Drakon.
       const wing = localRect(f, sign * f.len * 0.32, sign * f.len * 0.49, openSide * f.wid * 0.42, openSide * f.wid * 0.72);
       const wStyle = crepidoma(m, wing, baseY, m2u(0.65), 2, L.poros, m2u(0.3), skirtY);
@@ -190,19 +253,14 @@ export function drawStoa(m: CitySolids, map: CityMap, b: MapBuilding, variant: "
   if (variant !== "royal") {
     colonnadeRow(m, local2(f, -f.len * 0.4, openSide * f.wid * 0.14), local2(f, f.len * 0.4, openSide * f.wid * 0.14), Math.max(4, Math.floor(colCount / 2)), styleY, colH, m2u(0.28), "ionic", L.marbleShade, 8);
   }
-  // Civic forecourt monuments: Statue of Zeus Eleutherios (front of Stoa of Zeus) & Lithos oath stone (front of Royal Stoa).
-  if (variant === "zeus") {
-    const [zx, zz] = local2(f, 0, openSide * (f.wid * 0.72));
-    const zy = groundYAt(map, zx, zz);
-    m.box(zx, zy, zz, m2u(2.4), m2u(1.3), m2u(2.4), L.marbleShade, f.yaw);
-    lathe(m, zx, zz, [[m2u(0.55), zy + m2u(1.3)], [m2u(0.45), zy + m2u(3.2)], [m2u(0.3), zy + m2u(3.7)]], 8, L.bronze);
-  } else if (variant === "royal") {
+  // Lithos oath stone in front of the Royal Stoa.
+  if (variant === "royal") {
     const [lx, lz] = local2(f, 0, openSide * (f.wid * 0.62));
     m.box(lx, groundYAt(map, lx, lz), lz, m2u(2.9), m2u(0.75), m2u(1.15), L.poros, f.yaw);
   }
   const eaveY = doricEntablature(m, outer, styleY + colH, m2u(1.25));
   return pedimentRoof(m, outer, eaveY, m2u(1.85), L.terracotta, wallColor, {
-    acroteria: variant === "zeus", sculptures: false, tympanumColor: variant === "zeus" ? L.tympanumBlue : L.redFrieze, ribColor: L.terracottaRib,
+    acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
   });
 }
 

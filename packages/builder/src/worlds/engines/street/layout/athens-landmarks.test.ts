@@ -102,8 +102,44 @@ test("all Classical Athens bespoke landmarks build valid exteriors and interior 
         else maxAway = Math.max(maxAway, Math.abs(proj));
       }
     }
-    if (name === "Stoa of Zeus Eleutherios" || name === "Royal Stoa" || name === "Heliaia") {
+    if (name === "Royal Stoa" || name === "Heliaia") {
       assert.ok(maxToward > maxAway + 0.2, `${name} should project its wings/porch toward the Agora plaza (toward=${maxToward.toFixed(2)}, away=${maxAway.toFixed(2)})`);
+    }
+    if (name === "Stoa of Zeus Eleutherios") {
+      // Pi-shaped stylobate (Thompson 1937; Agora XIV): 43.56 m long, 16.59 m total depth at the two 10.60 m wings,
+      // with the central colonnade recessed 5.86 m behind the wing fronts and an open sight line into the Agora.
+      const lenM = f.len * CITY_UNIT, widM = f.wid * CITY_UNIT;
+      assert.ok(Math.abs(lenM - 43.56) < 0.6, `Stoa of Zeus length ${lenM.toFixed(2)} m, want 43.56 m`);
+      assert.ok(Math.abs(widM - 16.59) < 0.6, `Stoa of Zeus total depth ${widM.toFixed(2)} m, want 16.59 m`);
+      assert.equal(stoa.rings[0]!.length, 8, "Stoa of Zeus footprint is an 8-vertex Pi-shaped polygon");
+      // Check that the two wing zones project to the front edge while the central forecourt roof/colonade stays recessed.
+      let wingFrontM = -Infinity, centerFrontM = -Infinity;
+      const wingCutoff = f.len / 2 - 10.6 / CITY_UNIT;
+      for (const face of s.faces) {
+        for (const pt of face.points) {
+          const alongU = ((pt[0] ?? 0) - f.cx) * f.u[0] + ((pt[2] ?? 0) - f.cz) * f.u[1];
+          const fromBackM = ((((pt[0] ?? 0) - f.cx) * f.v[0] + ((pt[2] ?? 0) - f.cz) * f.v[1]) * openSide + f.wid / 2) * CITY_UNIT;
+          if (Math.abs(alongU) >= wingCutoff + 0.3) wingFrontM = Math.max(wingFrontM, fromBackM);
+          // Exclude the forecourt statue (|alongU| < 1.5 m) to measure the central colonnade / roof recession.
+          else if (Math.abs(alongU) > 2.0 / CITY_UNIT && Math.abs(alongU) < wingCutoff - 1.5 / CITY_UNIT) {
+            centerFrontM = Math.max(centerFrontM, fromBackM);
+          }
+        }
+      }
+      const projectionM = wingFrontM - centerFrontM;
+      assert.ok(projectionM > 4.5 && projectionM < 7.2, `Stoa of Zeus wings project ${projectionM.toFixed(2)} m past central hall (want ~5.86 m)`);
+      // Sight line: the central forecourt between the two wings (y > 2 m, outside the statue) has no blocking wall faces.
+      const groundY = groundYAt(map, f.cx, f.cz);
+      const blocking = s.faces.filter((face) => {
+        const ys = face.points.map((p) => p[1] ?? 0);
+        if (Math.max(...ys) < groundY + 1.5 / CITY_UNIT || Math.min(...ys) > groundY + 5.0 / CITY_UNIT) return false;
+        return face.points.every((p) => {
+          const alongU = Math.abs(((p[0] ?? 0) - f.cx) * f.u[0] + ((p[2] ?? 0) - f.cz) * f.u[1]) * CITY_UNIT;
+          const fromBackM = ((((p[0] ?? 0) - f.cx) * f.v[0] + ((p[2] ?? 0) - f.cz) * f.v[1]) * openSide + f.wid / 2) * CITY_UNIT;
+          return alongU > 2.5 && alongU < 9.0 && fromBackM > 12.0 && fromBackM < 16.5;
+        });
+      });
+      assert.equal(blocking.length, 0, "Stoa of Zeus central forecourt keeps an unobstructed sight line into the Agora");
     }
   }
 

@@ -19,6 +19,8 @@ Generator: `packages/builder/scripts/city-map-generate-athens.ts`. Measured inpu
 | [Hydria Project](https://www.hydriaproject.info/en/), case study "The river Eridanos of ancient Athens" | Eridanos course: Syntagma, Monastiraki, Kerameikos, Sacred Gate | Facts cited |
 | R. Stroud, *The Athenian Grain-Tax Law of 374/3 BC*, Hesperia Suppl. 29 (1998) | "Heliaia" identification is disputed (Aiakeion) | Facts cited |
 | T. L. Shear Jr., *Hesperia* 39 (1970) | Eponymous Heroes monument position before c. 350 BC is uncertain | Facts cited |
+| H. A. Thompson, "Buildings on the West Side of the Agora", *Hesperia* 6 (1937) 1-226, [PDF](https://www.ascsa.edu.gr/uploads/media/hesperia/146486.pdf); H. A. Thompson and R. E. Wycherley, *Agora* XIV (1972) 96-103, 150-155, [PDF](https://www.ascsa.edu.gr/uploads/media/oa_ebooks/oa_agora/Agora_XIV.pdf) | Stoa of Zeus Eleutherios dimensions (43.56 m stylobate, 10.73 m central depth, 10.60 m wings projecting 5.86 m, hexastyle wing fronts, 4.323 m Doric columns, 1.28 m entablature, 1.20 m pediments); City Eleusinion phase dates and excavated limits | Facts and measurements cited (CC BY-NC / CC BY-NC-ND); plans not traced |
+| M. M. Miles, *The City Eleusinion*, *Agora* XXXI (1998) | Temple of Triptolemos foundations (17.81 x 11.06 m, early 5th c. BC), early 5th-c. polygonal peribolos wall (1.10 m thick, ~21 m W, ~28 m N), unexcavated E/S precinct under Plaka | Facts cited |
 | K. Kourouniotes and H. Thompson, *Hesperia* 1 (1932) | Pnyx Period II date (404/3 BC) | Facts cited |
 
 Mapping Ancient Athens is for personal, non-public use. Its plans are not copied. Rescue-excavation plans are
@@ -78,7 +80,7 @@ Centres and long axes come from the OSM footprints (read as coordinates, ODbL, c
 | Building | Before | Now | Confidence |
 |---|---|---|---|
 | Royal Stoa | 22 m off, axis about 5 degrees west of north | On its footprint, long axis 22 degrees, from both long walls of the trace | A for the place, B for the axis |
-| Stoa of Zeus | 23 m off | Main hall with its back on the excavated west wall; the wings are not drawn | A |
+| Stoa of Zeus | 23 m off; rectangular 44.0 x 15.6 m footprint with wings projecting outside it | 8-vertex Pi-shaped Classical stylobate (43.56 m long, 10.73 m main hall, two 10.60 m wings projecting 5.86 m east to 16.59 m total depth) on OSM way 145662912 back wall; Roman rear annex excluded | A for footprint, dimensions and wing plan; C for central 3-metope spacing and roof carpentry |
 | Altar of the Twelve Gods | 22 m off | On its footprint | A |
 | New Bouleuterion | Long axis east to west | Long axis 9.7 degrees (north to south), porch on the south end toward the Tholos | A for the axis, C for a porch c. 400 BC |
 | Stoa Poikile | 16 m east of OSM node 8262155401 | Kept: the node marks the excavated west part; the stoa runs east under Adrianou street and its full length is unknown | B |
@@ -90,8 +92,7 @@ the Tholos, and the Kolonos Ascent ends at the Hephaisteion's east steps. These 
 
 ## Other findings, not yet applied
 
-- The Eleusinion is missing (OSM 37.97331, 23.72494, about 106 x 45 m). The OSM outline is today's fenced site; the
-  Classical precinct size needs Miles, *Agora* XXXI (1998).
+- The City Eleusinion (Pleiades 650003009; OSM way 145662934, ~106 x 45 m modern fenced park) is still left off the map. Dated c. 400 BC facts from *Agora* XIV (pp. 150-155) and Miles (*Agora* XXXI, 1998) establish the early 5th-century Temple of Triptolemos foundations (17.81 x 11.06 m, N-S axis, cella south and adyton north), the early 5th-century polygonal limestone peribolos wall (1.10 m thick, ~21 m west along the Panathenaic Way and ~28 m north), an east altar (1.10 x 2.70 m) and a late 5th-century poros stele base (2 x 15 m). Later additions (4th-century NW strengthening, west propylon and steps; Hellenistic/Roman South Stoa; Roman four-room building) postdate 400 BC. It remains unbuilt here because (a) the eastern and southern precinct limits and the main Temple of Demeter and Kore lie unexcavated under Plaka, (b) neither OSM nor Pleiades gives georeferenced coordinates for the individual Classical foundations inside the modern fence, (c) *Agora* XIV Fig. 37 is CC BY-NC-ND and cannot be traced, and (d) the Temple of Triptolemos superstructure (Miles' Ionic tetrastyle amphiprostyle restoration) is a hypothesis (C).
 - The Eponymous Heroes position for 400 BC is uncertain.
 - The Eridanos crosses the City Palaistra footprint (this was true before the change).
 - Peak heights in OSM disagree (Areopagus 102 or 115 m, Hill of the Nymphs 85 or 103 to 107 m).
@@ -103,6 +104,6 @@ the Tholos, and the Kolonos Ascent ends at the Hephaisteion's east steps. These 
 2. Ask the Hellenic Cadastre for its DEM (application only).
 3. Read spot heights from the Curtius and Kaupert survey (1878) for pre-modern ground.
 4. Lower the Kerameikos and Agora to excavated ancient levels where reports give them.
-5. Add the Eleusinion once its Classical precinct is measured.
-6. Draw the Stoa of Zeus wings and the full Stoa Poikile once a measured plan with open terms is found.
+5. Add the excavated Classical parts of the City Eleusinion once an open-licensed georeferenced survey of the Temple of Triptolemos and early 5th-century peribolos foundations is available.
+6. Draw the full Stoa Poikile once a measured plan with open terms is found (Stoa of Zeus wings are now applied).
 7. Ask the Dipylon society about reuse terms for Mapping Ancient Athens.

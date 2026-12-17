@@ -51,8 +51,33 @@ export const PANATHENAIC_WAY_SOUTH: readonly LatLon[] = [[37.974, 23.7245], [37.
  *  (Camp and Kroll 2001, Hesperia 70, p. 130); built between the 410s and c. 400 BC. */
 export const MINT = { at: [37.974, 23.72408] as LatLon, eastWestM: 28.9, northSouthM: 27.2 };
 
+/** Stoa of Zeus Eleutherios (c. 430-420 BC): Pi-shaped stylobate from Thompson 1937 (Hesperia 6, pp. 31-38) and
+ *  Agora XIV (1972, pp. 96-103); back wall midpoint and bearing from OSM way 145662912 (excluding the Roman annex). */
+export const STOA_ZEUS = {
+  backWallMid: [37.975851, 23.722097] as LatLon,
+  lengthM: 43.56,
+  mainDepthM: 10.73,
+  wingWidthM: 10.6,
+  wingProjectionM: 5.86,
+  bearing: 11.4,
+} as const;
+
+/** 8-vertex Pi-shaped Classical stylobate ring for the Stoa of Zeus Eleutherios (excluding the Roman rear annex). */
+export function stoaZeusFootprint(
+  project: (lat: number, lon: number) => [number, number],
+  toUnits: (m: number) => number,
+): [number, number][] {
+  const [bx, bz] = project(...STOA_ZEUS.backWallMid);
+  const brg = (STOA_ZEUS.bearing * Math.PI) / 180;
+  const ux = Math.sin(brg), uz = -Math.cos(brg), vx = Math.cos(brg), vz = Math.sin(brg);
+  const hl = toUnits(STOA_ZEUS.lengthM) / 2, dm = toUnits(STOA_ZEUS.mainDepthM), ww = toUnits(STOA_ZEUS.wingWidthM);
+  const dt = toUnits(STOA_ZEUS.mainDepthM + STOA_ZEUS.wingProjectionM);
+  const p = (s: number, t: number): [number, number] => [bx + ux * s + vx * t, bz + uz * s + vz * t];
+  return [p(-hl, 0), p(-hl, dt), p(-hl + ww, dt), p(-hl + ww, dm), p(hl - ww, dm), p(hl - ww, dt), p(hl, dt), p(hl, 0)];
+}
+
 /** Long-axis compass bearings (degrees) of excavated footprints traced in OpenStreetMap, where the map uses them. */
-export const FOOTPRINT_BEARING = { hephaisteion: 100.6, stoaZeus: 11.4, royalStoa: 22.0, bouleuterion: 9.7 } as const;
+export const FOOTPRINT_BEARING = { hephaisteion: 100.6, stoaZeus: STOA_ZEUS.bearing, royalStoa: 22.0, bouleuterion: 9.7 } as const;
 
 /** A footprint's yaw (radians in the map's x east, z south frame) whose long axis has a compass bearing. */
 export const yawOfBearing = (degrees: number): number => ((degrees - 90) * Math.PI) / 180;
@@ -65,8 +90,8 @@ export const LANDMARK_CENTRES: readonly { name: string; at: LatLon; reachM: numb
   { name: "Temple of Hephaistos", at: [37.9756, 23.72141], reachM: 8 },
   { name: "Tholos", at: [37.97487, 23.72194], reachM: 10 },
   { name: "Royal Stoa", at: [37.97612, 23.72235], reachM: 4 },
-  // The Stoa of Zeus is drawn as its main hall, back wall on the excavated one; the footprint centre includes the wings.
-  { name: "Stoa of Zeus Eleutherios", at: [37.97585, 23.72213], reachM: 6 },
+  // Pi-shaped Classical stylobate (Thompson 1937; Agora XIV) with back wall on OSM way 145662912, excluding the Roman annex.
+  { name: "Stoa of Zeus Eleutherios", at: [37.97584, 23.72218], reachM: 4 },
   { name: "Altar of the Twelve Gods", at: [37.97572, 23.72273], reachM: 4 },
   { name: "New Bouleuterion", at: [37.97514, 23.72182], reachM: 10 },
   { name: "South Stoa I", at: [37.97408, 23.72333], reachM: 22 },

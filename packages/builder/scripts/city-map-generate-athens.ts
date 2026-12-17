@@ -16,7 +16,7 @@ import {
 } from "./city-map-blocks-athens.ts";
 import {
   ERIDANOS_COURSE, FOOTPRINT_BEARING, KOILE_ROAD, MINT, PANATHENAIC_WAY_AGORA, PANATHENAIC_WAY_SOUTH, PIRAIC_GATE,
-  WALL_COURSE, yawOfBearing, type LatLon,
+  STOA_ZEUS, WALL_COURSE, stoaZeusFootprint, yawOfBearing, type LatLon,
 } from "./athens-geography.ts";
 import { athensDemGrid, bareSurface, openGroundMask, type OpenGround, type RawSurface } from "./athens-terrain.ts";
 
@@ -180,7 +180,8 @@ addLandmark("Odeion of Pericles", lmAt("odeion-pericles"), 54, 52, 13.5, "civic"
 // Agora & Kolonos Agoraios monuments (c. 400 BC phase only).
 addLandmark("Temple of Hephaistos", lmAt("hephaisteion"), 31.8, 13.7, 13.8, "church", "gabled", yawOfBearing(FOOTPRINT_BEARING.hephaisteion));
 addLandmark("Royal Stoa", lmAt("royal-stoa"), 18.0, 9.2, 7.6, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.royalStoa));
-addLandmark("Stoa of Zeus Eleutherios", lmAt("stoa-zeus"), 44.0, 15.6, 8.8, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.stoaZeus));
+const zeusRing = stoaZeusFootprint(pt, m2u);
+addLandmark("Stoa of Zeus Eleutherios", lmAt("stoa-zeus"), STOA_ZEUS.lengthM, STOA_ZEUS.mainDepthM + STOA_ZEUS.wingProjectionM, 7.8, "civic", "gabled", yawOfBearing(STOA_ZEUS.bearing), 0, [ringArea(zeusRing) >= 0 ? zeusRing : zeusRing.reverse()]);
 addLandmark("New Bouleuterion", lmAt("new-bouleuterion"), 22.5, 17.5, 10.2, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.bouleuterion));
 addLandmark("Tholos", lmAt("tholos"), 18.0, 18.0, 10.8, "civic", "round", 0, 0,
   [polyRing(lmAt("tholos")[0], lmAt("tholos")[1], m2u(9.1), m2u(9.1), 16)]);
