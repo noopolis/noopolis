@@ -52,7 +52,7 @@ export const PANATHENAIC_WAY_SOUTH: readonly LatLon[] = [[37.974, 23.7245], [37.
 export const MINT = { at: [37.974, 23.72408] as LatLon, eastWestM: 28.9, northSouthM: 27.2 };
 
 /** Long-axis compass bearings (degrees) of excavated footprints traced in OpenStreetMap, where the map uses them. */
-export const FOOTPRINT_BEARING = { hephaisteion: 100.6, stoaZeus: 11.4 } as const;
+export const FOOTPRINT_BEARING = { hephaisteion: 100.6, stoaZeus: 11.4, royalStoa: 22.0, bouleuterion: 9.7 } as const;
 
 /** A footprint's yaw (radians in the map's x east, z south frame) whose long axis has a compass bearing. */
 export const yawOfBearing = (degrees: number): number => ((degrees - 90) * Math.PI) / 180;
@@ -64,6 +64,10 @@ export const LANDMARK_CENTRES: readonly { name: string; at: LatLon; reachM: numb
   { name: "Erechtheion", at: [37.97211, 23.72645], reachM: 12 },
   { name: "Temple of Hephaistos", at: [37.9756, 23.72141], reachM: 8 },
   { name: "Tholos", at: [37.97487, 23.72194], reachM: 10 },
+  { name: "Royal Stoa", at: [37.97612, 23.72235], reachM: 4 },
+  // The Stoa of Zeus is drawn as its main hall, back wall on the excavated one; the footprint centre includes the wings.
+  { name: "Stoa of Zeus Eleutherios", at: [37.97585, 23.72213], reachM: 6 },
+  { name: "Altar of the Twelve Gods", at: [37.97572, 23.72273], reachM: 4 },
   { name: "New Bouleuterion", at: [37.97514, 23.72182], reachM: 10 },
   { name: "South Stoa I", at: [37.97408, 23.72333], reachM: 22 },
   { name: "Southeast Fountain House", at: [37.97398, 23.72379], reachM: 6 },

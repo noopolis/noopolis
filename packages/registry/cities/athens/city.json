@@ -27,7 +27,8 @@
   "labels": {
     "aliases": {
       "Temple of Hephaistos": "Hephaisteion",
-      "Southeast Fountain House": "Enneakrounos"
+      "Southeast Fountain House": "Enneakrounos",
+      "Heliaia": "Rectangular Peribolos · Heliaia or Aiakeion"
     },
     "skip": "^(wall|tower|block|lot)\\b"
   },

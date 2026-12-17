@@ -76,7 +76,8 @@ const J = {
   dromosOut: pt(37.9797, 23.7178),
   dipylon: pt(37.9786, 23.719),
   kerameikosMid: pt(37.9776, 23.7202),
-  agoraNW: pt(37.9762, 23.7222),
+  agoraNW: pt(37.97633, 23.72228), // between the Royal Stoa and the Stoa Poikile, where the Way entered the square
+  agoraNorthWay: pt(37.97615, 23.72276), // on the Panathenaic Way south of the Stoa Poikile
   agoraNorth: pt(37.9762, 23.7232),
   agoraSW: pt(37.97445, 23.72225),
   agoraSE: pt(37.9744, 23.72425),
@@ -107,15 +108,14 @@ const addWay = (kind: RawWay["kind"], name: string | undefined, widthM: number, 
 };
 
 // Panathenaic Way (principal processional spine from Dipylon through Agora to Acropolis western ramp).
-addWay("main", "Panathenaic Way", 10, [J.dromosOut, J.dipylon, J.kerameikosMid, J.agoraNW, ...line(PANATHENAIC_WAY_AGORA),
+addWay("main", "Panathenaic Way", 10, [J.dromosOut, J.dipylon, J.kerameikosMid, J.agoraNW, J.agoraNorthWay, ...line(PANATHENAIC_WAY_AGORA),
   J.agoraSE, pt(...PANATHENAIC_WAY_SOUTH[0]!), J.panathSlope, J.acropolisFoot]);
-// Sacred Way through Sacred Gate into Kerameikos.
-addWay("main", "Sacred Way", 7, [J.sacredOut, J.sacredGate, J.sacredJoin, J.kerameikosMid]);
+addWay("main", "Sacred Way", 7, [J.sacredOut, J.sacredGate, J.sacredJoin, J.kerameikosMid]); // through the Sacred Gate
 // West Agora & Kolonos street.
-addWay("street", "West Agora Street", 6.2, [J.agoraNW, J.kolonosWest, J.agoraSW]);
-addWay("footway", "Kolonos Ascent", 3.6, [J.kolonosWest, pt(37.9756, 23.72155)]);
+addWay("street", "West Agora Street", 6.2, [J.agoraNW, pt(37.97625, 23.72195), J.kolonosWest, pt(37.97487, 23.72222), J.agoraSW]);
+addWay("footway", "Kolonos Ascent", 3.6, [J.kolonosWest, pt(37.9756, 23.72164)]); // to the temple's east steps
 // North & South Agora perimeters.
-addWay("street", "North Agora Street", 6.0, [J.agoraNW, J.agoraNorth, J.kydNorth]);
+addWay("street", "North Agora Street", 6.0, [J.agoraNorthWay, J.agoraNorth, J.kydNorth]);
 addWay("street", "South Agora Street", 6.2, [J.agoraSW, J.agoraSE, J.kydEast]);
 // Street of the Marble Workers on into Koile, and the Peiraic road out through the Piraic Gate.
 addWay("main", "Street of the Marble Workers", 6.5, [J.agoraSW, J.marbleNorth, J.marbleMid, J.kollytosWest]);
@@ -179,9 +179,9 @@ addLandmark("Odeion of Pericles", lmAt("odeion-pericles"), 54, 52, 13.5, "civic"
 
 // Agora & Kolonos Agoraios monuments (c. 400 BC phase only).
 addLandmark("Temple of Hephaistos", lmAt("hephaisteion"), 31.8, 13.7, 13.8, "church", "gabled", yawOfBearing(FOOTPRINT_BEARING.hephaisteion));
-addLandmark("Royal Stoa", lmAt("royal-stoa"), 18.0, 9.2, 7.6, "civic", "gabled", Math.PI / 2 - 0.08);
+addLandmark("Royal Stoa", lmAt("royal-stoa"), 18.0, 9.2, 7.6, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.royalStoa));
 addLandmark("Stoa of Zeus Eleutherios", lmAt("stoa-zeus"), 44.0, 15.6, 8.8, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.stoaZeus));
-addLandmark("New Bouleuterion", lmAt("new-bouleuterion"), 22.5, 17.5, 10.2, "civic", "gabled", 0.04);
+addLandmark("New Bouleuterion", lmAt("new-bouleuterion"), 22.5, 17.5, 10.2, "civic", "gabled", yawOfBearing(FOOTPRINT_BEARING.bouleuterion));
 addLandmark("Tholos", lmAt("tholos"), 18.0, 18.0, 10.8, "civic", "round", 0, 0,
   [polyRing(lmAt("tholos")[0], lmAt("tholos")[1], m2u(9.1), m2u(9.1), 16)]);
 addLandmark("Stoa Poikile", lmAt("stoa-poikile"), 46.0, 12.6, 8.8, "civic", "gabled", -0.14);

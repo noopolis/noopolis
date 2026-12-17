@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "../src/worlds/engines/street/layout/city-map-data.ts";
 import { CITY_UNIT } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { footprintOverlap, inFootprint } from "../src/worlds/shared/layout/index.ts";
 import { cityById } from "../src/worlds/engines/street/layout/city-registry.ts";
 import {
   ERIDANOS_MEASURED, FOOTPRINT_BEARING, LANDMARK_CENTRES, PANATHENAIC_WAY_AGORA, WALL_COURSE, type LatLon,
@@ -65,17 +66,50 @@ test("landmarks stand on their mapped footprints", () => {
   }
 });
 
-test("the Hephaisteion faces east along its footprint", () => {
+test("excavated footprints set the long axes of the Hephaisteion, Stoa of Zeus, Royal Stoa and New Bouleuterion", () => {
   const map = cityMap("athens");
-  const temple = map.buildings.find((b) => b.name === "Temple of Hephaistos");
-  assert.ok(temple);
-  const ring = temple.rings[0]!;
-  let longest = 0, axis = 0;
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
-    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (len > longest) { longest = len; axis = Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI; }
+  for (const [name, bearing] of [
+    ["Temple of Hephaistos", FOOTPRINT_BEARING.hephaisteion], ["Stoa of Zeus Eleutherios", FOOTPRINT_BEARING.stoaZeus],
+    ["Royal Stoa", FOOTPRINT_BEARING.royalStoa], ["New Bouleuterion", FOOTPRINT_BEARING.bouleuterion],
+  ] as const) {
+    const building = map.buildings.find((b) => b.name === name);
+    assert.ok(building, name);
+    const ring = building.rings[0]!;
+    let longest = 0, axis = 0;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[i]!, b = ring[(i + 1) % ring.length]!;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len > longest) { longest = len; axis = Math.atan2(b[0] - a[0], -(b[1] - a[1])) * 180 / Math.PI; }
+    }
+    const off = (((axis - bearing) % 180) + 270) % 180 - 90;
+    assert.ok(Math.abs(off) < 5, `${name} long axis bearing ${axis.toFixed(1)}, want ${bearing}`);
   }
-  const off = (((axis - FOOTPRINT_BEARING.hephaisteion) % 180) + 270) % 180 - 90;
-  assert.ok(Math.abs(off) < 5, `long axis bearing ${axis.toFixed(1)}`);
+});
+
+test("the Agora buildings stand clear of each other and of the streets", () => {
+  const map = cityMap("athens");
+  const agora = ["Royal Stoa", "Stoa of Zeus Eleutherios", "Stoa Poikile", "Altar of the Twelve Gods", "New Bouleuterion", "Tholos",
+    "Temple of Hephaistos", "Monument of the Eponymous Heroes", "Heliaia", "South Stoa I", "Southeast Fountain House", "Athenian Mint"]
+    .map((name) => { const b = map.buildings.find((x) => x.name === name); assert.ok(b, name); return b; });
+  for (let i = 0; i < agora.length; i++) {
+    for (let j = i + 1; j < agora.length; j++) {
+      const shared = footprintOverlap(agora[i]!.rings, agora[j]!.rings) * CITY_UNIT * CITY_UNIT;
+      assert.ok(shared < 0.5, `${agora[i]!.name} and ${agora[j]!.name} share ${shared.toFixed(1)} m2`);
+    }
+  }
+  // Each street's centreline, sampled every half metre, keeps half its width off every Agora footprint.
+  for (const w of map.ways) {
+    const half = (w.width ?? 0) / 2;
+    for (let k = 1; k < w.points.length; k++) {
+      const [a, c] = [w.points[k - 1]!, w.points[k]!], steps = Math.ceil(metres(Math.hypot(c[0] - a[0], c[1] - a[1])) * 2);
+      for (let t = 0; t <= steps; t++) {
+        const p: [number, number] = [a[0] + ((c[0] - a[0]) * t) / steps, a[1] + ((c[1] - a[1]) * t) / steps];
+        const hit = agora.find((b) => inFootprint(p, b.rings) || toLine(p, [...b.rings[0]!, b.rings[0]![0]!]) < half);
+        assert.ok(!hit, `${w.name ?? "a street"} runs into ${hit?.name} at ${projection.unproject(p[0], p[1]).map((v) => v.toFixed(5)).join(",")}`);
+      }
+    }
+  }
+  // OSM node 8262155401 marks the excavated west part of the Stoa Poikile; its full length is unknown.
+  const poikile = agora[2]!;
+  assert.ok(inFootprint([...at([37.97641, 23.72262])], poikile.rings), "the Stoa Poikile covers its excavated west end");
 });

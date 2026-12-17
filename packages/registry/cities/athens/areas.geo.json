@@ -116,7 +116,7 @@
       "type": "Feature",
       "id": "new-bouleuterion",
       "properties": { "role": "landmark", "name": "New Bouleuterion" },
-      "geometry": { "type": "Point", "coordinates": [23.7219, 37.97512] }
+      "geometry": { "type": "Point", "coordinates": [23.72182, 37.97514] }
     },
     {
       "type": "Feature",
@@ -128,13 +128,13 @@
       "type": "Feature",
       "id": "stoa-zeus",
       "properties": { "role": "landmark", "name": "Stoa of Zeus Eleutherios" },
-      "geometry": { "type": "Point", "coordinates": [23.7221, 37.97562] }
+      "geometry": { "type": "Point", "coordinates": [23.72218, 37.97584] }
     },
     {
       "type": "Feature",
       "id": "royal-stoa",
       "properties": { "role": "landmark", "name": "Royal Stoa" },
-      "geometry": { "type": "Point", "coordinates": [23.7221, 37.97605] }
+      "geometry": { "type": "Point", "coordinates": [23.72235, 37.97612] }
     },
     {
       "type": "Feature",
@@ -152,7 +152,7 @@
       "type": "Feature",
       "id": "altar-twelve-gods",
       "properties": { "role": "landmark", "name": "Altar of the Twelve Gods" },
-      "geometry": { "type": "Point", "coordinates": [23.72275, 37.97592] }
+      "geometry": { "type": "Point", "coordinates": [23.72273, 37.97572] }
     },
     {
       "type": "Feature",

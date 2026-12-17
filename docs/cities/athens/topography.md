@@ -70,13 +70,28 @@ Rejected:
 The ground is still **modern**, not ancient. The Kerameikos lies under 7 to 10 m of later fill, the north Agora
 under about 2 m. Outside the excavations no measured ancient level exists for this map.
 
+## Agora placement (applied)
+
+Centres and long axes come from the OSM footprints (read as coordinates, ODbL, credited on the map).
+`athens-geography.test.ts` holds each to its footprint and checks that no Agora building overlaps another or a street.
+
+| Building | Before | Now | Confidence |
+|---|---|---|---|
+| Royal Stoa | 22 m off, axis about 5 degrees west of north | On its footprint, long axis 22 degrees, from both long walls of the trace | A for the place, B for the axis |
+| Stoa of Zeus | 23 m off | Main hall with its back on the excavated west wall; the wings are not drawn | A |
+| Altar of the Twelve Gods | 22 m off | On its footprint | A |
+| New Bouleuterion | Long axis east to west | Long axis 9.7 degrees (north to south), porch on the south end toward the Tholos | A for the axis, C for a porch c. 400 BC |
+| Stoa Poikile | 16 m east of OSM node 8262155401 | Kept: the node marks the excavated west part; the stoa runs east under Adrianou street and its full length is unknown | B |
+| Heliaia | Label "Heliaia" | Label "Rectangular Peribolos · Heliaia or Aiakeion" (Stroud 1998) | A for the building, disputed name |
+
+Roads moved with them: the Panathenaic Way enters the square between the Royal Stoa and the Stoa Poikile, the North
+Agora Street leaves the Way south of the Poikile, the West Agora Street runs behind the Stoa of Zeus and in front of
+the Tholos, and the Kolonos Ascent ends at the Hephaisteion's east steps. These connecting lines are inferred (C).
+
 ## Other findings, not yet applied
 
-- Royal Stoa (22 m), Altar of the Twelve Gods (22 m), Stoa Poikile (16 m) and Stoa of Zeus (23 m) are off their
-  OSM footprints. The Royal Stoa move conflicts with the north-west Agora junction.
-- The New Bouleuterion's long axis runs north to south at about 10 degrees; the map has it east to west.
-- The Eleusinion is missing (OSM 37.97331, 23.72494, about 106 x 45 m).
-- "Heliaia" should read "Rectangular Peribolos (Heliaia or Aiakeion, disputed)".
+- The Eleusinion is missing (OSM 37.97331, 23.72494, about 106 x 45 m). The OSM outline is today's fenced site; the
+  Classical precinct size needs Miles, *Agora* XXXI (1998).
 - The Eponymous Heroes position for 400 BC is uncertain.
 - The Eridanos crosses the City Palaistra footprint (this was true before the change).
 - Peak heights in OSM disagree (Areopagus 102 or 115 m, Hill of the Nymphs 85 or 103 to 107 m).
@@ -88,6 +103,6 @@ under about 2 m. Outside the excavations no measured ancient level exists for th
 2. Ask the Hellenic Cadastre for its DEM (application only).
 3. Read spot heights from the Curtius and Kaupert survey (1878) for pre-modern ground.
 4. Lower the Kerameikos and Agora to excavated ancient levels where reports give them.
-5. Move the Royal Stoa, Altar, Stoa Poikile and Stoa of Zeus, and turn the New Bouleuterion (landmark owner).
-6. Add the Eleusinion and relabel the Heliaia (landmark owner).
+5. Add the Eleusinion once its Classical precinct is measured.
+6. Draw the Stoa of Zeus wings and the full Stoa Poikile once a measured plan with open terms is found.
 7. Ask the Dipylon society about reuse terms for Mapping Ancient Athens.

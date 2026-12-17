@@ -106,9 +106,13 @@ export function drawTholos(m: CitySolids, map: CityMap, b: MapBuilding): number 
   return apex + m2u(1.15);
 }
 
-/** New Bouleuterion (c. 415-406 BC): Council of 500 hall with south-facing Ionic porch, bronze portal & ribbed terracotta roof. */
+/** New Bouleuterion (c. 415-406 BC): Council of 500 hall with south-facing Ionic porch, bronze portal & ribbed terracotta roof.
+ *  Its long axis runs north to south, so the porch takes whichever side of the footprint faces south. */
 export function drawBouleuterion(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], g = frameOf(outer);
+  // Turn the frame a quarter (u to v, v to -u, same handedness) when its short axis runs east to west.
+  const f = Math.abs(g.v[1]) >= Math.abs(g.u[1]) ? g
+    : { ...g, u: g.v, v: [-g.u[0], -g.u[1]] as Point2, len: g.wid, wid: g.len, yaw: Math.atan2(g.v[1], g.v[0]) };
   const { baseY, skirtY } = landmarkElevation(map, b);
   // Orient Ionic entrance porch toward the south passage leading to the Tholos (+z in world space).
   const porchSide: 1 | -1 = f.v[1] >= 0 ? 1 : -1;
