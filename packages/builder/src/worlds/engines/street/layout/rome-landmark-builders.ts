@@ -1,4 +1,4 @@
-// Imperial Rome's sixteen bespoke AD 320 landmark builders, pairing each exterior with its interior room program.
+// Imperial Rome's seventeen bespoke AD 320 landmark builders, pairing each exterior with its interior room program.
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { MapBuilding } from "./city-map-data.ts";
@@ -11,7 +11,8 @@ import {
   drawBasilicaJulia, drawBasilicaMaxentius, drawCuriaJulia, drawTabularium, TABULARIUM_TOP,
 } from "./rome-landmark-forum.ts";
 import {
-  AQUEDUCT_TOP, BATHS_TRAJAN_TOP, drawArcusNeroniani, drawBathsOfTrajan, drawPalatinePalace, PALATINE_TOP,
+  AQUEDUCT_TOP, BATHS_TRAJAN_TOP, COLOSSUS_TOP, drawArcusNeroniani, drawBathsOfTrajan, drawColossus, drawPalatinePalace,
+  PALATINE_TOP,
 } from "./rome-landmark-imperial.ts";
 import { arenaFixtures, basilicaFixtures, curiaFixtures, templeFixtures, thermaeFixtures } from "./rome-landmark-interiors.ts";
 import {
@@ -293,7 +294,21 @@ const ARCUS_NERONIANI: MapLandmark = {
   },
 };
 
-/** Imperial Rome's sixteen AD 320 landmark builders, by the name city.json gives them (rome/<name>). */
+const COLOSSUS: MapLandmark = {
+  draw: drawColossus, top: COLOSSUS_TOP, noRoofName: true,
+  plan(_map, b, own) {
+    const { axis, width } = axisOf(b);
+    return {
+      floors: [renamed(own, { office: "Curator's Niche", reception: "Pedestal Steps" })],
+      spare: cycle([["storage", "Pedestal Vault"], ["passage", "Pedestal Steps"]]),
+      storeys: 1, fill: false, eave: 5, axis, hall: { width: Math.max(1.5, width * 0.4), through: b.centre },
+      finish: ROME_MARBLE_LOOK.finish, what: "Colossus of Sol, the bronze sun god on his pedestal beside the amphitheatre",
+      fixtures: () => [],
+    };
+  },
+};
+
+/** Imperial Rome's seventeen AD 320 landmark builders, by the name city.json gives them (rome/<name>). */
 export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/colosseum": COLOSSEUM,
   "rome/circus-maximus": CIRCUS_MAXIMUS,
@@ -311,4 +326,5 @@ export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/baths-of-trajan": BATHS_OF_TRAJAN,
   "rome/theatre-marcellus": THEATRE_MARCELLUS,
   "rome/arcus-neroniani": ARCUS_NERONIANI,
+  "rome/colossus": COLOSSUS,
 };

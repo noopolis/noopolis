@@ -30,7 +30,8 @@
       "Basilica Maxentii": "Basilica of Maxentius & Constantine",
       "Thermae Traiani": "Baths of Trajan",
       "Domus Augustana": "Palatine Imperial Palace",
-      "Arcus Neroniani": "Arcus Neroniani (Aqua Claudia)"
+      "Arcus Neroniani": "Arcus Neroniani (Aqua Claudia)",
+      "Colossus Solis": "Colossus of Sol"
     },
     "skip": "^(insula|taberna|domus\\s+\\d|horrea\\s+\\d)\\b"
   },
@@ -211,7 +212,8 @@
     "palatine-palace": "rome/palatine-palace",
     "baths-of-trajan": "rome/baths-of-trajan",
     "theatre-marcellus": "rome/theatre-marcellus",
-    "arcus-neroniani": "rome/arcus-neroniani"
+    "arcus-neroniani": "rome/arcus-neroniani",
+    "colossus": "rome/colossus"
   },
   "transport": {
     "tram": false,
@@ -227,7 +229,6 @@
           "Vicus Patricius",
           "Vicus Tuscus",
           "Vicus Iugarius",
-          "Via Triumphalis",
           "Via Nova"
         ],
         "uses": ["house", "shop", "civic", "church"]

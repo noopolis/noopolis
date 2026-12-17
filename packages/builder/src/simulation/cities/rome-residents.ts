@@ -75,7 +75,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
   ] },
 
   // --- Colosseum & Oppian (Regio III) ---
-  { id: "domus-aurelii", name: "Domus of the Aurelii", district: "colosseum-oppian", address: "Via Labicana 14", kind: "domus", members: [
+  { id: "domus-aurelii", name: "Domus of the Aurelii", district: "colosseum-oppian", address: "the Oppian foot east of the amphitheatre", kind: "domus", members: [
     { name: "Lucius Aurelius Symmachus", stratum: "S", role: "Consul Suffectus", place: "rome-curia", mode: "Horse", trait: "Methodical", civicRole: "consul", baths: true },
     { name: "Aurelia Flavia", stratum: "S", role: "Matrona", place: "temple-venus-roma", mode: "Horse", trait: "Patient", civicRole: "civis", baths: true, shift: ["08:30", "12:30"] },
     { name: "Chrestus (Household Slave)", stratum: "F", role: "Litter-bearer & Runner", place: "rome-thermae", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "colosseum-plaza" },
@@ -85,7 +85,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Claudia Crispina", stratum: "M", role: "Perfumer & Oil Seller", place: "rome-thermae", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["10:00", "19:00"] },
     { name: "Onesimus (Freedman)", stratum: "F", role: "Aqueduct Inspector", place: "rome-thermae", mode: "Walk", trait: "Observant", civicRole: "civis", fountain: "colosseum-plaza" },
   ] },
-  { id: "insula-ludi", name: "Insula Ludi Magni", district: "colosseum-oppian", address: "Via Labicana 27", kind: "insula", members: [
+  { id: "insula-ludi", name: "Insula Ludi Magni", district: "colosseum-oppian", address: "Caput Africae 27", kind: "insula", members: [
     { id: "lanista-11", name: "Gaius Cassius Lanista", stratum: "M", role: "Games Master", place: "rome-amphitheater", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
     { name: "Spurius Mettius", stratum: "M", role: "Armourer", place: "ludus-magnus", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
     { name: "Thrax (Freedman Trainer)", stratum: "F", role: "Palaestra Trainer", place: "ludus-magnus", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "colosseum-plaza" },
@@ -112,7 +112,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Marcus Licinius Nauta", stratum: "M", role: "Tiber Bargeman", place: "portus-horrea", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "15:30"] },
     { name: "Aulus Plautius", stratum: "N", role: "Night Grain Carter", place: "portus-horrea", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
-  { id: "insula-transtiberina", name: "Insula Transtiberina", district: "palatine-circus", address: "Via Transtiberina 22", kind: "insula", members: [
+  { id: "insula-transtiberina", name: "Insula Transtiberina", district: "palatine-circus", address: "Via Aurelia 22", kind: "insula", members: [
     { name: "Lucius Sergius", stratum: "V", role: "Vigiles Night Watchman", place: "vigiles-subura", mode: "Walk", trait: "Observant", civicRole: "vigil" },
     { name: "Sergia Valeria", stratum: "M", role: "Potter & Lampmaker", place: "subura-macellum", mode: "Walk", trait: "Inventive", civicRole: "civis", fountain: "forum-boarium" },
     { name: "Eros (Freedman)", stratum: "C", role: "Tiber Bridge Client", place: "theatre-marcellus", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-aurelii", baths: true },

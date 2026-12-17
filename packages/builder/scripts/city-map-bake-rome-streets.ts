@@ -78,7 +78,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     velabrumN: p(41.8913, 12.4836), velabrumS: p(41.8897, 12.4824), novaMid: p(41.8911, 12.4862), novaW: p(41.8913, 12.4848),
     holitorium: p(41.8911, 12.4806), boariumN: p(41.8896, 12.4815), boariumS: p(41.8881, 12.4815),
     horrea: p(41.8869, 12.4818), portusS: p(41.8866, 12.4805), circusNW: p(41.8878, 12.4825), circusN0: p(41.8880, 12.4835),
-    circusN: p(41.8868, 12.4856), circusE: p(41.8853, 12.4893), circusSW: p(41.8865, 12.4821),
+    circusN: p(41.8868, 12.4856), circusE: p(41.88535, 12.48861), circusSW: p(41.8865, 12.4821),
     circusS: p(41.8839, 12.4882),
     publicius: p(41.8857, 12.4830), aventineTop: p(41.8846, 12.4838),
     ostiensisMid: p(41.8850, 12.4791), ostiensisS: p(41.8836, 12.4778),

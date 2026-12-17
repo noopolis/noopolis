@@ -19,9 +19,9 @@ export const romeDistricts: readonly RomeDistrict[] = [
     description: "Regio VIII: the political, legal and religious heart of the Empire, from the Senate and law courts to the Imperial Fora and Temple of Jupiter." },
   { id: "subura", name: "Subura & Velia", streets: "Argiletum, Clivus Suburanus, Vicus Patricius and Vicus Sandaliarius",
     description: "Regio IV: dense brick insulae, street-front tabernae, bakeries, fulleries, neighbourhood fountains and the colossal Basilica of Maxentius." },
-  { id: "colosseum-oppian", name: "Colosseum & Oppian", streets: "Via Labicana, Via Triumphalis and Clivus Scauri",
+  { id: "colosseum-oppian", name: "Colosseum & Oppian", streets: "Via Sacra at the Meta Sudans, Clivus Scauri and Caput Africae",
     description: "Regio III: the Flavian Amphitheatre, Ludus Magnus, Temple of Venus and Roma, Baths of Trajan and the Arcus Neroniani aqueduct." },
-  { id: "palatine-circus", name: "Palatine, Circus Maximus & Tiber", streets: "Vicus Tuscus, Via Nova, Via Circensis, Pons Fabricius and Pons Aemilius",
+  { id: "palatine-circus", name: "Palatine, Circus Maximus & Tiber", streets: "Vicus Tuscus, Via Nova, Clivus Publicius, Pons Fabricius and Pons Aemilius",
     description: "Regiones X and XI: the Palatine imperial palaces, Circus Maximus, Theatre of Marcellus, Forum Boarium river port and Tiber Island." },
 ];
 

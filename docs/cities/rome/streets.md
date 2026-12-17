@@ -67,13 +67,41 @@ monument. Now only roads under the arches of the Arcus Neroniani do, as the real
 | Forum Holitorium | Pleiades point south of the Theatre of Marcellus; extent estimated | B |
 | Sacred area of Largo Argentina (no label, ancient name unknown) | Pleiades; standing temples A to D | A |
 
+## Monuments placed by the gazetteer
+
+Monument centres are in `city-map-bake-rome-monuments.ts`; `rome-geography.test.ts` holds them to these points and
+checks that no two monuments overlap and no street crosses one. Pleiades is CC BY; OpenStreetMap outlines were read as
+coordinates only (ODbL), not traced into the map.
+
+| Monument | Before | Now | Basis | Confidence |
+|---|---|---|---|---|
+| Septizodium | 138 m off | Pleiades 705506085 (41.88555, 12.4885); OSM site 15 m away | Pleiades | B for the site, C for its 88 m facade line |
+| Templum Divi Claudii | 105 m off | Pleiades 645216382 (41.88759, 12.49337) | Pleiades | B |
+| Palatine palace (one block for the Domus Flavia, Domus Augustana and Stadium) | 77 m north of their mean | 41.8882, 12.4870, within 15 m of the mean of the three Pleiades points | Pleiades | B |
+| Thermae Traiani (main block) | 70 m south of the precinct centre | 41.8927, 12.4960, midway between the excavated west exedra (12.4939) and east remains (12.4981) | OSM remains, source atlas | C |
+| Colossus of Sol | Missing | Pedestal 16.4 x 13.7 m at Pleiades 527986452, the outline kept in the paving after the 1936 demolition | Pleiades, OSM outline | A for the site |
+
+The Pleiades point for the Baths of Trajan (41.89241, 12.49735) sits on the east remains, not the precinct centre, so
+it was not used. The Baths of Titus have only a rough Pleiades point and stay where they were.
+
+The Colossus stood here from Hadrian (Historia Augusta, *Hadrian* 19.12) and is listed in the Chronograph of 354.
+Its statue is 106.5 Roman feet, about 31.5 m (Pliny, *NH* 34.45). Platner gives the pedestal as 7 m square, which
+reads as the surviving core in 1929; the map uses the larger outline marked in today's paving. The pedestal height is
+not published; 6 m is assumed. Pose, radiate crown, rudder and globe follow coin images and are a hypothesis.
+
+The Circus north road now meets the Circus at its north-east bend, between the Septizodium and the cavea.
+
 ## Gaps, by priority
 
-1. Monument positions off by 100 m or more from Pleiades (Baths of Trajan, Temple of Claudius, Septizodium). These
-   are landmark data, not street data.
-2. Missing monuments: Colossus, Baths of Constantine, Theatre of Pompey, Theatre of Balbus, Largo Argentina temples,
-   Servian wall and its gates (only Porta Capena is placed, as a node).
-3. The Circus Flaminius: its site is argued; it is left out.
-4. Campus Martius and Transtiberim street grids: only a few lines are known.
-5. Society text still names removed streets ("Via Transtiberina 22", "Via Circensis", "Via Labicana",
-   "Via Triumphalis"). It binds homes by building, so nothing breaks, but the words should change.
+1. Smaller offsets of 20 to 31 m from Pleiades points (Temple of Jupiter, Juno Moneta, Basilica Ulpia, Venus
+   Genetrix, Templum Pacis, Theatre of Marcellus). These are within the spread between a Pleiades point and a
+   building's centre, so they were left.
+2. Missing monuments: Baths of Constantine, Theatre of Pompey, Theatre of Balbus, Largo Argentina temples, Servian wall
+   and its gates (only Porta Capena is placed, as a node).
+3. The Septizodium's facade line and the Baths of Trajan's main block need a measured plan (Forma Urbis fragments via
+   SITAR, once the share-alike question is settled).
+4. The Circus Flaminius: its site is argued; it is left out.
+5. Campus Martius and Transtiberim street grids: only a few lines are known.
+
+Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
+Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.

@@ -17,11 +17,11 @@ import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
 import { ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 17 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 16);
+  assert.equal(entries.length, 17);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -56,7 +56,7 @@ test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and no
   }
 });
 
-test("Rome map carries Copernicus DEM relief across the seven hills and valleys with elevated building bases", () => {
+test("Rome map carries the Lazio DTM relief across the seven hills and valleys with elevated building bases", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   assert.equal(map.hasTerrain, true, "Rome map has terrain grid");
@@ -233,7 +233,7 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
   assert.ok(hasMaterial(ulpia, ROME_STONES.gialloAntico), "Basilica Ulpia should have giallo antico Forum porches");
   assert.ok(hasMaterial(ulpia, ROME_STONES.giltBronze), "Basilica Ulpia should have gilded bronze roof");
 
-  // Guard total vertex budget across all 16 Rome landmarks so render/load costs stay bounded.
+  // Guard total vertex budget across all 17 Rome landmarks so render/load costs stay bounded.
   let totalVerts = 0;
   for (const areaId of Object.keys(city.definition.landmarks)) {
     totalVerts += drawByArea(areaId).vertexCount;

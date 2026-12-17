@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
+import { footprintOverlap, inFootprint } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 
@@ -74,6 +75,39 @@ test("gates, bridges and streets sit where the sources place them", () => {
   }
   const lata = named("Via Lata")[0]!;
   assert.ok(lata.points.every((p) => dist(p, at(41.8949, 12.4855)) > 120), "Via Lata keeps out of the Forum of Trajan");
+});
+
+test("monuments stand on their published points, clear of each other and of the streets", () => {
+  const { map, at } = rome();
+  const dist = (a: Pt, b: Pt) => Math.hypot(a[0] - b[0], a[1] - b[1]) * CITY_UNIT;
+  // Pleiades points, the palace as the mean of its Domus Flavia, Domus Augustana and Stadium points, and the Baths of
+  // Trajan midway between the excavated west and east exedrae (docs/cities/rome/streets.md).
+  for (const [name, lat, lon, reachM] of [
+    ["Septizodium", 41.88555, 12.4885, 10], ["Templum Divi Claudii", 41.88759, 12.49337, 10], ["Colossus Solis", 41.89087, 12.49099, 3],
+    ["Domus Augustana", 41.88811, 12.48699, 15], ["Thermae Traiani", 41.8927, 12.496, 10], ["Amphitheatrum Flavium", 41.89026, 12.49239, 20],
+  ] as const) {
+    const b = map.buildings.find((x) => x.name === name);
+    assert.ok(b, `${name} is mapped`);
+    assert.ok(dist(b.centre, at(lat, lon)) <= reachM, `${name} is ${dist(b.centre, at(lat, lon)).toFixed(0)} m off its point`);
+  }
+  const monuments = map.buildings.filter((b) => b.name && b.use !== "house" && !b.hidden);
+  for (let i = 0; i < monuments.length; i++) {
+    for (let j = i + 1; j < monuments.length; j++) {
+      const a = monuments[i]!, b = monuments[j]!, shared = footprintOverlap(a.rings, b.rings) * CITY_UNIT * CITY_UNIT;
+      assert.ok(shared < 1, `${a.name} and ${b.name} share ${shared.toFixed(0)} m2`);
+    }
+  }
+  // Only roads under the arches of the Arcus Neroniani pass through a monument, as the real streets did.
+  for (const w of map.ways) {
+    for (let k = 1; k < w.points.length; k++) {
+      const [a, b] = [w.points[k - 1]!, w.points[k]!], steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]));
+      for (let t = 0; t <= steps; t++) {
+        const p: [number, number] = [a[0] + ((b[0] - a[0]) * t) / steps, a[1] + ((b[1] - a[1]) * t) / steps];
+        const hit = monuments.find((m) => m.name !== "Arcus Neroniani" && inFootprint(p, m.rings));
+        assert.ok(!hit, `${w.name ?? "a street"} crosses ${hit?.name} at ${p.map((v) => v.toFixed(0)).join(",")}`);
+      }
+    }
+  }
 });
 
 test("Rome's streets form one connected graph", () => {

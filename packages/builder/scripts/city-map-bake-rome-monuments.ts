@@ -118,17 +118,21 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.8937, 12.4888, 26, 18, 24, "shop", "hipped", 13, "Pistrinum Argileti"),
     // --- Colosseum, Oppian & Caelian Aqueduct (Regio III) ---
     { rings: [ellipseRing(colX, colZ, 94.5, 78, 12, 32)], use: "civic", roof: "flat", heightM: 48.5, year: 320, name: "Amphitheatrum Flavium" },
+    // Pedestal of the Colossus of Sol, where Hadrian moved it (Pleiades 527986452; outline kept in the 1936 paving).
+    rect(41.89087, 12.49099, 16.4, 13.7, 20.5, "ruin", "flat", 6, "Colossus Solis"),
     court(41.8899, 12.4949, 76, 60, 14, 12, "civic", "hipped", 14, "Ludus Magnus"),
-    rect(41.8920, 12.4956, 185, 135, 30, "civic", "dome", 29, "Thermae Traiani"),
+    // Main block of the Baths of Trajan midway between the excavated west and east exedrae (C, docs/cities/rome/streets.md).
+    rect(41.8927, 12.4960, 185, 135, 30, "civic", "dome", 29, "Thermae Traiani"),
     rect(41.8915, 12.4928, 92, 66, 22, "civic", "dome", 22, "Thermae Titi"),
     // Arcus Neroniani (Aqua Claudia branch running along the Caelian ridge south of Temple of Claudius toward Palatine).
     rect(41.8868, 12.4945, 520, 7.5, -4, "civic", "flat", 16.5, "Arcus Neroniani"),
-    // Temple of Divus Claudius on Caelian platform south of Colosseum.
-    court(41.8882, 12.4924, 112, 82, 12, -8, "church", "hipped", 18, "Templum Divi Claudii"),
+    // Temple of Divus Claudius on its Caelian platform south of the Colosseum (Pleiades 645216382).
+    court(41.88759, 12.49337, 112, 82, 12, -8, "church", "hipped", 18, "Templum Divi Claudii"),
     // --- Palatine, Circus Maximus, Forum Boarium & Tiber (Regio X & XI) ---
-    rect(41.8888, 12.4872, 220, 150, 26, "civic", "hipped", 25, "Domus Augustana"),
+    // Domus Flavia, Domus Augustana and the Stadium as one palace block, centred on their three Pleiades points.
+    rect(41.8882, 12.4870, 220, 150, 26, "civic", "hipped", 25, "Domus Augustana"),
     court(41.8906, 12.4856, 118, 96, 18, 26, "civic", "hipped", 20, "Domus Tiberiana"),
-    rect(41.8866, 12.4894, 88, 16, 28, "civic", "flat", 24, "Septizodium"),
+    rect(41.88555, 12.4885, 88, 16, 28, "civic", "flat", 24, "Septizodium"), // Pleiades 705506085
     { rings: [circusRing(cmX, cmZ, 590, 134, 31)], use: "civic", roof: "flat", heightM: 22, year: 320, name: "Circus Maximus" },
     { rings: [theatreRing(tmX, tmZ, 65, -24, 18)], use: "civic", roof: "flat", heightM: 32, year: 320, name: "Theatre of Marcellus" },
     court(41.8926, 12.4786, 86, 68, 11, -24, "civic", "hipped", 14, "Porticus Octaviae"),

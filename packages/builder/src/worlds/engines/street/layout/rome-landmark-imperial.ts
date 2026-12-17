@@ -1,5 +1,6 @@
 // Imperial Rome (AD 320) imperial complex landmarks: Palatine Imperial Palace (Domus Flavia, Domus Augustana &
-// Stadium of Domitian), Baths of Trajan (Thermae Traiani), and the Arcus Neroniani (Aqua Claudia aqueduct branch).
+// Stadium of Domitian), Baths of Trajan (Thermae Traiani), the Arcus Neroniani (Aqua Claudia aqueduct branch) and the
+// Colossus of Sol beside the Colosseum.
 import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import {
@@ -15,6 +16,9 @@ const metres = (m: number): number => m / CITY_UNIT;
 export const PALATINE_TOP = metres(30);
 export const BATHS_TRAJAN_TOP = metres(34);
 export const AQUEDUCT_TOP = metres(19);
+/** Pedestal (height not published, about 6 m assumed) plus the statue's 106.5 Roman feet (Pliny, NH 34.45). */
+const COLOSSUS_BASE_M = 6, COLOSSUS_M = 31.5;
+export const COLOSSUS_TOP = metres(COLOSSUS_BASE_M + COLOSSUS_M + 2.5);
 
 /** Palatine Imperial Palace: Domus Flavia (marble-clad Aula Regia & colonnaded peristyle garden),
  *  Domus Augustana (two-storey Circus Maximus marble exedra loggia), and sunken Stadium of Domitian. */
@@ -182,4 +186,37 @@ export function drawArcusNeroniani(m: CitySolids, map: CityMap, b: MapBuilding):
   }
   cap(m, subRect(f, -f.halfU + metres(1), f.halfU - metres(1), -pierD * 0.24, pierD * 0.24), atticTop + metres(0.08), L.water, 1.0);
   return y0 + AQUEDUCT_TOP;
+}
+
+/** Colossus of Sol: Zenodorus' bronze Nero recut as the Sun god, moved by Hadrian to a brick-faced pedestal beside the
+ *  amphitheatre (Historia Augusta, Hadrian 19.12) and standing in AD 320. Pose and crown follow coin images: a
+ *  standing nude figure with a radiate crown, one hand on a rudder and a globe in the other; the details are a hypothesis. */
+export function drawColossus(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ROME_BRICK_LOOK, M = ROME_MARBLE_LOOK, S = ROME_STONES;
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const top = y0 + metres(COLOSSUS_BASE_M);
+  retainingPlinth(m, map, outer, y0, L.brick);
+  prism(m, outer, y0, top, L.brick, M.marble);
+  for (const e of edgesOf(outer)) {
+    band(m, e, y0, metres(0.9), 0.2, M.marble);
+    band(m, e, top - metres(0.8), metres(0.8), 0.24, M.marble);
+  }
+  const s = (h: number): number => top + metres((h * COLOSSUS_M) / 31.5), [cx, cz] = f.at(0, 0);
+  lathe(m, cx, cz, [
+    [metres(2.7), s(0)], [metres(2.3), s(8)], [metres(2.9), s(14)], [metres(2.6), s(17.5)], [metres(3.3), s(22)],
+    [metres(3.7), s(24.2)], [metres(1.3), s(25.4)], [metres(1.25), s(26.4)], [metres(1.9), s(27.6)], [metres(1.5), s(29.6)], [0, s(30.4)],
+  ], 12, S.bronze);
+  // Radiate crown: seven rays round the head.
+  for (let i = 0; i < 7; i++) {
+    const a = f.yaw + (i * Math.PI * 2) / 7, rx = cx + Math.cos(a) * metres(1.7), rz = cz + Math.sin(a) * metres(1.7);
+    lathe(m, rx, rz, [[metres(0.32), s(28.4)], [0, s(28.4) + metres(3.4)]], 4, S.giltBronze);
+  }
+  // Arms: one lowered to a rudder standing on the pedestal, one bent forward with the globe.
+  const [rx, rz] = f.at(metres(4.2), 0), [lx, lz] = f.at(-metres(4.4), -metres(1.2));
+  m.box(rx, s(13.5), rz, metres(1.3), s(24) - s(13.5), metres(1.3), S.bronze, f.yaw);
+  m.box(rx, top, rz, metres(0.7), s(13.5) - top, metres(0.7), S.bronze, f.yaw);
+  m.box(rx, top, rz, metres(2.6), metres(3.2), metres(0.4), S.bronze, f.yaw);
+  m.box(lx, s(16.5), lz, metres(1.3), s(24) - s(16.5), metres(1.3), S.bronze, f.yaw);
+  lathe(m, lx, lz, [[0, s(14)], [metres(1.2), s(14.4)], [metres(1.6), s(15.6)], [metres(1.2), s(16.8)], [0, s(17.2)]], 10, S.giltBronze);
+  return y0 + COLOSSUS_TOP;
 }

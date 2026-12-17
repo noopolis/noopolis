@@ -182,13 +182,13 @@
       "type": "Feature",
       "id": "palatine-palace",
       "properties": { "role": "landmark", "name": "Domus Augustana" },
-      "geometry": { "type": "Point", "coordinates": [12.4872, 41.8888] }
+      "geometry": { "type": "Point", "coordinates": [12.4870, 41.8882] }
     },
     {
       "type": "Feature",
       "id": "baths-of-trajan",
       "properties": { "role": "landmark", "name": "Thermae Traiani" },
-      "geometry": { "type": "Point", "coordinates": [12.4956, 41.8920] }
+      "geometry": { "type": "Point", "coordinates": [12.4960, 41.8927] }
     },
     {
       "type": "Feature",
@@ -201,6 +201,12 @@
       "id": "arcus-neroniani",
       "properties": { "role": "landmark", "name": "Arcus Neroniani" },
       "geometry": { "type": "Point", "coordinates": [12.4945, 41.8868] }
+    },
+    {
+      "type": "Feature",
+      "id": "colossus",
+      "properties": { "role": "landmark", "name": "Colossus Solis" },
+      "geometry": { "type": "Point", "coordinates": [12.49099, 41.89087] }
     }
   ]
 }
