@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { applausesOn } from "@noopolis/model";
+import { applausesOn, emptySociety } from "@noopolis/model";
+import type { StreetScene } from "../layout/street-scene.ts";
 import type { WindowSpot } from "../three/facade-window-spots.ts";
-import { neighbourPose, neighboursFor, neighbourStage, type Neighbour } from "./street-applause.ts";
+import { neighbourPose, neighboursFor, neighbourStage, streetApplause, type Neighbour } from "./street-applause.ts";
 import { windowLeaves, type OpenedWindow } from "./window-leaves.ts";
 
 const almagro = { timeZone: "America/Argentina/Buenos_Aires", city: "buenos-aires-almagro" };
@@ -65,4 +66,22 @@ test("a window's casements swing out from the wall, a block's sash slides behind
 test("a custom with pots gives some neighbours a pan", () => {
   const occasion = applausesOn({ timeZone: "Europe/London" }, "2020-04-02")[0]!;
   assert.ok(neighboursFor(spots, occasion).some((n) => n.act === "pots"));
+});
+
+test("constructing streetApplause does not trigger lazy house floor planning", () => {
+  let levelsRead = 0;
+  const frame = {
+    get levels(): number[] {
+      levelsRead++;
+      return [0, 3];
+    },
+  };
+  const city = {
+    mapCity: "athens",
+    places: new Map([["home-1", { kind: "house", floor: 0, building: { x: 10, z: 20, frame } }]]),
+  } as unknown as StreetScene;
+  const applause = streetApplause(city, emptySociety("athens"), 1);
+  assert.equal(levelsRead, 0, "house frame.levels is not read during mount");
+  assert.deepEqual(applause.poses(600, 0), []);
+  assert.equal(levelsRead, 0, "house frame.levels stays unread when no applause occasion applies");
 });
