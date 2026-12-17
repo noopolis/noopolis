@@ -26,8 +26,9 @@ const GOLDEN: Golden = {
   // chimneys of the houses the 3D BAG roofs and the map dates.
   // Upright roof steps follow the adjacent lower roof. Collapsed triangles no longer reach the buffer.
   // Party walls stop at roof crossings. Seams retain exposed faces and use the same roof outline as the walls.
-  tileVertices: 10504959,
-  tileHash: "039f14741cc9e0b5",
+  // The tiles include the Koepelkerk dome and the refitted roof slopes, steps and exposed walls.
+  tileVertices: 11540076,
+  tileHash: "4814abaa1a9ad73d",
   sheds: "3171a402ab0ce3e9",
 };
 

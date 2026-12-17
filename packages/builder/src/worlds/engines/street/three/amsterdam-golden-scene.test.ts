@@ -15,9 +15,10 @@ const GOLDEN: Golden = {
   // Places in buildings with a 3D BAG roof wear it when their storeys fit under it.
   // The sides of their roof steps now reach the lower roof, including near the edge.
   // Exposed roof faces remain between higher wings, including over corrected region edges.
-  sceneFaces: 26284,
+  // Stepped roofs add faces to placed buildings. Coplanar overlaps draw once and sides reach the roof base.
+  sceneFaces: 27164,
   // Hashed at 12 significant digits so the arm64 Mac and the x64 runner agree.
-  scene: "3afbdb21b321195c",
+  scene: "3abdedf038a542c9",
   trains: "57c84a2de0f0ab15",
 };
 
