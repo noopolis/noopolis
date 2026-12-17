@@ -1,8 +1,8 @@
 // Imperial Rome (AD 320) imperial complex landmarks: Palatine Imperial Palace (Domus Flavia, Domus Augustana &
-// Stadium of Domitian), Baths of Trajan (Thermae Traiani), the Arcus Neroniani (Aqua Claudia aqueduct branch) and the
-// Colossus of Sol beside the Colosseum.
+// Stadium of Domitian), Baths of Trajan (Thermae Traiani), the Arcus Neroniani (Aqua Claudia aqueduct branch),
+// the Septizodium of Septimius Severus (AD 203), and the Colossus of Sol beside the Colosseum.
 import { illuminated, type CitySolids } from "../../../shared/layout/index.ts";
-import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
+import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-building-kit.ts";
 import {
   band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, pilaster, prism, retainingPlinth, walls,
 } from "./city-landmark-kit.ts";
@@ -19,6 +19,8 @@ export const AQUEDUCT_TOP = metres(19);
 /** Pedestal (height not published, about 6 m assumed) plus the statue's 106.5 Roman feet (Pliny, NH 34.45). */
 const COLOSSUS_BASE_M = 6, COLOSSUS_M = 31.5;
 export const COLOSSUS_TOP = metres(COLOSSUS_BASE_M + COLOSSUS_M + 2.5);
+/** Three superimposed Corinthian orders + marble attic (~28.5 m, Forma Urbis fragments 7a-e/8a-c & Renaissance views). */
+export const SEPTIZODIUM_TOP = metres(28.8);
 
 /** Palatine Imperial Palace: Domus Flavia (marble-clad Aula Regia & colonnaded peristyle garden),
  *  Domus Augustana (two-storey Circus Maximus marble exedra loggia), and sunken Stadium of Domitian. */
@@ -219,4 +221,139 @@ export function drawColossus(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   m.box(lx, s(16.5), lz, metres(1.3), s(24) - s(16.5), metres(1.3), S.bronze, f.yaw);
   lathe(m, lx, lz, [[0, s(14)], [metres(1.2), s(14.4)], [metres(1.6), s(15.6)], [metres(1.2), s(16.8)], [0, s(17.2)]], 10, S.giltBronze);
   return y0 + COLOSSUS_TOP;
+}
+
+/** Septizodium of Septimius Severus (AD 203): monumental three-storey marble nymphaeum facade at the SE foot of the
+ *  Palatine greeting travelers from Via Appia. Follows Forma Urbis Romae fragments 7a-e/8a-c, 16th-century drawings
+ *  of the surviving eastern pavilion (Heemskerck, Dosio, Duperac), Platner & Ashby (1929), Claridge (2010), and
+ *  Lusnia (2004, 2014): high podium with front water basin, three semicircular exedrae, two projecting end pavilions,
+ *  three superimposed polychrome Corinthian orders, and central imperial statue (HA, Severus 24.3). */
+export function drawSeptizodium(m: CitySolids, map: CityMap, b: MapBuilding): number {
+  const L = ROME_BRICK_LOOK, M = ROME_MARBLE_LOOK, S = ROME_STONES;
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  // Orient the nymphaeum facade toward the south/SE (Via Appia & Circus Maximus) and backing wall against the Palatine.
+  const fs = f.v[1] > 0 ? 1 : -1;
+  const sv = (t: number): number => fs * t * f.halfV;
+  const rect = (u0: number, u1: number, v0: number, v1: number) =>
+    subRect(f, Math.min(u0, u1), Math.max(u0, u1), Math.min(v0, v1), Math.max(v0, v1));
+
+  const podiumY = y0 + metres(3.6);
+  const tiers = [
+    { colH: metres(7.2), entH: metres(1.25), colR: metres(0.54), shaft: S.greyGranite },
+    { colH: metres(6.2), entH: metres(1.2), colR: metres(0.48), shaft: S.gialloAntico },
+    { colH: metres(5.2), entH: metres(1.15), colR: metres(0.42), shaft: M.marble },
+  ] as const;
+  const atticBot = podiumY + tiers.reduce((sum, t) => sum + t.colH + t.entH, 0);
+  const atticTop = atticBot + metres(2.0);
+
+  // Retaining plinth into Palatine slope, full-length travertine/marble podium, and front nymphaeum water basin.
+  retainingPlinth(m, map, outer, y0, L.brick);
+  prism(m, outer, y0, podiumY, M.stone, M.marble);
+  for (const e of edgesOf(outer)) {
+    band(m, e, y0, metres(0.75), 0.14, M.marble);
+    band(m, e, podiumY - metres(0.55), metres(0.55), 0.18, M.marble);
+  }
+  const basin = rect(-f.halfU * 0.74, f.halfU * 0.74, sv(0.22), sv(0.90));
+  cap(m, basin, podiumY + metres(0.08), L.water, 1.0);
+  prism(m, rect(-f.halfU * 0.76, f.halfU * 0.76, sv(0.90), sv(1.0)), podiumY, podiumY + metres(0.85), M.marble, M.marble);
+
+  // Solid ashlar-scored stucco backing wall against the Palatine slope with rear buttresses.
+  const backWall = rect(-f.halfU, f.halfU, sv(-1.0), sv(-0.62));
+  prism(m, backWall, podiumY, atticTop, S.stucco, M.marble);
+  for (let i = 0; i <= 9; i++) {
+    const bu = -f.halfU * 0.94 + (i * f.halfU * 1.88) / 9;
+    const [bx, bz] = f.at(bu, sv(-0.98));
+    m.box(bx, podiumY, bz, metres(1.5), atticTop - podiumY, metres(1.1), S.stuccoShade, f.yaw);
+  }
+
+  // Two projecting rectangular end pavilions (eastern wing attested by 16th-century drawings before 1588 demolition)
+  // and four projecting avant-corps piers separating the three deep semicircular exedrae (Forma Urbis 7a-e/8a-c).
+  const wingU = f.halfU * 0.76;
+  const exedraCenters = [-f.halfU * 0.44, 0, f.halfU * 0.44] as const;
+  const exedraR = Math.min(f.halfU * 0.17, f.halfV * 0.82);
+  const pierUs = [-f.halfU * 0.67, -f.halfU * 0.22, f.halfU * 0.22, f.halfU * 0.67] as const;
+  const arcSegs = 5;
+  const arcPt = (eu: number, r: number, a: number) => f.at(eu + Math.cos(a) * r, sv(0.30) + fs * Math.sin(a) * r * 0.92);
+  const arcChord = (eu: number, r: number, a0: number, a1: number, y: number, h: number, d: number, color: string) => {
+    const p0 = arcPt(eu, r, a0), p1 = arcPt(eu, r, a1);
+    const segW = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) + metres(0.28);
+    m.box((p0[0] + p1[0]) * 0.5, y, (p0[1] + p1[1]) * 0.5, segW, h, d, color, Math.atan2(p1[1] - p0[1], p1[0] - p0[0]));
+  };
+
+  let tierY = podiumY;
+  for (const tier of tiers) {
+    const entBot = tierY + tier.colH, entTop = entBot + tier.entH;
+    // Continuous marble stringcourse along the rear Palatine backing wall.
+    prism(m, rect(-f.halfU * 1.01, f.halfU * 1.01, sv(-1.02), sv(-0.60)), entBot, entTop, M.marble, M.marble);
+
+    // Projecting end pavilions: three-storey trabeated Corinthian colonnades around a stuccoed core.
+    for (const side of [-1, 1] as const) {
+      const u0 = side < 0 ? -f.halfU : wingU, u1 = side < 0 ? -wingU : f.halfU;
+      const midU = (u0 + u1) * 0.5;
+      prism(m, rect(u0, u1, sv(-0.62), sv(0.20)), tierY, entBot, S.stucco, M.marble);
+      ancientColumnRow(m, f.at(u0 + metres(1.0), sv(0.84)), f.at(u1 - metres(1.0), sv(0.84)), 4, tierY, tier.colH, tier.colR, "corinthian", tier.shaft, M.trim, f.yaw);
+      for (const colU of [u0 + metres(1.0), u1 - metres(1.0)]) {
+        const [cx, cz] = f.at(colU, sv(0.46));
+        ancientColumn(m, cx, tierY, cz, tier.colH, tier.colR, "corinthian", tier.shaft, M.trim, f.yaw);
+      }
+      prism(m, rect(u0 - metres(0.2), u1 + metres(0.2), sv(-0.62), sv(0.98)), entBot, entTop, M.marble, M.marble);
+      const [nx, nz] = f.at(midU, sv(0.22));
+      m.box(nx, tierY + metres(0.5), nz, Math.abs(u1 - u0) * 0.42, tier.colH * 0.62, metres(0.35), L.dark, f.yaw);
+    }
+
+    // Four projecting avant-corps piers separating the three exedrae, each fronted by paired columns.
+    for (const pu of pierUs) {
+      prism(m, rect(pu - metres(2.2), pu + metres(2.2), sv(-0.62), sv(0.34)), tierY, entBot, S.stucco, M.marble);
+      for (const du of [-metres(1.3), metres(1.3)]) {
+        const [cx, cz] = f.at(pu + du, sv(0.76));
+        ancientColumn(m, cx, tierY, cz, tier.colH, tier.colR, "corinthian", tier.shaft, M.trim, f.yaw);
+      }
+      prism(m, rect(pu - metres(2.6), pu + metres(2.6), sv(-0.62), sv(0.96)), entBot, entTop, M.marble, M.marble);
+    }
+
+    // Three deep semicircular exedrae: segmented concave wall, curved columnar screen, and curved entablature arc.
+    for (const eu of exedraCenters) {
+      for (let i = 0; i < arcSegs; i++) {
+        const a0 = Math.PI + (Math.PI * i) / arcSegs, a1 = Math.PI + (Math.PI * (i + 1)) / arcSegs;
+        const am = (a0 + a1) * 0.5;
+        arcChord(eu, exedraR, a0, a1, tierY, tier.colH, metres(0.95), i % 2 === 0 ? S.pavonazzetto : S.stuccoShade);
+        const [cx, cz] = arcPt(eu, exedraR - metres(1.5), am);
+        ancientColumn(m, cx, tierY, cz, tier.colH, tier.colR * 0.92, "corinthian", tier.shaft, M.trim, f.yaw);
+        arcChord(eu, exedraR - metres(0.85), a0, a1, entBot, tier.entH, metres(2.3), M.marble);
+      }
+    }
+    tierY = entTop;
+  }
+
+  // Flat marble attic following the projecting pavilions, avant-corps piers, and curved exedra rims (leaving niches open).
+  for (const side of [-1, 1] as const) {
+    const u0 = side < 0 ? -f.halfU * 1.01 : wingU - metres(0.2), u1 = side < 0 ? -wingU + metres(0.2) : f.halfU * 1.01;
+    prism(m, rect(u0, u1, sv(-0.62), sv(0.96)), atticBot, atticTop, M.marble, M.stone);
+  }
+  for (const pu of pierUs) {
+    prism(m, rect(pu - metres(2.5), pu + metres(2.5), sv(-0.62), sv(0.94)), atticBot, atticTop, M.marble, M.stone);
+  }
+  for (const eu of exedraCenters) {
+    for (let i = 0; i < arcSegs; i++) {
+      const a0 = Math.PI + (Math.PI * i) / arcSegs, a1 = Math.PI + (Math.PI * (i + 1)) / arcSegs;
+      arcChord(eu, exedraR - metres(0.85), a0, a1, atticBot, atticTop - atticBot, metres(2.1), M.marble);
+    }
+  }
+
+  // Exedra statue plinths in the water basin: central colossal statue of Septimius Severus (HA, Severus 24.3)
+  // and flanking statues in the side exedrae (planetary deities / imperial family, reconstructed).
+  for (let i = 0; i < exedraCenters.length; i++) {
+    const eu = exedraCenters[i]!, isCenter = i === 1;
+    const [sx, sz] = f.at(eu, sv(0.50));
+    const plinthH = isCenter ? metres(2.2) : metres(1.6);
+    const statH = isCenter ? metres(4.6) : metres(3.2);
+    m.box(sx, podiumY, sz, isCenter ? metres(2.8) : metres(2.0), plinthH, isCenter ? metres(2.4) : metres(1.8), M.marble, f.yaw);
+    lathe(m, sx, sz, [
+      [metres(isCenter ? 0.65 : 0.45), podiumY + plinthH],
+      [metres(isCenter ? 0.85 : 0.58), podiumY + plinthH + statH * 0.62],
+      [metres(isCenter ? 0.48 : 0.34), podiumY + plinthH + statH * 0.85],
+      [0, podiumY + plinthH + statH],
+    ], 8, isCenter ? S.giltBronze : M.marble);
+  }
+  return y0 + SEPTIZODIUM_TOP;
 }

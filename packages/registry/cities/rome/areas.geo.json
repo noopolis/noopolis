@@ -207,6 +207,12 @@
       "id": "colossus",
       "properties": { "role": "landmark", "name": "Colossus Solis" },
       "geometry": { "type": "Point", "coordinates": [12.49099, 41.89087] }
+    },
+    {
+      "type": "Feature",
+      "id": "septizodium",
+      "properties": { "role": "landmark", "name": "Septizodium" },
+      "geometry": { "type": "Point", "coordinates": [12.4885, 41.88555] }
     }
   ]
 }

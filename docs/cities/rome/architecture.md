@@ -1,6 +1,6 @@
 # Imperial Rome (AD 320): Landmark Architecture, Sources, and Fidelity
 
-This document records the target historical era, archaeological and architectural sources, verified dimensions, material and polychromy distinctions, uncertainties, and remaining gaps for the sixteen bespoke 3D landmarks in Imperial Rome (`packages/builder/src/worlds/engines/street/layout/rome-landmark-*.ts` and `skin-rome-landmarks.ts`).
+This document records the target historical era, archaeological and architectural sources, verified dimensions, material and polychromy distinctions, uncertainties, and remaining gaps for the eighteen bespoke 3D landmarks in Imperial Rome (`packages/builder/src/worlds/engines/street/layout/rome-landmark-*.ts` and `skin-rome-landmarks.ts`).
 
 ## 1. Target Era: AD 320 (Reign of Constantine I)
 
@@ -18,13 +18,14 @@ Key chronological boundaries enforced in the 3D models:
 | **Parco archeologico del Colosseo** | https://colosseo.it/ | Colosseum facade orders (Tuscan/Doric, Ionic, Corinthian, pilastered attic), 156 statues in 2nd and 3rd tier arches (attested via Flavian coins and Haterii relief), red and white interior plasters, 240 velarium corbels/masts, ~4 m arena podium, closed timber-and-sand arena floor; Basilica of Maxentius vaulted bays, Constantinian porphyry south porch, and north/west apses; Curia Julia Diocletianic fabric. |
 | **Musei Capitolini** | https://www.museicapitolini.org/ | Tabularium peperino tuff substructure and 11-bay Doric arcaded gallery overlooking the Forum; Temple of Jupiter Optimus Maximus cappellaccio podium foundations and Marcus Aurelius sacrificial relief showing hexastyle facade, pediment sculpture, and gilded details. |
 | **Sovrintendenza Capitolina / Mercati di Traiano** | https://www.sovraintendenzaroma.it/ / https://www.mercatiditraiano.it/ | Theatre of Marcellus 41-bay travertine exterior (Doric, Ionic, and lost Corinthian pilastered attic), semicircular cavea, and scaenae frons; Forum of Augustus 33 m peperino Subura firewall and Temple of Mars Ultor; Circus Maximus sphendone, carceres, and spina; Forum of Trajan and Basilica Ulpia excavations. |
-| **Stanford Digital Forma Urbis Romae** | https://formaurbis.stanford.edu/ | Severan marble plan (AD 203 to 211) footprints for Baths of Trajan (peribolus, natatio, palaestrae, frigidarium, caldarium), Circus Maximus, Theatre of Marcellus, and Imperial Fora portico rhythms. |
+| **Stanford Digital Forma Urbis Romae** | https://formaurbis.stanford.edu/ | Severan marble plan (AD 203 to 211) footprints for Baths of Trajan (peribolus, natatio, palaestrae, frigidarium, caldarium), Circus Maximus, Theatre of Marcellus, Septizodium (fragments 7a-e and 8a-c showing the three semicircular exedrae and projecting end pavilions), and Imperial Fora portico rhythms. |
 | **Platner & Ashby, *A Topographical Dictionary of Ancient Rome* (1929)** | https://penelope.uchicago.edu/Thayer/E/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/_Texts/PLATOP*/home.html | Published metric dimensions for Colosseum (188 x 156 m, 48.5 m tall, 86 x 54 m arena, 80 arches with 76 numbered public entrances), Curia Julia, Basilicas Julia, Aemilia, Maxentius, and Ulpia, and major temples. |
 | **Amanda Claridge, *Rome: An Oxford Archaeological Guide* (2nd ed., 2010)** | https://global.oup.com/ | Material distinctions and construction phasing across the Forum Romanum and Imperial Fora: Curia Julia lower marble revetment + upper ashlar-scored stucco; Temple of Saturn grey Mons Claudianus and pink Aswan granite columns; Basilica Aemilia Doric portico and portrait shields; Basilica Julia two-storey travertine arcades. |
 | **Lynne C. Lancaster, *Concrete Vaulted Construction in Imperial Rome* (2005)** | https://www.cambridge.org/ | Colosseum storey heights (10.5 m, 11.8 m, 11.7 m, 14.5 m attic) and radial vaulting; Basilica of Maxentius groin-vaulted central nave (~35 m), transverse barrel-vaulted aisles, and external stepped spur buttresses. |
 | **James E. Packer, *The Forum of Trajan in Rome* (1997)** | https://www.ucpress.edu/ | Basilica Ulpia twin semicircular terminal apses, three projecting Forum porches with giallo antico shafts, attics with gilded bronze quadriga and bigae, gilded bronze roof tiles (Pausanias 5.12.6), and Trajan's Column (38 m with gilt bronze statue of Trajan). |
 | **John H. Humphrey, *Roman Circuses: Arenas for Chariot Racing* (1986)** | https://www.ucpress.edu/ | Circus Maximus three-tier travertine/marble exterior, 12 arched carceres with twin oppida towers, curved sphendone with triple Arch of Titus, Palatine Pulvinar, and spina with Augustus's obelisk, euripi basins, 7 dolphins, 7 eggs, and triple conical metae. |
 | **John W. Stamper, *The Architecture of Roman Temples* (2005)** | https://www.cambridge.org/ | Temple of Jupiter Optimus Maximus hexastyle peripteral sine postico plan, triple-deep pronaos, triple Capitoline Triad cella doors, Pentelic marble order, gilded bronze roof tiles, and apex quadriga; Temple of Mars Ultor octastyle sine postico plan against the Subura firewall. |
+| **Susann S. Lusnia, *Creating Severan Rome* (2014) / *AJA* 108 (2004)** | https://www.jstor.org/stable/40024628 | Septizodium reconstruction integrating Forma Urbis Romae fragments 7a-e/8a-c, 16th-century drawings of the surviving eastern wing (Heemskerck, Dosio, Duperac), Fontana's 1588 demolition inventory of polychrome column shafts, front nymphaeum water basin, and central statue of Septimius Severus (*Historia Augusta, Severus* 24.3). |
 
 ## 3. Site-by-Site Living-Era Architecture (AD 320 vs. Ruins)
 
@@ -42,18 +43,18 @@ Key chronological boundaries enforced in the 3D models:
 12. **Theatre of Marcellus (`rome-landmark-arena.ts`)**: Three-storey travertine semicircular facade (Doric, Ionic, and Corinthian pilastered attic with alternating windows and bronze clipei), stepped semicircular marble cavea around the orchestra, and a three-storey polychrome (*giallo antico* and porphyry) marble scaenae frons.
 13. **Baths of Trajan and Palatine Imperial Palace (`rome-landmark-imperial.ts`)**: Stuccoed ashlar concrete exteriors replacing bare brick boxes; Baths of Trajan with a 3-bay buttressed clerestory frigidarium, ribbed domed caldarium with oculus, colonnaded grey-granite natatio, and flanking colonnaded palaestrae; Palatine Palace with marble-pilastered Aula Regia, colonnaded Domus Flavia peristyle fountain court, semicircular Stadium exedra, and Circus Maximus marble loggia.
 14. **Colossus of Sol (`rome-landmark-imperial.ts`)**: Brick-faced pedestal with marble base and cornice on its excavated 16.4 x 13.7 m outline beside the Colosseum, carrying a 31.5 m bronze figure with a gilt radiate crown, one hand on a rudder and a gilt globe in the other. Site and height are attested; pedestal height (6 m) and pose are a hypothesis (see `streets.md`).
+15. **Septizodium (`rome-landmark-imperial.ts`)**: Monumental three-storey Severan marble nymphaeum facade (AD 203, ~28.8 m tall on the surveyed 88 x 16 m footprint at Pleiades 705506085) facing the Via Appia approach and Circus Maximus sphendone. Features a travertine/marble podium with a recessed front water basin, a buttressed stuccoed backing wall against the Palatine slope, two projecting three-storey trabeated end pavilions, four avant-corps piers, three deep semicircular exedrae with curved polychrome Corinthian columnar screens (grey granite, giallo antico, and white marble tiers), flat marble attic, and exedra statue plinths with a central gilded-bronze imperial statue.
 
 ## 4. Measured Geometry Cost
 
-Measured directly across all 16 Rome landmark builders via `citySolids()` in Node:
+Measured directly across all 18 Rome landmark builders via `citySolids()` in Node:
 
-| Metric | Before | After | Delta |
-|---|---|---|---|
-| Total faces (all 16 landmarks) | 33,405 | 40,448 | +7,043 (+21.1%) |
-| Total vertices (all 16 landmarks) | 216,453 | 259,587 | +43,134 (+19.9%) |
-| Unit draw time (all 16 landmarks) | 53 ms | 54 ms | +1 ms |
+| Metric | 16 Landmarks (baseline) | 18 Landmarks (+ Colossus & Septizodium) |
+|---|---|---|
+| Total faces | 40,448 | 44,163 |
+| Total vertices | 259,587 | 281,325 |
 
-Per-landmark vertex deltas remain bounded (for example, Colosseum 78,948 to 84,228 verts; Basilica of Maxentius 3,966 to 5,574 verts; Curia Julia 2,448 to 2,616 verts; Temple of Saturn 2,676 to 2,334 verts; Temple of Mars Ultor 5,430 to 4,722 verts). Picking, interior room programs, doorway/entrance bindings, terrain retaining plinths, and spectator bowl poses are unchanged.
+Colossus of Sol adds 260 faces / 1,374 vertices; Septizodium adds 3,455 faces / 20,364 vertices. Total vertices remain under the 300,000 budget guard (`rome-landmarks.test.ts`). Picking, interior room programs, doorway/entrance bindings, terrain retaining plinths, and spectator bowl poses are unchanged.
 
 ## 5. Uncertainties and Remaining Gaps
 
@@ -62,4 +63,5 @@ Per-landmark vertex deltas remain bounded (for example, Colosseum 78,948 to 84,2
 - **Curia Julia Chalcidicum**: Socket marks on the extant Diocletianic front wall confirm a front portico, but its exact column count and lean-to roof pitch are reconstructed from numismatic and comparative evidence.
 - **Colosseum velarium**: The 240 corbels and mast sockets are extant, but the exact rigging and partial-retraction geometry of the linen awning remain reconstructed from Pompeii frescoes and naval analogies.
 - **Architectural sculpture and fine moldings**: Within the procedural `CitySolids` vertex budget, pediment sculptures, reliefs on Trajan's Column, and the 152 Colosseum arcade statues are represented by lean geometric silhouettes and polychrome backing tones rather than sculpted meshes.
+- **Septizodium reconstruction**: The three semicircular exedrae, projecting end pavilions, three-storey trabeated elevation, polychrome column shafts, and central statue of Septimius Severus are attested by Forma Urbis fragments 7a-e/8a-c, 16th-century drawings, and Fontana's 1588 inventory, but the exact column count per exedra, total height (~28.8 m), water-basin depth, and placement of flanking planetary or imperial statues remain reconstructed (Lusnia 2004, 2014). The 88 m facade bearing remains confidence C pending a measured Forma Urbis overlay.
 - **Unmodified surrounding layers**: Ordinary residential insulae/domus, terrain elevation mesh, sky/material shaders, and baked map footprints outside these landmarks are owned separately and were not modified here.

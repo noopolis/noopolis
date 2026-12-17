@@ -88,6 +88,8 @@ The Colossus stood here from Hadrian (Historia Augusta, *Hadrian* 19.12) and is 
 Its statue is 106.5 Roman feet, about 31.5 m (Pliny, *NH* 34.45). Platner gives the pedestal as 7 m square, which
 reads as the surviving core in 1929; the map uses the larger outline marked in today's paving. The pedestal height is
 not published; 6 m is assumed. Pose, radiate crown, rudder and globe follow coin images and are a hypothesis.
+The unnamed road circling the north-west side of the Colosseum routes past the west side of the Colossus with 4.03 m
+clearance beyond its drawn carriageway and sidewalk width (and 2.43 m beyond the Temple of Venus and Roma).
 
 The Circus north road now meets the Circus at its north-east bend, between the Septizodium and the cavea.
 

@@ -15,13 +15,13 @@ import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
-import { ROME_STONES } from "./skin-rome-landmarks.ts";
+import { ROME_BRICK_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
-test("all 17 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
+test("all 18 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
   const map = cityMap("rome");
   const entries = Object.entries(city.definition.landmarks);
-  assert.equal(entries.length, 17);
+  assert.equal(entries.length, 18);
   assert.ok(Math.abs(COLOSSEUM_TOP * CITY_UNIT - 48.5) < 0.05, "Colosseum height matches published 48.5 m");
 
   for (const [areaId, builderKey] of entries) {
@@ -233,7 +233,16 @@ test("AD 320 Rome landmarks preserve attested material distinctions, living-era 
   assert.ok(hasMaterial(ulpia, ROME_STONES.gialloAntico), "Basilica Ulpia should have giallo antico Forum porches");
   assert.ok(hasMaterial(ulpia, ROME_STONES.giltBronze), "Basilica Ulpia should have gilded bronze roof");
 
-  // Guard total vertex budget across all 17 Rome landmarks so render/load costs stay bounded.
+  // Septizodium: three-storey Severan nymphaeum facade (not a plain block) with polychrome orders, water basin and central statue.
+  const septizodium = drawByArea("septizodium");
+  assert.ok(septizodium.faces.length > 500, `Septizodium should draw full architectural facade, got ${septizodium.faces.length} faces`);
+  assert.ok(hasMaterial(septizodium, ROME_STONES.greyGranite), "Septizodium should have grey granite first-tier columns");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.gialloAntico), "Septizodium should have giallo antico second-tier columns");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.stucco), "Septizodium should have stuccoed Palatine backing wall");
+  assert.ok(hasMaterial(septizodium, ROME_STONES.giltBronze), "Septizodium should have central imperial statue");
+  assert.ok(hasMaterial(septizodium, ROME_BRICK_LOOK.water), "Septizodium should include front nymphaeum water basin");
+
+  // Guard total vertex budget across all 18 Rome landmarks so render/load costs stay bounded.
   let totalVerts = 0;
   for (const areaId of Object.keys(city.definition.landmarks)) {
     totalVerts += drawByArea(areaId).vertexCount;

@@ -213,7 +213,8 @@
     "baths-of-trajan": "rome/baths-of-trajan",
     "theatre-marcellus": "rome/theatre-marcellus",
     "arcus-neroniani": "rome/arcus-neroniani",
-    "colossus": "rome/colossus"
+    "colossus": "rome/colossus",
+    "septizodium": "rome/septizodium"
   },
   "transport": {
     "tram": false,

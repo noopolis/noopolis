@@ -1,4 +1,4 @@
-// Imperial Rome's seventeen bespoke AD 320 landmark builders, pairing each exterior with its interior room program.
+// Imperial Rome's eighteen bespoke AD 320 landmark builders, pairing each exterior with its interior room program.
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import type { MapBuilding } from "./city-map-data.ts";
@@ -12,7 +12,7 @@ import {
 } from "./rome-landmark-forum.ts";
 import {
   AQUEDUCT_TOP, BATHS_TRAJAN_TOP, COLOSSUS_TOP, drawArcusNeroniani, drawBathsOfTrajan, drawColossus, drawPalatinePalace,
-  PALATINE_TOP,
+  drawSeptizodium, PALATINE_TOP, SEPTIZODIUM_TOP,
 } from "./rome-landmark-imperial.ts";
 import { arenaFixtures, basilicaFixtures, curiaFixtures, templeFixtures, thermaeFixtures } from "./rome-landmark-interiors.ts";
 import {
@@ -308,7 +308,21 @@ const COLOSSUS: MapLandmark = {
   },
 };
 
-/** Imperial Rome's seventeen AD 320 landmark builders, by the name city.json gives them (rome/<name>). */
+const SEPTIZODIUM: MapLandmark = {
+  draw: drawSeptizodium, top: SEPTIZODIUM_TOP, noRoofName: true,
+  plan(_map, b, own) {
+    const { axis, width } = axisOf(b);
+    return {
+      floors: [renamed(own, { office: "Nymphaeum Custodian", reception: "Severan Exedra Gallery" })],
+      spare: cycle([["passage", "Severan Colonnade"], ["storage", "Hydraulic Cistern"]]),
+      storeys: 1, fill: false, eave: 9, axis, hall: { width: Math.max(2, width * 0.4), through: b.centre },
+      finish: ROME_MARBLE_LOOK.finish, what: "Septizodium of Septimius Severus, three-storey marble nymphaeum facade at the Palatine foot",
+      fixtures: () => [],
+    };
+  },
+};
+
+/** Imperial Rome's eighteen AD 320 landmark builders, by the name city.json gives them (rome/<name>). */
 export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/colosseum": COLOSSEUM,
   "rome/circus-maximus": CIRCUS_MAXIMUS,
@@ -327,4 +341,5 @@ export const romeLandmarks: Readonly<Record<string, MapLandmark>> = {
   "rome/theatre-marcellus": THEATRE_MARCELLUS,
   "rome/arcus-neroniani": ARCUS_NERONIANI,
   "rome/colossus": COLOSSUS,
+  "rome/septizodium": SEPTIZODIUM,
 };

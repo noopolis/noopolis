@@ -132,7 +132,7 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     // Domus Flavia, Domus Augustana and the Stadium as one palace block, centred on their three Pleiades points.
     rect(41.8882, 12.4870, 220, 150, 26, "civic", "hipped", 25, "Domus Augustana"),
     court(41.8906, 12.4856, 118, 96, 18, 26, "civic", "hipped", 20, "Domus Tiberiana"),
-    rect(41.88555, 12.4885, 88, 16, 28, "civic", "flat", 24, "Septizodium"), // Pleiades 705506085
+    rect(41.88555, 12.4885, 88, 16, 28, "civic", "flat", 28, "Septizodium"), // Pleiades 705506085
     { rings: [circusRing(cmX, cmZ, 590, 134, 31)], use: "civic", roof: "flat", heightM: 22, year: 320, name: "Circus Maximus" },
     { rings: [theatreRing(tmX, tmZ, 65, -24, 18)], use: "civic", roof: "flat", heightM: 32, year: 320, name: "Theatre of Marcellus" },
     court(41.8926, 12.4786, 86, 68, 11, -24, "civic", "hipped", 14, "Porticus Octaviae"),

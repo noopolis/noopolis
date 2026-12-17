@@ -5,6 +5,7 @@ import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { footprintOverlap, inFootprint } from "../../../shared/layout/index.ts";
 import { cityMap } from "./city-map-data.ts";
+import { SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "./city-map-way-width.ts";
 import { cityById } from "./city-registry.ts";
 
 type Pt = readonly [number, number];
@@ -125,4 +126,35 @@ test("Rome's streets form one connected graph", () => {
   }
   const roots = new Set([...parent.keys()].map(find));
   assert.equal(roots.size, 1, `expected one street network, got ${roots.size}`);
+});
+
+function ptSegDist(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0;
+  return Math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dz));
+}
+
+function segSegDist(a: Pt, b: Pt, c: Pt, d: Pt): number {
+  const cross = (p: Pt, q: Pt, r: Pt) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = cross(a, b, c), d2 = cross(a, b, d), d3 = cross(c, d, a), d4 = cross(c, d, b);
+  if (((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0))) return 0;
+  return Math.min(ptSegDist(a, c, d), ptSegDist(b, c, d), ptSegDist(c, a, b), ptSegDist(d, a, b));
+}
+
+test("drawn road width and sidewalks stay clear of the Colossus of Sol pedestal", () => {
+  const { map } = rome();
+  const colossus = map.buildings.find((b) => b.name === "Colossus Solis");
+  assert.ok(colossus && colossus.rings[0], "Colossus Solis is mapped");
+  const ring = colossus.rings[0]!;
+  for (const w of map.ways) {
+    const fullHalf = wayHalfWidth(w) + (waySidewalkKerbs(w).some(Boolean) ? SIDEWALK_WIDTH : 0);
+    let minD = Infinity;
+    for (let k = 1; k < w.points.length; k++) {
+      for (let i = 0; i < ring.length; i++) {
+        minD = Math.min(minD, segSegDist(ring[i]!, ring[(i + 1) % ring.length]!, w.points[k - 1]!, w.points[k]!));
+      }
+    }
+    const clearanceM = (minD - fullHalf) * CITY_UNIT;
+    assert.ok(clearanceM >= 1.5, `${w.name ?? "street"} pavement encroaches on Colossus Solis (${clearanceM.toFixed(2)} m clear)`);
+  }
 });

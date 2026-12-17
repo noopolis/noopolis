@@ -70,7 +70,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     patriciusN: p(41.8978, 12.4948),
     oppianW: p(41.8924, 12.4938),
     // Colosseum valley and Caelian.
-    colNW: p(41.89095, 12.49075), colNorth: p(41.8913, 12.4920), colSouth: p(41.8891, 12.4921), colEast: p(41.8906, 12.4940), colSE: p(41.8893, 12.4938),
+    colW: p(41.89078, 12.49068), colNW: p(41.89118, 12.49092), colNorth: p(41.8913, 12.4920), colSouth: p(41.8891, 12.4921), colEast: p(41.8906, 12.4940), colSE: p(41.8893, 12.4938),
     labicanaE: p(41.8895, 12.4984), lateranE: p(41.8884, 12.4975),
     gregorio: p(41.8862, 12.4900), scauri: p(41.88639, 12.49122), caelianTop: p(41.8868, 12.4928),
     caelianE: p(41.8864, 12.4976), portaCapena: p(41.8840, 12.4910), appiaS: p(41.8834, 12.4925),
@@ -115,7 +115,7 @@ export function buildWays(proj: CityProjection, tiber: RomeTiber): RawWay[] {
     way("street", "Vicus Cyprius", 7, [n.suburaSE, n.oppianW, n.suburaE], insula),
     way("street", undefined, 7, [n.suburaHub, n.suburaN], insula),
     // Around the Colosseum, east toward the Lateran and up the Oppian.
-    way("main", undefined, 10, [n.metaSudans, n.colNW, n.colNorth, n.colEast]),
+    way("main", undefined, 10, [n.metaSudans, n.colW, n.colNW, n.colNorth, n.colEast]),
     way("main", undefined, 10, [n.metaSudans, n.colSouth, n.colSE, n.colEast]),
     way("street", undefined, 8, [n.colEast, n.labicanaE], domus),
     way("street", undefined, 8, [n.colSE, n.lateranE], domus),
