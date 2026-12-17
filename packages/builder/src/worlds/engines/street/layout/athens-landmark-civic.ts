@@ -6,14 +6,14 @@
 // - Theatre of Dionysos (Classical timber-benched phase rising up the Acropolis south slope) & Odeion of Pericles
 // - City Palaistra (peristyle wrestling court) & Attic limestone hill crests (Mouseion, Hill of the Nymphs)
 import type { CitySolids } from "../../../shared/layout/index.ts";
-import { cap, polygon, prism, pyramid } from "./amsterdam-landmark-kit.ts";
+import { cap, lathe, polygon, prism, pyramid } from "./amsterdam-landmark-kit.ts";
 import {
-  colonnadeRow, crepidoma, frameOf, groundYAt, landmarkElevation, local2, localRect, m2u,
+  colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, landmarkElevation, local2, localRect, m2u,
   pedimentRoof, precinctOliveTree, scaleRing,
 } from "./athens-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
-import type { Point2 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const PNYX_TOP = m2u(8.5);
 export const AREOPAGUS_TOP = m2u(4.5);
@@ -142,19 +142,26 @@ export function drawDipylonGate(m: CitySolids, map: CityMap, b: MapBuilding): nu
   const wallH = m2u(8.6), towerH = m2u(11.6);
   for (const side of [-1, 1] as const) {
     const sideWall = localRect(f, -f.len * 0.45, f.len * 0.45, side * f.wid * 0.3, side * f.wid * 0.48);
-    prism(m, sideWall, skirtY, y0 + wallH, L.limestone, L.limestoneDark);
+    prism(m, sideWall, skirtY, y0 + wallH, L.poros, L.limestoneDark);
+    prism(m, expandRing(sideWall, m2u(0.18)), y0 + wallH, y0 + wallH + m2u(0.95), L.limestone, L.limestoneDark);
   }
   for (const end of [-1, 1] as const) {
     for (const side of [-1, 1] as const) {
       const [tx, tz] = local2(f, end * f.len * 0.36, side * f.wid * 0.36);
       m.box(tx, skirtY, tz, m2u(8.2), (y0 - skirtY) + towerH, m2u(8.2), L.limestone, f.yaw);
-      m.box(tx, y0 + towerH, tz, m2u(8.8), m2u(0.7), m2u(8.8), L.limestoneDark, f.yaw);
+      m.box(tx, y0 + towerH, tz, m2u(8.9), m2u(0.75), m2u(8.9), L.limestoneDark, f.yaw);
+      const tRing = localRect({ ...f, cx: tx, cz: tz }, -m2u(4.5), m2u(4.5), -m2u(4.5), m2u(4.5));
+      pyramid(m, tRing, y0 + towerH + m2u(0.75), y0 + towerH + m2u(2.7), L.terracotta);
     }
     const [gx, gz] = local2(f, end * f.len * 0.36, 0);
     m.box(gx, skirtY, gz, m2u(2.4), (y0 - skirtY) + m2u(5.2), m2u(1.8), L.limestoneDark, f.yaw);
     m.box(gx, y0 + m2u(5.2), gz, m2u(3.2), m2u(3.4), f.wid * 0.56, L.limestone, f.yaw);
+    for (const leaf of [-1, 1] as const) {
+      const [lx, lz] = local2(f, end * f.len * 0.36, leaf * f.wid * 0.14);
+      m.box(lx, y0, lz, m2u(0.45), m2u(4.8), f.wid * 0.18, L.bronzeDark, f.yaw);
+    }
   }
-  return y0 + towerH + m2u(0.8);
+  return y0 + towerH + m2u(2.8);
 }
 
 /** Sacred Gate: twin ashlar fortress towers straddling the Sacred Way and Eridanos stream. */
@@ -165,10 +172,13 @@ export function drawSacredGate(m: CitySolids, map: CityMap, b: MapBuilding): num
   for (const side of [-1, 1] as const) {
     const [tx, tz] = local2(f, 0, side * f.wid * 0.34);
     m.box(tx, skirtY, tz, m2u(7.4), (y0 - skirtY) + towerH, m2u(6.4), L.limestone, f.yaw);
-    m.box(tx, y0 + towerH, tz, m2u(7.9), m2u(0.6), m2u(6.9), L.limestoneDark, f.yaw);
+    m.box(tx, y0 + towerH, tz, m2u(8.0), m2u(0.65), m2u(7.0), L.limestoneDark, f.yaw);
+    const tRing = localRect({ ...f, cx: tx, cz: tz }, -m2u(4.1), m2u(4.1), -m2u(3.6), m2u(3.6));
+    pyramid(m, tRing, y0 + towerH + m2u(0.65), y0 + towerH + m2u(2.3), L.terracotta);
   }
   m.box(f.cx, y0 + m2u(4.8), f.cz, m2u(4.2), m2u(3.2), f.wid * 0.55, L.limestone, f.yaw);
-  return y0 + towerH + m2u(0.6);
+  m.box(f.cx, y0, f.cz, m2u(0.45), m2u(4.5), f.wid * 0.32, L.bronzeDark, f.yaw);
+  return y0 + towerH + m2u(2.4);
 }
 
 /** Pompeion (c. 400 BC) & City Palaistra: peristyle colonnaded courtyard halls with ribbed terracotta roofs. */
@@ -287,23 +297,28 @@ export function drawTheatreDionysos(m: CitySolids, map: CityMap, b: MapBuilding)
     }
   }
 
-  // 5. Classical skene stage house & Doric proskenion colonnade on the downhill (south) edge of the orchestra.
+  // 5. Classical skene stage house with projecting paraskenia wings, Doric proskenion & three stage portals.
   const skeneT = orchT + downhill * (orchR + m2u(4.4));
   const [sx, sz] = local2(f, 0, skeneT);
   const skeneFoot = Math.min(orchY - m2u(1.5), groundYAt(map, sx, sz) - m2u(2.0));
-  const skeneTop = orchY + m2u(5.2);
+  const skeneTop = orchY + m2u(5.4);
   m.box(sx, skeneFoot, sz, m2u(24), skeneTop - skeneFoot, m2u(6.4), L.limestone, f.yaw);
+  for (const sOff of [-m2u(6.5), 0, m2u(6.5)]) {
+    const [dx, dz] = local2(f, sOff, skeneT + uphill * m2u(3.26));
+    m.box(dx, orchY, dz, sOff === 0 ? m2u(2.4) : m2u(1.6), sOff === 0 ? m2u(3.6) : m2u(2.9), m2u(0.24), L.bronzeDark, f.yaw);
+  }
   colonnadeRow(
-    m,
-    local2(f, -m2u(10.5), skeneT + uphill * m2u(3.6)),
-    local2(f, m2u(10.5), skeneT + uphill * m2u(3.6)),
-    8,
-    orchY,
-    m2u(4.2),
-    m2u(0.28),
-    "doric",
-    L.marble,
+    m, local2(f, -m2u(10.5), skeneT + uphill * m2u(3.7)), local2(f, m2u(10.5), skeneT + uphill * m2u(3.7)),
+    8, orchY, m2u(4.2), m2u(0.28), "doric", L.marble, 8,
   );
+  // Projecting paraskenia side wings framing the classical acting terrace.
+  for (const side of [-1, 1] as const) {
+    const pRing = localRect(f, side * m2u(10.2), side * m2u(14.8), skeneT - m2u(3.2), skeneT + uphill * m2u(6.2));
+    prism(m, pRing, skeneFoot, skeneTop, L.limestone, L.limestoneDark);
+    pedimentRoof(m, pRing, skeneTop, m2u(1.2), L.terracotta, L.limestone, {
+      acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
+    });
+  }
   const skeneRing = localRect(f, -m2u(12.2), m2u(12.2), skeneT - m2u(3.4), skeneT + m2u(3.4));
   pedimentRoof(m, skeneRing, skeneTop, m2u(1.8), L.terracotta, L.limestone, {
     acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
@@ -311,16 +326,45 @@ export function drawTheatreDionysos(m: CitySolids, map: CityMap, b: MapBuilding)
   return peakY + m2u(0.8);
 }
 
-/** Odeion of Pericles (c. 440 BC): square hypostyle music hall crowned by a sweeping pyramidal timber-and-tile roof. */
+/**
+ * Odeion of Pericles (c. 435 BC): square hypostyle music hall modeled on the tent of Xerxes, with stepped
+ * crepidoma, perimeter Doric colonnade, polychrome entablature, ribbed pyramidal terracotta roof & clerestory lantern.
+ */
 export function drawOdeion(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ATHENS_LOOK, outer = b.rings[0] ?? [];
+  const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const styleY = crepidoma(m, outer, baseY, m2u(0.8), 2, L.limestone, m2u(0.4), skirtY);
-  const wallH = m2u(6.4);
-  prism(m, outer, styleY, styleY + wallH, L.limestone, L.limestone);
-  const apex = styleY + wallH + m2u(6.8);
-  pyramid(m, scaleRing(outer, 1.05), styleY + wallH, apex, L.terracotta);
-  return apex;
+  const styleY = crepidoma(m, outer, baseY, m2u(1.05), 3, L.marbleShade, m2u(0.45), skirtY, L.poros);
+  const colH = m2u(5.8), colR = m2u(0.38);
+  const hs = f.len / 2 - (colR + m2u(0.25)), ht = f.wid / 2 - (colR + m2u(0.25));
+  // Recessed square masonry auditorium core + bronze portals inside perimeter Doric portico.
+  prism(m, localRect(f, -f.len * 0.42, f.len * 0.42, -f.wid * 0.42, f.wid * 0.42), styleY, styleY + colH, L.limestone, L.limestone);
+  const [wdx, wdz] = local2(f, -f.len * 0.425, 0);
+  m.box(wdx, styleY, wdz, m2u(0.35), m2u(4.2), m2u(3.6), L.bronzeDark, f.yaw);
+  colonnadeRow(m, local2(f, -hs, -ht), local2(f, hs, -ht), 12, styleY, colH, colR, "doric", L.marble, 8);
+  colonnadeRow(m, local2(f, -hs, ht), local2(f, hs, ht), 12, styleY, colH, colR, "doric", L.marble, 8);
+  colonnadeRow(m, local2(f, -hs, -ht), local2(f, -hs, ht), 12, styleY, colH, colR, "doric", L.marble, 8);
+  colonnadeRow(m, local2(f, hs, -ht), local2(f, hs, ht), 12, styleY, colH, colR, "doric", L.marble, 8);
+  const eaveY = doricEntablature(m, outer, styleY + colH, m2u(1.35));
+  // Sweeping pyramidal "tent of Xerxes" terracotta roof with raised diagonal hip ribs & crowning clerestory lantern.
+  const roofRing = expandRing(outer, m2u(0.95));
+  const apex = eaveY + m2u(7.6);
+  pyramid(m, roofRing, eaveY, apex, L.terracotta);
+  const p3 = (s: number, t: number, y: number): Point3 => { const [x, z] = local2(f, s, t); return [x, y, z]; };
+  const rhS = f.len / 2 + m2u(0.95), rhT = f.wid / 2 + m2u(0.95), rw = m2u(0.34);
+  for (const [cs, ct] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    m.face([
+      p3(cs * rhS - rw, ct * rhT, eaveY + m2u(0.12)), p3(cs * rhS + rw, ct * rhT, eaveY + m2u(0.12)),
+      p3(rw * 0.4, 0, apex + m2u(0.1)), p3(-rw * 0.4, 0, apex + m2u(0.1)),
+    ], L.terracottaRib, 0.92);
+  }
+  const lanRing = localRect(f, -m2u(5.2), m2u(5.2), -m2u(5.2), m2u(5.2));
+  const lanY = apex - m2u(1.4);
+  prism(m, lanRing, lanY, lanY + m2u(1.75), L.bronzeDark, L.marble);
+  prism(m, expandRing(lanRing, m2u(0.35)), lanY + m2u(1.45), lanY + m2u(1.85), L.marble, L.marble);
+  const lanPeak = lanY + m2u(3.6);
+  pyramid(m, expandRing(lanRing, m2u(0.55)), lanY + m2u(1.85), lanPeak, L.terracottaLight);
+  lathe(m, f.cx, f.cz, [[m2u(0.35), lanPeak], [m2u(0.5), lanPeak + m2u(0.5)], [0, lanPeak + m2u(1.2)]], 8, L.bronze);
+  return lanPeak + m2u(1.2);
 }
 
 /** Natural limestone rock crest & olive grove crowning the real DEM Mouseion (Philopappos) and Hill of the Nymphs. */

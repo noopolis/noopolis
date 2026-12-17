@@ -1,17 +1,19 @@
 // Athenian Agora & Kolonos Agoraios (c. 400 BC) bespoke 3D landmarks seated on real Copernicus DEM terrain:
-// - Temple of Hephaistos (Hephaisteion, 6x13 Doric temple crowning Kolonos Agoraios, outward crepidoma & ribbed marble roof)
-// - Tholos (18 m circular dining hall of the 50 prytaneis with conical terracotta roof)
-// - New Bouleuterion (Council of 500 hall with Ionic porch, recessed pediment & ribbed terracotta roof)
-// - Classical Stoas: Stoa Poikile, Stoa of Zeus Eleutherios (Pi-shaped), Royal Stoa, South Stoa I
-// - Southeast Fountain House (Enneakrounos) with Doric porch, water basins & ribbed terracotta roof
+// - Temple of Hephaistos (6x13 Doric temple with poros bottom step, sculpted metopes, cella frieze & sanctuary planting rows)
+// - Tholos (18 m circular prytaneis rotunda with poros orthostates, ribbed conical terracotta roof & gabled kitchen annex)
+// - New Bouleuterion (Council of 500 hall with south-facing Ionic porch, bronze doors & ribbed terracotta roof)
+// - Classical Stoas oriented dynamically toward the Agora plaza: Stoa of Zeus Eleutherios (Pi-shaped + statue),
+//   Royal Stoa (c. 400 BC law-code wings + lithos oath stone), Stoa Poikile (murals + Spartan shields), South Stoa I
+// - Southeast Fountain House (Enneakrounos), Altar of the Twelve Gods & Heliaia (north-facing people's lawcourt)
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { cap, lathe, polygon, prism } from "./amsterdam-landmark-kit.ts";
 import {
-  colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, landmarkElevation,
-  local2, localRect, m2u, pedimentRoof, precinctOliveTree, scaleRing,
+  colonnadeRow, crepidoma, doricEntablature, expandRing, frameOf, groundYAt, ionicEntablature,
+  landmarkElevation, local2, localRect, m2u, pedimentRoof, precinctOliveTree, scaleRing, towardsV,
 } from "./athens-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { ATHENS_LOOK } from "./skin-athens-landmarks.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export const HEPHAISTEION_TOP = m2u(13.8);
 export const THOLOS_TOP = m2u(11.8);
@@ -21,196 +23,277 @@ export const FOUNTAIN_TOP = m2u(7.8);
 export const ALTAR_TWELVE_TOP = m2u(3.2);
 export const HELIAIA_TOP = m2u(5.4);
 
-/** Temple of Hephaistos (Hephaisteion, c. 449-415 BC): 6x13 Doric temple crowning the real DEM Kolonos Agoraios hillock. */
+function agoraCenter(map: CityMap): Point2 {
+  const agora = map.cover.find((c) => c.name === "Athenian Agora");
+  return agora ? [(agora.box[0] + agora.box[1]) * 0.5, (agora.box[2] + agora.box[3]) * 0.5] : [0, -50];
+}
+
+/** Temple of Hephaistos (c. 449-415 BC): 6x13 Doric temple crowning Kolonos Agoraios with poros bottom step & sanctuary grove. */
 export function drawHephaisteion(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, stylobate = b.rings[0] ?? [], f = frameOf(stylobate);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  // Outward-stepping 3-step marble crepidoma (1.15 m tall) with ashlar stereobate skirt gripping the Kolonos slope.
-  const styleY = crepidoma(m, stylobate, baseY + m2u(0.6), m2u(1.15), 3, L.marbleShade, m2u(0.45), skirtY);
+  // Attested ASCSA detail: lowest crepidoma step in darker poros limestone under two Pentelic marble steps.
+  const styleY = crepidoma(m, stylobate, baseY + m2u(0.6), m2u(1.15), 3, L.marbleShade, m2u(0.45), skirtY, L.poros);
   const colH = m2u(5.71), colR = m2u(0.48);
   const insetS = f.len / 2 - (colR + m2u(0.16)), insetT = f.wid / 2 - (colR + m2u(0.16));
-  colonnadeRow(m, local2(f, -insetS, -insetT), local2(f, insetS, -insetT), 13, styleY, colH, colR, "doric", L.marble);
-  colonnadeRow(m, local2(f, -insetS, insetT), local2(f, insetS, insetT), 13, styleY, colH, colR, "doric", L.marble);
-  colonnadeRow(m, local2(f, -insetS, -insetT), local2(f, -insetS, insetT), 6, styleY, colH, colR, "doric", L.marble);
-  colonnadeRow(m, local2(f, insetS, -insetT), local2(f, insetS, insetT), 6, styleY, colH, colR, "doric", L.marble);
+  colonnadeRow(m, local2(f, -insetS, -insetT), local2(f, insetS, -insetT), 13, styleY, colH, colR, "doric", L.marble, 10);
+  colonnadeRow(m, local2(f, -insetS, insetT), local2(f, insetS, insetT), 13, styleY, colH, colR, "doric", L.marble, 10);
+  colonnadeRow(m, local2(f, -insetS, -insetT), local2(f, -insetS, insetT), 6, styleY, colH, colR, "doric", L.marble, 10);
+  colonnadeRow(m, local2(f, insetS, -insetT), local2(f, insetS, insetT), 6, styleY, colH, colR, "doric", L.marble, 10);
+  // Inner cella with continuous Ionic porch frieze and bronze east portal.
   const cellaRing = localRect(f, -f.len * 0.34, f.len * 0.34, -f.wid * 0.28, f.wid * 0.28);
-  prism(m, cellaRing, styleY, styleY + colH - m2u(0.2), L.marbleShade, L.marble);
+  prism(m, cellaRing, styleY, styleY + colH - m2u(0.95), L.marbleShade, L.marble);
+  ionicEntablature(m, cellaRing, styleY + colH - m2u(0.95), m2u(0.75), L.tympanumBlue, true);
+  const eastSign = f.u[0] >= 0 ? 1 : -1;
+  const [dx, dz] = local2(f, eastSign * (f.len * 0.34 + m2u(0.06)), 0);
+  m.box(dx, styleY, dz, m2u(0.24), m2u(4.3), m2u(2.4), L.bronzeDark, f.yaw);
   const entRing = localRect(f, -insetS - colR * 0.85, insetS + colR * 0.85, -insetT - colR * 0.85, insetT + colR * 0.85);
-  const eaveY = doricEntablature(m, entRing, styleY + colH, m2u(1.9));
+  const eaveY = doricEntablature(m, entRing, styleY + colH, m2u(1.9), true);
+  // Sanctuary planting rows (attested rock-cut planting pits flanking north and south of the Hephaisteion).
+  for (const side of [-1, 1] as const) {
+    for (const sFrac of [-0.32, 0, 0.32]) {
+      const [tx, tz] = local2(f, f.len * sFrac, side * (f.wid * 0.5 + m2u(4.2)));
+      precinctOliveTree(m, tx, groundYAt(map, tx, tz), tz, 0.72);
+    }
+  }
   return pedimentRoof(m, entRing, eaveY, m2u(2.15), L.marbleTile, L.marble, {
-    acroteria: true,
-    sculptures: true,
-    tympanumColor: L.tympanumBlue,
-    ribColor: L.marbleTileRib,
-    eaveOverhang: m2u(0.65),
-    gableOverhang: m2u(0.55),
+    acroteria: true, sculptures: true, tympanumColor: L.tympanumBlue, ribColor: L.marbleTileRib,
+    eaveOverhang: m2u(0.65), gableOverhang: m2u(0.55),
   });
 }
 
-/** The Tholos (c. 470-460 BC): 18 m diameter rotunda of the 50 prytaneis with conical terracotta roof & kitchen annex. */
+/** The Tholos (c. 470-460 BC): 18 m diameter rotunda of the 50 prytaneis with ribbed conical terracotta roof & kitchen annex. */
 export function drawTholos(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, [cx, cz] = b.centre;
   const r = Math.min(b.box[1] - b.box[0], b.box[3] - b.box[2]) / 2;
   const { baseY: y0, skirtY } = landmarkElevation(map, b);
-  const baseRing = polygon(cx, cz, r * 1.08, 18);
+  const baseRing = polygon(cx, cz, r * 1.09, 20);
   if (skirtY < y0 - 0.02) prism(m, baseRing, skirtY, y0, L.limestoneDark, L.limestone);
-  prism(m, baseRing, y0, y0 + m2u(0.7), L.limestone, L.limestone);
-  const wallTop = y0 + m2u(5.8);
-  lathe(m, cx, cz, [[r, y0 + m2u(0.7)], [r, wallTop], [r * 1.06, wallTop + m2u(0.55)]], 18, L.plaster);
-  // East entrance porch facing the Agora (+x).
-  m.box(cx + r * 0.96, y0 + m2u(0.7), cz, m2u(1.6), m2u(3.8), m2u(3.2), L.marble);
-  m.box(cx + r * 1.02, y0 + m2u(0.7), cz, m2u(0.4), m2u(3.2), m2u(2.1), L.timber);
-  // Northern rectangular kitchen annex (historically excavated on north flank).
-  m.box(cx - m2u(1.5), skirtY, cz - r * 1.15, m2u(6.4), (y0 - skirtY) + m2u(4.2), m2u(4.4), L.limestone);
-  m.box(cx - m2u(1.5), y0 + m2u(4.2), cz - r * 1.15, m2u(6.8), m2u(0.6), m2u(4.8), L.terracotta);
-  // Iconic diamond-tiled conical terracotta roof + bronze crowning finial.
-  const apex = wallTop + m2u(4.8);
-  lathe(m, cx, cz, [[r * 1.14, wallTop + m2u(0.5)], [r * 0.55, wallTop + m2u(2.9)], [0, apex]], 18, L.terracotta);
-  lathe(m, cx, cz, [[m2u(0.3), apex], [m2u(0.5), apex + m2u(0.55)], [0, apex + m2u(1.0)]], 8, L.bronze);
-  return apex + m2u(1.0);
+  prism(m, baseRing, y0, y0 + m2u(0.75), L.poros, L.limestone);
+  // Poros orthostate lower band, plastered mudbrick upper drum, and projecting stone cornice ring.
+  const wallY = y0 + m2u(0.75), orthH = m2u(1.45), wallTop = y0 + m2u(5.85);
+  lathe(m, cx, cz, [[r * 1.02, wallY], [r * 1.02, wallY + orthH]], 20, L.limestone);
+  lathe(m, cx, cz, [[r, wallY + orthH], [r, wallTop], [r * 1.07, wallTop + m2u(0.45)]], 20, L.plaster);
+  // East marble-framed doorway opening toward the Agora (+x).
+  m.box(cx + r * 0.96, wallY, cz, m2u(0.9), m2u(3.6), m2u(2.8), L.marble);
+  m.box(cx + r * 1.01, wallY, cz, m2u(0.32), m2u(3.15), m2u(2.0), L.bronzeDark);
+  m.box(cx + r * 0.98, wallY + m2u(3.55), cz, m2u(1.1), m2u(0.35), m2u(3.2), L.marbleShade);
+  // Northern rectangular kitchen annex with pitched terracotta roof.
+  const kCx = cx - m2u(1.4), kCz = cz - r * 1.15;
+  m.box(kCx, skirtY, kCz, m2u(6.4), (y0 - skirtY) + m2u(4.1), m2u(4.4), L.limestone);
+  const kRing: Point2[] = [
+    [kCx - m2u(3.2), kCz - m2u(2.2)], [kCx + m2u(3.2), kCz - m2u(2.2)],
+    [kCx + m2u(3.2), kCz + m2u(2.2)], [kCx - m2u(3.2), kCz + m2u(2.2)],
+  ];
+  pedimentRoof(m, kRing, y0 + m2u(4.1), m2u(1.15), L.terracotta, L.limestone, {
+    acroteria: false, sculptures: false, tympanumColor: L.plaster, ribColor: L.terracottaRib,
+  });
+  // Iconic diamond-tiled conical terracotta roof (skias) with 12 radial cover-tile ribs & bronze finial.
+  const eaveY = wallTop + m2u(0.42), apex = wallTop + m2u(4.85);
+  lathe(m, cx, cz, [[r * 1.14, eaveY], [r * 0.58, eaveY + m2u(2.35)], [0, apex]], 20, L.terracotta);
+  const ribCount = 12;
+  for (let i = 0; i < ribCount; i++) {
+    const a = (i / ribCount) * Math.PI * 2;
+    const ca = Math.cos(a), sa = Math.sin(a), perpX = -sa * m2u(0.14), perpZ = ca * m2u(0.14);
+    m.face([
+      [cx + ca * r * 1.14 - perpX, eaveY + m2u(0.12), cz + sa * r * 1.14 - perpZ],
+      [cx + ca * r * 1.14 + perpX, eaveY + m2u(0.12), cz + sa * r * 1.14 + perpZ],
+      [cx + perpX * 0.4, apex + m2u(0.08), cz + perpZ * 0.4],
+      [cx - perpX * 0.4, apex + m2u(0.08), cz - perpZ * 0.4],
+    ], L.terracottaRib, 0.9);
+  }
+  lathe(m, cx, cz, [[m2u(0.32), apex], [m2u(0.48), apex + m2u(0.45)], [m2u(0.22), apex + m2u(0.85)], [0, apex + m2u(1.15)]], 8, L.bronze);
+  return apex + m2u(1.15);
 }
 
-/** New Bouleuterion (c. 415-406 BC): Council of 500 assembly hall with Ionic porch, recessed pediment & ribbed terracotta roof. */
+/** New Bouleuterion (c. 415-406 BC): Council of 500 hall with south-facing Ionic porch, bronze portal & ribbed terracotta roof. */
 export function drawBouleuterion(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const styleY = crepidoma(m, outer, baseY, m2u(0.95), 2, L.limestone, m2u(0.42), skirtY);
-  const hallRing = localRect(f, -f.len * 0.46, f.len * 0.46, -f.wid * 0.44, f.wid * 0.28);
+  // Orient Ionic entrance porch toward the south passage leading to the Tholos (+z in world space).
+  const porchSide: 1 | -1 = f.v[1] >= 0 ? 1 : -1;
+  const styleY = crepidoma(m, outer, baseY, m2u(0.95), 2, L.poros, m2u(0.42), skirtY);
+  const hallT0 = porchSide > 0 ? -f.wid * 0.46 : -f.wid * 0.28;
+  const hallT1 = porchSide > 0 ? f.wid * 0.28 : f.wid * 0.46;
   const wallH = m2u(6.8);
-  prism(m, hallRing, styleY, styleY + wallH, L.limestone, L.limestone);
-  // South/East Ionic colonnaded entrance porch seated squarely on the stylobate.
-  colonnadeRow(m, local2(f, -f.len * 0.4, f.wid * 0.44), local2(f, f.len * 0.4, f.wid * 0.44), 6, styleY, wallH - m2u(0.4), m2u(0.36), "ionic", L.marble);
-  prism(m, expandRing(outer, m2u(0.15)), styleY + wallH - m2u(0.4), styleY + wallH + m2u(0.65), L.marble, L.marble);
-  const eaveY = styleY + wallH + m2u(0.65);
+  prism(m, localRect(f, -f.len * 0.46, f.len * 0.46, hallT0, hallT1), styleY, styleY + wallH, L.limestone, L.limestone);
+  // Recessed bronze entrance portal under the south Ionic porch.
+  const doorT = porchSide > 0 ? hallT1 + m2u(0.06) : hallT0 - m2u(0.06);
+  const [dx, dz] = local2(f, 0, doorT);
+  m.box(dx, styleY, dz, m2u(3.2), m2u(4.4), m2u(0.26), L.marble, f.yaw);
+  m.box(dx, styleY, dz, m2u(2.5), m2u(4.0), m2u(0.32), L.bronzeDark, f.yaw);
+  colonnadeRow(m, local2(f, -f.len * 0.4, porchSide * f.wid * 0.44), local2(f, f.len * 0.4, porchSide * f.wid * 0.44), 6, styleY, wallH - m2u(0.4), m2u(0.36), "ionic", L.marble, 8);
+  const eaveY = ionicEntablature(m, outer, styleY + wallH - m2u(0.35), m2u(1.05), L.redFrieze, false);
   return pedimentRoof(m, outer, eaveY, m2u(2.45), L.terracotta, L.limestone, {
     acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
   });
 }
 
-/** Draws a Classical Athenian Doric-Ionic stoa with outward crepidoma, raking-cornice pediments & ribbed terracotta roof. */
+/** Classical Athenian Doric-Ionic stoa oriented dynamically toward the Agora plaza, with period-specific features. */
 export function drawStoa(m: CitySolids, map: CityMap, b: MapBuilding, variant: "poikile" | "zeus" | "royal" | "south"): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const styleY = crepidoma(m, outer, baseY, m2u(0.8), 2, L.limestone, m2u(0.42), skirtY);
-  const colH = variant === "royal" ? m2u(4.8) : m2u(5.4);
-  const openSide = variant === "south" ? -1 : 1; // South Stoa opens north (-v); others open toward Agora (+v).
-  const backT0 = openSide > 0 ? -f.wid * 0.48 : f.wid * 0.08;
-  const backT1 = openSide > 0 ? -f.wid * 0.08 : f.wid * 0.48;
+  const [acx, acz] = agoraCenter(map);
+  const openSide = towardsV(f, acx, acz);
+  const styleY = crepidoma(m, outer, baseY, m2u(0.85), variant === "zeus" ? 3 : 2, variant === "zeus" ? L.marbleShade : L.poros, m2u(0.42), skirtY);
+  const colH = variant === "royal" ? m2u(4.6) : variant === "zeus" ? m2u(5.6) : m2u(5.3);
+  const backT0 = openSide > 0 ? -f.wid * 0.48 : f.wid * 0.12;
+  const backT1 = openSide > 0 ? -f.wid * 0.12 : f.wid * 0.48;
   const wallColor = variant === "zeus" ? L.marble : L.limestone;
-  // Back wall & rear rooms (South Stoa I has 15 dining/magistrate chambers; Poikile displays mural panels).
+  // Back wall & rear rooms (South Stoa I: 15 dining chambers; Poikile: mural panels + captured Spartan bronze shields).
   prism(m, localRect(f, -f.len * 0.49, f.len * 0.49, backT0, backT1), styleY, styleY + colH, wallColor, wallColor);
+  const innerFaceT = openSide > 0 ? backT1 + m2u(0.08) : backT0 - m2u(0.08);
   if (variant === "poikile") {
-    const panels = 5;
-    for (let i = 0; i < panels; i++) {
-      const s = -f.len * 0.36 + (i * f.len * 0.72) / (panels - 1);
-      const [px, pz] = local2(f, s, backT1 + openSide * 0.06);
-      m.box(px, styleY + m2u(1.4), pz, f.len * 0.12, m2u(2.4), 0.08, i % 2 === 0 ? L.redFrieze : L.blueTriglyph, f.yaw);
+    for (let i = 0; i < 5; i++) {
+      const s = -f.len * 0.36 + (i * f.len * 0.72) / 4;
+      const [px, pz] = local2(f, s, innerFaceT);
+      m.box(px, styleY + m2u(1.3), pz, f.len * 0.12, m2u(2.4), 0.1, i % 2 === 0 ? L.redFrieze : L.blueTriglyph, f.yaw);
+      m.box(px, styleY + m2u(3.95), pz, m2u(0.85), m2u(0.85), 0.12, L.bronze, f.yaw);
+    }
+  } else if (variant === "south") {
+    for (let i = 0; i < 11; i++) {
+      const s = -f.len * 0.42 + (i * f.len * 0.84) / 10;
+      const [dx, dz] = local2(f, s, innerFaceT);
+      m.box(dx, styleY, dz, m2u(1.35), m2u(2.7), 0.1, L.timber, f.yaw);
     }
   }
-  // End walls & Stoa of Zeus Eleutherios projecting Pi-shaped lateral wings with full entablature & ribbed pediment roofs.
+  // End walls + Stoa of Zeus Eleutherios Pi-shaped wings & Royal Stoa c. 400 BC law-code wings.
   for (const sign of [-1, 1] as const) {
-    const endWall = localRect(f, sign * f.len * 0.46, sign * f.len * 0.49, -f.wid * 0.48, f.wid * 0.48);
-    prism(m, endWall, styleY, styleY + colH, wallColor, wallColor);
+    prism(m, localRect(f, sign * f.len * 0.46, sign * f.len * 0.49, -f.wid * 0.48, f.wid * 0.48), styleY, styleY + colH, wallColor, wallColor);
     if (variant === "zeus") {
-      const wing = localRect(f, sign * f.len * 0.28, sign * f.len * 0.49, openSide * f.wid * 0.14, openSide * f.wid * 0.64);
-      const wingStyle = crepidoma(m, wing, baseY, m2u(0.8), 2, L.marbleShade, m2u(0.35), skirtY);
-      colonnadeRow(m, local2(f, sign * f.len * 0.3, openSide * f.wid * 0.6), local2(f, sign * f.len * 0.47, openSide * f.wid * 0.6), 4, wingStyle, colH, m2u(0.36), "doric", L.marble);
-      const wingEave = doricEntablature(m, wing, wingStyle + colH, m2u(1.15));
-      pedimentRoof(m, wing, wingEave, m2u(1.55), L.terracotta, L.marble, {
-        acroteria: true, sculptures: false, tympanumColor: L.tympanumBlue, ribColor: L.terracottaRib,
+      const wing = localRect(f, sign * f.len * 0.28, sign * f.len * 0.49, openSide * f.wid * 0.18, openSide * f.wid * 0.74);
+      const wStyle = crepidoma(m, wing, baseY, m2u(0.85), 3, L.marbleShade, m2u(0.36), skirtY);
+      colonnadeRow(m, local2(f, sign * f.len * 0.3, openSide * f.wid * 0.7), local2(f, sign * f.len * 0.47, openSide * f.wid * 0.7), 4, wStyle, colH, m2u(0.36), "doric", L.marble, 8);
+      colonnadeRow(m, local2(f, sign * f.len * 0.3, openSide * f.wid * 0.44), local2(f, sign * f.len * 0.3, openSide * f.wid * 0.7), 2, wStyle, colH, m2u(0.36), "doric", L.marble, 8);
+      const wEave = doricEntablature(m, wing, wStyle + colH, m2u(1.2));
+      pedimentRoof(m, wing, wEave, m2u(1.65), L.terracotta, L.marble, {
+        acroteria: true, sculptures: true, tympanumColor: L.tympanumBlue, ribColor: L.terracottaRib,
       });
+    } else if (variant === "royal") {
+      // Attested c. 400 BC projecting small end wings holding the revised law stelae (kyrbeis) of Solon & Drakon.
+      const wing = localRect(f, sign * f.len * 0.32, sign * f.len * 0.49, openSide * f.wid * 0.42, openSide * f.wid * 0.72);
+      const wStyle = crepidoma(m, wing, baseY, m2u(0.65), 2, L.poros, m2u(0.3), skirtY);
+      colonnadeRow(m, local2(f, sign * f.len * 0.34, openSide * f.wid * 0.68), local2(f, sign * f.len * 0.47, openSide * f.wid * 0.68), 3, wStyle, colH * 0.86, m2u(0.28), "doric", L.marble, 8);
+      const [sx, sz] = local2(f, sign * f.len * 0.4, openSide * f.wid * 0.56);
+      m.box(sx, wStyle, sz, m2u(1.6), m2u(1.85), m2u(0.28), L.marbleWarm, f.yaw);
+      prism(m, expandRing(wing, m2u(0.18)), wStyle + colH * 0.86, wStyle + colH * 0.86 + m2u(0.65), L.marble, L.terracotta);
     }
   }
-  // Front Doric colonnade + inner Ionic row seated squarely on the stylobate.
-  const colCount = Math.max(8, Math.round(f.len / m2u(2.6)));
+  // Front Doric colonnade + inner Ionic row opening cleanly toward the Agora.
+  const colCount = variant === "royal" ? 8 : Math.max(8, Math.round(f.len / m2u(2.6)));
   const frontT = openSide * (f.wid * 0.44);
-  colonnadeRow(m, local2(f, -f.len * 0.46, frontT), local2(f, f.len * 0.46, frontT), colCount, styleY, colH, m2u(0.34), "doric", L.marble);
+  colonnadeRow(m, local2(f, -f.len * 0.46, frontT), local2(f, f.len * 0.46, frontT), colCount, styleY, colH, m2u(0.34), "doric", L.marble, 8);
   if (variant !== "royal") {
-    colonnadeRow(m, local2(f, -f.len * 0.4, openSide * f.wid * 0.14), local2(f, f.len * 0.4, openSide * f.wid * 0.14), Math.max(4, Math.floor(colCount / 2)), styleY, colH, m2u(0.28), "ionic", L.marbleShade);
+    colonnadeRow(m, local2(f, -f.len * 0.4, openSide * f.wid * 0.14), local2(f, f.len * 0.4, openSide * f.wid * 0.14), Math.max(4, Math.floor(colCount / 2)), styleY, colH, m2u(0.28), "ionic", L.marbleShade, 8);
+  }
+  // Civic forecourt monuments: Statue of Zeus Eleutherios (front of Stoa of Zeus) & Lithos oath stone (front of Royal Stoa).
+  if (variant === "zeus") {
+    const [zx, zz] = local2(f, 0, openSide * (f.wid * 0.72));
+    const zy = groundYAt(map, zx, zz);
+    m.box(zx, zy, zz, m2u(2.4), m2u(1.3), m2u(2.4), L.marbleShade, f.yaw);
+    lathe(m, zx, zz, [[m2u(0.55), zy + m2u(1.3)], [m2u(0.45), zy + m2u(3.2)], [m2u(0.3), zy + m2u(3.7)]], 8, L.bronze);
+  } else if (variant === "royal") {
+    const [lx, lz] = local2(f, 0, openSide * (f.wid * 0.62));
+    m.box(lx, groundYAt(map, lx, lz), lz, m2u(2.9), m2u(0.75), m2u(1.15), L.poros, f.yaw);
   }
   const eaveY = doricEntablature(m, outer, styleY + colH, m2u(1.25));
   return pedimentRoof(m, outer, eaveY, m2u(1.85), L.terracotta, wallColor, {
-    acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
+    acroteria: variant === "zeus", sculptures: false, tympanumColor: variant === "zeus" ? L.tympanumBlue : L.redFrieze, ribColor: L.terracottaRib,
   });
 }
 
-/** Southeast Fountain House (Enneakrounos): Doric columnar porch, stone draw-basins, recessed pediment & ribbed terracotta roof. */
+/** Southeast Fountain House (Enneakrounos): north-facing Doric porch, stone draw-basins, bronze lion-head spouts & tiled roof. */
 export function drawFountainHouse(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const styleY = crepidoma(m, outer, baseY, m2u(0.7), 2, L.limestone, m2u(0.38), skirtY);
+  const [acx, acz] = agoraCenter(map);
+  const openSide = towardsV(f, acx, acz);
+  const styleY = crepidoma(m, outer, baseY, m2u(0.75), 2, L.poros, m2u(0.38), skirtY);
   const colH = m2u(4.4);
-  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, f.wid * 0.18, f.wid * 0.48), styleY, styleY + colH, L.limestone, L.limestone);
+  const backT0 = openSide > 0 ? -f.wid * 0.48 : f.wid * 0.18;
+  const backT1 = openSide > 0 ? -f.wid * 0.18 : f.wid * 0.48;
+  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, backT0, backT1), styleY, styleY + colH, L.limestone, L.limestone);
   for (const sign of [-1, 1] as const) {
     prism(m, localRect(f, sign * f.len * 0.44, sign * f.len * 0.48, -f.wid * 0.46, f.wid * 0.48), styleY, styleY + colH, L.limestone, L.limestone);
   }
-  const basin = localRect(f, -f.len * 0.4, f.len * 0.4, -f.wid * 0.12, f.wid * 0.18);
+  const basin = localRect(f, -f.len * 0.4, f.len * 0.4, -f.wid * 0.14, f.wid * 0.14);
   prism(m, basin, styleY, styleY + m2u(0.95), L.marbleShade, L.water);
   cap(m, scaleRing(basin, 0.9), styleY + m2u(0.98), L.water, 1.05);
   for (let i = -2; i <= 2; i++) {
-    const [sx, sz] = local2(f, i * f.len * 0.15, f.wid * 0.16);
-    m.box(sx, styleY + m2u(1.35), sz, m2u(0.32), m2u(0.32), m2u(0.32), L.bronze, f.yaw);
+    const [sx, sz] = local2(f, i * f.len * 0.15, -openSide * f.wid * 0.16);
+    m.box(sx, styleY + m2u(1.35), sz, m2u(0.34), m2u(0.34), m2u(0.36), L.bronze, f.yaw);
   }
-  colonnadeRow(m, local2(f, -f.len * 0.44, -f.wid * 0.42), local2(f, f.len * 0.44, -f.wid * 0.42), 6, styleY, colH, m2u(0.32), "doric", L.marble);
+  colonnadeRow(m, local2(f, -f.len * 0.44, openSide * f.wid * 0.42), local2(f, f.len * 0.44, openSide * f.wid * 0.42), 6, styleY, colH, m2u(0.32), "doric", L.marble, 8);
   const eaveY = doricEntablature(m, outer, styleY + colH, m2u(1.0));
   return pedimentRoof(m, outer, eaveY, m2u(1.55), L.terracotta, L.limestone, {
     acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
   });
 }
 
-/** Altar of the Twelve Gods (c. 522 BC): Pentelic marble peribolos enclosure & central stepped altar beside the Panathenaic Way. */
+/** Altar of the Twelve Gods (c. 522 BC): Pentelic marble peribolos enclosure, horned altar & olive trees beside Panathenaic Way. */
 export function drawAltarTwelveGods(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const padY = crepidoma(m, outer, baseY, m2u(0.45), 2, L.marbleShade, m2u(0.3), skirtY);
-  const wallH = m2u(1.35), wallT = m2u(0.48);
-  // Square Pentelic marble peribolos parapet enclosing the sanctuary, open on the west (-u) entrance.
-  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, -f.wid * 0.48, -f.wid * 0.48 + wallT), padY, padY + wallH, L.marble, L.marbleShade);
-  prism(m, localRect(f, -f.len * 0.48, f.len * 0.48, f.wid * 0.48 - wallT, f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
-  prism(m, localRect(f, f.len * 0.48 - wallT, f.len * 0.48, -f.wid * 0.48, f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
-  for (const side of [-1, 1] as const) {
-    prism(m, localRect(f, -f.len * 0.48, -f.len * 0.48 + wallT, side * f.wid * 0.22, side * f.wid * 0.48), padY, padY + wallH, L.marble, L.marbleShade);
+  const padY = crepidoma(m, outer, baseY, m2u(0.5), 2, L.marbleShade, m2u(0.32), skirtY);
+  const wallH = m2u(1.42), wallT = m2u(0.46);
+  const segs: readonly [number, number, number, number][] = [
+    [-f.len * 0.48, f.len * 0.48, -f.wid * 0.48, -f.wid * 0.48 + wallT],
+    [-f.len * 0.48, f.len * 0.48, f.wid * 0.48 - wallT, f.wid * 0.48],
+    [f.len * 0.48 - wallT, f.len * 0.48, -f.wid * 0.48, f.wid * 0.48],
+    [-f.len * 0.48, -f.len * 0.48 + wallT, -f.wid * 0.48, -f.wid * 0.22],
+    [-f.len * 0.48, -f.len * 0.48 + wallT, f.wid * 0.22, f.wid * 0.48],
+  ];
+  for (const [s0, s1, t0, t1] of segs) {
+    const r = localRect(f, s0, s1, t0, t1);
+    prism(m, r, padY, padY + wallH, L.marble, L.marbleShade);
+    prism(m, expandRing(r, m2u(0.08)), padY + wallH, padY + wallH + m2u(0.18), L.marbleWarm, L.marble);
   }
-  // Stepped central marble altar table with bronze offering brazier.
-  const altarBase = localRect(f, -m2u(2.1), m2u(2.1), -m2u(1.7), m2u(1.7));
+  const altarBase = localRect(f, -m2u(2.15), m2u(2.15), -m2u(1.75), m2u(1.75));
   const altarMid = crepidoma(m, altarBase, padY, m2u(0.55), 2, L.marbleShade, m2u(0.3));
-  m.box(f.cx, altarMid, f.cz, m2u(3.2), m2u(1.25), m2u(2.4), L.marble, f.yaw);
-  m.box(f.cx, altarMid + m2u(1.25), f.cz, m2u(3.55), m2u(0.24), m2u(2.75), L.marbleShade, f.yaw);
-  m.box(f.cx, altarMid + m2u(1.49), f.cz, m2u(0.95), m2u(0.45), m2u(0.95), L.bronze, f.yaw);
-  // Pair of plane/olive trees shading the sanctuary beside the Agora edge.
+  m.box(f.cx, altarMid, f.cz, m2u(3.25), m2u(1.25), m2u(2.4), L.marble, f.yaw);
+  m.box(f.cx, altarMid + m2u(1.25), f.cz, m2u(3.6), m2u(0.26), m2u(2.75), L.marbleWarm, f.yaw);
   for (const side of [-1, 1] as const) {
-    const [tx, tz] = local2(f, f.len * 0.65, side * f.wid * 0.55);
-    precinctOliveTree(m, tx, groundYAt(map, tx, tz), tz, 1.25);
+    const [hx, hz] = local2(f, side * m2u(1.45), 0);
+    m.box(hx, altarMid + m2u(1.51), hz, m2u(0.42), m2u(0.35), m2u(2.5), L.marble, f.yaw);
+  }
+  m.box(f.cx, altarMid + m2u(1.51), f.cz, m2u(0.95), m2u(0.45), m2u(0.95), L.bronze, f.yaw);
+  for (const side of [-1, 1] as const) {
+    const [tx, tz] = local2(f, f.len * 0.68, side * f.wid * 0.56);
+    precinctOliveTree(m, tx, groundYAt(map, tx, tz), tz, 1.1);
   }
   return altarMid + m2u(2.0);
 }
 
-/** Heliaia (Square Peristyle / People's Lawcourt): open-air poros limestone walled court with juror benches and dais. */
+/** Heliaia (People's Lawcourt): open-air poros limestone walled court oriented north toward the Agora with juror benches. */
 export function drawHeliaia(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ATHENS_LOOK, outer = b.rings[0] ?? [], f = frameOf(outer);
   const { baseY, skirtY } = landmarkElevation(map, b);
-  const padY = crepidoma(m, outer, baseY, m2u(0.55), 2, L.limestone, m2u(0.35), skirtY);
-  const wallH = m2u(3.8), wallT = m2u(1.2);
-  // Open-air gravel court floor inside the limestone peribolos wall.
+  const [acx, acz] = agoraCenter(map);
+  const openSide = towardsV(f, acx, acz);
+  const padY = crepidoma(m, outer, baseY, m2u(0.6), 2, L.poros, m2u(0.35), skirtY);
+  const wallH = m2u(3.8), wallT = m2u(1.15);
   cap(m, localRect(f, -f.len * 0.44, f.len * 0.44, -f.wid * 0.44, f.wid * 0.44), padY + 0.03, L.sand, 0.98);
-  // Perimeter poros limestone walls with wide northern entrance gateway facing the Agora (-v).
-  prism(m, localRect(f, -f.len * 0.5, f.len * 0.5, f.wid * 0.5 - wallT, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
+  const backT = -openSide * f.wid * 0.5;
+  const frontT = openSide * f.wid * 0.5;
+  prism(m, localRect(f, -f.len * 0.5, f.len * 0.5, Math.min(backT, backT + openSide * wallT), Math.max(backT, backT + openSide * wallT)), padY, padY + wallH, L.limestone, L.limestoneDark);
   prism(m, localRect(f, -f.len * 0.5, -f.len * 0.5 + wallT, -f.wid * 0.5, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
   prism(m, localRect(f, f.len * 0.5 - wallT, f.len * 0.5, -f.wid * 0.5, f.wid * 0.5), padY, padY + wallH, L.limestone, L.limestoneDark);
   for (const side of [-1, 1] as const) {
-    prism(m, localRect(f, side * f.len * 0.16, side * f.len * 0.5, -f.wid * 0.5, -f.wid * 0.5 + wallT), padY, padY + wallH, L.limestone, L.limestoneDark);
+    const s0 = Math.min(side * f.len * 0.18, side * f.len * 0.5), s1 = Math.max(side * f.len * 0.18, side * f.len * 0.5);
+    prism(m, localRect(f, s0, s1, Math.min(frontT, frontT - openSide * wallT), Math.max(frontT, frontT - openSide * wallT)), padY, padY + wallH, L.limestone, L.limestoneDark);
   }
-  // Covered north entrance portico & interior magistrate dais with tiered stone juror benches.
-  const porch = localRect(f, -f.len * 0.2, f.len * 0.2, -f.wid * 0.54, -f.wid * 0.36);
-  colonnadeRow(m, local2(f, -f.len * 0.17, -f.wid * 0.5), local2(f, f.len * 0.17, -f.wid * 0.5), 4, padY, m2u(3.6), m2u(0.26), "doric", L.marble);
-  pedimentRoof(m, porch, padY + m2u(3.75), m2u(1.1), L.terracotta, L.limestone, {
+  const pT0 = Math.min(openSide * f.wid * 0.36, openSide * f.wid * 0.56);
+  const pT1 = Math.max(openSide * f.wid * 0.36, openSide * f.wid * 0.56);
+  const porch = localRect(f, -f.len * 0.22, f.len * 0.22, pT0, pT1);
+  colonnadeRow(m, local2(f, -f.len * 0.19, openSide * f.wid * 0.52), local2(f, f.len * 0.19, openSide * f.wid * 0.52), 4, padY, m2u(3.6), m2u(0.28), "doric", L.marble, 8);
+  pedimentRoof(m, porch, padY + m2u(3.75), m2u(1.15), L.terracotta, L.limestone, {
     acroteria: false, sculptures: false, tympanumColor: L.redFrieze, ribColor: L.terracottaRib,
   });
-  const [dx, dz] = local2(f, 0, f.wid * 0.24);
-  m.box(dx, padY, dz, m2u(6.4), m2u(0.9), m2u(3.2), L.marbleShade, f.yaw);
-  for (let row = 0; row < 3; row++) {
-    const [bx, bz] = local2(f, 0, -f.wid * 0.16 + row * m2u(2.6));
-    m.box(bx, padY, bz, f.len * 0.62, m2u(0.65), m2u(1.0), L.limestone, f.yaw);
+  const [dx, dz] = local2(f, 0, -openSide * f.wid * 0.24);
+  m.box(dx, padY, dz, m2u(6.4), m2u(0.95), m2u(3.2), L.marbleShade, f.yaw);
+  for (let row = 0; row < 4; row++) {
+    const [bx, bz] = local2(f, 0, openSide * (f.wid * 0.18 - row * m2u(2.3)));
+    m.box(bx, padY, bz, f.len * 0.62, m2u(0.65), m2u(1.0), L.timber, f.yaw);
   }
   return padY + m2u(4.9);
 }

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids, footprintGrid } from "../../../shared/layout/index.ts";
-import { frameOf, groundYAt } from "./athens-landmark-kit.ts";
+import { frameOf, groundYAt, towardsV } from "./athens-landmark-kit.ts";
 import { homeFinish } from "./city-home-finishes.ts";
 import { homePlan, typologyOf } from "./city-map-homes.ts";
 import { cityMap } from "./city-map-data.ts";
@@ -81,11 +81,37 @@ test("all Classical Athens bespoke landmarks build valid exteriors and interior 
     assert.ok(centerH - minH < 1.5, `${templeName} plateau drop ${(centerH - minH).toFixed(2)} m exceeds 1.5 m`);
   }
 
-  // Theatre of Dionysos builds a semicircular hillside cavea on the south slope (over 100 stepped faces).
+  // Theatre of Dionysos builds a semicircular hillside cavea on the south slope (over 400 stepped faces).
   const theatre = map.buildings.find((item) => item.name === "Theatre of Dionysos")!;
   const theatreSolids = citySolids();
   mapLandmark(map, theatre)!.draw(theatreSolids, map, theatre);
   assert.ok(theatreSolids.faces.length >= 400, `Theatre of Dionysos cavea drew ${theatreSolids.faces.length} faces`);
+
+  // Agora stoas and Heliaia orient their open colonnades/wings toward the Agora plaza (never backwards).
+  for (const name of ["Stoa of Zeus Eleutherios", "Royal Stoa", "Stoa Poikile", "South Stoa I", "Heliaia"]) {
+    const stoa = map.buildings.find((item) => item.name === name)!;
+    const f = frameOf(stoa.rings[0]!);
+    const openSide = towardsV(f, agoraX, agoraZ);
+    const s = citySolids();
+    mapLandmark(map, stoa)!.draw(s, map, stoa);
+    let maxToward = 0, maxAway = 0;
+    for (const face of s.faces) {
+      for (const pt of face.points) {
+        const proj = ((pt[0] ?? 0) - f.cx) * f.v[0] + ((pt[2] ?? 0) - f.cz) * f.v[1];
+        if (proj * openSide > 0) maxToward = Math.max(maxToward, Math.abs(proj));
+        else maxAway = Math.max(maxAway, Math.abs(proj));
+      }
+    }
+    if (name === "Stoa of Zeus Eleutherios" || name === "Royal Stoa" || name === "Heliaia") {
+      assert.ok(maxToward > maxAway + 0.2, `${name} should project its wings/porch toward the Agora plaza (toward=${maxToward.toFixed(2)}, away=${maxAway.toFixed(2)})`);
+    }
+  }
+
+  // Odeion of Pericles builds full colonnaded hypostyle architecture + lantern roof (not a bare pyramid).
+  const odeion = map.buildings.find((item) => item.name === "Odeion of Pericles")!;
+  const odeionSolids = citySolids();
+  mapLandmark(map, odeion)!.draw(odeionSolids, map, odeion);
+  assert.ok(odeionSolids.faces.length >= 1000, `Odeion of Pericles drew ${odeionSolids.faces.length} faces`);
 });
 
 test("Classical Athens courtyard houses select oikos-courtyard and lay out an Athenian oikos interior", () => {
