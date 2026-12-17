@@ -24,14 +24,25 @@ export interface MemoryNotes { scope: string; source: string; sections: { headin
 const isSection = (value: unknown): value is { heading: string; text: string } =>
   !!value && typeof value === "object" && "heading" in value && typeof value.heading === "string" && "text" in value && typeof value.text === "string";
 
+// The browser writes a download from its blob URL after the click returns, and a run of gigabytes takes it minutes:
+// revoking the URL sooner cancels the download. The last one's URL lives until the next download or ten minutes.
+let saving: { url: string; timer: ReturnType<typeof setTimeout> } | undefined;
+const releaseSaving = (): void => {
+  if (!saving) return;
+  clearTimeout(saving.timer);
+  URL.revokeObjectURL(saving.url);
+  saving = undefined;
+};
+
 export function saveDownload(filename: string, data: BlobPart, type: string): void {
+  releaseSaving();
   const blob = new Blob([data], { type });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = filename;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  saving = { url, timer: setTimeout(releaseSaving, 10 * 60_000) };
 }
 
 export function downloadZip(filename: string, files: Readonly<ProjectFiles>): void {

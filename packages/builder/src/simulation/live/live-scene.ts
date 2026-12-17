@@ -1,6 +1,7 @@
 import { sceneCount, sceneDeparted, sha256Hex, type SceneObservation } from "@noopolis/model";
-import type { LiveStep, RecordFile, SessionInput, SimfileEngine } from "./live-types.ts";
-import { recordedTick, runRecordBundle } from "./live-record.ts";
+import type { RunFileText, LiveStep, RecordFile, SessionInput, SimfileEngine } from "./live-types.ts";
+import { recordedTick } from "./live-recorded-tick.ts";
+import { runRecordBundle, sendZip } from "./live-record.ts";
 
 const json = (value: unknown): string => JSON.stringify(value, null, 2) + "\n";
 const file = (path: string, text: string): RecordFile => ({ path, chunks: [text] });
@@ -34,7 +35,7 @@ export function sceneCapture(input: SessionInput, engine: SimfileEngine | undefi
       observation.probes = probes.filter(p => p.probeId.startsWith("scene_")).map(p =>
         p.passed || p.evidence.length ? p : { ...p, evidence: ["sample:" + step.sample.tick] });
       files = [
-        ...runRecordBundle(input, run, acts),
+        ...runRecordBundle(input, run.map(f => ({ path: f.path, parts: f.chunks })), [json(acts)]).map(f => ({ path: f.path, chunks: f.parts })),
         file("world-input/inputs.json", json(tape)), file("noopolis.json", design),
         { path: "noopolis/session.jsonl", chunks: lines },
       ];
@@ -51,12 +52,10 @@ export function sceneCapture(input: SessionInput, engine: SimfileEngine | undefi
 }
 
 /** Return the active worker's sealed observations without rerunning the clock. */
-export function sendScene(port: MessagePort, files: (() => RecordFile[]) | undefined): void {
+export async function sendScene(port: MessagePort, files: (() => RecordFile[]) | undefined, extra: RunFileText[]): Promise<void> {
   try {
     if (!files) throw Error("No active scene.");
-    const run = files();
-    for (const f of run) if (f.path === "noopolis/session.jsonl") port.postMessage({ type: "chunk", chunk: f.chunks.join("") });
-    port.postMessage({ type: "complete", files: run.filter(f => f.path !== "noopolis/session.jsonl") });
+    await sendZip(files().map(f => ({ path: f.path, parts: f.chunks })), extra, (message, transfer) => port.postMessage(message, transfer ?? []));
   } catch (error) {
     port.postMessage({ type: "error", message: error instanceof Error ? error.message : String(error) });
   } finally { port.close(); }

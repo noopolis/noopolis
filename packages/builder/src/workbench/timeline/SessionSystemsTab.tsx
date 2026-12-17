@@ -93,7 +93,7 @@ export function SessionSystemsTab({
       </section>
       <div className="activity-systems-actions">
         <button className="button outline" type="button" disabled={recording || pendingScene} onClick={onDownload}
-          title={pendingScene ? "Finish the simulation to download its run" : input.settings.sceneDesign ? "Save the observed run, input tape and probe evidence" : technical ? "Record the current design from tick zero as JSONL; with agent minds running, a zip that adds their Daimon and Mneme records" : "Save a recording of this session from the start, with what each thinking agent did and remembered"}>
+          title={pendingScene ? "Finish the simulation to download its run" : input.settings.sceneDesign ? "Save the observed run, input tape and probe evidence" : technical ? "Save the session from tick zero as a zip with playback and agent records" : "Save a recording of this session from the start, with what each thinking agent did and remembered"}>
           <Icon name="export" /><span>{recording ? "Recording…" : "Download session"}</span>
         </button>
       </div>

@@ -4,7 +4,7 @@
 // count. Every pass holds about what a one-day session holds, so a long run keeps its memory bounded.
 import { mergeRoadChanges, type RoadChange } from "@noopolis/model";
 import { parse } from "yaml";
-import type { FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings } from "./live-types.ts";
+import type { AppliedActs, FrameVehicle, Journey, LiveSession, LiveStep, SessionInput, SessionSettings } from "./live-types.ts";
 
 /** The most ticks one Simfile browser world runs. */
 export const MAX_WORLD_TICKS = 100_000;
@@ -21,13 +21,13 @@ export const sessionLength = (settings: Pick<SessionSettings, "ticks" | "passTic
   settings.passTicks ? undefined : settings.ticks;
 
 /**
- * The input that records a session's run for download: an open-ended session records the ticks it has played,
- * within its first pass (one Simfile world, so `simfile run --local` writes the same record).
+ * The input that records a session's run for download: the ticks it has played, at most the session's length. An
+ * open-ended session keeps its pass length, so the record plays the same passes, one Simfile world each.
  */
 export function recordedInput(input: SessionInput, playedTicks: number): SessionInput {
-  const { passTicks, ...settings } = input.settings;
-  if (!passTicks) return input;
-  return { ...input, settings: { ...settings, ticks: Math.max(1, Math.min(passTicks, Math.floor(playedTicks))) } };
+  const ticks = Math.max(1, Math.floor(playedTicks));
+  if (!input.settings.passTicks) return ticks >= input.settings.ticks ? input : { ...input, settings: { ...input.settings, ticks } };
+  return { ...input, settings: { ...input.settings, ticks } };
 }
 
 // The state each edited section was last left in, from the start of a new pass.
@@ -65,6 +65,14 @@ function passSeed(input: SessionInput, pass: number): string {
   return seed + "#" + pass;
 }
 
+export function inputForPass(input: SessionInput, pass: number, ticks: number): SessionInput {
+  const offset = pass * (input.settings.passTicks ?? ticks) * (input.minutesPerTick ?? 1 / 60);
+  const day = input.settings.populationDay;
+  return { ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks,
+    ...(day && input.settings.passTicks && { populationDay: { ...day, offset } }),
+  } };
+}
+
 /** The tick the pass holding `tick` starts on: 0 for a session of one world. */
 export const passStart = (tick: number, settings: Pick<SessionSettings, "passTicks">): number =>
   settings.passTicks ? Math.floor(Math.max(0, tick) / settings.passTicks) * settings.passTicks : 0;
@@ -73,15 +81,16 @@ export const passStart = (tick: number, settings: Pick<SessionSettings, "passTic
  * anything from the one before but the roads, so a session that starts at a later pass plays it as one played through. */
 export function openPasses(input: SessionInput, passTicks: number, open: (pass: SessionInput) => LiveSession, from = 0): LiveSession {
   const tickSeconds = (input.minutesPerTick ?? 1 / 60) * 60;
-  const passInput = (pass: number): SessionInput =>
-    ({ ...input, ...(pass > 0 && { seed: passSeed(input, pass) }), settings: { ...input.settings, ticks: passTicks, ...(input.settings.populationDay && {
-      populationDay: { ...input.settings.populationDay, offset: pass * passTicks * tickSeconds / 60 },
-    }) } });
+  const passInput = (pass: number): SessionInput => inputForPass(input, pass, passTicks);
   let pass = Math.floor(Math.max(0, from) / passTicks), live = open(passInput(pass)), edits: RoadChange[] = [];
   const base = (): number => pass * passTicks;
+  // The body acts earlier passes applied, on the session's count.
+  const applied: AppliedActs[] = [];
+  const shiftActs = (acts: readonly AppliedActs[]): AppliedActs[] => acts.map((entry) => ({ ...entry, tick: entry.tick + base() }));
   // The pass that plays the next tick: once one has played all its ticks, the next starts with the roads as they were left.
   const current = (): LiveSession => {
     if (!live.done) return live;
+    applied.push(...shiftActs(live.appliedActs()));
     live = open(passInput(++pass));
     if (edits.length) live.scheduleNavigation(carriedRoadChanges(edits));
     return live;
@@ -109,6 +118,7 @@ export function openPasses(input: SessionInput, passTicks: number, open: (pass: 
       return pass.scheduleNavigation(changes.map((change) => ({ ...change, tick: Math.max(0, change.tick - from) })));
     },
     act: (acts) => current().act(acts),
+    appliedActs: () => [...applied, ...shiftActs(live.appliedActs())],
     runRecord: () => live.runRecord(),
   };
 }

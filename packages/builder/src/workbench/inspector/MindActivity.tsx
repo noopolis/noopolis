@@ -20,7 +20,7 @@ export function useMindMemories(society: Society, person: Person): { memories: M
   React.useEffect(() => onMindEvent((projectId, event) => {
     if (projectId !== society.id) return;
     // A run starts once starting memories are planted.
-    if ((event.kind === "state" && event.note === "started") || (event.kind === "act" && event.agent === person.id)) reload();
+    if ((event.kind === "state" && event.note === "started") || ((event.kind === "act" || event.kind === "say") && event.agent === person.id)) reload();
   }), [society.id, person.id, reload]);
   return { memories, reload, error };
 }

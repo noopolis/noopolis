@@ -50,14 +50,14 @@ test("resolves named agents, crowd members, places, outdoor places, anchors and 
   assert.deepEqual(resolver.resolveActor("commuters.12"), {
     kind: "crowd",
     id: "commuters.12",
-    label: "commuters.12",
+    label: "Commuters #12",
     action: "follow-agent",
   });
 
   assert.deepEqual(resolver.resolveActor("visitor.7"), {
     kind: "crowd",
     id: "visitor.7",
-    label: "visitor.7",
+    label: "Visitor #7",
     action: "follow-agent",
   });
 
