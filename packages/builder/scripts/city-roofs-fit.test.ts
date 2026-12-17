@@ -50,15 +50,44 @@ describe("roof fitting", () => {
     expect(roofHeight(fit.model, 5, 4)).toBeCloseTo(3, 1);
   });
 
+  it("stops a slope that would sink below the ground on a base, even over a low annex", () => {
+    // A lean-to from 0.1 units at z = 2 up to 2.1 at z = 4: carried on to the front wall it would sink to -1.9, which the
+    // roof's height (stopped at the ground) cannot show.
+    const fit = fitRoof([[[0, 2, 0.1], [10, 2, 0.1], [10, 4, 2.1], [0, 4, 2.1]]], house, [0, 0])!;
+    expect(fit.model.base).toBeCloseTo(0.1, 5);
+  });
+
+  it("carries a fitted region on to the walls the survey's faces stop just short of", () => {
+    // Two flat roofs, each a fifth of a unit in from the outer walls: the higher one still meets them.
+    const face = (x0: number, x1: number, h: number): Face => [[x0, 0.2, h], [x1, 0.2, h], [x1, 3.8, h], [x0, 3.8, h]];
+    const fit = fitRoof([face(0.2, 5, 5), face(5, 9.8, 7)], house, [0, 0])!;
+    for (const [x, z] of [[9.95, 2], [7, 0.05], [7, 3.95]] as const) expect(roofHeight(fit.model, x, z), `${x},${z}`).toBeCloseTo(7, 1);
+  });
+
+  it("keeps the steps of a large building's stepped flat roofs instead of one plane at their most common height", () => {
+    // A 30 by 30 unit hotel block whose roof steps between three heights in 144 squares 2.5 units across: one plane
+    // puts two thirds of it wrong, yet a piece per square costs more numbers than a house's roof may spend.
+    const cells: Face[] = [];
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+      const h = 3 + ((i + j) % 3) * 2, [x, z] = [i * 2.5, j * 2.5];
+      cells.push([[x, z, h], [x + 2.5, z, h], [x + 2.5, z + 2.5, h], [x, z + 2.5, h]]);
+    }
+    const fit = fitRoof(cells, [[[0, 0], [30, 0], [30, 30], [0, 30]]], [0, 0])!;
+    expect(fit.bad).toBeLessThan(0.06);
+    for (const [x, z] of [[1.2, 1.2], [3.7, 1.2], [6.2, 1.2], [26.2, 21.2]] as const)
+      expect(roofHeight(fit.model, x, z)).toBeCloseTo(3 + ((Math.floor(x / 2.5) + Math.floor(z / 2.5)) % 3) * 2, 1);
+  });
+
   it("uses the median surveyed height when one flat plane must stand for a complex roof", () => {
-    // The largest single face is a low annex. The higher terraces cover twice as much ground.
-    const strip = (x: number, end: number, y: number): Face => [[x, 0, y], [end, 0, y], [end, 4, y], [x, 4, y]];
-    const faces = [strip(0, 30, 2), ...Array.from({ length: 60 }, (_, i) => strip(30 + i, 31 + i, 6 + (i % 2)))];
-    const footprint = [[[0, 0], [90, 0], [90, 4], [0, 4]] as [number, number][]];
+    // A small roof whose largest single face is a low annex. The higher terraces, sixty strips too narrow to pay for
+    // a piece each, cover twice as much ground.
+    const strip = (x: number, end: number, y: number): Face => [[x, 0, y], [end, 0, y], [end, 0.2, y], [x, 0.2, y]];
+    const faces = [strip(0, 9, 2), ...Array.from({ length: 60 }, (_, i) => strip(9 + i * 0.3, 9.3 + i * 0.3, 6 + (i % 2)))];
+    const footprint = [[[0, 0], [27, 0], [27, 0.2], [0, 0.2]] as [number, number][]];
     const fit = fitRoof(faces, footprint, [0, 0], true)!;
     expect(fit.kind).toBe("single");
-    expect(roofHeight(fit.model, 45, 2)).toBeCloseTo(6);
-    expect(roofHeight(fitRoof(faces, footprint, [0, 0])!.model, 45, 2)).toBeCloseTo(2);
+    expect(roofHeight(fit.model, 18, 0.1)).toBeCloseTo(6);
+    expect(roofHeight(fitRoof(faces, footprint, [0, 0])!.model, 18, 0.1)).toBeCloseTo(2);
   });
 
   it("finds nothing to fit on walls alone", () => {

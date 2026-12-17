@@ -226,6 +226,18 @@
   },
   {
    "type": "Feature",
+   "id": "ronde-lutherse-kerk",
+   "properties": {
+    "role": "landmark",
+    "name": "Koepelkerk"
+   },
+   "geometry": {
+    "type": "Point",
+    "coordinates": [4.893706, 52.377832]
+   }
+  },
+  {
+   "type": "Feature",
    "id": "westertoren",
    "properties": {
     "role": "landmark",
