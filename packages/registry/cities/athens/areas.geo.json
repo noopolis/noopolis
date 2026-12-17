@@ -146,7 +146,7 @@
       "type": "Feature",
       "id": "enneakrounos",
       "properties": { "role": "landmark", "name": "Southeast Fountain House" },
-      "geometry": { "type": "Point", "coordinates": [23.72395, 37.9742] }
+      "geometry": { "type": "Point", "coordinates": [23.72379, 37.97398] }
     },
     {
       "type": "Feature",
@@ -182,7 +182,7 @@
       "type": "Feature",
       "id": "sacred-gate",
       "properties": { "role": "landmark", "name": "Sacred Gate" },
-      "geometry": { "type": "Point", "coordinates": [23.7186, 37.97815] }
+      "geometry": { "type": "Point", "coordinates": [23.7184, 37.97818] }
     },
     {
       "type": "Feature",
