@@ -91,7 +91,9 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const syncRoadView = (traffic: unknown): void => {
     if (!canHaveRoadTraffic || !traffic || traffic === lastSessionTraffic) return;
     lastSessionTraffic = traffic;
-    roadView = buildSessionRoadTraffic(traffic as SessionTrafficInput);
+    const input = traffic as SessionTrafficInput;
+    roadView = buildSessionRoadTraffic(input);
+    if (city.mapCity && cityMapLoaded(city.mapCity)) responses.prepare(cityMapFor(city.mapCity, city.mapArea), input);
   };
   const z = [0, 0, 0];
   const preparer = createIdlePreparer((function* () {
@@ -160,7 +162,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     set(frame) {
       pendingGuests = null;
       layer.set(frame);
-      if (!layer.frame) { lastSessionTraffic = undefined; roadView = null; }
+      if (!layer.frame) { lastSessionTraffic = undefined; roadView = null; responses.prepare(undefined, undefined); }
       else if (layer.frame.traffic) syncRoadView(layer.frame.traffic);
       const bodies = (layer.frame?.vehicles || []).filter(isVehicle);
       const cars = fleet.prepare(bodies.filter(isCar));

@@ -1,8 +1,6 @@
-// The city tour of a real map: once the live city plays, a small card offers the tour or free exploring. The tour is a
-// director over the street follow camera. It follows two or three people through their day (city-tour-plot.ts): each
-// chapter is a step of one of their days, and between their steps the clock runs fast. Where the city has no one to
-// follow, it finds a moment in the live frame (city-moments.ts), follows its body with
-// the follow's own flights, tells it on the story card (city-story-card.ts), and moves on, for a set number of chapters.
+// The live city offers a tour or free exploration. The tour follows two or three residents through their day
+// (city-tour-plot.ts), speeding up between chapters. Without residents it follows moments from the live frame
+// (city-moments.ts) and describes them on the story card (city-story-card.ts).
 // A chapter is told only once the camera has landed on its subject and the subject is in the shot, clear of the card; a
 // moment whose subject the camera cannot see is skipped. Its narration is asked of the storyteller (city-story-voice.ts)
 // when the chapter is chosen, before the last one ends where it can, so the camera never waits for words. Each chapter
@@ -48,7 +46,7 @@ export interface CityDirectorOptions {
   /** The city's tour as a short film (city-film.ts), when the design has a family story to tell: it plays instead of
    *  the chapters, on the same card, and calls `ended` when it is over. It moves the camera through `steer`, so the
    *  follow it starts is the tour's own and does not stop it. */
-  film?: ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm) | undefined;
+  film?: ((card: StoryCard, ended: () => void, steer: (move: () => void) => void) => CityFilm | undefined) | undefined;
   signal: AbortSignal;
 }
 export interface CityDirector {
@@ -103,10 +101,12 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
   for (const button of [play, explore]) button.type = "button";
   card.hidden = true;
   pane.append(card);
-  const story = storyCard(pane), film = filmOf?.(story, () => finish(), move => {
+  const story = storyCard(pane);
+  let film: CityFilm | null | undefined;
+  const steer = (move: () => void): void => {
     steering = true;
     try { move(); } finally { steering = false; }
-  });
+  };
 
   let raw: unknown, active = false, current: Playing | null = null, ahead: Plan | null = null, following: string | null = null, timer = 0, turn = 0;
   let prefix = "", offered = !offer || !ui.cityTourOffer || !!project.worldFocus, steering = false, unseen = 0, told = 0, part = "";
@@ -304,6 +304,10 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
     // A finished tour starts over; a stopped one goes on from its chapter.
     if (told >= TOUR_CHAPTERS) { told = 0; part = ""; scenes.length = 0; met.clear(); previous = lastShot = undefined; plot.reset(); story.reset(); }
     active = true;
+    if (film === undefined) {
+      film = filmOf?.(story, () => finish(), steer) ?? null;
+      film?.frame(raw);
+    }
     if (film) {
       story.reset();
       state("playing");

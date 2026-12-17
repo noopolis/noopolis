@@ -182,8 +182,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   function draw(): void {
     const w = space.clientWidth, h = space.clientHeight;
     if (reframing || !w || !h) return;
-    const ratio = renderRatio(), width = Math.round(w * ratio), height = Math.round(h * ratio);
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const ratio = renderRatio();
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
     const sky = (): SceneCamera => keepPan(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);

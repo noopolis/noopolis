@@ -91,21 +91,25 @@ export function yieldToPatrols(base: readonly TrafficPose[], units: readonly Tra
 export type SirenMix = (seconds: number, sources: readonly TrafficPose[]) => void;
 
 export function emergencyTraffic(project: string, scale: number, mix?: SirenMix) {
-  let known: CityMap | undefined, previous: SessionTrafficInput["road"];
+  let known: CityMap | undefined, previous: SessionTrafficInput | undefined;
   let routes: PatrolRoute[] = [];
-  return (base: readonly TrafficPose[], map: CityMap | undefined, frame: NormalizedLiveFrame | null | undefined) => {
-    if (!map || !frame) { mix?.(0,[]); return base; }
-    const input = frame.traffic as SessionTrafficInput | undefined;
-    if (known !== map || previous !== input?.road) {
+  const prepare = (map: CityMap | undefined, input: SessionTrafficInput | undefined): void => {
+    if (!map) { known = undefined; previous = undefined; routes = []; return; }
+    // Only the first frame and a seek carry the network. The following ticks use those same roads.
+    if (known !== map || (input && (previous?.road !== input.road || previous?.signals !== input.signals))) {
       routes = emergencyRoutes(map,input,scale,project);
       known = map;
-      previous = input?.road;
+      previous = input;
     }
-    if (!routes.length) { mix?.(0,[]); return base; }
+  };
+  const render = (base: readonly TrafficPose[], map: CityMap | undefined, frame: NormalizedLiveFrame | null | undefined) => {
+    prepare(frame ? map : undefined, frame?.traffic as SessionTrafficInput | undefined);
+    if (!map || !frame || !routes.length) { mix?.(0,[]); return base; }
     const step = frame.tickSeconds || 1, tick = frame.renderTick;
     const units = routes.map((route,i) => patrolPose(route,i,tick,step,scale,map));
     const combined = yieldToPatrols(base,units,cityDriveSide(map.city),scale);
     mix?.(tick*step,combined.slice(base.length).filter(pose => pose.response?.siren));
     return combined;
   };
+  return Object.assign(render, { prepare });
 }

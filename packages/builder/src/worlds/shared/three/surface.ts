@@ -41,8 +41,7 @@ export function createSurface(canvas: HTMLCanvasElement): Surface | null {
       const key = width + "/" + height + "/" + ratio;
       if (key !== size) {
         size = key;
-        renderer.setPixelRatio(ratio);
-        renderer.setSize(width, height, false);
+        renderer.setDrawingBufferSize(width, height, ratio);
       }
       return true;
     },

@@ -2,9 +2,9 @@
 import * as React from "react";
 import { createPortal } from "react-dom";
 import { mergeRoadChanges, type Society } from "@noopolis/model";
-import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
+import { continuationEdits, type ContinuationEdit, checkWorldInput, loadEngine, openWorldWorker, recordedInput, sessionLength, trafficForSession, withWalkLinks, type LiveFrame } from "../../simulation/live/index.ts";
 import { skins } from "../../worlds/contract/index.ts";
-import { frameLaws, lawLogLine, type LawEntry } from "./LawPanel.tsx";
+import { frameLaws, lawLogLine, newLawEntries, type LawEntry } from "./LawPanel.tsx";
 import { LiveStripDock, type ClockView } from "./LiveStripDock.tsx";
 import { useProfileMinds } from "./mind-run.ts";
 import { SessionActivityPanel, type SessionActivitySavedState } from "./SessionActivityPanel.tsx";
@@ -129,12 +129,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
     if (timelineOpen) panelRef.current.dataset["timelineExpanded"] = "true";
     else delete panelRef.current.dataset["timelineExpanded"];
   }, [timelineOpen]);
-  const s = prepared?.input?.settings;
-  const sessionTraffic = React.useMemo(() => (s?.trafficSignals?.length || s?.trafficRoad || (s?.trafficPlaces && Object.keys(s.trafficPlaces).length))
-    ? {
-      driveSide: s.trafficDriveSide ?? ("right" as const), signals: s.trafficSignals ?? [],
-      places: s.trafficPlaces ?? {}, ...(s.trafficRoad ? { road: s.trafficRoad } : {}),
-    } : undefined, [s]);
+  const sessionTraffic = React.useMemo(() => trafficForSession(prepared?.input?.settings), [prepared?.input?.settings]);
   function show(frame: LiveFrame | null | undefined, animate?: boolean): void {
     if (!frame) { handle.current?.setLiveFrame(null, animate); return; }
     const preview = roads.current.preview, rt = frame.renderTick ?? frame.tick;
@@ -191,6 +186,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       worker.current = opened;
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
+        // A seek sends a structured clone of this worker's fixed input roads. Reuse the same table as ordinary frames.
+        if (sessionTraffic && (data.type === "frame" || data.type === "seek-progress") && data.frame?.traffic) data.frame.traffic = sessionTraffic;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
@@ -230,7 +227,8 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         const prevTick = frameRef.current?.tick ?? -1, resetLog = tick === 0 || (!!data.sought && tick < prevTick);
         previousFrame.current = data.sought ? null : frameRef.current; frameRef.current = data.frame;
         if (startsSky({ tick, sought: data.sought }, prevTick, handedOver)) skyEpoch.current++;
-        const passed = frameLaws(design, data, input);
+        const prior = resetLog ? [] : lawHistory.current;
+        const passed = newLawEntries(prior, frameLaws(design, data, input));
         const time = frameTime(data, input);
         const lines = [...eventLines(data, design, input), ...passed.map((law) => lawLogLine(design, law, time)), ...civicLines(design, data, input, time), ...mealLines(design, data, input, time)];
         if (design.civics?.hearing) lines.sort((a, b) => a.tick - b.tick);
@@ -238,10 +236,10 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
           restored.current = true;
           timelineHistory.current.restore(checkpoint.timeline, checkpoint.tick, checkpoint.loop);
           replay.restore(checkpoint.log, tick);
-          lawHistory.current = checkpoint.laws;
+          lawHistory.current = newLawEntries([], checkpoint.laws);
         } else {
           replay.record(data, lines);
-          lawHistory.current = [...(resetLog ? [] : lawHistory.current), ...passed].slice(-1000);
+          lawHistory.current = [...prior, ...passed].slice(-1000);
         }
         const timeline = checkpoint?.timeline ?? timelineHistory.current.record(data.frame, data.localMinute, data.events, input);
         setTimelineSnap(timeline);

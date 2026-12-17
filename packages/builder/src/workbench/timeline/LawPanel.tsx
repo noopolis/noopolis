@@ -21,6 +21,17 @@ export function frameLaws(project: Society, data: FrameReply, input: SessionInpu
   });
 }
 
+/** A worker catching up can report changes the previous worker already delivered. */
+export function newLawEntries(previous: readonly LawEntry[], entries: LawEntry[]): LawEntry[] {
+  if (!entries.length) return entries;
+  const seen = new Set(previous.map(entry => entry.event.change.id));
+  return entries.filter(({ event }) => {
+    if (seen.has(event.change.id)) return false;
+    seen.add(event.change.id);
+    return true;
+  });
+}
+
 const verbs: Readonly<Record<LawEvent["change"]["kind"], string>> = {
   enact: "enacted", amend: "amended", repeal: "repealed", report: "reported a violation of",
 };
