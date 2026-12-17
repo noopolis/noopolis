@@ -29,7 +29,8 @@ const stone = "#d6cbb6", slate = "#3b3f45", door = "#2a3a30";
 function gable(b: MapBuilding, city = "amsterdam"): number | null {
   const outer = b.rings[0] ?? [];
   const height = b.top - b.base;
-  const look = streetscapePlaceLook(city, b, b.index);
+  const classical = cityStreetscape(city)?.buildingDressing === "classical-masonry";
+  const look = classical ? null : streetscapePlaceLook(city, b, b.index);
   if (look) {
     if (!look.pitched || height <= 1.8) return null;
     const { lo, hi } = orientedBox(outer);
@@ -112,7 +113,8 @@ function drawRealPlaceRoof(m: CitySolids, b: MapBuilding, wall: Material, roof: 
  * but by its street `door`; a `home`'s panes are figures a view can leave out (windowGlassFigure). Returns the top of its roof. */
 export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, id: string, levels?: readonly number[], door?: Point2, home = false): number {
   const seed = parcelSeed(id), florence = map.city === "florence", paris = map.city === "paris";
-  const streetscapeLook = streetscapePlaceLook(map.city, b, seed);
+  const classical = cityStreetscape(map.city)?.buildingDressing === "classical-masonry";
+  const streetscapeLook = classical ? null : streetscapePlaceLook(map.city, b, seed);
   const customLook = cityPlaceLook(map.city)?.colors(b, seed);
   const wall = streetscapeLook ? streetscapeLook.wall
     : customLook ? customLook.wall

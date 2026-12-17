@@ -151,6 +151,8 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
   const top = boat ? houseboatPrism(building, city)[1] : GROUND_Y + Math.max(capped ? maxTop : building.top, building.base + 0.4);
   const outer = building.rings[0] ?? [], size = Math.abs(ringArea(outer));
   const streetscape = cityStreetscape(city), classical = streetscape?.buildingDressing === "classical-masonry";
+  const classicalHouseStyle = classical && outline.use === "house" && (city === "athens" || outline.rings.length > 1)
+    ? FacadeStyle.block : undefined;
   const lower = !boat && (building.base === 0 || (classical && !part)) && ["house", "shop", "works"].includes(outline.use);
   if (capped) return { building, floor, top, capped: true, wall: wallColor(outline, seed, city, size), style: facadeStyle(outline),
     seed, area: size, group: part ? outline.index : -1, roof: pick(FLATS, seed >>> 5), band: lower ? floor + STOREY : -Infinity };
@@ -168,7 +170,7 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
     return {
       building, floor, top, ...(gable && { gable }), ...(spire && { spire }), ...(driven.platform && { platform: driven.platform }),
       wall: metal ? pick(CHAPA, seed) : ornate ? pick(REVOQUE, seed) : wallColor(outline, seed, city, size),
-      style: facadeStyle(outline), seed: frontSeed, area: size, porteno: !!streetscape?.portenoPavement,
+      style: classicalHouseStyle ?? facadeStyle(outline), seed: frontSeed, area: size, porteno: !!streetscape?.portenoPavement,
       group: part ? outline.index : -1, roof: driven.roof, band: lower ? floor + STOREY : -Infinity,
     };
   }
@@ -185,8 +187,8 @@ function guessedShell(building: MapBuilding, outline: MapBuilding, city: string,
   // Amsterdam's deeper blocks with no mapped roof shape: a row of ridges, not a flat slab.
   const rows = city === "amsterdam" && !part && !gable && !boat && building.roof === "unknown" && size >= GABLE_AREA &&
     building.rings.length === 1 && ["house", "shop", "civic"].includes(building.use) ? ridgesOf(outer, top, floor) : undefined;
-  const style = classical && outline.use === "house" && outline.rings.length > 1 ? FacadeStyle.block
-    : streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline);
+  const style = classicalHouseStyle
+    ?? (streetscape?.modernFacades ? modernFacadeStyle(city, outline) : facadeStyle(outline));
   return {
     building, floor, top, ...(gable ? { gable } : rows && { gable: rows }), ...(spire && { spire }), wall: wallColor(outline, seed, city, size), style,
     seed, area: size, group: part ? outline.index : -1,
@@ -241,7 +243,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
     roof(sink, s, covered);
-    if (classical) drawClassicalBuildingDetails(sink, s);
+    if (classical) drawClassicalBuildingDetails(sink, s, city);
     else if (exposed && altbau) drawAltbauFront(sink, city, s, exposed, s.platform?.eave ?? s.top);
     else if (exposed) (porteno ? drawPortenoBuildingDetails : drawZakkyoBuildingDetails)(sink, walled.facades, city, s, exposed, walled.red.get(s.building.index));
     walled.spans?.set(s.building.index, [flats, sink.floats / 6, facades, walled.facades.floats / 10]);
