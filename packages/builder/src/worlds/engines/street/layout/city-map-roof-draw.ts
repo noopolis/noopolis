@@ -162,7 +162,14 @@ export function* drawRoofModelInSteps(model: RoofModel, rings: readonly (readonl
     }
     for (const part of parts) {
       const at = (i: number): Point3 => [part[i]![0], y + planeAt(plane, part[i]![0], part[i]![1]), part[i]![1]];
-      for (let i = 1; i + 1 < part.length; i++) faces.slope(at(0), at(i), at(i + 1), plane);
+      // Clipping and merging can leave three collinear corners in the fan. A zero-area
+      // triangle can flip when its coordinates round to Float32 in the backdrop.
+      const a = at(0);
+      for (let i = 1; i + 1 < part.length; i++) {
+        const b = at(i), c = at(i + 1);
+        const cross = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+        if (Math.abs(cross) > 1e-9) faces.slope(a, b, c, plane);
+      }
     }
   };
   let work = 0;

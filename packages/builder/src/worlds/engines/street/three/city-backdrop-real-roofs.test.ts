@@ -73,3 +73,16 @@ test("an ear of a flat roof that rounds to a line contributes no triangle", () =
   sink.polygon([[[300, 100], [301, 99.9999999], [302, 100]]], 4, [1, 0, 0]);
   expect(sink.floats).toBe(0);
 });
+
+test("collinear roof corners cannot become an inverted triangle when the buffer rounds them", () => {
+  // The closing corner and the first two lie on one line in the surveyed footprint.
+  const ring: Point2[] = [[150.9, 530.2], [151.3, 531.5], [149, 532], [148, 527], [150.1, 527.6]];
+  const sink = new BackdropSink(128);
+  drawRealRoof(sink, { base: 0, pieces: [{ planes: [flat(5)] }] }, [ring], [1, 0, 0], plainCovers([0, 0, 1]));
+  const data = sink.result();
+  expect(data.length).toBeGreaterThan(0);
+  for (let i = 0; i < data.length; i += 18) {
+    const dx = (j: number) => data[i + j]! - data[i]!, dz = (j: number) => data[i + j + 2]! - data[i + 2]!;
+    expect(dx(6) * dz(12) - dz(6) * dx(12)).toBeGreaterThan(0);
+  }
+});
