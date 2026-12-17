@@ -15,6 +15,7 @@ import { cityById } from "./city-registry.ts";
 import { romeHouseholds, romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { COLOSSEUM_TOP } from "./rome-landmark-arena.ts";
+import { ROME_STONES } from "./skin-rome-landmarks.ts";
 
 test("all 16 AD 320 Rome landmarks draw valid geometry, terrain elevation and non-duplicate interiors", () => {
   const city = cityById("rome");
@@ -174,4 +175,68 @@ test("opened Rome buildings have authentic Roman interiors with zero modern moni
     }
   }
   assert.ok(checkedBuildings >= 25, `expected at least 25 framed Rome buildings, checked ${checkedBuildings}`);
+});
+
+test("AD 320 Rome landmarks preserve attested material distinctions, living-era features and bounded geometry cost", () => {
+  const city = cityById("rome");
+  const map = cityMap("rome");
+  const drawByArea = (areaId: string) => {
+    const area = city.areas.find((a) => a.id === areaId && a.role === "landmark");
+    assert.ok(area, `missing area ${areaId}`);
+    const building = map.buildings.find((b) => b.name === area.name && mapLandmark(map, b));
+    assert.ok(building, `missing building ${areaId}`);
+    const builder = landmarkBuilders[city.definition.landmarks[areaId]!];
+    assert.ok(builder, `missing builder for ${areaId}`);
+    const mesh = citySolids();
+    builder.draw(mesh, map, building);
+    return mesh;
+  };
+  // CitySolids bakes directional face lighting (typically 0.65..1.0) into face.paint.css, so match scaled RGB channels.
+  const hasMaterial = (mesh: ReturnType<typeof citySolids>, hex: string): boolean => {
+    const n = Number.parseInt(hex.slice(1), 16);
+    const tr = (n >> 16) & 255, tg = (n >> 8) & 255, tb = n & 255;
+    for (const face of mesh.faces) {
+      const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(face.paint.css);
+      if (!m) continue;
+      const r = Number(m[1]), g = Number(m[2]), b = Number(m[3]);
+      const k = tr > 0 ? r / tr : tg > 0 ? g / tg : tb > 0 ? b / tb : 1;
+      if (k >= 0.55 && k <= 1.05 && Math.abs(r - tr * k) <= 2 && Math.abs(g - tg * k) <= 2 && Math.abs(b - tb * k) <= 2) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  // Curia Julia: ashlar-scored stucco upper walls and patinated bronze doors (not bare brick ruins).
+  const curia = drawByArea("curia-julia");
+  assert.ok(hasMaterial(curia, ROME_STONES.stucco), "Curia Julia should use cream ashlar-scored stucco");
+  assert.ok(hasMaterial(curia, ROME_STONES.bronze), "Curia Julia should use patinated bronze doors");
+
+  // Basilica of Maxentius: stuccoed ashlar exterior, Constantinian red porphyry porch, gilded bronze nave roof.
+  const maxentius = drawByArea("basilica-maxentius");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.stucco), "Basilica of Maxentius should use stuccoed exterior");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.porphyry), "Basilica of Maxentius should have Constantinian porphyry porch");
+  assert.ok(hasMaterial(maxentius, ROME_STONES.giltBronze), "Basilica of Maxentius should have gilded bronze nave roof");
+
+  // Temple of Saturn: grey Mons Claudianus granite front columns and pink Aswan granite flank columns.
+  const saturn = drawByArea("temple-saturn");
+  assert.ok(hasMaterial(saturn, ROME_STONES.greyGranite), "Temple of Saturn should have grey granite front shafts");
+  assert.ok(hasMaterial(saturn, ROME_STONES.pinkGranite), "Temple of Saturn should have pink granite flank shafts");
+
+  // Colosseum: deployed cream linen velarium awning and Pompeian red interior porticus soffit.
+  const colosseum = drawByArea("colosseum");
+  assert.ok(hasMaterial(colosseum, ROME_STONES.velarium), "Colosseum should depict deployed linen velarium awning");
+  assert.ok(hasMaterial(colosseum, ROME_STONES.pompeianRed), "Colosseum should include Pompeian red porticus plaster");
+
+  // Basilica Ulpia: giallo antico Forum porches and gilded bronze roof.
+  const ulpia = drawByArea("basilica-ulpia");
+  assert.ok(hasMaterial(ulpia, ROME_STONES.gialloAntico), "Basilica Ulpia should have giallo antico Forum porches");
+  assert.ok(hasMaterial(ulpia, ROME_STONES.giltBronze), "Basilica Ulpia should have gilded bronze roof");
+
+  // Guard total vertex budget across all 16 Rome landmarks so render/load costs stay bounded.
+  let totalVerts = 0;
+  for (const areaId of Object.keys(city.definition.landmarks)) {
+    totalVerts += drawByArea(areaId).vertexCount;
+  }
+  assert.ok(totalVerts < 300_000, `Rome landmark vertex budget exceeded: ${totalVerts}`);
 });

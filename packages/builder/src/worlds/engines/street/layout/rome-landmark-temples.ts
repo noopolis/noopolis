@@ -3,14 +3,15 @@
 // peripteral colonnade under gilded bronze roof, enclosing granite porticoes), and Basilica Ulpia with Trajan's Column.
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import {
-  ancientBasilica, ancientColumnRow, ancientPedimentRoof, ancientPodiumTemple, subRect,
+  ancientBasilica, ancientColumnRow, ancientPedimentRoof, subRect,
 } from "./ancient-building-kit.ts";
 import {
-  band, colonnade, edgesOf, landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth,
+  band, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, prism, retainingPlinth,
+  type LandmarkFrame,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { ROME_MARBLE_LOOK, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
+import { ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK, ROME_TUFF_LOOK } from "./skin-rome-landmarks.ts";
 
 const metres = (m: number): number => m / CITY_UNIT;
 
@@ -20,37 +21,162 @@ export const TEMPLE_MARS_TOP = metres(34);
 export const TEMPLE_VENUS_ROMA_TOP = metres(32);
 export const BASILICA_ULPIA_TOP = metres(42);
 
-/** Temple of Saturn (Aerarium treasury): high travertine podium, hexastyle Ionic granite-and-marble pronaos. */
+/** Lean gilded bronze quadriga silhouette (chariot + 4 horses) for temple and basilica pediment apexes. */
+function drawQuadriga(m: CitySolids, f: LandmarkFrame, u: number, v: number, y: number, scale = 1): void {
+  const g = ROME_STONES.giltBronze;
+  const [cx, cz] = f.at(u - metres(0.55 * scale), v);
+  m.box(cx, y, cz, metres(1.3 * scale), metres(1.8 * scale), metres(1.9 * scale), g, f.yaw);
+  for (const offset of [-1.5, -0.5, 0.5, 1.5]) {
+    const [hx, hz] = f.at(u + metres(0.75 * scale), v + metres(offset * 0.65 * scale));
+    m.box(hx, y, hz, metres(1.5 * scale), metres(1.55 * scale), metres(0.42 * scale), g, f.yaw);
+    const [nx, nz] = f.at(u + metres(1.35 * scale), v + metres(offset * 0.65 * scale));
+    m.box(nx, y + metres(1.2 * scale), nz, metres(0.45 * scale), metres(0.85 * scale), metres(0.36 * scale), g, f.yaw);
+  }
+}
+
+/** Temple of Saturn (Aerarium treasury): high travertine podium, prostyle hexastyle Ionic pronaos with grey Mons Claudianus
+ *  granite front shafts and pink Aswan granite flank shafts under white marble capitals, and gilded Triton acroteria. */
 export function drawTempleSaturn(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const { y0 } = ancientPodiumTemple(m, map, b, ROME_TRAVERTINE_LOOK, {
-    podiumM: 5.5, colM: 11.0, riseM: 4.0, colsFront: 6, colsFlank: 6, order: "ionic",
+  const L = ROME_TRAVERTINE_LOOK, S = ROME_STONES, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const podiumH = metres(6.2), colH = metres(11.0), entabH = metres(2.1), rise = metres(3.8);
+  const podium = y0 + podiumH, eave = podium + colH, stairU = f.halfU * 0.68;
+
+  retainingPlinth(m, map, outer, y0, L.stone);
+  prism(m, subRect(f, -f.halfU, stairU, -f.halfV, f.halfV), y0, podium, L.stone, L.marble);
+  prism(m, subRect(f, -f.halfU * 1.03, stairU, -f.halfV * 1.03, f.halfV * 1.03), podium - metres(0.55), podium, L.marble, L.marble);
+  // Aerarium treasury bronze door set into the high travertine podium flank.
+  const [ax, az] = f.at(-f.halfU * 0.15, f.halfV + metres(0.1));
+  m.box(ax, y0 + metres(0.8), az, metres(2.2), metres(3.4), metres(0.35), S.bronze, f.yaw);
+  // Cheek-walled front marble staircase.
+  for (const side of [-1, 1] as const) {
+    const v0 = side > 0 ? f.halfV * 0.76 : -f.halfV, v1 = side > 0 ? f.halfV : -f.halfV * 0.76;
+    prism(m, subRect(f, stairU, f.halfU, v0, v1), y0, podium, L.stone, L.marble);
+  }
+  for (let s = 0; s < 5; s++) {
+    const u0 = stairU + (f.halfU - stairU) * (s / 5), u1 = stairU + (f.halfU - stairU) * ((s + 1) / 5);
+    prism(m, subRect(f, u0, u1, -f.halfV * 0.76, f.halfV * 0.76), y0, y0 + podiumH * (1 - (s / 5) * 0.84), L.marble, L.marble);
+  }
+
+  // Travertine-and-stucco cella behind the deep prostyle pronaos + bronze portal.
+  const cellaU0 = -f.halfU * 0.92, cellaU1 = f.halfU * 0.12, cellaV = f.halfV * 0.82;
+  prism(m, subRect(f, cellaU0, cellaU1, -cellaV, cellaV), podium, eave - metres(0.2), S.stucco, L.marble);
+  const [dx, dz] = f.at(cellaU1 + metres(0.18), 0);
+  m.box(dx, podium, dz, metres(0.45), colH * 0.65, Math.min(cellaV * 0.68, metres(4.2)), S.bronze, f.yaw);
+
+  // Hexastyle Ionic pronaos: 6 grey Mons Claudianus granite front shafts + 2 pink Aswan granite flank shafts per side.
+  const colR = metres(0.56), frontU = stairU - colR - metres(0.22), flankV = f.halfV - colR - metres(0.22);
+  ancientColumnRow(m, f.at(frontU, -flankV), f.at(frontU, flankV), 6, podium, colH, colR, "ionic", S.greyGranite, L.marble, f.yaw);
+  for (const side of [-1, 1] as const) {
+    ancientColumnRow(m, f.at(frontU - metres(3.3), side * flankV), f.at(cellaU1 + metres(0.8), side * flankV), 2, podium, colH, colR, "ionic", S.pinkGranite, L.marble, f.yaw);
+  }
+
+  const roofRing = subRect(f, -f.halfU * 0.96, stairU + metres(0.25), -f.halfV * 0.96, f.halfV * 0.96);
+  prism(m, roofRing, eave, eave + entabH * 0.55, L.marble, L.marble);
+  prism(m, subRect(f, -f.halfU * 0.99, stairU + metres(0.42), -f.halfV * 0.99, f.halfV * 0.99), eave + entabH * 0.55, eave + entabH, L.trim, L.marble);
+  ancientPedimentRoof(m, roofRing, eave + entabH, rise, {
+    roof: L.roof, rib: L.roofRib, gable: L.marble, tympanum: S.tympanumOchre, gold: S.giltBronze, acroteria: true,
   });
   return y0 + TEMPLE_SATURN_TOP;
 }
 
-/** Temple of Jupiter Optimus Maximus on the Capitoline: colossal 62 x 53 m hexastyle marble temple with gilt quadriga. */
+/** Temple of Jupiter Optimus Maximus on the Capitoline (Domitian's AD 82 Pentelic marble rebuild): colossal 62 x 53 m
+ *  hexastyle peripteral sine postico temple with triple-deep pronaos, three gilded bronze Capitoline Triad doors,
+ *  gilded bronze roof tiles, polychrome tympanum, and articulated gilded bronze quadriga. */
 export function drawTempleJupiter(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_MARBLE_LOOK;
-  const { y0 } = ancientPodiumTemple(m, map, b, L, {
-    podiumM: 6.0, colM: 16.0, riseM: 6.8, colsFront: 6, colsFlank: 7, order: "corinthian",
-    peripteral: true, roof: L.gold, goldAcroteria: true, quadriga: true,
+  const L = ROME_MARBLE_LOOK, S = ROME_STONES, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const podiumH = metres(5.8), colH = metres(16.2), entabH = metres(2.5), rise = metres(6.6);
+  const podium = y0 + podiumH, eave = podium + colH, stairU = f.halfU * 0.7;
+
+  retainingPlinth(m, map, outer, y0, L.stone);
+  prism(m, subRect(f, -f.halfU, stairU, -f.halfV, f.halfV), y0, podium, L.stone, L.marble);
+  prism(m, subRect(f, -f.halfU * 1.02, stairU, -f.halfV * 1.02, f.halfV * 1.02), podium - metres(0.6), podium, L.marble, L.marble);
+  for (const side of [-1, 1] as const) {
+    const v0 = side > 0 ? f.halfV * 0.8 : -f.halfV, v1 = side > 0 ? f.halfV : -f.halfV * 0.8;
+    prism(m, subRect(f, stairU, f.halfU, v0, v1), y0, podium, L.stone, L.marble);
+  }
+  for (let s = 0; s < 6; s++) {
+    const u0 = stairU + (f.halfU - stairU) * (s / 6), u1 = stairU + (f.halfU - stairU) * ((s + 1) / 6);
+    prism(m, subRect(f, u0, u1, -f.halfV * 0.8, f.halfV * 0.8), y0, y0 + podiumH * (1 - (s / 6) * 0.85), L.marble, L.marble);
+  }
+
+  // Sine postico solid rear wall + triple cella (Jupiter center, Juno and Minerva flanking) with gilded bronze doors.
+  const cellaU0 = -f.halfU * 0.94, cellaU1 = f.halfU * 0.04, cellaV = f.halfV * 0.72;
+  prism(m, subRect(f, cellaU0, cellaU1, -cellaV, cellaV), podium, eave - metres(0.2), L.wall, L.marble);
+  // Solid rear peristyle wall (sine postico).
+  prism(m, subRect(f, -f.halfU * 0.97, cellaU0, -f.halfV * 0.94, f.halfV * 0.94), podium, eave - metres(0.2), L.marble, L.marble);
+  for (const [dv, dw, dh] of [[0, metres(4.6), colH * 0.68], [-cellaV * 0.56, metres(3.3), colH * 0.56], [cellaV * 0.56, metres(3.3), colH * 0.56]] as const) {
+    const [dx, dz] = f.at(cellaU1 + metres(0.2), dv);
+    m.box(dx, podium, dz, metres(0.5), dh, dw, S.giltBronze, f.yaw);
+  }
+
+  // Hexastyle Pentelic marble Corinthian facade + 3-row deep pronaos + flank colonnades (sine postico).
+  const colR = metres(0.76), frontU = stairU - colR - metres(0.3), flankV = f.halfV - colR - metres(0.28);
+  for (const rowFrac of [1, 0.72, 0.44]) {
+    const ru = cellaU1 + (frontU - cellaU1) * rowFrac;
+    ancientColumnRow(m, f.at(ru, -flankV), f.at(ru, flankV), 6, podium, colH, colR, "corinthian", L.marble, L.trim, f.yaw);
+  }
+  for (const side of [-1, 1] as const) {
+    ancientColumnRow(m, f.at(frontU, side * flankV), f.at(cellaU0 + metres(1.2), side * flankV), 7, podium, colH, colR, "corinthian", L.marble, L.trim, f.yaw);
+  }
+
+  const roofRing = subRect(f, -f.halfU * 0.97, stairU + metres(0.3), -f.halfV * 0.97, f.halfV * 0.97);
+  prism(m, roofRing, eave, eave + entabH * 0.55, L.marble, L.marble);
+  prism(m, subRect(f, -f.halfU * 1.0, stairU + metres(0.5), -f.halfV * 1.0, f.halfV * 1.0), eave + entabH * 0.55, eave + entabH, L.trim, L.marble);
+  ancientPedimentRoof(m, roofRing, eave + entabH, rise, {
+    roof: S.giltBronze, rib: L.gold, gable: L.marble, tympanum: S.pompeianRed, gold: S.giltBronze, acroteria: true,
   });
+  drawQuadriga(m, f, stairU - metres(0.15), 0, eave + entabH + rise + metres(0.3), 1.15);
   return y0 + TEMPLE_JUPITER_TOP;
 }
 
-/** Temple of Mars Ultor & the iconic 33 m dark peperino firewall separating the Forum of Augustus from the Subura. */
+/** Temple of Mars Ultor (octastyle peripteral sine postico) backed solidly into the 33 m dark peperino Subura firewall
+ *  with travertine stringcourses, Arco dei Pantani passage arch, and flanking Forum of Augustus marble portico wings. */
 export function drawTempleMarsUltor(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_MARBLE_LOOK;
-  const { f, y0 } = ancientPodiumTemple(m, map, b, L, {
-    podiumM: 4.5, colM: 15.0, riseM: 5.0, colsFront: 8, colsFlank: 7, order: "corinthian",
-    peripteral: true, goldAcroteria: true,
+  const L = ROME_MARBLE_LOOK, S = ROME_STONES, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const podiumH = metres(4.5), colH = metres(15.2), entabH = metres(2.2), rise = metres(5.0);
+  const podium = y0 + podiumH, eave = podium + colH, stairU = f.halfU * 0.68;
+
+  retainingPlinth(m, map, outer, y0, L.stone);
+  prism(m, subRect(f, -f.halfU, stairU, -f.halfV, f.halfV), y0, podium, L.marble, L.marble);
+  for (const side of [-1, 1] as const) {
+    const v0 = side > 0 ? f.halfV * 0.78 : -f.halfV, v1 = side > 0 ? f.halfV : -f.halfV * 0.78;
+    prism(m, subRect(f, stairU, f.halfU, v0, v1), y0, podium, L.stone, L.marble);
+  }
+  for (let s = 0; s < 5; s++) {
+    const u0 = stairU + (f.halfU - stairU) * (s / 5), u1 = stairU + (f.halfU - stairU) * ((s + 1) / 5);
+    prism(m, subRect(f, u0, u1, -f.halfV * 0.78, f.halfV * 0.78), y0, y0 + podiumH * (1 - (s / 5) * 0.84), L.marble, L.marble);
+  }
+
+  // Apsidal cella backed into the Subura firewall + monumental bronze portal.
+  const cellaU0 = -f.halfU * 0.92, cellaU1 = f.halfU * 0.24, cellaV = f.halfV * 0.68;
+  prism(m, subRect(f, cellaU0, cellaU1, -cellaV, cellaV), podium, eave - metres(0.2), L.wall, L.marble);
+  const [dx, dz] = f.at(cellaU1 + metres(0.2), 0);
+  m.box(dx, podium, dz, metres(0.45), colH * 0.66, metres(4.2), S.bronze, f.yaw);
+
+  // Octastyle Corinthian front + 8-column flanks (sine postico: stops cleanly at the peperino firewall).
+  const colR = metres(0.62), frontU = stairU - colR - metres(0.25), flankV = f.halfV - colR - metres(0.22);
+  ancientColumnRow(m, f.at(frontU, -flankV), f.at(frontU, flankV), 8, podium, colH, colR, "corinthian", L.marble, L.trim, f.yaw);
+  for (const side of [-1, 1] as const) {
+    ancientColumnRow(m, f.at(frontU, side * flankV), f.at(cellaU0 + metres(1.0), side * flankV), 8, podium, colH, colR, "corinthian", L.marble, L.trim, f.yaw);
+  }
+
+  const roofRing = subRect(f, -f.halfU * 0.95, stairU + metres(0.25), -f.halfV * 0.96, f.halfV * 0.96);
+  prism(m, roofRing, eave, eave + entabH, L.marble, L.marble);
+  ancientPedimentRoof(m, roofRing, eave + entabH, rise, {
+    roof: L.roof, rib: L.roofRib, gable: L.marble, tympanum: S.tympanumOchre, gold: S.giltBronze, acroteria: true,
   });
-  const fw = subRect(f, -f.halfU * 1.12, -f.halfU * 0.94, -f.halfV * 1.65, f.halfV * 1.65);
+
+  // 33 m dark peperino/Gabine stone Subura firewall with travertine stringcourses & Arco dei Pantani passage.
+  const fw = subRect(f, -f.halfU * 1.12, -f.halfU * 0.94, -f.halfV * 1.7, f.halfV * 1.7);
   retainingPlinth(m, map, fw, y0, ROME_TUFF_LOOK.wall);
-  prism(m, fw, y0, y0 + metres(31), ROME_TUFF_LOOK.wall, ROME_TUFF_LOOK.stone);
+  prism(m, fw, y0, y0 + metres(32), ROME_TUFF_LOOK.wall, ROME_TUFF_LOOK.stone);
   for (const e of edgesOf(fw)) {
-    band(m, e, y0 + metres(10), metres(0.7), 0.1, L.stone);
-    band(m, e, y0 + metres(21), metres(0.7), 0.1, L.stone);
+    band(m, e, y0 + metres(10.5), metres(0.75), 0.14, L.stone);
+    band(m, e, y0 + metres(21.5), metres(0.75), 0.14, L.stone);
+    band(m, e, y0 + metres(31.2), metres(0.8), 0.18, L.stone);
+    if (e.length > f.halfV * 2.5) {
+      opening(m, e, { at: e.length * 0.84, y: y0 + metres(0.4), width: metres(4.2), height: metres(6.8), head: "round", glass: L.dark, frame: L.stone, arcSteps: 4 });
+    }
   }
   return y0 + TEMPLE_MARS_TOP;
 }
@@ -59,8 +185,7 @@ export function drawTempleMarsUltor(m: CitySolids, map: CityMap, b: MapBuilding)
  *  porticoes, central decastyle peripteral colonnade (10x20) under a full gilded bronze gabled roof, and
  *  back-to-back twin cellae with semicircular apses (Roma Aeterna west, Venus Felix east). */
 export function drawTempleVenusRoma(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_MARBLE_LOOK, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
-  const granite = "#7e7a74";
+  const L = ROME_MARBLE_LOOK, S = ROME_STONES, outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const terraceH = y0 + metres(4.5), portH = metres(9.8), portRoofH = metres(1.6);
   const crepH = terraceH + metres(2.2), colH = metres(16.2), eave = crepH + colH, entab = metres(2.2), rise = metres(5.6);
 
@@ -75,13 +200,13 @@ export function drawTempleVenusRoma(m: CitySolids, map: CityMap, b: MapBuilding)
   }
 
   for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(-f.halfU * 0.92, side * f.halfV * 0.87), f.at(f.halfU * 0.92, side * f.halfV * 0.87), 22, terraceH, portH, metres(0.52), "corinthian", granite, L.marble, f.yaw);
+    ancientColumnRow(m, f.at(-f.halfU * 0.92, side * f.halfV * 0.87), f.at(f.halfU * 0.92, side * f.halfV * 0.87), 22, terraceH, portH, metres(0.52), "corinthian", S.greyGranite, L.marble, f.yaw);
     const v0 = side > 0 ? f.halfV * 0.82 : -f.halfV * 0.96, v1 = side > 0 ? f.halfV * 0.96 : -f.halfV * 0.82;
     prism(m, subRect(f, -f.halfU * 0.96, f.halfU * 0.96, v0, v1), terraceH + portH, terraceH + portH + portRoofH, L.marble, L.roof);
   }
   for (const end of [-1, 1] as const) {
     for (const side of [-1, 1] as const) {
-      ancientColumnRow(m, f.at(end * f.halfU * 0.91, side * f.halfV * 0.32), f.at(end * f.halfU * 0.91, side * f.halfV * 0.82), 5, terraceH, portH, metres(0.52), "corinthian", granite, L.marble, f.yaw);
+      ancientColumnRow(m, f.at(end * f.halfU * 0.91, side * f.halfV * 0.32), f.at(end * f.halfU * 0.91, side * f.halfV * 0.82), 5, terraceH, portH, metres(0.52), "corinthian", S.greyGranite, L.marble, f.yaw);
       const u0 = end > 0 ? f.halfU * 0.86 : -f.halfU * 0.96, u1 = end > 0 ? f.halfU * 0.96 : -f.halfU * 0.86;
       const v0 = side > 0 ? f.halfV * 0.28 : -f.halfV * 0.84, v1 = side > 0 ? f.halfV * 0.84 : -f.halfV * 0.28;
       prism(m, subRect(f, u0, u1, v0, v1), terraceH + portH, terraceH + portH + portRoofH, L.marble, L.roof);
@@ -97,13 +222,13 @@ export function drawTempleVenusRoma(m: CitySolids, map: CityMap, b: MapBuilding)
     const uA = end * apseSpanU, uB = end * cellaOuterU;
     prism(m, subRect(f, Math.min(uA, uB), Math.max(uA, uB), -cellaV, cellaV), crepH, eave - metres(0.4), L.marble, L.marble);
     const [ax, az] = f.at(end * (apseSpanU * 0.55), 0);
-    lathe(m, ax, az, [[cellaV * 0.68, crepH], [cellaV * 0.68, eave - metres(0.8)]], 12, L.brick);
+    lathe(m, ax, az, [[cellaV * 0.68, crepH], [cellaV * 0.68, eave - metres(0.8)]], 12, S.stucco);
     const [dx, dz] = f.at(end * (cellaOuterU + metres(0.25)), 0);
-    m.box(dx, crepH, dz, metres(0.6), colH * 0.68, metres(5.5), "#6e5032", f.yaw);
+    m.box(dx, crepH, dz, metres(0.6), colH * 0.68, metres(5.5), S.bronze, f.yaw);
   }
-  prism(m, subRect(f, -metres(1.8), metres(1.8), -cellaV * 0.85, cellaV * 0.85), crepH, eave - metres(0.4), L.brick, L.marble);
+  prism(m, subRect(f, -metres(1.8), metres(1.8), -cellaV * 0.85, cellaV * 0.85), crepH, eave - metres(0.4), S.stuccoShade, L.marble);
 
-  const colU = styloU * 0.92, colV = styloV * 0.90, colR = metres(0.68);
+  const colU = styloU * 0.92, colV = styloV * 0.9, colR = metres(0.68);
   for (const end of [-1, 1] as const) {
     ancientColumnRow(m, f.at(end * colU, -colV), f.at(end * colU, colV), 10, crepH, colH, colR, "corinthian", L.marble, L.trim, f.yaw);
   }
@@ -114,25 +239,57 @@ export function drawTempleVenusRoma(m: CitySolids, map: CityMap, b: MapBuilding)
   const fullRoof = subRect(f, -styloU * 0.98, styloU * 0.98, -styloV * 0.98, styloV * 0.98);
   prism(m, fullRoof, eave, eave + entab, L.marble, L.marble);
   ancientPedimentRoof(m, fullRoof, eave + entab, rise, {
-    roof: L.gold, rib: L.gold, gable: L.marble, tympanum: L.stone, gold: L.gold, acroteria: true,
+    roof: S.giltBronze, rib: L.gold, gable: L.marble, tympanum: S.tympanumOchre, gold: S.giltBronze, acroteria: true,
   });
   for (const end of [-1, 1] as const) {
-    const [qx, qz] = f.at(end * styloU * 0.92, 0);
-    m.box(qx, eave + entab + rise + metres(0.35), qz, metres(2.8), metres(2.6), metres(4.0), L.gold, f.yaw);
+    drawQuadriga(m, f, end * styloU * 0.92, 0, eave + entab + rise + metres(0.35), 1.0);
   }
   return y0 + TEMPLE_VENUS_ROMA_TOP;
 }
 
-/** Basilica Ulpia (158 x 54 m five-aisled marble basilica of Trajan's Forum) + 38 m Trajan's Column beside it. */
+/** Basilica Ulpia (158 x 54 m five-aisled marble basilica of Trajan's Forum): twin semicircular apses, three projecting
+ *  giallo antico Forum porches crowned with gilded quadriga/bigae, gilded bronze roof, and 38 m Trajan's Column. */
 export function drawBasilicaUlpia(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_MARBLE_LOOK;
+  const L = ROME_MARBLE_LOOK, S = ROME_STONES;
   const { f, y0 } = ancientBasilica(m, map, b, L, {
     podiumM: 2.2, aisleH: 13.5, naveH: 7.0, riseM: 4.5, stories: 2, order: "corinthian",
-    roof: L.gold, naveRoof: L.gold,
+    roof: S.giltBronze, naveRoof: S.giltBronze,
   });
-  const [colX, colZ] = f.at(-f.halfU * 0.15, -f.halfV - metres(6.5));
-  m.box(colX, y0, colZ, metres(6.2), metres(5.8), metres(6.2), L.marble, f.yaw);
-  lathe(m, colX, colZ, [[metres(2.1), y0 + metres(5.8)], [metres(1.85), y0 + metres(35.0)], [metres(2.4), y0 + metres(36.2)], [metres(1.4), y0 + metres(37.5)]], 12, L.marble);
-  colonnade(m, colX, colZ, metres(0.9), 4, y0 + metres(37.5), metres(3.5), metres(0.75), L.gold);
+  const podium = y0 + metres(2.2), apseH = metres(13.5), apseR = Math.min(f.halfV * 0.78, metres(20.5));
+  // Twin semicircular terminal apses (NW and SE, Atrium Libertatis) with marble entablature & gilded bronze half-domes.
+  for (const end of [-1, 1] as const) {
+    const [ax, az] = f.at(end * (f.halfU - metres(1.2)), 0);
+    lathe(m, ax, az, [[apseR, y0], [apseR, podium]], 16, L.stone);
+    lathe(m, ax, az, [[apseR * 0.98, podium], [apseR * 0.98, podium + apseH]], 16, L.marble);
+    lathe(m, ax, az, [[apseR * 1.03, podium + apseH], [apseR * 1.03, podium + apseH + metres(1.2)]], 16, L.trim);
+    lathe(m, ax, az, [[apseR * 1.03, podium + apseH + metres(1.2)], [apseR * 0.62, podium + apseH + metres(5.0)], [0, podium + apseH + metres(6.8)]], 16, S.giltBronze);
+  }
+  // Three projecting Forum-facing porches (central tetrastyle + 2 flanking) with giallo antico shafts, attics & gilt chariots.
+  const porchV0 = f.halfV, porchV1 = f.halfV + metres(4.4);
+  for (const [pu, hw, cols, isCenter] of [[0, metres(9.2), 4, true], [-f.halfU * 0.56, metres(5.6), 4, false], [f.halfU * 0.56, metres(5.6), 4, false]] as const) {
+    prism(m, subRect(f, pu - hw, pu + hw, porchV0, porchV1), y0, podium, L.marble, L.marble);
+    ancientColumnRow(m, f.at(pu - hw * 0.86, porchV1 - metres(0.6)), f.at(pu + hw * 0.86, porchV1 - metres(0.6)), cols, podium, metres(11.8), metres(0.56), "corinthian", S.gialloAntico, L.marble, f.yaw);
+    const attY = podium + metres(11.8);
+    prism(m, subRect(f, pu - hw * 1.04, pu + hw * 1.04, porchV0 - metres(0.2), porchV1 + metres(0.3)), attY, attY + metres(4.2), L.marble, L.trim);
+    if (isCenter) {
+      drawQuadriga(m, f, pu, porchV1 - metres(1.4), attY + metres(4.2), 1.05);
+    } else {
+      const [tx, tz] = f.at(pu, porchV1 - metres(1.4));
+      m.box(tx, attY + metres(4.2), tz, metres(4.4), metres(2.4), metres(1.8), S.giltBronze, f.yaw);
+    }
+  }
+  // Trajan's Column (38 m): cubic marble pedestal, Luna marble shaft with banded relief tone, Doric viewing abacus & gilt Trajan.
+  const [colX, colZ] = f.at(-f.halfU * 0.15, -f.halfV - metres(7.0));
+  m.box(colX, y0, colZ, metres(6.4), metres(5.6), metres(6.4), L.marble, f.yaw);
+  m.box(colX, y0 + metres(5.6), colZ, metres(6.8), metres(0.7), metres(6.8), L.trim, f.yaw);
+  lathe(m, colX, colZ, [
+    [metres(2.4), y0 + metres(6.3)], [metres(2.05), y0 + metres(7.2)],
+    [metres(1.85), y0 + metres(34.2)], [metres(2.2), y0 + metres(35.2)],
+  ], 12, L.marble);
+  m.box(colX, y0 + metres(35.2), colZ, metres(4.4), metres(0.95), metres(4.4), L.trim, f.yaw);
+  lathe(m, colX, colZ, [[metres(1.4), y0 + metres(36.15)], [metres(1.3), y0 + metres(37.8)]], 10, L.marble);
+  // Gilded bronze statue of Emperor Trajan atop the column drum.
+  m.box(colX, y0 + metres(37.8), colZ, metres(1.05), metres(3.6), metres(1.05), S.giltBronze, f.yaw);
+  m.box(colX + metres(0.6), y0 + metres(37.8), colZ, metres(0.18), metres(4.4), metres(0.18), S.giltBronze, f.yaw);
   return y0 + BASILICA_ULPIA_TOP;
 }
