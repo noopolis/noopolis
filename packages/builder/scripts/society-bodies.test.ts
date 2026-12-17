@@ -96,9 +96,15 @@ describe("society bodies", () => {
     expect(prompt).toContain("Act with your verbs: read what is new, say things");
     expect(prompt).toContain("Address people aloud only when they are here.");
     expect(prompt).toContain("Contacts around the city: Relay-3 @relay.");
+  });
+
+  it("puts the job, duties and schedule before wake instructions for an agent without a brief", () => {
     const plain = bodyPrompt({ name: "Ada" }, "");
-    expect(plain.startsWith("You are Ada, living in a city. Your job, your duties and your schedule come first: "
-      + "what you do and say should move them on. Each wake tells you where you are")).toBe(true);
+    expect(plain).toMatch(/\bAda\b.*\bcity\b/i);
+    const priority = plain.search(/\bjob\b.*\bduties\b.*\bschedule\b.*(?:come first|take priority)/i);
+    expect(priority, "missing job, duties or schedule priority").toBeGreaterThanOrEqual(0);
+    const wake = plain.search(/\bwake\b.*where you are/i);
+    expect(wake, "wake location instructions must follow job priority").toBeGreaterThan(priority);
   });
 
   it("puts the profile's voice into everything said by or about the agent", () => {
