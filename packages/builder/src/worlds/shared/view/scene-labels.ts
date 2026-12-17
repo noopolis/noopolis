@@ -3,7 +3,7 @@ import { HEAD_GAP_PX, pickTagRise } from "./person-tags.ts";
 
 // A placed label's box in canvas pixels.
 export interface Occupied { x: number; y: number; w: number; h: number }
-export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean }
+export interface LabelOptions { person?: boolean; anchor?: number; room?: boolean; landing?: boolean; head?: boolean; focusedSeat?: boolean }
 
 // The transform each label was last given: a label that follows a body every frame writes its style only when it moves.
 const transforms = new WeakMap<HTMLElement, string>();
@@ -34,7 +34,7 @@ export function placeLabel(
   point: { x: number; y: number },
   view: Pick<SceneCamera, "w" | "h">,
   occupied: Occupied[],
-  { person = false, anchor = 0.82, room = false, landing = false, head = false }: LabelOptions = {},
+  { person = false, anchor = 0.82, room = false, landing = false, head = false, focusedSeat = false }: LabelOptions = {},
 ): void {
   const key = measureKey(el, view);
   let item = measurements.get(el);
@@ -59,7 +59,13 @@ export function placeLabel(
     return true;
   };
   if (person) {
-    if (pickTagRise((rise) => tryAt(0, -rise * item.h)) < 0 && !el.hidden) el.hidden = true;
+    if (pickTagRise((rise) => tryAt(0, -rise * item.h)) >= 0) return;
+    // In the chosen room each seat is a control. Keep crowded seat names centred and use the space above them.
+    if (focusedSeat && item.h > 0) {
+      for (let dy = -3 * (item.h + 3); dy >= -point.y - item.h; dy -= item.h + 3)
+        if (tryAt(0, dy)) return;
+    }
+    if (!el.hidden) el.hidden = true;
     return;
   }
   if (tryAt(0, 0)) return;

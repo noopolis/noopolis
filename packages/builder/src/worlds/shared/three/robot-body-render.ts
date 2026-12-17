@@ -1,6 +1,7 @@
 import { addCovers } from "./bed-cover.ts";
 import { sleeperMatrices } from "../layout/index.ts";
 import { distantPerson } from "./look-person-distant.ts";
+import { readyBodyGeometry } from "./body-build-budget.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { matesOf, restingPose, restPlaceOf, type FrameActing } from "./body-rest-acting.ts";
 import { lookModel, lookPose, restingSize } from "./body-look-models.ts";
@@ -299,8 +300,8 @@ export function robotBodyFrame<L extends FrameLayer>(camera: Pick<SceneCamera, "
   const acts: BodyFrame<L>["acts"] = new Map();
   for (const candidate of candidates) {
     const { item, body, layer, rider } = candidate;
-    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => withinBuildBudget(frameBudget, () =>
-      bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting));
+    const build = (shown: FaceExpression | undefined): BodyPart[] | undefined => readyBodyGeometry(() => withinBuildBudget(frameBudget, () =>
+      bodyParts(candidate, tick, idleAt, mesh.outfits, mesh.looks, dressOf(candidate, worn), shown, acting)));
     // A close body whose parts are not built yet shows its near model meanwhile, or its plain figure.
     const shown = close.has(candidate) ? face?.(candidate.id) ?? "neutral" : undefined;
     let parts = build(shown);

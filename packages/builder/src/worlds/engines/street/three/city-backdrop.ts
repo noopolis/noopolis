@@ -21,7 +21,7 @@ import { cityMonumentTop } from "../layout/city-monument-builders.ts";
 import { mapBuildingIndex } from "../layout/city-map-visit.ts";
 import { findUndergroundStation, UNDERGROUND_PREFIX } from "../layout/city-map-underground.ts";
 import { inFootprint } from "../../../shared/layout/index.ts";
-import type { Backdrop, BuildingPrism, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
+import type { Backdrop, BuildingPrism, HorizonDraw, TileData, TileSpan, TileSource } from "../../../shared/three/index.ts";
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
@@ -39,11 +39,11 @@ import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
-import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
+import { horizonDrawSteps } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
-import { drawGround } from "./city-ground.ts";
+import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
@@ -111,16 +111,27 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   // Canals below their quays open at street level onto water drawn at its own depth (flat maps); the walls, hulls and
   // houseboats standing in it reach down to just under it.
   const water = waterLevel(map.city), low = Math.min(GROUND_Y, water - 0.05), sunken = !map.hasTerrain && water < WATER_Y ? { layer: Layer.water, lift: WATER_Y - water } : undefined;
+  let horizonWork = map.horizon && horizonDrawSteps(map);
+  let horizon: HorizonDraw | null = null;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
-    prepare: () => index.prepare(),
+    prepare() {
+      if (horizonWork) {
+        const next = horizonWork.next();
+        if (!next.done) return false;
+        horizon = next.value;
+        horizonWork = undefined;
+      }
+      return index.prepare();
+    },
     idle: warmLandmarks(map),
     levels: [
       {
         size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
+        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row))),
+        buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
       {
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
@@ -146,7 +157,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const palette = groundPalette(map.city), city = findCityById(map.city);
   if (map.hasTerrain) drawTerrainFallbackLand(land, map, palette.land.color);
   else land.polygon([map.outline], GROUND_Y, palette.land.color);
-  let builtHorizon: ReturnType<typeof buildHorizonDraw> | undefined, trees: ReturnType<typeof cityTreeField> | undefined;
+  let trees: ReturnType<typeof cityTreeField> | undefined;
   return {
     tiles,
     land: land.result(),
@@ -159,7 +170,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     } }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
-    ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
+    ...(map.horizon && { horizon: () => horizon }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
@@ -200,7 +211,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   };
 }
 
-function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
+function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
@@ -208,7 +219,7 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
-  return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
+  return { flats: sink.result(), props: sink.props, ...(yield* drawGroundInSteps(map, index.detail, items, index.coverAt)) };
 }
 
 function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {

@@ -92,14 +92,21 @@ function columnsOf(frame: PlaceFrame, band: Band, count: number, [doorLo, doorHi
   for (let j = 0; j < count - 1; j++) {
     best.push([]);
     from.push([]);
+    // With squared width error, the cheapest preceding edge can only move right as x
+    // increases. Once a later edge is cheaper, the earlier one only falls further behind.
+    let first = 0;
     candidates.forEach((x, c) => {
       const own = corners.has(x) ? -bonus : 0;
       if (!j) { best[0]![c] = cost(x - left) + own; from[0]![c] = -1; return; }
       let low = Infinity, at = -1;
-      for (let d = 0; d < c; d++) {
-        const total = best[j - 1]![d]! + cost(x - candidates[d]!);
-        if (total < low) [low, at] = [total, d];
+      const previous = best[j - 1]!;
+      for (let d = first; d < c; d++) {
+        const width = x - candidates[d]!;
+        if (width < narrow) break;
+        const total = previous[d]! + (width - target) ** 2;
+        if (total < low) { low = total; at = d; }
       }
+      if (at >= 0) first = at;
       best[j]![c] = low + own;
       from[j]![c] = at;
     });
@@ -167,7 +174,7 @@ function spanSlot(frame: PlaceFrame, grid: Grid, run: Column[]): Slot {
   const strip: Rect = [x[0], x[1], band.z[0], band.z[1]], piece = partsIn(frame, strip);
   const found = clearRect(rings, x, band.edge, band.far, grid.doors, (at, from) => walksTo(rings, at, from, hallZ(frame)));
   return { strip, piece, rect: found.rect, door: band.door, doorX: found.doorX, doorZ: band.edge, side: false, tier: 0,
-    served: found.served, usable: true };
+    served: found.served, usable: usable(found.rect, piece, frame.layout.scale, rings) };
 }
 
 export interface FloorFit extends FloorCut { placed: number; free: number }
@@ -215,7 +222,7 @@ export function fitFloor(frame: PlaceFrame, rooms: readonly PlanRoom[]): FloorFi
     for (let count = 1; !found && count <= grid.columns.length; count++)
       for (const run of runs(count)) {
         const slot = spanSlot(frame, grid, run);
-        if (slot.served && seats(room, slot) >= room.people.length) { found = { run, slot }; break; }
+        if (slot.served && slot.usable && seats(room, slot) >= room.people.length) { found = { run, slot }; break; }
       }
     if (!found) return { ...strips(frame, rooms), placed: i, free: 0 };
     for (const column of found.run) taken.add(column);

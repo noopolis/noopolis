@@ -1,22 +1,22 @@
 {
-  "total": 17088,
+  "total": 17056,
   "matched": 15559,
   "red": 77,
   "missingRooms": 13,
-  "surfaceHash": "96fe85011d60fdc3e44580bf271ea7da1d0b3d0472eda7b877dee2a3d83533ed",
+  "surfaceHash": "de982205eb4fa107130e663e551d2c87f7cb695a54c85b7d4152f8c828ba249a",
   "counts": {
     "roof-error": 1393,
     "wall-short": 3,
     "wall-through": 27,
     "uncovered": 1164,
-    "outside": 969,
+    "outside": 962,
     "facade-offset": 0,
     "blocked-bay": 47,
     "clipped-bay": 33,
     "missing-red": 11,
-    "open-step": 430,
-    "non-manifold": 197,
-    "inverted": 479,
+    "open-step": 429,
+    "non-manifold": 190,
+    "inverted": 474,
     "roof-degenerate": 9,
     "wall-degenerate": 0
   }

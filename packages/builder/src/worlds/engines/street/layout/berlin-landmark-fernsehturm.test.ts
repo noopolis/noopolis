@@ -163,8 +163,7 @@ test("a trip to the Fernsehturm cafe rides the vertical lift service and takes i
 test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lobby for the next ride", () => {
   const project = validateSociety(berlinSociety());
   project.population = undefined;
-  // Departures are timed in 5 s ticks (12 a minute) around the lift's 20-tick cycle.
-  project.liveSession = { ...project.liveSession, simSecondsPerTick: 5, publicTransport: undefined };
+  project.liveSession = { ...project.liveSession, startMinute: 540, simSecondsPerTick: 5, publicTransport: undefined };
   project.relations = [];
   const sample = project.people.find((p) => !p.teamIds.includes("fernsehturm") && p.trips?.some((t) => t.to === "fernsehturm"))!;
   const templateTrip = sample.trips!.find((t) => t.to === "fernsehturm")!;
@@ -181,41 +180,26 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
   const visitorIds = new Set(visitors.map((p) => p.id));
   for (const person of project.people) {
     person.trips = visitorIds.has(person.id)
-      ? [{ ...templateTrip, id: "probe-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00", party: undefined }]
+      ? [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: "09:00", party: undefined }]
       : [];
   }
-  const probeInput = sessionInput(compileProject(project, liveSessionFiles));
-  const probeWorld = parseWorldSource(probeInput.world, probeInput.worldFiles) as unknown as {
-    routes: Record<string, { from: string; to: string; ride?: { access_ticks: number } }>;
-  };
-  const accessByFrom = new Map<string, number>();
-  for (const r of Object.values(probeWorld.routes)) {
-    if (r.to === "fernsehturm" && r.ride) accessByFrom.set(r.from, r.ride.access_ticks);
-  }
-  assert.equal(accessByFrom.size, 13, "all 13 visitors compile a lift route to Fernsehturm");
-  const maxAccess = Math.max(...visitors.map((p) => accessByFrom.get(p.teamIds[0]!)!));
-  // Align all 13 departures on +8 of the 20-tick away phase (cab leaves at +2, next boards at +20): departures are whole
-  // minutes (12 ticks) and riders reach the lobby up to a minute after their estimate, so aim early in the gap.
-  const targetTick = Math.ceil((maxAccess + 12) / 20) * 20 + 8;
-  const fmt = (m: number) => String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
-  project.liveSession = { ...project.liveSession, startMinute: 540 };
-  for (const person of project.people) {
-    if (!visitorIds.has(person.id)) {
-      person.trips = [];
-      continue;
-    }
-    const depMin = 540 + Math.round((targetTick - accessByFrom.get(person.teamIds[0]!)!) / 12);
-    person.trips = [{ ...templateTrip, id: "coffee-" + person.id, from: person.teamIds[0]!, to: "fernsehturm", mode: "Walk", departure: fmt(depMin), party: undefined }];
-  }
-  const files = compileProject(project, liveSessionFiles);
-  const input = sessionInput(files);
-  const session = createSession(input);
+  const input = sessionInput(compileProject(project, liveSessionFiles));
+  const world = parseWorldSource(input.world, input.worldFiles);
+  const routes = Object.values(world.routes ?? {}).filter(r => r.to === "fernsehturm" && r.ride);
+  assert.equal(new Set(routes.map(route => route.from)).size, 13, "all 13 households compile a lift route to Fernsehturm");
+  // The visitors walk from home at 09:00. Open the cab at 10:00 so they meet in the real lobby before its first ride.
+  const serviceId = "lift/fernsehturm/main-lift";
+  const lift = (world.services as Record<string, { hours?: { from: string; to: string; depot: string } }>)[serviceId];
+  assert.ok(lift, "the tower has its scheduled cab");
+  lift.hours = { from: "01:00", to: "12:00", depot: "floor-0" }; // Simfile hours start at the session's 09:00.
+  const session = createSession({ ...input, world: JSON.stringify(world) });
+  const openingTick = Math.round(60 / tickMinutes(world.clock));
 
   const boardedAt = new Map<string, number>();
   const arrivedAt = new Map<string, number>();
   let maxPassengers = 0, maxWaiters = 0, sawWaitingWhileFull = false;
 
-  for (let i = 0; i < targetTick + 180; i++) {
+  for (let i = 0; i < openingTick + 180; i++) {
     const step = session.step();
     const cab = step.frame.vehicles?.find((v) => v.service === "lift/fernsehturm/main-lift");
     const aboard = cab?.passengers?.length ?? 0;
@@ -230,7 +214,7 @@ test("lift capacity holds at 12 riders per ride so a 13th rider waits in the lob
     if (arrivedAt.size === visitors.length) break;
   }
 
-  assert.ok(maxWaiters >= 10, "visitors queue in the lobby before boarding (" + maxWaiters + ")");
+  assert.equal(maxWaiters, visitors.length, "all 13 visitors queue in the lobby before boarding");
   assert.equal(maxPassengers, FERNSEHTURM_LIFT_CAPACITY, "lift cab never exceeds capacity of 12 riders");
   assert.ok(sawWaitingWhileFull, "13th rider waits in the lobby while the 12-rider cab is full");
   assert.equal(boardedAt.size, visitors.length, "all 13 riders eventually board the lift");

@@ -8,7 +8,7 @@ import { gridSociety } from "../../../../simulation/cities/index.ts";
 import { summitNeighborhood } from "../../../../simulation/catalog/summit-neighborhood-test-support.ts";
 import { streetContext } from "./street-paths-context.ts";
 import { engineModule, sessionInput, frameTransition } from "../../../../simulation/live/index.ts";
-import { teamFields, validateSociety } from "@noopolis/model";
+import { setLayout, teamFields, validateSociety } from "@noopolis/model";
 import { normalizeLiveFrame } from "../../../core/index.ts";
 import { projectFiles } from "../../../../simulation/export/index.ts";
 import type { LiveFrame, SessionInput } from "../../../../simulation/live/index.ts";
@@ -22,7 +22,8 @@ const height = (at: readonly number[]): number => must(at[1]);
 const gap = (a: readonly number[], b: readonly number[]): number => Math.hypot(...a.slice(0, 3).map((x, i) => x - must(b[i])));
 
 function workshop() {
-  const project = blankProject("Zeedijk Print Works", "organization", "building");
+  const project = blankProject("Zeedijk Print Works", "organization");
+  setLayout(project, project, "building");
   const rooms = ["dispatch", "ink", "binding", "press", "proofs", "store", "upstairs"];
   for (const id of rooms) {
     project.teams.push({ ...teamFields(id, id, project.rootGroupId), groupType: "Team" });

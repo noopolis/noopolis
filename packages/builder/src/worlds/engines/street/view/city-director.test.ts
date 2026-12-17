@@ -64,7 +64,7 @@ beforeEach(() => {
   };
   Object.assign(globalThis, {
     window: stubWindow, Element: StubElement, Node: StubElement,
-    document: { createElement: (tag: string) => new StubElement(tag), querySelector: () => null },
+    document: { createElementNS: (_ns: string, tag: string) => new StubElement(tag), createElement: (tag: string) => new StubElement(tag), querySelector: () => null },
     CustomEvent: class { type: string; detail: unknown; constructor(type: string, init?: { detail?: unknown }) { this.type = type; this.detail = init?.detail; } },
   });
 });

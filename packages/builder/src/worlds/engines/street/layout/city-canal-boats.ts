@@ -61,7 +61,7 @@ function* plan(map: CityMap): Generator<void, CanalFleet> {
       routes.push(route);
       speeds.push(kind.speed);
       taken.add(route.loop, hullReach(kind.hull));
-      for (const phase of spaced(route)) boats.push({ route: number, phase, model: kind.models[(index + boats.length) % kind.models.length]! });
+      for (const phase of yield* spaced(route)) boats.push({ route: number, phase, model: kind.models[(index + boats.length) % kind.models.length]! });
       yield;
       break;
     }
@@ -69,20 +69,22 @@ function* plan(map: CityMap): Generator<void, CanalFleet> {
 }
 
 // The places along a route its boats start from: as many as fit at least a turn's sweep apart, checked round one lap.
-function spaced(route: CanalRoute): number[] {
+function* spaced(route: CanalRoute): Generator<void, number[]> {
   const { hull, total } = route, gap = Math.max(hull.length * 3, 2 * hullReach(hull) + hull.length + PASS_GAP);
   const count = Math.max(1, Math.min(MAX_BOATS, Math.floor(total / gap)));
   const phases: number[] = [];
-  for (let k = 0; k < count; k++) {
+  candidate: for (let k = 0; k < count; k++) {
     const phase = (k * total) / count;
-    if (phases.every((other) => apartRound(route, phase - other))) phases.push(phase);
+    for (const other of phases) if (!(yield* apartRound(route, phase - other))) continue candidate;
+    phases.push(phase);
   }
   return phases;
 }
 
 // Whether two boats `offset` apart on a route stay clear of each other all the way round.
-function apartRound(route: CanalRoute, offset: number): boolean {
+function* apartRound(route: CanalRoute, offset: number): Generator<void, boolean> {
   for (let s = 0; s < route.total; s += 0.25) {
+    if (s > 0 && s % 64 === 0) yield;
     const a = poseAt(route, s), b = poseAt(route, s + offset);
     if (hullsMeet(a.at, a.heading, b.at, b.heading, route.hull, route.hull, PASS_GAP / 8)) return false;
   }

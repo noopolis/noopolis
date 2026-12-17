@@ -99,8 +99,10 @@ test("the government section, rulebook and law history pass axe", options, async
   const section = page.getByRole("complementary", { name: "Project outline" }).locator('[data-section="government"]');
   await section.locator(".civic-summary").waitFor();
   assert.deepEqual(await violations(page), [], "government section");
-  await section.getByRole("button", { name: "Rulebook" }).click();
-  await page.locator("dialog[open]").getByRole("button", { name: "New rule" }).click();
+  await section.getByRole("button", { name: "Open government and rules" }).click();
+  const government = page.getByRole("region", { name: "Government and rules" });
+  await government.getByRole("button", { name: "Rule in words" }).click();
+  await government.getByRole("region", { name: "New rule: Rule in words" }).waitFor();
   assert.deepEqual(await violations(page), [], "rulebook and rule form");
 });
 

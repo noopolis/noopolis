@@ -11,6 +11,11 @@ import type { FleetCar } from "../layout/street-vehicles.ts";
 import type { PoseFields, StreetPose } from "../three/street-movement.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 
+/** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
+export const countRecordedCohortWalkers = (
+  agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
+): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
+
 // A vehicle body of the live frame: a car with its driver, or a bus, tram or train on its service.
 export interface LiveVehicle { id: string; mode: string; service?: string; offstage?: boolean; at?: number[]; stop?: string; nextStop?: string; [field: string]: unknown }
 export type ServiceBody = LiveVehicle & { service: string; at: number[] };

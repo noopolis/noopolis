@@ -10,6 +10,7 @@ import { trainShedBodies } from "./city-train-sheds.ts";
 import { goldenCheck, hash, tileDigest, type Golden } from "./city-golden-test-support.ts";
 
 const GOLDEN: Golden = {
+  // Movable spans and piers use the measured deck outlines.
   // Updated for the tree register's trees (drawn as instances, out of the tiles) and the Nieuwe Kerk and Zuiderkerk.
   tiles: 922,
   // The Stopera and the NRC-gebouw drawn as themselves in the backdrop tiles. Junctions met at their mouths: an upright
@@ -26,8 +27,8 @@ const GOLDEN: Golden = {
   // chimneys of the houses the 3D BAG roofs and the map dates.
   // Upright roof steps follow the adjacent lower roof. Collapsed triangles no longer reach the buffer.
   // Party walls stop at roof crossings. Seams retain exposed faces and use the same roof outline as the walls.
-  tileVertices: 10504959,
-  tileHash: "039f14741cc9e0b5",
+  tileVertices: 10503267,
+  tileHash: "166541ea177e10bb",
   sheds: "3171a402ab0ce3e9",
 };
 

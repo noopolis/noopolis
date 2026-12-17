@@ -1,5 +1,4 @@
 import type { Person, Society } from "@noopolis/model";
-import { drawIcons } from "@noopolis/ui";
 import type { LiveAgentVitals } from "../../core/index.ts";
 import type { Bounds4, Point, SceneCamera } from "../layout/index.ts";
 import { iconNode } from "./icon-node.ts";
@@ -173,7 +172,10 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
           p.anchor,
           style,
           "Open " + p.name,
-          el => el.append(iconNode(String(symbols[p.kind])), text("span", p.name)),
+          el => {
+            const icon = iconNode(String(symbols[p.kind]));
+            el.append(icon, text("span", p.name));
+          },
           p.kind,
           priority,
         );
@@ -200,7 +202,6 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       n.fill(el);
     }
     layer.replaceChildren(...labels.map(n => n.el));
-    drawIcons(layer);
   }
   function positionLabels(camera: SceneCamera, w: number, h: number, inside: LabelInside | null | undefined,
     away?: ReadonlySet<string> | null, reserved?: readonly Occupied[] | null): Occupied[] {
@@ -254,7 +255,8 @@ export function cityLabels(layer: HTMLElement, s: Society, u: CityLabelUi, city:
       focusOnly.length = 0;
       // A place with no name in the mesh steps around the district titles, and shows even when crowded.
       const unlettered = !!n.place?.unlettered;
-      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82, landing: unlettered, head: n.head };
+      const options = { person: n.type === "person", room: n.type === "room", anchor: n.type === "room" ? 0 : 0.82,
+        landing: unlettered, head: n.head, focusedSeat: n.type === "person" && !!inside };
       const quiet = n.type === "room" && hush && n.id !== u.selected;
       if (n.type === "room") n.el.classList.toggle("is-hushed", quiet);
       // A hushed room name keeps clear of the others but takes no room from them.

@@ -5,12 +5,13 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMapFiles, loadCityPageFiles } from "#city-maps";
 import { decodeCityMap } from "./city-map-data.ts";
-import { cityMapSettlement } from "./city-map-settled-bake.ts";
-import { applySettled } from "./city-map-settled.ts";
-import { cityById, cityIds, type City } from "./city-registry.ts";
+import { cityMapSettlement, pageChanges } from "./city-map-settled-bake.ts";
+import { applySettled, type CityMapFiles } from "./city-map-settled.ts";
 import { mergeCityMapFiles } from "./city-map-merge.ts";
 import { isPaged, loadCityOverview } from "./city-paged.ts";
-import { pageBox, pageKey, pageOf, pagesInBox } from "./city-pages.ts";
+import { pageAt, pageBox, pageKey, pageOf, pagesInBox } from "./city-pages.ts";
+import { cityById, cityIds, type City } from "./city-registry.ts";
+
 import { drawnBuilding, sharedGround, SLIVER } from "./city-map-settle.ts";
 
 async function checkArrival(city: City) {
@@ -33,19 +34,38 @@ async function checkArrival(city: City) {
   }
 }
 
-test("each city's kept settlement is the one its map works out, and decoding with it settles the buildings the same", { timeout: 60000 }, async () => {
-  for (const id of cityIds()) {
+for (const id of cityIds()) {
+  test(id + ": the kept settlement reproduces the fresh settlement", { timeout: 60000 }, async () => {
     const city = cityById(id);
     if (isPaged(city)) {
       await checkArrival(city);
-      continue;
+      // Adjacent pages settle together. A page keeps only the building references it can resolve on its own.
+      const overview = await loadCityOverview(id);
+      const keys = [...overview.pages.keys()].sort((a, b) => {
+        const [ax, ay] = pageAt(a), [bx, by] = pageAt(b);
+        return ay - by || ax - bx;
+      });
+      assert.ok(keys.length > 0);
+      const pages: CityMapFiles[] = [];
+      for (const key of keys) pages.push(await loadCityPageFiles(id, key));
+      const whole = mergeCityMapFiles(pages, [], [0, 0, 0, 0]);
+      const { changes } = cityMapSettlement(id, whole);
+      let from = 0;
+      for (const [i, page] of pages.entries()) {
+        const buildings = page.map.buildings.use.length;
+        const fresh = { buildings, ringData: page.map.buildings.rings.length, changes: pageChanges(changes, from, from + buildings) };
+        assert.deepEqual(page.settled, JSON.parse(JSON.stringify(fresh)), id + "/" + keys[i]);
+        assert.deepEqual(decodeCityMap(id, page, "kept").buildings, decodeCityMap(id, { map: page.map, settled: fresh }, "kept").buildings);
+        from += buildings;
+      }
+    } else {
+      const files = cityMapFiles(id)!;
+      assert.deepEqual(files.settled, JSON.parse(JSON.stringify(cityMapSettlement(id))),
+        "run scripts/city-map-settle.ts " + id + " to keep the settlement in step with the map");
+      assert.equal(JSON.stringify(decodeCityMap(id, files, "kept").buildings), JSON.stringify(decodeCityMap(id, files, "here").buildings));
     }
-    const files = cityMapFiles(id)!;
-    assert.deepEqual(files.settled, JSON.parse(JSON.stringify(cityMapSettlement(id))),
-      "run scripts/city-map-settle.ts " + id + " to keep the settlement in step with the map");
-    assert.equal(JSON.stringify(decodeCityMap(id, files, "kept").buildings), JSON.stringify(decodeCityMap(id, files, "here").buildings));
-  }
-});
+  });
+}
 
 test("a settlement worked out from another map changes nothing", () => {
   const files = cityMapFiles("amsterdam")!, kept = files.settled;

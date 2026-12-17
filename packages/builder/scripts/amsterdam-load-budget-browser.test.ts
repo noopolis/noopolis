@@ -53,10 +53,15 @@ test("Amsterdam draws its map and plays within budget, and a second visit plays 
   });
 
   const reference = await page.evaluate(referenceWorkload);
-  const ready = { timeout: budgetTimeout(liveBudget, reference) };
+  // Observe the visible tick on the same animation frames that record its timing. A locator backs off
+  // between polls and can miss the last frames before the deadline on a busy map.
+  const ready = () => page.waitForFunction(() => {
+    const pane = document.querySelector<HTMLElement>(".orbit-pane[data-live-tick]");
+    return pane?.checkVisibility() && pane.clientWidth > 0 && pane.clientHeight > 0 &&
+      "live" in (window as unknown as { __marks: object }).__marks;
+  }, undefined, { polling: "raf", timeout: budgetTimeout(liveBudget, reference) });
   await openWithWorkspace(page, url, { ...emptyWorkspace(), active: project.id, societies: [project] });
-  await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
-  await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
+  await ready();
   const cold = await read();
   const runs = (ms = Infinity): string => (ms / reference).toFixed(1) + " runs (" + Math.round(ms) + " ms, the reference " + reference.toFixed(1) + " ms)";
   assert.ok((cold.marks["map"] ?? Infinity) < mapBudget * reference, "the first map drawn at " + runs(cold.marks["map"]));
@@ -65,8 +70,7 @@ test("Amsterdam draws its map and plays within budget, and a second visit plays 
   // The saved workspace and the worker's cached session carry over.
   await sessionKept(page);
   await page.goto(url);
-  await page.locator(".orbit-pane[data-live-tick]").waitFor(ready);
-  await page.waitForFunction(() => "live" in (window as unknown as { __marks: object }).__marks);
+  await ready();
   const second = await read();
   const stalls = mainThreadStalls(second.tasks, reference);
   assert.deepEqual(stalls, [], "main-thread stalls longer than the reference workload (" + reference.toFixed(1) + " ms): " + JSON.stringify(stalls));

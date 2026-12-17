@@ -56,7 +56,10 @@ test("district and house clicks ease on the same split-view canvas and hand back
     await page.emulateMedia({ reducedMotion: "reduce" });
     await choosePlace(world, "home-2");
     assert.ok(await zoom() > middle);
-    assert.equal(await world.locator(".city-pane").getAttribute("data-cutaway"), "home-2");
+    // The camera snaps in reduced motion. The furnished floor still prepares over animation frames.
+    const interior = world.locator('.city-pane[data-cutaway="home-2"]');
+    for (let frame = 0; frame < 120 && !await interior.count(); frame++) await page.clock.runFor(16);
+    assert.equal(await interior.count(), 1);
     assert.equal(new URL(page.url()).searchParams.get("place"), "home-2");
     assert.ok(await city.evaluate(c => c === window.originalCityCanvas));
     assert.deepEqual(errors, []);

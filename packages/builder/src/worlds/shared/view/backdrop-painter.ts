@@ -41,6 +41,7 @@ export function backdropPainter(): BackdropPainter {
   let source: Backdrop | null = null, tiles: MapTiles | null = null, shown = false;
   let ghostKey = "", lines: Float32Array | null = null, askedKey = "", asked: readonly number[] = [], left: ReadonlySet<number> = new Set();
   const released: MapTile[] = [];
+  let idle: number | undefined;
   // The backdrop whose trees wait for its tiles in view to be built, so they never hold the first meshes back.
   let trees: TreeSource | null = null, picked: TreeFrame | null = null, plant: Backdrop | null = null;
   return {
@@ -56,6 +57,14 @@ export function backdropPainter(): BackdropPainter {
       }
       shown = show;
       const stream = tiles, drawn = stream && show ? frameWork("tiles", ms => stream.frame(view, ms, sun)) : null, gone = [...released, ...drawn?.released ?? []];
+      if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
+      if (show && stream?.pending && typeof requestIdleCallback === "function") {
+        idle = requestIdleCallback(deadline => {
+          idle = undefined;
+          const until = performance.now() + Math.min(6, deadline.timeRemaining() - 2);
+          stream.resumeBuild(() => performance.now() >= until);
+        });
+      }
       released.length = 0;
       if (!drawn || !backdrop) return gone.length ? { tiles: [], released: gone, ghosts: null } : null;
       const inside = opened ? backdrop.buildingsOf(opened) : [];
@@ -124,6 +133,7 @@ export function backdropPainter(): BackdropPainter {
     hidden: () => left,
     stats: () => tiles && (shown ? { ...tiles.stats(), pending: tiles.stats().pending + (plant || (picked && (picked.fading || treeAssetsPending())) ? 1 : 0) } : { ...tiles.stats(), pending: 0 }),
     clear() {
+      if (idle !== undefined) { cancelIdleCallback(idle); idle = undefined; }
       tiles?.clear();
       tiles = source = trees = picked = plant = null;
     },

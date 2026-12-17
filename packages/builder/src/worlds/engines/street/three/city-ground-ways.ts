@@ -252,10 +252,16 @@ function path(sink: GroundSink, way: MapWay, coverAt: CoverAt, palette: GroundPa
 /** The ways a ground tile owns. */
 export function drawGroundWays(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt,
   palette: GroundPalette = AMSTERDAM_GROUND, map?: CityMap): void {
+  finishSteps(drawGroundWaysInSteps(sink, detail, ways, coverAt, palette, map));
+}
+
+export function* drawGroundWaysInSteps(sink: GroundSink, detail: DetailIndex, ways: readonly MapWay[], coverAt: CoverAt,
+  palette: GroundPalette, map?: CityMap): WorkSteps<void> {
   const cars = carriageLook(palette), paths = pathLook(palette);
   const { mergeTaperRatio } = cityRoadNorms(map?.city);
   const adjustments = wayAdjustmentsOf(map?.ways ?? ways, mergeTaperRatio);
-  for (const way of ways) {
+  for (const [i, way] of ways.entries()) {
+    if (i && i % 8 === 0) yield;
     if (way.flags & WAY_TUNNEL || way.points.length < 2) continue;
     if (cars[way.kind]) carriageway(sink, detail, way, coverAt, palette, map, adjustments.get(way));
     else if (paths[way.kind]) path(sink, way, coverAt, palette, map);
@@ -265,7 +271,7 @@ export function drawGroundWays(sink: GroundSink, detail: DetailIndex, ways: read
 /** The inner kerb-to-kerb fillets and rounded outer corners of the junctions a ground tile owns. */
 export function drawJunctions(sink: GroundSink, detail: DetailIndex, junctions: readonly Junction[],
   palette: GroundPalette = AMSTERDAM_GROUND, map?: CityMap): void {
-  drawSmoothJunctions(sink, detail, junctions, palette, map);
+  finishSteps(drawSmoothJunctions(sink, detail, junctions, palette, map));
 }
 
 /** Land cover by point, from a list of covers near enough to ask. */

@@ -1,6 +1,7 @@
 // The top of a drawn body's head in the world, where its name stands: read from the very models and placement the
 // painters draw, so it is centred over the head of any look in any pose (standing, seated, asleep, a child, a dog,
 // a robot, a rider) and moves with the body's gait in the same frame.
+import { readyBodyGeometry, startBodyPart } from "./body-build-budget.ts";
 import { bodyIdle, packIdle, trafficPoint, type Point, type SceneCamera, type TrafficPlacement, type Vec3 } from "../layout/index.ts";
 import type { CityMesh, SeatedBody } from "./city-mesh.ts";
 import { lookModel, lookPose, restingSize, type LookModel } from "./body-look-models.ts";
@@ -35,6 +36,7 @@ export function modelCrown(meshes: readonly CityMesh[], axis: CrownAxis = "auto"
   const key = axis + ":" + meshes.map(meshId).join(",");
   let crown = crowns.get(key);
   if (!crown) {
+    startBodyPart();
     crown = headCap(meshes.flatMap((mesh) => mesh.faces.flatMap((face) => face.points)), axis);
     if (crowns.size > 4000) crowns.clear();
     crowns.set(key, crown);
@@ -162,11 +164,11 @@ export function bodyCrowns(traffic: readonly CrownTraffic[], floors: readonly Ci
     const parts = detailedRobotParts(body.hardware, body.posture, floor.outfits?.get(body.id), false, undefined, close);
     return placedCrown(modelCrown(parts, body.posture === "sleeping" ? "auto" : "up"), { ...placement, scale: body.scale }, camera);
   };
-  return (id) => {
+  return (id) => readyBodyGeometry(() => {
     const at = (index ??= build()).get(id);
     if (!at) return undefined;
     if ("rider" in at) return placedCrown(modelCrown([at.rider.fallbackMesh], "up"), { at: at.rider.at, scale: at.rider.scale, turn: at.turn, step: 0 }, camera);
     if ("seated" in at) return seatedCrown(at.seated, at.floor);
     return ownCrown("item" in at ? at.item : at, id);
-  };
+  });
 }

@@ -111,7 +111,7 @@ test(
       "wheel keeps the same city canvas",
     );
     assert.equal(page.url(), originalUrl);
-    assert.ok(parseInt((await page.locator("[data-zoom]").textContent()) ?? "0") > 100);
+    assert.ok(Number(await page.locator("[data-zoom]").getAttribute("data-zoom-level")) > 100);
     assert.equal(await page.locator(".city-pane").getAttribute("data-cutaway"), "");
     assert.equal(await page.locator(".city-pane").getAttribute("data-cut-depth"), "0");
     assert.equal(await text(), expectedSummary);
@@ -159,10 +159,9 @@ test(
     assert.equal(await page.locator(".city-resident.chosen").getAttribute("data-orbit-id"), child.id);
     assert.equal(await space.getAttribute("data-mode"), "orbit");
     await page.locator(".orbit-path button").first().click();
-    await page.getByRole("button", { name: "Add node", exact: true }).click();
-    await page.locator('[data-pane="world"] [data-zoom]').filter({ hasText: /^100%$/ }).waitFor();
-    await page.getByRole("tab", { name: "Presets" }).click();
-    await page.getByRole("button", { name: "Families", exact: true }).click();
+    await page.getByRole("region", { name: "World view" }).getByRole("button", { name: "Add", exact: true }).click();
+    await page.locator('[data-pane="world"] [data-zoom-level="100"]').waitFor();
+    await page.getByRole("tab", { name: "Families", exact: true }).click();
     const family = page.getByRole("button", { name: /Lumen household/ });
     const targetArea = await space.boundingBox();
     assert.ok(targetArea);
@@ -186,7 +185,7 @@ test(
     assert.equal(await page.locator(".canvas-heading").innerText(), "Lumen household");
     assert.equal(await text(), "4 residents · 3 bedrooms · 1 floor");
     await page.locator(".city-resident").first().click();
-    await page.getByLabel("Household role").selectOption("child");
+    await page.getByLabel("Age group").selectOption("child");
     assert.equal(await text(), "4 residents · 4 bedrooms · 2 floors");
     await page.reload();
     await page.locator(".city-pane").waitFor();
@@ -267,9 +266,9 @@ test(
     await offline.reload();
     assert.equal(await offline.locator(".city-pane").getAttribute("data-city-scope"), work.id);
     assert.equal(await offline.getByLabel("Building floor").inputValue(), "1");
-    assert.ok(parseInt(await offline.locator("[data-zoom]").innerText()) > 100);
+    assert.ok(Number(await offline.locator("[data-zoom]").getAttribute("data-zoom-level")) > 100);
     await offline.getByRole("button", { name: "Fit view", exact: true }).first().click();
-    await offline.locator("[data-zoom]").filter({ hasText: /^100%$/ }).waitFor();
+    await offline.locator('[data-zoom-level="100"]').waitFor();
     assert.deepEqual(requests, []);
     assert.deepEqual(errors, []);
   },

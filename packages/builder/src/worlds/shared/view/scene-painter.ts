@@ -1,13 +1,14 @@
 // Paints a street or building scene: chooses the detailed robots, the visible spans of each model and the weather
 // order, hands them to the three.js renderer as one SceneFrame, and reports whether an idle robot
 // is on screen. Without WebGL the shared software painter draws the same scene on a 2D canvas.
+import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
-import { frameWork, type Steps } from "../../core/index.ts";
+import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
   BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
 } from "../three/index.ts";
 import {
-  visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
+  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -48,6 +49,8 @@ export interface ScenePainter {
   use(): boolean;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
+  // Stages a large furnished floor across draws before its first visible frame.
+  prepareFloor(mesh: SceneMesh): boolean;
   // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
   // while any are).
   tiles(): TileStats | null;
@@ -134,7 +137,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   let posed: ReadonlyMap<string, PosedBody> = new Map();
   const vertices = (mesh: SceneMesh): Float32Array => {
     let array = floats.get(mesh);
-    if (!array) floats.set(mesh, (array = new Float32Array(mesh.vertices)));
+    if (!array) floats.set(mesh, (array = mesh.packedVertices ?? new Float32Array(mesh.vertices)));
     return array;
   };
   // A skinned model's bones, baked once from its rest vertices.
@@ -216,7 +219,7 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       if (!overlay?.replaceAll) for (const { span, height } of cuts)
         layers.push({ vertices: vertices(mesh), spans: spans(mesh, baseHidden, ...span), alpha: 1, bodies: [], cutHeight: height });
       for (const part of overlay?.layers ?? []) {
-        const { mesh: model, alpha, first = 0, end = model.vertices.length / 6 } = part;
+        const { mesh: model, alpha, first = 0, end = model.vertexCount } = part;
         if (alpha <= 0 || end <= first) continue;
         const detail = bodies.layers.get(part);
         layers.push({ vertices: vertices(model), alpha, spans: spans(model, detail?.hidden ?? part.hidden ?? overlay?.hidden, first, end),
@@ -261,6 +264,13 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       renderer.upload(vertices(mesh));
       extent(mesh);
     },
+    prepareFloor(mesh) {
+      if (mesh.faces.length < largeFloorFaces) return true;
+      if (!floats.has(mesh)) vertices(mesh);
+      else if (!extents.has(mesh)) extent(mesh);
+      else return renderer.uploadFloor(vertices(mesh));
+      return false;
+    },
     // A night light still going up counts as backdrop work in view.
     tiles: () => {
       const stats = backdrop.stats();
@@ -276,26 +286,17 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
   };
 }
 
-// The painter in steps for a mount that yields between them: the WebGL context, its drawing buffer at the size
-// `size` gives then (CSS pixels and ratio), its shader programs (waiting while the browser links them, then reading
-// their uniforms), then the vertex array of `mesh` on the GPU. Abandoned steps dispose of the painter.
-export function* scenePainterInSteps(canvas: HTMLCanvasElement, size: () => [width: number, height: number, ratio: number],
-  mesh: SceneMesh): Steps<ScenePainter> {
-  const painter = scenePainter(canvas);
-  let kept = false;
-  try {
-    yield;
-    painter.prepare(...size());
-    yield painter.warm();
-    while (!painter.use()) yield;
-    yield;
-    painter.load(mesh);
-    yield;
-    kept = true;
-    return painter;
-  } finally {
-    if (!kept) painter.dispose();
-  }
+// Upload the finished scene while the graphics programs link. The street mount owns the painter
+// from the start of layout and disposes it if the mount is abandoned.
+export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | void, mesh: SceneMesh, floor?: SceneMesh): Steps<void> {
+  while (!mesh.deriveVertices(750)) yield;
+  if (mesh.backdrop?.streetSurface && renderLook() === "current") yield* prepareStreetTexture();
+  yield warm;
+  while (!painter.use()) yield;
+  yield;
+  painter.load(mesh);
+  if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
+  yield Promise.resolve();
 }
 
 function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
@@ -315,6 +316,7 @@ function softwarePainter(canvas: HTMLCanvasElement): ScenePainter {
     warm: () => {},
     use: () => true,
     load: () => {},
+    prepareFloor: () => true,
     tiles: () => null,
     memory: () => null,
     posed: () => new Map(),

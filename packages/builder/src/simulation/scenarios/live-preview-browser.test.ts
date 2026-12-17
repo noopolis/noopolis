@@ -87,7 +87,7 @@ test("offline World plays, records, edits and ends the same project that it down
     const ledger = (await readFile(path.join(out, "ledger.jsonl"), "utf8")).trim().split("\n").map(s => JSON.parse(s) as unknown);
     assert.deepEqual(ledger, rows.flatMap(row => row.events));
   }
-  await page.getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
+  await page.getByRole("region", { name: "Session activity" }).getByRole("radiogroup", { name: "Playback speed" }).getByRole("radio", { name: /^60×/ }).click();
   await button("Close session panel").click();
   // At 60x a 15 s tick comes every 250 ms, faster than a loaded runner can see the rain (ticks 8 to 11) and
   // click Pause.

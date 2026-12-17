@@ -216,6 +216,9 @@ function render(keepWorld = false): void {
     return;
   }
   if (!loadedWorkbench() && needsWorkbench(ui)) {
+    if (s && page === "map" && ui.view !== "map") {
+      void import("../simulation/live/index.ts").then(({ prepareWorldMap }) => prepareWorldMap(s)).catch(() => {});
+    }
     // Let the browser finish evaluating the workbench before laying out its first view.
     void loadWorkbench().then(() => setTimeout(() => render(keepWorld)), report);
     return;

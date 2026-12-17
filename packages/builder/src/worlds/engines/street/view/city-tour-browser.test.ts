@@ -56,13 +56,14 @@ async function openTown(t: TestContext, { phone = false, place, rotation, clock 
         if (!(pane instanceof HTMLElement)) return;
         const phase = pane.dataset["tour"];
         if (window.tourPhases.at(-1)?.phase === phase) return;
-        const canvas = pane.querySelector("canvas");
+        // The layout preview has its own temporary canvas. Track the world that the tour actually draws.
+        const canvas = pane.querySelector<HTMLCanvasElement>("canvas#orbit");
         firstCanvas ||= canvas;
         window.tourPhases.push({
           phase,
           time: performance.now(),
           zoom: Number(document.querySelector<HTMLElement>("[data-zoom]")?.dataset["zoomLevel"]),
-          sameCanvas: firstCanvas === canvas,
+          sameCanvas: canvas !== null && firstCanvas === canvas,
           url: location.href,
         });
       }).observe(document, { subtree: true, attributes: true, attributeFilter: ["data-tour"] });
@@ -99,7 +100,10 @@ test(
     assert.ok(approach.zoom < pause.zoom && pause.zoom === 100);
     assert.ok(entry.time - pause.time >= 2000);
     assert.ok(entry.zoom === pause.zoom && complete.zoom > entry.zoom);
-    assert.ok(phases.every((p) => p.sameCanvas && p.url === url));
+    for (const phase of phases) {
+      assert.ok(phase.sameCanvas, phase.phase + " replaced the world canvas");
+      assert.equal(phase.url, url, phase.phase + " navigated away");
+    }
 
     assert.equal(await space.getAttribute("data-mode"), "pan");
     assert.equal(await pane.getAttribute("data-city-scope"), s.id);
@@ -108,7 +112,7 @@ test(
     await page.waitForFunction(() => Number(document.querySelector<HTMLElement>(".live-dock")?.dataset["liveTick"]) >= 5);
     await page.getByRole("button", { name: "Pause live simulation" }).click();
     const residents = await page
-      .locator(".city-resident:visible")
+      .locator(".city-resident[data-place-kind=person]:visible")
       .evaluateAll((els) => els.map((el) => el instanceof HTMLElement ? el.dataset["orbitId"] : undefined));
     assert.deepEqual(residents, ["pip-8"], "Pip is home while Moss is at the clinic");
     assert.ok((await page.locator(".city-room:visible").count()) >= 4);
@@ -172,7 +176,7 @@ test(
       return n / (pixels.length / 4);
     });
     assert.ok(solidPixels > 0.1);
-    const resident = home.locator('.city-resident[data-orbit-id="moss-4"]');
+    const resident = home.locator('.city-resident[data-place-kind=person][data-orbit-id="moss-4"]');
     await resident.click();
     assert.equal(await page.locator("#inspector").getAttribute("data-entity"), "moss-4");
     await page.getByRole("button", { name: "Close inspector" }).click();
@@ -191,7 +195,7 @@ test(
   options,
   async (t) => {
     const { page } = await openTown(t, { place: "quill-household" });
-    await page.locator('[data-city-scope="quill-household"] .city-resident:visible').first().waitFor();
+    await page.locator('[data-city-scope="quill-household"] .city-resident[data-place-kind=person]:visible').first().waitFor();
     assert.equal(await page.locator("[data-city-tour-button]").count(), 0);
     await page.locator(".orbit-path button").first().click();
     await page.locator('[data-tour="idle"]').waitFor();
@@ -259,7 +263,7 @@ test("every street tool remains tappable beside Add in a phone, landscape and sp
 test("an organization that opens on its own floor stays in the street once its interior is closed", options, async (t) => {
   const { page } = await openTown(t, { project: blankProject("Studio", "organization", organizationStart), clock: true });
   const pane = page.locator(".city-pane");
-  await pane.locator(".city-resident:visible").first().waitFor();
+  await pane.locator(".city-resident[data-place-kind=person]:visible").first().waitFor();
   assert.ok(await pane.getAttribute("data-cutaway"), "it opens on its own floor");
   await page.getByRole("button", { name: "Close interior" }).click();
   await page.locator('[data-tour="idle"]').waitFor();

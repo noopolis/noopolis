@@ -3,12 +3,13 @@ import { test } from "vitest";
 import { floorInWorld, inFootprint, rectInside, roomPieces } from "../../../shared/layout/index.ts";
 import { cityMap, type MapBuilding } from "./city-map-data.ts";
 import { prismHit, prismOf, type Vec3 } from "./city-map-pick.ts";
+import { drawnBuilding } from "./city-map-settle.ts";
 import { insidePoint } from "./city-map-plane.ts";
 import { mapBuildingId, mapBuildingIndex, mapVisits } from "./city-map-visit.ts";
 
 const map = cityMap("amsterdam"), visits = mapVisits(map, new Set());
 const station = map.buildings.find((b) => b.name === "Centraal Station" && b.outline)!;
-const pickable = map.buildings.filter((b) => !b.outline && b.rings[0]!.length >= 3);
+const pickable = map.buildings.filter(drawnBuilding);
 // A fixed spread of buildings across the map.
 const sample = (count: number, filter: (b: MapBuilding) => boolean = () => true): MapBuilding[] => {
   const list = pickable.filter(filter);
@@ -29,6 +30,17 @@ test("looking straight down, the building under a point is the one whose footpri
     else assert.ok(found && map.buildingsNear(x, z).some((other) => whole(other) === id && inFootprint([x, z], other.rings)), "another building stands on " + b.index);
   }
   assert.ok(hits > buildings.length * .9, hits + " of " + buildings.length);
+});
+
+test("hidden footprints, including bridge supports, cannot be picked as buildings", () => {
+  const hidden = map.buildings.filter(b => b.hidden && b.rings[0]?.length);
+  assert.ok(hidden.length > 0);
+  for (const b of hidden) {
+    const [x, z] = insidePoint(b.rings[0]!);
+    assert.ok(!map.buildingsNear(x, z).includes(b), "hidden footprint " + b.index);
+    if (b.partOf === undefined && !b.parts?.length)
+      assert.notEqual(visits.pick([x, 0, z], [0, 1, 0]), mapBuildingId(b.index));
+  }
 });
 
 test("at an angle, the pick is the nearest building the ray passes through", () => {

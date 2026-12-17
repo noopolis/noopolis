@@ -88,7 +88,7 @@ export function LiveStripDock({
           ) : (
             !output && !failure && <span className="sky-dial sky-dial-pending" aria-hidden="true" />
           )}
-          <span className="live-clock">
+          <span className="live-clock-readout">
             <span className="live-time">
               <span className={"live-dot" + (running && !failure ? " on" : "")} />
               {failure ? "Session issue" : minute !== undefined ? timeText(minute) : "Opening"}

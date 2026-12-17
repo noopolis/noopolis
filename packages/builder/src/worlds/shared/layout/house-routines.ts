@@ -132,6 +132,16 @@ function findRoom(site: LocatedSite, type: HouseRoomType, personId: string): { f
   return undefined;
 }
 
+// The shared rooms a household routine can use. Bedrooms are already covered by their assigned sleepers.
+export function sharedHomeFloors(site: LocatedSite): number[] {
+  const member = site.members[0];
+  if (!member || site.kind !== "house") return [];
+  return (["kitchen", "living", "bath"] as const).flatMap(type => {
+    const room = findRoom(site, type, member.id);
+    return room ? [room.floor] : [];
+  });
+}
+
 // Place a household member at a furniture-aligned spot inside the house's kitchen or living room: a seat by member, or
 // for `task` the stove or the fridge (a seat where the kitchen has neither), or their kitchen seat made a desk.
 export function houseRoomSpot(
@@ -171,15 +181,19 @@ export function windowSpot(site: LocatedSite, personId: string, readFloor: (buil
   act: HomeAct): HouseRoutineSpot | undefined {
   const memberIndex = site.kind === "house" ? site.members.findIndex(member => member.id === personId) : -1;
   if (memberIndex < 0) return undefined;
+  let availableIndex = memberIndex;
   for (const roomType of ["living", "kitchen", "bedroom"] as const) {
     const target = findRoom(site, roomType, personId);
     if (!target) continue;
     const floor = readFloor(site.building, target.floor);
     const passage = passageOf(floor, target.roomIndex);
     const windows = passage?.homePlaces?.filter(p => p.window) ?? [];
-    const balconies = passage?.balconies ?? [];
-    const place = (OUT.has(act) ? balconies[memberIndex] : undefined) ?? windows[memberIndex % windows.length];
-    if (!place) continue;
+    const balconies = OUT.has(act) ? passage?.balconies ?? [] : [];
+    const place = balconies[availableIndex] ?? windows[availableIndex - balconies.length];
+    if (!place) {
+      availableIndex -= balconies.length + windows.length;
+      continue;
+    }
     if (place.balcony) return spotOf(site, memberIndex, floor, target.floor, {
       ...place, at: place.balcony.at, rest: { kind: "stand", act, sill: place.balcony.rail / floor.sy },
     }, roomType);

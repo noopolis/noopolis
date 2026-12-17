@@ -1,4 +1,4 @@
-import { skins, finishSteps, inOneStep, type Steps, dressingOf } from "../core/index.ts";
+import { skins, finishSteps, type Steps, dressingOf } from "../core/index.ts";
 import { sceneLayout, sceneHash, skinOwner, worldBranch, isBuildingSkin, type Society } from "@noopolis/model";
 import type {
   EngineId, MountSteps, WorldActions, WorldDressing, WorldEngine, WorldInspect, WorldPoint, WorldUi, WorldView,
@@ -21,24 +21,26 @@ export interface MountedScene extends WorldView { owner: string }
 
 export type MountScene = (canvas: HTMLCanvasElement, project: Society, ui: SceneUi, inspect: WorldInspect, actions: SceneActions) => MountedScene;
 // The same mount in steps that may yield to the page between them (see MountSteps).
-export type MountSceneInSteps = (...args: Parameters<MountScene>) => Steps<MountedScene>;
+export type MountSceneInSteps = (...args: [...Parameters<MountScene>, layoutReady?: Promise<void>]) => Steps<MountedScene>;
 
 type EngineMount = (canvas: HTMLCanvasElement, project: Society, ui: WorldUi, inspect: WorldInspect, actions: WorldActions,
-  dressing: WorldDressing) => MountSteps;
+  dressing: WorldDressing, layoutReady?: Promise<void>) => MountSteps;
 
 // The host mounts whichever engine draws the focused branch's skin and hands it that skin's words.
 export function createMountScene(engines: Readonly<Record<EngineId, WorldEngine>>): { mountScene: MountScene; mountSceneInSteps: MountSceneInSteps } {
   const worldRenderer = skins.bind<EngineMount>(Object.fromEntries(Object.entries(engines).map(([id, engine]): [string, EngineMount] =>
-    [id, (canvas, project, ui, inspect, actions, dressing) => {
+    [id, function* (canvas, project, ui, inspect, actions, dressing, layoutReady) {
       const target = { canvas, project, ui, inspect, actions, dressing };
-      return engine.mountInSteps ? engine.mountInSteps(target) : inOneStep(() => engine.mount(target));
+      if (engine.mountInSteps) return yield* engine.mountInSteps(target, layoutReady);
+      if (layoutReady) yield layoutReady;
+      return engine.mount(target);
     }])));
-  const mountSceneInSteps: MountSceneInSteps = (canvas, project, u, inspect, actions) => mountScene(worldRenderer, canvas, project, u, inspect, actions);
+  const mountSceneInSteps: MountSceneInSteps = (...args) => mountScene(worldRenderer, ...args);
   return { mountScene: (...args) => finishSteps(mountSceneInSteps(...args)), mountSceneInSteps };
 }
 
 function* mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, canvas: HTMLCanvasElement, project: Society, u: SceneUi,
-  inspect: WorldInspect, actions: SceneActions): Steps<MountedScene> {
+  inspect: WorldInspect, actions: SceneActions, layoutReady?: Promise<void>): Steps<MountedScene> {
   const branch = worldBranch(project, u.focus),
     renderer = worldRenderer(branch);
   if (!renderer) throw Error("No world renderer for " + branch.id);
@@ -72,7 +74,7 @@ function* mountScene(worldRenderer: ReturnType<typeof skins.bind<EngineMount>>, 
   const dropPreset = actions.dropPreset;
   if (branch !== project && dropPreset)
     scopedActions.dropPreset = (id, parent, point) => dropPreset(id, parent || branch.id, point);
-  const graph = yield* renderer.mount(canvas, branch, u, inspect, scopedActions, dressingOf(renderer));
+  const graph = yield* renderer.mount(canvas, branch, u, inspect, scopedActions, dressingOf(renderer), layoutReady);
   const pane = canvas.closest<HTMLElement>(".orbit-pane");
   if (!pane) throw Error("The world canvas needs its pane");
   pane.dataset["skin"] = skin;

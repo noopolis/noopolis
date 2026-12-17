@@ -1,6 +1,6 @@
 // Where someone stands at a home room's window: inside an outer wall of the building, a step in from it (the sill that
 // far ahead), facing out, before one of the wall's windows when the facade's are known, clear of the furniture the room
-// recorded, two side by side where the wall is long enough, and more along the same wall for a larger household.
+// recorded, two side by side where the wall is long enough, and more at the other free windows for a larger household.
 // Room metres (plan-furnish-home.ts): x across the room about its middle, z toward its door side. Pure geometry.
 import type { PlacedFixture } from "./city-solids.ts";
 import { homeStand, type HomePlace } from "./home-place.ts";
@@ -14,7 +14,7 @@ const IN = .5, CLEAR = .28, APART = .62, STEP = .2, DOOR = 1.1;
 // window; how far off a wall a window may lie and be its, and the column width taken where a wall has one window.
 const MOST = 4, SHARE = .16, ON_WALL = .35, BAY = 1.1;
 
-/** Places at the windows of a room (two side by side, then up to MOST along the same wall where it is free) `width` by `depth`: `outer` are the building's outer walls and `door` the
+/** Places at the windows of a room (two side by side, then up to MOST across the available walls) `width` by `depth`: `outer` are the building's outer walls and `door` the
  * room's door, in room metres; `fixtures` what the room's furnishing recorded; `street` the way the street front faces,
  * whose windows come first when two can stand there; `windows` the middle of each window column the facade draws. */
 export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], width: number, depth: number,
@@ -24,7 +24,7 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
   const inside = (x: number, z: number): boolean => Math.abs(x) <= width / 2 - CLEAR && Math.abs(z) <= depth / 2 - CLEAR;
   const clear = (x: number, z: number): boolean => blocks.every(([l, r, n, f]) => x + CLEAR <= l || x - CLEAR >= r || z + CLEAR <= n || z - CLEAR >= f) &&
     (!door || Math.hypot(x - door[0], z - door[1]) >= DOOR);
-  let best: { at: [number, number][]; run: [number, number][]; heading: number; score: number } | undefined;
+  const walls: { at: Point2[]; run: Point2[]; heading: number; score: number }[] = [];
   for (const [a, b] of outer) {
     const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
     if (length < .6) continue;
@@ -52,18 +52,26 @@ export function windowPlaces(outer: readonly (readonly [Point2, Point2])[], widt
       }
       const front = street && -nx * street[0] - nz * street[1] > .7 ? 500 : 0;
       const score = at.length * 1000 + front + run.length;
-      if (!best || score > best.score) best = { at, run, heading: Math.atan2(-nz, -nx), score };
+      walls.push({ at, run, heading: Math.atan2(-nz, -nx), score });
     }
   }
-  // The wall is chosen for a pair, as ever; the rest stand along it nearest the middle, each a step apart from all.
-  const chosen = best?.at ?? [], mid = chosen[0];
-  const away = (p: Point2, q: Point2): number => Math.hypot(p[0] - q[0], p[1] - q[1]);
-  for (const p of mid && best ? [...best.run].sort((a, b) => away(a, mid) - away(b, mid)) : []) {
-    if (chosen.length >= MOST) break;
-    if (chosen.every((q) => away(p, q) >= APART - 1e-6)) chosen.push(p);
+  walls.sort((a, b) => b.score - a.score);
+  const best = walls[0];
+  if (!best) return [];
+  const stand = ([x, z]: Point2, heading: number): HomePlace => ({
+    ...homeStand(x, z, heading, false, { kind: "stand", sill: IN }), window: true,
+  });
+  const chosen = best.at.map(p => stand(p, best.heading));
+  const apart = (p: Point2): boolean => chosen.every(q => Math.hypot(p[0] - q.at[0], p[1] - q.at[2]) >= APART - 1e-6);
+  for (const wall of walls) {
+    const [x, z] = wall.at[0]!;
+    const distance = (p: Point2): number => Math.hypot(p[0] - x, p[1] - z);
+    for (const p of [...wall.at, ...wall.run.sort((a, b) => distance(a) - distance(b))]) {
+      if (chosen.length >= MOST) return chosen;
+      if (apart(p)) chosen.push(stand(p, wall.heading));
+    }
   }
-  const heading = best?.heading ?? 0;
-  return (best?.at ?? []).map(([x, z]) => ({ ...homeStand(x, z, heading, false, { kind: "stand", sill: IN }), window: true }));
+  return chosen;
 }
 
 // Along a wall, where two stand before its free windows (at `columns` along it, `gap` apart): the middle one and the next

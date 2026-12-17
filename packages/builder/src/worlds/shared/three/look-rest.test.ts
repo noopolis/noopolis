@@ -2,7 +2,7 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { bodyLookIds } from "@noopolis/model";
 import { robotHardware, robotPillowHeight, robotSeatHeight } from "../layout/index.ts";
-import { lookModel } from "./body-look-models.ts";
+import { lookModel, type LookModel } from "./body-look-models.ts";
 import { detailedRobotParts } from "./robot-body.ts";
 import { bedArea, seatArea } from "./look-rest.ts";
 import { preloadBodyModels } from "./body-models.ts";
@@ -58,6 +58,15 @@ function restsEveryLook(looks: readonly (typeof bodyLookIds)[number][]): void {
       const seated = lookModel(look, id, "seated", child), sleeping = lookModel(look, id, "sleeping", child);
       assert.ok(seated && sleeping, name);
       assert.ok(seated.scale > 0 && sleeping.scale > 0, name + " has a size");
+      if (look === "counter-bot") {
+        const standing: LookModel = lookModel(look, id)!;
+        for (const resting of [seated, sleeping]) {
+          assert.equal(resting.scale, standing.scale);
+          assert.deepEqual([resting.mid, ...resting.parts], [standing.mid, ...standing.parts]);
+          assert.deepEqual(resting.near, standing.near);
+        }
+        continue;
+      }
       for (const [level, meshes] of [["plain", [seated.mid, ...seated.parts]], ["near", seated.near]] as const)
         onSeat(anchored(meshes, seated.scale), name + " seated " + level);
       for (const [level, meshes] of [["plain", [sleeping.mid, ...sleeping.parts]], ["near", sleeping.near]] as const)
@@ -66,7 +75,7 @@ function restsEveryLook(looks: readonly (typeof bodyLookIds)[number][]): void {
   }
 }
 
-test("every look sits on the robot's seat and sleeps on its bed, at both levels of detail", () => restsEveryLook(bodyLookIds));
+test("mobile looks fit their furniture and the counter robot stays on its base at both levels of detail", () => restsEveryLook(bodyLookIds));
 
 test("the authored animals sit and sleep there too once their files are in", async () => {
   await preloadBodyModels(["far", ...Object.keys(authoredSizes), "birds", "birds-far"]);

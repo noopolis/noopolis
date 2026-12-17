@@ -16,7 +16,7 @@ export interface PlacedCar { id: string; mesh: CityMesh; at: Point; heading: num
  * The cars of a set, given the point `back` units behind its front along the rails (undefined off the track), on a
  * track drawn at `unit` metres per unit. Cars with a pivot off the track are left out.
  */
-function stringCars(set: TrainSet, behind: (back: number) => readonly number[] | undefined, unit: number, id: string): PlacedCar[] {
+function stringCars(set: TrainSet, behind: (back: number) => readonly number[] | undefined, unit: number, id: string, shut = false): PlacedCar[] {
   const cars: PlacedCar[] = [];
   let nose = 0;
   for (let index = 0; index < carCount(set); index++) {
@@ -36,7 +36,7 @@ function stringCars(set: TrainSet, behind: (back: number) => readonly number[] |
     // The car's middle sits back along the run from the pivots' midpoint by how far off-centre they are.
     const off = (a + b) / 2 * (turned ? -1 : 1), ux = dx / span, uz = dz / span;
     const point: Point = [(p[0]! + q[0]!) / 2 - ux * off, (p[1]! + q[1]!) / 2, (p[2]! + q[2]!) / 2 - uz * off];
-    cars.push({ id: id + "/" + index, mesh: setCarMesh(set, role, raised), at: point, heading: Math.atan2(dz, dx), set, index });
+    cars.push({ id: id + "/" + index, mesh: setCarMesh(set, role, raised, shut), at: point, heading: Math.atan2(dz, dx), set, index });
   }
   return cars;
 }
@@ -56,7 +56,7 @@ export function placeConsist(model: TrainModel, track: Track, front: number, rev
  * The cars of a live vehicle centred at `at`, heading `heading`, strung along the rails a follower walks, with
  * `perMetre` world units to the set's metre.
  */
-export function placeOnRails(set: TrainSet, rails: RailFollower, at: readonly number[], heading: number, perMetre: number, id: string): PlacedCar[] {
+export function placeOnRails(set: TrainSet, rails: RailFollower, at: readonly number[], heading: number, perMetre: number, id: string, shut = false): PlacedCar[] {
   const [x = 0, y = 0, z = 0] = at, half = setLength(set) * perMetre / 2;
   const front = rails.walk(x, z, Math.cos(heading), Math.sin(heading), half);
   // Walking back from the front, each step on from the last point asked.
@@ -65,5 +65,5 @@ export function placeOnRails(set: TrainSet, rails: RailFollower, at: readonly nu
     point = rails.walk(point.x, point.z, point.dx, point.dz, -(back - walked));
     walked = back;
     return [point.x, y, point.z];
-  }, 1 / perMetre, id);
+  }, 1 / perMetre, id, shut);
 }

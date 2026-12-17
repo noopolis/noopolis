@@ -7,19 +7,17 @@ import { streetLocator, housePhase, type HousePhase, createWalkGaitTracker, atSe
 import type { Anchor, ResolveSite, UndergroundCutSpec, SceneCamera, CityLight } from "../../../shared/layout/index.ts";
 import { footFlowState, liveLayer, type LiveLayer } from "../../../shared/view/index.ts";
 import { CITY_UNIT, sceneArchitecture, type Society } from "@noopolis/model";
-import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment } from "../../../core/index.ts";
+import { liveBodyLooks, smooth, createSentimentTracker, deriveFrameSentiments, type LiveAgentSentiment, type LiveAgentVitals, type NormalizedLiveFrame } from "../../../core/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
-import { transitConsists } from "./street-transit-consists.ts";
+import { prepareTransitCars, transitConsists } from "./street-transit-consists.ts";
 import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
-import type { CityMesh, DotDraw } from "../../../shared/three/index.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
-import type { LiveAgentVitals, NormalizedLiveFrame } from "../../../core/index.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
 import { crowdWindowPoses, redWindowFigures, staffAtWindows } from "../layout/red-window-figures.ts";
 import { streetPose, streetServices, walkwayMesh, type CohortDoor, type RecordedPlaces, type StreetPose } from "../three/street-movement.ts";
@@ -27,15 +25,17 @@ import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
-import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps } from "../../../shared/three/index.ts";
+import {
+  trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh,
+} from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
 import { crowdPlaces } from "./street-crowd-places.ts";
 import { sceneryTraffic } from "./street-scenery-trains.ts";
 import { boatsAndBirds } from "./street-birds.ts";
-import { createStreetWalkers } from "./street-walkers.ts";
-import { appendLiftCabs, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
+import { appendLiftCabs, countRecordedCohortWalkers, insideOf, isCar, isVehicle, streetSunContext, syncAbsentSeats, unroutedWarning, waitingAgent, withCarLook, type ServiceBody } from "./street-live-helpers.ts";
+import type { DrawnTraffic, StreetWalkers } from "./street-walkers.ts";
 import { catchUpPreparer, createIdlePreparer, deferred } from "./street-idle-prepare.ts";
 import { createCafeServices } from "./street-cafe-service.ts";
 import { isVisibleUndergroundVehicle, undergroundStationRiders } from "./street-underground-riders.ts";
@@ -44,18 +44,10 @@ import { streetApplause, type ApplauseNow } from "./street-applause.ts";
 export type TrackedPose = StreetPose | TrafficPose | Anchor;
 export interface TrackEntry { type?: string | undefined; vehicleId?: string | undefined; id: string }
 export type Atmosphere = (Partial<WeatherStreams> & { lamps?: LampStream | undefined }) | null;
-export interface DrawnTraffic {
-  readonly items: TrafficInstance[];
-  readonly dots: DotDraw | null;
-  readonly drawnWalkers: number;
-  readonly drawnDots: number;
-  readonly drawnRobots: number;
-}
+export type { DrawnTraffic } from "./street-walkers.ts";
 export interface StreetLive {
-  set(frame: unknown): void;
-  // Null once the floors people stay on are worked out, or where a first frame may work them out itself; until then on
-  // a real map, a promise for them that also hurries their working out (the first frame waits for it rather than
-  // planning and furnishing them in one long task).
+  set(frame: unknown): Promise<void> | null;
+  // Hasten floor preparation on real maps. Return null if ready or safe to prepare on the first frame.
   whenPrepared(): Promise<void> | null;
   agentPose(id: string): StreetPose | undefined;
   readonly vehicles: ReadonlyMap<string, TrafficPose>;
@@ -63,8 +55,7 @@ export interface StreetLive {
   readonly warning: string; readonly bedtime: boolean;
   // The neighbourhood applause this frame, for an audio layer, and the scene figures it leaves out (street-applause.ts).
   readonly applause: ApplauseNow | undefined; readonly shut: ReadonlySet<string>;
-  readonly housePhase: HousePhase;
-  readonly lighting: CityLight;
+  readonly housePhase: HousePhase; readonly lighting: CityLight;
   readonly motion: LiveLayer["motion"];
   readonly vitals: Readonly<Record<string, LiveAgentVitals>> | undefined;
   readonly sentiments: Readonly<Record<string, LiveAgentSentiment>> | undefined;
@@ -82,14 +73,12 @@ export interface StreetLive {
   paint(overlay: StreetCut | undefined): void;
   dispose(): void;
 }
-/** Counts moving recorded cohort pedestrians, excluding road vehicles already deducted via `crowd.byProfile`. */
-export const countRecordedCohortWalkers = (
-  agents: readonly { readonly id: string; readonly moving?: boolean; readonly mode?: string }[],
-): number => agents.reduce((n, a) => n + (a.id.includes(".") && a.moving && a.mode !== "car" && a.mode !== "drive" && a.mode !== "van" && a.mode !== "taxi" ? 1 : 0), 0);
+export { countRecordedCohortWalkers };
 
-export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, sirens?: SirenMix): StreetLive {
+export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project: Society, resolve: ResolveSite, walkers: StreetWalkers, sirens?: SirenMix): StreetLive {
   const layer = liveLayer(canvas, project, streetSunContext(project, city.mapCity)), lookup = streetLocator(city, project, resolve, deferred);
   const guests = catchUpPreparer(() => lookup.catchUp()), phones = streetPhones(project);
+  let pendingGuests: Promise<void> | null = null;
   let surface: ReturnType<typeof streetWeatherSurface> | undefined;
   const weatherSurface = (): ReturnType<typeof streetWeatherSurface> => surface ??= streetWeatherSurface(city);
   const architecture = city.dressedAs ?? sceneArchitecture(project);
@@ -107,6 +96,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const z = [0, 0, 0];
   const preparer = createIdlePreparer((function* () {
     yield* lookup.prepare();
+    yield* walkers.prepareCrowd();
+    if (city.transit?.lines) yield* prepareTransitCars(city.mapCity, city.transit.lines.values());
     if (!surface) surface = yield* streetWeatherSurfaceInSteps(city);
     if (canHaveRoadTraffic) {
       yield; trafficInstances([{ id: "w/c", mode: "drive", at: z }, { id: "w/cb", mode: "drive", waiting: true, at: z }], architecture, city.vehicleModels, roadVehicles);
@@ -126,7 +117,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
   const responses = emergencyTraffic(project.id, scale, sirens);
   const driveSide = cityDriveSide(city.mapCity);
   const streetLamps = streetLampPools(city);
-  const walkers = createStreetWalkers(city, project), platformFlows = createPlatformFlows(city);
+  const platformFlows = createPlatformFlows(city);
   const cohortDoor: CohortDoor = (placeId) => {
     if (!placeId) return undefined;
     const building = city.places.get(placeId)?.building ?? city.buildings.get(placeId);
@@ -154,7 +145,11 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
     let byPlace = locations.get(id);
     if (!byPlace) locations.set(id, byPlace = new Map());
     let anchor = byPlace.get(key);
-    if (!anchor) { anchor = lookup(key, id); if (anchor.offstage && anchor.pending) guests.ask(); else byPlace.set(key, anchor); }
+    if (!anchor) {
+      anchor = lookup(key, id);
+      if (anchor.offstage && anchor.pending) pendingGuests = guests.ask();
+      else byPlace.set(key, anchor);
+    }
     return anchor;
   }
   const visitors = project.dynamics && createSceneQueues(project.dynamics, locate, scale, canvas);
@@ -163,6 +158,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       return preparer.whenPrepared(Boolean(city.mapSkip));
     },
     set(frame) {
+      pendingGuests = null;
       layer.set(frame);
       if (!layer.frame) { lastSessionTraffic = undefined; roadView = null; }
       else if (layer.frame.traffic) syncRoadView(layer.frame.traffic);
@@ -190,7 +186,8 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const anchor = still ? locate(agent.place, agent.id) : undefined;
         const home = anchor && !anchor.offstage ? anchor.household : undefined;
         const phase = home ? phones.note(agent.id, lookup.housePhase(home, minute, agent.id)) : "day";
-        const previous = still && stationary.cached(agent.id, agent.place, phase);
+        const pending = anchor?.offstage && anchor.pending;
+        const previous = still && !pending && stationary.cached(agent.id, agent.place, phase);
         if (previous) {
           const step = walkGait.sample(agent.id, previous, tick);
           return previous.moving ? { ...previous, step, groundDistance: walkGait.distanceOf(agent.id), passing: walkGait.passingOf(agent.id) } : previous;
@@ -204,7 +201,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
         const stopPoses = agent.service ? city.transit?.stopPoses?.get(agent.service) : undefined;
         let pose = streetPose(rider, locate, router, cohort ? undefined : people.get(agent.id), scale, physical, recordedPlaces, cohortDoor, stopPoses, driveSide, roadView?.laneOffsetAt);
         if (pose.mode === "walk" && !pose.offstage) pose.footFlow = footFlowState(agent);
-        if (anchor) {
+        if (anchor && !pending) {
           const spot = home && !agent.place?.includes("/") ? lookup.houseSpot(home, agent.id, minute) : undefined;
           pose = stationary.arrive(agent.place, phase, pose, anchor, spot);
         }
@@ -260,6 +257,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       for (const item of vehicleTraffic) if (typeof item.vehicleId === "string" && (item.driver || item.service) && !item.underground) vehiclePoses.set(item.vehicleId, item);
       const gap = poses.find(p => p["unrouted"]);
       missing = gap ? unroutedWarning(city, gap) : "";
+      return pendingGuests;
     },
     agentPose(id) {
       const p = byId.get(id);
@@ -356,7 +354,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       drawnVehicles = frameVehicles;
       const prepared = walkers.prepare({
         camera,
-        walkers: layer.frame?.crowd?.detail ? visibleWalkers : platformFlows(visibleWalkers, frameVehicles, renderTick),
+        walkers: platformFlows(visibleWalkers, frameVehicles, renderTick, !!layer.frame?.crowd?.detail),
         vehicles: terraceTables.length ? [...frameVehicles, ...terraceTables] : frameVehicles,
         crowd: layer.frame?.crowd,
         walkLinks: layer.frame?.walkLinks, cycleLinks: layer.frame?.cycleLinks,

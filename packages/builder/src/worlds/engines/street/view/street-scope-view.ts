@@ -1,6 +1,6 @@
 // What the street view says about the place it shows: the heading, the line under it, the map's label
 // and the breadcrumb back up the districts.
-import { count, drawIcons } from "@noopolis/ui";
+import { count } from "@noopolis/ui";
 import { iconNode } from "../../../shared/view/index.ts";
 import type { NavRoom } from "../../../shared/layout/index.ts";
 import type { StreetBuilding, StreetSite } from "../layout/street-scene.ts";
@@ -83,5 +83,4 @@ export function renderBreadcrumb(breadcrumb: HTMLElement, trail: readonly ScopeC
   here.setAttribute("aria-current", "page");
   here.textContent = current;
   breadcrumb.replaceChildren(...[...steps, here].flatMap((step, i) => i ? [iconNode("right"), step] : [step]));
-  drawIcons(breadcrumb);
 }

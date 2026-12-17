@@ -1,5 +1,5 @@
 // Resolves population rail portal edge stops to scene poses from the city's baked transit network.
-import { resolvePopulationGroups, type CompilePopulationOptions, type PopulationSettings, type RailOrigin } from "@noopolis/model";
+import { resolvePopulationGroups, type CompilePopulationOptions, type PopulationSettings, type RailConnection, type RailOrigin } from "@noopolis/model";
 import { mergedPopulationSettings } from "./rail-origin-routes.ts";
 import type { ResolvedTransitNetwork } from "../../worlds/contract/index.ts";
 
@@ -40,6 +40,7 @@ export function railBoardPlaces(
   projectPopulationSlug: string | undefined,
   projectSettings: PopulationSettings | undefined,
   network: ResolvedTransitNetwork | undefined,
+  connections: ReadonlyMap<string, RailConnection>,
 ): RailBoardPlace[] {
   if (!network?.lines.length) return [];
   const merged = mergedPopulationSettings(projectPopulationSlug, projectSettings);
@@ -48,7 +49,8 @@ export function railBoardPlaces(
   for (const origin of origins) {
     const at = stopPose(network, origin.board);
     if (!at) continue;
-    places.push({ origin, at });
+    const connection = connections.get(origin.portal);
+    places.push({ origin, at, ...(connection && { connection }) });
   }
   return places;
 }

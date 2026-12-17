@@ -46,7 +46,9 @@ describe("transit consists", () => {
 
   it("draw an Amsterdam tram as its five modules with their door leaves, and leave other vehicles alone", () => {
     const bus = { id: "b", mode: "bus", at: [0, 0, 0] as [number, number, number], scale: PEOPLE_SCALE };
-    const { rest, cars } = transitConsists([tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>), bus], "amsterdam", straight);
+    const stopped = tram([0, .3, 0], { stop: "dam", progress: 0 } as Partial<TrafficPose>);
+    const { rest, cars } = transitConsists([stopped, bus], "amsterdam", straight);
+    expect(new Set(cars.map(car => car.consist))).toEqual(new Set([stopped]));
     expect(rest).toEqual([bus]);
     const bodies = cars.filter((c) => !c.id.endsWith("/door"));
     expect(bodies).toHaveLength(5);
