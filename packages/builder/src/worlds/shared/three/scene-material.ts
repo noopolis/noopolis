@@ -8,6 +8,7 @@ import {
   NoBlending, NotEqualStencilFunc, OneFactor, OneMinusSrcAlphaFactor, RawShaderMaterial, ReplaceStencilOp, SrcAlphaFactor,
   type BufferGeometry, type ShaderMaterialParameters, type Texture, type WebGLRenderer,
 } from "three";
+import { ancientTexture } from "./ancient-texture.ts";
 import { facadeDetailedFragmentShader, facadeFragmentShader, facadeVertexShader } from "./facade-shader.ts";
 import {
   groundDetailedFragmentShader, groundFragmentShader, groundTerrainDetailedFragmentShader,
@@ -40,6 +41,7 @@ out vec3 lightPoint;
 out vec3 smoothNormal;
 flat out float smoothLit;
 flat out float indoorLit;
+flat out float isTraffic;
 uniform float indoorPass;
 ${trafficAttributes}
 ${sceneInkShader}
@@ -55,6 +57,7 @@ void main(){
   // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree.
   bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
   indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
+  isTraffic=trafficPass ? 1. : 0.;
   smoothLit=smoothed?1.:0.;
   smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
   coverage=particleAlpha;
@@ -103,6 +106,7 @@ export class SceneMaterials {
     lightSources: { value: [0, 0] }, lightAccent: { value: [1, 0.07, 0.16] }, viewAway: { value: [0, -1] }, viewTilt: { value: Math.PI / 4 },
     roomLights: { value: new Float32Array(ROOM_LIGHTS * 4) }, roomCount: { value: 0 },
     viewEye: { value: [0, 0, 0, 0] }, waterClock: { value: 0 }, waterWakes: { value: new Float32Array(WAKES * 4) },
+    ancientMaterial: { value: 0 }, ancientTile: { value: null as Texture | null },
   };
   private readonly detail = {
     detailAlb: { value: null as Texture | null }, detailNrm: { value: null as Texture | null }, viewFront: { value: [0, 0.707, 0.707] },
@@ -232,6 +236,11 @@ export class SceneMaterials {
     this.open.set(open);
   }
 
+  setAncientMaterial(profile: number): void {
+    this.light.ancientMaterial.value = profile;
+    if (profile > 0) this.light.ancientTile.value ??= ancientTexture();
+  }
+
   // Models (traffic false) or instanced bodies (traffic true) in one pass; alpha is the blend opacity. Models of a
   // room's inside (`indoor`) take the daylight through its windows (shader-chunks.ts indoorLight).
   model(traffic: boolean, pass: ModelPass, alpha = 1, indoor = false, skin = false): RawShaderMaterial {
@@ -336,6 +345,8 @@ export class SceneMaterials {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.surfaces.dispose();
     this.open.dispose();
+    this.light.ancientTile.value?.dispose();
+    this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0;
     this.fixed.clear();
     this.blends.length = 0;

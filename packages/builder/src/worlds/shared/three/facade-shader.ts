@@ -4,6 +4,8 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
+import { ancientFacadeChunk } from "./ancient-facade-chunks.ts";
+import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -115,10 +117,7 @@ float rand(float a,float b,float c){
   h^=h>>16u;h*=2246822519u;h^=h>>13u;h*=3266489917u;h^=h>>16u;
   return float(h&65535u)/65535.;
 }
-${streetUniforms}
-${masonryChunk}
-${facadeInteriorChunk}
-${detailed ? facadeDetailChunk : ""}
+${streetUniforms}${ancientUniforms}${masonryChunk}${ancientFacadeChunk}${facadeInteriorChunk}${detailed ? facadeDetailChunk : ""}
 // How much of a pixel w wide around x the interval [lo, hi] covers.
 float span(float x,float lo,float hi,float w){return clamp((min(hi,x+.5*w)-max(lo,x-.5*w))/w,0.,1.);}
 ${lodFadeChunk}
@@ -144,6 +143,7 @@ void main(){
   mat3 wFrame=wallFrame(N,point,along);
   vec3 surfN=N;float surfRough=.84,surfCav=1.;
   vec3 wallAlbedo=sampleWallSurface(albedo,N,wFrame,style,seed,along,bay,up,obs,surfN,surfRough,surfCav);
+  if(ancientMaterial>.5&&style<6.5)wallAlbedo=ancientWallSurface(wallAlbedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof);
   vec3 color=sunShade(wallAlbedo,surfN,false,shadowVis);
   if(obs>.001&&sunShadowParams.x>=-0.5&&shadowVis>.05&&style<6.5){
     vec3 H=normalize(viewFront+sunDir);
@@ -151,7 +151,7 @@ void main(){
     color+=sunColor*spec*(.04+.09*(1.-surfRough))*shadowVis*(1.-nightGlow)*obs;
   }` : `float obs=1.-smoothstep(.16,.48,max(wx,wy));
   mat3 wFrame=wallFrame(N,point,along);
-  vec3 wallAlbedo=streetFinish&&style<4.5&&!zinc?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed,stucco):albedo;
+  vec3 wallAlbedo=ancientMaterial>.5&&style<6.5?ancientWallSurface(albedo,vec2(along*bay,up),vec2(wx,wy),seed,style,up,roof):streetFinish&&style<4.5&&!zinc?masonry(albedo,vec2(along*bay,up),vec2(wx,wy),seed,stucco):albedo;
   vec3 color=sunShade(wallAlbedo,N,false,shadowVis);`}
   if(style<.5){
     vec3 outColor=red?mix(mix(vec3(dot(color,vec3(.3,.59,.11))),color,.45),wallAlbedo*1.45,nightGlow):color+wallAlbedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;

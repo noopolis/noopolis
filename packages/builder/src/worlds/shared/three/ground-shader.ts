@@ -5,6 +5,7 @@
 // seven floats: position, colour, and surface (its code plus the laying angle over pi as the fraction). Plain
 // strings and numbers: no three.js import.
 
+import { ancientGroundChunk, ancientUniforms } from "./ancient-ground-chunks.ts";
 import { groundDetailChunk } from "./ground-detail-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { skyFragmentChunk, skyVertexChunk } from "./shader-chunks.ts";
@@ -123,6 +124,8 @@ vec3 basoli(vec2 p,float s){
 // How a pattern of cells this big fades into its average as the pixel grows.
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
+${ancientUniforms}
+${ancientGroundChunk}
 ${pavingChunk}
 ${waterChunk}
 ${canalChunk}
@@ -161,7 +164,10 @@ void main(){
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
-  if(code<.5){
+${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+  if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
+    c=ancientGround(c,code,u,p,px,n,groundN);
+  }else if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
     // The small waves drift on the water's clock; the swells under them hold still.
@@ -289,7 +295,6 @@ void main(){
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
   float shadowVis=1.;
-${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){
     float relief=1.+dot(surfN-vec3(0.,1.,0.),sunDir)*1.15*shadowVis*(1.-nightGlow);

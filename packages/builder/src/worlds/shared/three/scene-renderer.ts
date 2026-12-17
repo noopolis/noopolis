@@ -268,6 +268,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const reflecting = canal.begin(frame, look);
       visibility.begin(frame, disableOcclusion || isPixel);
       instances.active = visibility.active;
+      materials.setAncientMaterial(frame.backdrop?.ancientMaterial ?? 0);
       if (frame.backdrop) {
         for (const draw of frame.backdrop.shadowTiles ?? []) collect(draw, true);
         materials.setFacadeMode(frame.backdrop.facadeMode ?? 0, frame.backdrop.openWindows);

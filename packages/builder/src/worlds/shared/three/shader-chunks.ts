@@ -2,6 +2,8 @@
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader } from "../layout/index.ts";
+import { ancientUniforms } from "./ancient-ground-chunks.ts";
+import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { sunFragmentChunk } from "./sun-chunks.ts";
 import { roomLightChunk } from "./room-light-chunks.ts";
@@ -169,6 +171,7 @@ in vec3 lightPoint;
 in vec3 smoothNormal;
 flat in float smoothLit;
 flat in float indoorLit;
+flat in float isTraffic;
 uniform vec2 viewAway;
 uniform float viewTilt;
 #ifdef STOREY_CUT
@@ -189,6 +192,8 @@ ${indoorChunk}
 ${roomLightChunk}
 ${lodFadeChunk}
 ${roofCoverChunk}
+${ancientUniforms}
+${ancientSurfaceChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
@@ -211,6 +216,7 @@ void main(){
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
   vec3 ink=roofCover>.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+  if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;

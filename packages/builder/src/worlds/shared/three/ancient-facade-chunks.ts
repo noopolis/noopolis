@@ -1,0 +1,138 @@
+// GLSL3 helper chunks for Imperial Rome (AD 320, ancientMaterial == 1) and Classical Athens (c. 400 BC,
+// ancientMaterial == 2) wall and facade materials. Plain strings: no three.js import.
+// Sources:
+// - Rome AD 320 masonry: opus latericium / testaceum (3.5-5 cm thick flat Roman facing bricks with 1.5-2.5 cm
+//   pozzolana-lime mortar and periodic bipedales bonding courses), Constantinian opus vittatum mixtum (alternating
+//   tufa block and brick bands), and tectorium lime-pozzolana plaster with earth-pigment red-ochre / opus signinum
+//   ground-floor dadoes (Ostia Antica insulae; Vitruvius VII; Lancaster / DeLaine / LTUR).
+// - Classical Athens c. 400 BC masonry: sun-dried mudbrick (plinthoi) over a 0.5-1.0 m Attic limestone rubble socle
+//   (lithologema), coated in coarse lime plaster (koniamata) in off-white, buff or muted earth ochre; civic/temple
+//   walls in Pentelic marble or stuccoed poros limestone ashlar (ASCSA Agora XIV; Olynthos & Areopagus excavations).
+// Uncertainty:
+// - Exact share of exposed brick vs plastered insulae in AD 320 Rome is debated; we preserve each building's
+//   assigned wall palette hue (terracotta -> brick/vittatum, buff/ochre -> lime plaster, pale stone -> ashlar).
+// - Exterior domestic pigment saturation in Classical Athens is poorly preserved; dado washes stay muted earth tones.
+
+export const ancientFacadeChunk = `
+// Distance-filtered material surface for Imperial Rome (1) and Classical Athens (2) facades.
+vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float style, float up, float roof) {
+  float fp = max(footprint.x, footprint.y);
+  float nearWall = 1.0 - smoothstep(0.06, 0.26, fp);
+  float fineWall = 1.0 - smoothstep(0.025, 0.095, max(footprint.y, footprint.x * 0.45));
+  if (nearWall <= 0.001) return paint;
+
+  bool isRome = ancientMaterial < 1.5;
+  vec2 origin = fract(seed * vec2(0.31, 0.53));
+  vec4 brickTex = texture(ancientTile, p / vec2(1.10, 0.96) + vec2(origin.x, 0.0));
+  vec4 plasterTex = texture(ancientTile, p * vec2(0.34, 0.28) + origin);
+  float fineGrit = texture(ancientTile, p * 1.45 + origin * 0.5).r - 0.5;
+  float mottle = plasterTex.g - 0.5;
+  float sat = max(paint.r, max(paint.g, paint.b)) - min(paint.r, min(paint.g, paint.b));
+  float luma = dot(paint, vec3(0.299, 0.587, 0.114));
+  vec3 result = paint;
+
+  if (isRome) {
+    // Identify Roman brick (warm terracotta), lime-pozzolana plaster (ochre/buff), or travertine/marble ashlar.
+    bool isBrick = (paint.r - paint.b) > 0.16 && (paint.r - paint.g) > 0.08 && luma < 0.72 && style < 3.5;
+    bool isAshlar = style > 3.5 || (sat < 0.11 && luma > 0.58);
+
+    if (isBrick) {
+      // Constantinian opus vittatum mixtum (~26% of brick walls): alternating bands of pale tufa blocks and brick.
+      bool vittatum = rand(seed, 7.0, 19.0) < 0.26;
+      float bandY = mod(up, 0.42);
+      bool tufaBand = vittatum && bandY > 0.24;
+      vec3 clay = paint * (0.84 + 0.34 * brickTex.b + 0.10 * fineGrit);
+      // Warm pale pozzolana-lime mortar bed.
+      vec3 mortar = paint * 0.52 + vec3(0.34, 0.31, 0.26);
+      vec3 brickFace = mix(clay, mortar, brickTex.a * 0.85);
+      // Periodic horizontal bipedales bonding course every ~0.62 u (~1.5 m).
+      float bondLine = 1.0 - smoothstep(0.008, 0.024, abs(fract(up / 0.62) - 0.5) * 0.62);
+      brickFace = mix(brickFace, mortar * 0.96, bondLine * 0.45);
+      if (tufaBand) {
+        vec2 tq = vec2(p.x / 0.22 + floor(up / 0.42) * 0.5, (bandY - 0.24) / 0.18);
+        vec2 tf = fract(tq);
+        float te = min(min(tf.x, 1.0 - tf.x) * 0.22, min(tf.y, 1.0 - tf.y) * 0.18);
+        float tJoint = 1.0 - smoothstep(0.006, 0.014, te);
+        float tTone = rand(seed, floor(tq.x), floor(up / 0.42));
+        vec3 tufa = vec3(0.70, 0.63, 0.52) * (0.88 + 0.20 * tTone + 0.10 * fineGrit);
+        brickFace = mix(tufa, mortar, tJoint * 0.78);
+      }
+      result = mix(paint, brickFace, fineWall);
+    } else if (isAshlar) {
+      // Coursed Tiburtine travertine / marble ashlar blocks (~0.45 x 0.24 u).
+      float row = floor(up / 0.24);
+      vec2 aq = vec2(p.x / 0.46 + 0.5 * mod(row, 2.0), up / 0.24);
+      vec2 af = fract(aq);
+      float ae = min(min(af.x, 1.0 - af.x) * 0.46, min(af.y, 1.0 - af.y) * 0.24);
+      float aJoint = 1.0 - smoothstep(0.005, 0.013, ae);
+      float aTone = rand(seed, floor(aq.x), row);
+      float vein = texture(ancientTile, vec2(p.x * 0.30 + aTone, up * 1.6)).g - 0.5;
+      vec3 block = paint * (0.92 + 0.14 * aTone + 0.08 * vein + 0.09 * fineGrit);
+      result = mix(paint, block * (1.0 - 0.28 * aJoint), fineWall);
+    } else {
+      // Roman tectorium lime-pozzolana plaster with organic mottling & optional ground-floor red-ochre dado.
+      float crack = smoothstep(0.76, 0.90, brickTex.a) * smoothstep(0.55, 0.75, plasterTex.g);
+      vec3 plaster = paint * (0.94 + 0.16 * mottle + 0.11 * fineGrit) * (1.0 - 0.12 * crack * fineWall);
+      if (style < 3.5 && rand(seed, 5.0, 13.0) < 0.48) {
+        float dadoH = 0.64 + 0.14 * rand(seed, 2.0, 9.0);
+        float dado = 1.0 - smoothstep(dadoH - 0.03, dadoH + 0.03, up);
+        // Muted iron-oxide sinopis / opus signinum waterproof lower band.
+        vec3 dadoCol = mix(paint * vec3(0.84, 0.66, 0.56), vec3(0.62, 0.34, 0.25), 0.45) * (0.92 + 0.14 * mottle);
+        plaster = mix(plaster, dadoCol, dado * 0.82);
+      }
+      result = plaster;
+    }
+
+    // Organic capillary damp & street grime at wall foot + subtle rainwater wash under eaves.
+    float damp = 1.0 - smoothstep(0.0, 0.24 + 0.42 * plasterTex.g, up);
+    float eaveWash = 1.0 - smoothstep(0.0, 0.34, max(roof - up, 0.0));
+    result *= (1.0 + 0.14 * mottle - 0.22 * damp - 0.09 * eaveWash);
+  } else {
+    // Classical Athens (c. 400 BC): Attic limestone rubble socle + lime-plastered mudbrick or poros/marble ashlar.
+    bool isAshlar = style > 3.5 || (sat < 0.10 && luma > 0.66);
+    if (isAshlar) {
+      float row = floor(up / 0.24);
+      vec2 aq = vec2(p.x / 0.48 + 0.5 * mod(row, 2.0), up / 0.24);
+      vec2 af = fract(aq);
+      float ae = min(min(af.x, 1.0 - af.x) * 0.48, min(af.y, 1.0 - af.y) * 0.24);
+      float aJoint = 1.0 - smoothstep(0.004, 0.011, ae);
+      float aTone = rand(seed, floor(aq.x), row);
+      // Warm Pentelic honey-gold patina variation on dressed marble/poros blocks.
+      vec3 block = paint * mix(vec3(0.97, 0.96, 0.94), vec3(1.04, 1.01, 0.95), aTone) * (0.93 + 0.12 * mottle + 0.08 * fineGrit);
+      result = mix(paint, block * (1.0 - 0.24 * aJoint), fineWall);
+    } else {
+      // Hand-troweled coarse lime plaster (koniamata) over mudbrick (plinthoi).
+      float wash = texture(ancientTile, p * vec2(0.18, 0.22) + origin).g - 0.5;
+      vec3 plaster = paint * (0.93 + 0.18 * mottle + 0.10 * wash + 0.11 * fineGrit);
+      // Occasional warm Attic ochre lower dado on courtyard oikoi (~30%).
+      if (style < 3.5 && rand(seed, 9.0, 23.0) < 0.30) {
+        float dado = 1.0 - smoothstep(0.68, 0.74, up);
+        plaster = mix(plaster, plaster * vec3(0.94, 0.82, 0.68), dado * 0.65);
+      }
+      // Dressed/polygonal Attic grey-buff limestone socle (lithologema, bottom ~0.36 u = ~0.86 m).
+      if (style < 3.5) {
+        float socleH = 0.34 + 0.08 * rand(seed, 3.0, 17.0);
+        float socleMask = 1.0 - smoothstep(socleH - 0.02, socleH + 0.02, up);
+        float sRow = floor(up / 0.13);
+        vec2 sq = vec2(p.x / 0.26 + 0.45 * mod(sRow, 2.0), up / 0.13);
+        vec2 sf = fract(sq);
+        float se = min(min(sf.x, 1.0 - sf.x) * 0.26, min(sf.y, 1.0 - sf.y) * 0.13);
+        float sJoint = (1.0 - smoothstep(0.005, 0.013, se)) * fineWall;
+        float sTone = rand(seed, floor(sq.x), sRow + 11.0);
+        vec3 stoneCol = mix(paint * 0.80, vec3(0.66, 0.62, 0.55), 0.58) * (0.86 + 0.24 * sTone + 0.12 * fineGrit);
+        stoneCol *= 1.0 - 0.34 * sJoint;
+        plaster = mix(plaster, stoneCol, socleMask);
+      }
+      result = plaster;
+    }
+
+    // Pale Attic limestone dust splashback at wall foot + subtle rain wash under eaves.
+    float dustFoot = 1.0 - smoothstep(0.0, 0.18 + 0.26 * plasterTex.g, up);
+    float eaveWash = 1.0 - smoothstep(0.0, 0.30, max(roof - up, 0.0));
+    result = mix(result, vec3(0.76, 0.70, 0.59), dustFoot * 0.18);
+    result *= 1.0 - 0.08 * eaveWash;
+  }
+
+  return mix(paint, result, nearWall);
+}
+`;

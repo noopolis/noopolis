@@ -85,6 +85,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const detailCeiling = streetDetailCeiling(map);
   const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
   const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
+  const ancientMaterial: 1 | 2 | undefined = map.city === "rome" ? 1 : map.city === "athens" ? 2 : undefined;
   const buildingDetail = classical || streetscape?.portenoPavement;
   const effectiveDetailCeiling = buildingDetail ? GROUND_Y + top : detailCeiling;
   const nearDetails = buildingDetail
@@ -157,6 +158,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       quayGreen: palette.quayShadow.color[1], dutchBrick: palette === AMSTERDAM_GROUND,
     } }),
     ...(facadeMode && { facadeMode }),
+    ...(ancientMaterial && { ancientMaterial }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {

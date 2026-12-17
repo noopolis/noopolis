@@ -78,6 +78,7 @@ export interface Backdrop {
   readonly sunken?: SunkenWater;
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
+  readonly ancientMaterial?: 1 | 2;
   readonly streetSurface?: StreetSurface;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
   horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;

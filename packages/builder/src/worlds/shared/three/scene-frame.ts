@@ -151,6 +151,7 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   sunken?: SunkenWater;
   facadeMode?: number;
+  ancientMaterial?: 1 | 2;
   streetSurface?: StreetSurface;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
