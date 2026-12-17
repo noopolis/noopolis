@@ -2,7 +2,7 @@
 // (walls, Eridanos, Panathenaic Way, Mint) are in athens-geography.ts, sources in docs/cities/athens/topography.md.
 // Writes packages/registry/cities/athens/map.json and settles it into settled.json.
 //   node --conditions=noopolis-source packages/builder/scripts/city-map-generate-athens.ts
-import { countryside } from "./city-map-countryside.ts";
+import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition, projectAreas } from "@noopolis/model";
 import {
