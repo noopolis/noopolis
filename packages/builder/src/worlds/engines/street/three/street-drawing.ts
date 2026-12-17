@@ -22,6 +22,7 @@ import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts"
 // A real-map scene also carries the map buildings one may look into, its train sheds, and landmark night effects.
 export type DrawnStreetScene = StreetScene<CityMesh> & {
   visits?: MapVisits;
+  panBounds?: StreetScene["bounds"];
   sheds?: TrafficItem[];
   landmarkEffects?: DrawnLandmarkEffect[];
 };
@@ -44,7 +45,9 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   if (drawn.mapSkip && drawn.mapCity) {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
-    const city = drawn.mapCity, overview = cityOverview(city), backdrop = cityBackdrop(map, drawn.mapSkip);
+    const city = drawn.mapCity, overview = cityOverview(city);
+    const backdrop = cityBackdrop(map, drawn.mapSkip, { framed: !!(overview || drawn.frame || drawn.mapArea) });
+    if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
     drawn.mesh.backdrop = overview
       ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })

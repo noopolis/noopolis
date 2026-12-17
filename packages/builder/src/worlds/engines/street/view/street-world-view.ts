@@ -188,14 +188,14 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const pointed = ui.cityTarget ? buildings.get(ui.cityTarget) ?? visits.get(ui.cityTarget) : undefined;
     floors.cameraFloor(pointed, floorIndex(pointed));
-    const sky = (): SceneCamera => keepPan(homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
+    const sky = (): SceneCamera => keepPan(city.panBounds ?? homeBounds, ui.orbitPan, () => makeCamera(ui, scopeBounds, scopeHeight), flight.active || !!tour?.active || !!ui.captureFov);
     const agentPt = follow.agentPoint() ?? story?.focus();
     // A street eye (a real perspective) passes the follow's framing by; the sky's axis camera is framed round the people.
     const { view, sections, moving } = framePeople(shots.view(w, h, sky) ?? sky(), agentPt, live.walkers(), pointed?.id ?? target?.id);
     camera = view;
     pane.dataset["camera"] = cameraKey(view); // the projection, as the layout preview stamped it (contract/preview.ts)
     worldFit = scopeBounds === homeBounds && !target ? view.fit : cityCamera(homeBounds, city.height, ui, w, h, ui.cityPlan).fit;
-    outerFit = Math.min(worldFit, mesh.backdrop?.extent ? cityCamera([...mesh.backdrop.extent], city.height, ui, w, h, ui.cityPlan).fit : worldFit); // a paged city zooms out to its whole backdrop
+    outerFit = Math.min(worldFit, mesh.backdrop?.extent ? cityCamera([...mesh.backdrop.extent], city.height, ui, w, h, ui.cityPlan).fit : worldFit);
     const previous = overlay?.id ? buildings.get(overlay.id) ?? visits.get(overlay.id) : undefined;
     let near = cutawayTarget({ pointed, target, previous }, flight.active);
     if (landmark) {

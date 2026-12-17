@@ -8,6 +8,8 @@ import type { CityMap, MapHorizon } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
+import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
+import { riverVertices } from "./city-horizon-river.ts";
 import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
 
 const PLAIN_LOW: Rgb = rgb("#889158");
@@ -129,10 +131,10 @@ function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
 }
 
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
-export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
-  const hz: MapHorizon | undefined = map.horizon;
+export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | null {
   if (!hz || hz.cols < 2 || hz.rows < 2) return null;
-  const { cols, rows, bounds, heights, biomes } = hz;
+  const { cols, rows, bounds, biomes } = hz;
+  const heights = hz.heights.slice();
   const [x0, x1, z0, z1] = bounds;
   const [ml, mr, mn, mf] = map.bounds;
   const dx = (x1 - x0) / (cols - 1), dz = (z1 - z0) / (rows - 1);
@@ -140,6 +142,23 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
 
   let maxH = 1;
   for (let i = 0; i < heights.length; i++) if (heights[i]! > maxH) maxH = heights[i]!;
+
+  // Join the regional survey to the detailed city before computing normals. Sample
+  // once per post, not once for every triangle that shares it.
+  if (map.hasTerrain) {
+    for (let r = 0; r < rows; r++) {
+      const z = z0 + r * dz, cz = Math.max(mn, Math.min(mf, z));
+      for (let c = 0; c < cols; c++) {
+        const x = x0 + c * dx, cx = Math.max(ml, Math.min(mr, x));
+        const distance = Math.hypot(x - cx, z - cz);
+        if (distance >= 90) continue;
+        const t = distance / 90, blend = t * t * (3 - 2 * t);
+        const h = map.groundOffset(cx, cz) - (distance < 2 ? .15 : 0);
+        const i = r * cols + c;
+        heights[i] = h + (heights[i]! - h) * blend;
+      }
+    }
+  }
 
   // Smooth unit normals via central finite differences.
   const normals = new Float32Array(cols * rows * 3);
@@ -162,6 +181,7 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
 
   // Precompute per-grid-vertex colours and surface codes, feathering into the city's land colour at map.bounds.
   const landColor = groundPalette(map.city).land.color;
+  const spec = terrainColorSpec(map, landColor);
   const landSurface = surfaceOf(groundPalette(map.city).land.surface);
   const colors = new Float32Array(cols * rows * 4);
   for (let r = 0; r < rows; r++) {
@@ -183,7 +203,8 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
       if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
         const t = edgeDist / 120;
         const blend = t * t * (3 - 2 * t);
-        color = mix(landColor, styled.color, blend);
+        const local = vertexTerrainColor(heights[idx]!, [normals[idx * 3]!, ny, normals[idx * 3 + 2]!], spec, landColor);
+        color = mix(local, styled.color, blend);
         if (edgeDist < 32) surface = landSurface;
       }
       const o = idx * 4;
@@ -194,28 +215,37 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
-  // Keep the floor continuous under map.bounds so perspective-matched horizon views never reveal a seam.
-  const quadCount = (rows - 1) * (cols - 1);
+  // Keep the floor continuous under map.bounds while the city tiles load.
+  // Two extra rows around the survey. Ease out to a level plain first, then extend that
+  // plane beyond even a shallow orbit. Only this separate depth pass needs the extra reach.
+  const limit = 50000;
+  const extra = (d: number) => Math.sign(d) * (Math.abs(d) === 2 ? limit : 800);
+  const quadCount = (rows + 3) * (cols + 3);
   const vertices = new Float32Array(quadCount * 6 * terrainGroundFloats);
   let at = 0;
   const push = (c: number, r: number): void => {
-    const idx = r * cols + c;
-    const x = x0 + c * dx, z = z0 + r * dz;
-    const cx = Math.max(ml, Math.min(mr, x));
-    const cz = Math.max(mn, Math.min(mf, z));
-    const edgeDist = Math.hypot(x - cx, z - cz);
-    let h = heights[idx]!;
-    if (map.hasTerrain && edgeDist < 90) {
-      const t = edgeDist / 90;
-      const s = t * t * (3 - 2 * t);
-      const cityH = map.groundOffset(cx, cz) - (edgeDist < 2 ? 0.15 : 0);
-      h = cityH + (h - cityH) * s;
-    }
-    const y = GROUND_Y + h;
+    const col = Math.min(cols - 1, Math.max(0, c)), row = Math.min(rows - 1, Math.max(0, r));
+    const idx = row * cols + col;
+    const ring = Math.max(Math.abs(c - col), Math.abs(r - row));
+    const x = x0 + col * dx + extra(c - col);
+    const z = z0 + row * dz + extra(r - row);
+    const y = GROUND_Y + (ring ? 0 : heights[idx]!);
     const co = idx * 4, no = idx * 3;
     vertices[at++] = x;
     vertices[at++] = y;
     vertices[at++] = z;
+    if (ring) {
+      const sea = biomes[idx] === 1;
+      const color = sea ? SEA_DEEP : PLAIN_DRY;
+      vertices[at++] = color[0];
+      vertices[at++] = color[1];
+      vertices[at++] = color[2];
+      vertices[at++] = sea ? Surface.water : Surface.grass;
+      vertices[at++] = 0;
+      vertices[at++] = 1;
+      vertices[at++] = 0;
+      return;
+    }
     vertices[at++] = colors[co]!;
     vertices[at++] = colors[co + 1]!;
     vertices[at++] = colors[co + 2]!;
@@ -239,9 +269,22 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
     }
   }
 
+  for (let r = -2; r <= rows; r++) {
+    for (let c = -2; c <= cols; c++) {
+      if (r >= 0 && r < rows - 1 && c >= 0 && c < cols - 1) continue;
+      push(c, r); push(c, r + 1); push(c + 1, r + 1);
+      push(c, r); push(c + 1, r + 1); push(c + 1, r);
+    }
+  }
+  const water = riverVertices(hz, vertices, groundPalette(map.city).water.color);
+  const surface = water.length ? new Float32Array(at + water.length) : vertices;
+  if (water.length) {
+    surface.set(vertices);
+    surface.set(water, at);
+  }
   const structures = hz.features
     ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(hz, x, z))
     : undefined;
-  const reach = Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  return { vertices, ...(structures && structures.length > 0 && { structures }), reach };
+  const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
+  return { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
 }

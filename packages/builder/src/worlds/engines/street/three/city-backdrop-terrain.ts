@@ -33,7 +33,7 @@ const smooth01 = (x: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
+export function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
   const style = findCityById(map.city)?.definition.terrain?.style;
   if (!style) return null;
   return {
@@ -45,7 +45,7 @@ function terrainColorSpec(map: CityMap, fallback: Rgb): TerrainColors | null {
   };
 }
 
-function vertexTerrainColor(h: number, n: readonly [number, number, number], spec: TerrainColors | null, fallback: Rgb): Rgb {
+export function vertexTerrainColor(h: number, n: readonly [number, number, number], spec: TerrainColors | null, fallback: Rgb): Rgb {
   if (!spec) return fallback;
   const elevT = smooth01((h / spec.maxOffset - 0.12) / 0.58);
   const baseCol = lerpRgb(spec.base, spec.mid, elevT);
