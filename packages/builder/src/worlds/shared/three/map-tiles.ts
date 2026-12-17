@@ -10,8 +10,9 @@
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
 import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { viewMeshShare } from "./impostor-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
-import { MapTile, TileBuilds, type TileData } from "./map-tile.ts";
+import { MapTile, Resident, TileBuilds, type TileData } from "./map-tile.ts";
 
 export { MapTile, levelSteps, type TileData, type TileSpan } from "./map-tile.ts";
 
@@ -107,8 +108,6 @@ export interface TileOptions {
   now?: () => number;
 }
 
-interface Resident { tile: MapTile; used: number }
-
 // Keys pack the level over the tile's place in it.
 const LEVEL = 1 << 22;
 // Tiles in a level from which only those under the view are tested.
@@ -180,11 +179,9 @@ export class MapTiles {
     }
     const tiles = new Set<MapTile>(), first: number[] = [], later: number[] = [];
     const drawn = new Map<number, MapTile>(), seen = new Set<number>(), levels = new Set<number>();
-    const use = (key: number): MapTile | undefined => {
-      const held = this.resident.get(key);
-      if (held) held.used = frame;
-      return held?.tile;
-    };
+    const distant = viewMeshShare(view.scale, view.front[1]) < 1;
+    const use = (key: number): MapTile | undefined =>
+      this.resident.get(key)?.use(frame, distant, view.perspective ? 0 : view.scale);
     const draw = (key: number, tile: MapTile | undefined): void => void (tile && tiles.add(tile) && drawn.set(key, tile));
     // A real eye sees near ground large and far ground small: a level draws over the stretch of distance its zoom range
     // spans there (eyeScale), instead of everywhere at once.
@@ -282,12 +279,12 @@ export class MapTiles {
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
-      const tile = new MapTile(level, column, row, data, 10, this.source.groundFloats ?? 7);
+      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, this.source.levels[level]!.until);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
-      this.resident.set(key, { tile, used: frame });
-      this.total += tile.vertices;
+      this.resident.set(key, held);
+      this.total += held.tile.vertices;
       full = this.evict(frame, released);
     }
     // With every tile in view built, the source takes a step of what its tiles will want next.
@@ -309,7 +306,8 @@ export class MapTiles {
 
   // Every tile still held, now dropped.
   clear(): MapTile[] {
-    const tiles = [...this.resident.values()].map((held) => held.tile);
+    const tiles: MapTile[] = [];
+    for (const held of this.resident.values()) held.release(tiles);
     this.resident.clear();
     this.building.clear();
     this.fades?.clear();
@@ -340,7 +338,7 @@ export class MapTiles {
       if (this.total <= this.budget && frame - held.used <= this.idle) break;
       this.resident.delete(key);
       this.total -= held.tile.vertices;
-      released.push(held.tile);
+      held.release(released);
     }
     return this.total > this.budget;
   }

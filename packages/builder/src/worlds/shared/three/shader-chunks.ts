@@ -140,12 +140,13 @@ void sceneInk(vec3 color) {
 // lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
 export const lodFadeChunk = `uniform float lodFade;
 const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-bool lodHidden(){
-  if(lodFade>=1.) return false;
+bool lodHidden(float share){
+  if(share>=1.) return false;
   ivec2 p=ivec2(gl_FragCoord.xy)&3;
   float d=(LOD_ORDER[p.y*4+p.x]+.5)/16.;
-  return lodFade>=0. ? d>=lodFade : d<1.+lodFade;
-}`;
+  return share>=0. ? d>=share : d<1.+share;
+}
+bool lodHidden(){return lodHidden(lodFade);}`;
 
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
@@ -198,7 +199,11 @@ void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
 #endif
+#ifdef INSTANCE_FADE
+  if(lodHidden(coverage)) discard;
+#else
   if(lodHidden()) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){

@@ -7,7 +7,7 @@ import { BufferAttribute, BufferGeometry, InterleavedBuffer, InterleavedBufferAt
 // Attribute name and its float count, in the order they sit in each vertex.
 export type VertexLayout = readonly (readonly [name: string, size: number])[];
 
-import type { Span } from "./scene-frame.ts";
+import type { Span, Vertices } from "./scene-frame.ts";
 
 // Ranges drawn whole, or around the vertex spans (in order, apart) left out of them.
 export function around(ranges: VertexRanges, count: number, holes: readonly Span[]): BufferGeometry[] {
@@ -105,5 +105,41 @@ export class VertexRanges {
       offset += size;
     }
     return geometry;
+  }
+}
+
+// An array keeps the layout it was first drawn with. Release its GPU buffers after 30 idle frames.
+export class ModelRanges {
+  private readonly layout: VertexLayout;
+  private readonly models = new Map<Vertices, { ranges: VertexRanges; last: number }>();
+  private frame = 0;
+
+  constructor(layout: VertexLayout) { this.layout = layout; }
+  begin(): void { this.frame++; }
+
+  get(vertices: Vertices, layout = this.layout): VertexRanges {
+    let entry = this.models.get(vertices);
+    if (!entry) {
+      const ranges = new VertexRanges(layout);
+      ranges.load(vertices);
+      this.models.set(vertices, entry = { ranges, last: -1 });
+    }
+    if (entry.last !== this.frame) {
+      entry.last = this.frame;
+      entry.ranges.begin();
+    }
+    return entry.ranges;
+  }
+
+  end(): void {
+    for (const [vertices, entry] of this.models) if (this.frame - entry.last > 30) {
+      entry.ranges.release();
+      this.models.delete(vertices);
+    }
+  }
+
+  dispose(): void {
+    for (const { ranges } of this.models.values()) ranges.release();
+    this.models.clear();
   }
 }

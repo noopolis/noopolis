@@ -65,7 +65,7 @@ export class TreeDraws {
     if (entry && entry.instances === instances && same(entry.trees, group.trees) && same(entry.coverage, group.coverage)) return entry.geometry;
     if (!entry || entry.capacity < group.trees.length) {
       entry?.geometry.dispose();
-      entry = create(group.model, 2 ** Math.ceil(Math.log2(Math.max(16, group.trees.length))));
+      entry = instanceStream(group.model, 2 ** Math.ceil(Math.log2(Math.max(16, group.trees.length))));
       this.entries.set(group.model, entry);
     }
     const data = entry.stream.array;
@@ -86,11 +86,13 @@ export class TreeDraws {
   }
 }
 
-function create(model: Vertices, capacity: number): Entry {
+export function instanceStream(model: Vertices, capacity: number, fade = false): Entry {
   const geometry = new InstancedBufferGeometry(), vertices = new InterleavedBuffer(model, 6);
   geometry.setAttribute("position", new InterleavedBufferAttribute(vertices, 3, 0));
   geometry.setAttribute("color", new InterleavedBufferAttribute(vertices, 3, 3));
-  const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * trafficInstanceFloats), trafficInstanceFloats, 1);
+  const stride = trafficInstanceFloats + Number(fade);
+  const stream = new InstancedInterleavedBuffer(new Float32Array(capacity * stride), stride, 1);
+  if (fade) geometry.setAttribute("particleAlpha", new InterleavedBufferAttribute(stream, 1, trafficInstanceFloats));
   stream.setUsage(DynamicDrawUsage);
   for (const [name, size, offset] of [["itemAtScale", 4, 0], ["itemTurnStep", 3, 4], ["itemInk", 3, 7], ["itemRoom", 1, 10], ["itemDeformation", 3, 11],
     ["itemGait", 2, 14], ["itemPaletteA", 4, 16], ["itemPaletteB", 4, 20], ["itemIdle", 4, 24]] as const)

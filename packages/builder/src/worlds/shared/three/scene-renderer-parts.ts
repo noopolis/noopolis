@@ -1,3 +1,4 @@
+import type { FarField } from "./far-field.ts";
 import type { TileDraw, Span } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
@@ -76,7 +77,7 @@ export function paintTile(
   draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
   visibility: TileOcclusion, casters: ShadowCaster[] | null,
   emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
-  order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
+  far?: FarField, order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
 ): void {
   const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
   if (!count) return;
@@ -84,7 +85,10 @@ export function paintTile(
     for (const [from, to] of spans) emit(ranges.range(from, to - from), material, false, ghost);
     return;
   }
-  const holes = visibility.active ? visibility.holes(draw, kind, spans) : spans;
+  // Cards replace the camera pass only. Keep the entire landmark for shadows.
+  const visible = far?.active && draw.tile.landmarks.length && !spans.length && !draw.sections?.length && (draw.fade ?? 1) === 1
+    ? far.landmarks(draw.tile, ranges, emit) : spans;
+  const holes = visibility.active ? visibility.holes(draw, kind, visible) : visible;
   const bounds = visibility.casterBounds(draw.tile, kind);
   if (!spans.length && !holes.length) {
     const geometry = ranges.range(0, count);
