@@ -50,6 +50,8 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       framed: !!(overview || drawn.frame || drawn.mapArea), interiors: drawn.mapInteriors,
     });
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
+    // A close opening frame sets the initial zoom. Dragging can still reach the mapped streets.
+    else if (drawn.frame && !drawn.mapArea) drawn.panBounds = [...map.bounds];
     // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
     drawn.mesh.backdrop = overview
       ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
