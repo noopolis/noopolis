@@ -195,8 +195,10 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     if (free && placeButton.dataset["target"] !== target.id) placeButton.dataset["target"] = target.id;
     drawnAt = performance.now();
     const low = Math.floor(nav.position), count = target?.plan.floors.length ?? 0;
+    // Follow can orbit away from the controls to clear a street. Cut the walls facing the drawn camera.
+    const yaw = agent && !camera.perspective ? Math.atan2(camera.front[0], camera.front[2]) : state.yaw;
     waiting = !!target && !!amount && !cut.ready(target, [low, Math.round(nav.position), ...(nav.position > low ? [low + 1] : [])]
-      .filter((i) => i >= 0 && i < count), state.yaw, state.cityPlan, camera.scale, prepareFloor);
+      .filter((i) => i >= 0 && i < count), yaw, state.cityPlan, camera.scale, prepareFloor);
     if (waiting) drawAgain();
     closing(target && amount ? target.id : null);
     if (!target || !amount || (waiting && last?.id !== target.id)) {
@@ -204,7 +206,7 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
       if (labels) labels.style.opacity = "1";
       return last = null;
     }
-    if (!waiting || !last) last = opened(target, amount, agent);
+    if (!waiting || !last) last = opened(target, amount, agent, yaw);
     const inside = camera.perspective?.walkingTo && camera.perspective.eye[1]! <= last.inside.ceiling;
     outlines(camera, inside ? [] : last.walls);
     // Keep the front walls and roof around an eye inside the cutaway. Leave the floor mesh and its hidden seats intact.
@@ -218,9 +220,9 @@ export function cityFloorView(space: HTMLElement, state: StreetUi, cut: ReturnTy
     return last;
   }
   // The open building's floors at the navigation's position, blended between two while it moves.
-  function opened(target: StreetBuilding, amount: number, agent: readonly [number, number, number] | undefined) {
+  function opened(target: StreetBuilding, amount: number, agent: readonly [number, number, number] | undefined, yaw: number) {
     const read = (i: number): ReadFloor => {
-      const floor = cut(target, i, amount, state.yaw, state.cityPlan);
+      const floor = cut(target, i, amount, yaw, state.cityPlan);
       if (!floor) throw new Error("No floor " + i + " in " + target.id);
       return { ...floor, stairs: numbered(floor.stairs) };
     };

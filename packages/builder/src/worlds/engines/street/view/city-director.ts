@@ -224,9 +224,8 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
       ahead = null;
       if (plan) begin(plan);
     }
-    // Between moments the camera holds still where it is; while no one followed is about to do anything, time runs fast.
+    // Keep the last subject in view across a gap. Stopping here shuts the roof over an indoor resident.
     if (!current) {
-      aim(null, now);
       pane.dataset["tourFraming"] = "waiting";
       speed(plot.cast.length > 0 && plot.idle(raw));
       return story.playing(fast ? "A little later…" : "Watching the city");
@@ -252,7 +251,7 @@ export function cityDirector({ pane, ui, project, transit, offer, follow, look, 
       const landed = !!current.block;
       close();
       if (landed && told >= TOUR_CHAPTERS) return finish();
-      step(now);
+      // Choose again on the next timer tick. Stale chapters must not recurse on the same frame.
     }
   }
   function land(playing: Playing, caption: string): void {
