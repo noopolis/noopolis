@@ -22,8 +22,6 @@ import type { ActorPose, FollowEntry, StreetUi } from "./street-view-types.ts";
 const SKY_FOV = 14, GLIDE_MS = 1100, FAR = 420, SETTLED = 1e-3;
 // How long an inset holds after it was last asked for: the tour asks while its card shows, and the view lets go after.
 const INSET_MS = 1000;
-// How long a tour's shot may stay walled in before it gives way to the sky.
-const BOXED_MS = 500;
 // Length, half width and height of each kind of vehicle, in units, for shots of it and for keeping the eye out of it.
 const SIZES: Readonly<Record<string, readonly [number, number, number]>> = {
   tram: [10, .55, 1.5], bus: [5.2, .55, 1.45], train: [26, .6, 1.8], rail: [26, .6, 1.8], subway: [22, .6, 1.7], ferry: [9, 1.2, 1.4],
@@ -85,7 +83,7 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
   const { ui, city, signal } = d, scale = city.residentScale ?? 1;
   const map = city.mapCity ? cityMapFor(city.mapCity, city.mapArea) : undefined;
   let mode: ShotMode = "sky", placed: { walk: Vec3; ride: Vec3 } | null = null;
-  let inset = 0, insetAt = -Infinity, lift = 0, boxedAt: number | undefined;
+  let inset = 0, insetAt = -Infinity, lift = 0;
   let pose: ShotPose | null = null, rel: ShotPose | null = null, prefer: ShotPick | undefined;
   let glide: { from: ShotPose; start: number; ms: number } | null = null, snap = false;
   let placements = 0, heading: number | null = null, lastAt: Vec3 | null = null, subjectId: string | null = null, last = 0, frame = 0;
@@ -283,12 +281,20 @@ export function streetCameraModes(d: StreetCameraDeps): StreetCamera {
         rel = null;
         prefer = undefined;
       }
+      // A room needs the open floor and foreground cuts of the parallel follow camera.
+      // Returning to the pre-tour zoom here can put the entire city between us and the subject.
+      const guided = mode !== "platform" && d.touring?.();
+      const cutaway = (): SceneCamera => {
+        set("sky", true);
+        const base = makeSky();
+        ui.zoom = Math.min(280, Math.min(w, h) / (12 * Math.max(.1, target.shot.height))) / base.fit;
+        ui.orbitPan = { x: 0, y: now - insetAt < INSET_MS ? -Math.min(inset, h * .42) / 2 : 0 };
+        return makeSky();
+      };
+      if (guided && target.room) return cutaway();
       const world = shotWorld(map, target.room, obstacles(target.shot.at, target.vehicle), solidsFor(target));
       const shot = shotPose(mode, target.shot, world, offset(), prefer);
-      // Walled in all round (a stoop, a narrow passage), a tour's shot would look straight down on a head: it goes back
-      // up to the sky until the next chapter asks again.
-      boxedAt = shot.reach || mode === "platform" || !d.touring?.() ? undefined : boxedAt ?? now;
-      if (boxedAt !== undefined && now - boxedAt > BOXED_MS) { boxedAt = undefined; set("sky"); return view(w, h, makeSky); }
+      if (guided && !shot.reach && !glide) return cutaway();
       prefer = shot.reach ? { turn: shot.turn, reach: shot.reach, ...(shot.level && { level: true }) } : undefined;
       const at = target.shot.at, aim: ShotPose = { eye: minus(shot.eye, at), look: minus(shot.look, at), fov: shot.fov };
       rel = rel ? followPose(rel, aim, at, dt, .35, shotSees(mode, target.shot, world)) : aim;

@@ -76,11 +76,11 @@ function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetU
   const pane = new StubElement("div", "orbit-pane"), space = new StubElement("div", "orbit-space"), canvas = new StubElement("canvas", "world-canvas");
   space.append(canvas);
   pane.append(space);
-  const aims: string[] = [], controller = new AbortController();
+  const stops: number[] = [], aims: string[] = [], controller = new AbortController();
   const cast = people ? { ...project, people: project.people.filter(p => people.includes(p.id)) } : project;
   const society = focused ? { ...cast, worldFocus: { place: project.teams[0]?.id ?? "", lock: false } } : cast;
   const director = cityDirector({ pane: pane as unknown as HTMLElement, ui, project: society, transit, offer, signal: controller.signal,
-    follow: { follow: entry => aims.push(entry.id), stop: () => {} }, look: subject => aims.push(subject.id), visible,
+    follow: { follow: entry => aims.push(entry.id), stop: () => stops.push(aims.length) }, look: subject => aims.push(subject.id), visible,
     flying: () => false, drawn: () => true, tell, ...(shot && { shot }) });
   director.frame(first);
   const story = pane.querySelector(".city-story"), end = pane.querySelector(".city-story-stop"), card = pane.querySelector(".city-story-card");
@@ -92,7 +92,7 @@ function setup({ visible = () => true, ui = { cityTourPlaying: true } as StreetU
     for (const fn of windowListeners.get(type) ?? []) fn(full);
     return full;
   };
-  return { director, pane, canvas, story, blocks, text, card, end, aims, fire, dispose: () => controller.abort() };
+  return { director, pane, canvas, story, blocks, text, card, end, aims, stops, fire, dispose: () => controller.abort() };
 }
 const paces = (): unknown[] => sent.filter(e => e.type === "noopolis:tour-pace").map(e => (e.detail as { speed: number | null }).speed);
 
@@ -316,9 +316,12 @@ test("the camera changes shot when the same person's next step begins: from the 
 
 test("while the person followed stays put, the tour waits for them between the city's other moments", () => {
   const { person, home } = homeLeaver();
-  const { pane, dispose } = setup({ people: [person.id], first: home });
+  const { pane, stops, dispose } = setup({ people: [person.id], first: home });
   vi.advanceTimersByTime(1000);
   assert.equal(pane.dataset["tourChapter"], "home");
+  const initial = stops.length;
+  playUntil(() => pane.dataset["tourFraming"] === "waiting", 120000);
+  assert.equal(stops.length, initial, "a gap must not close the roof over the resident");
   // Their chapter ends, the tour waits, a moment of the city fills the wait, and then it waits for them again.
   const seen = new Set<string>();
   playUntil(() => { seen.add(pane.dataset["tourChapters"] + "/" + pane.dataset["tourFraming"]); return pane.dataset["tourChapters"] === "3"; }, 400000);
