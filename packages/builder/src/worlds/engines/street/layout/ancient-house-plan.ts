@@ -39,6 +39,8 @@ export interface HouseProgram {
   domus?: boolean;
   reconstructed?: boolean;
   planKind?: HousePlanKind;
+  // Optional role-inference hook invoked after surveying rooms are clipped to `plot`.
+  inferRoles?: (plot: Point2[], rooms: HouseRoom[]) => HousePlanKind;
 }
 export function rectangle([x, u, z, v]: Rect): Point2[] {
   return [[x, z], [u, z], [u, v], [x, v]];
@@ -257,6 +259,7 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
 export function romanHousePlan(input: HouseProgram): HousePlan {
   const plot = orientRing(input.plot, true);
   const surveyed = (input.rooms ?? []).flatMap(r => fit(r, plot));
+  const inferredKind = surveyed.length && input.inferRoles ? input.inferRoles(plot, surveyed) : undefined;
   const gen = surveyed.length ? null : generated({ ...input, plot });
   const rooms = surveyed.length ? surveyed : gen!.rooms;
   // Detect nested rooms even when explicit doors are supplied (e.g. Faun Great Peristyle 40 enclosing garden 39).
@@ -274,7 +277,7 @@ export function romanHousePlan(input: HouseProgram): HousePlan {
     }
   }
   const source: HousePlan["source"] = surveyed.length ? "survey" : "generated";
-  const planKind = input.planKind ?? gen?.planKind;
+  const planKind = surveyed.length ? (inferredKind ?? input.planKind) : gen!.planKind;
   return {
     id: input.id, plot, rooms,
     doors: input.doors ?? inferDoors(plot, rooms),

@@ -153,16 +153,16 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (id === poet || id === faun) planKind = "atrium-peristyle";
   else if (id === ceii) planKind = "atrium";
   else if (uses[id]) planKind = "shop-dwelling";
-  else if (rooms.length) {
-    planKind = inferRomanHouseRoles(plot, rooms, {
-      domus: isDomus, shops: hasShops, shopOnly, isBakery: bakeries.has(id), isBar: bars.has(id),
-    }).planKind;
-  }
 
   const plan = romanHousePlan({
     id, plot, rooms, shops: hasShops, shopOnly, domus: isDomus,
     ...(reconstructed && { reconstructed: true }),
     ...(planKind && { planKind }),
+    ...(!uses[id] && rooms.length && {
+      inferRoles: (fittedPlot, fittedRooms) => inferRomanHouseRoles(fittedPlot, fittedRooms, {
+        domus: isDomus, shops: hasShops, shopOnly, isBakery: bakeries.has(id), isBar: bars.has(id),
+      }).planKind,
+    }),
     ...(doors[id] && { doors: [...doors[id]] }),
   });
   const fixes = doorFixes[id];

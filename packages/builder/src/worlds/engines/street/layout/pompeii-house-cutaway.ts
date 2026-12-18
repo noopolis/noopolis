@@ -2,18 +2,24 @@
 // so exterior roofs, eye-level atrium views, and cutaways all show the exact same wall plan with zero modern props.
 import {
   citySolids, frameBox, planFootprint, toPlan,
-  type FloorFixtures, type MeshFace, type PlaceFrame, type Point2, type Point3,
+  type CitySolids, type FloorFixtures, type MeshFace, type PlaceFrame, type Point2, type Point3,
 } from "../../../shared/layout/index.ts";
 import type { RoomUse } from "./ancient-house-plan.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { boxOf, insidePoint } from "./city-map-plane.ts";
-import type { MapVisit, MapVisits } from "./city-map-visit.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
 import { pompeiiHouse, type PompeiiHouse } from "./pompeii-house-plan.ts";
 import { pompeiiInteriorFinishes } from "./skin-pompeii-interiors.ts";
 import type { StreetBuilding } from "./street-scene.ts";
+
+interface VisitEntry { building: StreetBuilding; shell: CitySolids }
+interface VisitSource<V extends VisitEntry = VisitEntry> {
+  pick(origin: readonly [number, number, number], toward: readonly [number, number, number]): string | null;
+  title(id: string): string | undefined;
+  open(id: string): V | undefined;
+}
 
 const MAP_PREFIX = "map/";
 const mapId = (index: number): string => MAP_PREFIX + index;
@@ -113,7 +119,7 @@ export function domusCutawayOverrides(map: CityMap, building: MapBuilding | unde
 } | undefined {
   if (map.city !== "pompeii" || !building) return undefined;
   const plan = pompeiiHouse(building);
-  if (!plan) return undefined;
+  if (!plan || plan.special === "lupanar" || plan.special === "stair") return undefined;
   const floorBase = GROUND_Y + (map.hasTerrain ? building.base : 0) + plan.sill;
   return {
     openFloors: [0],
@@ -130,7 +136,7 @@ function cleanDomusTitle(raw: string | undefined, plan: PompeiiHouse): string {
     : plan.planKind === "atrium" ? "Roman Atrium Domus" : "Roman House";
 }
 
-function openPompeiiDomusVisit(map: CityMap, b: MapBuilding, plan: PompeiiHouse, rawTitle?: string): MapVisit {
+function openPompeiiDomusVisit(map: CityMap, b: MapBuilding, plan: PompeiiHouse, rawTitle?: string): VisitEntry {
   const id = mapId(b.index);
   const floor = GROUND_Y + (map.hasTerrain ? b.base : 0) + plan.sill;
   const ceiling = floor + CUTAWAY_LEVEL_H;
@@ -165,11 +171,11 @@ function openPompeiiDomusVisit(map: CityMap, b: MapBuilding, plan: PompeiiHouse,
 }
 
 /** Wraps MapVisits on Pompeii so opening any non-landmark house plot renders its real domus cutaway and shell. */
-export function withPompeiiDomusVisits(
+export function withPompeiiDomusVisits<T extends VisitSource>(
   map: CityMap,
-  inner: MapVisits,
+  inner: T,
   isLandmark: (b: MapBuilding) => boolean,
-): MapVisits {
+): T {
   if (map.city !== "pompeii") return inner;
   const resolveBuilding = (id: string): MapBuilding | undefined => {
     const idx = mapIndex(id);
@@ -178,13 +184,14 @@ export function withPompeiiDomusVisits(
     return b?.partOf !== undefined ? map.buildings[b.partOf] : b;
   };
   return {
+    ...inner,
     pick: inner.pick,
-    title: (id) => {
+    title: (id: string) => {
       const b = resolveBuilding(id);
       const plan = b && !isLandmark(b) ? pompeiiHouse(b) : undefined;
       return plan ? cleanDomusTitle(inner.title(id), plan) : inner.title(id);
     },
-    open: (id) => {
+    open: (id: string) => {
       const b = resolveBuilding(id);
       if (!b || isLandmark(b)) return inner.open(id);
       const plan = pompeiiHouse(b);

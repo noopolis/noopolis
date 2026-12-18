@@ -172,8 +172,8 @@ export function inferRomanHouseRoles(plot: readonly Point2[], rooms: HouseRoom[]
     atrium: RoomGeom;
     fauces: RoomGeom;
     dir: Point2;
-    tablinum?: RoomGeom;
-    rearCourt?: RoomGeom;
+    tablinum: RoomGeom | undefined;
+    rearCourt: RoomGeom | undefined;
     score: number;
   }
   let best: Candidate | null = null;

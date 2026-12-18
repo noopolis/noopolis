@@ -206,7 +206,8 @@ function* sectionInSteps(place: CutawayPlace, floor: FullWorldFloor, owner: Mesh
   }
   let inside = floor;
   if (customFloor && frame && custom) {
-    const into = (p: readonly number[]): Point3 => toWorld(frame, [frame.x + (p[0] ?? 0), base + (p[1] ?? 0), frame.z + (p[2] ?? 0)]);
+    const customBase = frame.levels[floor.index] ?? base;
+    const into = (p: readonly number[]): Point3 => toWorld(frame, [frame.x + (p[0] ?? 0), customBase + (p[1] ?? 0), frame.z + (p[2] ?? 0)]);
     for (const f of custom.faces) open.surface(f.points.map(into), f.paint, f.owner ?? place.id, f.figure, f.shade);
     inside = {
       ...floor,
