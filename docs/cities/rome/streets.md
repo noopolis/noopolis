@@ -27,7 +27,9 @@ Main sources: [Lanciani, *Forma Urbis Romae*](https://commons.wikimedia.org/wiki
 | Clivus Publicius | Circus up the Aventine | A |
 | Via Appia | From Porta Capena (Pleiades 41.8840, 12.4910) | A |
 | Via Ostiensis | South under the Aventine by the river | B |
-| Via Aurelia | West from Pons Aemilius along Via della Lungaretta | B |
+| Via Aurelia | West from Pons Aemilius along Via della Lungaretta up Janiculum through Porta Aurelia (Lanciani Tav. 27-28) | A |
+| Via Portuensis | Southwest from Pons Aemilius past Coriaria Septimiana and S. Cecilia through Porta Portuensis (Lanciani Tav. 28, 34) | A |
+| Vicus Censorius | Tiber Island street between Pons Fabricius and Pons Cestius (Pleiades 894727084; CIL VI 975) | B |
 | Via Recta | East-west from Via Lata past Baths of Nero to the Tiber (Lanciani PD) | A |
 | Via Tecta | Covered portico street linking Circus Flaminius toward the western Tiber bend (Lanciani PD) | B |
 | Vicus Pallacinae | South-east link from the Circus Flaminius and Balbus area toward Via Lata (Lanciani PD) | B |
@@ -44,6 +46,7 @@ each end on dry ground.
 | Pons Aemilius | 41.88934, 12.47937 | A |
 | Pons Sublicius | 41.8862, 12.4787 | C, timber bridge, site argued |
 | Pons Aelius | 41.9018, 12.4664 | A, Hadrianic travertine bridge to Mausoleum of Hadrian |
+| Pons Aurelius | 41.89234, 12.47075 | A, Severan stone bridge joining Campus Martius Regola to Transtiberim (Pleiades 726542221) |
 | Pons Neronianus | 41.9011, 12.4648 | B, ruined river piers in AD 320 |
 
 ## Removed or renamed
@@ -107,7 +110,7 @@ The Circus north road now meets the Circus at its north-east bend, between the S
    (Baths of Constantine, Baths of Diocletian, Baths of Caracalla, Aurelian Wall circuit, Transtiberim) follow next.
 3. The Septizodium's facade line and the Baths of Trajan's main block can now be refined directly from SITAR
    `sitar:forma_urbis` fragments (CC BY-SA 4.0) in the Central Core / Esquiline passes.
-4. Transtiberim street grid outside the Campus Martius: pending the Regio XIV build.
+4. Transtiberim street grid, five bridges (including Pons Aurelius), Vicus Censorius, Via Portuensis and the Aurelian Wall Janiculum circuit are now built in `city-map-bake-rome-transtiberim-{streets,monuments}.ts` (see [transtiberim.md](transtiberim.md)).
 
 Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
 Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.

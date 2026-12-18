@@ -48,6 +48,9 @@ The old bake used Copernicus GLO-30. That is a surface model (rooftops), not bar
 | Campus Martius south (Circus Flaminius, Porticus Octaviae) | 12.02 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), median of 7 dated floors |
 | Piazza Venezia and Via Lata (Athenaeum, Via Lata south) | 14.60 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)), median of 210 dated floors |
 | Campus Martius north (Mausoleum of Augustus, Ara Pacis) | 12.0 | B | Excavated Augustan Mausoleum (~10.6 m) and Domitianic Horologium/Ara Pacis (~12.0 m); Claridge 2010; SITAR Via Lata North median 14.34 m east of the basin |
+| Transtiberim plain (Excubitorium, S. Crisogono, S. Cecilia, Coriaria) | 11.8 | A | Excavated Excubitorium (~8 m below modern 18.6 m), S. Cecilia/S. Crisogono crypts, and [SITAR](https://www.archeositarproject.it/open-data/) Via G. Induno 4 (10.80 m) |
+| Transtiberim south (Via Portuensis, Porta Portuensis) | 12.0 | A | [SITAR](https://www.archeositarproject.it/open-data/) `sitar:v_st_archaeo_part_altimetry` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) Mura Portuensi / Via Portuense 12.10-12.38 m |
+| Transtiberim north quay (Cellae Vinariae, Farnesina) | 11.8 | B | Riverfront cellar and villa terraces along the Tiber right bank (Lanciani Tavola 20; Claridge 2010); steep Janiculum hill (42.9-82.6 m) kept unlowered |
 
 ## Before and after (map height above the river; a.s.l. = height + 6)
 
@@ -91,6 +94,6 @@ C for the exact bank. It replaces the old polygon, which ran north through the C
 
 1. Vicus Patricius and the Subura slopes: the map is about 4 m high at Via Urbana; calibrated to SITAR in a later Subura pass.
 2. The Velia: the 1932 cut for Via dei Fori Imperiali removed most of the ridge. The DTM shows the cut.
-3. Transtiberim, Aventine, Caelian, Esquiline and Quirinal districts outside Campus Martius: imperial levels will be calibrated to SITAR as each district is built.
+3. Aventine, Caelian, Esquiline and Quirinal districts outside Campus Martius and Transtiberim: imperial levels will be calibrated to SITAR as each district is built.
 4. Ancient bank lines, quays and the Portus Tiberinus shore.
-5. The Tiber Island level and the island's ship-shaped travertine revetment.
+5. The Tiber Island elevation datum (ship-prow revetment and obelisk mast are now modelled in Transtiberim).
