@@ -19,7 +19,7 @@ import { lineRecords } from "./society-lines.ts";
 import { replyText, turnSeen } from "./society-turn-trace.ts";
 import { sceneCast, type ScenePerson } from "./society-scene.ts";
 import { placeNews, placeScene, placeSubjects } from "./society-focus.ts";
-import { verbTools } from "./society-verbs.ts";
+import { verbTools, type SaidManner } from "./society-verbs.ts";
 import { createWorld, worldPlace } from "./society-world.ts";
 import { agentHistory, type AgentHistory, type Decision, type HistoryMessage } from "./society-history.ts";
 import { modelCalls, type ModelCallWho } from "./society-model-calls.ts";
@@ -33,11 +33,12 @@ import type { Transit } from "./society-transit.ts";
 
 export type SocietyEvent =
   | { kind: "act"; agent: string; body: string; text: string; reason: string; beat: number; time: string; go?: BodyGo }
-  | { kind: "voice"; agent: string; text: string; beat: number }
-  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number }
+  | { kind: "voice"; agent: string; text: string; beat: number; time: string }
+  | { kind: "say"; agent: string; place: string; where: string; text: string; beat: number; time: string; verb?: SaidManner["verb"]; spot?: string; reason?: string }
+  // `agent` names the mind a "thinking" or "thought" note is about.
+  | { kind: "state"; phase: "running" | "idle"; note: string; agent?: string }
   // A message as it went into one of the run's Moltnet rooms, for the observer's chat.
   | { kind: "message"; room: string; agent: string; text: string; tick: number; time: string; spot?: string }
-  | { kind: "state"; phase: "running" | "idle"; note: string }
   // A person's private inner council before its line: for the observer only, never heard in the world.
   | { kind: "council"; agent: string; council: Council }
   // One step of that council as it happens, on the beat it began.
@@ -155,10 +156,10 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       board: (id, line, name) => { decided.set(id, { kind: "board", line, text: "walks to the stop for the " + name, reason: "its own decision" }); },
       leave: leaveAt,
       acted: (id, text) => { if (!stopped) post({ kind: "act", agent: id, body: spec.body, text, reason: "its own decision", beat, time: view.time }); },
-      said: (id, place, text) => {
+      said: (id, place, text, manner) => {
         transcript(id, place, text);
         records.trace({ agent: id, place, time: view.time, beat, said: text, asks: [{ who: spec.name, ...turnSeen(step.context), reply: step.reply }], pushes: [], winner: "", turnedDown: [] });
-        if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat });
+        if (!stopped) post({ kind: "say", agent: id, place, where: placeName(view, place), text, beat, time: view.time, ...manner, reason: "its own decision" });
       },
       wake: (id) => { wakeNext.add(id); },
     }, spec.id);
@@ -195,7 +196,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   let beat = 0;
   let stopped = false;
   const last = new Map<string, string>();
-  const state = (note: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note });
+  const state = (note: string, agent?: string): void => post({ kind: "state", phase: stopped ? "idle" : "running", note, ...(agent && { agent }) });
   const scrub = (error: unknown): string => {
     const text = error instanceof Error ? error.message : String(error);
     return keys.reduce((scrubbed, key) => scrubbed.split(key).join("[redacted]"), text);
@@ -207,7 +208,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     const line = inWorld(spokenLine(said, spec.name));
     if (stopped || !line || view.where(spec.id).sleeping) return;
     records.trace({ agent: spec.id, place: from, time, beat: at, said: line, asks: [{ who: "Narrator", system, prompt, reply: said }], pushes: [], winner: "", turnedDown: [] });
-    post({ kind: "voice", agent: spec.id, text: line, beat: at });
+    post({ kind: "voice", agent: spec.id, text: line, beat: at, time });
     // The line joins the room of the place it was said at, so the chat holds what the bubbles showed.
     if (place) transcript(spec.id, place, line);
   };
@@ -236,7 +237,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
   const think = async (spec: AgentMindSpec, at: number): Promise<void> => {
     const open = await llmSession(spec);
     open.wake.current = spec.id + "-wake-" + at;
-    state("thinking");
+    state("thinking", spec.id);
     try {
       const here = view.where(spec.id);
       const me = world.of(spec.id);
@@ -258,7 +259,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
       holdings.note();
       saveWallets(holdings, view.tick ?? 0);
       shareWorn();
-      state("thought");
+      state("thought", spec.id);
     }
   };
   // Voiced agents in one place talk to each other on the narrator's model.
@@ -272,7 +273,7 @@ export async function startSociety(mind: SocietyModule, options: SocietyOptions)
     say: (agent, text) => { world.speak(agent, text, "normal"); const place = view.where(agent).place; if (place) transcript(agent, place, text); },
     said: (agent, place, text, trace) => {
       records.trace(trace);
-      if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat: trace.beat });
+      if (!stopped) post({ kind: "say", agent, place, where: placeName(view, place), text, beat: trace.beat, time: trace.time });
     },
     deliberated: (council) => {
       records.council(council);

@@ -6,6 +6,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
+import { unzipSync, strFromU8 } from "fflate";
 import { parse } from "yaml";
 import type { ProjectFiles } from "@noopolis/model";
 import { liveChecks } from "../export/index.ts";
@@ -31,12 +32,12 @@ for (const [name, build, verify] of agreements) test("browser, downloaded and na
   t.onTestFinished(() => browser.close());
   const page = await browser.newPage({ offline: true });
   const files = build(), input = sessionInput(files);
-  const rows = await page.evaluate(({ input, source }) => new Promise<string>((resolve, reject) => {
+  const bytes = await page.evaluate(({ input, source }) => new Promise<number[]>((resolve, reject) => {
     const url = URL.createObjectURL(new Blob([source], { type: "text/javascript" }));
     const worker = new Worker(url);
-    let recording = "";
-    worker.onmessage = ({ data }: MessageEvent<{ type: string; chunk?: string; message?: string }>) => {
-      if (data.type === "chunk") recording += data.chunk;
+    const recording: number[] = [];
+    worker.onmessage = ({ data }: MessageEvent<{ type: string; bytes?: Uint8Array; message?: string }>) => {
+      if (data.bytes) for (const byte of data.bytes) recording.push(byte);
       else if (data.type === "complete" || data.type === "error") {
         worker.terminate(); URL.revokeObjectURL(url);
         if (data.type === "error") reject(Error(data.message)); else resolve(recording);
@@ -45,6 +46,7 @@ for (const [name, build, verify] of agreements) test("browser, downloaded and na
     worker.onerror = event => { worker.terminate(); URL.revokeObjectURL(url); reject(Error(event.message)); };
     worker.postMessage({ type: "record", input });
   }), { input, source: engineSource() });
+  const rows = strFromU8(unzipSync(Uint8Array.from(bytes))["noopolis/session.jsonl"]!);
   const services = (parse(input.world) as { services?: Record<string, { mode?: string }> }).services;
   if (Object.values(services || {}).some(line => line.mode === "bus")) {
     const replay = await page.evaluate(async ({ input, source }) => {
