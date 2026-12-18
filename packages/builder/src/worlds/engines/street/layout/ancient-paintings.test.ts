@@ -103,6 +103,19 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     const caveCanem = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkCaveCanem)!;
     expect(caveCanem.origin).toBe("repainted");
     expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("tragic-poet-cave-canem.jpg"))).toBe(true);
+
+    // Layer 12 (Achilles & Briseis) must credit Sailko under CC BY 3.0, never misrecorded as Public domain.
+    const achilles = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAchillesBriseis)!;
+    expect(achilles.author).toBe("Sailko");
+    expect(achilles.licence).toBe("CC BY 3.0");
+
+    // Layer 14 (Admetus & Alcestis) uses Gary Todd's Flickr Public Domain Mark photo, not the newspaper upload.
+    const admetus = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAdmetusAlcestis)!;
+    expect(admetus.author).toContain("Gary Todd");
+    expect(admetus.licence).toBe("Public domain");
+    expect(admetus.sourceUrl).toContain("48452647967");
+    expect(admetus.sourceUrl).not.toContain("alcesti_e_admeto2");
+    expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("alcesti e admeto2"))).toBe(true);
   });
 
   it("orients wall inscriptions and Cave Canem floor left-to-right and front-facing without mirroring", () => {

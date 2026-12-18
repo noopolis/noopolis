@@ -52,9 +52,10 @@ Call `paintHouseSolids(solids, wallBindings, floorBindings, buildingIndex, exclu
 ## Content policy, licences and rejected sources
 
 - **Zero sexual content:** `isSafePaintingText`, `isSafeInscription`, and `POMPEII_EXCLUDED_ADDRESSES` (`VII.12.18`, `VII.12.19`, `VII.12.20`, `VII.12.18-20`) block erotic frescoes, erotic graffiti, and brothel panels at both data and geometry-emission layers. Excluded addresses downgrade automatically to `neutral-dado` walls and `cocciopesto` floors.
-- **Open licences only:** Every shipped layer in `POMPEII_PAINTING_CREDITS` (layers `0..19`) is either Public Domain, CC0, original procedural, or repainted, with author, licence, and source URL recorded and enforced by `isValidShippedCredit` in unit tests.
+- **Open licences only:** Every shipped layer in `POMPEII_PAINTING_CREDITS` (layers `0..19`) is Public Domain, CC0, CC BY 3.0 (with photographer credit, e.g. Sailko for layer 12 Achilles and Briseis), original procedural, or repainted, with author, licence, and source URL recorded and enforced by `isValidShippedCredit` in unit tests.
 - **Rejected sources log (`POMPEII_PAINTING_REJECTED`):**
   - `tragic-poet-cave-canem.jpg` (`File:Cave Canem - Warder (43085574205).jpg`): rejected after visual audit revealed a modern Dutch dog sign in Warder, Netherlands; replaced with a freshly repainted 128x128 tessera Cave Canem mosaic (layer 10).
+  - `tragic-poet-admetus-alcestis.jpg` (`File:Affreschi romani - pompei - alcesti e admeto2.jpg`): rejected because it came from commercial newspaper `napoli.repubblica.it` under a questionable `PD-Art-100` tag; replaced with Gary Lee Todd's FlickreviewR-verified Public Domain Mark photograph (`File:Roman Fresco Admetus and Alcestis, from House of the Tragic Poet, Pompeii (48452647967).jpg`, layer 14).
   - All Lupanar (`VII.12.18`) wall panels and explicit graffiti, and House of the Vettii Priapus/cubiculum erotic panels: rejected under strict content policy.
   - Wikimedia CC BY-SA / CC BY-NC / restricted MANN and Pompeii in Pictures photos, and all Google imagery/data: rejected under licence and hard-limit rules.
 - **Regenerating the atlas:** From the repo root (requires `basisu` and open reference JPEGs in `../.local-evidence/cities/pilot/sources/images/`), run:

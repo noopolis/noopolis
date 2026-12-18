@@ -122,9 +122,9 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     origin: "open-image",
     sourceFile: "tragic-poet-achilles-briseis.jpg",
     author: "Sailko",
-    licence: "Public domain",
+    licence: "CC BY 3.0",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Achille,_Patrocle,_Bris%C3%A9is_-_Maison_du_po%C3%A8te_tragique_-_Pomp%C3%A9i.jpg",
-    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco.",
+    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco; photo by Sailko licensed CC BY 3.0 (artwork PD-Art/PD-old-100; cropped from File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG).",
   },
   {
     layer: PaintingAtlasLayer.artworkZeusHera,
@@ -140,13 +140,13 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
   {
     layer: PaintingAtlasLayer.artworkAdmetusAlcestis,
     id: "tragic-poet-admetus-alcestis",
-    subject: "Admetus and Alcestis fresco (MANN inv. 9027, Tragic Poet Room 8)",
+    subject: "Admetus and Alcestis fresco (MANN inv. 9026, Tragic Poet Room 8)",
     origin: "open-image",
-    sourceFile: "tragic-poet-admetus-alcestis.jpg",
-    author: "Anonymous / Ancient Roman artist",
+    sourceFile: "tragic-poet-admetus-alcestis-pd.jpg",
+    author: "Gary Todd from Xinzheng, China",
     licence: "Public domain",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:Affreschi_romani_-_pompei_-_alcesti_e_admeto2.jpg",
-    notes: "Attested House of the Tragic Poet tablinum mythological panel.",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_Fresco_Admetus_and_Alcestis,_from_House_of_the_Tragic_Poet,_Pompeii_(48452647967).jpg",
+    notes: "Attested House of the Tragic Poet tablinum mythological panel (MANN inv. 9026); author-dedicated Public Domain Mark (PD-author-FlickrPDM, FlickreviewR pass); museum frame cropped out.",
   },
   {
     layer: PaintingAtlasLayer.artworkChoregosMosaic,
@@ -209,6 +209,10 @@ export const POMPEII_PAINTING_REJECTED: readonly RejectedImageRecord[] = [
   {
     candidate: "tragic-poet-cave-canem.jpg (File:Cave Canem - Warder (43085574205).jpg)",
     reason: "Visual inspection revealed a misfiled modern Dutch beware-of-dog sign in Warder, Netherlands, not the Pompeii mosaic. Replaced with fresh repainted tessera mosaic.",
+  },
+  {
+    candidate: "tragic-poet-admetus-alcestis.jpg (File:Affreschi romani - pompei - alcesti e admeto2.jpg)",
+    reason: "Sourced from commercial newspaper napoli.repubblica.it with questionable PD-Art-100 provenance. Replaced with Gary Lee Todd's FlickreviewR-verified Public Domain Mark photograph (File:Roman Fresco Admetus and Alcestis, from House of the Tragic Poet, Pompeii (48452647967).jpg).",
   },
   {
     candidate: "All Lupanar (VII.12.18) wall paintings and explicit graffiti",
