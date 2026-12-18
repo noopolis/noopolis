@@ -7,7 +7,9 @@ import { WAY_BRIDGE, type CoverKind, type WayKind } from "../src/worlds/engines/
 import type { P } from "./city-map-geometry.ts";
 import { rectRing } from "./city-map-bake-rome-monuments.ts";
 import { bridgeLandings, type RomeTiber } from "./city-map-bake-rome-tiber.ts";
-import type { RawCover, RawWay } from "./city-map-bake-rome-streets.ts";
+
+interface RawCover { kind: CoverKind; name?: string; rings: P[][] }
+interface RawWay { kind: WayKind; flags?: number; name?: string; widthM?: number; fabric?: "insula" | "domus"; points: P[] }
 
 /** Campus Martius public plazas, sacred precincts, parks and race-training grounds. */
 export function buildCampusMartiusCovers(proj: CityProjection): RawCover[] {

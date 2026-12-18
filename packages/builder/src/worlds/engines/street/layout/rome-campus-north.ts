@@ -367,24 +367,25 @@ export function drawMonumentEnclosure(m: CitySolids, map: CityMap, b: MapBuildin
     return ancientPedimentRoof(m, outer, y0 + m2u(6.5), m2u(2.2), { roof: marble, rib: L.trim, gable: marble, tympanum: L.stone });
   }
   prism(m, outer, y0, y0 + m2u(0.6), trav, marble);
-  walls(m, outer, y0 + m2u(0.6), y0 + m2u(3.2), trav);
-  m.box(f.cx, y0 + m2u(0.6), f.cz, m2u(4.8), m2u(2.0), m2u(4.8), marble, f.yaw);
-  m.box(f.cx, y0 + m2u(2.6), f.cz, m2u(0.8), m2u(0.5), m2u(0.8), illuminated(L.lamp), f.yaw);
-  return y0 + m2u(4.0);
+  walls(m, outer, y0 + m2u(0.6), y0 + m2u(4.2), trav);
+  m.box(f.cx, y0 + m2u(0.6), f.cz, m2u(4.8), m2u(3.2), m2u(4.8), marble, f.yaw);
+  m.box(f.cx, y0 + m2u(3.8), f.cz, m2u(1.0), m2u(1.4), m2u(1.0), illuminated(L.lamp), f.yaw);
+  return y0 + m2u(5.6);
 }
 
 /** Ruined travertine piers of Pons Neronianus standing in the Tiber channel (collapsed by AD 320). */
 export function drawPonsNeronianusPiers(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_TRAVERTINE_LOOK;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = Math.min(0, landmarkBaseY(map, b));
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const bedY = Math.min(0, y0) - m2u(2.0);
   const trav = ancientPaint("limestone", L.stone);
   const brick = ancientPaint("latericium", L.brick);
   for (let i = 0; i < 4; i++) {
     const frac = -0.78 + i * 0.52;
-    const h = m2u(4.8 + (i % 2) * 1.4);
+    const h = m2u(5.2 + (i % 2) * 1.4);
     const [px, pz] = f.at(f.halfU * frac, 0);
-    m.box(px, y0 - m2u(2.0), pz, m2u(4.6), h + m2u(2.0), m2u(8.2), trav, f.yaw);
+    m.box(px, bedY, pz, m2u(4.6), y0 + h - bedY, m2u(8.2), trav, f.yaw);
     m.box(px, y0 + h, pz, m2u(3.2), m2u(1.1), m2u(5.4), brick, f.yaw);
   }
-  return y0 + m2u(7.6);
+  return y0 + m2u(8.0);
 }

@@ -105,7 +105,7 @@
     {
       "id": "roman-domus",
       "program": "atrium-domus",
-      "when": { "hasCourtyard": true, "uses": ["house"] },
+      "when": { "hasCourtyard": true, "maxHeight": 12.5, "uses": ["house"] },
       "what": "An imperial Roman domus: fauces entry, atrium with impluvium, tablinum, triclinium and peristyle garden"
     },
     {

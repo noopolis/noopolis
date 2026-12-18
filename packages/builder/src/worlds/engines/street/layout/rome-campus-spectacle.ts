@@ -89,7 +89,7 @@ export function drawStadiumDomitiani(m: CitySolids, map: CityMap, b: MapBuilding
 
 /** Odeum of Domitian (96 m semicircular roofed acoustic concert hall with cipollino marble stage columns). */
 export function drawOdeumDomitiani(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_TRAVERTINE_LOOK, S = ROME_STONES;
+  const L = ROME_TRAVERTINE_LOOK;
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const trav = ancientPaint("limestone", L.wall);
   const marble = ancientPaint("whiteMarble", L.marble);
@@ -128,7 +128,7 @@ function drawRomanTheatre(
   opts: { tiers: 2 | 3; topM: number; stageStone: string; templeOfVenus?: boolean },
 ): number {
   const L = ROME_TRAVERTINE_LOOK, S = ROME_STONES;
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], y0 = landmarkBaseY(map, b);
   const trav = ancientPaint("limestone", L.wall);
   const marble = ancientPaint("whiteMarble", L.marble);
   const stageCol = ancientPaint("colouredMarble", opts.stageStone);
@@ -304,7 +304,7 @@ export function drawCryptaBalbi(m: CitySolids, map: CityMap, b: MapBuilding): nu
 
 /** Curia of Pompey (walled exedra behind Largo Argentina) & Diribitorium (open-air vote-counting enclosure). */
 export function drawCuriaPompei(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const L = ROME_TRAVERTINE_LOOK, f = landmarkFrame(b.rings[0] ?? []), y0 = landmarkBaseY(map, b);
+  const L = ROME_TRAVERTINE_LOOK, y0 = landmarkBaseY(map, b);
   const tuff = ancientPaint("greyTuff", L.stone), marble = ancientPaint("whiteMarble", L.marble);
   retainingPlinth(m, map, b.rings[0] ?? [], y0, tuff);
   prism(m, b.rings[0] ?? [], y0, y0 + m2u(10.5), tuff, marble);

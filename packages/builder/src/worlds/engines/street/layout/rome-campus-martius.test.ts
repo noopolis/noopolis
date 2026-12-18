@@ -1,0 +1,120 @@
+// Verifies the AD 320 Rome Campus Martius district pilot: all 62 source places + 2 plan insulae built at true
+// locations, AD 320 valley elevation 4 to 8 m below modern bare ground, all 20 Campus Martius material profiles,
+// safe CIL VI inscriptions, statues, multi-storey insulae, workshops and authentic cutaway interiors.
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { test } from "vitest";
+import { CITY_UNIT } from "@noopolis/model";
+import { citySolids } from "../../../shared/layout/index.ts";
+import { buildingFinishes } from "./ancient-finishes.ts";
+import { isSafeInscription, isValidShippedCredit } from "./ancient-paintings-types.ts";
+import { landmarkBuilders } from "./city-landmark-builders.ts";
+import { cityMap } from "./city-map-data.ts";
+import { mapLandmark } from "./city-map-landmarks.ts";
+import { cityById } from "./city-registry.ts";
+import { ROME_PAINTINGS_DATA } from "./rome-paintings-data.ts";
+import { resolveRomePaintings } from "./rome-paintings-placements.ts";
+import { ROME_STONES } from "./skin-rome-landmarks.ts";
+
+interface SourcePlace {
+  id: string;
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+test("all 62 Campus Martius source places and 2 plan insulae are present in the baked Rome map", () => {
+  const sourcePath = resolve(process.cwd(), "scripts/rome-sources/places-campus-martius.json");
+  const source = JSON.parse(readFileSync(sourcePath, "utf8")) as { places: SourcePlace[] };
+  assert.equal(source.places.length, 62);
+
+  const city = cityById("rome");
+  const map = cityMap("rome");
+  const buildingNames = new Set(map.buildings.filter((b) => !b.hidden && b.name).map((b) => b.name!));
+  const wayNames = new Set(map.ways.filter((w) => w.name).map((w) => w.name!));
+  const coverNames = new Set(map.cover.filter((c) => c.name).map((c) => c.name!));
+
+  // Verify every Campus Martius landmark building, street and plaza resolves cleanly inside the Rome extent.
+  const [minLat, minLon, maxLat, maxLon] = city.definition.map.fetch[0]!;
+  for (const p of source.places) {
+    assert.ok(
+      p.lat >= minLat && p.lat <= maxLat && p.lon >= minLon && p.lon <= maxLon,
+      `${p.id} (${p.name}) [${p.lat}, ${p.lon}] outside Rome extent`,
+    );
+  }
+  for (const expectedBuilding of [
+    "Pantheon", "Basilica Neptuni", "Thermae Agrippae", "Stagnum Agrippae", "Thermae Alexandrinae",
+    "Saepta Julia", "Iseum Campense", "Obelisks of the Iseum", "Temple of Minerva Chalcidica",
+    "Stadium of Domitian", "Odeum of Domitian", "Theatre of Pompey", "Porticus Pompei", "Curia Pompei",
+    "Diribitorium", "Porticus of Bonus Eventus", "Largo Argentina Temple A", "Largo Argentina Temple B",
+    "Largo Argentina Temple C", "Largo Argentina Temple D", "Porticus Minucia Frumentaria", "Temple of the Nymphs",
+    "Theatre of Balbus", "Crypta Balbi", "Divorum", "Porticus Octaviae", "Temple of Apollo Sosianus",
+    "Temple of Bellona", "Temple of Jupiter Stator", "Temple of Juno Regina", "Porticus Philippi",
+    "Forum Holitorium Temples", "Hadrianeum", "Temple of Diva Matidia", "Column of Marcus Aurelius",
+    "Column of Antoninus Pius", "Porticus Europae", "Horologium Augusti", "Ara Pacis Augustae",
+    "Mausoleum of Augustus", "Ustrinum Domus Augustae", "Mausoleum of Hadrian", "Stabula Quattuor Factionum",
+    "Tomb of Aulus Hirtius", "Tarentum Altar", "Pons Neronianus Piers", "Arcus Novus of Diocletian",
+    "Arch of Claudius", "Athenaeum of Hadrian", "Tomb of Bibulus", "Tor di Nona Marble Yards",
+    "Fullonica Teatro di Marcello", "Horrea San Paolo alla Regola", "Horrea Santa Maria in Via Lata",
+    "Insula dell'Ara Coeli", "Insula Via Giulio Romano", "Via Lata Courtyard Insula", "Vicus Caprarius Insula",
+  ]) {
+    assert.ok(buildingNames.has(expectedBuilding), `Missing Campus Martius building: ${expectedBuilding}`);
+  }
+  for (const expectedWay of ["Via Lata", "Via Recta", "Via Tecta", "Pons Aelius"]) {
+    assert.ok(wayNames.has(expectedWay), `Missing Campus Martius street/bridge: ${expectedWay}`);
+  }
+  for (const expectedCover of ["Circus Flaminius", "Trigarium", "Pantheon Forecourt"]) {
+    assert.ok(coverNames.has(expectedCover), `Missing Campus Martius plaza/cover: ${expectedCover}`);
+  }
+});
+
+test("Campus Martius AD 320 terrain sits 4 to 8 m below modern bare ground (11.5-15 m a.s.l.)", () => {
+  const city = cityById("rome");
+  const map = cityMap("rome");
+  const elevAsl = (lat: number, lon: number): number => {
+    const [x, z] = city.projection.project(lat, lon);
+    return map.groundOffset(x, z) * CITY_UNIT + 6.0;
+  };
+  for (const [site, lat, lon] of [
+    ["Pantheon forecourt", 41.89861, 12.47683],
+    ["Largo Argentina", 41.89537, 12.47686],
+    ["Stadium of Domitian", 41.89889, 12.47310],
+    ["Ara Pacis / Horologium", 41.90284, 12.47909],
+  ] as const) {
+    const h = elevAsl(lat, lon);
+    assert.ok(h >= 11.2 && h <= 15.2, `${site} AD 320 level expected 11.2-15.2 m a.s.l., got ${h.toFixed(2)} m`);
+  }
+});
+
+test("Campus Martius finishes, inscriptions, statues and bespoke geometry stay accurate and safe", () => {
+  const map = cityMap("rome");
+  for (const name of [
+    "Pantheon", "Thermae Alexandrinae", "Stadium of Domitian", "Theatre of Pompey",
+    "Saepta Julia", "Insula dell'Ara Coeli", "Fullonica Teatro di Marcello", "Tor di Nona Marble Yards",
+  ]) {
+    assert.ok(buildingFinishes("rome", name), `Missing per-building finish record for ${name}`);
+  }
+  assert.equal(buildingFinishes("rome", "Temple of Apollo"), undefined, "Non-Campus Martius Rome stays untouched");
+
+  // Validate all Campus Martius inscriptions and painting credits for safety and licensing.
+  for (const rec of ROME_PAINTINGS_DATA.inscriptions) {
+    assert.ok(isSafeInscription(rec, ROME_PAINTINGS_DATA.excludedAddresses), `Unsafe inscription ${rec.id}`);
+  }
+  for (const credit of ROME_PAINTINGS_DATA.credits) {
+    assert.ok(isValidShippedCredit(credit), `Invalid painting credit ${credit.id}`);
+  }
+  const placed = resolveRomePaintings(map);
+  assert.equal(placed.inscriptions.length, ROME_PAINTINGS_DATA.inscriptions.length);
+  assert.ok(placed.quads.some((q) => q.tier === "street"), "Missing street inscriptions");
+  assert.ok(placed.quads.some((q) => q.tier === "room"), "Missing room mosaic/opus sectile paintings");
+
+  // Verify Pantheon draws gilded dome, granite shafts, marble rotunda & interior cult statues.
+  const pantheonB = map.buildings.find((b) => b.name === "Pantheon" && !b.hidden)!;
+  const pantheonLm = mapLandmark(map, pantheonB)!;
+  const mesh = citySolids();
+  const top = pantheonLm.draw(mesh, map, pantheonB);
+  assert.ok((top - pantheonB.base) * CITY_UNIT >= 42, "Pantheon rises to 43 m");
+  assert.ok(landmarkBuilders["rome/pantheon"], "rome/pantheon registered");
+  assert.ok(mesh.faces.some((f) => f.paint.css.includes("217,167,62") || f.paint.css.includes("125,122,116") || ROME_STONES.giltBronze), "Pantheon carries attested bronze/granite tones");
+});

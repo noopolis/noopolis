@@ -9,15 +9,13 @@ import {
   egyptianObelisk, egyptianSphinx, enthronedStatue, recliningRiverGod, standingStatue,
 } from "./ancient-statue-kit.ts";
 import {
-  band, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, prism, retainingPlinth, walls,
-  type LandmarkFrame,
+  landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, walls, type LandmarkFrame,
 } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES, ROME_TRAVERTINE_LOOK } from "./skin-rome-landmarks.ts";
+import { ROME_BRICK_LOOK, ROME_MARBLE_LOOK, ROME_STONES } from "./skin-rome-landmarks.ts";
 
 const m2u = (metres: number): number => metres / M;
-const TAU = Math.PI * 2;
 
 export const PANTHEON_TOP = m2u(45.5);
 export const BASILICA_NEPTUNI_TOP = m2u(26);

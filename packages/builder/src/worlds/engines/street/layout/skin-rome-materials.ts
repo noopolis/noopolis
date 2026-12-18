@@ -1,9 +1,14 @@
 // Runtime transcription of the 20 Campus Martius material records in packages/builder/scripts/rome-sources/materials-campus-martius.json.
 // Sources: Lancaster (2005), Wilson Jones (2000), Claridge (2010), Packer (1968), Coarelli (2007), LTUR (facts).
 // Registered under rome.buildings (without global defaults) so non-Campus Martius Rome and Amsterdam stay unchanged.
-import { ancientPaint, type AncientFinish, type AncientPalette } from "../../../shared/layout/index.ts";
-import type { BuildingFinishes } from "./ancient-finishes.ts";
+import { ancientPaint, type AncientFinish, type AncientPaint, type AncientPalette } from "../../../shared/layout/index.ts";
 import { ROME_BRICK_LOOK as B, ROME_MARBLE_LOOK as L, ROME_STONES as S, ROME_TUFF_LOOK as T } from "./skin-rome-landmarks.ts";
+
+type RomePart = "wall" | "facing" | "column" | "floor" | "roof" | "dado" | "trim" | "door" | "fitting";
+interface RomeBuildingFinishes {
+  palette: AncientPalette;
+  parts: Readonly<Partial<Record<RomePart, AncientPaint>>>;
+}
 
 const pigments: Record<AncientFinish, string> = {
   basalt: "#4a4640",
@@ -51,7 +56,7 @@ export const romeCampusPalette: AncientPalette = {
   [L.shutter]: "timber",
 };
 
-const buildings = new Map<string, BuildingFinishes>();
+const buildings = new Map<string, RomeBuildingFinishes>();
 function record(
   names: readonly string[],
   wall: AncientFinish,
@@ -61,7 +66,7 @@ function record(
   dado: AncientFinish = "plaster",
   roof: AncientFinish = "terracotta",
 ): void {
-  const entry: BuildingFinishes = {
+  const entry: RomeBuildingFinishes = {
     palette: romeCampusPalette,
     parts: {
       wall: paint(wall),
@@ -101,4 +106,4 @@ record(["Fullonica Teatro di Marcello", "Tor di Nona Marble Yards", "Stabula Qua
 record(["Insula dell'Ara Coeli", "Insula Via Giulio Romano", "Via Lata Courtyard Insula", "Vicus Caprarius Insula"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
 
 /** Per-building material lookup for AD 320 Campus Martius monuments, workshops and flagship insulae. */
-export const romeBuildings: ReadonlyMap<string, BuildingFinishes> = buildings;
+export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

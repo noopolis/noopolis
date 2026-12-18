@@ -11,6 +11,7 @@ import {
 import { signedArea, type P } from "./city-map-geometry.ts";
 import { settle } from "./city-map-settle.ts";
 import { buildFurniture, buildTrees, buildUrbanFabric } from "./city-map-bake-rome-fabric.ts";
+import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 import { buildMonuments } from "./city-map-bake-rome-monuments.ts";
 import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
@@ -43,7 +44,7 @@ const bounds: [number, number, number, number] = [
   Math.round(Math.min(...xs)), Math.round(Math.max(...xs)), Math.round(Math.min(...zs)), Math.round(Math.max(...zs)),
 ];
 const terrain = await buildRomeTerrain(proj, bounds, water, island);
-const monuments = buildMonuments(proj);
+const monuments = [...buildMonuments(proj), ...buildCampusMartiusMonuments(proj)];
 const covers = buildCovers(proj);
 const ways = buildWays(proj, tiber);
 const fabric = buildUrbanFabric(proj, outline, monuments, covers, ways, water);
