@@ -20,8 +20,8 @@ import {
   buildPompeiiAreasGeoJson, encodePompeiiMapFile, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
 import {
-  applyAffinePoint, applyAffineRing, applyMeasuredStreetWidths, filterStandingWalls,
-  fitOsmToPlodAffine, makeRingEntry, overlapsAnyPolygon, type RingEntry,
+  applyAffinePoint, applyAffineRing, applyMeasuredStreetWidths, dropIsolatedWallStubs,
+  filterStandingWalls, fitOsmToPlodAffine, makeRingEntry, overlapsAnyPolygon, type RingEntry,
 } from "./city-map-bake-pompeii-geo.ts";
 import { bakePompeiiTerrainAndHorizon } from "./city-map-bake-pompeii-terrain.ts";
 import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
@@ -250,7 +250,7 @@ const rawWallSegments = buildFortificationWalls(wallRing, gatePoints, towerCentr
   const [wx, wz] = centroid(seg.rings[0]!);
   return !(wx < portaMarina[0] - 1.5 && wz > portaMarina[1] - 10);
 });
-const wallSegments = filterStandingWalls(rawWallSegments, protectedRings);
+const wallSegments = dropIsolatedWallStubs(filterStandingWalls(rawWallSegments, protectedRings));
 for (const w of wallSegments) {
   buildings.push(w);
   pushBox(w.rings[0]!);

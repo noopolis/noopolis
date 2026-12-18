@@ -5,8 +5,8 @@ import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import type { BakedBuilding, BakedWay, P } from "./city-map-bake-pompeii-data.ts";
 import {
-  applyAffinePoint, applyMeasuredStreetWidths, filterStandingWalls, makeRingEntry,
-  measuredWayWidthDm, solveRobustAffine,
+  applyAffinePoint, applyMeasuredStreetWidths, dropIsolatedWallStubs, filterStandingWalls,
+  makeRingEntry, measuredWayWidthDm, solveRobustAffine,
 } from "./city-map-bake-pompeii-geo.ts";
 import { centerWaysInCorridors } from "./city-map-bake-pompeii-ways.ts";
 
@@ -46,6 +46,15 @@ test("filterStandingWalls drops segments crossing attested parcels or self-overl
   assert.equal(kept.length, 2);
   assert.deepEqual(kept[0], wallClear);
   assert.deepEqual(kept[1], wallClear2);
+});
+
+test("dropIsolatedWallStubs removes stranded single wall segments without a nearby curtain neighbor", () => {
+  const seg = (ring: P[]): BakedBuilding => ({ rings: [ring], use: "ruin", roof: "flat", heightDm: 78, baseDm: 0, year: 79 });
+  const a = seg(rect(0, 4, 0, 1.4));
+  const b = seg(rect(4, 8, 0, 1.4));
+  const orphan = seg(rect(30, 34, 20, 21.4));
+  const kept = dropIsolatedWallStubs([a, b, orphan], 8);
+  assert.deepEqual(kept, [a, b]);
 });
 
 test("applyMeasuredStreetWidths measures corridor widths from opposing building facades", () => {
