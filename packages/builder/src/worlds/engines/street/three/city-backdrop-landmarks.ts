@@ -28,14 +28,16 @@ const built = new WeakMap<MapBuilding, BuiltLandmark>();
 const propModels = new Map<string, { readonly near: Float32Array; readonly far: Float32Array }>();
 
 // A material tag belongs to the whole triangle, including the cached models on streamed tiles.
-export function solidTriangles(m: CitySolids, clampGround = true): Float32Array {
+// Instanced TileProps (trafficPass=true) skip roofInk decoding, so callers pass useFinish=false for pure RGB.
+export function solidTriangles(m: CitySolids, clampGround = true, useFinish = true): Float32Array {
   const out: number[] = [];
   for (const { points, paint } of m.faces) {
     const [r, g, b] = paint.rgb;
     const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
+    const red = useFinish ? finishInk(r, paint.finish) : r;
     for (let i = 1; i + 1 < points.length; i++)
       for (const p of [points[0]!, points[i]!, points[i + 1]!])
-        out.push(p[0] ?? 0, clampGround ? Math.max(GROUND_Y, p[1] ?? 0) : (p[1] ?? 0), p[2] ?? 0, finishInk(r, paint.finish), g, blue);
+        out.push(p[0] ?? 0, clampGround ? Math.max(GROUND_Y, p[1] ?? 0) : (p[1] ?? 0), p[2] ?? 0, red, g, blue);
   }
   return new Float32Array(out);
 }
@@ -55,13 +57,13 @@ function prototypeOf(inst: SolidInstance, finishes: CitySolids["finishes"]): { r
     const nearM = citySolids();
     nearM.finishes = finishes;
     inst.buildNear(nearM);
-    const near = solidTriangles(nearM, false);
+    const near = solidTriangles(nearM, false, false);
     let far = near;
     if (inst.buildFar) {
       const farM = citySolids();
       farM.finishes = finishes;
       inst.buildFar(farM);
-      far = solidTriangles(farM, false);
+      far = solidTriangles(farM, false, false);
     }
     pair = { near, far };
     propModels.set(inst.key, pair);

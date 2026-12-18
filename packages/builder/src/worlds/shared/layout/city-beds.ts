@@ -30,7 +30,7 @@ export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, 
     const px = x + (i + .5 - count / 2) * lane;
     if (!kitted) mesh.box(px, mattress, pillowZ, count > 1 ? Math.min(.74, lane - .06) : .86, quilt + robotPillowHeight * scale - mattress, pillowDepth, pillowColor);
     if (p) beds.push({ id: p.id, at: [px, quilt, pillowZ + robotPillowOffset * scale],
-      cover: { edge: Math.sign(px - x) || 1, id: people[0]!.id, width, offset: px - x, length: depth / 2 + pillowInset, height: quilt - .14 },
+      cover: { edge: Math.sign(px - x) || 1, id: people[0]!.id, width, offset: px - x, length: depth / 2 + pillowInset, height: quilt - .14, color: foldColor },
       heading: -Math.PI / 2, scale, lane, headroom: pillowZ - (z - depth / 2), footroom: z + depth / 2 - pillowZ });
   }
   return beds;
@@ -46,7 +46,7 @@ export function projectBeds(beds: readonly Bed[], project: (point: Point3) => Po
     const [x, y, z] = bed.at, at = project([x, y, z - robotPillowOffset * bed.scale]);
     at[2] += robotPillowOffset * scale;
     const c = bed.cover;
-    const cover = { edge: c.edge, id: c.id, width: c.width * sx, offset: c.offset * sx, length: c.length * sz, height: c.height * sy };
+    const cover = { edge: c.edge, id: c.id, width: c.width * sx, offset: c.offset * sx, length: c.length * sz, height: c.height * sy, ...(c.color && { color: c.color }) };
     return { id: bed.id, at, heading: bed.heading, scale, cover };
   });
 }

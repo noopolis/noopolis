@@ -96,18 +96,19 @@ function drawPantheonCofferedCutaway(
   m: CitySolids, rotX: number, rotZ: number, innerR: number, apseAngle: number,
   mats: { stucco: Material; cofferDark: Material; marble: Material; gilt: Material },
 ): void {
-  // Architectural rear-hemisphere cutaway dome (155 deg arc over the south main apse) with 4 concentric tiers of
-  // recessed square coffers (lacunaria) rising cleanly to the open 8.9 m circular gilded-bronze oculus ring!
+  // Architectural cutaway coffered dome curving cleanly along the far rear-east arc right into the 8.9 m gilded oculus,
+  // leaving the entire alternating square-and-roundel marble floor, niches and aediculae unobstructed to the viewer.
   const wallTop = FLOOR + m2u(8.2);
   const oculusR = m2u(4.45);
-  const domeRise = m2u(13.2);
-  const arcHalf = Math.PI * 0.44;
-  const cols = 12, tiers = 4;
+  const domeRise = m2u(10.8);
+  const arcCenter = apseAngle - Math.PI * 0.45;
+  const arcHalf = Math.PI * 0.36;
+  const cols = 10, tiers = 4;
   // Horizontal marble entablature ring along the rear cutaway drum wall.
   for (let c = 0; c < cols; c++) {
-    const a0 = apseAngle - arcHalf + (c / cols) * (arcHalf * 2);
-    const a1 = apseAngle - arcHalf + ((c + 1) / cols) * (arcHalf * 2);
-    const rIn = innerR - m2u(0.2), rOut = innerR + m2u(4.4);
+    const a0 = arcCenter - arcHalf + (c / cols) * (arcHalf * 2);
+    const a1 = arcCenter - arcHalf + ((c + 1) / cols) * (arcHalf * 2);
+    const rIn = innerR - m2u(0.2), rOut = innerR + m2u(3.2);
     m.face([
       [rotX + Math.cos(a0) * rIn, wallTop, rotZ + Math.sin(a0) * rIn],
       [rotX + Math.cos(a1) * rIn, wallTop, rotZ + Math.sin(a1) * rIn],
@@ -115,49 +116,40 @@ function drawPantheonCofferedCutaway(
       [rotX + Math.cos(a0) * rOut, wallTop, rotZ + Math.sin(a0) * rOut],
     ], mats.marble);
   }
-  // Four tiers of stepped recessed coffers curving smoothly inward toward the oculus compression ring.
+  // Four tiers of stepped recessed coffers curving all the way (0 -> PI/2) into the gilded oculus ring with zero gap.
   for (let t = 0; t < tiers; t++) {
     const f0 = t / tiers, f1 = (t + 1) / tiers;
-    const th0 = f0 * (Math.PI * 0.38), th1 = f1 * (Math.PI * 0.38);
+    const th0 = f0 * (Math.PI * 0.5), th1 = f1 * (Math.PI * 0.5);
     const r0 = oculusR + (innerR - oculusR) * Math.cos(th0);
     const r1 = oculusR + (innerR - oculusR) * Math.cos(th1);
     const y0 = wallTop + domeRise * Math.sin(th0);
     const y1 = wallTop + domeRise * Math.sin(th1);
-    const thick = m2u(1.4);
     for (let c = 0; c < cols; c++) {
-      const a0 = apseAngle - arcHalf + (c / cols) * (arcHalf * 2);
-      const a1 = apseAngle - arcHalf + ((c + 1) / cols) * (arcHalf * 2);
+      const a0 = arcCenter - arcHalf + (c / cols) * (arcHalf * 2);
+      const a1 = arcCenter - arcHalf + ((c + 1) / cols) * (arcHalf * 2);
       const am0 = a0 + (a1 - a0) * 0.14, am1 = a1 - (a1 - a0) * 0.14;
       const ym0 = y0 + (y1 - y0) * 0.14, ym1 = y1 - (y1 - y0) * 0.14;
       const rm0 = r0 + (r1 - r0) * 0.14, rm1 = r1 - (r1 - r0) * 0.14;
-      // Coffer rib band (inner face) + deep recessed shadowed lacunar panel + gilt rosette centre!
+      // Coffer rib band + deep recessed shadowed lacunar panel + gilt bronze rosette centre.
       m.face([
         [rotX + Math.cos(a0) * r0, y0, rotZ + Math.sin(a0) * r0],
         [rotX + Math.cos(a1) * r0, y0, rotZ + Math.sin(a1) * r0],
         [rotX + Math.cos(a1) * r1, y1, rotZ + Math.sin(a1) * r1],
         [rotX + Math.cos(a0) * r1, y1, rotZ + Math.sin(a0) * r1],
-      ], mats.stucco, 0.94);
-      const recess = m2u(0.45);
+      ], mats.stucco, 0.96);
+      const recess = m2u(0.36);
       m.face([
         [rotX + Math.cos(am0) * (rm0 + recess), ym0, rotZ + Math.sin(am0) * (rm0 + recess)],
         [rotX + Math.cos(am1) * (rm0 + recess), ym0, rotZ + Math.sin(am1) * (rm0 + recess)],
         [rotX + Math.cos(am1) * (rm1 + recess), ym1, rotZ + Math.sin(am1) * (rm1 + recess)],
         [rotX + Math.cos(am0) * (rm1 + recess), ym1, rotZ + Math.sin(am0) * (rm1 + recess)],
-      ], mats.cofferDark, 0.72);
-      // Outer dome shell cap above the coffered inner ribs.
-      m.face([
-        [rotX + Math.cos(a0) * (r0 + thick), y0 + m2u(0.35), rotZ + Math.sin(a0) * (r0 + thick)],
-        [rotX + Math.cos(a0) * (r1 + thick), y1 + m2u(0.35), rotZ + Math.sin(a0) * (r1 + thick)],
-        [rotX + Math.cos(a1) * (r1 + thick), y1 + m2u(0.35), rotZ + Math.sin(a1) * (r1 + thick)],
-        [rotX + Math.cos(a1) * (r0 + thick), y0 + m2u(0.35), rotZ + Math.sin(a1) * (r0 + thick)],
-      ], mats.stucco, 0.88);
-      // Gilded bronze rosette boss at the centre of each coffer.
-      const amid = (a0 + a1) * 0.5, rmid = (r0 + r1) * 0.5 + recess * 0.4, ymid = (y0 + y1) * 0.5;
+      ], mats.cofferDark, 0.7);
+      const amid = (a0 + a1) * 0.5, rmid = (r0 + r1) * 0.5 + recess * 0.35, ymid = (y0 + y1) * 0.5;
       m.box(rotX + Math.cos(amid) * rmid, ymid, rotZ + Math.sin(amid) * rmid, m2u(0.42), m2u(0.28), m2u(0.42), mats.gilt);
     }
   }
-  // Full 360-degree gilded-bronze circular oculus compression ring floating at the dome crown!
-  const oculusY = wallTop + domeRise * Math.sin(Math.PI * 0.38);
+  // Full 360-degree gilded-bronze circular oculus compression ring seamlessly crowning the coffered dome.
+  const oculusY = wallTop + domeRise;
   const ocSides = 24, rOuter = oculusR + m2u(1.45), ocH = m2u(0.95);
   for (let i = 0; i < ocSides; i++) {
     const a0 = (i / ocSides) * Math.PI * 2, a1 = ((i + 1) / ocSides) * Math.PI * 2;

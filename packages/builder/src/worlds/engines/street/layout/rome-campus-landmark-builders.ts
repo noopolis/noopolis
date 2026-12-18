@@ -130,9 +130,9 @@ export const romeCampusLandmarks: Readonly<Record<string, MapLandmark>> = {
     rooms: [["passage", "West Granite Colonnade"], ["passage", "East Granite Colonnade"]],
   }),
   "rome/basilica-neptuni": makeLandmark({
-    draw: drawBasilicaNeptuni, top: BASILICA_NEPTUNI_TOP, eave: 12,
+    draw: drawBasilicaNeptuni, top: BASILICA_NEPTUNI_TOP, eave: 12, openFloors: [0], noHallCheck: true, ownRoomType: "tribunal",
     what: "Basilica of Neptune: three-bay groin-vaulted Hadrianic marble hall behind the Pantheon",
-    rooms: [["meeting", "Triple-Vaulted Nave"], ["passage", "Marine Frieze Gallery"], ["tribunal", "Apse of Neptune"]],
+    rooms: [["tribunal", "Triple-Vaulted Nave of Neptune"]],
     fixtures: campusBasilicaFixtures,
   }),
   "rome/thermae-agrippae": makeLandmark({

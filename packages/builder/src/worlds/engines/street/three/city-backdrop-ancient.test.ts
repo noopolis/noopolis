@@ -6,6 +6,7 @@ import { FacadeStyle, type TileSpan } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { drawClassicalBuildingDetails, drawClassicalNearDetails, outwardNormal } from "./city-backdrop-ancient.ts";
+import { drawLandmark } from "./city-backdrop-landmarks.ts";
 import { shellOf } from "./city-backdrop-buildings.ts";
 import { BackdropSink, GroundSink, rgb } from "./city-backdrop-sink.ts";
 import { drawDetailFurniture } from "./city-detail-furniture.ts";
@@ -124,5 +125,20 @@ describe("city-backdrop-ancient & classical street furniture", () => {
     scan(verts);
     for (const proto of new Set(sink.props.map((p) => p.near))) scan(proto);
     expect(redCount).toBe(0);
+  });
+
+  it("emits pure [0, 1] red channels on GPU-instanced landmark statues so trafficPass never tints them pink", () => {
+    const rome = cityMap("rome");
+    const porticus = rome.buildings.find((b) => b.name === "Porticus Pompei" && !b.hidden);
+    assert.ok(porticus);
+    const sink = new BackdropSink(1 << 14, "rome");
+    drawLandmark(sink, rome, porticus);
+    expect(sink.props.length).toBe(14);
+    for (const prop of sink.props) {
+      for (let i = 0; i + 5 < prop.near.length; i += 6) {
+        expect(prop.near[i + 3]!).toBeLessThanOrEqual(1.01);
+        expect(prop.near[i + 3]!).toBeGreaterThanOrEqual(0);
+      }
+    }
   });
 });

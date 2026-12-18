@@ -52,7 +52,7 @@ function buildClassicalLamp(city: string): ModelPair {
     solids.box(0, 0, 0, 0.09, 1.35, 0.09, "#5d5847");
     solids.box(0, 1.35, 0, 0.16, 0.16, 0.16, { hex: "#f5b852", emissive: true });
   }
-  const near = solidTriangles(solids, false);
+  const near = solidTriangles(solids, false, false);
   const farSink = new BackdropSink(128);
   post(farSink, 0, 0, 0, 0.045, 1.35 * LANTERN_SCALE, BRONZE);
   post(farSink, 0, 1.35 * LANTERN_SCALE, 0, 0.075, 0.14 * LANTERN_SCALE, FLAME);
