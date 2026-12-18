@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { citySolids, type Point } from "../../../shared/layout/index.ts";
-import { pompeiiSociety } from "../../../../simulation/cities/pompeii-society.ts";
+import { pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "./city-map-data.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { fortuna } from "./pompeii-landmark-courts.ts";

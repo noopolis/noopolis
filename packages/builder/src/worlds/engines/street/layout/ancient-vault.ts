@@ -5,7 +5,7 @@ import type { Point2, Point3 } from "./street-path-types.ts";
 
 // The soffit runs all the way through. Both spandrels close cleanly in uniform stone without vertical striping.
 export function barrelVault(m: CitySolids, centre: Point2, yaw: number, spring: number,
-  width: number, depth: number, crown: number, stone: string, _trim: string) {
+  width: number, depth: number, crown: number, stone: string) {
   const { at } = ancientFrame(m, centre, spring, yaw);
   const point = (angle: number, side: number, height?: number): Point3 => {
     const [x, z] = at(Math.cos(angle) * width / 2, side * depth / 2);

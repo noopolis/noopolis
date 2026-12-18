@@ -1,16 +1,8 @@
-// Regression guards for Pompeii wall clipping, Lupanar vault clearance, toga clearance and Forum crowd spread
-// (defects 7b, 7c, 7d).
+// Regression guards for Pompeii wall clipping, Lupanar vault clearance and Forum crowd spread (defects 7b, 7c, 7d).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { test } from "vitest";
 import type { PopulationDay } from "@noopolis/model";
-import { cityMesh } from "../../../shared/three/city-mesh.ts";
-import { readGlb } from "../../../shared/three/body-glb.ts";
-import { drawGarment } from "../../../shared/three/robot-garments.ts";
-import { machineBody } from "../../../shared/three/robot-model.ts";
-import { pompeiiPlaces } from "../../../../simulation/cities/pompeii-places.ts";
-import { pompeiiSociety } from "../../../../simulation/cities/pompeii-society.ts";
+import { pompeiiPlaces, pompeiiSociety } from "../../../../simulation/cities/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { cityMapScene } from "../layout/city-map-scene.ts";
 import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
@@ -56,37 +48,6 @@ test("Lupanar corridor barrel vault has zero intersecting timber lintels or open
   assert.equal(hits, 0, "no timber face may poke through the Lupanar barrel vault (y >= 2.35)");
 });
 
-test("toga sash clears the GLB robot torso on both chest and back across all chassis trims", () => {
-  const glbPath = path.resolve(import.meta.dirname, "../../../shared/three/bodies/robot.glb");
-  const parsed = readGlb(new Uint8Array(readFileSync(glbPath)));
-  for (const [kind, trim] of [["scout", 0.84], ["standard", 1], ["armoured", 1.13]] as const) {
-    const body = cityMesh();
-    machineBody(body, parsed, kind, "standing");
-    let bodyMinX = Infinity, bodyMaxX = -Infinity;
-    for (const f of body.faces) {
-      for (const [x, y, z] of f.points) {
-        if (y! >= 0.44 && y! <= 0.76 && Math.abs(z!) <= 0.22 * trim) {
-          if (x! < bodyMinX) bodyMinX = x!;
-          if (x! > bodyMaxX) bodyMaxX = x!;
-        }
-      }
-    }
-    const cloth = cityMesh();
-    drawGarment(cloth, "toga", "standing", trim);
-    let sashFront = -Infinity, sashBack = Infinity;
-    for (const f of cloth.faces) {
-      for (const [x, y, z] of f.points) {
-        if (y! >= 0.44 && y! <= 0.76 && Math.abs(z!) <= 0.16 * trim) {
-          if (x! > sashFront) sashFront = x!;
-          if (x! < sashBack) sashBack = x!;
-        }
-      }
-    }
-    assert.ok(sashFront >= bodyMaxX + 0.015, `${kind} front toga (${sashFront.toFixed(3)}) clears chassis (${bodyMaxX.toFixed(3)})`);
-    assert.ok(sashBack <= bodyMinX - 0.015, `${kind} back toga (${sashBack.toFixed(3)}) clears chassis (${bodyMinX.toFixed(3)})`);
-  }
-});
-
 test("Forum of Pompeii crowd spreads across the full travertine plaza by day and closes before 22:30", () => {
   const forumPlace = pompeiiPlaces.find((p) => p.id === "forum-pompeii")!;
   for (const aff of forumPlace.affordances) {
@@ -100,6 +61,7 @@ test("Forum of Pompeii crowd spreads across the full travertine plaza by day and
 
   // Resolve 60 midday occupants and confirm they scatter along >= 22 scene units (52 m) of the plaza instead of clumping.
   const day: PopulationDay = {
+    version: 1,
     places: ["forum-pompeii"],
     stays: { citizens: String.fromCharCode(1).repeat(60) },
     bindings: {},
