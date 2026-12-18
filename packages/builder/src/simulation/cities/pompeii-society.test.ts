@@ -8,7 +8,7 @@ import { pathToFileURL } from "node:url";
 import { afterAll, test } from "vitest";
 import { parse } from "yaml";
 import { MAX_WORLD_UTF8_BYTES, cityProjection, compileProject, minuteOf, utf8ByteLength, validateSociety } from "@noopolis/model";
-import { cityMapLayout } from "../../worlds/contract/index.ts";
+import { cityMapLayout, cityMapScene, streetLocator } from "../../worlds/contract/index.ts";
 import { engineModule, liveSessionFiles, sessionInput, type LiveSession, type SessionInput } from "../live/index.ts";
 import { pompeiiPlaces } from "./pompeii-places.ts";
 import { pompeiiHouseholds } from "./pompeii-residents.ts";
@@ -90,6 +90,24 @@ test("Pompeii binds every household to its real P-LOD address and includes every
   assert.ok(districtHomes.length >= 16, `at least 16 households in Forum district (got ${districtHomes.length})`);
   const districtResidents = districtHomes.reduce((sum, h) => sum + h.members.length, 0);
   assert.ok(districtResidents >= 48, `at least 48 named residents in Forum district (got ${districtResidents})`);
+
+  // Unhidden Temple of Venus and housekit service stops (thermopolia + Lupanar) bind to their exact plots.
+  assert.equal(layout.sites.get("viii-1-3-temple-of-venus")?.building?.name, "Temple of Venus");
+  const scene = cityMapScene(society);
+  const locate = streetLocator(scene, society, (key) => ({ site: scene.places.get(key) }));
+  for (const [placeId, staffId, guestId] of [
+    ["vii-5-17-thermopolium", "tullia-tullius", "marcus-gavius-rufus"],
+    ["vii-2-33-thermopolium", "optata-optatio", "lucius-caecilius-capella"],
+    ["vii-12-18-lupanar", "africanus-africanus", "decimus-caprasius-primus"],
+  ] as const) {
+    const building = scene.buildings.get(placeId);
+    assert.ok(building?.serviceStops, `housekit serviceStops wired for ${placeId}`);
+    const staffSpot = locate(placeId, staffId);
+    const guestSpot = locate(placeId, guestId);
+    assert.ok(!staffSpot.offstage && !staffSpot.inside, `${staffId} stands visibly at ${placeId} staff stop`);
+    assert.ok(!guestSpot.offstage && !guestSpot.inside, `${guestId} stands visibly at ${placeId} visitor stop`);
+    assert.notDeepEqual(staffSpot.at, guestSpot.at, `staff and guest hold distinct stops at ${placeId}`);
+  }
 });
 
 test("Pompeii AD 79 society compiles under 1 MB and has believable day and night walkers (08:00, 13:00, 19:00, 22:30)", { timeout: 180000 }, () => {
@@ -148,7 +166,7 @@ test("Pompeii AD 79 society compiles under 1 MB and has believable day and night
     [480, "08:00", 250, 4],
     [780, "13:00", 150, 2],
     [1140, "19:00", 200, 4],
-    [1350, "22:30", 30, 2],
+    [1350, "22:30", 15, 2],
   ] as const) {
     const sample = samples.get(minute);
     assert.ok(sample, `sampled Pompeii at ${label}`);

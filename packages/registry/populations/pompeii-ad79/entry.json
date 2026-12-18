@@ -93,10 +93,10 @@
       {
         "id": "taverns",
         "label": "Evening taverns, cauponae and hospitia by lamplight",
-        "share": 0.04,
-        "at": "21:15",
+        "share": 0.022,
+        "at": "20:30",
         "spreadMinutes": 60,
-        "stayMinutes": 70,
+        "stayMinutes": 75,
         "sources": [
           "Juvenal, Satire 8.158-178 on late-evening popinae and cauponae; Ellis, The Roman Retail Revolution (2018) on oil-lamp lighting in Pompeian bars (VII.12.15, VII.1.45, VII.9.33, IX.11.2); share is a modeled estimate."
         ]
@@ -118,7 +118,7 @@
         "id": "artisans-and-tabernae",
         "label": "Bakers, fullers and taberna keepers (staggered shop opening and mid-morning Macellum supply runs)",
         "parent": "townsfolk",
-        "size": { "share": 0.27 },
+        "size": { "share": 0.295 },
         "home": { "affordance": "home", "districts": ["regio-i", "regio-vii", "regio-ix", "regio-ii"] },
         "work": { "affordance": "work", "kinds": ["workshop", "market", "museum", "cafe"] },
         "routine": {
@@ -135,7 +135,7 @@
         "id": "forum-and-magistrates",
         "label": "Decuriones, patrons and clients (dawn salutatio at patron domus, then Forum courts, Comitium and Basilica)",
         "parent": "townsfolk",
-        "size": { "share": 0.22 },
+        "size": { "share": 0.235 },
         "home": { "affordance": "home", "districts": ["regio-vi", "regio-vii", "regio-viii", "regio-i"] },
         "work": { "affordance": "work", "kinds": ["city-hall", "courthouse", "temple", "museum"] },
         "travelGroups": [
@@ -155,7 +155,7 @@
         "id": "household-staff",
         "label": "Freedmen, stewards and water carriers (dawn fountain water runs and staggered morning market errands)",
         "parent": "townsfolk",
-        "size": { "share": 0.24 },
+        "size": { "share": 0.255 },
         "work": { "affordance": "work", "kinds": ["market", "workshop", "baths", "cafe"] },
         "routine": {
           "activities": [
@@ -171,7 +171,7 @@
         "id": "spectators-and-citizens",
         "label": "Citizens, temple devotees, bathers and evening diners",
         "parent": "townsfolk",
-        "size": { "share": 0.17 },
+        "size": { "share": 0.18 },
         "travelGroups": [
           { "id": "families", "kind": "family", "share": 0.3, "size": { "from": 2, "to": 4 }, "cohesion": 4, "split": "on_capacity", "rejoin": "at_destination" },
           { "id": "friends", "kind": "friends", "share": 0.25, "size": { "from": 2, "to": 3 }, "cohesion": 3.5, "split": "on_capacity", "rejoin": "at_destination" }
@@ -190,7 +190,7 @@
         "id": "night-watch-and-lamps",
         "label": "Municipal custodes, fire-watchmen and street lamp-keepers patrolling after dusk",
         "parent": "townsfolk",
-        "size": { "share": 0.04 },
+        "size": { "share": 0.013 },
         "home": { "affordance": "home", "districts": ["regio-vii", "regio-viii", "regio-vi"] },
         "work": { "affordance": "work", "kinds": ["fire-station"] },
         "routine": {
@@ -203,14 +203,14 @@
           ]
         },
         "sources": [
-          "Roman municipal fire-watch and sanctuary custodian practice; bronze and terracotta street lamps recovered along Via dell'Abbondanza and the Forum approaches (Dobbins and Foss 2007). The 4% cohort share is a modeled estimate."
+          "Roman municipal fire-watch and sanctuary custodian practice; bronze and terracotta street lamps recovered along Via dell'Abbondanza and the Forum approaches (Dobbins and Foss 2007). The 1.3% cohort share is a modeled estimate."
         ]
       },
       {
         "id": "evening-tavern-patrons",
         "label": "Artisans, travellers and freedmen visiting lit thermopolia, cauponae and hospitia into the evening",
         "parent": "townsfolk",
-        "size": { "share": 0.035 },
+        "size": { "share": 0.012 },
         "home": { "affordance": "home", "districts": ["regio-vii", "regio-viii", "regio-i", "regio-ix"] },
         "work": { "affordance": "work", "kinds": ["workshop", "market", "cafe"] },
         "routine": {
@@ -222,14 +222,14 @@
           ]
         },
         "sources": [
-          "Juvenal, Satire 8.158-178; CIL IV tavern notices and graffiti from Pompeian cauponae and hospitia (VII.12.15, VII.1.45, VII.11.11, IX.11.2); Ellis, The Roman Retail Revolution (2018). The 3.5% cohort share is a modeled estimate."
+          "Juvenal, Satire 8.158-178; CIL IV tavern notices and graffiti from Pompeian cauponae and hospitia (VII.12.15, VII.1.45, VII.11.11, IX.11.2); Ellis, The Roman Retail Revolution (2018). The 1.2% cohort share is a modeled estimate."
         ]
       },
       {
         "id": "night-carters",
         "label": "Carters and muleteers hauling grain, flour and firewood to bakeries and markets at night",
         "parent": "townsfolk",
-        "size": { "share": 0.025 },
+        "size": { "share": 0.01 },
         "work": { "affordance": "errands", "kinds": ["market", "workshop"] },
         "routine": {
           "activities": [
@@ -238,7 +238,7 @@
           ]
         },
         "sources": [
-          "Tabula Heracleensis (Lex Iulia Municipalis, 45 BC), clauses 14-16 restricting heavy daytime carting; Poehler, The Traffic Systems of Classical Pompeii (2017) on regulated freight traffic to bakeries and markets. The 2.5% cohort share is a modeled estimate."
+          "Tabula Heracleensis (Lex Iulia Municipalis, 45 BC), clauses 14-16 restricting heavy daytime carting; Poehler, The Traffic Systems of Classical Pompeii (2017) on regulated freight traffic to bakeries and markets. The 1% cohort share is a modeled estimate."
         ]
       }
     ]

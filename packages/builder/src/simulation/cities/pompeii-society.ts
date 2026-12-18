@@ -1,4 +1,4 @@
-// Pompeii AD 79 as a world-agnostic society: six excavated regiones, 46 real P-LOD places,
+// Pompeii AD 79 as a world-agnostic society: six excavated regiones, 47 real P-LOD places,
 // 32 address-bound households (98 residents), colonial civics, and an authentic Roman day
 // and modest night rhythm (salutatio, markets, courts, baths, cena, taverns, watchmen, carters).
 import { applyBlueprint, minuteOf, teamFields } from "@noopolis/model";
@@ -29,7 +29,7 @@ const bathVenues = ["stabian-baths", "forum-baths", "palaestra-grande", "amphith
 const eveningVenues = [
   "vii-5-17-thermopolium", "vii-9-33-thermopolium", "vii-2-33-thermopolium", "vii-12-15-caupona-paris",
   "vii-1-45-hospitium-sittius", "vii-13-24-taberna-sabinus", "vii-11-11-hospitium",
-  "ix-2-25-caupona-thyrsus", "forum-pompeii", "thermopolium-placidus", "caupona-asellina",
+  "ix-2-25-caupona-thyrsus", "forum-pompeii", "thermopolium-placidus", "caupona-asellina", "vii-12-18-lupanar",
 ] as const;
 const watchCheckpoints = ["forum-pompeii", "vii-5-17-thermopolium", "vii-13-24-taberna-sabinus", "vii-9-33-thermopolium"] as const;
 const fountainStops = ["castellum-aquae", "stabian-baths", "forum-baths", "fullonica-stephanus"] as const;
@@ -258,7 +258,7 @@ function householdTies(days: Day[], surname: string, address: string): Relation[
   }));
 }
 
-/** Pompeii (AD 79): six excavated regiones, 46 real P-LOD places and 32 address-bound households (98 residents). */
+/** Pompeii (AD 79): six excavated regiones, 47 real P-LOD places and 32 address-bound households (98 residents). */
 export function pompeiiSociety(): Society {
   const s: Society = {
     id: "pompeii", name: "Pompeii (AD 79)", projectType: "society", description: "",

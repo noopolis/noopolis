@@ -62,7 +62,7 @@ export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
     members: [
       ["Optatio", "A", "Master Baker", "vii-2-3-bakery-proculus", "Walk", "Dawn baker", ["04:45", "14:15"]],
       ["Hilarus", "A", "Oven Stoker", "stabian-baths", "Walk", "Baths regular", ["08:30", "17:30"]],
-      ["Optata", "A", "Thermopolium Cook", "vii-2-33-thermopolium", "Walk", "Wine judge", ["13:30", "22:35"], "evening"],
+      ["Optata", "A", "Thermopolium Cook", "vii-2-33-thermopolium", "Walk", "Wine judge", ["11:30", "22:35"], "evening"],
     ],
   },
   {
@@ -106,7 +106,7 @@ export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
     address: "Via delle Terme, VII.6.3", plodUrn: "urn:p-lod:id:r7-i6-p3", mapAt: [40.750087, 14.483380],
     members: [
       ["Quintus", "A", "Priest of Apollo", "temple-of-apollo", "Walk", "Temple devotee", ["06:30", "15:30"]],
-      ["Tullia", "A", "Thermopolium Keeper", "vii-5-17-thermopolium", "Walk", "Wine judge", ["13:30", "22:35"], "evening"],
+      ["Tullia", "A", "Thermopolium Keeper", "vii-5-17-thermopolium", "Walk", "Wine judge", ["11:30", "22:35"], "evening"],
       ["Felix", "A", "Forum Night Watchman", "vii-7-28-forum-watch", "Walk", "Night watchman", ["19:15", "23:35"], "night-watch"],
     ],
   },
@@ -115,7 +115,7 @@ export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
     address: "Via degli Augustali, VII.12.3", plodUrn: "urn:p-lod:id:r7-i12-p3", mapAt: [40.750264, 14.485773],
     members: [
       ["Lucius", "A", "Forum Advocate", "basilica", "Walk", "Forum orator", ["07:30", "14:30"]],
-      ["Caecilia", "A", "Thermopolium Hostess", "vii-9-33-thermopolium", "Walk", "Wine judge", ["13:30", "22:40"], "evening"],
+      ["Caecilia", "A", "Thermopolium Hostess", "vii-9-33-thermopolium", "Walk", "Wine judge", ["11:30", "22:40"], "evening"],
       ["Eros", "A", "Night Flour Carter", "bakery-modestus", "Cart", "Cart driver", ["21:50", "23:10"], "night-carter"],
     ],
   },
@@ -123,7 +123,7 @@ export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
     id: "vii-12-28-domus-balconum", title: "House of the Hanging Balcony (VII.12.28)", surname: "Africanus", district: "regio-vii",
     address: "Vicolo del Balcone Pensile, VII.12.28", plodUrn: "urn:p-lod:id:r7-i12-p28", mapAt: [40.750183, 14.486037],
     members: [
-      ["Africanus", "A", "Lupanar Manager", "vii-12-18-lupanar", "Walk", "Household steward", ["13:00", "22:35"], "evening"],
+      ["Africanus", "A", "Lupanar Manager", "vii-12-18-lupanar", "Walk", "Household steward", ["12:15", "22:35"], "evening"],
       ["Victor", "A", "Lupanar Steward", "vii-12-18-lupanar", "Walk", "Household steward", ["13:15", "22:45"], "evening"],
       ["Sabinus", "A", "Neighbourhood Baker", "vii-12-13-bakery-sabinus", "Walk", "Dawn baker", ["05:00", "14:30"]],
       ["Paris", "A", "Caupona Keeper", "vii-12-15-caupona-paris", "Walk", "Wine judge", ["14:00", "22:50"], "evening"],

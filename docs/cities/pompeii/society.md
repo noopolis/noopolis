@@ -27,7 +27,7 @@ Place IDs for all added buildings encode the Fiorelli P-LOD address so they rema
 | `forum-pompeii` | Forum of Pompeii | VII.8 | `urn:p-lod:id:r7-i8-p1` | Attested civic plaza |
 | `temple-of-jupiter` | Temple of Jupiter | VII.8.1 | `urn:p-lod:id:r7-i8-p1` | Attested temple |
 | `temple-of-apollo` | Temple of Apollo | VII.7.32 | `urn:p-lod:id:r7-i7-p32` | Attested temple |
-| `vii-7-31-mensa-ponderaria` | Mensa Ponderaria | VII.7.31 | `urn:p-lod:id:r7-i7-p31` | Attested weights table (*CIL* X 793); binds to adjacent parcel until plan lane bakes OSM outline |
+| `vii-7-31-mensa-ponderaria` | Mensa Ponderaria | VII.7.31 | `urn:p-lod:id:r7-i7-p31` | Attested weights table (*CIL* X 793); alcove sits in the east wall of the Temple of Apollo and binds to adjacent baked parcel `VII.7.30` |
 | `vii-7-29-forum-holitorium` | Forum Holitorium | VII.7.29 | `urn:p-lod:id:r7-i7-p29` | Attested produce/grain hall (*Fora venalia*), unfinished in AD 79 |
 | `vii-7-28-forum-watch` | Forum Custodes Post | VII.7.28 | `urn:p-lod:id:r7-i7-p28` | Excavated municipal public building; night watch/lamp-keeper station role is **modeled** |
 | `building-of-eumachia` | Building of Eumachia | VII.9.1 | `urn:p-lod:id:r7-i9-p1` | Attested guild/civic hall |
@@ -40,11 +40,11 @@ Place IDs for all added buildings encode the Fiorelli P-LOD address so they rema
 | `basilica` | Basilica of Pompeii | VIII.1.1 | `urn:p-lod:id:r8-i1-p1` | Attested law court |
 | `curia` | Curia of Pompeii | VIII.2.6-10 | OSM node | Attested municipal council hall |
 | `viii-3-32-comitium` | Comitium | VIII.3.32 | `urn:p-lod:id:r8-i3-p32` | Attested voting enclosure |
-| `viii-1-3-temple-of-venus` | Temple of Venus | VIII.1.3 | `urn:p-lod:id:r8-i1-p3` | Attested sanctuary (under repair in AD 79); binds near precinct until plan lane unhides parcel |
-| `vii-12-18-lupanar` | Lupanar of Africanus and Victor | VII.12.18 | `urn:p-lod:id:r7-i12-p18` | Attested building and managers (*CIL* IV 2258a); represented strictly as a staffed commercial workplace with no sexual content |
-| `vii-5-17-thermopolium` | Forum Baths Thermopolium | VII.5.17 | `urn:p-lod:id:r7-i5-p17` | Excavated entertainment/bar parcel beside the Forum Baths (aligned with housekit lane place ID) |
+| `viii-1-3-temple-of-venus` | Temple of Venus | VIII.1.3 | `urn:p-lod:id:r8-i1-p3` | Attested sanctuary (under repair in AD 79); bound directly to the unhidden Temple of Venus building |
+| `vii-12-18-lupanar` | Lupanar of Africanus and Victor | VII.12.18 | `urn:p-lod:id:r7-i12-p18` | Attested building and managers (*CIL* IV 2258a); wired to housekit `stand` and `staff` stops and represented strictly as a staffed commercial workplace with no sexual content |
+| `vii-5-17-thermopolium` | Forum Baths Thermopolium | VII.5.17 | `urn:p-lod:id:r7-i5-p17` | Excavated entertainment/bar parcel beside the Forum Baths; wired to housekit `stand` and `staff` stops so staff serve patrons visibly across the counter |
 | `vii-9-33-thermopolium` | Thermopolium by the Macellum | VII.9.33 | `urn:p-lod:id:r7-i9-p33` | Excavated shop/entertainment parcel (*Casa del Re di Prussia*); bar operation **modeled** from counter/type |
-| `vii-2-33-thermopolium` | Marble-Counter Thermopolium | VII.2.33 | `urn:p-lod:id:r7-i2-p33` | Excavated marble-counter food bar (*Bottega con poggiuolo di marmi*) |
+| `vii-2-33-thermopolium` | Marble-Counter Thermopolium | VII.2.33 | `urn:p-lod:id:r7-i2-p33` | Excavated marble-counter food bar (*Bottega con poggiuolo di marmi*); wired to housekit `stand` and `staff` stops |
 | `vii-12-15-caupona-paris` | Caupona and Hospitium of Paris | VII.12.15 | `urn:p-lod:id:r7-i12-p15` | Attested P-LOD title (`Caupona et hospitium of Paris`) |
 | `vii-1-45-hospitium-sittius` | Hospitium of Sittius (Elephant Inn) | VII.1.45 | `urn:p-lod:id:r7-i1-p45` | Attested (*CIL* IV 806-807, *Albergo dell'Elefante*) |
 | `vii-11-11-hospitium` | Hospitium of Vicolo del Lupanare | VII.11.11 | `urn:p-lod:id:r7-i11-p11` | Excavated lodging inn (`Albergo dei Cristiani` in P-LOD) |
@@ -115,4 +115,4 @@ The statistical crowd stays within the existing **9,000** resident budget (`pack
 | Midday *prandium* | 12:00-13:45 | Light hot meal and drink at thermopolia and corner tabernae (VII.9.33, VII.2.33, VII.13.24, I.8.8-9). | Martial *Epigrams* 4.8 (sixth hour rest); Ellis 2018 on counter-service bars. |
 | Afternoon baths & games | 14:00-18:00 | Eighth-hour visit to Stabian Baths and Forum Baths; Palaestra, Theatre and Amphitheatre crowds. | Martial *Epigrams* 4.8 (eighth hour for exercise and baths). |
 | Evening *cena* | 17:30-21:00 | Dinner at home or host domus; dusk promenade in the Forum; evening openings of cauponae, hospitia and thermopolia. | Martial *Epigrams* 4.8 (ninth hour *cena*); Petronius *Satyricon* on lamp-lit returns. |
-| Modest night life | 21:00-03:00 (sampled at 22:30) | Lit taverns, cauponae and hospitia patrons returning home (3.5% cohort + 4% outing); municipal *custodes* fire-watch and lamp-keepers (4% cohort); nocturnal flour, grain and fuel carts serving bakeries, Macellum and Forum Holitorium (2.5% cohort). | Juvenal *Satire* 8.158-178; *Tabula Heracleensis* clauses 14-16; Poehler 2017; oil lamps recovered in Pompeian bars and streets (Ellis 2018; Dobbins & Foss 2007). |
+| Modest night life | 21:00-03:00 (sampled at 22:30) | Lit taverns, cauponae and hospitia patrons returning home (1.2% cohort + 2.2% evening outing); municipal *custodes* fire-watch and lamp-keepers (1.3% cohort); nocturnal flour, grain and fuel carts serving bakeries, Macellum and Forum Holitorium (1.0% cohort). | Juvenal *Satire* 8.158-178; *Tabula Heracleensis* clauses 14-16; Poehler 2017; oil lamps recovered in Pompeian bars and streets (Ellis 2018; Dobbins & Foss 2007). |
