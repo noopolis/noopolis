@@ -101,7 +101,11 @@ in vec2 itemGait;
 in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
+#ifdef STATIC_EXTERIOR
+const bool trafficPass=false;
+#else
 uniform bool trafficPass;
+#endif
 ${trafficWorldPointShader}`;
 
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
@@ -140,12 +144,13 @@ void sceneInk(vec3 color) {
 // lodFade s in [0, 1) keeps the first s, -s the last s, and 1 (every other draw) keeps all.
 export const lodFadeChunk = `uniform float lodFade;
 const float LOD_ORDER[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);
-bool lodHidden(){
-  if(lodFade>=1.) return false;
+bool lodHidden(float share){
+  if(share>=1.) return false;
   ivec2 p=ivec2(gl_FragCoord.xy)&3;
   float d=(LOD_ORDER[p.y*4+p.x]+.5)/16.;
-  return lodFade>=0. ? d>=lodFade : d<1.+lodFade;
-}`;
+  return share>=0. ? d>=share : d<1.+share;
+}
+bool lodHidden(){return lodHidden(lodFade);}`;
 
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
@@ -164,14 +169,23 @@ const indoorChunk = `vec3 indoorLight(vec3 N){
 // pass 1 draws solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
-in vec4 leafPoint;
 flat in float lampFlag;
-flat in vec3 roomLampDir;
 in vec3 lightPoint;
+#ifdef STATIC_EXTERIOR
+// Solid tiles have no body transforms, room lights, leaf motion or weather coverage.
+const vec3 roomLampDir=vec3(0.),smoothNormal=vec3(0.);
+const float smoothLit=0.,indoorLit=0.,isTraffic=0.,coverage=1.;
+const int atmospherePass=0;
+#else
+in vec4 leafPoint;
+flat in vec3 roomLampDir;
 in vec3 smoothNormal;
 flat in float smoothLit;
 flat in float indoorLit;
 flat in float isTraffic;
+uniform int atmospherePass;
+in float coverage;
+#endif
 uniform vec2 viewAway;
 uniform float viewTilt;
 #ifdef STOREY_CUT
@@ -184,8 +198,6 @@ ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
 uniform float opacity;
-uniform int atmospherePass;
-in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
@@ -198,7 +210,11 @@ void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
 #endif
+#ifdef INSTANCE_FADE
+  if(lodHidden(coverage)) discard;
+#else
   if(lodHidden()) discard;
+#endif
   if(atmospherePass==1 && coverage<${solidAlpha}) discard;
   if(atmospherePass==2 && (coverage<=0. || coverage>=${solidAlpha})) discard;
   if(atmospherePass!=0){
@@ -247,6 +263,7 @@ void main(){
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
+#ifndef STATIC_EXTERIOR
   if(lampFlag<-.5){
     // Break the near sprays into leaf-sized flecks in the model's frame.
     // Fade before they become subpixel to keep a moving canopy stable.
@@ -258,6 +275,7 @@ void main(){
     if(noise<(1.18-leafPoint.w)*detail) discard;
     c*=1.+detail*(noise-.51)*.65;
   }
+#endif
 #ifdef AUTHORED_SURFACE
   vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
   c=surfaceColour(c,N,lightPoint,direction,nightGlow);

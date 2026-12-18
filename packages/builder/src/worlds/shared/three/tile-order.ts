@@ -45,6 +45,7 @@ export class TileOrder {
       this.emit(geometry,material);
       return;
     }
+    if (this.material !== material) this.flush();
     this.walls.push(geometry);
     this.boxes.push(bounds);
     this.material = material;

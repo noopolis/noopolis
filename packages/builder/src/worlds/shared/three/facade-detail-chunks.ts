@@ -48,3 +48,36 @@ vec3 sampleWallSurface(
   return baseAlbedo * mix(vec3(1.0), modAlb, 0.62 * obs) * outCavity * mix(1.0, baseWeather, obs);
 }
 `;
+
+// Only the distant merged blocks have a plain roof in the facade stream.
+export const blockRoofChunk = `#ifdef BLOCK_ROOFS
+  if(style<0.){
+    vec3 roofLight=sunShade(albedo,N,false,shadowVis);
+    if(nightGlow>0.) roofLight+=albedo*(lampLight(lightAt(point))+responseLight(point))*nightGlow;
+    fragColor=vec4(skyTint(roofLight),opacity);
+    return;
+  }
+#endif`;
+
+export const windowFade = `  // Thin trim fades out first; once a window is under a pixel or two the wall shows its average glass instead.
+  // Foreshortened walls keep their windows longer: the box filter averages a storey's height, not its width.
+  float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));`;
+
+export const windowMean = `  float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
+  vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
+  vec3 far=mix(base,mean,clamp(cover,0.,.6));`;
+
+// Distant blocks often show only the average pane. Once cell is zero both trim and relief
+// have faded too. Red doors and open windows still need their per-pane cutouts.
+export const blockWindowChunk = `#ifdef BLOCK_ROOFS
+{
+${windowFade}
+  if(cell==0.&&!redLit&&openArea.w<=0.){
+    vec3 base=color;
+    if(nightGlow>0.)base+=wallAlbedo*((lampLight(lightAt(point))+responseLight(point))*nightGlow);
+${windowMean}
+    fragColor=vec4(skyTint(far),opacity);
+    return;
+  }
+}
+#endif`;

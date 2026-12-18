@@ -1,6 +1,7 @@
 import type { MapBox, MapBuilding } from "./city-map-buildings.ts";
 import { boxOf } from "./city-map-plane.ts";
-import { FITTED_EDGE, meetWalls, planeAt, REGION_STEP, type RoofModel, type RoofPiece } from "./city-map-roof-model.ts";
+import { FITTED_EDGE, planeAt, REGION_STEP, type RoofModel, type RoofPiece } from "./city-map-roof-model.ts";
+import { meetWalls } from "./city-map-roof-walls.ts";
 
 const unfitted = new WeakMap<RoofModel, { model: RoofModel; box: MapBox }>();
 

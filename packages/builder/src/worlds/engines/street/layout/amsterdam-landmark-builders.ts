@@ -1,5 +1,5 @@
 // The great buildings of Amsterdam's map drawn as themselves rather than as plain masses: the Oude Kerk, the Paleis op
-// de Dam, the Nieuwe Kerk, the Westerkerk and its tower, the Zuiderkerk. Each has its exterior (amsterdam-landmark-*.ts) and, when it is opened, its
+// de Dam, the Nieuwe Kerk, the Westerkerk and its tower, the Zuiderkerk, the Ronde Lutherse Kerk. Each has its exterior (amsterdam-landmark-*.ts) and, when it is opened, its
 // own program inside: a church's nave is its plan's hall, running from the organ to the choir between its chapels;
 // the palace's hall is the Burgerzaal between its courtyards, the Vierschaar under it and the chambers round it.
 // Structure only: the colours are the skin's (skin-amsterdam-landmarks.ts). cities/amsterdam/city.json names them
@@ -13,6 +13,7 @@ import { paleisFixtures } from "./amsterdam-landmark-paleis-interior.ts";
 import { drawNieuweKerk, nieuweKerkParts } from "./amsterdam-landmark-nieuwe-kerk.ts";
 import { drawWesterkerk, drawWestertoren, WESTERTOREN_TOP } from "./amsterdam-landmark-westerkerk.ts";
 import { drawZuiderkerk, ZUIDERTOREN_TOP, zuiderkerkParts } from "./amsterdam-landmark-zuiderkerk.ts";
+import { drawRondeLutherse, RONDE_LUTHERSE_TOP, rondeLutherseDrum } from "./amsterdam-landmark-ronde-lutherse.ts";
 import { STOPERA } from "./amsterdam-landmark-stopera.ts";
 import { NRC_GEBOUW } from "./amsterdam-landmark-nrc.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -20,7 +21,7 @@ import type { LandmarkPlan, MapLandmark } from "./city-landmark-types.ts";
 import { room } from "./city-map-rooms.ts";
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
-import { NIEUWE_KERK_LOOK, OUDE_KERK_LOOK, PALEIS_LOOK, WESTERKERK_LOOK, ZUIDERKERK_LOOK } from "./skin-amsterdam-landmarks.ts";
+import { NIEUWE_KERK_LOOK, OUDE_KERK_LOOK, PALEIS_LOOK, RONDE_LUTHERSE_LOOK, WESTERKERK_LOOK, ZUIDERKERK_LOOK } from "./skin-amsterdam-landmarks.ts";
 
 const piecesOf = (map: CityMap, b: MapBuilding): MapBuilding[] =>
   b.parts?.length ? b.parts.map((i) => map.buildings[i]!).filter(Boolean) : [b];
@@ -162,6 +163,24 @@ const WESTERTOREN: MapLandmark = {
   },
 };
 
+// The round church under its dome: the hall is the round space under the drum, the organ against its west wall, the
+// rooms of the hotel's conference hall round it.
+const RONDE_LUTHERSE: MapLandmark = {
+  draw: drawRondeLutherse,
+  onParts: true,
+  top: RONDE_LUTHERSE_TOP,
+  plan(map, b, own) {
+    const { c, r } = rondeLutherseDrum(map, b), axis = orientedBox(b.rings[0] ?? []).u, organ: Point2 = [c[0] - axis[0] * (r - .6), c[1] - axis[1] * (r - .6)];
+    return {
+      floors: [renamed(own, { meeting: "Koepelzaal", reception: "Hotel desk", office: "Event office", "spare-office": "Event office" })],
+      spare: cycle([["meeting", "Koepelzaal foyer"], ["storage", "Consistory room"], ["storage", "Sacristy"]]),
+      storeys: 1, eave: 9, axis, hall: { width: r * 1.6, through: c }, finish: RONDE_LUTHERSE_LOOK.finish,
+      what: "The round Lutheran church of 1671 under its copper dome, now a conference hall",
+      fixtures: (frame) => churchFixtures(frame, { look: RONDE_LUTHERSE_LOOK, organ, pillars: 0, bay: 3, round: true, choir: 0, shutters: false, benches: false }),
+    };
+  },
+};
+
 /** Amsterdam's builders, by the name city.json gives them (amsterdam/<name>). */
 export const amsterdamLandmarks: Readonly<Record<string, MapLandmark>> = {
   "amsterdam/oude-kerk": OUDE_KERK,
@@ -172,4 +191,5 @@ export const amsterdamLandmarks: Readonly<Record<string, MapLandmark>> = {
   "amsterdam/zuiderkerk": ZUIDERKERK,
   "amsterdam/stopera": STOPERA,
   "amsterdam/nrc-gebouw": NRC_GEBOUW,
+  "amsterdam/ronde-lutherse-kerk": RONDE_LUTHERSE,
 };

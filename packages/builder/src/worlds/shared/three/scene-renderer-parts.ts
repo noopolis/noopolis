@@ -70,13 +70,18 @@ export function castTile(draw: TileDraw, [plain, walls]: TileRanges,
     casters.push({ geometry, instanced: false, bounds: visibility.casterBounds(draw.tile, "wall") });
 }
 
+interface LandmarkPass {
+  readonly active: boolean;
+  landmarks(tile: TileDraw["tile"], ranges: VertexRanges, emit: (geometry: BufferGeometry, material: Material) => void): readonly Span[];
+}
+
 // Keep the full set of shadow casters, even when only part of a building
 // draws in the camera pass. Share a single geometry for the common case.
 export function paintTile(
   draw: TileDraw, ranges: VertexRanges, spans: readonly Span[], material: Material, kind: "flat" | "wall",
   visibility: TileOcclusion, casters: ShadowCaster[] | null,
   emit: (geometry: BufferGeometry, material: Material, line?: boolean, place?: Matrix4) => void, ghost: Matrix4 | null,
-  order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
+  far?: LandmarkPass, order?: TileOrder, reflect?: (geometry: BufferGeometry, material: Material) => void,
 ): void {
   const count = kind === "flat" ? draw.tile.flats : draw.tile.facades;
   if (!count) return;
@@ -84,7 +89,10 @@ export function paintTile(
     for (const [from, to] of spans) emit(ranges.range(from, to - from), material, false, ghost);
     return;
   }
-  const holes = visibility.active ? visibility.holes(draw, kind, spans) : spans;
+  // Cards replace the camera pass only. Keep the entire landmark for shadows.
+  const visible = far?.active && draw.tile.landmarks.length && !spans.length && !draw.sections?.length && (draw.fade ?? 1) === 1
+    ? far.landmarks(draw.tile, ranges, emit) : spans;
+  const holes = visibility.active ? visibility.holes(draw, kind, visible) : visible;
   const bounds = visibility.casterBounds(draw.tile, kind);
   if (!spans.length && !holes.length) {
     const geometry = ranges.range(0, count);

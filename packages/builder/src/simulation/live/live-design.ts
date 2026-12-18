@@ -10,6 +10,7 @@ import { installStreetClearance } from "./street-clearance.ts";
 import { addPopulationPresence, sourceWithPopulation } from "./world-population-presence.ts";
 import { finalizeGroupProfiles } from "./live-group-guards.ts";
 import { bindAllPlaceWalkNodes, scriptedClimb, installResidentGoals, prepareGoalWorld } from "./live-goals.ts";
+import { addNarrowPassages } from "./live-passages.ts";
 import { installPopulationCohorts } from "./live-population.ts";
 import { addRoutines, decisionChoices, restoreParking } from "./live-routines.ts";
 import { installSteeredAgents, steeredStarts, withoutSteeredTrips } from "./live-steered.ts";
@@ -190,6 +191,8 @@ export function liveSessionFiles(declared: Society, projectFiles: Readonly<Proje
   const hasRoadTraffic = !authored && !worldOnly && installCityTraffic(
     project, world, session, behavior, getStreets()?.city.residentScale ?? 1, getStreets(), gatewayAliases,
   );
+  // Crowd streams take narrow passages in turns instead of meeting head on inside them.
+  if (world.navigation) addNarrowPassages(world.navigation);
   finalizeGroupProfiles(world);
   if (world.navigation) {
     const paths = getStreets()?.city.streetPaths;

@@ -232,7 +232,7 @@ function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<
   const sink = new BackdropSink(1 << 16), facades = new FacadeSink(1 << 16), spans = new Map<number, TileSpan>();
   yield* drawBlocksInSteps(sink, facades, index.blocks.get(key) ?? [], spans,
     b => index.blockRings.get(b.index) ?? [], map.city, index.outlineOf, map);
-  return { flats: sink.result(), facades: facades.result(), spans };
+  return { block: true, flats: sink.result(), facades: facades.result(), spans };
 }
 
 function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: BuildingOptions): WorkSteps<TileData> {
@@ -244,5 +244,5 @@ function* houseTile(map: CityMap, index: BackdropIndex, key: number, options: Bu
     const around = index.housesIn([x0 - 0.1, x1 + 0.1, z0 - 0.1, z1 + 0.1]);
     yield* drawBuildingsInSteps(sink, { facades, red: index.red, screens: index.screens, spans }, owned, around, index.outlineOf, options, map);
   }
-  return { flats: sink.result(), facades: facades.result(), spans };
+  return { flats: sink.result(), facades: facades.result(), spans, landmarks: sink.landmarks };
 }

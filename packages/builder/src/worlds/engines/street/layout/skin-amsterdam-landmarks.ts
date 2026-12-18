@@ -74,6 +74,13 @@ export const ZUIDERKERK_LOOK: LandmarkLook = {
   ...WESTERKERK_LOOK, brick: "#82402f", stone: "#d2c7b0", trim: "#bcb19a", lead: "#4a4f53", slate: "#454c52", dial: "#e9dfc2",
 };
 
+// The Ronde Lutherse Kerk on the Singel: dark red-brown brick, sandstone plinth and cornices, white window frames and a
+// white lantern, the dome in copper weathered green with darker seams, the ring roof round the drum in older copper.
+export const RONDE_LUTHERSE_LOOK: LandmarkLook = {
+  ...WESTERKERK_LOOK, brick: "#713a2c", stone: "#d6ccb8", trim: "#eee9de", lead: "#4f6f63", copper: "#5f9a84", gold: "#d6b04e",
+  vault: "#efe9dc", plaster: "#f2eee5", bench: "#5a3d2b",
+};
+
 // The imperial crown of Maximilian on the Westertoren: blue enamel banded in gold.
 export const CROWN_BLUE = "#2f5fa8";
 

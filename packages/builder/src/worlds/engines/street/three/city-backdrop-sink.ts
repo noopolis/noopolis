@@ -157,6 +157,7 @@ export class GroundSink {
 }
 
 export class BackdropSink extends Floats {
+  readonly landmarks: { start: number; model: Float32Array }[] = [];
   readonly props: TileProp[] = [];
   readonly city: string;
 
