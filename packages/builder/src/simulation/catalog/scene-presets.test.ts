@@ -86,11 +86,11 @@ test("Brewed Awakening ships with Payroll: its till pays Crema-12 and Max a wage
   assert.deepEqual(setup.staff, ["crema-12", "max-blackwood"]);
 });
 
-test("Covid couple is one open flat in Almagro with Mara and Julián, each one person whose mind is a Jungian council", () => {
+test("Covid couple opens on Mara and Julián in Almagro, each one person whose mind is a Jungian council", () => {
   const project = validateSociety(registryDocument("society/scene-covid-couple"));
-  assert.deepEqual(project.people.map((person) => person.name), ["Mara", "Julián"]);
+  assert.deepEqual(project.people.slice(0, 2).map((person) => person.name), ["Mara", "Julián"]);
   const places = project.teams.filter((team) => team.groupType !== "Circle");
-  assert.deepEqual(places.map((team) => team.id), ["home-mara-julian"]);
+  assert.equal(project.worldFocus?.place, "home-mara-julian");
   assert.deepEqual(places[0]?.bundles?.[0]?.params?.["spots"], ["open room"], "one open room, so each hears the other in full");
   const [mara, julian] = project.people;
   assert.deepEqual(innerParts(mara!).map((part) => part.name), ["Persona", "Ego", "Shadow", "Self", "Animus"]);
@@ -135,4 +135,25 @@ test("Clank & Slop works on one floor of the Leipziger Straße tower, in the mid
   assert.deepEqual([...new Set(out.map((trip) => trip.to))].sort(), ["arbeitsagentur", "deutscher-dom", "drude-institut", "mauer-panorama", "wissenschaftsforum"], "reporters go out to research");
   for (const id of ["arbeitsagentur", "deutscher-dom", "drude-institut", "mauer-panorama", "wissenschaftsforum"])
     assert.ok(scene.buildings.has(id), id + " stands inside the area");
+});
+
+test("Almagro neighbours meet at Día during the cashier's shift and walk home before the applause", () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  project.population = undefined;
+  const input = sessionInput(compileProject(project, liveSessionFiles));
+  const world = parseWorldSource(input.world, input.worldFiles);
+  const routes = Object.values(world.routes ?? {});
+  const visitors = project.people.filter(p => p.trips?.some(t => t.to === "dia-market"));
+  assert.deepEqual(visitors.map(p => p.id).sort(), ["lucia", "nico", "tomas", "vale"]);
+  for (const person of visitors) {
+    const [out, back] = person.trips!;
+    assert.ok(out && back && out.from === back.to && out.to === back.from);
+    for (const trip of [out, back]) {
+      const route = routes.find(r => r.from === trip.from && r.to === trip.to);
+      assert.ok(route?.travel_ticks);
+      const arrival = minute(trip.departure) + route.travel_ticks * tickMinutes(world.clock);
+      if (trip === out) assert.ok(arrival <= 600);
+      else assert.ok(minute(trip.departure) > 600 && arrival < 20 * 60 + 53);
+    }
+  }
 });

@@ -54,6 +54,11 @@
   },
   "anchors": {
     "home-mara-julian": { "at": [-34.614802, -58.428176], "storey": 3 },
+    "home-vega": { "at": [-34.614802, -58.428176], "storey": 2 },
+    "home-rosa": { "at": [-34.614802, -58.428176], "storey": 4 },
+    "home-ines-tomas": { "at": [-34.614802, -58.428176], "storey": 5 },
+    "home-sosa": { "at": [-34.614391, -58.428529] },
+    "home-nico": { "at": [-34.614725, -58.427681] },
     "dia-market": { "building": "Dia Market" },
     "farmaplus": { "building": "FarmaPlus" },
     "colegio-mariano-moreno": { "building": "Colegio 03 Mariano Moreno" },

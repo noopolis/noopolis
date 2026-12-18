@@ -142,7 +142,7 @@ export function openStreetPlace(id: string, roomKey: string | undefined, target:
   const key = id.startsWith("@region/") ? id.slice(8) : id;
   const building = target.city.buildings.get(key);
   if (building && !target.city.places.has(key)) {
-    const unit = building.unitSites[target.floorIndex(building)] || building.unitSites[0];
+    const unit = building.unitSites.find(unit => unit.floor === target.floorIndex(building)) || building.unitSites[0];
     return unit ? target.go(unit.id) : target.go(target.projectId, null, building);
   }
   return target.go(key);

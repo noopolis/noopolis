@@ -8,7 +8,7 @@ import {
   cityPlaces, footprintGrid, lazyFootprint, type FootprintGrid, type FootprintPlan, type LazyFootprint, isBuildingLayout, type InteriorFinish,
 } from "../../../shared/layout/index.ts";
 import { homeFinish } from "./city-home-finishes.ts";
-import { homePlan } from "./city-map-homes.ts";
+import { mapHouseholds, sharedHome, type Flat } from "./city-map-flats.ts";
 import { homeShape, homeSite, shapeOf } from "./city-map-home-shape.ts";
 import { servicePlace } from "./pompeii-house-plan.ts";
 import { ancientCourtyardFixtures } from "./ancient-domus-fixtures.ts";
@@ -46,6 +46,7 @@ const drivable = new Set(["main", "street", "service"]);
 // A place's spot on the map: its site, door, curb and ride, and its floors, planned on first read.
 export interface PlacedSite {
   site: MapSite;
+  flats?: Flat[] | undefined;
   centre: Point2;
   face: { at: Point2; normal: Point2 };
   entrance: Point3;
@@ -158,7 +159,7 @@ const floorsOnTheWay = (): Promise<void> | undefined => floorsComing?.coming;
 
 // The layout from its data: the places, their sites and floors (planned on first read) and the networks.
 function assemble(project: Society, city: City, map: CityMap, data: MapLayoutData): MapLayout {
-  const { places, districts } = cityPlaces(project);
+  const { places, districts, flats } = mapHouseholds(project, city);
   const sites = new Map<string, MapSite>();
   for (const { place: id, building: b, cover: c } of data.sites) {
     const place = places.get(id), building = map.buildings[b], cover = map.cover[c];
@@ -186,11 +187,10 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       && (plan.floors[0]?.length ?? 0) <= 6;
     const floors = nave ? [[{ type: "nave", name: "Nave", people: [], share: 6 }, ...plan.floors[0] ?? []]]
       : place.use === "city-hall" ? plan.floors.map((rooms) => rooms.map(greatHall)) : plan.floors;
-    // Its floors are planned when the building is opened or the session seats its people, not as the world lays out.
     const shape = site.building && (homeSite(place) ? homeShape(site.building, place.kind, door.face.at, map) : shapeOf(site.building, place.kind, door.face.at, map));
     // A household's home is laid out as the kind of house it stands in, its bedrooms where that house keeps them.
-    const home = shape && homeSite(place) && !nave ? homePlan(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
-      city.definition.anchors[place.id]?.storey) : undefined;
+    const home = shape && homeSite(place) && !nave ? sharedHome(city, site.building!, grid ?? footprintGrid(shape), floors.flat(),
+      id, flats.get(id)) : undefined;
     // A flat with a separate stair hall puts its service rooms together by the entry.
     // The living room gets the wider, glazed end of the wedge.
     if (home && shape?.stairHall) for (const rooms of home.floors) {
@@ -207,7 +207,7 @@ function assemble(project: Society, city: City, map: CityMap, data: MapLayoutDat
       ...(fixtures && { fixtures }), ...(home && site.building && { windows: windowColumns(map, site.building) }),
     }, floorsOnTheWay) : undefined;
     const finish = home && homeFinish(home.type);
-    return [{ site, ...door, plan, footprint, ...(finish && { finish }) }];
+    return [{ site, flats: flats.get(id), ...door, plan, footprint, ...(finish && { finish }) }];
   });
   const realStops = data.realStops ? adoptRealTransitStops(map, data.realStops) : undefined;
   return {
@@ -223,7 +223,7 @@ const greatHall = (room: StreetRoom): StreetRoom =>
 
 // The heavy part: sites, doors and networks, worked out from the map.
 function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
-  const { places } = cityPlaces(project);
+  const { places, flats } = mapHouseholds(project, city);
   const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea,
     (place) => place.group?.mapBuilding, (place) => place.group?.mapAt);
   const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
@@ -291,7 +291,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     }
     const grid = site.building && homeSite(place) ? footprintGrid(homeShape(site.building, place.kind, face.at, map)) : undefined;
     placed.push({ place: place.id, centre, face, entrance, curb: curb.at, ride, stay, ...(rest.length && { rest }), ...(grid && { grid }) });
-    doors.push({ id: place.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
+    for (const unit of [place, ...flats.get(place.id)?.map(f => f.place) ?? []]) doors.push({ id: unit.id, door: entrance, curb: curb.at, ...(ride && { ride }), ...(stay && { stay: [stay[0], WALK_Y + stayLift, stay[1]] as Point3 }),
       ...(rest.length && { rest }) });
   }
 
