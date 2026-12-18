@@ -1,4 +1,5 @@
 // engines/street/layout/'s public surface for the other worlds folders.
+export { buildingPaint, buildingFinishes, type AncientPart } from "./ancient-finishes.ts";
 export * from "./city-cycle-audit.ts";
 export * from "./city-cycle-lower.ts";
 export * from "./city-personal-transport.ts";

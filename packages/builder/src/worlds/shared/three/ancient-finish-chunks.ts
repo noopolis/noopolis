@@ -1,4 +1,4 @@
-import { ancientFinishId as id } from "../layout/ancient-paint.ts";
+import { ancientFinishId as id } from "../layout/index.ts";
 import { ancientStoneChunk } from "./ancient-ground-chunks.ts";
 
 // Both the model and street-wall programs project into the same physical units. Pass a face-local
@@ -28,12 +28,35 @@ vec3 ancientRubble(vec2 p, vec2 warp, float seed, bool net, float fp) {
 
 vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
   if (fp > .25) return paint;
-  vec4 a = texture(ancientTile, p * .41);
-  vec4 b = texture(ancientTile, p * 1.12);
-  float tooth = (a.r - .5) * .19 + (b.r - .5) * .25;
-  float wash = (a.g - .5) * .38 + (b.g - .5) * .24;
+  vec4 a = texture(ancientTile, p * .41 + vec2(.32,.68));
+  vec4 b = texture(ancientTile, p * 1.12 + vec2(.72,.15));
+  float tooth = (a.r - .5) * .080 + (b.r - .5) * .116;
+  float wash = (a.g - .5) * .21 + (b.g - .5) * .11;
   float grain = 1. + wash + tooth;
   float fine = 1. - smoothstep(.014,.06,fp);
+  if (kind == ${id.cocciopesto}.) {
+    float chip = smoothstep(.67,.81,b.r + .22 * (a.g - .5));
+    return mix(paint * grain, mix(vec3(.58,.29,.17),vec3(.90,.82,.70),step(.51,a.r)), chip * fine);
+  }
+  if (kind == ${id.tesserae}.) {
+    // Centimetre cubes. Let the individual stones disappear below one pixel.
+    vec2 grid = p / .0048 + (a.rg - .5) * .22;
+    vec2 edge = abs(fract(grid) - .5);
+    float joint = smoothstep(.36,.49,max(edge.x,edge.y));
+    float light = .89 + .22 * hash(floor(grid)) - .19 * joint;
+    return paint * grain * mix(1.,light,1. - smoothstep(.0012,.0048,fp));
+  }
+  if (kind == ${id.sectile}.) {
+    // Reconstructed lozenges of coloured and pale marble in a fine lime bed.
+    vec2 q = vec2(p.x + p.y*.68, p.x - p.y*.68) / .16;
+    vec2 e = .5 - abs(fract(q) - .5);
+    float joint = 1. - smoothstep(.003,.018 + fp*3.,min(e.x,e.y));
+    float cell = mod(floor(q.x) + 2. * floor(q.y),3.);
+    vec3 inlay = cell < .5 ? vec3(.38,.47,.39) : cell < 1.5 ? vec3(.69,.39,.29) : paint;
+    float vein = 1. - smoothstep(0.,.047,abs(a.g + .13 * b.g - .57));
+    vec3 stone = mix(inlay,vec3(.94,.88,.79),vein * .47 * fine) * (1. - .31 * joint);
+    return mix(vec3(.67,.58,.48),stone,1. - smoothstep(.03,.13,fp)) * grain;
+  }
   if (kind == ${id.incertum}. || kind == ${id.reticulatum}.) {
     return paint * ancientRubble(p, b.rg - .5, 0., kind == ${id.reticulatum}., fp) / vec3(.59,.53,.45) * grain;
   }
@@ -64,7 +87,7 @@ vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
     float cloud = smoothstep(.25,.68,texture(ancientTile,vec2(q.x,band * 1.8)).g);
     if (kind == ${id.whiteMarble}.)
       return paint * (1.014 - .115 * cloud - .235 * vein + .37 * tooth + .29 * wash);
-    vec3 breccia = mix(paint * vec3(.60,.34,.26), paint * vec3(1.,.86,.63), cloud);
+    vec3 breccia = mix(paint * vec3(.56,.30,.24), paint * vec3(.91,.70,.53), cloud);
     if (kind == ${id.marbledStucco}.) return mix(paint, breccia, .62) * grain;
     return mix(breccia, vec3(.93,.88,.79), vein) * (1. + .45 * tooth + .73 * wash);
   }
@@ -76,13 +99,13 @@ vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
   vec2 e = (.5 - abs(fract(q) - .5)) * block;
   float joint = (1. - smoothstep(.001,.005 + .50*fp,min(e.x,e.y))) * (1. - smoothstep(.02,.095,fp));
   float tint = .91 + .18 * hash(floor(q));
-  float pore = smoothstep(.64,.83,b.r + .25*(a.g - .5));
+  float pore = smoothstep(.69,.86,b.r + .25*(a.g - .5));
   float bed = texture(ancientTile, p * vec2(.29,2.1)).g - .5;
   if (kind == ${id.sarno}.) grain += .42 * bed - .47 * pore;
   if (kind == ${id.limestone}.) grain += .30 * bed - .12 * pore;
   if (kind == ${id.greyTuff}. || kind == ${id.yellowTuff}.) {
-    paint *= kind == ${id.greyTuff}. ? vec3(.89,.94,1.04) : vec3(1.35,1.14,.76);
-    grain += .38 * (a.r - .5) - .34 * pore;
+    paint *= kind == ${id.greyTuff}. ? vec3(.89,.94,1.04) : vec3(1.22,1.12,.91);
+    grain += .19 * (a.r - .5) - .34 * pore;
   }
   if (kind == ${id.basalt}.) grain += .30 * (b.r - .5) + .34 * pore;
   return paint * grain * tint * (1. - .32 * joint);

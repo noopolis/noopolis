@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { DetailIndex } from "./city-detail-index.ts";
@@ -14,6 +15,14 @@ describe("cityBackdrop ancientMaterial isolation", () => {
     expect(cityBackdrop(cityMap("athens"), new Set()).ancientMaterial).toBe(2);
     expect(cityBackdrop(cityMap("amsterdam"), new Set()).ancientMaterial).toBeUndefined();
     expect(cityBackdrop(cityMap("pompeii"), new Set()).ancientMaterial).toBe(3);
+  });
+
+  it("places the Lupanar finish only at its source point, independent of the building index", () => {
+    const hits = cityMap("pompeii").buildings.filter(b => buildingFinishes("pompeii", b)?.address === "VII.12.18");
+    expect(hits.length).toBe(1);
+    expect(buildingFinishes("pompeii", { ...hits[0]!, index: -1 })?.parts?.facing?.finish).toBe("plaster");
+    expect(hits[0]!.box[0]).toBeLessThan(-63.44);
+    expect(hits[0]!.box[1]).toBeGreaterThan(-63.44);
   });
 
   it("cuts continuous 1.35 m tracks on road triangles and leaves the kerbed pedestrian approach untracked", () => {

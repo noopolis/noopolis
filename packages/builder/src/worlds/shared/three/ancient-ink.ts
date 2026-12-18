@@ -1,4 +1,4 @@
-import { ancientFinishId, type AncientFinish } from "../layout/ancient-paint.ts";
+import { ancientFinishId, type AncientFinish } from "../layout/index.ts";
 
 // Roof covers use the low tags in the red channel. Use the same exact, flat encoding for a painted face.
 export const FINISH_OFFSET = 8;

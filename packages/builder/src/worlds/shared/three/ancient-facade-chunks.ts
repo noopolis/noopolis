@@ -23,8 +23,8 @@ vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float
   vec2 origin = fract(seed * vec2(.31, .53));
   vec4 t = texture(ancientTile, p * .33 + origin);
   vec4 sand = texture(ancientTile, p * 1.15 + origin);
-  float tooth = (sand.r - .5) * .27 + (t.r - .5) * .23;
-  float wash = (t.g - .5) * .32 + (sand.g - .5) * .20;
+  float tooth = (sand.r - .5) * .145 + (t.r - .5) * .12;
+  float wash = (t.g - .5) * .19 + (sand.g - .5) * .12;
   float grain = 1. + wash + tooth;
   float material = rand(seed, 9., 7.);
   float up = p.y;

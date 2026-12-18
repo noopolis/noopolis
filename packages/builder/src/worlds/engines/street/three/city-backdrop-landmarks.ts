@@ -29,7 +29,7 @@ function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
   let triangles = built.get(whole);
   if (!triangles) {
     const m = citySolids(), out: number[] = [];
-    m.finishes = buildingFinishes(map.city, whole.name)?.palette;
+    m.finishes = buildingFinishes(map.city, whole)?.palette;
     mapLandmark(map, whole)?.draw(m, map, whole);
     for (const { points, paint } of m.faces) {
       const [r, g, b] = paint.rgb;

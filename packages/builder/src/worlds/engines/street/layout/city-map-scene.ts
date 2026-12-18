@@ -41,7 +41,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const shellBase = .34 + baseLift;
     let top = 1.2 + baseLift, noRoofName = ancientCity, inLandmark = false;
     if (site.building) {
-      mesh.finishes = buildingFinishes(map.city, site.building.name)?.palette;
+      mesh.finishes = buildingFinishes(map.city, site.building)?.palette;
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
         inLandmark = true;

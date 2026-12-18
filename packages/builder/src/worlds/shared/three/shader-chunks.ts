@@ -4,7 +4,7 @@
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader } from "../layout/index.ts";
 import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
-import { ancientFinishId } from "../layout/ancient-paint.ts";
+import { ancientFinishId } from "../layout/index.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";

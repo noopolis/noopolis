@@ -96,10 +96,13 @@ export const anchorsOnly: MeshSink = Object.freeze({
 // Paints by kind and final colour: a face's light only scales its colour, so two lights that round to the same colour
 // share one paint, and the cache stays as small as the colours drawn rather than growing with every face.
 function pigment(material: Material, light: number, palette?: AncientPalette): Paint {
+  const assignment = typeof material === "string" ? palette?.[material] : undefined;
+  if (typeof assignment === "object") material = assignment;
   const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string" && material.emissive;
   const own = typeof material !== "string" && material.emissive && !!material.selfLit;
   const view = typeof material !== "string" && "outlook" in material;
-  const finish = typeof material === "string" ? palette?.[material] : "finish" in material ? material.finish : undefined;
+  const finish = typeof assignment === "string" ? assignment
+    : typeof material !== "string" && "finish" in material ? material.finish : undefined;
   let n = hexes.get(hex);
   if (n === undefined) hexes.set(hex, n = parseInt(hex.slice(1), 16));
   const scaled = (v: number): number => Math.min(255, Math.round(v * light));

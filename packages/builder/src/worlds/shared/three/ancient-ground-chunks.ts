@@ -14,9 +14,20 @@ uniform sampler2D ancientTile;
 `;
 
 export const ancientStoneChunk = `
+// Do not rely on 32-bit integer precision for cell positions in mobile ground fragments.
+float lavaHash(vec2 p) {
+  vec3 h = fract(vec3(p.xyx) * vec3(.1031,.1030,.0973));
+  h += dot(h,h.yzx + 33.33);
+  return fract((h.x + h.y) * h.z);
+}
 // Domain-warped organic polygonal basalt (selce / basoli) with cell id, edge distance and crown dome factor.
 vec4 ancientBasoli(vec2 p, float s) {
   vec2 w = p + (texture(ancientTile, p * 0.42).rg - 0.5) * (s * 0.18);
+  if (ancientMaterial > 2.5) {
+    // Slow warp breaks up the grid. A much smaller grit displacement chips the edges.
+    vec2 warp = texture(ancientTile, p * .33).gr - .5;
+    w = p + warp * vec2(.14,.065) * s;
+  }
   vec2 q = w / s, g = floor(q), f = fract(q);
   float d1 = 8.0, d2 = 8.0;
   vec2 id = g;
@@ -24,6 +35,8 @@ vec4 ancientBasoli(vec2 p, float s) {
     for (int i = -1; i <= 1; i++) {
       vec2 b = vec2(float(i), float(j)), cell = g + b;
       vec2 jitter = 0.14 + 0.72 * vec2(hash(cell * 1.37 + 4.1), hash(cell * 2.23 + 9.7));
+      if (ancientMaterial > 2.5)
+        jitter = .10 + .80 * vec2(lavaHash(cell), lavaHash(cell + 71.29));
       vec2 r = b + jitter - f;
       float d = dot(r, r);
       if (d < d1) { d2 = d1; d1 = d; id = cell; }
@@ -50,7 +63,7 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   float mottle = (tMid.g - 0.5) * 0.65 + (tBroad.g - 0.5) * 0.35;
   float close = sharp(0.20, px);
   // Coarse inclusions in lime, tuff and crushed tile stay visible beyond individual sand grains.
-  float aggregate = (tNear.g - 0.5) * 0.24 + (tMid.r - 0.5) * 0.20 + grit * 0.23;
+  float aggregate = (tNear.g - 0.5) * 0.095 + (tMid.r - 0.5) * 0.084 + grit * 0.108;
   if (pompeii) c *= 1.0 + aggregate * close;
 
   // Code 0: bare terrain & hillsides (Palatine/Capitoline tuff in Rome; Acropolis/Areopagus limestone in Athens).
@@ -58,10 +71,11 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     float slope = clamp(1.0 - groundN.y, 0.0, 1.0);
     if (pompeii) {
       // Dry, beaten volcanic earth between the paving and the buildings. Leave the far slopes green.
-      float dust = smoothstep(0.22, 0.78, n * 0.38 + tMid.g * 0.62);
-      vec3 soil = mix(vec3(0.48, 0.38, 0.29), vec3(0.75, 0.65, 0.50), dust);
-      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(1.8, px);
-      c = mix(c, soil * (1.0 + aggregate * close), verge * 0.88);
+      float dust = smoothstep(.05, .95, n * .30 + tMid.g * .70);
+      vec3 soil = mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
+      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.21, px);
+      c = mix(c, soil, verge * .90);
+      if (slope < .06) return c * (1. + (.07 * mottle + .038 * grit) * close);
     }
     float rockMask = smoothstep(0.06, 0.28, slope);
     float strata = sin(world.y * (isRome ? 5.2 : 6.4) + tMid.g * 4.2) * 0.5 + 0.5;
@@ -102,8 +116,9 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   // Code 18: Roman polygonal volcanic basalt (selce / basoli) paving.
   if (code > 17.5 && code < 18.5) {
     vec4 b = ancientBasoli(p, pompeii ? 0.245 : 0.30);
-    float tone = hash(b.xy + 13.0);
-    float tint = hash(b.xy * 1.9 + 31.0);
+    if (pompeii) c = mix(c, vec3(.39,.385,.38) * (1. + aggregate), .60);
+    float tone = pompeii ? lavaHash(b.xy + 13.) : hash(b.xy + 13.0);
+    float tint = pompeii ? lavaHash(b.xy * 1.9 + 31.) : hash(b.xy * 1.9 + 31.0);
     float sStone = sharp(0.34, px);
     float sJoint = sharp(0.26, px);
     // Volcanic leucitite shifts from cool blue-slate to warm charcoal-brown across hand-fitted blocks.
@@ -126,7 +141,12 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     float bevel = joint(b.z, pompeii ? 0.020 : 0.039, px) * sJoint;
     stone *= 1.0 - 0.28 * (bevel - groove);
     vec3 dustJoint = vec3(0.58, 0.53, 0.45) * (0.90 + 0.20 * tNear.g);
-    return mix(stone, dustJoint, groove * (pompeii ? 0.48 : 0.84));
+    if (pompeii) {
+      // The abraded shoulders are lighter than the compacted grit at the bottom of the joint.
+      vec3 shoulder = stone + vec3(.065,.060,.055) * (bevel - groove);
+      return mix(shoulder, vec3(.135,.120,.105) + .09 * tNear.g, groove * .89);
+    }
+    return mix(stone, dustJoint, groove * .84);
   }
 
   // Code 19: Monumental Roman travertine (lapis Tiburtinus) & Greek stone ashlar plaza flagstones.
@@ -142,7 +162,8 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     vec3 slabTint = mix(vec3(0.95, 0.94, 0.92), vec3(1.05, 1.02, 0.96), warm * sSlab);
     vec3 stone = c * slabTint * (0.87 + 0.18 * tone * sSlab + 0.10 * vein * close + 0.09 * mottle + 0.09 * pore);
     if (pompeii) {
-      stone *= 1.0 + 0.21 * vein * close - 0.17 * smoothstep(0.29, 0.46, pore);
+      stone = c * (.92 + .13 * lavaHash(b.xy + 29.) * sSlab + .085 * vein * close
+        + .062 * mottle + .030 * pore - .10 * smoothstep(.29,.46,pore));
     }
     float seam = joint(b.z, pompeii ? 0.006 : 0.011, px) * sJoint;
     float lip = (joint(b.z, 0.022, px) - seam) * sJoint;
@@ -158,9 +179,9 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
       // Tuff aggregate with patches of cocciopesto. Fragments of fired clay sit in a lime matrix.
       float clay = smoothstep(0.32, 0.69, tBroad.g + 0.24 * mottle);
       float chip = smoothstep(0.68, 0.91, tMid.r + 0.14 * grit) * sharp(0.09, px);
-      vec3 walk = c * mix(vec3(0.91, 0.90, 0.89), vec3(1.03, 0.76, 0.67), clay);
+      vec3 walk = c * mix(vec3(0.91, 0.90, 0.89), vec3(1.02, .83, .74), clay);
       vec3 fleck = mix(vec3(0.88, 0.81, 0.69), vec3(0.61, 0.28, 0.17), clay);
-      return mix(walk * (0.95 + 0.27 * mottle), fleck, chip * 0.85);
+      return mix(walk * (0.98 + 0.14 * mottle), fleck, chip * 0.85);
     }
     float cell = isKerb ? 0.38 : 0.28;
     vec3 b = isKerb

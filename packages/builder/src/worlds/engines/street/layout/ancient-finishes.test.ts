@@ -2,10 +2,25 @@ import { describe, expect, it } from "vitest";
 import { ancientFinishId, ancientPaint, citySolids, illuminated, outlook, type Point } from "../../../shared/layout/index.ts";
 import { asMesh, finishInk } from "../../../shared/three/index.ts";
 import { FacadeSink } from "../three/city-backdrop-sink.ts";
-import { buildingFinishes } from "./ancient-finishes.ts";
+import { buildingFinishes, buildingPaint, ancientFinishes } from "./ancient-finishes.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 describe("building finishes", () => {
+  it("looks up all 25 surveyed profiles by address and keeps material roles distinct", () => {
+    const records = new Set(ancientFinishes("pompeii")?.buildings?.values());
+    expect(records.size).toBe(25);
+    for (const record of records) {
+      expect(buildingFinishes("pompeii", record.address)).toBe(record);
+      for (const part of ["wall", "facing", "floor", "roof"] as const) expect(record.parts?.[part]?.finish).toBeTruthy();
+    }
+    expect(buildingPaint("pompeii", "VI.8.3", "wall")?.finish).toBe("greyTuff");
+    expect(buildingPaint("pompeii", "VII.8.1a", "floor")?.finish).toBe("sectile");
+    expect(buildingPaint("pompeii", "VII.9.1", "wall")?.finish).toBe("reticulatum");
+    expect(buildingPaint("pompeii", "VII.9.1", "facing", "#eeeeee")).toEqual(ancientPaint("whiteMarble", "#eeeeee"));
+    expect(buildingPaint("pompeii", "VII.12.18", "floor")?.finish).toBe("cocciopesto");
+    expect(buildingPaint("pompeii", "Casa del lupanare", "wall")).toBeUndefined();
+  });
+
   it("uses the mapped building to choose the surface before shading its pigment", () => {
     const m = citySolids();
     for (const name of ["Forum Baths", "Temple of Apollo", "Building of Eumachia", "Basilica of Pompeii"]) {
@@ -14,7 +29,7 @@ describe("building finishes", () => {
       m.ground(0, 0, 1, 1, 0, C.marbleShade);
     }
     expect(m.faces.map(f => f.paint.finish)).toEqual([
-      "limestone", "whiteMarble", "greyTuff", "whiteMarble", "limestone", "colouredMarble", "plaster", "marbledStucco",
+      "limestone", "whiteMarble", "greyTuff", "plaster", "limestone", "whiteMarble", "plaster", "marbledStucco",
     ]);
     for (const city of ["amsterdam", "rome", "athens"]) expect(buildingFinishes(city, "Temple of Apollo")).toBeUndefined();
   });

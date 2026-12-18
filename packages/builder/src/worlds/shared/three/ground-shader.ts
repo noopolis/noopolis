@@ -304,7 +304,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   }
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
-  c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
+  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
   sunSmoothGround=ancientMaterial>2.5&&px<.08;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);

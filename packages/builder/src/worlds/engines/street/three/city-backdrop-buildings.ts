@@ -11,7 +11,7 @@ import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-land
 import { ringArea, type AncientFinish, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
-import { hashOf, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { screenWalls } from "./city-backdrop-screens.ts";
@@ -131,7 +131,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const kept = shells.get(building);
   if (kept && kept.outline === outline && kept.city === city && kept.maxTop === maxTop) return kept.shell;
   const shell = shellFor(building, outline, city, maxTop);
-  shell.wallFinish = buildingFinishes(city, outline.name)?.wall;
+  const facing = buildingFinishes(city, outline)?.parts?.facing;
+  if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -341,7 +342,6 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
   });
   return coveredOuter;
 }
-
 
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
 interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number] }
