@@ -1,10 +1,11 @@
-import { capitolArches } from "./pompeii-landmark-square.ts";
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
-import { landmarkBaseY, landmarkFrame, lathe, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { capitolArches } from "./pompeii-landmark-square.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 export const JUPITER_TOP = 7.2;
@@ -59,11 +60,13 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
 
 /** Basilica of Pompeii (VIII.1.1): 55 m x 24 m judicial hall + eastern chalcidicum, 12-bay perimeter & clerestory nave. */
 export function drawBasilica(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame([
+    forumPoint(-91.6, 49.2), forumPoint(-26.6, 49.2), forumPoint(-26.6, 72.5), forumPoint(-91.6, 72.5),
+  ]), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const wallH = 3.4, clearH = 1.18;
-  boxAt(m, f, 0, base, 0, len + 0.32, 0.36, wid + 0.32, C.travertine);
+  prism(m, outer, base, base + 0.36, C.tuff, C.travertine);
   boxAt(m, f, 0, base + 0.36, 0, len, 0.72, wid, C.tuff);
   boxAt(m, f, 0, base + 1.08, 0, len, wallH - 0.72, wid, C.plaster);
   for (const side of [-1, 1] as const) {
@@ -83,7 +86,7 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const portH = 2.15, portD = Math.min(2.2, wid * 0.16);
-  boxAt(m, f, 0, base, 0, len, 0.14, wid, C.travertine);
+  prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
     boxAt(m, f, 0, base + 0.14, side * (wid / 2 - 0.2), len, portH, 0.36, C.plaster);
     boxAt(m, f, 0, base + 0.14 + portH, side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
@@ -113,11 +116,13 @@ export function drawTempleOfApollo(m: CitySolids, map: CityMap, b: MapBuilding):
 
 /** Building of Eumachia (VII.9.1): monumental fullers' guild hall with chalcidicum, colonnaded court & apse. */
 export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame([
+    forumPoint(26.6, 6.6), forumPoint(89.4, 13.1), forumPoint(85.6, 50.7), forumPoint(22.8, 44.2),
+  ]), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const h = 3.15, wing = Math.min(2.8, wid * 0.2);
-  boxAt(m, f, 0, base, 0, len, 0.14, wid, C.travertine);
+  prism(m, outer, base, base + 0.14, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
     boxAt(m, f, 0, base + 0.14, side * (wid / 2 - wing / 2), len, h, wing, C.brick);
     boxAt(m, f, 0, base + 0.14 + h, side * (wid / 2 - wing / 2), len + 0.14, 0.22, wing + 0.16, C.terracotta);
@@ -135,11 +140,13 @@ export function drawEumachia(m: CitySolids, map: CityMap, b: MapBuilding): numbe
 
 /** Macellum (VII.9.8): central food market with tabernae porticoes and 12-columned tholos fish pavilion. */
 export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame([
+    forumPoint(25, -71.7), forumPoint(74, -66.8), forumPoint(71, -36.8), forumPoint(22, -41.7),
+  ]), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
   const h = 2.65, shopD = Math.min(2.4, wid * 0.18);
-  boxAt(m, f, 0, base, 0, len, 0.12, wid, C.travertine);
+  prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
   for (const side of [-1, 1] as const) {
     boxAt(m, f, 0, base + 0.12, side * (wid / 2 - shopD / 2), len, h, shopD, side < 0 ? C.ochre : C.pompeianRed);
     boxAt(m, f, 0, base + 0.12 + h, side * (wid / 2 - shopD / 2), len + 0.12, 0.22, shopD + 0.16, C.terracotta);
@@ -151,7 +158,7 @@ export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   // Central 12-columned tholos fish pavilion with conical terracotta roof.
   const r = Math.min(2.65, Math.min(len, wid) * 0.20), tH = 2.55;
   const [tx, tz] = f.at(0, 0);
-  lathe(m, tx, tz, [[r, base + 0.12], [r, base + 0.42]], 12, C.marble);
+  lathe(m, tx, tz, [[r, base + 0.12], [r, base + 0.42], [0, base + 0.42]], 12, C.marble);
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12;
     const [cx, cz] = f.at(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86);

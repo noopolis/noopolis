@@ -1,13 +1,13 @@
 // Plan coordinates in Forum metres. Sources and alignment in docs/cities/pompeii/architecture.md.
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumn } from "./ancient-orders.ts";
-import { ancientFrame } from "./ancient-temple.ts";
+import { ancientFrame } from "./ancient-frame.ts";
 import { barrelVault } from "./ancient-vault.ts";
 import { landmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
-import { forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
+import { forumPoint, forumYaw, marinaDepth, marinaWidth } from "./pompeii-forum-frame.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -87,9 +87,9 @@ export function southPortico(m: CitySolids, map: CityMap) {
 
 export function sidePortico(m: CitySolids, map: CityMap, west: boolean) {
   // Runs meet the returns of the south range. The east walk narrows past the Lares.
-  if (west) portico(m, map, -19.8, .8, 134.8, 45, 5.2, Math.PI / 2);
+  if (west) portico(m, map, -19.8, 5.2, 143.6, 48, 5.2, Math.PI / 2);
   else {
-    portico(m, map, 14.4, 31.7, 73, 25, 4.7, -Math.PI / 2);
+    portico(m, map, 14.4, 36.1, 81.8, 28, 4.7, -Math.PI / 2);
     portico(m, map, 14.4, -22.4, 34, 12, 1.38, -Math.PI / 2);
     portico(m, map, 14.4, -54.4, 29, 10, 4.2, -Math.PI / 2);
   }
@@ -120,7 +120,7 @@ export function drawMarina(m: CitySolids, map: CityMap, b: MapBuilding) {
   const centre: Point2 = [frame.cx, frame.cz], ground = grade(map, centre);
   const { at, box } = ancientFrame(m, centre, ground, yaw);
   // Left on the ascent is north. The two portals feed a common uphill barrel.
-  const depth = 2 * frame.halfU * M, half = frame.halfV * M, throat = 4;
+  const depth = marinaDepth, half = marinaWidth / 2, throat = 4;
   for (const side of [-1, 1]) box(side * (half + 3.95) / 2, 0, -2, half - 3.95, depth, 10.3, C.tuff);
   const portal = (u: number, v: number, width: number, d: number, spring: number) => {
     barrelVault(m, at(u, v), yaw, ground + spring / M, width, d, ground + 8.3 / M, C.tuff, C.limestone);

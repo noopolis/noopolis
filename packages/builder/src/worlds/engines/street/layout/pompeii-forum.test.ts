@@ -2,7 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "./city-map-data.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
-import { forumPoint } from "./pompeii-forum-frame.ts";
+import { citySolids, inFootprint, ringArea, toWorld } from "../../../shared/layout/index.ts";
+import { mapLandmark } from "./city-map-landmarks.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
+import { forumMetres, forumPoint } from "./pompeii-forum-frame.ts";
+import { landmarkFrame } from "./city-landmark-kit.ts";
 
 test("the complete Forum terrace stays level within 1 cm and preserves the surrounding relief", () => {
   const map = cityMap("pompeii");
@@ -16,12 +21,6 @@ test("the complete Forum terrace stays level within 1 cm and preserves the surro
   assert.ok(Math.abs(map.groundOffset(-184, 111) * CITY_UNIT - 24) < 0.5);
 });
 
-import { citySolids, inFootprint, ringArea, toWorld } from "../../../shared/layout/index.ts";
-import { mapLandmark } from "./city-map-landmarks.ts";
-import { GROUND_Y } from "./city-map-levels.ts";
-import { mapBuildingId, mapVisits } from "./city-map-visit.ts";
-import { forumMetres } from "./pompeii-forum-frame.ts";
-
 function model(name: string) {
   const map = cityMap("pompeii"), b = map.buildings.find((lot) => !lot.hidden && lot.name === name);
   assert.ok(b, name);
@@ -33,7 +32,7 @@ function model(name: string) {
     const [u, v] = forumMetres(x!, z!);
     return { u, v, h: (y! - GROUND_Y - map.groundOffset(x!, z!)) * CITY_UNIT };
   });
-  return { map, b, points };
+  return { map, b, points, faces: m.faces };
 }
 
 test("civic sites keep the surveyed centres inside their lots, including all three halls outside the square", () => {
@@ -100,10 +99,46 @@ test("the bath cutaway places the four rooms on B to E and leaves the east entra
 });
 
 test("Porta Marina has a long common barrel and separate unequal throats", () => {
-  const { b, points } = model("Porta Marina");
-  assert.ok(Math.abs(ringArea(b.rings[0]!) * CITY_UNIT ** 2 - 34.3 * 10.3) < 6);
-  // 12 intrados facets with two spandrels per bay, plus the piers and stairs.
-  assert.ok(points.length > 4 * 3 * 12 * 3);
-  assert.ok(points.some((p) => p.u < -181 && p.h > 4));
-  assert.ok(points.some((p) => p.u > -151 && p.h > 4));
+  const { map, b, faces } = model("Porta Marina");
+  const f = landmarkFrame(b.rings[0]!);
+  assert.ok(Math.abs(2 * f.halfU * CITY_UNIT - 34.3) < .25);
+
+  const sign = f.u[0] > 0 ? 1 : -1;
+  const base = GROUND_Y + map.groundOffset(f.cx, f.cz);
+  // Intersect the actual outside face with a horizontal plane 1.5 m above grade.
+  const ranges = faces.flatMap(({ points }) => {
+    const local = points.map(([x, y, z]) => {
+      const along = ((x! - f.cx) * f.u[0] + (z! - f.cz) * f.u[1]) * sign;
+      const across = ((x! - f.cx) * f.u[1] - (z! - f.cz) * f.u[0]) * sign;
+      return { v: along + 17.15 / CITY_UNIT, u: across * CITY_UNIT, h: (y! - base) * CITY_UNIT };
+    });
+    if (!local.every(({ v }) => Math.abs(v) < 1e-5)) return [];
+    if (!local.some(({ h }) => h < 1.5) || !local.some(({ h }) => h > 1.5)) return [];
+    return [[Math.min(...local.map(({ u }) => u)), Math.max(...local.map(({ u }) => u))] as const];
+  });
+  assert.ok(Math.abs(Math.max(...ranges.map((r) => r[1])) - 5.15) < .001);
+  assert.ok(Math.abs(Math.min(...ranges.map((r) => r[0])) + 5.15) < .001);
+  const blocked = (x: number) => ranges.some(([l, r]) => x >= l && x <= r);
+  for (let i = -500; i <= 500; i++) {
+    const x = (i + .5) / 100;
+    assert.equal(blocked(x), x < -2.25 || (x > 1.05 && x < 1.95) || x > 3.7);
+  }
+});
+
+test("Fortuna faces west with four columns on the front, two flank pairs and a split altar stair", () => {
+  const { b, faces, points } = model("Temple of Fortuna Augusta");
+  const base = b.base * CITY_UNIT + .11 * CITY_UNIT;
+  const top = faces.filter((face) => face.points.every((p) => Math.abs((p[1]! - GROUND_Y) * CITY_UNIT - base - 9.58) < .001))
+    .map((face) => {
+    const [u, v] = forumMetres(face.points.reduce((sum, p) => sum + p[0]!, 0) / face.points.length,
+      face.points.reduce((sum, p) => sum + p[2]!, 0) / face.points.length);
+    const c = Math.cos(.151), s = Math.sin(.151);
+    return { along: (u - 12.05) * c - (v + 141.46) * s, across: (u - 12.05) * s + (v + 141.46) * c };
+  });
+  for (const distance of [7.4, 9.475, 11.55]) {
+    const capitals = top.filter((p) => Math.abs(p.along - distance) < .05);
+    assert.equal(capitals.length, distance === 7.4 ? 4 : 2);
+    assert.ok(capitals.some((p) => p.across < -3.7) && capitals.some((p) => p.across > 3.7));
+  }
+  assert.ok(points.some((p) => p.u > 12 && p.u < 15 && p.v < -140 && p.h > 2.5));
 });

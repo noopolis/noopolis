@@ -1,19 +1,8 @@
 // Prostyle temples. A local metre frame runs from the foot of the stairs to the back of the cella.
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import type { ancientFrame } from "./ancient-frame.ts";
 import { ancientColumnRow, ancientPedimentRoof, type AncientLook, type AncientOrder } from "./ancient-orders.ts";
 import { prism } from "./city-landmark-kit.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import type { Point2 } from "./street-path-types.ts";
-
-export function ancientFrame(m: CitySolids, centre: Point2, base: number, yaw: number) {
-  const c = Math.cos(yaw) / M, s = Math.sin(yaw) / M;
-  const at = (u: number, v: number): Point2 => [centre[0] + c * u - s * v, centre[1] + s * u + c * v];
-  function box(u: number, v: number, h: number, length: number, width: number, height: number, color: string) {
-    const [x, z] = at(u, v);
-    m.box(x, base + h / M, z, length / M, height / M, width / M, color, yaw);
-  }
-  return { m, at, box, base, yaw };
-}
 
 type Frame = ReturnType<typeof ancientFrame>;
 
@@ -59,7 +48,6 @@ export function ancientTemple(f: Frame, t: Temple, look: AncientLook): number {
     box((door + length) / 2, sign * (w - .65), podium, length - door, .46, height, look.wall);
     box(door, sign * width * .3, podium, .54, width * .29, height, look.marble);
     box(door - .32, sign * width * .15, podium, .22, .22, height * .74, look.trim);
-    box(stair + porch * .6, sign * (w - .63), podium, .32, .32, .1, look.trim);
     ancientColumnRow(m, at(stair + .6, sign * (w - .63)), at(door - .65, sign * (w - .63)),
       3, base + podium / M, height / M, radius / M, order, look.marble, look.trim, yaw);
   }

@@ -1,6 +1,7 @@
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow } from "./ancient-orders.ts";
-import { ancientAltar, ancientFrame, ancientTemple } from "./ancient-temple.ts";
+import { ancientFrame } from "./ancient-frame.ts";
+import { ancientAltar, ancientTemple } from "./ancient-temple.ts";
 import { edgesOf, landmarkBaseY, prism, retainingPlinth, ridgeRoof } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";

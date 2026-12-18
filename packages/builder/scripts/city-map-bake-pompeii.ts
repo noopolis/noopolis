@@ -8,6 +8,7 @@ import {
   WAY_ONEWAY, WAY_PASSAGE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, encodeRun,
   type CityMapFile, type CoverKind, type FurnitureKind, type WayKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { settle } from "./city-map-settle.ts";
 import {
   MAIN_ARTERIES, ONEWAY_STREETS, PBMP_LANDMARKS, PEDESTRIAN_STREETS, POMPEII_ORIGIN,
@@ -186,7 +187,7 @@ for (const g of POMPEII_GATE_SPECS) {
   const a = g.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
   // Via Marina runs uphill through the gate. The OSM node is near the outer portal.
   const marina = g.id === "porta-marina";
-  const hw = marina ? 17.15 / CITY_UNIT : 2.6, hd = marina ? 5.15 / CITY_UNIT : 1.9;
+  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
   const advance = marina ? 9 / CITY_UNIT : 0;
   const cx = gx + ux * advance, cz = gz + uz * advance;
   const ring = ensureCCW([

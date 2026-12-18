@@ -15,3 +15,6 @@ export function forumMetres(x: number, z: number): Point2 {
   const dx = x * CITY_UNIT - east, dz = z * CITY_UNIT - south;
   return [dx * c + dz * s, dz * c - dx * s];
 }
+
+// Gatehouse dimensions in metres (Roman City Gates, Porta Marina).
+export const marinaDepth = 34.3, marinaWidth = 10.3;

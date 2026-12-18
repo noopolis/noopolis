@@ -1,7 +1,7 @@
 import { citySolids, toPlan, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { bathRoom, type BathRoom } from "./ancient-baths.ts";
 import { ancientColumnRow } from "./ancient-orders.ts";
-import { ancientFrame } from "./ancient-temple.ts";
+import { ancientFrame } from "./ancient-frame.ts";
 import { landmarkBaseY, lathe, prism, retainingPlinth, ridgeRoof } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";

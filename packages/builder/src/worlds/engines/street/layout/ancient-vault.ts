@@ -1,6 +1,6 @@
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
-import { ancientFrame } from "./ancient-temple.ts";
+import { ancientFrame } from "./ancient-frame.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 // The soffit runs all the way through. Both spandrels close against a common horizontal course.
