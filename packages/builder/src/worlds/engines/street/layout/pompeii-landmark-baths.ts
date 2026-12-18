@@ -29,8 +29,8 @@ export const stabianRooms: readonly BathRoom[] = [
   { kind: "frigidarium", centre: [-31.86, 46.56], width: 6.2, length: 6.2, yaw: STABIAN_ROOM_YAW },
   { kind: "tepidarium", centre: [-28.39, 44.26], width: 6.4, length: 11.4, yaw: STABIAN_ROOM_YAW },
   { kind: "caldarium", centre: [-31.39, 42.14], width: 6.2, length: 14.8, yaw: STABIAN_ROOM_YAW },
-  { kind: "caldarium", centre: [-31.10, 37.85], width: 4.8, length: 8.8, yaw: STABIAN_ROOM_YAW },
-  { kind: "tepidarium", centre: [-33.90, 37.50], width: 4.8, length: 9.8, yaw: STABIAN_ROOM_YAW },
+  { kind: "caldarium", centre: [-30.65, 38.05], width: 4.2, length: 8.2, yaw: STABIAN_ROOM_YAW },
+  { kind: "tepidarium", centre: [-34.60, 37.55], width: 4.2, length: 8.6, yaw: STABIAN_ROOM_YAW },
   { kind: "apodyterium", centre: [-40.49, 36.09], width: 4.8, length: 13.4, yaw: STABIAN_ROOM_YAW },
 ];
 

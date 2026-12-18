@@ -1,7 +1,7 @@
 // Spatial registration (OSM to P-LOD affine fit), standing wall filtering, polygon overlap checks,
 // and P-LOD inter-building street-width measurement for the Pompeii AD 79 map bake.
 import { CITY_UNIT, type CityProjection } from "@noopolis/model";
-import type { WayKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { SIDEWALK_WIDTH } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 import { ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
 import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
@@ -261,24 +261,21 @@ function rayDistanceToRing(ox: number, oz: number, dx: number, dz: number, ring:
 }
 
 export interface WidthMeasurementSummary {
-  measuredWayCount: number;
-  defaultWayCount: number;
-  measuredStreetNames: string[];
-  defaultStreetNames: string[];
+  measuredWayCount: number; defaultWayCount: number; measuredStreetNames: string[]; defaultStreetNames: string[];
 }
 
-function median(values: readonly number[]): number {
+function quantile(values: readonly number[], q: number): number {
   const sorted = [...values].sort((a, b) => a - b);
-  return sorted[Math.floor(sorted.length / 2)]!;
+  return sorted[Math.max(0, Math.min(sorted.length - 1, Math.floor((sorted.length - 1) * q)))]!;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
 /** Converts a P-LOD wall-to-wall street width (metres) to baked carriageway/paving width (decimetres). */
 export function measuredWayWidthDm(kind: WayKind, wallToWallM: number, fallbackDm: number): number {
-  if (kind === "pedestrian") return Math.round(clamp(wallToWallM, 2.4, 12.2) * 10);
-  if (kind === "main") return Math.round(clamp(wallToWallM - 2 * SIDEWALK_M, 2.8, 6.2) * 10);
-  if (kind === "street") return Math.round(clamp(wallToWallM - 1.4, 2.0, 4.2) * 10);
+  if (kind === "pedestrian") return Math.round(clamp(wallToWallM, 2.0, 12.2) * 10);
+  if (kind === "main") return Math.round(clamp(wallToWallM - 2 * SIDEWALK_M, 2.4, 6.2) * 10);
+  if (kind === "street") return Math.round(clamp(wallToWallM - 2 * SIDEWALK_M, 1.8, 4.2) * 10);
   return fallbackDm;
 }
 
@@ -321,21 +318,19 @@ export function applyMeasuredStreetWidths(
     return [...seen];
   };
 
-  const waySamples: number[][] = [];
+  const waySamples: number[][] = [], wayClear: number[][] = [], waySideDiff: number[] = [];
   const byName = new Map<string, number[]>();
   for (let wi = 0; wi < osmWayCount; wi++) {
-    const w = ways[wi]!;
-    const samples: number[] = [];
+    const w = ways[wi]!, samples: number[] = [], clear: number[] = [];
+    let sideSum = 0;
     if (w.kind === "main" || w.kind === "street" || w.kind === "pedestrian") {
       for (let i = 1; i < w.points.length; i++) {
         const a = w.points[i - 1]!, b = w.points[i]!;
         const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
         if (len < 1.2) continue;
-        const nx = -dz / len, nz = dx / len;
-        const count = Math.max(1, Math.floor(len / stepUnits));
+        const nx = -dz / len, nz = dx / len, count = Math.max(1, Math.floor(len / stepUnits));
         for (let k = 1; k <= count; k++) {
-          const t = k / (count + 1);
-          const px = a[0] + dx * t, pz = a[1] + dz * t;
+          const t = k / (count + 1), px = a[0] + dx * t, pz = a[1] + dz * t;
           const near = queryNear(px, pz);
           let dL = maxRay, dR = maxRay;
           for (const e of near) {
@@ -344,42 +339,56 @@ export function applyMeasuredStreetWidths(
             const hitR = rayDistanceToRing(px, pz, -nx, -nz, e.ring, dR);
             if (hitR < dR) dR = hitR;
           }
+          const minSide = Math.min(dL, dR);
+          if (minSide < maxRay && minSide > minClear) clear.push(minSide * 2 * CITY_UNIT);
           if (dL < maxRay && dR < maxRay && dL > minClear && dR > minClear) {
-            const totalM = (dL + dR) * CITY_UNIT;
-            if (totalM <= maxCorridorM) samples.push(totalM);
+            const totalM = Math.min(dL + dR, 2 * minSide + 0.35) * CITY_UNIT;
+            if (totalM <= maxCorridorM) { samples.push(totalM); sideSum += dL - dR; }
           }
         }
       }
     }
     waySamples.push(samples);
+    wayClear.push(clear);
+    waySideDiff.push(sideSum);
     if (w.name && samples.length) {
       const acc = byName.get(w.name);
       if (acc) acc.push(...samples); else byName.set(w.name, [...samples]);
     }
   }
 
-  let measuredWayCount = 0;
-  let defaultWayCount = 0;
-  const measuredNames = new Set<string>();
-  const defaultNames = new Set<string>();
+  let measuredWayCount = 0, defaultWayCount = 0;
+  const measuredNames = new Set<string>(), defaultNames = new Set<string>();
   for (let wi = 0; wi < osmWayCount; wi++) {
     const w = ways[wi]!;
     if (w.kind !== "main" && w.kind !== "street" && w.kind !== "pedestrian") continue;
-    const own = waySamples[wi]!;
+    const own = waySamples[wi]!, clr = wayClear[wi]!;
     const named = w.name ? byName.get(w.name) ?? [] : [];
-    const pool = own.length >= 3 ? own : named.length >= 3 ? named : [];
-    if (pool.length >= 3) {
-      w.widthDm = measuredWayWidthDm(w.kind, median(pool), w.widthDm);
+    const pool = own.length >= 2 ? own : named.length >= 3 ? named : [];
+    if (pool.length >= 2) {
+      let effM = quantile(pool, 0.2);
+      if (clr.length >= 2) effM = Math.min(effM, quantile(clr, 0.2));
+      if (w.kind === "street" && effM < 3.5) {
+        w.kind = "pedestrian";
+        w.flags &= ~(WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT);
+        w.widthDm = Math.round(clamp(effM - 0.15, 1.6, 3.3) * 10);
+      } else if (w.kind === "street" && effM < 5.2 && (w.flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT))) {
+        const keep = waySideDiff[wi]! >= 0 ? WAY_SIDEWALK_LEFT : WAY_SIDEWALK_RIGHT;
+        w.flags = (w.flags & ~(WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT)) | keep;
+        w.widthDm = Math.round(clamp(effM - SIDEWALK_M, 1.6, 3.4) * 10);
+      } else {
+        w.widthDm = measuredWayWidthDm(w.kind, effM, w.widthDm);
+      }
       measuredWayCount++;
       if (w.name) measuredNames.add(w.name);
     } else {
+      if (clr.length >= 2) w.widthDm = Math.min(w.widthDm, measuredWayWidthDm(w.kind, quantile(clr, 0.2), w.widthDm));
       defaultWayCount++;
       if (w.name) defaultNames.add(w.name);
     }
   }
   return {
-    measuredWayCount,
-    defaultWayCount,
+    measuredWayCount, defaultWayCount,
     measuredStreetNames: [...measuredNames].sort(),
     defaultStreetNames: [...defaultNames].filter((n) => !measuredNames.has(n)).sort(),
   };

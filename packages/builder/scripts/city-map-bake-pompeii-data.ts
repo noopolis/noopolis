@@ -7,50 +7,25 @@ import type { BuildingUse, RoofShape, WayKind } from "../src/worlds/engines/stre
 export type P = [number, number];
 
 export interface PbmpEntity {
-  id: string;
-  label: string;
-  desc: string;
-  title: string;
-  within: string;
-  areaSqm: number;
-  components: P[][];
-  ring: [number, number][]; // [lon, lat]
+  id: string; label: string; desc: string; title: string; within: string;
+  areaSqm: number; components: P[][]; ring: [number, number][]; // [lon, lat]
 }
 
 export interface OsmRawElement {
-  type: "node" | "way" | "relation";
-  id: number;
-  lat?: number;
-  lon?: number;
-  nodes?: number[];
-  members?: { type: string; ref: number; role: string }[];
-  tags?: Record<string, string>;
+  type: "node" | "way" | "relation"; id: number; lat?: number; lon?: number;
+  nodes?: number[]; members?: { type: string; ref: number; role: string }[]; tags?: Record<string, string>;
 }
 
 export interface OsmData {
-  nodes: Map<number, [number, number]>; // [lon, lat]
-  ways: Map<number, OsmRawElement>;
-  elements: OsmRawElement[];
+  nodes: Map<number, [number, number]>; ways: Map<number, OsmRawElement>; elements: OsmRawElement[];
 }
 
 export interface BakedBuilding {
-  rings: P[][];
-  use: BuildingUse;
-  roof: RoofShape;
-  heightDm: number;
-  baseDm: number;
-  year: number;
-  name?: string;
+  rings: P[][]; use: BuildingUse; roof: RoofShape; heightDm: number; baseDm: number; year: number; name?: string;
 }
 
 export interface BakedWay {
-  kind: WayKind;
-  flags: number;
-  layer: number;
-  name?: string;
-  widthDm: number;
-  lanes: number;
-  points: P[];
+  kind: WayKind; flags: number; layer: number; name?: string; widthDm: number; lanes: number; points: P[];
 }
 
 export const POMPEII_ORIGIN: LatLon = [40.75095, 14.4886];
@@ -193,19 +168,31 @@ export function ensureCCW(ring: readonly P[]): P[] {
   return ringArea2(clean) < 0 ? clean.reverse() : clean;
 }
 
-export function simplifyRing(ring: readonly P[], tolerance = 0.14): P[] {
+function dpChain(pts: readonly P[], a: number, b: number, tol: number, out: P[]): void {
+  const pa = pts[a]!, pb = pts[b]!, dx = pb[0] - pa[0], dz = pb[1] - pa[1], l2 = dx * dx + dz * dz;
+  let bestD = -1, bestI = -1;
+  for (let i = a + 1; i < b; i++) {
+    const p = pts[i]!, t = l2 > 1e-12 ? Math.max(0, Math.min(1, ((p[0] - pa[0]) * dx + (p[1] - pa[1]) * dz) / l2)) : 0;
+    const d = Math.hypot(p[0] - (pa[0] + dx * t), p[1] - (pa[1] + dz * t));
+    if (d > bestD) { bestD = d; bestI = i; }
+  }
+  if (bestD > tol && bestI >= 0) { dpChain(pts, a, bestI, tol, out); dpChain(pts, bestI, b, tol, out); }
+  else out.push(pa);
+}
+
+export function simplifyRing(ring: readonly P[], tolerance = 0.04): P[] {
   const clean = ensureCCW(ring);
   if (clean.length <= 4) return clean;
-  const out: P[] = [];
+  let i0 = 0, i1 = 1, best = -1;
   for (let i = 0; i < clean.length; i++) {
-    const prev = out.at(-1) ?? clean[clean.length - 1]!;
-    const curr = clean[i]!;
-    const next = clean[(i + 1) % clean.length]!;
-    const dx = next[0] - prev[0], dz = next[1] - prev[1], len = Math.hypot(dx, dz);
-    if (len < 1e-4) continue;
-    const dist = Math.abs((curr[0] - prev[0]) * dz - (curr[1] - prev[1]) * dx) / len;
-    if (dist >= tolerance || Math.hypot(curr[0] - prev[0], curr[1] - prev[1]) > 12) out.push(curr);
+    for (let j = i + 1; j < clean.length; j++) {
+      const d = (clean[i]![0] - clean[j]![0]) ** 2 + (clean[i]![1] - clean[j]![1]) ** 2;
+      if (d > best) { best = d; i0 = i; i1 = j; }
+    }
   }
+  const c1 = clean.slice(i0, i1 + 1), c2 = [...clean.slice(i1), ...clean.slice(0, i0 + 1)], out: P[] = [];
+  dpChain(c1, 0, c1.length - 1, tolerance, out);
+  dpChain(c2, 0, c2.length - 1, tolerance, out);
   return out.length >= 3 ? ensureCCW(out) : clean;
 }
 
@@ -386,10 +373,10 @@ export function buildUnexcavatedInfill(
         const a = toWorld(iu * pitchU, iv * pitchV), b = toWorld(iu * pitchU, (iv + 1) * pitchV);
         const cPt = toWorld((iu + 1) * pitchU, iv * pitchV);
         if (insideUnexcavated(a) && insideUnexcavated(b)) {
-          ways.push({ kind: "street", flags: (blockSeed % 2 ? 4 : 0) | 64 | 128, layer: 0, widthDm: 42, lanes: 1, points: [a, b] });
+          ways.push({ kind: "street", flags: (blockSeed % 2 ? 4 : 0) | 64 | 128, layer: 0, widthDm: 28, lanes: 1, points: [a, b] });
         }
         if (insideUnexcavated(a) && insideUnexcavated(cPt)) {
-          ways.push({ kind: "street", flags: 64 | 128, layer: 0, widthDm: 46, lanes: 1, points: [a, cPt] });
+          ways.push({ kind: "street", flags: 64 | 128, layer: 0, widthDm: 30, lanes: 1, points: [a, cPt] });
         }
       }
     }

@@ -173,14 +173,14 @@ export function drawLargeTheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
 
   // Scaenae frons backdrop wall and wooden pulpitum stage inset strictly along the straight SE edge.
   const stageLen = se.length * 0.9;
-  const [fx, fz] = atSE(0, 0.85);
-  m.box(fx, y, fz, stageLen, caveaH + 0.45, 1.35, C.brick, yaw);
-  m.box(fx, y + caveaH + 0.45, fz, stageLen, 0.3, 1.45, C.terracotta, yaw);
-  const [sx, sz] = atSE(0, 2.55);
-  m.box(sx, y, sz, stageLen * 0.94, 0.65, 1.9, C.wood, yaw);
+  const [fx, fz] = atSE(0, 1.0);
+  m.box(fx, y, fz, stageLen, caveaH + 0.45, 1.4, C.brick, yaw);
+  m.box(fx, y + caveaH + 0.45, fz, stageLen, 0.3, 1.5, C.terracotta, yaw);
+  const [sx, sz] = atSE(0, 2.9);
+  m.box(sx, y, sz, stageLen * 0.94, 0.65, 2.2, C.wood, yaw);
 
   // Fit the semicircular marble orchestra & 4-tier cavea strictly inside the surveyed curved footprint.
-  const orgU = -2.2, orgV = 3.8;
+  const orgU = -0.5, orgV = 7.6;
   const [ox, oz] = atSE(orgU, orgV);
   const rayMax = (ang: number): number => {
     const du = Math.cos(ang), dv = Math.sin(ang);

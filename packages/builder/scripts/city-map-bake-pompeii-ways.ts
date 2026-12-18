@@ -13,6 +13,12 @@ const MIN_CORRIDOR = 1.0 / CITY_UNIT;
 const WALL_TRIGGER = 0.55 / CITY_UNIT;
 const SEG_SUBDIV_TRIGGER = 4.5 / CITY_UNIT;
 const SEG_SUBDIV_MAX = 3.8 / CITY_UNIT;
+const CENTER_SUBDIV_TRIGGER = 10 / CITY_UNIT;
+const CENTER_SUBDIV_MAX = 7 / CITY_UNIT;
+const MAX_CENTER_CORRIDOR = 12.5 / CITY_UNIT;
+const CENTER_TRIGGER = 0.25 / CITY_UNIT;
+
+interface CorridorInfo { s: number; twoSided: boolean; width: number }
 
 export interface CorridorCenterSummary {
   adjustedWays: number;
@@ -99,7 +105,7 @@ function segmentHitsBuilding(a: P, b: P, grid: RingGrid, pad = 0): boolean {
   return false;
 }
 
-function findCorridorShift(p: P, nx: number, nz: number, grid: RingGrid, maxShift = MAX_SHIFT): number | null {
+function findCorridorInfo(p: P, nx: number, nz: number, grid: RingGrid, maxShift = MAX_SHIFT): CorridorInfo | null {
   const near = grid.near(p[0], p[1], SCAN_RANGE + 0.5);
   if (near.length === 0) return null;
   const steps = Math.round(SCAN_RANGE / SCAN_STEP);
@@ -117,7 +123,7 @@ function findCorridorShift(p: P, nx: number, nz: number, grid: RingGrid, maxShif
   }
   if (openStart !== null) intervals.push([openStart, steps * SCAN_STEP]);
 
-  let bestS: number | null = null;
+  let best: CorridorInfo | null = null;
   let bestScore = Infinity;
   for (const [lo, hi] of intervals) {
     const width = hi - lo;
@@ -146,11 +152,14 @@ function findCorridorShift(p: P, nx: number, nz: number, grid: RingGrid, maxShif
     const score = Math.abs(sTarget) - Math.min(width, 3 / CITY_UNIT) * 0.05;
     if (score < bestScore) {
       bestScore = score;
-      bestS = sTarget;
+      best = { s: sTarget, twoSided: !openNeg && !openPos, width };
     }
   }
-  return bestS;
+  return best;
 }
+
+const findCorridorShift = (p: P, nx: number, nz: number, grid: RingGrid, maxShift = MAX_SHIFT): number | null =>
+  findCorridorInfo(p, nx, nz, grid, maxShift)?.s ?? null;
 
 function findClearJunction(p: P, grid: RingGrid): P | null {
   const near = grid.near(p[0], p[1], MAX_SHIFT + 1.0);
@@ -226,7 +235,7 @@ export function centerWaysInCorridors(
     for (const moved of junctionMoves.values()) sharedKeys.add(vKey(moved));
   }
 
-  // 3. Subdivide segments that cross or graze buildings so local shifts follow stepping facades.
+  // 3. Subdivide segments that cross buildings or drift off-center inside long two-sided corridors.
   for (let wi = 0; wi < osmWayCount; wi++) {
     const w = ways[wi]!;
     if (!isStreetWay(w) || w.points.length < 2) continue;
@@ -234,8 +243,18 @@ export function centerWaysInCorridors(
     for (let i = 1; i < w.points.length; i++) {
       const a = w.points[i - 1]!, b = w.points[i]!;
       const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      let stepMax = 0;
       if (len > SEG_SUBDIV_TRIGGER && segmentHitsBuilding(a, b, grid, 0.25 / CITY_UNIT)) {
-        const pieces = Math.ceil(len / SEG_SUBDIV_MAX);
+        stepMax = SEG_SUBDIV_MAX;
+      } else if (len > CENTER_SUBDIV_TRIGGER) {
+        const mid: P = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        const info = findCorridorInfo(mid, -(b[1] - a[1]) / len, (b[0] - a[0]) / len, grid);
+        if (info?.twoSided && info.width <= MAX_CENTER_CORRIDOR && Math.abs(info.s) >= 0.35 / CITY_UNIT) {
+          stepMax = CENTER_SUBDIV_MAX;
+        }
+      }
+      if (stepMax > 0) {
+        const pieces = Math.ceil(len / stepMax);
         for (let s = 1; s < pieces; s++) {
           const t = s / pieces;
           nextPts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
@@ -246,7 +265,7 @@ export function centerWaysInCorridors(
     w.points = nextPts;
   }
 
-  // 4. Shift non-junction vertices that sit inside/near a building or border a clashing segment.
+  // 4. Shift non-junction vertices that clash with walls or drift off-center in two-sided corridors.
   let adjustedWays = 0;
   let movedVertices = 0;
   for (let wi = 0; wi < osmWayCount; wi++) {
@@ -259,17 +278,19 @@ export function centerWaysInCorridors(
     for (let i = 0; i < orig.length; i++) {
       const p = orig[i]!;
       if (sharedKeys.has(vKey(p))) continue;
+      const n = localNormal(orig, i);
+      if (!n) continue;
       const near = grid.near(p[0], p[1], WALL_TRIGGER + 0.1);
-      const needs = grid.inside(p[0], p[1], near)
+      const urgent = grid.inside(p[0], p[1], near)
         || (near.length > 0 && grid.edgeDistance(p[0], p[1], near) < WALL_TRIGGER)
         || (i > 0 && segmentHitsBuilding(orig[i - 1]!, p, grid))
         || (i + 1 < orig.length && segmentHitsBuilding(p, orig[i + 1]!, grid));
-      if (!needs) continue;
-      const n = localNormal(orig, i);
-      if (!n) continue;
-      const s = findCorridorShift(p, n[0], n[1], grid);
-      if (s !== null && Math.abs(s) > 0.02) {
-        w.points[i] = [p[0] + n[0] * s, p[1] + n[1] * s];
+      const info = findCorridorInfo(p, n[0], n[1], grid);
+      if (!info) continue;
+      const offCenter = info.twoSided && info.width <= MAX_CENTER_CORRIDOR && Math.abs(info.s) >= CENTER_TRIGGER;
+      if (!urgent && !offCenter) continue;
+      if (Math.abs(info.s) > 0.02) {
+        w.points[i] = [p[0] + n[0] * info.s, p[1] + n[1] * info.s];
         shifted[i] = true;
         movedVertices++;
         wayMoved = true;
@@ -300,18 +321,20 @@ export function centerWaysInCorridors(
       if (!inserted) break;
     }
 
-    // 6. Lightly smooth shifted chains only when smoothing keeps points and chords clear of walls.
+    // 6. Lightly smooth shifted chains (2 passes) only when smoothing keeps points and chords clear of walls.
     if (wayMoved && w.points.length === orig.length) {
-      for (let i = 1; i + 1 < w.points.length; i++) {
-        if (!shifted[i]) continue;
-        const prev = w.points[i - 1]!, curr = w.points[i]!, next = w.points[i + 1]!;
-        const q: P = [0.25 * prev[0] + 0.5 * curr[0] + 0.25 * next[0], 0.25 * prev[1] + 0.5 * curr[1] + 0.25 * next[1]];
-        if (Math.hypot(q[0] - orig[i]![0], q[1] - orig[i]![1]) > MAX_SHIFT) continue;
-        const near = grid.near(q[0], q[1], 0.5 / CITY_UNIT);
-        if (grid.inside(q[0], q[1], near)) continue;
-        if (near.length > 0 && grid.edgeDistance(q[0], q[1], near) < 0.35 / CITY_UNIT) continue;
-        if (!segmentHitsBuilding(prev, q, grid) && !segmentHitsBuilding(q, next, grid)) {
-          w.points[i] = q;
+      for (let pass = 0; pass < 2; pass++) {
+        for (let i = 1; i + 1 < w.points.length; i++) {
+          if (!shifted[i]) continue;
+          const prev = w.points[i - 1]!, curr = w.points[i]!, next = w.points[i + 1]!;
+          const q: P = [0.25 * prev[0] + 0.5 * curr[0] + 0.25 * next[0], 0.25 * prev[1] + 0.5 * curr[1] + 0.25 * next[1]];
+          if (Math.hypot(q[0] - orig[i]![0], q[1] - orig[i]![1]) > MAX_SHIFT) continue;
+          const near = grid.near(q[0], q[1], 0.5 / CITY_UNIT);
+          if (grid.inside(q[0], q[1], near)) continue;
+          if (near.length > 0 && grid.edgeDistance(q[0], q[1], near) < 0.35 / CITY_UNIT) continue;
+          if (!segmentHitsBuilding(prev, q, grid) && !segmentHitsBuilding(q, next, grid)) {
+            w.points[i] = q;
+          }
         }
       }
     }
@@ -320,4 +343,46 @@ export function centerWaysInCorridors(
   }
 
   return { adjustedWays, movedVertices, movedJunctions: junctionMoves.size };
+}
+
+/** Clips modern tourist footways/steps that cut through excavated buildings, preserving open exterior connectors. */
+export function filterInteriorFootways(ways: BakedWay[], buildingRings: readonly RingEntry[]): { dropped: number; kept: number } {
+  const grid = new RingGrid(buildingRings);
+  const step = 0.5 / CITY_UNIT, minRun = 3.0 / CITY_UNIT, minLongRun = 8.0 / CITY_UNIT;
+  const out: BakedWay[] = [];
+  let dropped = 0, kept = 0;
+  for (const w of ways) {
+    if ((w.kind !== "footway" && w.kind !== "steps") || w.name) { out.push(w); continue; }
+    let totalLen = 0, inLen = 0;
+    const runs: P[][] = [];
+    let cur: P[] = [];
+    const flush = (): void => { if (cur.length >= 2) runs.push(cur); cur = []; };
+    for (let i = 1; i < w.points.length; i++) {
+      const a = w.points[i - 1]!, b = w.points[i]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 1e-4) continue;
+      const n = Math.max(1, Math.ceil(len / step));
+      for (let k = 0; k < n; k++) {
+        const p0: P = [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n];
+        const p1: P = [a[0] + ((b[0] - a[0]) * (k + 1)) / n, a[1] + ((b[1] - a[1]) * (k + 1)) / n];
+        const mid: P = [(p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2];
+        totalLen += len / n;
+        if (grid.inside(mid[0], mid[1])) { inLen += len / n; flush(); }
+        else { if (cur.length === 0) cur.push(p0); cur.push(p1); }
+      }
+    }
+    flush();
+    const mostlyInside = totalLen > 0 && inLen / totalLen >= 0.5;
+    let added = false;
+    for (const run of runs) {
+      let rLen = 0;
+      for (let i = 1; i < run.length; i++) rLen += Math.hypot(run[i]![0] - run[i - 1]![0], run[i]![1] - run[i - 1]![1]);
+      if (rLen < (mostlyInside ? minLongRun : minRun)) continue;
+      out.push({ ...w, points: [run[0]!, ...run.slice(1).filter((p, idx) => idx === run.length - 2 || idx % 2 === 1)] });
+      kept++;
+      added = true;
+    }
+    if (!added) dropped++;
+  }
+  ways.splice(0, ways.length, ...out);
+  return { dropped, kept };
 }

@@ -25,7 +25,7 @@ import {
 } from "./city-map-bake-pompeii-geo.ts";
 import { bakePompeiiTerrainAndHorizon } from "./city-map-bake-pompeii-terrain.ts";
 import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
-import { centerWaysInCorridors } from "./city-map-bake-pompeii-ways.ts";
+import { centerWaysInCorridors, filterInteriorFootways } from "./city-map-bake-pompeii-ways.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
 const osmPath = new URL("../../../.local/osm/pompeii/raw.json", import.meta.url).pathname;
@@ -89,7 +89,7 @@ function osmRing(el: OsmRawElement): P[] {
     if (outer) nodeIds = osm.ways.get(outer.ref)?.nodes ?? [];
   }
   const lonLats = nodeIds.map((id) => osm.nodes.get(id)).filter((p): p is [number, number] => !!p);
-  return simplifyRing(applyAffineRing(osmToPlod, projectLonLatRing(lonLats, proj)), 0.14);
+  return simplifyRing(applyAffineRing(osmToPlod, projectLonLatRing(lonLats, proj)), 0.04);
 }
 
 const landmarkCenters = new Map<string, [number, number]>();
@@ -130,8 +130,9 @@ for (const spec of OSM_MONUMENT_SPECS) {
 
 // 2. P-LOD / PBMP properties (surveyed AD 79 parcels) and open civic covers / market gardens.
 const parcelRings: RingEntry[] = [];
+const solidParcelRings: RingEntry[] = [];
 for (const p of props) {
-  const ring = simplifyRing(projectLonLatRing(p.ring, proj), 0.14);
+  const ring = simplifyRing(projectLonLatRing(p.ring, proj), 0.04);
   // Keep small attested parcels down to ~4.6 m2 (e.g. VII.4.42 at 6.97 m2) while filtering sub-4 m2 slivers.
   if (ring.length < 3 || Math.abs(ringArea2(ring)) < 0.8) continue;
   if (!insideRing(centroid(ring), outline)) continue;
@@ -166,10 +167,11 @@ for (const p of props) {
   pushBox(ring);
   const entry = makeRingEntry(ring);
   parcelRings.push(entry);
+  if (p.id !== "r8-i7-p30") solidParcelRings.push(entry);
   protectedRings.push(entry);
 }
 
-// 3. Palaestra Grande & Stabian Baths swimming pools (Natatio) as water + Palaestra plane trees.
+// 3. Palaestra Grande Natatio swimming pool as water + plane trees (Stabian Baths natatio is drawn at P-LOD space-d).
 for (const el of osm.elements) {
   if (el.type === "way" && /^Natatio$/i.test(el.tags?.["name"] ?? "")) {
     const ring = osmRing(el);
@@ -181,10 +183,6 @@ for (const el of osm.elements) {
       }
     }
   }
-}
-{
-  const [sx, sz] = proj.point([40.74986, 14.48752]);
-  waters.push([ensureCCW([[sx - 2.6, sz - 1.2], [sx + 2.6, sz - 1.2], [sx + 2.6, sz + 1.2], [sx - 2.6, sz + 1.2]])]);
 }
 {
   const [ax, az] = proj.point([40.7512, 14.4950]);
@@ -257,26 +255,13 @@ for (const w of wallSegments) {
 }
 console.log(`Fortification walls: kept ${wallSegments.length}/${rawWallSegments.length} segments clear of attested parcels`);
 
-// 5. Unexcavated insula infill in Regiones III, IV, V and northern IX.
-const unexcavatedRings = regions
-  .filter((r) => ["r3", "r4", "r5", "r9"].includes(r.id))
-  .map((r) => simplifyRing(projectLonLatRing(r.ring, proj), 0.3));
-const infill = buildUnexcavatedInfill(wallRing, occupiedBoxes, unexcavatedRings);
-for (const b of infill.buildings) buildings.push(b);
-for (const g of infill.gardens) {
-  covers.push({ kind: "garden", rings: [g] });
-  const c = centroid(g);
-  trees.push(c, [c[0] + 1.8, c[1] - 1.4]);
-}
-
-// 6. Ancient street network from OSM (registered to P-LOD) + P-LOD measured widths + infill ways.
+// 5. Ancient street network from OSM (registered to P-LOD) + interior footway cleanup + corridor centering + measured widths.
 const EXCLUDE_STREET = /Autostrada|Plinio|Minutella|Ravallese|Pironti|Segni|D'Acquisto|Mazzini|Roma|Giuliana|Curato|Ginestre|Misteri|Bartolomeo|Esedra|Nolana II|fuori le mura|picnic/i;
 let viaMarinaWestEnd: P | undefined;
 for (const el of osm.elements) {
   if (el.type !== "way" || !el.tags?.["highway"] || !el.nodes || el.nodes.length < 2) continue;
   if (el.tags["area"] === "yes") continue;
-  const hw = el.tags["highway"];
-  const name = el.tags["name"];
+  const hw = el.tags["highway"], name = el.tags["name"];
   if (name && EXCLUDE_STREET.test(name)) continue;
   if (["motorway", "motorway_link", "primary", "secondary", "tertiary", "residential", "unclassified", "cycleway"].includes(hw)) continue;
   const pts = el.nodes
@@ -287,32 +272,20 @@ for (const el of osm.elements) {
   const kept: P[] = [];
   const flush = (): void => {
     if (kept.length >= 2) {
-      let kind: WayKind = "footway";
-      let widthDm = 28;
-      let flags = 0;
-      if (name && PEDESTRIAN_STREETS.has(name)) {
-        kind = "pedestrian";
-        widthDm = 42;
-      } else if (name && MAIN_ARTERIES.has(name)) {
+      let kind: WayKind = "footway", widthDm = 28, flags = 0;
+      if (name && PEDESTRIAN_STREETS.has(name)) { kind = "pedestrian"; widthDm = 42; }
+      else if (name && MAIN_ARTERIES.has(name)) {
         const mid = kept[Math.floor(kept.length / 2)]!;
         const forumApproach = name === "Via dell'Abbondanza" && mid[0] < -118;
         kind = forumApproach ? "pedestrian" : "main";
         widthDm = forumApproach ? 48 : 54;
         flags = forumApproach ? 0 : WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT;
       } else if (name && (/^(Via|Vicolo)\b/i.test(name))) {
-        kind = "street";
-        widthDm = 36;
+        kind = "street"; widthDm = 36;
         flags = WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT | (ONEWAY_STREETS.has(name) ? WAY_ONEWAY : 0);
-      } else if (hw === "steps") {
-        kind = "steps";
-        widthDm = 24;
-      } else if (hw === "pedestrian") {
-        kind = "pedestrian";
-        widthDm = 32;
-      } else {
-        kind = "footway";
-        widthDm = 22;
-      }
+      } else if (hw === "steps") { kind = "steps"; widthDm = 24; }
+      else if (hw === "pedestrian") { kind = "pedestrian"; widthDm = 32; }
+      else { kind = "footway"; widthDm = 22; }
       if (el.tags?.["covered"] === "yes" || el.tags?.["tunnel"] === "building_passage") flags |= WAY_PASSAGE;
       ways.push({ kind, flags, layer: 0, ...(name && { name }), widthDm, lanes: kind === "main" ? 2 : 1, points: [...kept] });
       if (isViaMarina) {
@@ -329,15 +302,40 @@ for (const el of osm.elements) {
   flush();
 }
 const corridorSummary = centerWaysInCorridors(ways, ways.length, [...parcelRings, ...osmMonumentRings]);
-console.log(
-  `Corridor centering: adjusted ${corridorSummary.adjustedWays} ways ` +
-  `(${corridorSummary.movedVertices} vertices, ${corridorSummary.movedJunctions} junctions)`,
-);
+console.log(`Corridor centering: adjusted ${corridorSummary.adjustedWays} ways (${corridorSummary.movedVertices} vertices, ${corridorSummary.movedJunctions} junctions)`);
 const widthSummary = applyMeasuredStreetWidths(ways, ways.length, parcelRings);
-console.log(
-  `Street widths: ${widthSummary.measuredWayCount} ways measured from P-LOD (${widthSummary.measuredStreetNames.length} named streets), ` +
-  `${widthSummary.defaultWayCount} class-default (${widthSummary.defaultStreetNames.length} named: ${widthSummary.defaultStreetNames.join(", ")})`,
-);
+console.log(`Street widths: ${widthSummary.measuredWayCount} ways measured from P-LOD (${widthSummary.measuredStreetNames.length} named streets), ${widthSummary.defaultWayCount} class-default (${widthSummary.defaultStreetNames.length} named: ${widthSummary.defaultStreetNames.join(", ")})`);
+
+// 6. Unexcavated insula infill in Regiones III, IV, V and northern IX (kept clear of registered OSM streets).
+const infillExclude: [number, number, number, number][] = [...occupiedBoxes];
+for (const w of ways) {
+  if (w.kind !== "main" && w.kind !== "street" && w.kind !== "pedestrian") continue;
+  for (let i = 1; i < w.points.length; i++) {
+    const a = w.points[i - 1]!, b = w.points[i]!, len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const n = Math.max(1, Math.ceil(len / 2));
+    for (let k = 0; k <= n; k++) {
+      const px = a[0] + ((b[0] - a[0]) * k) / n, pz = a[1] + ((b[1] - a[1]) * k) / n;
+      infillExclude.push([px - 1.4, px + 1.4, pz - 1.4, pz + 1.4]);
+    }
+  }
+}
+const unexcavatedRings = regions
+  .filter((r) => ["r3", "r4", "r5", "r9"].includes(r.id))
+  .map((r) => simplifyRing(projectLonLatRing(r.ring, proj), 0.3));
+const infill = buildUnexcavatedInfill(wallRing, infillExclude, unexcavatedRings);
+for (const b of infill.buildings) buildings.push(b);
+const footwayBlockers = [
+  ...solidParcelRings, ...osmMonumentRings,
+  ...wallSegments.map((s) => makeRingEntry(s.rings[0]!)),
+  ...infill.buildings.map((b) => makeRingEntry(b.rings[0]!)),
+];
+const footwaySummary = filterInteriorFootways(ways, footwayBlockers);
+console.log(`Interior footways: dropped ${footwaySummary.dropped}, kept ${footwaySummary.kept} clear exterior segments`);
+for (const g of infill.gardens) {
+  covers.push({ kind: "garden", rings: [g] });
+  const c = centroid(g);
+  trees.push(c, [c[0] + 1.8, c[1] - 1.4]);
+}
 for (const w of infill.ways) ways.push(w);
 
 // Pedestrian crossings across the Forum plaza so every Forum landmark connects directly.
