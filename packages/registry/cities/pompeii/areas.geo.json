@@ -3690,6 +3690,81 @@
     },
     {
       "type": "Feature",
+      "id": "temple-of-venus",
+      "properties": {
+        "role": "landmark",
+        "name": "Temple of Venus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.483987,
+          40.748337
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "central-baths",
+      "properties": {
+        "role": "landmark",
+        "name": "Central Baths"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.486705,
+          40.751525
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "palaestra-baths",
+      "properties": {
+        "role": "landmark",
+        "name": "Balneae et palaestra"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.485981,
+          40.748131
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "samnite-palaestra",
+      "properties": {
+        "role": "landmark",
+        "name": "Area et porticus of Vibius Vinicus"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.487943,
+          40.748997
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "triangular-forum",
+      "properties": {
+        "role": "landmark",
+        "name": "Triangular Forum"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.488016,
+          40.748277
+        ]
+      }
+    },
+    {
+      "type": "Feature",
       "id": "porta-marina",
       "properties": {
         "role": "landmark",
@@ -3698,7 +3773,7 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          14.483175,
+          14.483177,
           40.748503
         ]
       }

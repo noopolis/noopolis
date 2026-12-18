@@ -10,12 +10,21 @@ const stabia = "Via Stabiana", abundance = "Via dell'Abbondanza", augustali = "V
 const lupanare = "Vicolo del Lupanare", foro = "Via del Foro", terme = "Via delle Terme";
 const D = "Rocchio 2020 D", C = "Rocchio 2020 C";
 
+// Baked OSM-to-P-LOD citywide affine (86 Fiorelli pairs, RMSE 1.22 m; see city-map-bake-pompeii-geo.ts).
+export function osmToPlodPoint([x, z]: Point2): Point2 {
+  return [
+    1.0003935072 * x - 0.0015080701 * z - 0.0243154060,
+    0.0021296539 * x + 0.9994665893 * z + 1.8800364565,
+  ];
+}
+
 function records(): StreetRecord[] {
   const { projection } = cityById("pompeii");
   const crossing = (source: string, street: string, anchor: string, toward: StreetRecord["toward"], along: number,
     count: 1 | 2 | 3 | 4, status: StreetRecord["status"] = "reconstructed"): StreetRecord =>
     ({ source, kind: "crossing", street, anchor, toward, along, across: 0, count, height: .35, status });
-  const at = (lat: number, lon: number) => projection.point([lat, lon]);
+  const atOsm = (lat: number, lon: number): Point2 => osmToPlodPoint(projection.point([lat, lon]));
+  const atPlod = (lat: number, lon: number): Point2 => projection.point([lat, lon]);
   // IDs in scripts/pompeii-sources/street-furniture-*.json. Their status describes the
   // feature. It does not imply a surveyed position or arm on the 79 CE carriageway.
   const listed = (id: string, record: StreetRecord, status: StreetRecord["status"] = "excavated"): StreetRecord =>
@@ -24,12 +33,13 @@ function records(): StreetRecord[] {
     listed(id, { ...crossing("OSM node " + node, street, anchor, toward, 0, count, "guessed"), height },
       id === "ss-marina-gallo" ? "reconstructed" : "excavated");
   const fixture = (id: string, kind: "tower" | "drain" | "large-lacus", lat: number, lon: number,
-    street: string, toward: StreetRecord["toward"], kerb: 1 | -1, along = 0, height?: number): StreetRecord =>
-    listed(id, { source: id, kind, street, anchor: at(lat, lon), toward, kerb, along, height,
-      across: kerb * (kind === "drain" ? .09 : .55), status: "guessed" });
-  const fountain = (id: string, node: number, lat: number, lon: number, street: string, toward: StreetRecord["toward"], kerb: 1 | -1) =>
-    listed(id, { source: "OSM node " + node, street, kind: "large-lacus", anchor: at(lat, lon), toward, kerb,
-      along: 0, across: kerb * .45, status: "reconstructed" });
+    street: string, toward: StreetRecord["toward"], kerb: 1 | -1 | undefined, along = 0, height?: number, across?: number): StreetRecord =>
+    listed(id, { source: id, kind, street, anchor: atOsm(lat, lon), toward, ...(kerb !== undefined && { kerb }), along, height,
+      across: across ?? (kerb ?? 0) * (kind === "drain" ? .09 : .55), status: "guessed" });
+  const fountain = (id: string, node: number, lat: number, lon: number, street: string, toward: StreetRecord["toward"],
+    kerb: 1 | -1 | undefined, across?: number) =>
+    listed(id, { source: "OSM node " + node, street, kind: "large-lacus", anchor: atOsm(lat, lon), toward,
+      ...(kerb !== undefined && { kerb }), along: 0, across: across ?? (kerb ?? 0) * .45, status: "reconstructed" });
   return [
     row("ss-abbondanza-eumachia", 316434228, abundance, "Vicolo di Eumachia", "east", 3),
     row("ss-abbondanza-maschera", 316434233, abundance, "Vicolo della Maschera", "east", 3),
@@ -70,25 +80,25 @@ function records(): StreetRecord[] {
     listed("wt-08-stabiana-augustali", { source: C, kind: "tower", height: 6, street: stabia, anchor: augustali, toward: "north",
       along: 3.36, across: -.56, kerb: -1, status: "reconstructed" }),
     listed("fountain-osm-318622964", { source: C + ", OSM node 318622964", kind: "small-lacus", street: stabia, anchor: augustali, toward: "south",
-      along: 6.2, across: .22, kerb: 1, status: "reconstructed" }),
+      along: 6.2, across: -.22, kerb: -1, status: "reconstructed" }),
     fixture("drain-abbondanza-kerb-1", "drain", 40.74928, 14.48595, abundance, "east", -1),
     fixture("drain-terme-kerb-tragic", "drain", 40.75053, 14.48384, terme, "east", -1),
-    // The bath pin is inside VII.5.2. Project its inferred outlet onto the documented street.
+    // South kerb outlet on Via delle Terme fronting Forum Baths (VII.5.2, P-LOD frame).
     listed("drain-forum-baths-outlet", { source: "urn:p-lod:id:r7-i5-p2", kind: "drain", street: terme,
-      anchor: at(40.75045, 14.4842), reach: 24, toward: "east", along: 0, across: .09, kerb: 1, status: "guessed" }),
+      anchor: atPlod(40.750587, 14.484096), toward: "east", along: 0, across: .09, kerb: 1, status: "reconstructed" }, "reconstructed"),
     listed("ss-mercurio-fullonica", { source: "ss-mercurio-fullonica", kind: "crossing", height: .35, count: 3, street: "Via di Mercurio",
-      anchor: projection.point([40.75108, 14.48395]), toward: "north", along: 0, across: 0, status: "guessed" }),
+      anchor: atOsm(40.75108, 14.48395), toward: "north", along: 0, across: 0, status: "guessed" }),
     fixture("drain-stabian-baths-outlet", "drain", 40.75015, 14.48785, stabia, "south", 1),
-    fixture("wt-06-consolare-terme", "tower", 40.75045, 14.48333, "Via Consolare", "north", 1, -3, 5.8),
-    fixture("wt-07-terme-foro", "tower", 40.75074, 14.48425, terme, "east", -1, -2.7, 6),
-    fixture("wt-10-abbondanza-forum", "tower", 40.74885, 14.48535, "Via delle Scuole", "south", -1, 0, 5.5),
-    fixture("fountain-via-forno-modesto", "large-lacus", 40.75042, 14.48335, "Via Consolare", "north", -1),
-    fixture("fountain-via-terme-fortuna", "large-lacus", 40.750746, 14.484237, terme, "east", -1),
-    fixture("fountain-abbondanza-eumachia", "large-lacus", 40.74931, 14.48607, abundance, "east", -1, -2.6),
+    fixture("wt-06-consolare-terme", "tower", 40.75045, 14.48333, "Via Consolare", "north", 1, -1.4, 5.8),
+    fixture("wt-07-terme-foro", "tower", 40.75074, 14.48425, "Via della Fortuna", "east", -1, 1.0, 6),
+    fixture("wt-10-abbondanza-forum", "tower", 40.74885, 14.48535, "Via delle Scuole", "south", undefined, -1.4, 5.5, 0.2),
+    fixture("fountain-via-forno-modesto", "large-lacus", 40.75042, 14.48335, "Via Consolare", "north", -1, 0, undefined, -.45),
+    fixture("fountain-via-terme-fortuna", "large-lacus", 40.750746, 14.484237, "Via della Fortuna", "east", -1, 0, undefined, -.45),
+    fixture("fountain-abbondanza-eumachia", "large-lacus", 40.74931, 14.48607, "Vicolo di Eumachia", "south", 1, 0, undefined, .45),
     fountain("fountain-abbondanza-lupanare", 2029605937, 40.74959, 14.487161, abundance, "east", -1),
     fountain("fountain-osm-318028790", 318028790, 40.750467, 14.483309, "Via Consolare", "north", 1),
-    fountain("fountain-osm-11082597289", 11082597289, 40.748967, 14.483624, "Vicolo del Gallo", "east", 1),
-    fountain("fountain-osm-318033591", 318033591, 40.748823, 14.485363, "Via delle Scuole", "south", -1),
+    fountain("fountain-osm-11082597289", 11082597289, 40.748967, 14.483624, "Vicolo del Gallo", "east", undefined, -.9),
+    fountain("fountain-osm-318033591", 318033591, 40.748823, 14.485363, "Via delle Scuole", "south", undefined, 0),
     fountain("fountain-osm-8929076317", 8929076317, 40.750401, 14.48557, augustali, "east", -1),
   ];
 }

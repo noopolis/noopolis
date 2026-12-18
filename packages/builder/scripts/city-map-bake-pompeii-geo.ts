@@ -217,6 +217,29 @@ export function filterStandingWalls(
   return kept;
 }
 
+/**
+ * Drops isolated single-segment wall stubs left stranded where surrounding wall curtains were
+ * removed for overbuilt AD 79 terrace houses or sanctuaries (e.g. Triangular Forum south cliff).
+ */
+export function dropIsolatedWallStubs(
+  wallSegments: readonly BakedBuilding[],
+  maxNeighborDist = 8,
+): BakedBuilding[] {
+  const centres = wallSegments.map((seg) => {
+    const ring = seg.rings[0] ?? [];
+    let x = 0, z = 0;
+    for (const [px, pz] of ring) { x += px; z += pz; }
+    return ring.length ? ([x / ring.length, z / ring.length] as P) : ([0, 0] as P);
+  });
+  return wallSegments.filter((_, i) => {
+    const [cx, cz] = centres[i]!;
+    for (let j = 0; j < centres.length; j++) {
+      if (i !== j && Math.hypot(cx - centres[j]![0], cz - centres[j]![1]) <= maxNeighborDist) return true;
+    }
+    return false;
+  });
+}
+
 function raySegmentHit(ox: number, oz: number, dx: number, dz: number, ax: number, az: number, bx: number, bz: number): number | null {
   const sx = bx - ax, sz = bz - az;
   const denom = dx * sz - dz * sx;

@@ -26,6 +26,7 @@ import type { StreetRoom } from "./street-scene.ts";
 
 import { drawForumBaths, forumBathFixtures } from "./pompeii-landmark-baths.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
+import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
 import { drawMarina } from "./pompeii-landmark-square.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 
@@ -381,4 +382,5 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/fullonica-stephanus": FULLONICA_STEPHANUS,
   "pompeii/thermopolium-placidus": THERMOPOLIUM_PLACIDUS,
   "pompeii/city-gate": CITY_GATE,
+  ...pompeiiDistrictLandmarks,
 };

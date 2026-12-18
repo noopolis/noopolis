@@ -4,6 +4,7 @@ import type { InscriptionRecord } from "./ancient-paintings-types.ts";
 
 /** Excluded addresses that never receive painted panels or graffiti (neutral plaster only). */
 export const POMPEII_EXCLUDED_ADDRESSES: ReadonlySet<string> = new Set([
+  "VII.4.42",
   "VII.12.18",
   "VII.12.19",
   "VII.12.20",

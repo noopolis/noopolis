@@ -23,8 +23,8 @@ OpenStreetMap sits roughly 4 m north of P-LOD / PBMP in the Forum district (medi
 | `house-lupanar.json` | Complete 9-space ground floor (`VII.12.18`) + reconstructed upper storey (`VII.12.20`) | Same room schema; erotic panels and explicit graffiti excluded |
 | `houses-named-citywide.json` | Room plans and non-erotic artworks for House of the Faun, Vettii, Menander, and Villa of the Mysteries | House header + `key_rooms` array with P-LOD space metrics and artwork bindings |
 | `forum-district-materials.json` | Attested per-surface materials for 25 Forum-district monuments and typologies | `address`, `plod_id`, `name`, `walls`, `cladding`, `plaster_colours`, `floors`, `roofs`, `source`, `licence`, `status` |
-| `artworks-images.json` | 23 verified PD/CC0/CC BY artwork and Four Pompeian Style images + rejected log | `id`, `kind`, `subject`, `target`, `location`, `local_file`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
-| `material-references.json` | 17 verified PD/CC0/CC BY material and street-furniture reference photos + rejected log | Same schema as `artworks-images.json` |
+| `artworks-images.json` | 23 verified PD/CC0/CC BY/CC BY-SA artwork and Four Pompeian Style images + rejected log | `id`, `kind`, `subject`, `target`, `location`, `local_file`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
+| `material-references.json` | 17 verified PD/CC0/CC BY/CC BY-SA material and street-furniture reference photos + rejected log | Same schema as `artworks-images.json` |
 | `../verify-pompeii-sources.ts` | Standalone validation script checking schema, licences, exclusions, line limits, and em dashes | Run via `node packages/builder/scripts/verify-pompeii-sources.ts` |
 
 ## Credits and Licences
@@ -34,6 +34,6 @@ OpenStreetMap sits roughly 4 m north of P-LOD / PBMP in the Forum district (medi
 - **OpenStreetMap**: Map data (c) OpenStreetMap contributors, Open Database License (ODbL 1.0).
 - **Wikidata**: CC0 1.0 Universal.
 - **CIL IV (Zangemeister 1871; Mau and Zangemeister 1898-1909)**: Public domain primary Latin texts and findspot facts; English translations authored fresh.
-- **Wikimedia Commons Images (40 clean local files under `.local-evidence/cities/pilot/sources/images/`)**: Strictly Public Domain, CC0 1.0, or CC BY 2.0/3.0/4.0. Full per-file attribution in `.local-evidence/cities/pilot/sources/images/credits.csv`.
+- **Wikimedia Commons Images (40 clean local files under `.local-evidence/cities/pilot/sources/images/`)**: Public Domain, CC0 1.0, CC BY 2.0/3.0/4.0, or CC BY-SA 3.0/4.0 with full credits (author, original Commons URL, licence link, changes, and ShareAlike licence on derived assets). Full per-file attribution in `.local-evidence/cities/pilot/sources/images/credits.csv`.
 - **Restricted / Facts-Only Consulted Sources**: Ancient Graffiti Project (CC BY-NC-SA 4.0 texts; photos copyright Italian state), EDR (CC BY-NC-SA 4.0), EDCS (copyright University of Zurich), PBMP web GIS (copyright PBMP), Pompeii in Pictures (copyright Bob Dunn / Parco permission), MANN official catalogue (Italian Cultural Heritage Code), scholarly monographs (Mau 1899 PD text; Ohlig 2001; Jansen 2002; Ellis 2004; Ling 2005; Dobbins and Foss 2007; Poehler 2017). Only uncopyrightable archaeological facts were extracted; zero images, plans, or editorial prose were copied.
-- **Rejected**: Google Earth, Google Maps, Google 3D Tiles, CC BY-SA/NC images, Pompeii in Pictures uploads, erotic/Priapus/Lupanar paintings, and explicit graffiti.
+- **Rejected**: Google Earth, Google Maps, Google 3D Tiles, NC (NonCommercial), ND (NoDerivatives), restricted museum/site photos (including Pompeii in Pictures uploads), erotic/Priapus/Lupanar paintings, and explicit graffiti.

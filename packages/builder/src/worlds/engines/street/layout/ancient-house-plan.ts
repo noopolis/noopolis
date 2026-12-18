@@ -1,6 +1,6 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
 // Plan coordinates are metres. Stand at the street facing in: x right, z towards the rear.
-import { clipRing, pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { pointInRing, ringArea, type Point2 } from "../../../shared/layout/index.ts";
 import { clipPolygonPieces, orientRing } from "./city-map-clip.ts";
 import { boxOf, insidePoint, nearestOnRing, projectOnSegment } from "./city-map-plane.ts";
 
@@ -38,8 +38,19 @@ function generated({ plot, shops, shopOnly }: HouseProgram): HouseRoom[] {
   const [l,r,n,f] = boxOf(plot), width = r-l, depth = f-n;
   const rooms: HouseRoom[] = [];
   function add(id: string, use: RoomUse, left: number, right: number, front: number, back: number): void {
-    const ring = clipRing(plot,[l+left*width,r-(1-right)*width,n+front*depth,f-(1-back)*depth]);
-    if (ringArea(ring) > .3) rooms.push({ id, use, ring });
+    if (left === 0 && right === 1 && front === 0 && back === 1) {
+      if (ringArea(plot) > .3) rooms.push({ id, use, ring: [...plot] });
+      return;
+    }
+    const pad = .05;
+    const band = rectangle([
+      left === 0 ? l - pad : l + left * width,
+      right === 1 ? r + pad : r - (1 - right) * width,
+      front === 0 ? n - pad : n + front * depth,
+      back === 1 ? f + pad : f - (1 - back) * depth,
+    ]);
+    const ring = clipPolygonPieces(band, plot).sort((a, b) => ringArea(b) - ringArea(a))[0];
+    if (ring && ringArea(ring) > .3) rooms.push({ id, use, ring });
   }
   if (shopOnly || width < 7 || depth < 10) {
     const split = depth > 7 && width > 2;
@@ -154,7 +165,9 @@ export function courtOpening(room: HouseRoom): Rect | undefined {
   const w = Math.min(garden ? 3 : 1.2,(r-l)*.28), d = Math.min(garden ? 3 : 1.6,(f-n)*.28);
   for (const s of [1,.75,.5]) {
     const bounds: Rect = [x-w*s,x+w*s,z-d*s,z+d*s];
-    if (w*s > .48 && d*s > .48 && rectangle(bounds).every(p => pointInRing(p,room.ring))) return bounds;
+    const rect = rectangle(bounds);
+    if (w*s > .48 && d*s > .48 && rect.every(p => pointInRing(p,room.ring))
+        && !room.holes?.some(h => clipPolygonPieces(rect,h).some(p => ringArea(p) > 1e-5))) return bounds;
   }
   return undefined;
 }
