@@ -10,7 +10,7 @@ import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { groundPalette } from "./city-ground-layers.ts";
 import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
-import { HAZE, surveyWeight } from "./city-horizon-fade.ts";
+import { HAZE, surveyWeight, waterSurface } from "./city-horizon-fade.ts";
 import { riverVertices } from "./city-horizon-river.ts";
 import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
 
@@ -243,7 +243,8 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
       const weight = weights[idx]!;
       if (weight < 1) {
         color = mix(HAZE, color, weight);
-        if (weight < .2) surface = Surface.grass;
+        if (surface === Surface.water) surface = waterSurface(weight);
+        else if (weight < .2) surface = Surface.grass;
       }
       const o = idx * 4;
       colors[o] = color[0];
@@ -297,7 +298,7 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     }
   }
   yield;
-  const water = yield* riverVertices(hz, vertices, groundPalette(map.city).water.color);
+  const water = yield* riverVertices(hz, vertices, biomes.includes(2) ? RIVER : groundPalette(map.city).water.color);
   const surface = water.length ? new Float32Array(at + water.length) : vertices;
   if (water.length) {
     surface.set(vertices);

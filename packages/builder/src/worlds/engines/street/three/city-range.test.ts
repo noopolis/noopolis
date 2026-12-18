@@ -80,15 +80,17 @@ for (const id of ["rome", "athens", "pompeii"]) {
     const map = cityMap(id), hz = map.horizon!;
     const [l, r, n, f] = hz.bounds;
     const v = cityBackdrop(map, new Set()).horizon!()!.vertices;
-    const edge = new Set<string>();
+    const edge = new Set<string>(), reflections = new Set<number>();
     for (let i = 0; i < v.length; i += terrainGroundFloats) {
       const x = v[i]!, z = v[i + 2]!;
+      if (v[i + 6]! < 0) reflections.add(v[i + 6]!);
       if (x > l + 1 && x < r - 1 && z > n + 1 && z < f - 1) continue;
-      assert.notEqual(v[i + 6], Surface.water);
+      assert.equal(v[i + 6], Surface.grass);
       assert.ok(Math.abs((v[i + 1]! - .3) * CITY_UNIT - (id === "athens" ? -44 : 0)) < 1e-4);
       edge.add(v.subarray(i + 3, i + 7).join());
     }
     assert.equal(edge.size, 1);
+    assert.ok(reflections.size > 20, "water reflections must fade between survey posts");
   });
 }
 

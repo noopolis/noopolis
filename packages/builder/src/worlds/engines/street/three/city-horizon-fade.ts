@@ -1,3 +1,4 @@
+import { Surface } from "../../../shared/three/index.ts";
 import type { MapBox } from "../layout/city-map-data.ts";
 import { rgb } from "./city-backdrop-sink.ts";
 
@@ -14,4 +15,9 @@ function feather(distance: number, along: number): number {
 
 export function surveyWeight([l, r, n, f]: MapBox, x: number, z: number): number {
   return feather(Math.min(x - l, r - x), z) * feather(Math.min(z - n, f - z), x);
+}
+
+// Negative values carry a continuous reflection weight in the terrain shader.
+export function waterSurface(weight: number): number {
+  return weight === 1 ? Surface.water : weight > 0 ? -weight : Surface.grass;
 }

@@ -15,6 +15,8 @@ import { canalChunk, waterChunk } from "./water-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
+// On terrain, negative surface values encode partial water coverage. The
+// tint interpolates in the mesh, and the reflection must fade with it.
 export const terrainGroundFloats = 10;
 export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1], ["normal", 3]] as const;
 
@@ -39,13 +41,15 @@ in float surface;${withNormals ? "\nin vec3 normal;" : ""}
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
-out vec3 world;${withNormals ? "\nout vec3 vNormal;" : ""}
+out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  code=floor(surface);
+  code=floor(surface);${withNormals ? `
+  waterCoverage=code==1.?1.:0.;
+  if(surface<0.){code=1.;waterCoverage=-surface;}` : ""}
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
   albedo=color;
@@ -63,7 +67,7 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
   return `precision highp float;
 in vec3 albedo;
-in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
+in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
 flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
@@ -334,6 +338,10 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     lit+=accent/(1.+max(0.,max(accent.r,max(accent.g,accent.b))-knee));
   }
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5))lit+=groundSheen(normalize(groundN+(surfN-vec3(0.,1.,0.))),surfRough,shadowVis,lamp,obs);` : ""}
+  ${withNormals ? `if(code==1.&&waterCoverage<1.){
+    vec3 dry=sunShade(albedo*.95,groundN,true,shadowVis);
+    lit=mix(dry,lit,waterCoverage);
+  }` : ""}
   fragColor=vec4(skyTint(lit),1.);
 }`;
 }
