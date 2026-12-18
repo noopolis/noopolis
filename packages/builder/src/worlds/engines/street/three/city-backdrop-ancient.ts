@@ -6,11 +6,13 @@ import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { TileSpan } from "../../../shared/three/index.ts";
 import { ancientDomedHall, ancientPodiumTemple, ancientTholosTemple } from "../layout/ancient-building-kit.ts";
+import { modelPalette } from "../layout/ancient-finishes.ts";
+import { solidTriangles } from "./city-backdrop-landmarks.ts";
 import { ancientDomesticStyle, ancientLookFromColors, type AncientDomesticStyle } from "../layout/ancient-urban-kit.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
 export interface ClassicalShellView {
@@ -57,29 +59,18 @@ export function drawClassicalMonument(sink: BackdropSink, map: CityMap, b: MapBu
     const pal = cityPalette(map.city);
     const seed = hashOf(b.index);
     const look = ancientLookFromColors(hexOf(pal.wallColor(b, seed)), hexOf(pal.roofColor(b, seed, true)), "#e2d7c2");
-    const m = citySolids(), out: number[] = [];
+    const m = citySolids();
+    m.finishes = modelPalette(map.city, b, look);
     if (b.use === "church") {
       if (b.roof === "dome") ancientTholosTemple(m, map, b, look);
       else ancientPodiumTemple(m, map, b, look);
     } else {
       ancientDomedHall(m, map, b, look);
     }
-    for (const { points, paint } of m.faces) {
-      const [r, g, bl] = paint.rgb;
-      const blue = paint.emissive ? (paint.selfLit ? -3 - bl : -1 - bl) : bl;
-      for (let i = 1; i + 1 < points.length; i++) {
-        for (const p of [points[0]!, points[i]!, points[i + 1]!]) {
-          out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, r, g, blue);
-        }
-      }
-    }
-    tris = new Float32Array(out);
+    tris = solidTriangles(m);
     monumentCache.set(b, tris);
   }
-  for (let i = 0; i < tris.length; i += 18) {
-    const pt = (k: number): Point3 => [tris[i + k]!, tris[i + k + 1]!, tris[i + k + 2]!];
-    sink.triangle(pt(0), pt(6), pt(12), [tris[i + 3]!, tris[i + 4]!, tris[i + 5]!]);
-  }
+  sink.append(tris);
 }
 
 /** Outward unit normal of footprint edge a->b, verified against building rings so projections never point inward. */

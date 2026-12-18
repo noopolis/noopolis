@@ -1,4 +1,5 @@
 import { cityProjection } from "@noopolis/model";
+import type { AncientLook } from "./ancient-orders.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
 import { ancientPaint, inFootprint, type Point2, type AncientFinish, type AncientPaint, type AncientPalette } from "../../../shared/layout/index.ts";
@@ -57,4 +58,17 @@ export function buildingFinishes(city: string, building?: MapBuilding | string):
 export function buildingPaint(city: string, key: string, part: AncientPart, pigment?: string): AncientPaint | undefined {
   const paint = buildingFinishes(city, key)?.parts?.[part];
   return paint && pigment ? ancientPaint(paint.finish, pigment) : paint;
+}
+
+// The general temple and house kits resolve their own pigments. Bind those same roles on both draw paths.
+export function modelPalette(city: string, building: MapBuilding, look: AncientLook): AncientPalette | undefined {
+  const local = buildingFinishes(city, building);
+  if (!local) return undefined;
+  const { parts } = local;
+  return {
+    ...local.palette, [look.brick]: "latericium", [look.marble]: parts?.column ?? "whiteMarble",
+    [look.stone]: parts?.trim ?? "limestone", [look.trim]: parts?.column ?? "limestone",
+    [look.timber]: "timber", [look.shutter]: "timber", [look.roofRib]: "terracotta",
+    [look.roof]: parts?.roof ?? "terracotta", [look.wall]: parts?.facing ?? "plaster",
+  };
 }

@@ -41,16 +41,16 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const shellBase = .34 + baseLift;
     let top = 1.2 + baseLift, noRoofName = ancientCity, inLandmark = false;
     if (site.building) {
-      mesh.finishes = buildingFinishes(map.city, site.building)?.palette;
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
         inLandmark = true;
         yield;
         mesh.tag(place.id);
+        mesh.finishes = buildingFinishes(map.city, site.building)?.palette;
         top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
+        mesh.finishes = undefined;
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
-      mesh.finishes = undefined;
       drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);

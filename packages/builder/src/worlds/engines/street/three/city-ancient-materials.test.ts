@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { citySolids } from "../../../shared/layout/index.ts";
+import { drawPlaceBuilding } from "../layout/city-map-places.ts";
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
@@ -23,6 +25,14 @@ describe("cityBackdrop ancientMaterial isolation", () => {
     expect(buildingFinishes("pompeii", { ...hits[0]!, index: -1 })?.parts?.facing?.finish).toBe("plaster");
     expect(hits[0]!.box[0]).toBeLessThan(-63.44);
     expect(hits[0]!.box[1]).toBeGreaterThan(-63.44);
+  });
+
+  it("uses the named temple palette in the general place kit and restores the caller's finishes", () => {
+    const map = cityMap("pompeii"), m = citySolids();
+    const temple = map.buildings.find(b => b.name === "Temple of Fortuna Augusta")!;
+    drawPlaceBuilding(m, map, temple, "fortuna");
+    expect(m.faces.some(f => f.paint.finish === "whiteMarble")).toBe(true);
+    expect(m.finishes).toBeUndefined();
   });
 
   it("cuts continuous 1.35 m tracks on road triangles and leaves the kerbed pedestrian approach untracked", () => {

@@ -30,6 +30,14 @@ describe("ancient material shaders and lifecycle", () => {
     }
   });
 
+  it("uses a single set of paving joints and follows the signed gauge in both street programs", () => {
+    expect(groundDetailedFragmentShader).toContain("if(ancientMaterial<2.5)c=sampleGroundSurface");
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("lavaHash(cell + 71.29)");
+      expect(src).toContain("abs(wheelOffset) - .5");
+    }
+  });
+
   it("smooths high-quality shadows on near Campanian ground only", () => {
     for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
       expect(src).toContain("sunSmoothGround=ancientMaterial>2.5&&px<.08;");
