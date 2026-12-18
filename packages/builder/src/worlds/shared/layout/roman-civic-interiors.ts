@@ -228,9 +228,10 @@ export function furnishRomanPlanRoom(
   }
   if (
     type === "nave" || type === "cella" || type === "sacrarium" || type === "chapel"
-    || /cella|sanctuary|temple|pronaos|shrine|lararium|purgatorium|sacrarium|niche/.test(key)
+    || (type !== "storage" && /\bcella\b(?!\s*penaria)|sanctuary|temple|pronaos|shrine|lararium|purgatorium|sacrarium|niche/.test(key))
+    || (type === "storage" && /\bsacrarium\b/.test(key))
   ) {
-    const isCella = type === "nave" || type === "cella" || /cella|sanctuary|temple/.test(key);
+    const isCella = type === "nave" || type === "cella" || /\bcella\b(?!\s*penaria)|sanctuary|temple/.test(key);
     seats.push(...romanSanctuary(area, isCella, room.people));
     if (key === "nave") label = "Cella";
     else if (key === "chapel") label = "Shrine";

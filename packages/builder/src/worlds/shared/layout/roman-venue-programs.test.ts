@@ -103,4 +103,16 @@ test("no writing desk appears in any oven, kitchen, bedroom, cell, Lupanar or no
       `${name} / ${roomName} never places a writing table (got ${res.seats.map((s) => s.station).join(",")})`,
     );
   }
+
+  for (const roomName of ["Cella penaria", "Wine Cellar"]) {
+    const m = citySolids();
+    const res = furnishRomanPlanRoom(
+      { m, w: 4.5, d: 4.2, back: -1.8, front: 1.8 },
+      { id: "test-shop", kind: "office", use: "shop", name: "Taberna", cityArchitecture: "roman", unitSites: [], plan: { floors: [] } },
+      { type: "storage", name: roomName, people },
+      grid,
+    );
+    assert.equal(m.fixtures.length, 0, `${roomName} has zero modern kit fixtures`);
+    assert.ok(res.seats.every((s) => s.station === "Store"), `${roomName} furnishes as Roman storage, not a sanctuary`);
+  }
 });
