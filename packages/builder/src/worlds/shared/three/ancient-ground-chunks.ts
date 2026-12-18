@@ -64,7 +64,13 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   float close = sharp(0.20, px);
   // Coarse inclusions in lime, tuff and crushed tile stay visible beyond individual sand grains.
   float aggregate = (tNear.g - 0.5) * 0.095 + (tMid.r - 0.5) * 0.084 + grit * 0.108;
-  if (pompeii) c *= 1.0 + aggregate * close;
+  // Fine, honed limestone scatters less than crushed tile. As direct sunlight fades, keep
+  // the small cavities in the rough matrix visible under the cooler, weaker ambient light.
+  float lowSun = 1. - smoothstep(.0, .48, sunDir.y);
+  if (pompeii) {
+    float roughness = code == 19. ? .83 : code == 14. ? 1.10 + .78 * lowSun : 1.;
+    c *= 1. + roughness * aggregate * close;
+  }
 
   // Code 0: bare terrain & hillsides (Palatine/Capitoline tuff in Rome; Acropolis/Areopagus limestone in Athens).
   if (code < 0.5) {
@@ -75,7 +81,10 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
       vec3 soil = mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
       float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.21, px);
       c = mix(c, soil, verge * .90);
-      if (slope < .06) return c * (1. + (.07 * mottle + .038 * grit) * close);
+      if (slope < .06) {
+        float gritShadow = .05 * grit + .014 * (tMid.r - .5) + .80 * lowSun * aggregate;
+        return c * (1. + (.07 * mottle + gritShadow) * close);
+      }
     }
     float rockMask = smoothstep(0.06, 0.28, slope);
     float strata = sin(world.y * (isRome ? 5.2 : 6.4) + tMid.g * 4.2) * 0.5 + 0.5;
@@ -130,11 +139,11 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     vec3 stone = c * stoneTint * (0.72 + 0.42 * tone * sStone + 0.12 * mottle + 0.14 * grit * close) * crown;
     if (abs(wheelOffset) < 1.0) {
       // A polished lip and a dark hollow across each crown. Leave recessed joints intact.
-      float x = abs(wheelOffset) - .5 + .025 * mottle;
-      float w = .045 + .018 * (tMid.g - .5);
+      float x = abs(wheelOffset) - .5 + .052 * mottle;
+      float w = .045 + .027 * (tMid.g - .5);
       float trough = 1. - smoothstep(w * .40, w, abs(x));
       float lip = 1. - smoothstep(.003, .017, abs(x - w));
-      stone *= 1.0 + (.31 * lip - .46 * trough) * sharp(.12, px);
+      stone *= 1.0 + (.25 * lip - .51 * trough) * (.64 + .36 * b.w) * sharp(.12, px);
     }
     // Deep recessed joints packed with warm sandy pozzolana dust.
     float groove = joint(b.z, pompeii ? 0.006 : 0.019, px) * sJoint;

@@ -36,6 +36,8 @@ describe("ancient material shaders and lifecycle", () => {
     for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
       expect(src).toContain("lavaHash(cell + 71.29)");
       expect(src).toContain("abs(wheelOffset) - .5");
+      expect(src).toContain("code == 19. ? .83 : code == 14.");
+      expect(src).toContain("lowSun * aggregate");
     }
   });
 
