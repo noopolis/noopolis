@@ -154,7 +154,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function visitUnit(building: StreetBuilding, index: number): void {
     if (building !== target) return;
-    const unit = building.use === "apartments" ? building.unitSites[index] : site;
+    const unit = building.use === "apartments" ? building.unitSites.find(unit => unit.floor === index) : site;
     if (!unit || (site === unit && (!room || room.floor === index))) return;
     const leavingRoom = !!room;
     ui.focus = unit.id;
@@ -297,7 +297,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
         follow.sync();
         draw();
       }
-      const unit = building && !places.has(targetId) ? (building.unitSites[floorIndex(building)] || building.unitSites[0]) : undefined;
+      const unit = building && !places.has(targetId) ? (building.unitSites.find(unit => unit.floor === floorIndex(building)) || building.unitSites[0]) : undefined;
       return inspect(unit?.id || targetId, false, true, true);
     }
     if (project.people.some(p => p.id === targetId)) inspect(targetId, true);

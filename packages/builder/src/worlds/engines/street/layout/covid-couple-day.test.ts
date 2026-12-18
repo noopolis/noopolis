@@ -91,3 +91,29 @@ test("Mara and Julián live a whole lockdown day in their flat, with the sofa on
   assert.equal(game.rest?.act, "game");
   assert.ok([...fixturesInUse(fixtures, [{ at: game.at, walking: false, seated: true }])].some((id) => id.endsWith("kit/tv")), "the TV is on");
 }, 120_000);
+
+test("Palacio Raggio has four separate homes and two households live in neighbouring buildings", async () => {
+  const project = validateSociety(registryDocument("society/scene-covid-couple"));
+  await loadStreetData(project);
+  const city = streetContext(project)()!.city;
+  const locate = streetLocator(city, project, streetNavigation(city, project).resolve);
+  const block = city.places.get("home-mara-julian")!.building;
+  assert.equal(block.unitSites.length, 4);
+  for (const [id, floor] of Object.entries({ "home-vega": 2, "home-mara-julian": 3, "home-rosa": 4, "home-ines-tomas": 5 })) {
+    const flat = city.places.get(id)!;
+    assert.equal(flat.building, block);
+    assert.equal(flat.floor, floor);
+    const residents = block.plan.floors[floor]!.flatMap(r => r.people.map(p => p.id));
+    assert.deepEqual(residents.sort(), flat.members.map(p => p.id).sort());
+    for (const person of flat.members) {
+      assert.equal(locate.houseSpot(id, person.id, 240)?.inside.floor, floor);
+    }
+  }
+  const nearby = ["home-sosa", "home-nico"].map(id => city.places.get(id)!.building);
+  assert.equal(new Set([block, ...nearby]).size, 3);
+  assert.ok(nearby.every(b => Math.hypot(b.x - block.x, b.z - block.z) < 40));
+  for (const id of ["lucia", "vale", "tomas", "nico"]) {
+    const visitor = locate("dia-market", id);
+    assert.ok("inside" in visitor && visitor.inside?.id === "dia-market", id);
+  }
+});

@@ -36,7 +36,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
   const mesh = citySolids(), buildings = new Map<string, StreetBuilding>(), siteOf = new Map<string, StreetSite>();
   const interiors = new Map<string, number>();
   const memberships = new Map<string, StreetSite[]>();
-  for (const [index, { site, centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
+  for (const [index, { site, flats = [], centre, face, entrance, stay, rest = [], plan, footprint, finish }] of placed.entries()) {
     if (index % PLACES_PER_STEP === PLACES_PER_STEP - 1) yield;
     const { place, ring } = site;
     const first = mesh.vertexCount;
@@ -89,9 +89,18 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     // site starts on the ground.
     const streetSite: StreetSite = { ...building, building, floor: (!inLandmark || homeSite(place)) && footprint?.frame.guestFloor || 0 };
     building.unitSites = [streetSite];
+    for (const { place: unit, floor } of flats) {
+      building.unitSites.push({ ...streetSite, id: unit.id, name: unit.name, ...(unit.group && { group: unit.group }), members: unit.members, floor });
+    }
+    if (flats.length) {
+      building.use = "apartments";
+      building.members = building.unitSites.flatMap(unit => unit.members);
+    }
     buildings.set(place.id, building);
-    siteOf.set(place.id, streetSite);
-    for (const person of place.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], streetSite]);
+    for (const unit of building.unitSites) {
+      siteOf.set(unit.id, unit);
+      for (const person of unit.members) memberships.set(person.id, [...memberships.get(person.id) ?? [], unit]);
+    }
   }
 
   yield;
@@ -103,7 +112,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const [l, r, n, f] = loop.reduce(([a, b, c, d], [x, z]) => [Math.min(a, x), Math.max(b, x), Math.min(c, z), Math.max(d, z)],
       [Infinity, -Infinity, Infinity, -Infinity]);
     const bounds: StreetBounds = [l, r, n, f];
-    streetDistricts.set(id, { id, name: district.name, bounds, places: own.map((site) => siteOf.get(site.place.id)!).filter(Boolean) });
+    streetDistricts.set(id, { id, name: district.name, bounds, places: own.flatMap(site => buildings.get(site.place.id)?.unitSites ?? []) });
     const anchor = ringCentre(loop);
     footprints.set(id, { id, name: district.name, loops: [loop], bounds, labelBounds: bounds, anchor,
       groundY: .3 + (map.hasTerrain ? map.groundOffset(anchor[0], anchor[1]) + 0.1 : 0),
