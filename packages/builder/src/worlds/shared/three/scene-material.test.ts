@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { AlwaysStencilFunc, EqualStencilFunc, NotEqualStencilFunc, ReplaceStencilOp, type RawShaderMaterial } from "three";
 import { test } from "vitest";
 import { SceneMaterials } from "./scene-material.ts";
+import { StoreySections } from "./storey-section.ts";
 
 // One pixel's stencil value through a material's test: whether the material draws there, and the value after.
 function draw(material: RawShaderMaterial, stencil: number): [boolean, number] {
@@ -48,4 +49,13 @@ test("only merged blocks compile the plain roof path", () => {
     assert.equal(block.defines["BLOCK_ROOFS"], 1);
     assert.equal(materials.faded(block, .5).defines["BLOCK_ROOFS"], 1);
   }
+});
+
+test("cutaways retain the block roof shader, leaving the floor cap independent", () => {
+  const sections = new StoreySections();
+  const [cut, cap] = sections.materials(materials.facade(false, false, true), 3);
+  assert.equal(cut!.defines.BLOCK_ROOFS, 1);
+  assert.equal(cut!.defines.STOREY_CUT, 1);
+  assert.equal(cap!.defines.BLOCK_ROOFS, undefined);
+  sections.dispose();
 });
