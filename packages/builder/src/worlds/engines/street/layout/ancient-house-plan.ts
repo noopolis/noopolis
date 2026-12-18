@@ -6,7 +6,14 @@ import { boxOf, insidePoint, nearestOnRing, projectOnSegment } from "./city-map-
 
 export type RoomUse = "fauces" | "taberna" | "atrium" | "ala" | "cubiculum" | "tablinum" | "triclinium" |
   "peristyle" | "kitchen" | "corridor" | "stairs" | "latrine" | "shop" | "bakery" | "store" | "room";
-export interface HouseRoom { id: string; use: RoomUse; ring: Point2[]; upper?: boolean }
+export interface HouseRoom {
+  id: string;
+  use: RoomUse;
+  ring: Point2[];
+  holes?: Point2[][];
+  upper?: boolean;
+  counter?: { dolia: number; straight: boolean };
+}
 export type HouseDoor = [from: string, to: string, x: number, z: number, width: number];
 export interface HousePlan {
   id: string;
@@ -107,6 +114,13 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
     return rooms.slice(i+1).flatMap((b,j) => {
       const [x,u,z,v] = bounds[i+1+j]!;
       if (x>r+1.65 || u<l-1.65 || z>f+1.65 || v<n-1.65) return [];
+      // A room inside a portico shares its inner boundary, not the portico exterior.
+      const nested = x>l && u<r && z>n && v<f ? [a,b] as const : l>x && r<u && n>z && f<v ? [b,a] as const : null;
+      if (nested && nested[1].ring.every(p => pointInRing(p,nested[0].ring))) {
+        const [outer,inner] = nested;
+        (outer.holes ??= []).push(inner.ring);
+        return [contact({ ...outer, ring:[...inner.ring].reverse() },inner)];
+      }
       return [contact(a,b)];
     });
   })

@@ -25,7 +25,8 @@ function verify(plan: HousePlan): void {
     for (const id of [a,b]) {
       const wall = outside.includes(id) ? plan.plot : byId.get(id);
       assert.ok(wall, plan.id+" unknown endpoint "+id);
-      assert.ok(nearestOnRing([x,z],wall).distance < w/2+.18, plan.id+" blocked opening "+id);
+      const holes = plan.rooms.find(r => r.id === id)?.holes ?? [];
+      assert.ok([wall,...holes].some(r => nearestOnRing([x,z],r).distance < w/2+.18), plan.id+" blocked opening "+id);
     }
   }
   for (let n=-1;n!==reached.size;) {
@@ -117,4 +118,30 @@ test("the upper landing opens through both stair walls above the privy", () => {
   const head = [...mesh.owners].filter(([key]) => key.startsWith(plan.id+"/g/upper/wall/"))
     .flatMap(([,owner]) => owner.faces).filter(f => f.points.every(p => p[1]!>=5.59));
   assert.ok(head.length);
+});
+
+
+test("the inner room of VIII.4.12 cuts a hole in the surrounding floor", () => {
+  const {plan} = named("r8-i4-p12");
+  const outer = plan.rooms.find(r => r.id === "i")!, inner = plan.rooms.find(r => r.id === "k")!;
+  assert.deepEqual(outer.holes,[inner.ring]);
+  const floor = pompeiiHouseMesh(plan,true).owners.get(plan.id+"/i/floor")!;
+  const area = floor.faces.reduce((sum,f) => sum+ringArea(f.points.map(p => [p[0]!,p[2]!])),0);
+  assert.ok(Math.abs(area+ringArea(inner.ring)-ringArea(outer.ring))<.001);
+});
+
+test("every fitted district counter and mill stands on its assigned floor", () => {
+  let counters = 0, bakeries = 0;
+  for (const {plan} of plots) for (const room of plan.rooms) {
+    if (!room.counter && room.use !== "bakery") continue;
+    if (room.counter) counters++;
+    else bakeries++;
+    const key = plan.id+"/"+room.id;
+    const fittings = pompeiiHouseMesh(plan,true).owners.get(key+"/fittings");
+    assert.ok(fittings?.faces.length,key);
+    for (const face of fittings.faces) for (const [x,,z] of face.points) {
+      assert.ok(pointInRing([x!,z!],room.ring),key+" fittings outside floor");
+    }
+  }
+  assert.ok(counters>=28 && bakeries>=9);
 });

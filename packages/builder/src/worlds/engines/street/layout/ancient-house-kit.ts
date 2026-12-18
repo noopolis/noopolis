@@ -1,9 +1,9 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
 import {
-  citySolids, earClip, illuminated, keyhole, pointInRing, type CitySolids, type Material, type Point2,
+  citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type CitySolids, type Material, type Point2,
 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
-import { bakery, course, jar, shopThreshold, shrine } from "./ancient-shop-kit.ts";
+import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
 import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
 
@@ -148,17 +148,31 @@ function furnishings(m: CitySolids,room: HouseRoom,detail: boolean): void {
   const [l,r,n,f] = boxOf(room.ring);
   let x = 0, z = 0;
   // A vertex mean favours the side with the most jambs. Try a central position and then nearby bays.
-  function fits(w: number,d: number): boolean {
+  function fits(w: number,d: number,side=false): boolean {
     if (r-l < 2*w || f-n < 2*d) return false;
-    for (const i of [.5,.25,.75,.05,.95]) for (const j of [.5,.25,.75,.05,.95]) {
+    for (const i of side ? [.97,.03,.87,.13] : [.5,.25,.75,.05,.95]) for (const j of [.5,.25,.75,.05,.95,.15,.85]) {
       x = l+w+(r-l-2*w)*i;
       z = n+d+(f-n-2*d)*j;
-      if (rectangle([x-w,x+w,z-d,z+d]).every(p => pointInRing(p,room.ring))
-          && room.ring.every(([a,b]) => Math.abs(a-x)>=w || Math.abs(b-z)>=d)) return true;
+      // A concave notch can cross a fitting even when all four corners lie on the floor.
+      const bounds: Rect = [x-w,x+w,z-d,z+d];
+      if (Math.abs(ringArea(clipRing(room.ring,bounds))-4*w*d)<.00001
+          && !room.holes?.some(ring => ringArea(clipRing(ring,bounds))>.00001)) return true;
     }
     return false;
   }
-  if (room.use === "bakery" && fits(1.37,2.1)) bakery(m,x,z,detail);
+  if (room.counter) {
+    const {dolia,straight} = room.counter;
+    const d = straight ? .31 : .86;
+    if (fits(.88,d)) salesBench(m,x,z-d+.31,dolia,straight,detail);
+    else if (fits(.24,.74,true)) sideBench(m,x,z,dolia,detail);
+  }
+  if (room.use === "bakery") {
+    for (const scale of [1,.88,.72]) {
+      if (!fits(1.37*scale,2.11*scale)) continue;
+      bakery(m,x,z,detail,scale);
+      break;
+    }
+  }
   if (!detail) return;
   if (room.use === "taberna" && r-l>2.65 && f-n>3.1 && fits(.92,.34)) {
     m.box(x,0,z,1.78,.78,.59,wood);
@@ -228,13 +242,13 @@ export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): 
       const y = room.upper ? (finish.storey ?? 0) : 0;
       const doors = plan.doors.filter(([a,b]) => a === room.id || b === room.id);
       m.tag(key+"/floor");
-      paving(m,[room.ring],y+.012,finish.materials?.[key+"/floor"] ?? (finish.rich ? "#e5cfac" : "#af866c"));
+      paving(m,[room.ring,...room.holes ?? []],y+.012,finish.materials?.[key+"/floor"] ?? (finish.storey ? "#b58670" : "#af866c"));
       const stairs = room.use === "stairs" && finish.storey;
       walls(m,room.ring,key,y,room.upper ? h : (finish.storey ?? h),stairs ? doors.filter(d => d[0] !== "landing") : doors,finish,false);
       if (stairs) walls(m,room.ring,key+"/upper",stairs,h,doors.filter(d => d[0] === "landing"),finish,false);
       m.tag(key+"/fittings");
     }
-    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery")) furnishings(m,room,detail);
+    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery" || room.counter)) furnishings(m,room,detail);
   }
   return m;
 }

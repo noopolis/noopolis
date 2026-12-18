@@ -72,23 +72,23 @@ export function thermopolium(m: CitySolids,z: number,detail: boolean,fourSided=f
   shrine(m,.35,1.13,z+rear,1.04);
 }
 
-export function bakery(m: CitySolids,x: number,z: number,detail: boolean): void {
+export function bakery(m: CitySolids,x: number,z: number,detail: boolean,scale=1): void {
   if (!detail) {
-    m.box(x,0,z+.87,2.32,1.45,1.3,"#aa6340");
-    m.box(x,.84,z+.2,1.05,.58,.07,dark);
+    m.box(x,0,z+.87*scale,2.32*scale,1.45,1.3*scale,"#aa6340");
+    m.box(x,.84,z+.2*scale,1.05*scale,.58,.07,dark);
     return;
   }
-  course(m,x,1.45,z+.98,1.12,.78,.51,"#ba6947");
-  course(m,x,1.96,z+.98,.78,.3,.28,"#c6784b");
-  m.box(x,2.23,z+.98,.58,.42,.55,"#96634e");
+  course(m,x,1.45,z+.98*scale,1.12*scale,.78*scale,.51,"#ba6947");
+  course(m,x,1.96,z+.98*scale,.78*scale,.3*scale,.28,"#c6784b");
+  m.box(x,2.23,z+.98*scale,.58*scale,.42,.55*scale,"#96634e");
   for (const dx of [-.78,.78]) {
-    const u = x+dx, v = z-.9, lava = "#716862";
-    course(m,u,0,v,.56,.51,.28,"#958376");
-    course(m,u,.28,v,.46,.21,.56,lava);
-    course(m,u,.84,v,.21,.48,.56,lava);
-    course(m,u,1.4,v,.48,.32,.01,"#a3988a");
-    course(m,u,1.41,v,.32,.17,-.41,dark);
-    m.box(u,.74,v,.19,.16,1.46,wood);
+    const u = x+dx*scale, v = z-.9*scale, lava = "#716862";
+    course(m,u,0,v,.56*scale,.51*scale,.28,"#958376");
+    course(m,u,.28,v,.46*scale,.21*scale,.56,lava);
+    course(m,u,.84,v,.21*scale,.48*scale,.56,lava);
+    course(m,u,1.4,v,.48*scale,.32*scale,.01,"#a3988a");
+    course(m,u,1.41,v,.32*scale,.17*scale,-.41,dark);
+    m.box(u,.74,v,.19*scale,.16*scale,1.46*scale,wood);
   }
 }
 
@@ -101,5 +101,41 @@ export function shopThreshold(m: CitySolids,x: number,z: number,width: number,ya
   for (const s of [-1,1]) {
     box(s*(width/2-.055),.07,0,.115,2.49,.23,wood);
     if (width > 2.4) for (let i=0;i<3;i++) box(s*(width/2-.17-i*.068),.08,.11,.063,2.45,.31,i===1 ? dark : wood);
+  }
+}
+
+// A smaller sales bench for ordinary tabernae. Its return and dolium count follow the shop record.
+export function salesBench(m: CitySolids,x: number,z: number,count: number,straight: boolean,detail: boolean): void {
+  const block = (u: number,v: number,w: number,d: number): void => {
+    m.box(u,0,v,w,.84,d,"#b44129");
+    m.box(u,.84,v,w+.02,.08,d+.02,marble);
+  };
+  if (!detail) {
+    block(x,z,1.66,.52);
+    if (!straight) block(x+.57,z+.81,.52,1.1);
+    return;
+  }
+  m.box(x,.12,z-.264,1.51,.59,.015,"#812d23");
+  for (const y of [.17,.64]) m.box(x,y,z-.28,1.4,.03,.01,gold);
+  const front = straight ? count : Math.min(count-1,4);
+  for (let i=0;i<count;i++) {
+    const a = i<front ? x+.4*(i-(front-1)*.5) : x+.57, b = i<front ? z : z+.56+.46*(i-front);
+    course(m,a,.88,b,.181,.177,.054,clay,10);
+    course(m,a,.934,b,.177,.134,.003,"#e9ad74",10);
+    m.oval(a,.923,b,.135,.135,dark,10);
+  }
+}
+
+// A single run against the side of a narrow street room. Keep the centre aisle clear.
+export function sideBench(m: CitySolids,x: number,z: number,count: number,detail: boolean): void {
+  if (!detail) {
+    m.box(x,0,z,.42,.83,1.42,"#b44129");
+    m.box(x,.83,z,.45,.08,1.45,marble);
+    return;
+  }
+  for (let i=0;i<count;i++) {
+    const v = z+1.35*((i+.5)/count-.5);
+    course(m,x,.91,v,.18,.16,.03,clay,10);
+    m.oval(x,.936,v,.16,.16,dark,10);
   }
 }

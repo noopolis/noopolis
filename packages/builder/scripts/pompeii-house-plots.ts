@@ -55,7 +55,7 @@ for (const p of await parsePbmpTtl(properties)) {
   const ring = simplifyRing(projectLonLatRing(p.ring, projection), .14);
   const key = boxOf(ring.map(q => q.map(t => Math.round(t*MAP_QUANTUM)/MAP_QUANTUM) as P)).join();
   const b = plots.get(key);
-  if (!b || b.hidden || b.outline || !(b.use === "house" || b.use === "shop" || ["r7-i12-p13","r7-i2-p3"].includes(p.id))) continue;
+  if (!b || b.hidden || b.outline || !["house","shop","works"].includes(b.use) || p.id === "r7-i7-p30") continue;
   const [x,z] = b.centre, [west,south] = projection.point([40.7479,14.4822]), [east,north] = projection.point([40.7512,14.4884]);
   if (x < west || x > east || z < north || z > south || b.name === "House of the Faun") continue;
   const [cx,cz,deg] = fixed[p.id] ?? [+x.toFixed(3), +z.toFixed(3), +streetAngle(b.rings[0]!).toFixed(2)];
@@ -66,7 +66,7 @@ for (const p of await parsePbmpTtl(properties)) {
     count++;
   }
   if (p.title) named++;
-  rows.push(JSON.stringify(key)+":"+JSON.stringify({ id:p.id,cx,cz,degrees:deg,shops:/shop/i.test(p.desc),spaces:rooms }));
+  rows.push(JSON.stringify(key)+":"+JSON.stringify({ id:p.id,cx,cz,degrees:deg,shops:/shop/i.test(p.desc) || b.use === "works",spaces:rooms }));
 }
 console.log({ plots: rows.length, named, rooms: count });
 await writeFile(new URL("../../registry/cities/pompeii/house-plots.json", import.meta.url), "{"+rows.join(",")+"}\n");

@@ -1,6 +1,8 @@
 // Named material keys match the ancient finishes palette. Before a textured renderer is attached,
 // the same faces still carry the unlit source pigments, including the neutral plaster at VII.12.18.
 export const houseFinishes = {
+  "#b58670":"cocciopesto", "#ede0c9":"tesserae", "#392e26":"tesserae", "#453c32":"tesserae", "#574335":"tesserae",
+  "#958778":"greyTuff", "#837765":"greyTuff", "#ae6650":"latericium", "#c47855":"latericium",
   "#e5c290":"plaster", "#ad5136":"plaster", "#9e3824":"plaster", "#632b21":"plaster",
   "#c47437":"plaster", "#973322":"plaster", "#812d23":"plaster", "#b44129":"plaster",
   "#c9b191":"sarno", "#a89a87":"basalt", "#aa8f73":"yellowTuff", "#928374":"greyTuff",
@@ -13,5 +15,6 @@ export const houseFinishes = {
 } as const;
 
 // Reconstructed floor substrates. Individual mosaic panels can replace these through the same ID.
-export const poetFloors = Object.fromEntries(["2a","2b","4","9","12","13","14","16","17"]
-  .map(room => ["r6-i8-p5/"+room+"/floor","#af866c"]));
+const screed = new Set(["2a","2b","4","9","12","13","16","17"]);
+export const poetFloors = Object.fromEntries(["1","2a","2b","3","4","5","6a","6b","6c","6d","7","8","9","12","13","15","16","17"]
+  .map(room => ["r6-i8-p5/"+room+"/floor",screed.has(room) ? "#b58670" : "#ede0c9"]));

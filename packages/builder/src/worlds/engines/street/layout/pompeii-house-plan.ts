@@ -9,7 +9,16 @@ import { CITY_UNIT } from "./city-map-format.ts";
 import { boxOf } from "./city-map-plane.ts";
 
 const poet = "r6-i8-p5", lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
-const bakeries = new Set(["r7-i12-p13","r7-i2-p3"]);
+// P-LOD named bakeries and district bakery inventory. Equipment locations are reconstructed.
+const bakeries = new Set(["r7-i12-p13","r7-i2-p3","r6-i3-p3","r6-i6-p4","r7-i1-p36","r7-i12-p11","r9-i3-p12","r7-i16-p9"]);
+// District shop inventory, P-LOD and Ellis 2004. Unmeasured counters use three vessels.
+const bars = new Set([
+  "r9-i1-p13","r9-i1-p15","r9-i1-p6","r9-i1-p8","r9-i2-p25","r9-i3-p13","r9-i7-p23",
+  "r9-i7-p24","r9-i7-p25","r9-i7-p26","r6-i2-p1","r6-i3-p20","r6-i4-p8","r7-i11-p1",
+  "r7-i11-p13","r7-i12-p15","r7-i12-p34","r7-i13-p20","r7-i13-p24","r7-i15-p10","r7-i15-p5",
+  "r7-i16-p7","r7-i5-p14","r7-i6-p34","r7-i7-p18","r7-i9-p22","r7-i9-p57","r8-i3-p15",
+]);
+const dolia: Record<string,number> = { "r9-i7-p24":6, "r7-i11-p1":4, "r7-i12-p15":2, "r7-i6-p34":3 };
 const uses: Record<string, Record<string, RoomUse>> = {
   [poet]: { 1:"fauces", "2a":"taberna", "2b":"taberna", 3:"atrium", 4:"stairs", 5:"cubiculum",
     "6a":"cubiculum", "6b":"cubiculum", "6c":"store", "6d":"cubiculum", 7:"ala", 8:"tablinum", 9:"corridor",
@@ -60,7 +69,6 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   const plot = b.rings[0]!.map(([x,z]): Point2 => [((x-cx)*u+(z-cz)*v)*CITY_UNIT,((x-cx)*v-(z-cz)*u)*CITY_UNIT]);
   const rooms: HouseRoom[] = [];
   for (const [label,xy] of Object.entries(spaces)) {
-    if (id === lupanar && label === "g") continue; // P-LOD assigns the stair room to .18 but its plot to .20.
     const ring: Point2[] = [];
     for (let i=0;i<xy.length;i+=2) ring.push([xy[i]!/100,xy[i+1]!/100]);
     rooms.push({ id:label, ring, use:uses[id]?.[label] ?? "room" });
@@ -68,7 +76,7 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
 
   if (!uses[id] && rooms.length) {
     const front = rooms.slice().sort((a,b) => boxOf(a.ring)[2]-boxOf(b.ring)[2])[0]!;
-    front.use = b.use === "shop" || shops ? "taberna" : "fauces";
+    front.use = b.use === "shop" || shops || bars.has(id) ? "taberna" : "fauces";
     const large = rooms.filter(r => r !== front && ringArea(r.ring)>15).sort((a,b) => ringArea(b.ring)-ringArea(a.ring));
     if (bakeries.has(id) && large[0]) large[0].use = "bakery";
     else if (b.use === "house" && rooms.length >= 5) {
@@ -76,7 +84,18 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
       if (large[1] && rooms.length >= 10) large[1].use = "peristyle";
     }
   }
-  const plan = romanHousePlan({ id, plot, rooms, shops, shopOnly:b.use === "shop", ...(doors[id] && { doors:[...doors[id]] }) });
+  const plan = romanHousePlan({ id, plot, rooms, shops, shopOnly:b.use === "shop" || b.use === "works", ...(doors[id] && { doors:[...doors[id]] }) });
+  if (id === "r6-i6-p21") {
+    const back = plan.rooms.find(r => r.id === "back");
+    if (back) back.use = "bakery";
+  }
+  if (bars.has(id)) {
+    const sales = plan.rooms.find(r => r.id === plan.doors[0]?.[1]);
+    if (sales) {
+      sales.use = "shop";
+      sales.counter = { dolia:dolia[id] ?? 3, straight:id === "r7-i12-p15" };
+    }
+  }
   if (id === lupanar) {
     // Reconstruct the upper five rooms off a separate gallery. Never connect them to the ground corridor.
     for (const r of [...plan.rooms]) {
