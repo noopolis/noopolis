@@ -12,7 +12,6 @@ export interface OrbitActions {
   up(): void;
   interrupt?(): void;
   pan?(): void;
-  trackpadPan?: boolean;
   orbitStart?(): void;
   orbit?(): void;
   minTilt?: number | undefined;
@@ -24,14 +23,6 @@ interface Drag { id: number; x: number; y: number; moved: boolean; button: numbe
 
 const element = (target: EventTarget | null): Element | null => (target instanceof Element ? target : null);
 const isMod = (e: { metaKey: boolean; altKey: boolean }): boolean => e.metaKey || e.altKey;
-
-// Macs deliver two-finger motion as pixel wheel deltas. A pinch sets Ctrl.
-// A vertical wheel notch commonly reports a multiple of 120 in wheelDeltaY.
-export function trackpadMotion(e: Pick<WheelEvent, "ctrlKey" | "deltaMode" | "deltaX" | "deltaY"> & { wheelDeltaY?: number }): boolean {
-  if (e.ctrlKey || e.deltaMode !== 0) return false;
-  if (e.deltaX) return true;
-  return !!e.deltaY && (e.wheelDeltaY ? e.wheelDeltaY % 120 !== 0 : Math.abs(e.deltaY) < 80);
-}
 
 export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLElement, actions: OrbitActions, signal: AbortSignal): () => void {
   let meta = false,
@@ -46,10 +37,7 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
   };
   const other = (): string => u.cameraTool === "orbit" ? "pan" : "orbit";
   const tool = (): string => actions.panOnly?.() ? "pan" : actions.orbitOnly?.() ? "orbit" : meta ? other() : u.cameraTool || "pan";
-  const stage = controls.closest(".map-stage");
-  const hint = stage?.querySelector("[data-camera-hint]");
-  const zoomHint = stage?.querySelector("[data-zoom-hint]");
-  if (zoomHint) zoomHint.textContent = actions.trackpadPan ? "Pinch to zoom" : "Scroll to zoom";
+  const hint = controls.closest(".map-stage")?.querySelector("[data-camera-hint]");
   const clampViewTilt = (tilt: number): number => {
     const clamped = clampTilt(tilt);
     return actions.minTilt !== undefined ? Math.max(actions.minTilt, clamped) : clamped;
@@ -206,14 +194,6 @@ export function bindOrbitInput(space: HTMLElement, u: OrbitUi, controls: HTMLEle
     "wheel",
     (e) => {
       e.preventDefault();
-      if (actions.trackpadPan && !actions.orbitOnly?.() && trackpadMotion(e)) {
-        actions.interrupt?.();
-        actions.pan?.();
-        u.orbitPan.x -= e.deltaX;
-        u.orbitPan.y -= e.deltaY;
-        actions.draw();
-        return;
-      }
       actions.zoom(
         wheelZoomStep(u.zoom, e, space.clientHeight),
         local(e.clientX, e.clientY),

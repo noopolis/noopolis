@@ -51,7 +51,7 @@ export function OrbitView({ card, actions, path, worldMode = "live" }: {
       </div></div>
       <div className="view-layers" role="group" aria-label="Show on the map" />
     </div>
-    <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i /><span data-zoom-hint="">Scroll to zoom</span></span></div>;
+    <span className="gesture-hint"><span data-camera-hint="">Drag to pan</span><i />Scroll to zoom</span></div>;
 }
 
 export interface WorldMarkupProps {
