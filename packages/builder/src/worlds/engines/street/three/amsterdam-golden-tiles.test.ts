@@ -27,8 +27,9 @@ const GOLDEN: Golden = {
   // Upright roof steps follow the adjacent lower roof. Collapsed triangles no longer reach the buffer.
   // Party walls stop at roof crossings. Seams retain exposed faces and use the same roof outline as the walls.
   // The tiles include the Koepelkerk dome and the refitted roof slopes, steps and exposed walls.
-  tileVertices: 11540076,
-  tileHash: "4814abaa1a9ad73d",
+  // Collinear roof corners no longer emit a triangle that can flip in the vertex buffer.
+  tileVertices: 11537319,
+  tileHash: "5597cece1ff06626",
   sheds: "3171a402ab0ce3e9",
 };
 
