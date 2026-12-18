@@ -32,7 +32,7 @@ export interface StreetSite extends StreetRecord {
 
 export interface StreetSurvey {
   gauge: number;
-  kerbs: (street: string, x: number, z: number) => { source: string; status: "reconstructed" } | undefined;
+  kerbs: (street: string, x: number, z: number) => { source: string; status: "reconstructed"; references: readonly string[] } | undefined;
   sites: StreetSite[];
   rows: StreetSite[];
   waterworks: StreetSite[];

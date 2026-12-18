@@ -90,19 +90,39 @@ function records(): StreetRecord[] {
   ];
 }
 
-const district = new Map<string, number[]>([
-  ["Vicolo della Fullonica", [735025750]], ["Vicolo del Gigante", [27783557]], [foro, [28778151]],
-  ["Vicolo del Balcone Pensile", [28777967]], ["Via del Tempio d'Iside", [192398222]], ["Vicolo delle Pareti Rosse", [28777948]],
-  ["Vicolo dei Soprastanti", [192682742]], ["Vicolo Storto", [28777896]],
-  [abundance, [192397270]], [stabia, [27783488]], [augustali, [192682739]], [lupanare, [27783566, 240573972]],
-  [terme, [27783527]], ["Via della Fortuna", [192721901]], ["Via di Mercurio", [27783567, 192721907, 192721909]],
-  ["Vicolo degli Augustali", [28976749]], ["Vicolo di Eumachia", [192697398]], ["Vicolo delle Terme", [28930564]],
-  ["Via Consolare", [28894091]], ["Vicolo del Gallo", [28778056]], ["Vicolo di Modesto", [28777888, 28976031]],
+// A kerb way supports the street's reconstruction when the median distance
+// of its surveyed vertices to that carriageway is at most 6 m. The references
+// describe the street, not the precise span or joints of an individual block.
+function edge(ways: number[], kerbWays: number[] = []) {
+  return { source: "OSM way " + ways.join("/"), status: "reconstructed" as const,
+    references: kerbWays.map(way => "kerb-osm-way-" + way) };
+}
+const district = new Map([
+  ["Vicolo della Fullonica", edge([735025750], [1193903547])],
+  ["Vicolo del Gigante", edge([27783557], [1193903550])],
+  [foro, edge([28778151], [1193903553])],
+  ["Vicolo del Balcone Pensile", edge([28777967], [1193903589, 1193903590])],
+  ["Via del Tempio d'Iside", edge([192398222], [1193903600])],
+  ["Vicolo delle Pareti Rosse", edge([28777948], [1360681018])],
+  ["Vicolo dei Soprastanti", edge([192682742], [1193903549, 1193903551, 1193903552])],
+  ["Vicolo Storto", edge([28777896])],
+  [abundance, edge([192397270], [1193903591, 1193903592, 1193903593, 1193903602, 1193903603, 1193903604, 1193903606])],
+  [stabia, edge([27783488], [1193903576, 1193903577, 1193903578])],
+  [augustali, edge([192682739], [1193903554, 1193903555, 1193903556, 1193903557, 1193903573, 1193903575])],
+  [lupanare, edge([27783566, 240573972])],
+  [terme, edge([27783527], [1193903544, 1193903572])],
+  ["Via della Fortuna", edge([192721901], [1193903558, 1193903559, 1193903561])],
+  ["Via di Mercurio", edge([27783567, 192721907, 192721909], [1193903540])],
+  ["Vicolo degli Augustali", edge([28976749], [1193903579])],
+  ["Vicolo di Eumachia", edge([192697398], [1193903605])],
+  ["Vicolo delle Terme", edge([28930564])],
+  ["Via Consolare", edge([28894091], [1193903567, 1193903571])],
+  ["Vicolo del Gallo", edge([28778056])],
+  ["Vicolo di Modesto", edge([28777888, 28976031], [1193903545])],
 ]);
 const kerbs: StreetSurvey["kerbs"] = (street, x, z) => {
-  const ways = district.get(street);
-  if (!ways || x < -225 || x > -7 || z < -12 || z > 141) return;
-  return { source: "OSM way " + ways.join("/"), status: "reconstructed" };
+  if (x < -225 || x > -7 || z < -12 || z > 141) return;
+  return district.get(street);
 };
 
 export const pompeiiStreetData = { records, gauge: 1.35, kerbs };

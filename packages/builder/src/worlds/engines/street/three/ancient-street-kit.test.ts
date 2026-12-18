@@ -120,7 +120,14 @@ test("every district crossing, fountain, distribution tower and visible street o
     return data[key]!.filter(s => s.district);
   }
   const crossings = entries("stepping-stones", "stepping_stones"), basins = entries("fountains", "fountains");
-  const fittings = entries("water-towers-drains-kerbs", "items").filter(record =>
+  const fixtures = entries("water-towers-drains-kerbs", "items");
+  const references = new Set(map.ways.flatMap(way => survey.kerbs(way.name ?? "", -90, 75)?.references ?? []));
+  const kerbs = fixtures.filter(r => r.kind === "kerb");
+  assert.equal(kerbs.length, 41);
+  assert.deepEqual(kerbs.filter(r => !references.has(r.id)).map(r => r.id).sort(),
+    [1193903548, 1193903574, 1193903594, 1193903595].map(id => "kerb-osm-way-" + id));
+  assert.equal(references.size, 37);
+  const fittings = fixtures.filter(record =>
     record.kind === "water_tower" || ["kerb_drain_opening", "house_kerb_outlet", "bath_drain_outlet"].includes(record.subtype ?? ""));
   assert.deepEqual([crossings.length, basins.length, fittings.length], [24, 10, 9]);
   const all = [...crossings, ...basins, ...fittings];
