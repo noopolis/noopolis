@@ -46,10 +46,14 @@ function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
     if (!detail) return;
     for (let i=0;i<8;i++) {
       m.box(-4.84,0,.43+i*.42,.82,.19*(i+1),.42,wood);
-      m.box(-3.86,0,3.37-i*.32,.84,1.71+.19*i,.32,wood);
+      m.box(-3.86,1.61+.19*i,3.37-i*.32,.84,.1,.32,wood);
     }
     m.box(-4.36,1.37,3.94,1.82,.15,.64,wood);
     m.box(-3.87,2.89,.94,1.16,.15,.85,wood);
+    m.tag("r7-i12-p20/g/latrine");
+    m.box(-3.8,0,1.82,.81,.41,.58,tuff);
+    m.oval(-3.8,.417,1.82,.18,.13,"#47342c");
+    m.box(-3.8,.01,1.18,.13,.02,.72,"#725a4a");
     return;
   }
   const yaw = -Math.PI*.23;
@@ -69,8 +73,6 @@ function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
       m.box(x,y+.56,z+Math.sign(z)*.78,1,.1,.34,ivory);
     }
   }
-  m.box(-3.34,0,-.55,.85,.4,.55,tuff);
-  m.oval(-3.34,.405,-.55,.18,.13,"#47342c");
   course(m,-.25,2.24,.48,.11,.21,.13,"#ad753a");
   m.box(-.25,2.37,.48,.07,.15,.07,illuminated("#ffca75"));
 }
