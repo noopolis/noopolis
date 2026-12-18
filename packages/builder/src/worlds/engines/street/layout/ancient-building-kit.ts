@@ -32,6 +32,7 @@ export interface AncientTempleOptions {
   roof?: Material;
   goldAcroteria?: boolean;
   quadriga?: boolean;
+  flipFront?: boolean;
 }
 
 /** Classical podium temple: high podium with cheek-walled front steps, tapered colonnade, cella, entablature & pediment. */
@@ -42,7 +43,13 @@ export function ancientPodiumTemple(
   look: AncientLook,
   opts: AncientTempleOptions = {},
 ): { f: LandmarkFrame; y0: number; top: number } {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], rawF = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
+  const f: LandmarkFrame = opts.flipFront
+    ? {
+      ...rawF, u: [-rawF.u[0], -rawF.u[1]], v: [-rawF.v[0], -rawF.v[1]], yaw: rawF.yaw + Math.PI,
+      at: (su, sv) => rawF.at(-su, -sv),
+    }
+    : rawF;
   const totalH = Math.max(m2u(10), b.top - b.base);
   const podiumH = opts.podiumM !== undefined ? m2u(opts.podiumM) : Math.min(m2u(4.5), totalH * 0.24);
   const colH = opts.colM !== undefined ? m2u(opts.colM) : Math.max(m2u(5.5), totalH * 0.52);

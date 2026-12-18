@@ -133,7 +133,7 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
     draw: drawDomusSanCrisogono, top: CRISOGONO_TOP, eave: 11, hallFrac: 0.64, openFloors: [0], noHallCheck: true, ownRoomType: "chapel",
     finish: ROME_MARBLE_LOOK.finish,
     what: "Domus and Constantinian Titulus San Crisogono: single-nave stuccoed brick assembly hall with marble opus sectile floor and presbytery dais",
-    rooms: [["chapel", "Constantinian Aula"], ["passage", "Via Aurelia Narthex"]],
+    rooms: [["chapel", "Constantinian Aula"]],
     fixtures: sanCrisogonoFixtures,
   }),
   "rome/balnea-ampelidis": makeTranstiberimLandmark({
@@ -169,7 +169,7 @@ export const romeTranstiberimLandmarks: Readonly<Record<string, MapLandmark>> = 
   "rome/cella-vinaria-nova": makeTranstiberimLandmark({
     draw: (m, map, b) => drawWineHorrea(m, map, b, ROME_BRICK_LOOK), top: m2u(12.5), eave: 9, hallFrac: 0.72, openFloors: [0], noHallCheck: true, ownRoomType: "storage",
     what: "Cellae Vinariae Novae et Arruntianae: riverfront vaulted brick wine warehouses with sunken dolia defossa, oak barrels and Tiber barge quay",
-    rooms: [["storage", "Vaulted Wine Cellars"], ["passage", "Tiber Barge Quay"]],
+    rooms: [["storage", "Vaulted Wine Cellars"]],
     fixtures: transtiberimIndustryFixtures("wine-horrea"),
   }),
 

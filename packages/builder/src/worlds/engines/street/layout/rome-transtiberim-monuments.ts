@@ -76,11 +76,12 @@ export function drawTempleAesculapius(m: CitySolids, map: CityMap, b: MapBuildin
   const marble = ancientPaint("whiteMarble", L.marble), trav = ancientPaint("limestone", L.stone);
   const gilt = ancientPaint("bronze", S.giltBronze), bronze = ancientPaint("bronze", S.bronze);
 
-  // Core marble prostyle hexastyle temple occupying the central 62% width, leaving flanking incubation wings!
+  // Core marble prostyle hexastyle temple facing NW toward Vicus Censorius (Lanciani Tavola 28), flanked by incubation wings!
   const coreRing = subRect(f, -f.halfU * 0.96, f.halfU * 0.96, -f.halfV * 0.62, f.halfV * 0.62);
   const coreB: MapBuilding = { ...b, rings: [coreRing] };
   const res = ancientPodiumTemple(m, map, coreB, L, {
-    podiumM: 2.8, colM: 6.8, riseM: 2.6, colsFront: 6, colsFlank: 7, order: "corinthian", peripteral: false, goldAcroteria: true,
+    podiumM: 2.8, colM: 6.8, riseM: 2.6, colsFront: 6, colsFlank: 7, order: "corinthian",
+    peripteral: false, goldAcroteria: true, flipFront: true,
   });
 
   // Flanking covered incubation porticoes (abaton) on both sides where suppliants slept awaiting healing dreams.
@@ -88,24 +89,24 @@ export function drawTempleAesculapius(m: CitySolids, map: CityMap, b: MapBuildin
   for (const side of [-1, 1] as const) {
     const v0 = side > 0 ? f.halfV * 0.64 : -f.halfV * 0.98;
     const v1 = side > 0 ? f.halfV * 0.98 : -f.halfV * 0.64;
-    const wing = subRect(f, -f.halfU * 0.88, f.halfU * 0.56, v0, v1);
+    const wing = subRect(res.f, -res.f.halfU * 0.88, res.f.halfU * 0.56, v0, v1);
     prism(m, wing, y0, y0 + m2u(0.75), trav, marble);
     ancientColumnRow(
-      m, f.at(-f.halfU * 0.8, side * f.halfV * 0.92), f.at(f.halfU * 0.48, side * f.halfV * 0.92),
-      6, y0 + m2u(0.75), wingH, m2u(0.28), "ionic", marble, trav, f.yaw,
+      m, res.f.at(-res.f.halfU * 0.8, side * res.f.halfV * 0.92), res.f.at(res.f.halfU * 0.48, side * res.f.halfV * 0.92),
+      6, y0 + m2u(0.75), wingH, m2u(0.28), "ionic", marble, trav, res.f.yaw,
     );
     prism(m, wing, y0 + m2u(0.75) + wingH, y0 + m2u(0.75) + wingH + m2u(0.55), trav, L.roof);
   }
 
-  // Monumental standing marble Aesculapius with serpent-entwined staff + altar & night braziers on the forecourt.
+  // Monumental standing marble Aesculapius with serpent-entwined staff + altar & night braziers facing Vicus Censorius.
   standingStatue(m, {
-    at: f.at(f.halfU * 0.36, 0), y: y0 + m2u(2.8), yaw: f.yaw, heightM: 3.4,
+    at: res.f.at(res.f.halfU * 0.42, 0), y: y0 + m2u(2.8), yaw: res.f.yaw, heightM: 3.4,
     pose: "draped", attribute: "serpent-staff", body: marble, drapery: marble, accent: gilt, pedestalH: 0.9, pedestalStone: trav,
   });
-  const fr = ancientFrame(m, f.at(0, 0), y0, f.yaw);
+  const fr = ancientFrame(m, res.f.at(0, 0), y0, res.f.yaw);
   for (const side of [-1, 1] as const) {
-    fr.box(f.halfU * M * 0.86, side * 3.8, 0, 0.52, 0.52, 1.15, bronze);
-    fr.box(f.halfU * M * 0.86, side * 3.8, 1.15, 0.36, 0.36, 0.26, illuminated("#ffba5a"));
+    fr.box(res.f.halfU * M * 0.9, side * 3.8, 0, 0.52, 0.52, 1.15, bronze);
+    fr.box(res.f.halfU * M * 0.9, side * 3.8, 1.15, 0.36, 0.36, 0.26, illuminated("#ffba5a"));
   }
   return res.top;
 }

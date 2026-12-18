@@ -299,18 +299,19 @@ export function industryInteriorFixtures(frame: PlaceFrame, look: AncientLook, k
   }
 
   // Wine warehouse (Cellae Vinariae): travertine court, sunken terracotta dolia defossa, oak barrels & stacked amphorae!
+  const outerOnly: Rings = frame.rings[0] ? [frame.rings[0]] : frame.rings;
   m.ground(cx, cz, spanX, spanZ, FLOOR + 0.004, P.travertine);
-  for (const rz of [-spanZ * 0.24, spanZ * 0.24]) {
-    for (let i = -2; i <= 2; i++) {
-      const dx = cx + i * Math.min(1.8, spanX * 0.17);
-      if (!fits(frame.rings, dx, cz + rz, 0.95, 0.95)) continue;
-      lathe(m, dx, cz + rz, [[0.34, FLOOR], [0.46, FLOOR + 0.42], [0.24, FLOOR + 0.66]], 10, P.terracotta);
+  for (const rz of [-spanZ * 0.28, spanZ * 0.28]) {
+    for (let i = -3; i <= 3; i++) {
+      const dx = cx + i * Math.min(1.85, spanX * 0.135);
+      if (!fits(outerOnly, dx, cz + rz, 0.95, 0.95)) continue;
+      lathe(m, dx, cz + rz, [[0.36, FLOOR], [0.48, FLOOR + 0.44], [0.26, FLOOR + 0.68]], 10, P.terracotta);
     }
   }
-  for (let i = -1; i <= 1; i++) {
-    const bx = cx + i * 1.4;
-    if (!fits(frame.rings, bx, cz, 0.9, 0.7)) continue;
-    m.box(bx, FLOOR, cz, 0.78, 0.52, 0.54, P.timber);
+  for (let i = -2; i <= 2; i++) {
+    const bx = cx + i * 1.5;
+    if (!fits(outerOnly, bx, cz, 0.9, 0.7)) continue;
+    m.box(bx, FLOOR, cz, 0.84, 0.56, 0.58, P.timber);
   }
   const sub = citySolids();
   jar(sub, 0, 0, 0, 0.22, "#b7653d");
