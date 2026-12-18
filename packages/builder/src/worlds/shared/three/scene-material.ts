@@ -203,6 +203,7 @@ export class SceneMaterials {
     if (pass === "blend") return this.blend(EqualDepth, traffic, alpha, indoor);
     return this.cached(traffic + "/" + pass + (indoor ? "/indoor" : "") + (skin ? "/skin" : ""), () => {
       const material = this.create(pass === "depth" ? { colorWrite: false } : {});
+      if (!traffic && pass === "solid" && !indoor) material.defines = { STATIC_EXTERIOR: 1 };
       if (traffic && pass === "solid" && !skin) material.defines = { UNSKINNED: 1 };
       this.set(material, { trafficPass: traffic, indoorPass: indoor ? 1 : 0 });
       return material;
