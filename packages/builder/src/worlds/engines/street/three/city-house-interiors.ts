@@ -11,9 +11,11 @@ import { BackdropSink } from "./city-backdrop-sink.ts";
 
 export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,number>): TileLevel {
   const size = 12, placed = new Set(places?.values());
+  let ceiling = GROUND_Y;
   const cells = new Map<number,{ box: MapBox; houses: MapBuilding[] }>();
   for (const b of index.map.buildings) {
     if (!hasHousePlot(b) || (!placed.has(b.index) && !index.drawsHouse(b)) || mapLandmark(index.map,b)) continue;
+    ceiling = Math.max(ceiling,GROUND_Y+b.base+3);
     const key = index.key(size,b.centre), [l,r,n,f] = b.box;
     const cell = cells.get(key) ?? { box:[l,r,n,f], houses:[] };
     cell.box = [Math.min(l,cell.box[0]),Math.max(r,cell.box[1]),Math.min(n,cell.box[2]),Math.max(f,cell.box[3])];
@@ -21,7 +23,8 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
     cells.set(key,cell);
   }
   return {
-    size, from:36, floor:GROUND_Y, ceiling:GROUND_Y+index.top,
+    // Reject the whole layer from above. A large cell can reach the frustum even if all of its rooms are far away.
+    size, from:36, floor:GROUND_Y, ceiling, maxEyeY:ceiling+2,
     box:(col,row) => cells.get(index.keyAt(size,col,row))?.box ?? null,
     build(col,row) {
       const sink = new BackdropSink(8192), spans = new Map<number,TileSpan>();
