@@ -3,7 +3,7 @@
 // - detail tile level (zoomed-in >= DETAIL_FROM only): Attic limestone socles, north pastas porches, wellheads & herms;
 //   Roman peristyles, travertine marcapiano bands, corbelled maeniana balconies, and terracotta taberna hoods.
 import { hasHousePlot, pompeiiHouse } from "../layout/pompeii-house-plan.ts";
-import { entranceSteps } from "../layout/ancient-house-relief.ts";
+import { entranceSteps, streetRelief } from "../layout/ancient-house-relief.ts";
 import { CITY_UNIT } from "../layout/city-map-format.ts";
 import { housePoint, pompeiiHouseMesh } from "../layout/pompeii-house-kit.ts";
 import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.ts";
@@ -53,7 +53,13 @@ export function drawPompeiiHouse(sink: BackdropSink,b: MapBuilding,detail: boole
   if (!plan) return false;
   // Use the shared mesh encoder so per-face material and lamp channels survive the tile handoff.
   const mesh = pompeiiHouseMesh(plan,detail);
-  if (map && detail) entranceSteps(mesh,plan,(x,z) => (b.base-map.groundOffset(...plan.world(x,z)))*CITY_UNIT);
+  if (map && detail) {
+    entranceSteps(mesh,plan,(x,z) => (b.base+plan.sill-map.groundOffset(...plan.world(x,z)))*CITY_UNIT);
+    streetRelief(mesh,plan,plan.height,(x,z) => {
+      const probe = plan.world(x,z);
+      return !map.buildingsNear(...probe).some(other => other !== b && !other.hidden && !other.outline && inFootprint(probe,other.rings));
+    });
+  }
   for (const face of mesh.faces) face.points = face.points.map(p => housePoint(plan,b.base,p));
   sink.append(Float32Array.from(asMesh(mesh).vertices));
   return true;

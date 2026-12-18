@@ -31,7 +31,7 @@ Room floors are 0.012 m above the local base. The upper floor starts at 3.04 m. 
 
 `pompeii-house-finishes.ts` maps pigments to named finishes for the separate material renderer. For example, use `r6-i8-p5/8/floor` for the tablinum mosaic bed. The local branch supplies colour, relief and finish names. The material shader and artwork are separate integrations.
 
-Use `plan.world(x,z)` for map coordinates and `housePoint(plan, building.base, [x,y,z])` for a 3D point. Each scene unit is 2.4 m. The stable place IDs below match the residents inventory. The guest position becomes the visit stop. Staff coordinates are available from `plan.place.staff`. Both values there are already world x,z pairs.
+Use `plan.world(x,z)` for map coordinates and `housePoint(plan, building.base, [x,y,z])` for a 3D point. Each scene unit is 2.4 m. The two bars and both Lupanar plots receive a 0.13 scene-unit sill above their terrain seats. The same offset applies to the visit stop and keeps raised street paving below the floor. The stable place IDs below match the residents inventory. The guest position becomes the visit stop. Staff coordinates are available from `plan.place.staff`. Both values there are already world x,z pairs.
 
 | Address | ID | Guest x,z in local metres | Staff x,z in local metres |
 | --- | --- | --- | --- |

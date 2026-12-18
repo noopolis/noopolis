@@ -145,3 +145,9 @@ test("every fitted district counter and mill stands on its assigned floor", () =
   }
   assert.ok(counters>=28 && bakeries>=9);
 });
+
+test("service rooms and stair landings clear raised street paving at the terrain seat", () => {
+  for (const {plan} of plots) {
+    if (plan.place || plan.special === "stair") assert.ok(plan.sill>.12,plan.id);
+  }
+});

@@ -56,7 +56,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
     const service = servicePlace(map.city,site.building,place.id);
-    const stayY = service ? shellBase : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
+    const stayY = service ? shellBase + service.sill : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),

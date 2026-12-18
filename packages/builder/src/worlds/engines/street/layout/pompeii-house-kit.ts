@@ -85,7 +85,9 @@ function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
 
 export function pompeiiHouseMesh(plan: PompeiiHouse,detail: boolean,materials?: Readonly<Record<string,Material>>): CitySolids {
   const twoLevels = plan.special === "lupanar" || plan.special === "stair";
-  const m = drawHouse(plan,{ height:plan.height, courts:plan.courts, rich:plan.special === "poet", finishes:houseFinishes,
+  const shade = [...plan.id].reduce((n,c) => n*31+c.charCodeAt(0),0) % 4;
+  const plaster = plan.special ? "#e5c290" : ["#e5c290","#e2b474","#e8d2ac","#d6b398"][shade]!;
+  const m = drawHouse(plan,{ height:plan.height, plaster, courts:plan.courts, rich:plan.special === "poet", finishes:houseFinishes,
     ...(twoLevels && { storey:3.04 }), materials:{ ...(plan.special === "poet" && poetFloors), ...materials } },detail);
   if (detail && plan.special) entryPiers(m,plan,plan.special !== "poet");
   m.tag(plan.id+"/fixtures");
@@ -99,5 +101,5 @@ export function pompeiiHouseMesh(plan: PompeiiHouse,detail: boolean,materials?: 
 
 export function housePoint(plan: PompeiiHouse,base: number,p: readonly number[]): Point3 {
   const [x,z] = plan.world(p[0]!,p[2]!);
-  return [x,GROUND_Y+base+p[1]!/CITY_UNIT,z];
+  return [x,GROUND_Y+base+plan.sill+p[1]!/CITY_UNIT,z];
 }

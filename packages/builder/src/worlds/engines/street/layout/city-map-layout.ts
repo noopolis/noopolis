@@ -280,7 +280,7 @@ function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
     const courtyard = site.building?.rings[1];
     const stay = service?.stand ?? (place.kind === "park" || site.cover ? insidePoint(courtyard ?? ring) : undefined);
     const lift = (at: Point2): number => (map.hasTerrain ? map.groundOffset(at[0], at[1]) + 0.06 : 0);
-    const stayLift = service ? site.building!.base + .01 : stay ? lift(stay) : 0;
+    const stayLift = service ? site.building!.base + service.sill + .01 : stay ? lift(stay) : 0;
     const spots = stay && !service ? openGroundSpots(courtyard ?? ring, stay, doorAt, PEOPLE_SCALE) : [];
     const rest = spots.map((at): Point3 => [at[0], WALK_Y + lift(at), at[1]]);
     const ride = pinRoad(curb.at);

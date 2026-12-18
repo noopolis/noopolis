@@ -88,3 +88,35 @@ export function entranceSteps(m: CitySolids,plan: HousePlan,drop: (x: number,z: 
     }
   }
 }
+
+// Small high lights with timber grilles, drip courses and eaves on exposed walls. Party walls stay plain.
+export function streetRelief(m: CitySolids,plan: HousePlan,h: number,exposed: (x: number,z: number) => boolean): void {
+  for (const [i,[x,z]] of plan.plot.entries()) {
+    const [a,b] = plan.plot[(i+1)%plan.plot.length]!, len = Math.hypot(a-x,b-z);
+    if (len < 1.8) continue;
+    const c = (a-x)/len, s = (b-z)/len, yaw = Math.atan2(s,c);
+    const at = (u: number,v: number): Point2 => [x+c*u+s*v,z+s*u-c*v];
+    if (!exposed(...at(len/2,.67))) continue;
+    const beam = (u: number,y: number,v: number,w: number,height: number,d: number,color: string): void => {
+      const [px,pz] = at(u,v);
+      m.box(px,y,pz,w,height,d,color,yaw);
+    };
+    m.tag(plan.id+"/eaves/"+i);
+    beam(len/2,h+.19,.075,len,.13,.24,"#774529");
+    beam(len/2,h+.32,.1,len+.02,.08,.31,"#a65238");
+    const bays = Math.max(1,Math.round(len/3.7)), y = h-1.31;
+    for (let j=0;j<bays;j++) {
+      const centre = len*(j+.5)/bays;
+      if (!exposed(...at(centre,.36))) continue;
+      for (const dx of [-.54,.54]) beam(centre+dx,h+.02,.074,.13,.17,.22,"#885034");
+      if (y<2.85 || h>6) continue;
+      m.tag(plan.id+"/grille/"+i+"/"+j);
+      beam(centre,y-.08,.018,1.12,.87,.062,"#d7c09c");
+      beam(centre,y,.059,.92,.72,.045,"#382723");
+      beam(centre,y-.13,.101,1.22,.13,.27,"#928374");
+      beam(centre,y+.72,.06,1.15,.12,.17,"#774529");
+      for (const t of [-.35,-.18,0,.18,.35]) beam(centre+t,y,.103,.041,.72,.05,"#885034");
+      beam(centre,y+.33,.122,.94,.055,.04,"#774529");
+    }
+  }
+}

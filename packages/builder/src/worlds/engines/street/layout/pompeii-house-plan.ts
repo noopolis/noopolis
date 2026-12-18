@@ -52,6 +52,8 @@ export interface PompeiiHouse extends HousePlan {
   courts: Record<string,Rect>;
   place?: { id: string; stand: Point2; staff: Point2 };
   height: number;
+  // Scene units above the terrain seat. Keep the service floor clear of the raised pedestrian pavement.
+  sill: number;
   special?: "poet" | "inn" | "philippus" | "lupanar" | "stair";
 }
 const cache = new WeakMap<MapBuilding,PompeiiHouse>();
@@ -110,6 +112,7 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
   if (id === stair) plan.doors.push(["landing","g",-3.25,.97,.94]);
   const special = specials[id];
   const house: PompeiiHouse = { ...plan, world, ...(special && {special}),
+    sill: special && special !== "poet" ? .13 : 0,
     height: id === stair || id === lupanar ? 6.25 : id === poet ? 5.2 : id === inn || id === philippus ? 3.9 : 4.65,
     courts:id === poet ? { 3:[-2.1,.19,-5.24,-2.14],10:[-2.78,2.92,7.49,13.21] } : {},
   };
@@ -124,10 +127,10 @@ export function hasHousePlot(b: MapBuilding): boolean {
   return !b.hidden && !b.outline && !!cityMapFiles("pompeii")?.houses?.[b.box.join()];
 }
 
-export function servicePlace(city: string,b: MapBuilding | undefined,id: string): { door: Point2; stand: Point2 } | undefined {
+export function servicePlace(city: string,b: MapBuilding | undefined,id: string): { door: Point2; stand: Point2; sill: number } | undefined {
   if (city !== "pompeii" || !b) return undefined;
   const house = pompeiiHouse(b);
   if (!house?.place || !id.endsWith(house.place.id)) return undefined;
   const door = house.doors.find(([from]) => from === "street");
-  return door && { door:house.world(door[2],door[3]), stand:house.place.stand };
+  return door && { door:house.world(door[2],door[3]), stand:house.place.stand, sill:house.sill };
 }

@@ -3,6 +3,7 @@
 export const houseFinishes = {
   "#b58670":"cocciopesto", "#ede0c9":"tesserae", "#392e26":"tesserae", "#453c32":"tesserae", "#574335":"tesserae",
   "#958778":"greyTuff", "#837765":"greyTuff", "#ae6650":"latericium", "#c47855":"latericium",
+  "#e2b474":"plaster", "#e8d2ac":"plaster", "#d6b398":"plaster", "#d7c09c":"sarno", "#a65238":"terracotta",
   "#e5c290":"plaster", "#ad5136":"plaster", "#9e3824":"plaster", "#632b21":"plaster",
   "#c47437":"plaster", "#973322":"plaster", "#812d23":"plaster", "#b44129":"plaster",
   "#c9b191":"sarno", "#a89a87":"basalt", "#aa8f73":"yellowTuff", "#928374":"greyTuff",
