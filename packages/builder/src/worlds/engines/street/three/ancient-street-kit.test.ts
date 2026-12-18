@@ -44,9 +44,10 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
   assert.equal(survey.gauge, 1.35);
   for (const site of survey.sites) {
     const [x, z] = site.at, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
-    for (const d of treadOffsets(site.count, survey.gauge)) {
-      const px = x - s * d / CITY_UNIT, pz = z + c * d / CITY_UNIT;
-      const matches = props.filter(p => Math.hypot(p.at[0] - px, p.at[2] - pz) < .001 && p.masonry);
+    const offsets: number[] = treadOffsets(site.count, survey.gauge);
+    for (const d of offsets) {
+      const px: number = x - s * d / CITY_UNIT, pz: number = z + c * d / CITY_UNIT;
+      const matches: TileProp[] = props.filter(p => Math.hypot(p.at[0] - px, p.at[2] - pz) < .001 && p.masonry);
       assert.equal(matches.length, 1, site.source);
       const prop = matches[0]!;
       assert.ok(prop.near.length > prop.far.length && prop.far.length > 0);
