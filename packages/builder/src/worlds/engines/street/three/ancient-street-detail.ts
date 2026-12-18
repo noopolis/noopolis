@@ -1,6 +1,6 @@
 import { CITY_UNIT } from "@noopolis/model";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { streetSurvey } from "../layout/pompeii-street-sites.ts";
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { treadOffsets, type StreetSite } from "../layout/ancient-street-sites.ts";
 import { ROAD_Y, WALK_Y } from "../layout/city-map-levels.ts";
@@ -24,20 +24,21 @@ export function drawAncientSites(sink: BackdropSink, index: DetailIndex, items: 
   for (const site of survey.sites) {
     const { at: [x, z], kind, yaw } = site;
     if (x < l || x >= r || z < n || z >= f) continue;
+    const provenance = { source: site.source, status: site.status, ...(site.catalogue && { catalogue: site.catalogue }) };
     if (kind === "crossing") {
       const y = crossingLevel(map, site);
       for (const offset of treadOffsets(site.count, survey.gauge)) {
         const half = (site.count === 4 || site.count === 2) && Math.abs(offset) < .5;
         const prop = ancientProp(map, half ? "half-step" : "step", x - Math.sin(yaw) * offset / CITY_UNIT, y,
           z + Math.cos(yaw) * offset / CITY_UNIT, yaw, site.count === 1 ? 1.25 : 1, site.height);
-        prop.provenance = site;
+        prop.provenance = provenance;
         sink.props.push(prop);
       }
     } else {
       const y = kind === "drain" ? kerbLevel : WALK_Y + .084;
       const lift = map.hasTerrain ? terrainLayerLift(kind === "drain" ? Layer.kerb : Layer.sidewalk) : 0;
       const prop = ancientProp(map, kind, x, y + lift, z, yaw, 1, site.height);
-      prop.provenance = site;
+      prop.provenance = provenance;
       sink.props.push(prop);
     }
   }

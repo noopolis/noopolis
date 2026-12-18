@@ -1,13 +1,11 @@
 // OSM contributors (ODbL), PBMP / P-LOD (CC BY) and the factual observations listed in
 // docs/cities/ancient-street-kit.md. Offsets are reconstructions, not surveyed coordinates.
-import type { CityMap } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
-import { locateStreetSite, type StreetRecord, type StreetSurvey } from "./ancient-street-sites.ts";
+import type { StreetRecord, StreetSurvey } from "./ancient-street-sites.ts";
 
 const stabia = "Via Stabiana", abundance = "Via dell'Abbondanza", augustali = "Via degli Augustali";
 const lupanare = "Vicolo del Lupanare", foro = "Via del Foro", terme = "Via delle Terme";
 const D = "Rocchio 2020 D", C = "Rocchio 2020 C";
-const cache = new WeakMap<CityMap, StreetSurvey>();
 
 function records(): StreetRecord[] {
   const { projection } = cityById("pompeii");
@@ -107,13 +105,4 @@ const kerbs: StreetSurvey["kerbs"] = (street, x, z) => {
   return { source: "OSM way " + ways.join("/"), status: "reconstructed" };
 };
 
-export function streetSurvey(map: CityMap): StreetSurvey | undefined {
-  if (map.city !== "pompeii") return undefined;
-  let survey = cache.get(map);
-  if (!survey) {
-    const sites = records().flatMap(record => locateStreetSite(map, record) ?? []);
-    survey = { sites, gauge: 1.35, kerbs };
-    cache.set(map, survey);
-  }
-  return survey;
-}
+export const pompeiiStreetData = { records, gauge: 1.35, kerbs };

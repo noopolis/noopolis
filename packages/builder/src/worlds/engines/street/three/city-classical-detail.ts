@@ -4,7 +4,7 @@
 // - Masonry thermopolium / taberna L-shaped street counters with inset terracotta dolia (`shopCounters`);
 // - Red-ochre painted election notices (programmata) & painted shop signs on commercial walls (`electionNotices`).
 // Basalt paving, raised crepidines, stepping stones, awnings, balconies and peristyles come from shared main modules.
-import { streetSurvey } from "../layout/pompeii-street-sites.ts";
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";

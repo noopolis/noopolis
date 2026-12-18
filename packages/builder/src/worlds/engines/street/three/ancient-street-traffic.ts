@@ -2,7 +2,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import type { StreetSite } from "../layout/ancient-street-sites.ts";
-import { streetSurvey } from "../layout/pompeii-street-sites.ts";
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { treadHeight } from "./ancient-street-kit.ts";
 import { crossingLevel } from "./ancient-street-detail.ts";
 
@@ -61,16 +61,15 @@ export function ancientStreetTraffic(poses: readonly TrafficPose[], map?: CityMa
     if ((!cart && pose.mode !== "walk") || pose.parked || pose.inside || pose.offstage || !pose.at || pose.moving === false) return pose;
     let walker = pose;
     if (!cart) {
-      for (const site of survey.sites) {
-        if (site.kind === "crossing" || site.kind === "drain") continue;
+      for (const site of survey.waterworks) {
         const [x = 0, , z = 0] = walker.at!;
         if (Math.abs(x - site.at[0]) > 1.1 || Math.abs(z - site.at[1]) > 1.1) continue;
         walker = passWaterworks(map, site, walker);
       }
     }
     const [x = 0, , z = 0] = walker.at!;
-    for (const site of survey.sites) {
-      if (Math.abs(x - site.at[0]) > 2.3 || Math.abs(z - site.at[1]) > 2.3 || site.kind !== "crossing") continue;
+    for (const site of survey.rows) {
+      if (Math.abs(x - site.at[0]) > 2.3 || Math.abs(z - site.at[1]) > 2.3) continue;
       const next = onRow(map, site, walker, cart);
       if (next !== walker) return next;
     }

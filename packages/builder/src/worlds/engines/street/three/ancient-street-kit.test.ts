@@ -5,7 +5,7 @@ import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import type { TileProp, TrafficPose } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { streetSurvey } from "../layout/pompeii-street-sites.ts";
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { treadOffsets, type StreetSite } from "../layout/ancient-street-sites.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { cityDetail } from "./city-detail.ts";

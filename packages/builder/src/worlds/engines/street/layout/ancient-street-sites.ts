@@ -34,6 +34,8 @@ export interface StreetSurvey {
   gauge: number;
   kerbs: (street: string, x: number, z: number) => { source: string; status: "reconstructed" } | undefined;
   sites: StreetSite[];
+  rows: StreetSite[];
+  waterworks: StreetSite[];
 }
 
 const vector = { north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0] } as const;
