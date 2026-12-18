@@ -29,7 +29,14 @@ The pilot covers 24 catalogue crossings, 10 fountains, five secondary water towe
 and four street outlets. Seven more rows and one drain have published evidence.
 The 44 crossing markers from the older bake include generated midpoints and are
 excluded. Kerb joints, masks, water, pipes and weathering are reconstructions.
-The Forum Baths outlet is projected from the bath to its named street. The Forum
+OSM-frame point anchors are registered with the baked OSM-to-P-LOD affine before
+attaching to the P-LOD streets. Four catalogue coordinates were corrected from
+hand-estimated or building-interior pins to their attested P-LOD positions:
+`fountain-abbondanza-stabiana` and `wt-09-stabiana-abbondanza` to SE corner I.4.1
+(east of Via Stabiana, opposite the Arch of Holconius; Rocchio 2020 D, Ohlig 2001),
+`wt-08-stabiana-augustali` to NW corner VII.2.1 (Rocchio 2020 C, Ohlig 2001), and
+`drain-forum-baths-outlet` from an interior bath centroid to the reconstructed Via
+delle Terme south-kerb outlet fronting VII.5.2. The Forum
 approach row has an inferred position and count. Subsurface sewers, the Forum
 colonnade gutter and a street acting as a channel do not become kerb openings.
 

@@ -6,6 +6,7 @@ import { CITY_UNIT } from "@noopolis/model";
 import type { TileProp, TrafficPose } from "../../../shared/three/index.ts";
 import { cityMap } from "../layout/city-map-data.ts";
 import { streetSurvey } from "../layout/ancient-street-survey.ts";
+import { osmToPlodPoint } from "../layout/pompeii-street-sites.ts";
 import { treadOffsets, type StreetSite } from "../layout/ancient-street-sites.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { cityDetail } from "./city-detail.ts";
@@ -125,6 +126,7 @@ interface Entry {
   subtype?: string;
   lat: number;
   lon: number;
+  coord_frame?: string;
   stone_count?: number;
   stone_height_m?: number;
   height_m?: number;
@@ -163,14 +165,17 @@ test("every district crossing, fountain, distribution tower and visible street o
     } else if (record.kind === "water_tower") assert.equal(site.height, record.height_m);
     else if (record.kind === "drain") assert.equal(site.kind, "drain");
     else assert.ok(site.kind.endsWith("lacus"));
-    const [x, z] = projection.point([record.lat, record.lon]);
+    const rawPt = projection.point([record.lat, record.lon]);
+    const [x, z] = record.coord_frame === "OSM" ? osmToPlodPoint(rawPt) : rawPt;
     if (typeof site.anchor !== "string")
       assert.ok(Math.hypot(site.anchor[0] - x, site.anchor[1] - z) * CITY_UNIT < .12, record.id);
     if (site.source.startsWith("OSM node ") && record.source.startsWith("OSM node/"))
       assert.ok(record.source.startsWith(site.source.replace("node ", "node/")), record.id);
-    // Allow the registration shift of the street grid and a few metres along a junction arm.
+    // Registered fixtures stay within 2.0 m of their catalogue record; the 3 Rocchio 2020 junction-arm
+    // crossings sit 5 m down their arm from the catalogue intersection pin.
+    const armCrossings = new Set(["ss-abbondanza-stabiana", "ss-stabiana-augustali", "ss-terme-fortuna-w"]);
     const delta = Math.hypot(site.at[0] - x, site.at[1] - z) * CITY_UNIT;
-    assert.ok(delta < (record.id === "drain-forum-baths-outlet" ? 22 : 12), record.id + ": " + delta);
+    assert.ok(delta <= (armCrossings.has(record.id) ? 5.5 : 2.0), record.id + ": " + delta.toFixed(2) + " m");
   }
 });
 
