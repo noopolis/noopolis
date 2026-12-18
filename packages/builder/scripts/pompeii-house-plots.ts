@@ -13,6 +13,7 @@ const map = cityMap("pompeii");
 const plots = new Map(map.buildings.map(b => [b.box.join(), b]));
 const fixed: Record<string, [number, number, number]> = {
   "r6-i8-p5": [-168.9691, 12.5066, -25],
+  "r7-i2-p33": [-105.47973, 24.40193, -15],
   "r7-i5-p17": [-150.692, 37.9522, -30],
   "r7-i12-p18": [-63.42945, 32.40507, -53],
   "r7-i12-p20": [-63.42945, 32.40507, -53],
@@ -51,7 +52,7 @@ for (const p of await parsePbmpTtl(properties)) {
   const ring = simplifyRing(projectLonLatRing(p.ring, projection), .14);
   const key = boxOf(ring.map(q => q.map(t => Math.round(t*MAP_QUANTUM)/MAP_QUANTUM) as P)).join();
   const b = plots.get(key);
-  if (!b || b.hidden || b.outline || !(b.use === "house" || b.use === "shop")) continue;
+  if (!b || b.hidden || b.outline || !(b.use === "house" || b.use === "shop" || ["r7-i12-p13","r7-i2-p3"].includes(p.id))) continue;
   const [x,z] = b.centre, [west,south] = projection.point([40.7479,14.4822]), [east,north] = projection.point([40.7512,14.4884]);
   if (x < west || x > east || z < north || z > south || b.name === "House of the Faun") continue;
   const [cx,cz,deg] = fixed[p.id] ?? [+x.toFixed(3), +z.toFixed(3), +streetAngle(b.rings[0]!).toFixed(2)];

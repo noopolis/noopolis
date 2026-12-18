@@ -1,0 +1,102 @@
+import type { MapBox as Rect } from "./city-map-buildings.ts";
+// PBMP / P-LOD, CC BY. IDs expand to urn:p-lod:id:<plot>-space-<room>.
+// Thresholds are reconstructed at contacts of the measured clear-floor polygons, in local metres.
+import { cityMapFiles } from "#city-maps";
+import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { romanHousePlan, type HouseRoom, type HouseDoor, type HousePlan, type RoomUse } from "./ancient-house-plan.ts";
+import type { MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
+import { boxOf } from "./city-map-plane.ts";
+
+const poet = "r6-i8-p5", lupanar = "r7-i12-p18", stair = "r7-i12-p20", inn = "r7-i5-p17", philippus = "r7-i2-p33";
+const bakeries = new Set(["r7-i12-p13","r7-i2-p3"]);
+const uses: Record<string, Record<string, RoomUse>> = {
+  [poet]: { 1:"fauces", "2a":"taberna", "2b":"taberna", 3:"atrium", 4:"stairs", 5:"room",
+    "6a":"cubiculum", "6b":"cubiculum", "6c":"store", "6d":"cubiculum", 7:"ala", 8:"tablinum", 9:"corridor",
+    10:"peristyle", 12:"cubiculum", 13:"kitchen", 14:"cubiculum", 15:"triclinium", 16:"corridor", 17:"room" },
+  [lupanar]: { 1:"corridor", a:"corridor", b:"cubiculum", c:"cubiculum", d:"cubiculum", e:"cubiculum", f:"cubiculum", h:"latrine" },
+  [stair]: { g:"stairs" },
+  [inn]: { 1:"shop", 2:"kitchen", 3:"store" },
+  [philippus]: { 1:"shop" },
+};
+const doors: Record<string, HouseDoor[]> = {
+  [poet]: [
+    ["street","1",-.65,-16.24,1.66],["street","2a",-4.55,-16.6,3.98],["street","2b",2.84,-16.05,3.4],
+    ["1","2a",-1.74,-15,.93],["1","2b",.31,-14.8,.93],["1","3",-1.06,-8.34,2.18],
+    ["3","4",2.62,-7.55,1.14],["3","5",-4.19,-7.45,.88],["3","6a",-4,-3.82,1.28],
+    ["3","6b",-4,-.78,1.1],["8","6c",-4.49,3.65,1.06],["3","6d",2.57,-4.45,1.25],
+    ["3","7",2.31,-.77,2.84],["3","8",-1.78,.85,3.62],["3","9",1.58,.74,1.05],
+    ["9","10",1.6,5.35,1.05],["8","10",-1.75,5.36,3.76],["10","12",3.9,5.34,1.28],
+    ["10","13",5.66,6.7,.81],["10","14",-4.54,7.7,1.08],["10","15",4.73,10.64,2.9],
+    ["10","16",-4.49,12.95,1.58],["10","17",-4.64,10.64,1.05],["street","16",-7.62,13,1.4],
+  ],
+  [inn]: [["street","1",-.04,-7.7,3.97],["1","2",-1.2,-1.47,1],["2","3",-1.51,2.27,1]],
+  [philippus]: [["street","1",0,-3.24,3],["street","1",-2.88,-.55,2.75]],
+  [lupanar]: [["street","1",-1.73,-3.04,1.16],["street","a",3,.24,1.34],["1","a",-1.66,0,1.16],
+    ["a","b",-1.99,1.12,.91],["a","c",.24,1.3,.81],["a","d",2.18,1.28,.88],
+    ["a","e",-.42,-.42,.84],["a","f",1.79,-.41,.78],["a","h",-2.9,.45,.79]],
+  [stair]: [["street","g",-4.83,-.4,1.17]],
+};
+
+export interface PompeiiHouse extends HousePlan {
+  world(x: number,z: number): Point2;
+  courts: Record<string,Rect>;
+  place?: { id: string; stand: Point2; staff: Point2 };
+  height: number;
+  special?: "poet" | "inn" | "philippus" | "lupanar" | "stair";
+}
+const cache = new WeakMap<MapBuilding,PompeiiHouse>();
+const specials: Record<string, PompeiiHouse["special"]> = {
+  [poet]:"poet", [inn]:"inn", [philippus]:"philippus", [lupanar]:"lupanar", [stair]:"stair",
+};
+export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
+  const known = cache.get(b);
+  if (known) return known;
+  const row = cityMapFiles("pompeii")?.houses?.[b.box.join()];
+  if (!row || b.hidden || b.outline) return undefined;
+  const [id,cx,cz,degrees,shops,spaces] = row;
+  const u = Math.cos(degrees*Math.PI/180), v = Math.sin(degrees*Math.PI/180);
+  const world = (x: number,z: number): Point2 => [cx+(x*u+z*v)/CITY_UNIT,cz+(x*v-z*u)/CITY_UNIT];
+  const plot = b.rings[0]!.map(([x,z]): Point2 => [((x-cx)*u+(z-cz)*v)*CITY_UNIT,((x-cx)*v-(z-cz)*u)*CITY_UNIT]);
+  const rooms: HouseRoom[] = [];
+  for (const [label,xy] of Object.entries(spaces)) {
+    if (id === lupanar && label === "g") continue; // P-LOD assigns the stair room to .18 but its plot to .20.
+    const ring: Point2[] = [];
+    for (let i=0;i<xy.length;i+=2) ring.push([xy[i]!/100,xy[i+1]!/100]);
+    rooms.push({ id:label, ring, use:uses[id]?.[label] ?? "room" });
+  }
+  if (id === stair) rooms.push({ id:"g", ring:plot, use:"stairs" });
+  if (!uses[id] && rooms.length) {
+    const front = rooms.slice().sort((a,b) => boxOf(a.ring)[2]-boxOf(b.ring)[2])[0]!;
+    front.use = b.use === "shop" || shops ? "taberna" : "fauces";
+    const large = rooms.filter(r => r !== front && ringArea(r.ring)>15).sort((a,b) => ringArea(b.ring)-ringArea(a.ring));
+    if (bakeries.has(id) && large[0]) large[0].use = "bakery";
+    else if (b.use === "house" && rooms.length >= 5) {
+      if (large[0]) large[0].use = "atrium";
+      if (large[1] && rooms.length >= 10) large[1].use = "peristyle";
+    }
+  }
+  const plan = romanHousePlan({ id, plot, rooms, shops, shopOnly:b.use === "shop", ...(doors[id] && { doors:[...doors[id]] }) });
+  if (id === lupanar) {
+    // Reconstruct the upper five rooms off a separate gallery. Never connect them to the ground corridor.
+    for (const r of [...plan.rooms]) {
+      if (r.id === "h") continue;
+      plan.rooms.push({ ...r, id:"upper-"+r.id, upper:true });
+    }
+    for (const [a,b,x,z,w] of doors[lupanar]!) {
+      if (b !== "h" && a !== "street") plan.doors.push(["upper-"+a,"upper-"+b,x,z,w]);
+    }
+    plan.doors.push(["landing","upper-a",-3.25,.97,.94],["balcony","upper-1",-1.73,-3.04,1.12]);
+  }
+  if (id === stair) plan.doors.push(["landing","g",-3.25,.97,.94]);
+  const special = specials[id];
+  const house: PompeiiHouse = { ...plan, world, ...(special && {special}),
+    height: id === stair || id === lupanar ? 6.25 : id === poet ? 5.2 : id === inn || id === philippus ? 3.9 : 4.65,
+    courts:id === poet ? { 3:[-2.1,.19,-5.24,-2.14],10:[-2.78,2.92,7.49,13.21] } : {},
+  };
+  if (id === lupanar) house.place = { id:"vii-12-18-lupanar", stand:world(-1.75,-1.5), staff:world(0,.45) };
+  if (id === inn) house.place = { id:"vii-5-17-thermopolium", stand:world(.3,-7.05), staff:world(.25,-5.21) };
+  if (id === philippus) house.place = { id:"vii-2-33-thermopolium", stand:world(.3,-2.62), staff:world(.25,-.85) };
+  cache.set(b,house);
+  return house;
+}

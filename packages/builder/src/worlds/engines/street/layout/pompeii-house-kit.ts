@@ -1,0 +1,93 @@
+import { illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import { drawHouse } from "./ancient-house-kit.ts";
+import { course, jar, thermopolium } from "./ancient-shop-kit.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import type { PompeiiHouse } from "./pompeii-house-plan.ts";
+import type { Point3 } from "./street-path-types.ts";
+
+const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73";
+function poet(m: CitySolids,id: string): void {
+  m.tag(id+"/1/cave-canem");
+  m.ground(-.71,-14.14,1.31,1.71,.024,ivory);
+  for (const sign of [-1,1]) {
+    m.box(-.71+sign*.62,.026,-14.14,.04,.008,1.68,"#362829");
+    m.box(-.71,.026,-14.14+sign*.82,1.24,.008,.04,"#362829");
+  }
+  m.tag(id+"/3/timber");
+  for (let i=0;i<12;i++) {
+    const z = -8.13+i*.77;
+    for (const sign of [-1,1]) m.box(-.95+sign*2.18,4.87,z,1.98,.25,.135,wood);
+  }
+  for (const x of [-3.88,2.14]) {
+    m.box(x,4.67,-3.69,.21,.33,9.25,wood);
+    for (const z of [-6.65,-1.62]) {
+      m.box(x,1.83,z,.23,.09,.26,wood);
+      m.box(x,1.92,z,.15,.1,.16,"#ae722f");
+      m.box(x,2.02,z,.058,.13,.06,illuminated("#ffbd61"));
+    }
+  }
+  for (const i of [-1,1]) {
+    m.tag(id+"/2"+(i<0?"a":"b")+"/stock");
+    const x = i<0 ? -4.86 : 3.25;
+    m.box(x,0,-10.3,2.85,.89,.73,wood);
+    for (let j=0;j<4;j++) jar(m,x-1+j*.63,.89,-10.3,.16,j%2 ? "#c5834f" : "#7f3928");
+  }
+  m.tag(id+"/8/table");
+  m.box(-3.1,0,3.21,1.3,.81,.56,wood);
+  m.box(-3.1,.81,3.21,1.46,.08,.68,ivory);
+  jar(m,-3.55,.89,3.21,.13,"#965f35");
+  m.tag(id+"/4/stairs");
+  for (let i=0;i<12;i++) m.box(2.76+i*.21,0,-7.54,.21,.22*(i+1),.87,wood);
+}
+
+function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
+  if (stair) {
+    if (!detail) return;
+    for (let i=0;i<8;i++) {
+      m.box(-4.84,0,.43+i*.42,.82,.19*(i+1),.42,wood);
+      m.box(-3.86,0,3.37-i*.32,.84,1.71+.19*i,.32,wood);
+    }
+    m.box(-4.36,1.37,3.94,1.82,.15,.64,wood);
+    m.box(-3.87,2.89,.94,1.16,.15,.85,wood);
+    return;
+  }
+  const yaw = -Math.PI*.23;
+  if (!detail) {
+    m.box(-1.34,2.87,-3.61,6.83,.17,.97,wood,yaw);
+    m.box(-1.56,3.94,-3.87,6.83,.09,.09,wood,yaw);
+    return;
+  }
+  for (let i=-5;i<=5;i++) {
+    m.box(-1.56+i*.49,3.04,-3.87-i*.43,.08,.91,.08,wood);
+    if (i%2 === 0) m.box(-1.27+i*.49,2.68,-3.51-i*.43,.13,.19,1.24,wood,yaw);
+  }
+  for (const [x,z] of [[-2.29,2.86],[-.34,2.91],[1.82,2.92],[.01,-2.16],[2.02,-3.18]] as const) {
+    for (const y of [0,3.04]) {
+      m.box(x,y,z,1,.48,1.91,tuff);
+      m.box(x,y+.48,z,1.04,.08,1.94,ivory);
+      m.box(x,y+.56,z+Math.sign(z)*.78,1,.1,.34,ivory);
+    }
+  }
+  m.box(-3.34,0,-.55,.85,.4,.55,tuff);
+  m.oval(-3.34,.405,-.55,.18,.13,"#47342c");
+  course(m,-.25,2.24,.48,.11,.21,.13,"#ad753a");
+  m.box(-.25,2.37,.48,.07,.15,.07,illuminated("#ffca75"));
+}
+
+export function pompeiiHouseMesh(plan: PompeiiHouse,detail: boolean,materials?: Readonly<Record<string,Material>>): CitySolids {
+  const twoLevels = plan.special === "lupanar" || plan.special === "stair";
+  const m = drawHouse(plan,{ height:plan.height, courts:plan.courts, rich:plan.special === "poet",
+    ...(twoLevels && { storey:3.04 }), ...(materials && {materials}) },detail);
+  m.tag(plan.id+"/fixtures");
+  if (plan.special === "poet" && detail) poet(m,plan.id);
+  if (plan.special === "inn") thermopolium(m,-6.45,detail);
+  if (plan.special === "philippus") thermopolium(m,-2.01,detail,true);
+  if (twoLevels) workplace(m,plan.special === "stair",detail);
+  return m;
+}
+
+export function housePoint(plan: PompeiiHouse,base: number,p: readonly number[]): Point3 {
+  const [x,z] = plan.world(p[0]!,p[2]!);
+  return [x,GROUND_Y+base+p[1]!/CITY_UNIT,z];
+}

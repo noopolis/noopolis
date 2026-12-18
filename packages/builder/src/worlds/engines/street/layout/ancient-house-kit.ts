@@ -1,0 +1,201 @@
+import type { MapBox as Rect } from "./city-map-buildings.ts";
+import {
+  citySolids, earClip, illuminated, keyhole, pointInRing, type CitySolids, type Material, type Point2,
+} from "../../../shared/layout/index.ts";
+import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
+import { bakery, course, jar, shopThreshold, shrine } from "./ancient-shop-kit.ts";
+import { insidePoint, nearestOnRing } from "./city-map-plane.ts";
+import type { Point3 } from "./street-path-types.ts";
+
+export interface HouseFinish {
+  height: number;
+  courts?: Record<string,Rect>;
+  materials?: Readonly<Record<string,Material>>;
+  storey?: number;
+  rich?: boolean;
+  plaster?: string;
+}
+
+const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
+const wallPoint = ([x,z]: Point2,y: number): Point3 => [x,y,z];
+function paving(m: CitySolids,rings: Point2[][],y: number,paint: Material): void {
+  for (const tri of earClip(keyhole(rings))) m.face(tri.map(p => wallPoint(p,y)),paint);
+}
+
+function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,openings: HouseDoor[],
+  finish: HouseFinish,exterior: boolean): void {
+  const ornate = !exterior && finish.rich;
+  ring.forEach(([x,z],i) => {
+    const [u,v] = ring[(i+1)%ring.length]!, len = Math.hypot(u-x,v-z);
+    if (len < .005) return;
+    const c = (u-x)/len, s = (v-z)/len;
+    const p = (t: number,y: number,d=0): Point3 => [x+t*c-d*s,y,z+t*s+d*c];
+    const key = id+"/wall/"+i;
+    m.tag(key);
+    const paint = finish.materials?.[key] ?? finish.plaster ?? "#e5c290";
+    const band = (a: number,b: number,y: number,h: number,color: Material,d=0): void => {
+      if (h>y && b>a) m.face([p(a,y,d),p(b,y,d),p(b,h,d),p(a,h,d)],color,.91+.08*s);
+    };
+    const solid = (a: number,b: number): void => {
+      if (b-a < .001) return;
+      if (exterior) {
+        if (!base) band(a,b,base-3,base+.05,stone);
+        band(a,b,base+(base ? 0 : .05),base+.84,"#ad5136");
+        band(a,b,base+.84,top,paint);
+        band(a,b,top-.25,top,wood,-.018);
+      } else if (ornate && !finish.materials?.[key]) {
+        band(a,b,base,base+.15,dark);
+        band(a,b,base+.15,base+.85,"#632b21");
+        band(a,b,base+.85,base+.91,ivory);
+        band(a,b,base+.91,base+2.99,red);
+        band(a,b,base+2.99,top,paint);
+        band(a,b,base+3.1,base+3.21,wood,.008);
+        const bays = Math.max(1,Math.round((b-a)/1.52));
+        for (let j=0;j<bays && b-a>.64;j++) {
+          const left = a+(b-a)*j/bays+.12, right = a+(b-a)*(j+1)/bays-.12;
+          band(left,right,base+1.04,base+2.84,"#e4b45c",.007);
+          band(left+.033,right-.033,base+1.08,base+2.8,j%2 ? "#c47437" : "#973322",.013);
+          band(left-.1,left-.056,base+.91,base+2.99,dark,.009);
+        }
+      } else band(a,b,base,top,paint);
+    };
+    // A circular cutting volume also opens the short returns of irregular surveyed jambs.
+    const cuts: [number,number][] = [];
+    for (const [,,px,pz,w] of openings) {
+      const t = (px-x)*c+(pz-z)*s, d = (pz-z)*c-(px-x)*s;
+      if (Math.abs(d) > w/2+.18) continue;
+      const half = Math.sqrt((w/2+.18)**2-d*d);
+      const a = Math.max(0,t-half), b = Math.min(len,t+half);
+      if (a<b) cuts.push([a,b]);
+    }
+    let from = 0;
+    for (const [a,b] of cuts.sort((l,r) => l[0]-r[0])) {
+      if (b<=from) continue;
+      solid(from,a);
+      const lintel = base+(exterior ? 2.72 : 2.56);
+      band(Math.max(a,from),b,lintel,top,paint);
+      if (!exterior) band(Math.max(a,from),b,lintel,lintel+.14,wood,.012);
+      from = b;
+    }
+    solid(from,len);
+  });
+}
+
+function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: boolean): void {
+  const x = (l+r)/2, z = (a+b)/2, w = r-l, d = b-a;
+  m.box(x,.018,z,w,.045,d,garden ? "#65733e" : "#588b89");
+  for (const sign of [-1,1]) {
+    const u = x+w*sign/2, v = z+d*sign/2;
+    m.box(u,.012,z,.16,.135,d+.16,ivory);
+    m.box(x,.012,v,w-.16,.135,.16,ivory);
+    m.box(x,h-.23,v,w+.32,.22,.21,wood);
+    m.box(u,h-.23,z,.21,.22,d,wood);
+    if (!garden) {
+      for (let i=0;i<5;i++) {
+        const t = z+d*(i/4-.5);
+        m.box(u,h-.3,t,.33,.13,.115,"#b58555");
+      }
+      continue;
+    }
+    for (const t of [a,z,b]) {
+      m.box(u,0,t,.48,.23,.48,stone);
+      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 12 : 6);
+      m.box(u,h-.49,t,.46,.26,.46,ivory);
+    }
+    if (rich) for (let i=1;i<=5;i++) {
+      const v = a+d*i/6, px = x+sign*w*.327;
+      course(m,px,.05,v,.23,.42,.49,"#53713d",7);
+      course(m,px,.54,v,.42,.08,.28+(i%3)*.17,"#799350",7);
+    }
+  }
+  if (!garden && rich) {
+    for (const sign of [-1,1]) {
+      m.box(x,.022,z+sign*(d/2+.39),w+.85,.012,.05,dark);
+      m.box(x+sign*(w/2+.4),.022,z,.05,.012,d+.78,dark);
+    }
+    course(m,x,.01,z+d/2+.8,.37,.31,.66,ivory);
+    m.oval(x,.68,z+d/2+.8,.24,.24,dark,12);
+  }
+  if (garden && rich) {
+    m.box(x,.06,b-.36,1.58,.74,.72,stone);
+    shrine(m,x,.8,b-.36,1.48);
+  }
+}
+
+function furnishings(m: CitySolids,room: HouseRoom,detail: boolean): void {
+  const [x,z] = insidePoint(room.ring);
+  const fits = (w: number,d: number): boolean =>
+    rectangle([x-w,x+w,z-d,z+d]).every(p => pointInRing(p,room.ring));
+  if (room.use === "bakery" && fits(1.37,1.75)) bakery(m,x,z,detail);
+  if (!detail) return;
+  if (room.use === "cubiculum" && fits(.48,1)) {
+    m.box(x,0,z,.91,.39,1.86,wood);
+    m.box(x,.39,z,.91,.14,1.86,ivory);
+    m.box(x,.53,z+.7,.8,.14,.32,"#b5704a");
+  }
+  if (room.use === "triclinium" && fits(1.85,1.85)) {
+    for (const [dx,dz] of [[1.24,0],[-1.24,0],[0,1.24]] as const) {
+      const yaw = dz ? Math.PI/2 : 0;
+      m.box(x+dx,0,z+dz,.86,.4,2.1,wood,yaw);
+      m.box(x+dx,.4,z+dz,.88,.18,2.13,"#b14b32",yaw);
+      m.box(x+dx*1.24,.58,z+dz*1.24,.25,.23,2,ivory,yaw);
+    }
+    m.box(x,0,z,.7,.52,.7,stone);
+    m.box(x,.52,z,1,.08,1,ivory);
+    jar(m,x,.6,z,.14,"#d59664");
+  }
+  if (room.use === "kitchen" && fits(.83,.37)) {
+    m.box(x,0,z,1.63,.8,.68,"#af6843");
+    m.box(x,.8,z,1.64,.08,.69,dark);
+    jar(m,x-.48,.88,z,.15,red);
+    m.box(x+.26,.88,z,.38,.07,.28,illuminated("#eb8639"));
+  }
+}
+
+export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): CitySolids {
+  const m = citySolids(), h = finish.height;
+  const courts = plan.rooms.flatMap(r => {
+    if (r.use !== "atrium" && r.use !== "peristyle") return [];
+    const opening = finish.courts?.[r.id] ?? courtOpening(r);
+    return opening ? [{ r, opening }] : [];
+  });
+  const external = plan.doors.filter(d => ["street","balcony","landing"].includes(d[0]));
+  if (!detail) {
+    m.tag(plan.id+"/base");
+    paving(m,[plan.plot],0,stone);
+    walls(m,plan.plot,plan.id,0,finish.storey ?? h+.38,external.filter(d => d[0] === "street"),finish,true);
+    if (finish.storey) walls(m,plan.plot,plan.id+"/upper",finish.storey,h+.38,external.filter(d => d[0] !== "street"),finish,true);
+    m.tag(plan.id+"/roof");
+    const holes = courts.map(({opening}) => rectangle(opening));
+    for (const tri of earClip(keyhole([plan.plot,...holes]))) {
+      const roof = tri.map(p => wallPoint(p,h+(holes.some(r => r.includes(p)) ? 0 : .38)));
+      m.face(roof,"#b55d3b");
+      m.face(roof.map(([x,y,z]) => [x,y-.05,z]),wood,.81);
+    }
+  } else {
+    for (const [,id,x,z,w] of external) {
+      const room = plan.rooms.find(r => r.id === id);
+      if (room?.use !== "taberna" && room?.use !== "shop") continue;
+      const {normal,at} = nearestOnRing([x,z],plan.plot);
+      shopThreshold(m,at[0],at[1],w,Math.atan2(normal[0],-normal[1]));
+    }
+    for (const {r,opening} of courts) {
+      m.tag(plan.id+"/"+r.id+"/court");
+      court(m,opening,r.use === "peristyle",h,!!finish.rich);
+    }
+  }
+  for (const room of plan.rooms) {
+    const key = plan.id+"/"+room.id;
+    if (detail) {
+      const y = room.upper ? (finish.storey ?? 0) : 0;
+      const doors = plan.doors.filter(([a,b]) => a === room.id || b === room.id);
+      m.tag(key+"/floor");
+      paving(m,[room.ring],y+.012,finish.materials?.[key+"/floor"] ?? (finish.rich ? "#e5cfac" : "#af866c"));
+      const stairs = room.use === "stairs" && finish.storey;
+      walls(m,room.ring,key,y,room.upper || stairs ? h : (finish.storey ?? h),doors,finish,false);
+      m.tag(key+"/fittings");
+    }
+    if (!finish.storey) furnishings(m,room,detail);
+  }
+  return m;
+}
