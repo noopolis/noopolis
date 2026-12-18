@@ -209,7 +209,10 @@ export function buildHorizonDraw(map: CityMap): HorizonDraw | null {
       const t = edgeDist / 90;
       const s = t * t * (3 - 2 * t);
       const cityH = map.groundOffset(cx, cz) - (edgeDist < 2 ? 0.15 : 0);
-      h = cityH + (h - cityH) * s;
+      // A 100 m horizon chord can cut through a level street. Bury only vertices whose
+      // complete fan lies inside the finer terrain, keeping the exterior seam unchanged.
+      const interior = x - dx >= ml && x + dx <= mr && z - dz >= mn && z + dz <= mf;
+      h = interior ? Math.min(0, cityH) : cityH + (h - cityH) * s;
     }
     const y = GROUND_Y + h;
     const co = idx * 4, no = idx * 3;

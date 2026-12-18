@@ -1,4 +1,4 @@
-// Bakes Pompeii (AD 79) from local PBMP / P-LOD (CC0 1.0) and OpenStreetMap (ODbL) extracts into:
+// Bakes Pompeii (AD 79) from local PBMP / P-LOD (CC BY) and OpenStreetMap (ODbL) extracts into:
 //   packages/registry/cities/pompeii/{areas.geo.json,city.json,map.json,settled.json}
 // Run: node --conditions=noopolis-source packages/builder/scripts/city-map-bake-pompeii.ts
 import { mkdir, writeFile } from "node:fs/promises";
@@ -8,6 +8,7 @@ import {
   WAY_ONEWAY, WAY_PASSAGE, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, encodeRun,
   type CityMapFile, type CoverKind, type FurnitureKind, type WayKind,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { marinaDepth, marinaWidth } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { settle } from "./city-map-settle.ts";
 import {
   MAIN_ARTERIES, ONEWAY_STREETS, PBMP_LANDMARKS, PEDESTRIAN_STREETS, POMPEII_ORIGIN,
@@ -99,17 +100,12 @@ for (const spec of OSM_MONUMENT_SPECS) {
   osmMonumentBoxes.push([x0, x1, z0, z1]);
 }
 
-// Add Curia (Municipal Offices, VIII.2.6-10) at the south end of the Forum, aligned with the Forum axis.
+// The smaller component of r8-i2-p13 fits the middle hall between the two apsidal offices.
 {
-  const [cx, cz] = proj.point([40.74880, 14.48495]);
-  const a = -19.5 * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
-  const hw = 5.4, hd = 3.2;
-  const ring = ensureCCW([
-    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-  ]);
+  const lot = props.find((p) => p.id === "r8-i2-p13");
+  const hall = lot?.components.find((part) => part !== lot.ring);
+  if (!hall || lot?.components.length !== 2) throw Error("Check P-LOD municipal hall geometry");
+  const ring = simplifyRing(projectLonLatRing(hall, proj));
   buildings.push({ rings: [ring], use: "civic", roof: "gabled", heightDm: 105, baseDm: 0, year: 79, name: "Curia of Pompeii" });
   recordLandmark("Curia of Pompeii", ring);
   pushBox(ring);
@@ -150,7 +146,7 @@ for (const p of props) {
   const lm = PBMP_LANDMARKS[p.id];
   if (!lm && overlapsOsmMonument(ring)) continue;
   const spec = lm ?? pbmpUseAndHeight(p);
-  const name = lm?.name ?? (p.title.length > 3 && p.areaSqm > 260 ? p.title : undefined);
+  const name = p.id === "r7-i7-p30" ? "VII.7.30" : lm?.name ?? (p.title.length > 3 && p.areaSqm > 260 ? p.title : undefined);
   buildings.push({ rings: [ring], use: spec.use, roof: spec.roof, heightDm: spec.heightDm, baseDm: 0, year: 79, ...(name && { name }) });
   if (lm) recordLandmark(lm.name, ring);
   pushBox(ring);
@@ -189,12 +185,16 @@ for (const g of POMPEII_GATE_SPECS) {
   const [gx, gz] = proj.point([g.lat, g.lon]);
   gatePoints.push([gx, gz]);
   const a = g.angleDeg * (Math.PI / 180), ux = Math.cos(a), uz = Math.sin(a), vx = -uz, vz = ux;
-  const hw = 2.6, hd = 1.9;
+  // Via Marina runs uphill through the gate. The OSM node is near the outer portal.
+  const marina = g.id === "porta-marina";
+  const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
+  const advance = marina ? 9 / CITY_UNIT : 0;
+  const cx = gx + ux * advance, cz = gz + uz * advance;
   const ring = ensureCCW([
-    [gx - ux * hw - vx * hd, gz - uz * hw - vz * hd],
-    [gx + ux * hw - vx * hd, gz + uz * hw - vz * hd],
-    [gx + ux * hw + vx * hd, gz + uz * hw + vz * hd],
-    [gx - ux * hw + vx * hd, gz - uz * hw + vz * hd],
+    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
   ]);
   buildings.push({ rings: [ring], use: "civic", roof: "flat", heightDm: 102, baseDm: 0, year: 79, name: g.name });
   recordLandmark(g.name, ring);
@@ -340,7 +340,7 @@ appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildi
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
-  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC0 1.0); Gazetteer: Pleiades (CC-BY 3.0); Elevation: AWS Open Terrain / Copernicus DEM",
+  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM)",
   unit: CITY_UNIT,
   origin: POMPEII_ORIGIN,
   outline: [],

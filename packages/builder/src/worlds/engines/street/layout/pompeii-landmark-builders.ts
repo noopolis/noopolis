@@ -1,11 +1,11 @@
 // Every bespoke Pompeii AD 79 landmark builder, pairing real-dimension exteriors with interior room programs.
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
-import type { MapBuilding } from "./city-map-data.ts";
+import { boxOf, type MapBuilding } from "./city-map-data.ts";
 import { room } from "./city-map-rooms.ts";
 import {
   APOLLO_TOP, BASILICA_TOP, CURIA_TOP, EUMACHIA_TOP, JUPITER_TOP, MACELLUM_TOP,
-  drawBasilica, drawCuria, drawEumachia, drawMacellum, drawTempleOfApollo, drawTempleOfJupiter,
+  drawBasilica, drawEumachia, drawMacellum, drawTempleOfApollo, drawTempleOfJupiter,
 } from "./pompeii-landmark-forum.ts";
 import {
   AMPHITHEATRE_TOP, BATHS_TOP, ISIS_TOP, ODEON_TOP, PALAESTRA_TOP, QUADRIPORTICUS_TOP, THEATRE_TOP,
@@ -24,6 +24,14 @@ import { pompeiiBathsFinish, pompeiiCivicFinish, pompeiiWorkshopFinish } from ".
 import type { Point2 } from "./street-path-types.ts";
 import type { StreetRoom } from "./street-scene.ts";
 
+import { drawForumBaths, forumBathFixtures } from "./pompeii-landmark-baths.ts";
+import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
+import { drawMarina } from "./pompeii-landmark-square.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
+
+const plazaBounds: NonNullable<MapLandmark["bounds"]> = (_map, b) =>
+  boxOf([...b.rings[0]!, forumPoint(-28, -81), forumPoint(21, -81), forumPoint(21, 79), forumPoint(-28, 79)]);
+
 const cycle = (names: readonly (readonly [string, string])[]) => (_floor: number, slot: number): StreetRoom =>
   room(...names[slot % names.length]!);
 
@@ -33,7 +41,7 @@ function axisOf(b: MapBuilding): { axis: Point2; width: number } {
 }
 
 const TEMPLE_OF_JUPITER: MapLandmark = {
-  draw: drawTempleOfJupiter, top: JUPITER_TOP, noRoofName: true,
+  draw: drawTempleOfJupiter, bounds: plazaBounds, top: JUPITER_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -103,7 +111,7 @@ const MACELLUM: MapLandmark = {
 };
 
 const CURIA: MapLandmark = {
-  draw: drawCuria, top: CURIA_TOP, noRoofName: true,
+  draw: municipalHall, bounds: plazaBounds, top: CURIA_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -313,7 +321,7 @@ const THERMOPOLIUM_PLACIDUS: MapLandmark = {
 };
 
 const CITY_GATE: MapLandmark = {
-  draw: drawCityGate, top: GATE_TOP, noRoofName: true,
+  draw: (m, map, b) => b.name === "Porta Marina" ? drawMarina(m, map, b) : drawCityGate(m, map, b), top: GATE_TOP, noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
@@ -326,6 +334,18 @@ const CITY_GATE: MapLandmark = {
   },
 };
 
+function civic(draw: MapLandmark["draw"], name: string): MapLandmark {
+  return {
+    draw, top: 5.8, noRoofName: true, bounds: plazaBounds,
+    plan(_map, b, own) {
+      const { axis, width } = axisOf(b);
+      return { floors: [[room("meeting", name), ...own.flat()]], spare: cycle([["storage", "Store"]]),
+        storeys: 1, eave: 3.2, axis, hall: { width: width * .4, through: b.centre },
+        fill: false, openFloors: [0], finish: pompeiiCivicFinish, what: name, fixtures: () => [] };
+    },
+  };
+}
+
 export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/temple-of-jupiter": TEMPLE_OF_JUPITER,
   "pompeii/basilica": BASILICA,
@@ -334,7 +354,21 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/macellum": MACELLUM,
   "pompeii/curia": CURIA,
   "pompeii/stabian-baths": THERMAE,
-  "pompeii/forum-baths": THERMAE,
+  "pompeii/forum-baths": {
+    ...THERMAE, draw: drawForumBaths,
+    plan(map, b, own) {
+      const staff = own.flat().map((r) => /^Office [0-9]+$/.test(r.name) ? { ...r, name: "Bath attendants" } : r);
+      return { ...THERMAE.plan(map, b, own), openFloors: [0], floors: [staff], fill: false, fixtures: forumBathFixtures };
+    },
+  },
+  "pompeii/holitorium": civic(holitorium, "Vegetable market"),
+  "pompeii/lares": civic(forumCourt, "Sanctuary of the Public Lares"),
+  "pompeii/genius-augusti": civic(forumCourt, "Temple of the Genius Augusti"),
+  "pompeii/comitium": civic(forumCourt, "Assembly court"),
+  "pompeii/fortuna": {
+    ...civic(fortuna, "Temple of Fortuna Augusta"),
+    bounds: (_map, b) => boxOf([...b.rings[0]!, forumPoint(2, -157), forumPoint(10, -157)]),
+  },
   "pompeii/amphitheatre": AMPHITHEATRE,
   "pompeii/palaestra-grande": PALAESTRA,
   "pompeii/large-theatre": LARGE_THEATRE,
