@@ -45,13 +45,17 @@ const FORBIDDEN_IMAGE_LICENCES = [/cc\s*by-sa/i, /cc\s*by-nc/i, /noncommercial/i
 const FORBIDDEN_SEXUAL = [/\bpriapus\b/i, /\bphall(us|ic)\b/i, /\berotic\b/i, /\bpornograph/i, /\bpedic/i, /\bfellat/i, /\bfutuo\b/i, /\bfutu/i];
 const ALLOWED_IMAGE_LICENCES = [/public\s*domain/i, /^pd/i, /cc0/i, /cc\s*by(\s*[0-9.]+)?$/i];
 
-const here = dirname(fileURLToPath(import.meta.url));
-const evidenceRoot = resolve(here, "../../../../../.local-evidence/cities/pilot/sources/images");
+const scriptPath = fileURLToPath(import.meta.url);
+const sourcesDir = join(dirname(scriptPath), "pompeii-sources");
+const evidenceRoot = resolve(sourcesDir, "../../../../../.local-evidence/cities/pilot/sources/images");
+const pilotReadme = resolve(sourcesDir, "../../../../../.local-evidence/cities/pilot/sources/README.md");
 
-const errors: string[] = [];
-const summary: Record<string, { total: number; district: number }> = {};
+export interface PompeiiSourcesVerification {
+  errors: string[];
+  summary: Record<string, { total: number; district: number }>;
+}
 
-function checkLineLimitAndEmDash(filePath: string, label: string): void {
+function checkLineLimitAndEmDash(filePath: string, label: string, errors: string[]): void {
   const raw = readFileSync(filePath, "utf8");
   const lines = raw.split("\n");
   if (lines.length > 399) {
@@ -62,7 +66,7 @@ function checkLineLimitAndEmDash(filePath: string, label: string): void {
   }
 }
 
-function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: boolean): void {
+function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: boolean, errors: string[]): void {
   const loc = `${file}[${idx}]`;
   const hasCoords = typeof rec.lon === "number" && typeof rec.lat === "number";
   const hasAddr = Boolean(rec.address || rec.plod_id || rec.plod_space_id);
@@ -120,62 +124,71 @@ function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: bo
 
   if (Array.isArray(rec.key_rooms)) {
     rec.key_rooms.forEach((rm, rIdx) => {
-      checkRecord(`${file}[${idx}].key_rooms`, rIdx, rm, false);
+      checkRecord(`${file}[${idx}].key_rooms`, rIdx, rm, false, errors);
     });
   }
 }
 
-const allFiles = readdirSync(here).sort();
-for (const fname of allFiles) {
-  const full = join(here, fname);
-  if (fname === "CLAUDE.md") continue;
-  checkLineLimitAndEmDash(full, fname);
-  if (!fname.endsWith(".json")) continue;
+export function verifyPompeiiSources(): PompeiiSourcesVerification {
+  const errors: string[] = [];
+  const summary: Record<string, { total: number; district: number }> = {};
 
-  const data = JSON.parse(readFileSync(full, "utf8")) as DatasetFile;
-  const isImageFile = fname === "artworks-images.json" || fname === "material-references.json";
-  const arrays: BaseRecord[][] = [
-    data.places,
-    data.fountains,
-    data.stepping_stones,
-    data.items,
-    data.inscriptions,
-    data.thermopolia,
-    data.bakeries,
-    data.rooms,
-    data.houses,
-    data.buildings,
-    data.images,
-  ].filter((a): a is BaseRecord[] => Array.isArray(a));
+  const allFiles = readdirSync(sourcesDir).sort();
+  for (const fname of allFiles) {
+    const full = join(sourcesDir, fname);
+    if (fname === "CLAUDE.md") continue;
+    checkLineLimitAndEmDash(full, fname, errors);
+    if (!fname.endsWith(".json")) continue;
 
-  let total = 0;
-  let district = 0;
-  for (const arr of arrays) {
-    arr.forEach((rec, i) => {
-      checkRecord(fname, i, rec, isImageFile);
-      total += 1;
-      if (rec.district === true) district += 1;
-    });
+    const data = JSON.parse(readFileSync(full, "utf8")) as DatasetFile;
+    const isImageFile = fname === "artworks-images.json" || fname === "material-references.json";
+    const arrays: BaseRecord[][] = [
+      data.places,
+      data.fountains,
+      data.stepping_stones,
+      data.items,
+      data.inscriptions,
+      data.thermopolia,
+      data.bakeries,
+      data.rooms,
+      data.houses,
+      data.buildings,
+      data.images,
+    ].filter((a): a is BaseRecord[] => Array.isArray(a));
+
+    let total = 0;
+    let district = 0;
+    for (const arr of arrays) {
+      arr.forEach((rec, i) => {
+        checkRecord(fname, i, rec, isImageFile, errors);
+        total += 1;
+        if (rec.district === true) district += 1;
+      });
+    }
+    summary[fname] = { total, district };
   }
-  summary[fname] = { total, district };
-}
 
-// Check external pilot README if present
-const pilotReadme = resolve(here, "../../../../../.local-evidence/cities/pilot/sources/README.md");
-if (existsSync(pilotReadme)) {
-  const raw = readFileSync(pilotReadme, "utf8");
-  if (raw.includes("\u2014")) {
-    errors.push("pilot/sources/README.md: contains forbidden em dash");
+  // Check external pilot README if present
+  if (existsSync(pilotReadme)) {
+    const raw = readFileSync(pilotReadme, "utf8");
+    if (raw.includes("\u2014")) {
+      errors.push("pilot/sources/README.md: contains forbidden em dash");
+    }
   }
+
+  return { errors, summary };
 }
 
-console.log("Pompeii Sources Verification Summary:");
-for (const [k, v] of Object.entries(summary)) {
-  console.log(`  ${k.padEnd(48)} total=${String(v.total).padStart(4)}  district=${String(v.district).padStart(4)}`);
+if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {
+  const { errors, summary } = verifyPompeiiSources();
+  console.log("Pompeii Sources Verification Summary:");
+  for (const [k, v] of Object.entries(summary)) {
+    console.log(`  ${k.padEnd(48)} total=${String(v.total).padStart(4)}  district=${String(v.district).padStart(4)}`);
+  }
+  if (errors.length > 0) {
+    console.error(`\nFAILED with ${errors.length} error(s):`);
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+  console.log("\nALL CHECKS PASSED (0 errors).");
 }
-if (errors.length > 0) {
-  console.error(`\nFAILED with ${errors.length} error(s):`);
-  for (const e of errors) console.error(`  - ${e}`);
-  process.exit(1);
-}
-console.log("\nALL CHECKS PASSED (0 errors).");

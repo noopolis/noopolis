@@ -25,7 +25,7 @@ OpenStreetMap sits roughly 4 m north of P-LOD / PBMP in the Forum district (medi
 | `forum-district-materials.json` | Attested per-surface materials for 25 Forum-district monuments and typologies | `address`, `plod_id`, `name`, `walls`, `cladding`, `plaster_colours`, `floors`, `roofs`, `source`, `licence`, `status` |
 | `artworks-images.json` | 23 verified PD/CC0/CC BY artwork and Four Pompeian Style images + rejected log | `id`, `kind`, `subject`, `target`, `location`, `local_file`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
 | `material-references.json` | 17 verified PD/CC0/CC BY material and street-furniture reference photos + rejected log | Same schema as `artworks-images.json` |
-| `verify-pompeii-sources.ts` | Standalone validation script checking schema, licences, exclusions, line limits, and em dashes | Run via `node packages/builder/scripts/pompeii-sources/verify-pompeii-sources.ts` |
+| `../verify-pompeii-sources.ts` | Standalone validation script checking schema, licences, exclusions, line limits, and em dashes | Run via `node packages/builder/scripts/verify-pompeii-sources.ts` |
 
 ## Credits and Licences
 
