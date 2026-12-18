@@ -80,19 +80,21 @@ function traverse(site: StreetSite, cart: boolean, sign: number): void {
     const u = cart ? i / 10 * sign : 0, v = cart ? .8 * sign : i / 10 * sign;
     const px = x + (c * u - s * v) / CITY_UNIT, pz = z + (s * u + c * v) / CITY_UNIT;
     const y = crossingLevel(map, site) + map.groundOffset(px, pz);
-    const pose: TrafficPose = { mode: cart ? "cart" : "walk", at: [px, y, pz], moving: true, heading: site.yaw + (sign < 0 ? Math.PI : 0) };
+    const pose: TrafficPose = { mode: cart ? "cart" : "walk", at: [px, y, pz], moving: true, heading: site.yaw + (cart ? 0 : Math.PI / 2) + (sign < 0 ? Math.PI : 0) };
     const next = ancientStreetTraffic([pose], map)[0]!;
     const dx = (next.at![0]! - x) * CITY_UNIT, dz = (next.at![2]! - z) * CITY_UNIT;
-    assert.ok(Math.abs(cart ? dx * c + dz * s - u : dz * c - dx * s - v) < 1e-6, "preserve progress");
+    assert.ok(Math.abs(cart ? dx * c + dz * s - u : dz * c - dx * s - v) < 1e-6, "preserve progress " + site.source + " " + i + " " + pose.mode);
     if (cart && Math.abs(u - sign * .876) < .6) assert.ok(Math.abs(dz * c - dx * s) < .001, "axle steered through slots");
-    if (!cart && Math.abs(v) <= 1.75) assert.ok(next.at![1]! >= y + treadHeight / CITY_UNIT - 1e-6);
+    if (!cart && Math.abs(v) <= ((site.count ?? 1) >= 3 ? 1.75 : .4)) {
+      const current = crossingLevel(map, site) + map.groundOffset(next.at![0]!, next.at![2]!);
+      assert.ok(next.at![1]! >= current + (site.height ?? treadHeight) / CITY_UNIT - 1e-6, site.source);
+    }
     assert.deepEqual(pose.at, [px, y, pz], "the simulation pose stays untouched");
   }
 }
 
-test("walkers and carts traverse the southern Holconius row in both directions", () => {
-  const site = rows.find(row => row.count === 4 && row.toward === "south")!;
-  for (const sign of [-1, 1]) for (const cart of [false, true]) traverse(site, cart, sign);
+test("walkers and carts traverse all rows in both directions", () => {
+  for (const site of rows) for (const sign of [-1, 1]) for (const cart of [false, true]) traverse(site, cart, sign);
 });
 
 interface Entry {
@@ -144,5 +146,20 @@ test("every district crossing, fountain, distribution tower and visible street o
     // Allow the registration shift of the street grid and a few metres along a junction arm.
     const delta = Math.hypot(site.at[0] - x, site.at[1] - z) * CITY_UNIT;
     assert.ok(delta < (record.id === "drain-forum-baths-outlet" ? 22 : 12), record.id + ": " + delta);
+  }
+});
+
+test("walkers pass the Holconius basin and water tower along the kerb", () => {
+  for (const site of survey.sites.filter(s => s.source === "Rocchio 2020 D" && s.kind !== "crossing")) {
+    const [x, z] = site.at, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
+    for (const sign of [-1, 1]) for (let i = -10; i <= 10; i++) {
+      const along = i * .1 * sign;
+      const pose: TrafficPose = { at: [x + c * along / CITY_UNIT, 0, z + s * along / CITY_UNIT], mode: "walk",
+        heading: sign > 0 ? site.yaw : site.yaw + Math.PI, moving: true };
+      const [px, , pz] = ancientStreetTraffic([pose], map)[0]!.at!;
+      const dx = (px! - x) * CITY_UNIT, dz = (pz! - z) * CITY_UNIT;
+      assert.ok(Math.abs(dx * c + dz * s - along) < .001);
+      assert.ok(dz * c - dx * s <= -1.09);
+    }
   }
 });

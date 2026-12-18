@@ -8,7 +8,7 @@ import { robotBodyFrame } from "./robot-body-render.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { ModelSurfaces } from "./model-surfaces.ts";
 import { trafficInstances } from "./traffic-models.ts";
-import { rollingParts } from "./traffic-rig.ts";
+import { rollingParts, vehicleParts } from "./traffic-rig.ts";
 import { loadVehicleFile, vehicleAsset } from "./vehicle-assets.ts";
 import type { SceneLighting } from "./scene-frame.ts";
 import { vehicleFrame } from "./vehicle-frame.ts";
@@ -253,4 +253,19 @@ it("mounts both child passengers inside the front box and keeps parcels on freig
       expect(child.look?.look).toBe("person");
     }
   }
+});
+
+it("keeps the mounted cart axle inside both stepping-stone wheel slots", async () => {
+  await loadVehicleFile("cart-near");
+  const cart = vehicleAsset({ name: "cart", section: "body", unit: 1 }, true)!;
+  const wheels = vehicleParts(cart.body)!.wheels;
+  expect(wheels).toHaveLength(2);
+  for (const { spec } of wheels) {
+    expect(spec.x).toBeCloseTo(-.876, 3);
+    expect(spec.y).toBeCloseTo(spec.radius, 3);
+    expect(Math.abs(spec.z) - spec.depth / 2).toBeGreaterThan(.465);
+    expect(Math.abs(spec.z) + spec.depth / 2).toBeLessThan(1.35 - .465);
+  }
+  const floor = cart.body.vertices.filter((_, i, points) => i % 6 === 1 && points[i - 1]! < -.1);
+  expect(Math.min(...floor)).toBeGreaterThan(.35);
 });
