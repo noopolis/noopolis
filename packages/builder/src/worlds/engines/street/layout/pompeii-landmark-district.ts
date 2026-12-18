@@ -202,10 +202,10 @@ export function drawSamnitePalaestra(m: CitySolids, map: CityMap, b: MapBuilding
   return top;
 }
 
-const grade = (map: CityMap, p: Point2): number => GROUND_Y + map.groundOffset(p[0], p[1]);
+const grade = (map: CityMap, p: readonly [number, number]): number => GROUND_Y + map.groundOffset(p[0], p[1]);
 
 function slopedPrism(
-  m: CitySolids, a: Point2, b: Point2, n: Point2, w0: number, w1: number,
+  m: CitySolids, a: readonly [number, number], b: readonly [number, number], n: readonly [number, number], w0: number, w1: number,
   yaLo: number, yaHi: number, ybLo: number, ybHi: number, col: Material,
 ): void {
   const a0: Point2 = [a[0] + n[0] * w0, a[1] + n[1] * w0], a1: Point2 = [a[0] + n[0] * w1, a[1] + n[1] * w1];
