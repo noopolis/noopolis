@@ -2,7 +2,7 @@ import { cityProjection } from "@noopolis/model";
 import type { AncientLook } from "./ancient-orders.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
-import { ancientPaint, inFootprint, type Point2, type AncientFinish, type AncientPaint, type AncientPalette } from "../../../shared/layout/index.ts";
+import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type AncientPalette } from "../../../shared/layout/index.ts";
 import { pompeiiBuildings, pompeiiFinishSites, pompeiiPalette } from "./skin-pompeii-materials.ts";
 
 export type AncientPart = "wall" | "facing" | "column" | "floor" | "roof" | "dado" | "trim" | "door" | "fitting";
@@ -26,7 +26,8 @@ const finishes: Readonly<Record<string, AncientFinishes>> = {
   rome: { profile: 1 },
   athens: { profile: 2 },
   pompeii: {
-    profile: 3, cartGaugeM: 1.35, lavaFootStreets: ["Via Marina", "Via dell'Abbondanza", "Via del Foro"],
+    // Via del Foro has its own surveyed pedestrian kerb. Do not mirror it or add a second row.
+    profile: 3, cartGaugeM: 1.35, lavaFootStreets: ["Via Marina", "Via dell'Abbondanza"],
     buildings: pompeiiBuildings, sites: pompeiiFinishSites, defaults: { palette: pompeiiPalette }, foundation: "incertum",
   },
 };
@@ -52,6 +53,13 @@ export function buildingFinishes(city: string, building?: MapBuilding | string):
     if (inFootprint(at, building.rings)) return local.buildings.get(key);
   }
   return local.defaults;
+}
+
+// A single streamed model can include neighbouring monuments with different fabric.
+export function withBuildingFinishes<T>(m: CitySolids, city: string, key: MapBuilding | string, draw: () => T): T {
+  const previous = m.finishes;
+  m.finishes = buildingFinishes(city, key)?.palette;
+  try { return draw(); } finally { m.finishes = previous; }
 }
 
 // For new models that specify the use of a face directly, including two surfaces with the same pigment.

@@ -26,6 +26,7 @@ import { terrainGroundFloats } from "../../../shared/three/index.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { houseInteriors } from "./city-house-interiors.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
 import { drawPortenoBuildingDetails, paintedFronts, streetFronts } from "./city-backdrop-porteno.ts";
@@ -62,7 +63,7 @@ export function streetDetailCeiling(map: CityMap): number {
 }
 
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
-export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions & { streamed?: boolean } = {}): Backdrop {
+export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions & { streamed?: boolean; interiors?: ReadonlyMap<string,number> | undefined } = {}): Backdrop {
   const index = new BackdropIndex(map, skip, options.streamed);
   const prisms = new WeakMap<MapBuilding, BuildingPrism>();
   const wholeHouses = new WeakMap<MapBuilding, NonNullable<BuildingPrism["whole"]>>();
@@ -141,6 +142,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
+      ...(map.city === "pompeii" ? [houseInteriors(index,options.interiors)] : []),
     ],
   };
   const land = new BackdropSink(1 << 10);
@@ -173,6 +175,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       return prism;
     }),
     buildingsOf(id) {
+      const interior = options.interiors?.get(id);
+      if (interior !== undefined) return [interior];
       if (id.startsWith(UNDERGROUND_PREFIX)) {
         const station = findUndergroundStation(map.city, { stationId: id });
         if (!station) return [];

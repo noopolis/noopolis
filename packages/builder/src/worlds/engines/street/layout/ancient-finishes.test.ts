@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ancientPaint, citySolids } from "../../../shared/layout/index.ts";
-import { buildingFinishes, buildingPaint, ancientFinishes } from "./ancient-finishes.ts";
+import { buildingFinishes, buildingPaint, ancientFinishes, withBuildingFinishes } from "./ancient-finishes.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 describe("building finishes", () => {
@@ -40,4 +40,14 @@ describe("building finishes", () => {
     expect(m.faces[0]!.paint.rgb).toEqual(m.faces[1]!.paint.rgb);
     expect(m.faces[0]!.paint.finish).toBe("reticulatum");
   });
+});
+
+it("scopes the Forum arches to their marble cladding inside the tuff temple model", () => {
+  const m = citySolids();
+  m.finishes = buildingFinishes("pompeii", "Temple of Jupiter")?.palette;
+  const pier = () => m.ground(0, 0, 1, 1, 0, C.travertine);
+  pier();
+  withBuildingFinishes(m, "pompeii", "VII.8.arch-ne", pier);
+  pier();
+  expect(m.faces.map(f => f.paint.finish)).toEqual(["greyTuff", "whiteMarble", "greyTuff"]);
 });

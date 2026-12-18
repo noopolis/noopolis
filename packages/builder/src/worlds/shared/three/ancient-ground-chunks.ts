@@ -68,7 +68,7 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   // the small cavities in the rough matrix visible under the cooler, weaker ambient light.
   float lowSun = 1. - smoothstep(.0, .48, sunDir.y);
   if (pompeii) {
-    float roughness = code == 19. ? .83 : code == 14. ? 1.10 + .78 * lowSun : 1.;
+    float roughness = code == 19. ? .83 + .68 * lowSun : code == 14. ? 1.10 + .78 * lowSun : 1.;
     c *= 1. + roughness * aggregate * close;
   }
 

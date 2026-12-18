@@ -64,7 +64,8 @@ record("VII.4.1", ["Temple of Fortuna Augusta"], "reticulatum", "whiteMarble", "
   { [C.travertine]: "limestone" });
 record("VII.5.2", ["Forum Baths"], "incertum", "plaster", "tesserae", { ...rubble, [C.tuffDark]: "yellowTuff" });
 record("VIII.1.gate", ["Porta Marina"], "incertum", "greyTuff", "basalt", { [C.tuffDark]: "incertum" });
-record("VII.8.arch-ne", ["Forum Honorary Arches", "Arch of Caligula"], "latericium", "whiteMarble", "limestone", brickCore);
+record("VII.8.arch-ne", ["Forum Honorary Arches", "Arch of Caligula"], "latericium", "whiteMarble", "limestone",
+  { ...brickCore, [C.travertine]: paint("whiteMarble"), [C.ochre]: paint("whiteMarble") });
 record("VIII.1.3", ["Temple of Venus"], "incertum", "whiteMarble", "limestone", rubble);
 record("VI.8.5", ["VI.8.3", "VI.8.4", "Casa col Cave canem", "House of the Tragic Poet", "House of the Tragic Poet (VI.8.3-5)"],
   "greyTuff", "plaster", "tesserae");

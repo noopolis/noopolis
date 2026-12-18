@@ -4,6 +4,7 @@
 // - Masonry thermopolium / taberna L-shaped street counters with inset terracotta dolia (`shopCounters`);
 // - Red-ochre painted election notices (programmata) & painted shop signs on commercial walls (`electionNotices`).
 // Basalt paving, raised crepidines, stepping stones, awnings, balconies and peristyles come from shared main modules.
+import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
@@ -122,6 +123,7 @@ export function drawClassicalStreetscapeDetail(
   const walkLift = (hasTerrain ? terrainLayerLift(Layer.sidewalk) : 0) + RAISED_SIDEWALK_EXTRA;
   const commercial = new Set(cfg.commercialDistricts ?? []);
   const box = items.box;
+  const proceduralFountains = cfg.streetFountains && !streetSurvey(index.map);
   const placedFountains: Point2[] = [];
 
   for (const { line: n, segments } of items.ways) {
@@ -143,7 +145,7 @@ export function drawClassicalStreetscapeDetail(
       const district = cityDistrictAt(cityId, mx, mz);
       const busy = way.kind === "main" || commercial.has(district);
 
-      if (cfg.streetFountains && (way.kind === "main" || way.kind === "street") && index.meetsNear(a[0], a[1], profile.half + 2.4)) {
+      if (proceduralFountains && (way.kind === "main" || way.kind === "street") && index.meetsNear(a[0], a[1], profile.half + 2.4)) {
         const side: 1 | -1 = segSeed % 2 === 0 ? 1 : -1;
         const fOff = profile.half + SIDEWALK_WIDTH + 0.42;
         const fx = a[0] + along[0] * 1.1 + normal[0] * side * fOff;

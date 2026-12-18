@@ -3,6 +3,7 @@
 // lane edges painted on the road, and the upright face of the kerb, left out where the kerb crosses another road.
 // Everything lies under where walkers (WALK_Y) and vehicles ride.
 import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { ancientKerbs } from "./ancient-street-detail.ts";
 import { BRIDGE_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
@@ -195,6 +196,7 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
             const p0 = lerp2(a, b, at(from)), p1 = lerp2(a, b, at(j));
             const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
             edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
+            if (raised) ancientKerbs(sink, index, index.ways[n]?.name, p0, p1, side);
             if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards, (x, z) => index.inBuilding(x, z));
             from = -1;
           }

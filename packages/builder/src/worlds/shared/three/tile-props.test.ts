@@ -39,3 +39,22 @@ test("a repeated prop uses one instanced draw, changes detail and releases the p
   draws.dispose();
   assert.equal(disposed, 2);
 });
+
+test("rigid stone instances carry their length and ground gradient separately from wind-blown trees", () => {
+  const prop: TileProp = { far: new Float32Array(18), near: new Float32Array(54), at: [1, 2, 3], scale: .5, yaw: .2,
+    masonry: { length: 1.25, heightScale: .75, riseX: .125, riseZ: -.25 } };
+  const draws = new TileProps();
+  const tiles = [{ tile: new MapTile(1, 0, 0, { flats: new Float32Array(), props: [prop] }), flats: [], facades: [] }];
+  const view: AxisView = { right: [1, 0, 0], down: [0, 0, 1], front: [0, -1, 0], scale: 12, ox: 0, oy: 0, w: 200, h: 200 };
+  const [stone] = draws.visible(tiles, view);
+  assert.equal(stone!.getAttribute("itemRoom").getX(0), 16);
+  assert.equal(stone!.getAttribute("itemGait").getX(0), .75);
+  const transform = stone!.getAttribute("itemDeformation");
+  assert.deepEqual([transform.getX(0), transform.getY(0), transform.getZ(0)], [1.25, .125, -.25]);
+  assert.equal(draws.visible(tiles, { ...view, scale: 6 }).length, 0);
+  assert.equal(draws.visible(tiles, view).length, 1);
+  const city = { eye: [1, 140, 3], focal: 960, near: .1, far: 1000 };
+  assert.equal(draws.visible(tiles, { ...view, perspective: city }).length, 0);
+  assert.equal(draws.visible(tiles, { ...view, perspective: { ...city, eye: [1, 28, 3] } }).length, 1);
+  draws.dispose();
+});

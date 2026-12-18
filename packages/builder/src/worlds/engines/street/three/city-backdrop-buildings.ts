@@ -1,3 +1,4 @@
+import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
@@ -19,7 +20,7 @@ import type { ScreenFront } from "../layout/city-map-screens.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
-import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
+import { drawPompeiiHouse, drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
@@ -48,10 +49,9 @@ import { FacadeStyle, type FacadeStyleId, type TileSpan } from "../../../shared/
 // A pyramid roof (a spire or a turret): its apex over (x, z), its eave and rise.
 interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
-  wallFinish?: AncientFinish | undefined;
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
-  model?: RoofModel; covers?: RoofCovers;
+  model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -63,7 +63,6 @@ export type OutlineOf = (part: MapBuilding) => MapBuilding | undefined;
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
 const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = new Set(["pyramidal", "dome", "round"]);
-
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
 
 /** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
@@ -232,6 +231,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   const plain = owned.filter((b) => {
     const whole = map && landmarkOwner(map, b, outlineOf(b));
     if (whole && map) { if (drawsLandmark(b, whole)) recordFlat(b.index, () => drawLandmark(sink, map, whole)); return false; }
+    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink,b,false)); return false; }
     if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
     return true;
   });
