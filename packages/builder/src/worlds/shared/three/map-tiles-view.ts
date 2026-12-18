@@ -13,6 +13,8 @@ export interface TileProp {
   scale: number;
   yaw: number;
   widthScale?: number;
+  // Rigid masonry follows the local ground plane. Scale only its length, never its section.
+  masonry?: { length: number; riseX: number; riseZ: number };
 }
 
 /** A linear projection reaches its extremes at the corners selected by the

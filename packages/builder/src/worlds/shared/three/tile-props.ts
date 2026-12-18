@@ -19,6 +19,11 @@ function tileTransforms(tile: TileDraw["tile"]): Float32Array {
     instances![offset + 3] = prop.scale;
     instances![offset + 4] = Math.cos(prop.yaw);
     instances![offset + 5] = Math.sin(prop.yaw);
+    if (prop.masonry) {
+      const { length, riseX, riseZ } = prop.masonry;
+      instances!.set([10, length, riseX, riseZ], offset + 10);
+      return;
+    }
     instances![offset + 10] = 8;
     instances![offset + 11] = prop.widthScale ?? 1;
     instances![offset + 12] = 1;
