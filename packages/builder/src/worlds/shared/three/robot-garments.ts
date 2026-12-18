@@ -68,10 +68,18 @@ const seatedPose = (posture: Posture): boolean => posture === "seated" || postur
 
 function torso(mesh: MeshSink, cut: Cut, trim: number): void {
   if (!cut.top) return;
-  shell(mesh, "y", [
-    [-.014, .44, 0, .128, .162 * trim], [-.008, .525, 0, .152, .19 * trim],
-    [-.006, .649, 0, .168, .214 * trim], [-.014, .725, 0, .142, .2 * trim], [-.01, .77, 0, .085, .14 * trim],
-  ], cut.top, 12, .67);
+  if (cut.toga) {
+    // Drape ancient tunic shell clearly outside the GLB robot's rounded-box torso so corners never poke through.
+    shell(mesh, "y", [
+      [-.004, .44, 0, .188, .212 * trim], [-.002, .525, 0, .196, .222 * trim],
+      [0, .649, 0, .198, .226 * trim], [-.004, .725, 0, .192, .222 * trim], [-.006, .775, 0, .125, .165 * trim],
+    ], cut.top, 12, .5);
+  } else {
+    shell(mesh, "y", [
+      [-.014, .44, 0, .128, .162 * trim], [-.008, .525, 0, .152, .19 * trim],
+      [-.006, .649, 0, .168, .214 * trim], [-.014, .725, 0, .142, .2 * trim], [-.01, .77, 0, .085, .14 * trim],
+    ], cut.top, 12, .67);
+  }
   const front = .168;
   if (cut.shirt) quad(mesh, [[front + .004, .76, -.045], [front + .004, .76, .045], [front + .004, .58, 0]], cut.shirt);
   if (cut.tie) quad(mesh, [[front + .008, .74, -.014], [front + .008, .74, .014], [front + .008, .52, .012], [front + .008, .5, 0],
@@ -102,10 +110,14 @@ function sleeves(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void
 function standingLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (cut.skirt) {
     const hem = cut.hem ?? .25, flare = 1 + (.44 - hem) * .55;
+    const waistRx = cut.toga ? .19 : .13, waistX = cut.toga ? -.004 : -.016;
+    const waistRz = cut.toga ? .212 * trim : .19 * trim;
+    const midRx = cut.toga ? Math.max(.192, .13 * (1 + flare) / 2) : .13 * (1 + flare) / 2;
+    const hemRx = cut.toga ? Math.max(.196, .125 * flare) : .125 * flare;
     shell(mesh, "y", [
-      [-.02, hem, 0, .125 * flare, .19 * flare * trim], [-.02, (hem + .46) / 2, 0, .13 * (1 + flare) / 2, .19 * trim],
-      [-.016, .47, 0, .13, .175 * trim],
-    ], cut.skirt, 12, .7);
+      [waistX, hem, 0, hemRx, .19 * flare * trim], [waistX, (hem + .46) / 2, 0, midRx, waistRz],
+      [waistX, .47, 0, waistRx, waistRz],
+    ], cut.skirt, 12, cut.toga ? .5 : .7);
   }
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
@@ -132,23 +144,45 @@ function seatedLower(mesh: MeshSink, cut: Cut, trim: number): void {
     quad(mesh, [[-.05, .47, side * w], [.27, .44, side * w], [.29, hem, side * w * 1.05], [.05, .38, side * w]], cloth, .74);
 }
 
-// A toga: a broad sash from the left shoulder down across the chest to the right hip, front and back, and a fold
-// hanging over the left arm. The border, when there is one, runs along the sash's upper edge.
+// A toga: a broad curved sash from the left shoulder down across the chest and back to the right hip,
+// clearing both the tunic and GLB chassis cleanly, plus a drape hanging over the left arm.
 function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   if (!cut.toga) return;
-  const zl = -.2 * trim, zr = .19 * trim;
-  for (const x of [.172, -.162]) {
-    const sign = Math.sign(x);
-    quad(mesh, [[x, .79, zl - .02], [x, .79, zl + .1], [x + sign * .004, .5, zr], [x + sign * .004, .43, zr - .02],
-      [x, .6, zl - .02]], cut.toga, sign > 0 ? .84 : .72);
-    if (cut.border) quad(mesh, [[x + sign * .003, .795, zl + .06], [x + sign * .003, .795, zl + .1], [x + sign * .006, .5, zr],
-      [x + sign * .006, .53, zr - .03]], cut.border, sign > 0 ? .84 : .72);
+  const zl = -.19 * trim, zr = .185 * trim;
+  const drapeX = (sign: number, z: number, extra = 0): number => {
+    const u = Math.min(1, Math.abs(z) / (.226 * trim));
+    // Follow the squircle tunic outside both the GLB chassis corners and tunic (+/-0.198).
+    const r = .208 - .012 * u * u + extra;
+    return sign * r;
+  };
+  for (const sign of [1, -1] as const) {
+    const light = sign > 0 ? .84 : .72;
+    const topL = zl - .01, topR = zl + .1, botL = zr - .04, botR = zr + .01;
+    const steps = 4;
+    for (let i = 0; i < steps; i++) {
+      const t0 = i / steps, t1 = (i + 1) / steps;
+      const zA0 = topL + (botL - topL) * t0, zB0 = topR + (botR - topR) * t0;
+      const zA1 = topL + (botL - topL) * t1, zB1 = topR + (botR - topR) * t1;
+      const yA0 = .75 - .31 * t0, yB0 = .75 - .25 * t0;
+      const yA1 = .75 - .31 * t1, yB1 = .75 - .25 * t1;
+      quad(mesh, [
+        [drapeX(sign, zA0), yA0, zA0], [drapeX(sign, zB0), yB0, zB0],
+        [drapeX(sign, zB1), yB1, zB1], [drapeX(sign, zA1), yA1, zA1],
+      ], cut.toga, light);
+      if (cut.border) {
+        const bA0 = zB0 - .035, bA1 = zB1 - .035;
+        quad(mesh, [
+          [drapeX(sign, bA0, .003), yB0 - .005, bA0], [drapeX(sign, zB0, .003), yB0 + .004, zB0],
+          [drapeX(sign, zB1, .003), yB1 + .004, zB1], [drapeX(sign, bA1, .003), yB1 - .005, bA1],
+        ], cut.border, light);
+      }
+    }
   }
   // Over the left shoulder; on a standing body the fold hangs down the arm and swings with it.
-  shell(mesh, "y", [[-.006, .7, zl - .05, .12, .07], [-.01, .78, zl - .03, .11, .06]], cut.toga, 8, .76);
+  shell(mesh, "y", [[0, .7, zl - .04, .14, .065], [0, .775, zl - .02, .125, .06]], cut.toga, 8, .76);
   if (posture === "standing") {
     const z = zl - .085;
-    quad(mesh, [[-.07, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.05, .34, z - .02]], cut.toga, .78);
+    quad(mesh, [[-.08, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.06, .34, z - .02]], cut.toga, .78);
     if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border, .78);
   }
 }

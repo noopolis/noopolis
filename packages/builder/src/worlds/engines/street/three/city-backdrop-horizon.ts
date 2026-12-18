@@ -28,6 +28,7 @@ const ASH_LIGHT: Rgb = rgb("#aba194");
 const CLIFF: Rgb = rgb("#7a6c5a");
 const SEA_SHALLOW: Rgb = rgb("#3a7080");
 const SEA_DEEP: Rgb = rgb("#21495b");
+const SEA_HORIZON: Rgb = rgb("#6c95ab");
 const RIVER: Rgb = rgb("#3f7474");
 const SAND: Rgb = rgb("#b8a684");
 
@@ -258,7 +259,8 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
       }
       const weight = weights[idx]!;
       if (weight < 1) {
-        color = mix(HAZE, color, weight);
+        // Fade open sea into coastal blue mist rather than olive-grey land haze so no grey sea-edge band appears.
+        color = mix(biomes[idx] === 1 ? SEA_HORIZON : HAZE, color, weight);
         if (surface === Surface.water) surface = waterSurface(weight);
         else if (weight < .2) surface = Surface.grass;
       }

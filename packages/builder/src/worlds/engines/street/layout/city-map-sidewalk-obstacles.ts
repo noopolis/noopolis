@@ -47,6 +47,12 @@ export function segNormal(a: Point2, b: Point2): Point2 {
   return [-dz / len, dx / len];
 }
 
+function distToRing(x: number, z: number, ring: readonly Point2[]): number {
+  let best = Infinity;
+  for (let i = 0; i < ring.length; i++) best = Math.min(best, projectOnSegment([x, z], ring[i]!, ring[(i + 1) % ring.length]!).distance);
+  return best;
+}
+
 function inRings(rings: MapRings, x: number, z: number): boolean {
   const outer = rings[0];
   if (!outer || outer.length < 3 || !pointInRing([x, z], outer)) return false;
@@ -133,9 +139,12 @@ export class SidewalkObstacles {
 
   inBuilding(x: number, z: number): boolean {
     if (!this.map) return false;
+    const terrain = this.map.hasTerrain;
     for (const b of this.map.buildingsNear(x, z, 0.5)) {
-      if (b.outline || b.hidden || b.base >= ELEVATED_CANOPY_BASE) continue;
-      if ((b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+      const ground = terrain ? this.map.groundOffset(b.centre[0], b.centre[1]) : 0;
+      const outer = b.rings[0];
+      if (b.outline || b.hidden || b.base - ground >= ELEVATED_CANOPY_BASE || !outer || outer.length < 3) continue;
+      if (inRings(b.rings, x, z) || (terrain && distToRing(x, z, outer) < 0.16)) return true;
     }
     return false;
   }

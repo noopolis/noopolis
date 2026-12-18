@@ -4,10 +4,10 @@ import { course } from "./ancient-shop-kit.ts";
 import type { HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 
-const tuff = ["#928374","#958778","#837765","#a19581"];
+const tuff = ["#928374","#958778","#837765"];
 const yellowTuff = ["#aa8f73","#aa8f73","#958778","#aa8f73"];
 const brick = ["#995641","#ae6650","#c47855"];
-export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
+export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean,doorHeight = 2.63): void {
   const pierStone = mixed ? yellowTuff : tuff;
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
@@ -19,21 +19,22 @@ export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
       m.box(a,y,b,width,h,d,paint,yaw);
     };
     m.tag(plan.id+"/"+id+"/jambs");
-    block(0,2.63,0,w+.68,.21,.36,"#774529");
-    block(0,2.84,0,w+.81,.095,.46,pierStone[0]!);
+    block(0,doorHeight,0,w+.68,.21,.36,"#774529");
+    block(0,doorHeight+.21,0,w+.81,.095,.46,pierStone[0]!);
+    const courses = Math.max(4,Math.round(doorHeight/.33)), leafH = Math.max(1.8,doorHeight-.14);
     for (const side of [-1,1]) {
       const u = (w/2+.24)*side;
-      block(u,0,0,.32,2.64,.32,mixed ? "#aa8f73" : "#746756");
-      for (let i=0;i<8;i++) {
-        const y = i*.33;
+      block(u,0,0,.32,doorHeight+.01,.32,mixed ? "#aa8f73" : "#746756");
+      for (let i=0;i<courses;i++) {
+        const y = i*(doorHeight/courses), stepH = doorHeight/courses;
         if (mixed && i%2) {
-          for (let j=0;j<4;j++) block(u,y+.082*j,0,.39,.069,.37,brick[(j+i)%3]!);
-        } else block(u,y,0,.38,.319,.36,pierStone[(i+side+4)%4]!);
+          for (let j=0;j<4;j++) block(u,y+(stepH/4)*j,0,.39,stepH/4-.013,.37,brick[(j+i)%3]!);
+        } else block(u,y,0,.38,stepH-.011,.36,pierStone[(i+side+pierStone.length*2)%pierStone.length]!);
       }
       if (w>2.3) continue;
       // Open leaves sit along the passage. Dark studs hold two rails against vertical planks.
-      for (let j=0;j<5;j++) block(side*(w*.5-.035),.05,.23+j*w*.095,.074,2.49,w*.09,"#885034");
-      for (const h of [.31,1.24,2.21]) {
+      for (let j=0;j<5;j++) block(side*(w*.5-.035),.05,.23+j*w*.095,.074,leafH,w*.09,"#885034");
+      for (const h of [.31,leafH*.5,leafH-.28]) {
         block(side*(w*.5-.089),h,.21+w*.2,.04,.125,w*.45,"#73432d");
         for (const d of [.27,.21+w*.37]) block(side*(w*.5-.12),h+.032,d,.03,.067,.067,"#bc8442");
       }
@@ -75,18 +76,31 @@ export function floorBorder(m: CitySolids,x: number,z: number,w: number,d: numbe
   }
 }
 
-// The terrain seats a level house on the highest point of its plot. Bridge the drop at each entrance.
+// The terrain seats a level house on the highest point of its plot. Bridge the drop at each entrance
+// with stacked non-overlapping tuff slabs capped to leave the sidewalk clear.
 export function entranceSteps(m: CitySolids,plan: HousePlan,drop: (x: number,z: number) => number): void {
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
     const {at,normal:[u,v]} = nearestOnRing([x,z],plan.plot);
     const fall = drop(at[0]+u*.28,at[1]+v*.28);
     if (fall < .1) continue;
-    const count = Math.ceil(fall/.19), tread = Math.min(.3,1.56/count);
+    const count = Math.min(12,Math.max(1,Math.ceil(fall/.2)));
+    const tread = Math.min(.26,.78/count);
+    const half = (w+.12)/2;
+    // Along-wall tangent paired with outward normal (u, v).
+    const tx = v, tz = -u;
+    const p = (s: number,d: number,y: number): [number,number,number] => [at[0]+tx*s+u*d,y,at[1]+tz*s+v*d];
     m.tag(plan.id+"/"+id+"/steps");
     for (let i=0;i<count;i++) {
-      const d = (i+.5)*tread, y = -fall*i/count;
-      m.box(at[0]+u*d,-fall-.25,at[1]+v*d,w+.12,y+fall+.25,tread+.008,tuff[i%4]!,Math.atan2(u,-v));
+      const yTop = -fall*i/count;
+      const yBot = i === count-1 ? -fall-.25 : -fall*(i+1)/count;
+      const dFront = (i+1)*tread;
+      const paint = tuff[i%tuff.length]!;
+      // Open-back slab (+0 face against wall omitted) avoids z-fighting against the opus incertum plinth.
+      m.face([p(-half,0,yTop),p(half,0,yTop),p(half,dFront,yTop),p(-half,dFront,yTop)],paint,1);
+      m.face([p(-half,dFront,yBot),p(half,dFront,yBot),p(half,dFront,yTop),p(-half,dFront,yTop)],paint,.85);
+      m.face([p(-half,0,yBot),p(-half,dFront,yBot),p(-half,dFront,yTop),p(-half,0,yTop)],paint,.73);
+      m.face([p(half,dFront,yBot),p(half,0,yBot),p(half,0,yTop),p(half,dFront,yTop)],paint,.9);
     }
   }
 }

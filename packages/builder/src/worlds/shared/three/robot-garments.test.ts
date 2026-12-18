@@ -45,8 +45,11 @@ test("toga sash faces stay shaded like cloth instead of flat 1.0 white", () => {
   const [dressed] = detailedRobotParts(hardware, "standing", "toga");
   const [bare] = detailedRobotParts(hardware, "standing");
   assert.ok(dressed && bare);
-  const sashFaces = dressed.faces.slice(bare.faces.length).filter((face) => face.points.length === 5);
-  assert.equal(sashFaces.length, 2, "toga has front and back 5-vertex sash quads");
+  const sashFaces = dressed.faces.slice(bare.faces.length).filter((face) =>
+    face.points.length >= 4
+    && face.points.every(([, y = 0]) => y >= 0.43 && y <= 0.8)
+    && face.points.some(([x = 0]) => Math.abs(x) > 0.198));
+  assert.ok(sashFaces.length >= 2, `toga has shaded front and back sash quads, got ${sashFaces.length}`);
   const maxRed = Math.max(...sashFaces.map((face) => face.paint.rgb[0]));
   assert.ok(maxRed < 215, `expected shaded toga sash red channel below 215 (raw wool is 233), got ${maxRed}`);
 });

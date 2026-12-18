@@ -29,7 +29,7 @@ const bathVenues = ["stabian-baths", "forum-baths", "palaestra-grande", "amphith
 const eveningVenues = [
   "vii-5-17-thermopolium", "vii-9-33-thermopolium", "vii-2-33-thermopolium", "vii-12-15-caupona-paris",
   "vii-1-45-hospitium-sittius", "vii-13-24-taberna-sabinus", "vii-11-11-hospitium",
-  "ix-2-25-caupona-thyrsus", "forum-pompeii", "thermopolium-placidus", "caupona-asellina", "vii-12-18-lupanar",
+  "ix-2-25-caupona-thyrsus", "thermopolium-placidus", "caupona-asellina", "vii-12-18-lupanar",
 ] as const;
 const watchCheckpoints = ["forum-pompeii", "vii-5-17-thermopolium", "vii-13-24-taberna-sabinus", "vii-9-33-thermopolium"] as const;
 const fountainStops = ["castellum-aquae", "stabian-baths", "forum-baths", "fullonica-stephanus"] as const;

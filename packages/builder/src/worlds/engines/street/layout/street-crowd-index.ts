@@ -3,6 +3,7 @@
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import type { StreetEdge, GroupColorKey } from "../../../shared/layout/index.ts";
 import { SIDEWALK_WIDTH } from "./city-map-way-width.ts";
+import type { Point2 } from "./street-path-types.ts";
 
 export interface CrowdSnapshot {
   readonly detail?: import("@noopolis/model").PopulationDay;
@@ -46,6 +47,8 @@ export interface CrowdPlaceArea {
   // Authored treads inside this square. A share of the standing crowd uses these instead of the plaza knots.
   readonly benches?: readonly { x: number; y: number; z: number; heading: number }[];
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
+  readonly ring?: readonly Point2[];
 }
 
 export interface CrowdWalkIndex {

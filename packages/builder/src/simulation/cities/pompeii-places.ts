@@ -47,10 +47,10 @@ export const pompeiiPlaces: readonly PompeiiPlace[] = [
   { id: "forum-pompeii", name: "Forum of Pompeii", district: "regio-vii", use: "park", address: "VII.8", plodUrn: "urn:p-lod:id:r7-i8-p1", outdoor: true,
     description: "Travertine pedestrian civic plaza (VII.8) framed by two-storey colonnades, closed to carts by stone blocks.",
     affordances: [
-      offer("social", ["social", "leisure"], ["05:30", "23:30"]),
+      offer("social", ["social", "leisure"], ["05:30", "20:00"]),
       offer("adjudicate", ["adjudicate", "errands", "shopping"], ["06:45", "16:00"]),
-      offer("care", ["care", "errands"], ["05:30", "23:30"]),
-      offer("rest", ["energy", "leisure"], ["05:30", "23:30"]),
+      offer("care", ["care", "errands"], ["05:30", "20:00"]),
+      offer("rest", ["energy", "leisure"], ["05:30", "20:00"]),
     ] },
   { id: "temple-of-jupiter", name: "Temple of Jupiter", district: "regio-vii", use: "temple", address: "VII.8.1", plodUrn: "urn:p-lod:id:r7-i8-p1",
     description: "Capitoline temple (VII.8.1) presiding over the northern Forum with Vesuvius rising behind its pediment.",
