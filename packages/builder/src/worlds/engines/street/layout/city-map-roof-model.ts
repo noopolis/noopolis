@@ -41,7 +41,7 @@ export const lowest = (planes: readonly RoofPlane[], x: number, z: number): numb
 
 // Each region's edges as start point and unit direction, worked out once.
 const edgesOf = new WeakMap<readonly Point2[], Float64Array>();
-function regionEdges(region: readonly Point2[]): Float64Array {
+export function regionEdges(region: readonly Point2[]): Float64Array {
   let edges = edgesOf.get(region);
   if (edges) return edges;
   edges = new Float64Array(region.length * 4);
@@ -81,14 +81,87 @@ function pieceBoxes(model: RoofModel): Float64Array {
 const meets = (boxes: Float64Array, i: number, l: number, r: number, n: number, f: number): boolean =>
   boxes[i * 4]! <= r && boxes[i * 4 + 1]! >= l && boxes[i * 4 + 2]! <= f && boxes[i * 4 + 3]! >= n;
 
+// The pieces whose boxes reach each cell of a grid CELL units square, and the whole pieces, worked out once per model
+// of more than GRIDDED pieces, so a read over a large roof looks at the few pieces near it.
+const CELL = 2, GRIDDED = 12;
+interface PieceGrid { cells: Map<number, number[]>; whole: number[] }
+const gridsOf = new WeakMap<RoofModel, PieceGrid>();
+const cellKey = (cx: number, cz: number): number => (cx + 32768) * 65536 + (cz + 32768);
+function pieceGrid(model: RoofModel): PieceGrid {
+  let grid = gridsOf.get(model);
+  if (grid) return grid;
+  const boxes = pieceBoxes(model), cells = new Map<number, number[]>(), whole: number[] = [];
+  model.pieces.forEach(({ region }, i) => {
+    if (!region) return void whole.push(i);
+    const cell = (v: number): number => Math.floor(v / CELL);
+    for (let cx = cell(boxes[i * 4]! - EDGE); cx <= cell(boxes[i * 4 + 1]! + EDGE); cx++)
+      for (let cz = cell(boxes[i * 4 + 2]! - EDGE); cz <= cell(boxes[i * 4 + 3]! + EDGE); cz++) {
+        const key = cellKey(cx, cz), list = cells.get(key);
+        if (list) list.push(i);
+        else cells.set(key, [i]);
+      }
+  });
+  gridsOf.set(model, grid = { cells, whole });
+  return grid;
+}
+const NONE: readonly number[] = [];
+// Each piece that may stand over (x, z), as an index into the model's pieces.
+function forPiecesAt(model: RoofModel, x: number, z: number, each: (i: number) => void, slack = EDGE): void {
+  if (model.pieces.length <= GRIDDED) {
+    const boxes = pieceBoxes(model);
+    for (let i = 0; i < model.pieces.length; i++) if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) each(i);
+    return;
+  }
+  const { cells, whole } = pieceGrid(model);
+  whole.forEach(each);
+  for (const i of cells.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL))) ?? NONE) each(i);
+}
+
+/** The pieces whose boxes meet the box from l to r and n to f, in order: on a large roof, only those in its grid's cells. */
+export const piecesIn = (model: RoofModel, l: number, r: number, n: number, f: number): RoofPiece[] =>
+  indicesIn(model, l, r, n, f).map((i) => model.pieces[i]!);
+function indicesIn(model: RoofModel, l: number, r: number, n: number, f: number): number[] {
+  const boxes = pieceBoxes(model), count = model.pieces.length, out: number[] = [];
+  if (count <= GRIDDED || (r - l) * (f - n) > CELL * CELL * count) {
+    for (let i = 0; i < count; i++) if (meets(boxes, i, l, r, n, f)) out.push(i);
+    return out;
+  }
+  const { cells, whole } = pieceGrid(model), found = new Set(whole);
+  for (let cx = Math.floor(l / CELL); cx <= Math.floor(r / CELL); cx++) for (let cz = Math.floor(n / CELL); cz <= Math.floor(f / CELL); cz++)
+    for (const i of cells.get(cellKey(cx, cz)) ?? NONE) found.add(i);
+  return [...found].sort((i, j) => i - j).filter((i) => meets(boxes, i, l, r, n, f));
+}
+
 /** The roof over (x, z), in units above the building's ground. */
 export function roofHeight(model: RoofModel, x: number, z: number): number {
   let h = model.base > 0 ? model.base : -Infinity;
-  const boxes = pieceBoxes(model), slack = model.edgeSlack ?? EDGE;
-  for (let i = 0; i < model.pieces.length; i++)
-    if (meets(boxes, i, x - slack, x + slack, z - slack, z + slack)) h = Math.max(h, pieceAt(model.pieces[i]!, x, z, slack));
+  const slack = model.edgeSlack ?? EDGE;
+  forPiecesAt(model, x, z, (i) => { h = Math.max(h, pieceAt(model.pieces[i]!, x, z, slack)); }, slack);
   // A slope fitted over part of a footprint may carry on below the ground at a far corner: the roof stops there.
   return Number.isFinite(h) ? Math.max(h, 0) : model.base;
+}
+
+/** The roof beside `skip` along a run from s to t: the pieces whose regions hold the run's middle `m`, read at both
+ *  ends, so a piece that meets the run only at an end does not lift it. The base where none holds it. */
+export function roofAlong(model: RoofModel, skip: RoofPiece, m: Point2, s: Point2, t: Point2): [number, number] {
+  let hs = model.base > 0 ? model.base : -Infinity, ht = hs;
+  forPiecesAt(model, m[0], m[1], (i) => {
+    const other = model.pieces[i]!;
+    if (other === skip || (other.region && !inRegion(other.region, m[0], m[1], 0))) return;
+    hs = Math.max(hs, lowest(other.planes, s[0], s[1]));
+    ht = Math.max(ht, lowest(other.planes, t[0], t[1]));
+  });
+  return [hs, ht];
+}
+
+/** The piece whose roof stands highest over (x, z), or -1 where only the flat base does. */
+export function pieceOver(model: RoofModel, x: number, z: number): number {
+  let best = -1, h = model.base > 0 ? model.base : -Infinity;
+  forPiecesAt(model, x, z, (i) => {
+    const here = pieceAt(model.pieces[i]!, x, z);
+    if (here > h + 1e-3) [best, h] = [i, here];
+  });
+  return best;
 }
 
 /** The highest and lowest the roof stands over a footprint's corners and folds. */
@@ -165,7 +238,7 @@ const simpler = new WeakMap<RoofModel, RoofModel>();
 // How far (units) a roof carried on may fall below the real one's lowest before a base stops it.
 const FLOOR = 0.15;
 
-function shoelace(ring: readonly Point2[]): number {
+export function shoelace(ring: readonly Point2[]): number {
   let sum = 0;
   ring.forEach((p, i) => { const q = ring[(i + 1) % ring.length]!; sum += p[0] * q[1] - q[0] * p[1]; });
   return sum / 2;
@@ -178,7 +251,7 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
   // Only the pieces near the segment can fold or step the roof over it.
   const boxes = pieceBoxes(model), l = Math.min(a[0], b[0]) - EDGE, r = Math.max(a[0], b[0]) + EDGE;
   const n = Math.min(a[1], b[1]) - EDGE, f = Math.max(a[1], b[1]) + EDGE;
-  const near = model.pieces.filter((_, i) => meets(boxes, i, l, r, n, f));
+  const nearby = indicesIn(model, l, r, n, f), near = nearby.map((i) => model.pieces[i]!);
   const planes = near.flatMap((piece) => piece.planes.map((plane) => [plane, piece] as const));
   // Where two planes cross over it, if both stand there: each in its own piece's region.
   const holds = (piece: RoofPiece, t: number): boolean => !piece.region || inRegion(piece.region, a[0] + dx * t, a[1] + dz * t, 0.02);
@@ -189,17 +262,18 @@ export function roofBreaks(model: RoofModel, a: Point2, b: Point2, side = false)
     const t = d0 / (d0 - d1);
     if (holds(pp, t) && holds(qp, t)) cuts.push(t);
   }
-  // And where a plane rises out of the flat base.
-  if (model.base > 0) for (const [p] of planes) {
-    const d0 = planeAt(p, a[0], a[1]) - model.base, d1 = planeAt(p, b[0], b[1]) - model.base;
+  // And where a plane rises out of the flat base, or out of the ground where it has none (roofHeight stops it there).
+  const floor = Math.max(model.base, 0);
+  for (const [p] of planes) {
+    const d0 = planeAt(p, a[0], a[1]) - floor, d1 = planeAt(p, b[0], b[1]) - floor;
     if (d0 * d1 < 0) cuts.push(d0 / (d0 - d1));
   }
   // Clip to the same box and half-planes as roofHeight. At a sharp corner the slack
   // on a grazing edge can reach well beyond the box and start a run on the wrong roof.
   const margin = side ? 0 : model.edgeSlack ?? EDGE;
-  for (let k = 0; k < model.pieces.length; k++) {
+  for (const k of nearby) {
     const { region } = model.pieces[k]!;
-    if (!region || !meets(boxes, k, l, r, n, f)) continue;
+    if (!region) continue;
     let from = 0, to = 1;
     const clip = (d: number, change: number): void => {
       if (change > 0) from = Math.max(from, -d / change);
@@ -253,43 +327,6 @@ export function runHeights(model: RoofModel, p: Point2, r: Point2): [number, num
   const t = Math.min(0.5, 3 * EDGE / (Math.hypot(r[0] - p[0], r[1] - p[1]) || 1));
   const at = (q: Point2, toward: Point2): number => roofHeight(model, q[0] + (toward[0] - q[0]) * t, q[1] + (toward[1] - q[1]) * t);
   return [at(p, r), at(r, p)];
-}
-
-/** Include footprint corners within a rounding step and close seams between regions.
- *  Keep the fitted corners: pulling them back onto a wall can cut a slope off inside it.
- *  The renderer clips each region to the actual footprint. */
-export function meetWalls(model: RoofModel, rings: readonly (readonly Point2[])[]): RoofModel {
-  const corners = rings.flat();
-  const meet = (region: readonly Point2[]): Point2[] => {
-    const hull = convexHull([...region, ...corners.filter(c => inRegion(region, c[0], c[1], REGION_STEP))]);
-    if (hull.length < 3) return [...region];
-    // Rounding can separate adjacent pieces by one step. Offset each edge by half
-    // a step, limiting a sharp corner to the diagonal of a half grid cell.
-    const edges = regionEdges(hull);
-    return convexHull(hull.map(([x, z], i): Point2 => {
-      const prev = (i + hull.length - 1) % hull.length * 4;
-      const nx = edges[prev + 3]! + edges[i * 4 + 3]!, nz = -edges[prev + 2]! - edges[i * 4 + 2]!;
-      const length = Math.hypot(nx, nz);
-      const scale = length ? REGION_STEP / (length * Math.max(length, Math.SQRT2)) : 0;
-      return [x + nx * scale, z + nz * scale];
-    }));
-  };
-  return { ...model, edgeSlack: FITTED_EDGE, pieces: model.pieces.map((piece) => (piece.region ? { ...piece, region: meet(piece.region) } : piece)) };
-}
-
-// The convex hull of some points, counter-clockwise (Andrew's monotone chain).
-function convexHull(points: readonly Point2[]): Point2[] {
-  const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const cross = (o: Point2, a: Point2, b: Point2): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const half = (list: readonly Point2[]): Point2[] => {
-    const out: Point2[] = [];
-    for (const p of list) {
-      while (out.length >= 2 && cross(out[out.length - 2]!, out[out.length - 1]!, p) <= 1e-9) out.pop();
-      out.push(p);
-    }
-    return out.slice(0, -1);
-  };
-  return [...half(sorted), ...half([...sorted].reverse())];
 }
 
 /** A footprint's own frame: its long axis `u`, `v` across it, and where its box starts and ends along them. Roofs are

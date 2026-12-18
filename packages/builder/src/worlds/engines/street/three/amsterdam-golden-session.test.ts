@@ -40,8 +40,9 @@ const GOLDEN: Golden = {
   // Habitual rail passengers change at their declared station on each cross-boundary trip.
   // Untimed connecting trips reach the station ahead of the first appointment in the window.
   // Sleeping partners no longer schedule conversation.
-  sessionBytes: 2655298,
-  session: "b8bba6df69f23688",
+  // Grouped walkers take turns at short crossings. The navigation sidecar now includes their alternating discs.
+  sessionBytes: 2653360,
+  session: "db67f3ceb7b8c3d0",
 };
 
 describe("Amsterdam golden: session", () => {

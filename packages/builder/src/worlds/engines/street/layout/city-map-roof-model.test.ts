@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { drawRoofModel } from "./city-map-roof-draw.ts";
-import { meetWalls, readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
+import { drawRoofModel, drawRoofModelInSteps, type RoofFaces } from "./city-map-roof-draw.ts";
+import { readRoofModel, roofBreaks, roofHeight, roofRange, runHeights, simplerRoof, writeRoofModel, type RoofFrame, type RoofModel } from "./city-map-roof-model.ts";
+import { meetWalls } from "./city-map-roof-walls.ts";
 import type { Point2, Point3 } from "./street-path-types.ts";
 
 // A 4 by 10 unit house along x: a gable whose ridge runs along x at z = 2, eaves at 5 units, ridge at 7.
@@ -99,6 +100,26 @@ describe("real roofs", () => {
     expect(covered).toBe(true);
   });
 
+  it("stands a side on the roof beside it: across a closed seam, down to the base in a real gap, and stepping where that roof steps", () => {
+    const flat = (h: number, region: Point2[]): RoofModel["pieces"][number] => ({ planes: [{ h, x: 0, z: 0, gx: 0, gz: 0 }], region });
+    const feet = (model: RoofModel): [number, number][] => {
+      const out: [number, number][] = [];
+      drawRoofModel(model, [house], 0, { slope: () => undefined, side: (_p, _r, lo) => { out.push([lo[0], lo[1]]); } });
+      return out;
+    };
+    // Two flat roofs with a fitted seam one region step wide between them, over a base at 1: meetWalls closes it.
+    const seamed: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [4.95, -1], [4.95, 5], [0, 5]]), flat(7, [[5.05, -1], [10, -1], [10, 5], [5.05, 5]])] };
+    expect(feet(meetWalls(seamed, [house]))).toEqual([[expect.closeTo(7), expect.closeTo(7)]]);
+    // A wider gap is a real one: the side stands down to the base, so no hole opens beside it.
+    const gapped: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [4.8, -1], [4.8, 5], [0, 5]]), flat(7, [[5.2, -1], [10, -1], [10, 5], [5.2, 5]])] };
+    for (const [a, b] of feet(meetWalls(gapped, [house]))) expect([a, b]).toEqual([expect.closeTo(1), expect.closeTo(1)]);
+    // A tall roof beside a lower one over half its end and the base over the other half: the side steps, never slants.
+    const stepping: RoofModel = { base: 1, pieces: [flat(8, [[0, -1], [6, -1], [6, 5], [0, 5]]), flat(7, [[6, -1], [11, -1], [11, 2], [6, 2]])] };
+    const ends = feet(stepping);
+    for (const [a, b] of ends) expect(a).toBeCloseTo(b, 2);
+    expect(new Set(ends.map(([a]) => Math.round(a)))).toEqual(new Set([1, 7]));
+  });
+
   it("stops a slope on its base, near and from afar, never below the real roof's lowest", () => {
     let low = Infinity;
     const leanTo: RoofModel = { base: 1, pieces: [{ planes: [{ h: 1, x: 5, z: 2, gx: 0, gz: 1 }] }] };
@@ -131,6 +152,9 @@ describe("real roofs", () => {
     const met = meetWalls(snapped, [jogged]);
     for (const [x, z] of walls) expect(roofHeight(met, x, z), `${x},${z}`).toBe(6);
     expect(roofHeight(met, 3, 2)).toBe(6);
+    // A region snapped down to a line covers nothing: its steep plane stays off the roof.
+    const sliver: RoofModel = { base: 2, pieces: [...snapped.pieces, { planes: [{ h: 6, x: 0, z: 0, gx: 3, gz: 0 }], region: [[2, 2], [3, 2], [4, 2]] }] };
+    expect(meetWalls(sliver, [jogged]).pieces).toHaveLength(2);
   });
 
   it("closes a one-step rounding seam without filling a wider setback", () => {
@@ -160,5 +184,42 @@ describe("real roofs", () => {
     const [back, next] = readRoofModel(out, 0, frame);
     expect(next).toBe(out.length);
     for (const [x, z] of [[1, 1], [3, 2], [5.5, 3.5], [8, 1]] as const) expect(roofHeight(back, x, z)).toBeCloseTo(roofHeight(framed, x, z), 1);
+  });
+
+  it("draws a roof that two overlapping pieces share in one plane once", () => {
+    // Two flat pieces at one height whose regions overlap by a seam's closing, and a third covering the base's height.
+    const flat = (h: number, region: Point2[]): RoofModel["pieces"][number] => ({ planes: [{ h, x: 0, z: 0, gx: 0, gz: 0 }], region });
+    const model: RoofModel = { base: 3, pieces: [flat(6, [[0, 0], [5.05, 0], [5.05, 4], [0, 4]]), flat(6, [[4.95, 0], [10, 0], [10, 4], [4.95, 4]]),
+      flat(3, [[0, 0], [2, 0], [2, 4], [0, 4]])] };
+    let high = 0, low = 0;
+    drawRoofModel(model, [house], 0, { side: () => undefined, slope: (a, b, c) => {
+      const area = Math.abs((b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2])) / 2;
+      if (a[1] > 5) high += area; else low += area;
+    } });
+    // Under the pieces, the base itself (the footprint's 40 square units), never the piece at its height again.
+    expect(high).toBeCloseTo(40, 5);
+    expect(low).toBeCloseTo(40, 5);
+  });
+
+  it("folds a wall's roof line where a plane meets the ground", () => {
+    // A lean-to with no base, from 2 units at z = 4 down to -2 at z = 0: the wall along x = 0 folds at z = 2.
+    const model: RoofModel = { base: 0, pieces: [{ planes: [{ h: 2, x: 0, z: 4, gx: 0, gz: 1 }] }, { planes: [{ h: 9, x: 0, z: 0, gx: 0, gz: 0 }], region: [[8, 0], [10, 0], [10, 4], [8, 4]] }] };
+    expect(roofBreaks(model, [0, 0], [0, 4]).map(([, z]) => z)).toEqual([0, expect.closeTo(2), 4]);
+  });
+
+  it("draws a large roof in short steps, the same faces as at once", () => {
+    // A hotel's roof of a hundred flat pieces at four heights over a 20 unit square.
+    const square: Point2[] = [[0, 0], [20, 0], [20, 20], [0, 20]], pieces: RoofModel["pieces"] = [];
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++)
+      pieces.push({ planes: [{ h: 3 + (i * 3 + j) % 4, x: 0, z: 0, gx: 0, gz: 0 }], region: [[i * 2, j * 2], [i * 2 + 2, j * 2], [i * 2 + 2, j * 2 + 2], [i * 2, j * 2 + 2]] });
+    const hotel: RoofModel = { base: 0, pieces };
+    const record = (out: string[]): RoofFaces => ({ slope: (...face) => void out.push(JSON.stringify(face)), side: (...face) => void out.push(JSON.stringify(face)) });
+    const whole: string[] = [], stepped: string[] = [];
+    drawRoofModel(hotel, [square], 0, record(whole));
+    const steps = drawRoofModelInSteps(hotel, [square], 0, record(stepped));
+    let yields = 0;
+    while (!steps.next().done) yields++;
+    expect(stepped).toEqual(whole);
+    expect(yields).toBeGreaterThanOrEqual(6);
   });
 });
