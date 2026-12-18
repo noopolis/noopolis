@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
+import { finishSteps } from "../../../core/index.ts";
 import { sceneCamera } from "../../../shared/layout/index.ts";
 import { Surface, terrainGroundFloats } from "../../../shared/three/index.ts";
 import { cityById } from "../layout/city-registry.ts";
 import { pointInRing } from "../layout/city-map-plane.ts";
 import { cityMap } from "../layout/city-map-data.ts";
-import { cityBackdrop } from "./city-backdrop.ts";
+import { cityBackdrop, cityBackdropSteps } from "./city-backdrop.ts";
 
 for (const id of ["rome", "athens", "pompeii", "florence"]) {
   test(id + " allows 3.6 by 3 km of travel with ground beyond all four stops", () => {
-    const map = cityMap(id), backdrop = cityBackdrop(map, new Set());
+    const map = cityMap(id), prep = cityBackdropSteps(map, new Set());
+    if (map.horizon) assert.ok(!prep.next().done, "regional terrain yields during opening");
+    const backdrop = finishSteps(prep);
     const [l, r, n, f] = backdrop.extent ?? map.bounds;
     assert.ok((r - l) * CITY_UNIT >= 3600 && (f - n) * CITY_UNIT >= 3000);
     const orbitPan = { x: 0, y: 0 }, pose = { yaw: 0, tilt: 1, zoom: 1, orbitPan };

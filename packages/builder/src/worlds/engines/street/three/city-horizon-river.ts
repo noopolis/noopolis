@@ -1,12 +1,13 @@
 // A channel may be much narrower than a survey cell. Clip its footprint to each terrain triangle
 // it crosses and interpolate the actual mesh height, including the blend at the city boundary.
+import type { WorkSteps } from "../../../core/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { Surface, terrainGroundFloats as stride } from "../../../shared/three/index.ts";
 import { clipConvexPolygon } from "../layout/city-map-clip.ts";
 import type { MapHorizon } from "../layout/city-map-data.ts";
 import { triangulate, type Rgb } from "./city-backdrop-sink.ts";
 
-export function riverVertices(hz: MapHorizon, ground: Float32Array, color: Rgb): number[] {
+export function* riverVertices(hz: MapHorizon, ground: Float32Array, color: Rgb): WorkSteps<number[]> {
   const out: number[] = [];
   if (!hz.river) return out;
   const { bounds: [x0, x1, z0, z1], cols, rows } = hz;
@@ -30,11 +31,13 @@ export function riverVertices(hz: MapHorizon, ground: Float32Array, color: Rgb):
       push(piece[0]!); push(piece[k]!); push(piece[k - 1]!);
     }
   }
+  let cells = 0;
   for (const triangle of triangulate([hz.river])) {
     const xs = triangle.map(([x]) => col(x)), zs = triangle.map(([, z]) => row(z));
     const endX = Math.min(cols - 2, Math.max(...xs)), endZ = Math.min(rows - 2, Math.max(...zs));
     for (let r = Math.max(0, Math.min(...zs)); r <= endZ; r++) {
       for (let c = Math.max(0, Math.min(...xs)); c <= endX; c++) {
+        if (++cells % 512 === 0) yield;
         const i = (r * (cols - 1) + c) * 6 * stride;
         drape(triangle, i);
         drape(triangle, i + 3 * stride);

@@ -40,7 +40,7 @@ import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
 import { cityRange, plainHorizon } from "./city-range.ts";
-import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
+import { buildHorizonSteps } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
@@ -61,8 +61,14 @@ export function streetDetailCeiling(map: CityMap): number {
     map.maxGroundOffset;
 }
 
+type BackdropOptions = BuildingOptions & { streamed?: boolean; framed?: boolean };
+
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
-export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions & { streamed?: boolean; framed?: boolean } = {}): Backdrop {
+export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BackdropOptions = {}): Backdrop {
+  return finishSteps(cityBackdropSteps(map, skip, options));
+}
+
+export function* cityBackdropSteps(map: CityMap, skip: ReadonlySet<number>, options: BackdropOptions = {}): WorkSteps<Backdrop> {
   const index = new BackdropIndex(map, skip, options.streamed);
   const prisms = new WeakMap<MapBuilding, BuildingPrism>();
   const wholeHouses = new WeakMap<MapBuilding, NonNullable<BuildingPrism["whole"]>>();
@@ -149,7 +155,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   else land.polygon([map.outline], GROUND_Y, palette.land.color);
   const extent = options.streamed || options.framed ? undefined : cityRange(map.bounds);
   const horizon = map.horizon ?? (extent && plainHorizon(extent));
-  let builtHorizon: ReturnType<typeof buildHorizonDraw> | undefined, trees: ReturnType<typeof cityTreeField> | undefined;
+  const builtHorizon = horizon && (yield* buildHorizonSteps(map, horizon));
+  let trees: ReturnType<typeof cityTreeField> | undefined;
   return {
     tiles,
     land: land.result(),
@@ -163,7 +170,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
     ...(extent && { extent }),
-    ...(horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map, horizon)) : builtHorizon) }),
+    ...(builtHorizon && { horizon: () => builtHorizon }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);
