@@ -224,7 +224,7 @@ const greatHall = (room: StreetRoom): StreetRoom =>
 function layOutMap(project: Society, city: City, map: CityMap): MapLayoutData {
   const { places } = cityPlaces(project);
   const sites = mapSites(city, map, places.values(), (place) => place.group?.description ?? "", project.mapArea,
-    (place) => place.group?.mapBuilding);
+    (place) => place.group?.mapBuilding, (place) => place.group?.mapAt);
   const ways = simplifiedWays(map), rideWays = simplifiedWays(map, .9);
   // Doors and stops open only on the connected network, never on a stray courtyard path or driveway.
   // When a map carries ferry lines across water, keep the connected street network on every ferry-served shore.
