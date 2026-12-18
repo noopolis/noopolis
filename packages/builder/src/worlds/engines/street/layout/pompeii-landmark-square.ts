@@ -125,7 +125,8 @@ export function drawMarina(m: CitySolids, map: CityMap, b: MapBuilding) {
   const portal = (u: number, v: number, width: number, d: number, spring: number) => {
     barrelVault(m, at(u, v), yaw, ground + spring / M, width, d, ground + 8.3 / M, C.tuff, C.limestone);
   };
-  portal(0, throat / 2, 7.9, depth - throat, 3.9);
+  // Separate the uphill vault by 2 cm from the front double portals so spandrel planes never z-fight.
+  portal(0, throat / 2 + .01, 7.9, depth - throat - .02, 3.9);
   const front = (throat - depth) / 2;
   for (const [x, width] of [[-3.1, 1.7], [1.5, .9], [3.825, .25]] as const)
     box(x, front, -2, width, throat, 10.3, C.tuff);

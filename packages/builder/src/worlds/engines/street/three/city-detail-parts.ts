@@ -70,12 +70,13 @@ export function stripPiece(sink: BackdropSink, left: readonly Point2[], right: r
   sink.quad([a[0], y, a[1]], [b[0], y, b[1]], [c[0], y, c[1]], [d[0], y, d[1]], color);
 }
 
-// An upright face along segment i of one edge line, from y0 up to y1.
-export function edgeFace(sink: BackdropSink, edge: readonly Point2[], i: number, y0: number, y1: number, color: Rgb): void {
+// An upright face along segment i of one edge line, from y0 up to y1 (with optional sloped end heights for terrain).
+export function edgeFace(sink: BackdropSink, edge: readonly Point2[], i: number, y0: number, y1: number, color: Rgb,
+  endY0 = y0, endY1 = y1): void {
   const a = edge[i], b = edge[i + 1];
   if (!a || !b) return;
   const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1;
-  sink.quad([a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]], color,
+  sink.quad([a[0], y0, a[1]], [b[0], endY0, b[1]], [b[0], endY1, b[1]], [a[0], y1, a[1]], color,
     wallLight(Math.abs(dz) / length, Math.abs(dx) / length));
 }
 
