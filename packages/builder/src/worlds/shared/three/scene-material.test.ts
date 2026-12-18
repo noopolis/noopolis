@@ -59,3 +59,11 @@ test("cutaways retain the block roof shader, leaving the floor cap independent",
   assert.equal(cap!.defines.BLOCK_ROOFS, undefined);
   sections.dispose();
 });
+
+test("only fixed outdoor models can skip the instance and indoor inputs", () => {
+  for (const traffic of [false, true]) for (const indoor of [false, true]) {
+    const solid = materials.model(traffic, "solid", 1, indoor);
+    assert.equal(!!solid.defines.STATIC_EXTERIOR, !traffic && !indoor);
+    assert.equal(materials.model(traffic, "blend", .5, indoor).defines.STATIC_EXTERIOR, undefined);
+  }
+});

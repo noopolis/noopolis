@@ -101,7 +101,11 @@ in vec2 itemGait;
 in vec4 itemPaletteA;
 in vec4 itemPaletteB;
 in vec4 itemIdle;
+#ifdef STATIC_EXTERIOR
+const bool trafficPass=false;
+#else
 uniform bool trafficPass;
+#endif
 ${trafficWorldPointShader}`;
 
 // A vertex colour: a negative red asks for the body's paint, a negative green for one of its palette colours (red is the
@@ -165,14 +169,23 @@ const indoorChunk = `vec3 indoorLight(vec3 N){
 // pass 1 draws solid weather and pass 2 its blended particles.
 export const sceneFragmentShader = `precision highp float;
 in vec3 inkBase;
-in vec4 leafPoint;
 flat in float lampFlag;
-flat in vec3 roomLampDir;
 in vec3 lightPoint;
+#ifdef STATIC_EXTERIOR
+// Solid tiles have no body transforms, room lights, leaf motion or weather coverage.
+const vec3 roomLampDir=vec3(0.),smoothNormal=vec3(0.);
+const float smoothLit=0.,indoorLit=0.,isTraffic=0.,coverage=1.;
+const int atmospherePass=0;
+#else
+in vec4 leafPoint;
+flat in vec3 roomLampDir;
 in vec3 smoothNormal;
 flat in float smoothLit;
 flat in float indoorLit;
 flat in float isTraffic;
+uniform int atmospherePass;
+in float coverage;
+#endif
 uniform vec2 viewAway;
 uniform float viewTilt;
 #ifdef STOREY_CUT
@@ -185,8 +198,6 @@ ${skyFragmentChunk(true)}
 ${lightChunk(true)}
 ${sunFragmentChunk()}
 uniform float opacity;
-uniform int atmospherePass;
-in float coverage;
 out vec4 fragColor;
 const vec3 LAMP_EMIT=vec3(${lamplight.map((x) => x.toFixed(3)).join(",")});
 ${indoorChunk}
@@ -252,6 +263,7 @@ void main(){
     vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
     c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
+#ifndef STATIC_EXTERIOR
   if(lampFlag<-.5){
     // Break the near sprays into leaf-sized flecks in the model's frame.
     // Fade before they become subpixel to keep a moving canopy stable.
@@ -263,6 +275,7 @@ void main(){
     if(noise<(1.18-leafPoint.w)*detail) discard;
     c*=1.+detail*(noise-.51)*.65;
   }
+#endif
 #ifdef AUTHORED_SURFACE
   vec3 direction=vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt));
   c=surfaceColour(c,N,lightPoint,direction,nightGlow);
