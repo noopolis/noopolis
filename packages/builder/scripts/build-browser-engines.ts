@@ -43,8 +43,10 @@ const result = await build({
     'import { openLiveSession, playLiveSession, attachLiveWorker } from "./src/simulation/live/live-runtime.ts";',
     'export { sessionInput, referencedWorldFiles } from "./src/simulation/live/live-input.ts";',
     'export { recordedTick } from "./src/simulation/live/live-runtime.ts";',
+    'import { recordRun } from "./src/simulation/live/live-record.ts";',
     "const engines = { createBrowserWorld, createBrowserOrganization, simfileEngine: " + JSON.stringify(simfileEngine) + " };",
-    "export const createSession = (input, wasmCore, record) => openLiveSession(input, engines, wasmCore, record);",
+    "export const createSession = (input, wasmCore, record, replay) => openLiveSession(input, engines, wasmCore, record, replay);",
+    "export const recordSession = (request, post) => recordRun(request, (pass, record, replay) => openLiveSession(pass, engines, true, record, replay), post);",
     "export const playSession = (input) => playLiveSession(input, engines);",
     'if (typeof WorkerGlobalScope !== "undefined" && self instanceof WorkerGlobalScope) attachLiveWorker(self, engines);',
   ].join("\n"), resolveDir: root, sourcefile: "noopolis-browser-entry.js" },
@@ -54,7 +56,7 @@ const output = result.outputFiles[0];
 if (!output) throw Error("esbuild wrote no browser engine.");
 const source = output.contents;
 const provenance = packages.map(({ name, version, commit }) => ({ name, version, commit }));
-const moduleFooter = "\nexport const { createSession, playSession, sessionInput, recordedTick, referencedWorldFiles } = NoopolisPreview;\n";
+const moduleFooter = "\nexport const { createSession, playSession, recordSession, sessionInput, recordedTick, referencedWorldFiles } = NoopolisPreview;\n";
 const workerSha256 = createHash("sha256").update(source).digest("hex");
 const sha256 = createHash("sha256").update(source).update(moduleFooter).digest("hex");
 const notices = new Set(packages.map(({ name, dir }) => name + "\n" + readFileSync(path.join(dir, "LICENSE"), "utf8")));

@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { Society } from "@noopolis/model";
-import type { SessionInput } from "../../simulation/live/index.ts";
+import { writeZip, type SessionInput } from "../../simulation/live/index.ts";
 import { isMentionPart } from "../shared/index.ts";
 import { frameLaws, lawLine, lawLogLine, lawParts, newLawEntries, type LawEntry } from "./LawPanel.tsx";
-import { strFromU8, unzipSync } from "fflate";
-import { dayCaption, eventLines, runBundle, sessionPlayback, type FrameReply } from "./live-log.ts";
+import { dayCaption, eventLines, readSession, sessionPlayback, type FrameReply } from "./live-log.ts";
 
 const project: Society = {
   id: "press-shift",
@@ -119,14 +118,14 @@ test("eventLines turns presence, message, dm, rule, road and rejection events in
 
   // Crowd cohort member and outdoor place both resolve as mentions.
   assert.deepEqual(lines[4]!.parts, [
-    { kind: "crowd", id: "commuters.5", label: "commuters.5", action: "follow-agent" },
+    { kind: "crowd", id: "commuters.5", label: "Commuters #5", action: "follow-agent" },
     " arrived at ",
     { kind: "place", id: "courtyard", label: "Press Courtyard", action: "visit-place" },
   ]);
 
   // Live crowd member resolves, while unmapped place stays plain text.
   assert.deepEqual(lines[5]!.parts, [
-    { kind: "crowd", id: "visitor.3", label: "visitor.3", action: "follow-agent" },
+    { kind: "crowd", id: "visitor.3", label: "Visitor #3", action: "follow-agent" },
     " arrived at ",
     "Offstage Dock",
   ]);
@@ -223,23 +222,11 @@ test("lawParts and lawLogLine resolve structured actor and reported subject ment
   ]);
 });
 
-test("a run bundle zips each file from its pieces, the playback under noopolis/", async () => {
-  const bundle = runBundle(["{\"tick\":0}\n", "{\"tick\":1}\n"], [
-    { path: "world/ledger.jsonl", chunks: ["a\n", "b\n", "c\n"] },
-    { path: "world/empty.json", chunks: [] },
-  ]);
-  const files = unzipSync(new Uint8Array(await bundle.arrayBuffer()));
-  assert.deepEqual(Object.fromEntries(Object.entries(files).map(([path, bytes]) => [path, strFromU8(bytes)])), {
-    "noopolis/session.jsonl": "{\"tick\":0}\n{\"tick\":1}\n",
-    "world/ledger.jsonl": "a\nb\nc\n",
-    "world/empty.json": "",
-  });
-});
-
 test("a downloaded session reads back as its playback, from a run zip or bare JSONL", async () => {
   const playback = "{\"tick\":0}\n{\"tick\":1}\n";
-  const bundle = runBundle([playback], [{ path: "world/ledger.jsonl", chunks: ["a\n"] }]);
-  assert.equal(sessionPlayback(new Uint8Array(await bundle.arrayBuffer())), playback);
+  const pieces: Uint8Array[] = [];
+  await writeZip([{ path: "noopolis/session.jsonl", parts: [playback] }, { path: "world/ledger.jsonl", parts: ["a\n"] }], (bytes) => pieces.push(bytes));
+  assert.equal(sessionPlayback(new Uint8Array(await new Blob(pieces as BlobPart[]).arrayBuffer())), playback);
   assert.equal(sessionPlayback(new TextEncoder().encode(playback)), playback);
 });
 
@@ -274,4 +261,28 @@ test("a worker handover reports each scheduled law change once in the current hi
   const first = change("repeal-water", 2), repeated = change("repeal-water", 3), other = change("repeal-fine", 3);
   assert.deepEqual(newLawEntries([first], [repeated, other, other]), [other]);
   assert.deepEqual(newLawEntries([], [first, repeated]), [first]);
+});
+
+test("a rule that only sends people on their way is told by who left, never as a raw row", () => {
+  const input: SessionInput = { ...baseInput, world: "rules:\n  c9: { fire: once, do: [{ action: move, agent: kit, to: press, route: c9 }] }\n  press_arrival: { do: [{ action: set, variable: printed, value: 1 }] }\n" };
+  const reply = frameReply({ events: [
+    { kind: "rule.fired", actor: "c9", target: "press", payload: { rule: "c9" } },
+    { kind: "presence.left", actor: "kit", target: "desk", payload: { place: "desk" } },
+    { kind: "rule.fired", actor: "press_arrival", target: "global", payload: { rule: "press_arrival" } },
+  ] });
+  assert.deepEqual(eventLines(reply, project, input).map((line) => line.text), ["Spool-8 left Copy desk", "press arrival"]);
+});
+
+test("replay reads large ZIP64 playback lines without loading the whole archive", async () => {
+  const lines = ["é🌍".repeat(90_000), "last"];
+  class StreamOnly extends Blob {
+    override arrayBuffer(): Promise<ArrayBuffer> { throw Error("read the whole file"); }
+  }
+  const pieces: BlobPart[] = [];
+  await writeZip([{ path: "noopolis/session.jsonl", parts: [lines.join("\n")] }, { path: "other", parts: ["ignored"] }], bytes => pieces.push(bytes as BlobPart));
+  for (const file of [new StreamOnly(pieces), new Blob([lines.join("\n")])]) {
+    const seen: string[] = [];
+    assert.equal(await readSession(file, line => seen.push(line)), 2);
+    assert.deepEqual(seen, lines);
+  }
 });

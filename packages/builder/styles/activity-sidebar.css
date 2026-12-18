@@ -176,6 +176,18 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.activity-section-head .activity-crowd-toggle {
+  margin-left: auto;
+  padding: 1px var(--space-2);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.activity-section-head .activity-crowd-toggle[aria-pressed="true"] { color: var(--text-strong); background: var(--surface-raised); }
 .activity-summary-strip {
   margin: 0;
   display: grid;

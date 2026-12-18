@@ -228,3 +228,24 @@ test("the worker keeps messages across chunks and applies a scheduled decision a
   assert.deepEqual(landing.messages, [4, 38]);
   assert.equal(landing.frame.tick, 70);
 });
+
+test("jumping over a pass keeps earlier mind acts for the download until restart", () => {
+  const samples = Array.from({ length: 4 }, (_, tick) => ({
+    tick, sim_time: tick, variables: {}, occupancy: { home: ["a1"] }, transit: [],
+  }));
+  const posted: unknown[] = [];
+  const port: WorkerPort = { onmessage: null, postMessage: (msg) => posted.push(msg) };
+  attachLiveWorker(port, fakeEngines(samples));
+  port.onmessage!({ data: { type: "open", input: { ...baseInput, settings: { ...baseInput.settings, passTicks: 4 } } } });
+  port.onmessage!({ data: { type: "act", acts: [{ actor: "a1", act_id: "visit", to: "office" }] } });
+  port.onmessage!({ data: { type: "step" } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  const first = posted.at(-1);
+  assert.match(JSON.stringify(first), /visit/);
+  port.onmessage!({ data: { type: "seek", tick: 9 } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  assert.deepEqual(posted.at(-1), first);
+  port.onmessage!({ data: { type: "restart" } });
+  port.onmessage!({ data: { type: "applied-acts" } });
+  assert.deepEqual(posted.at(-1), { type: "applied-acts", acts: [] });
+});

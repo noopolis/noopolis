@@ -40,6 +40,7 @@ describe("a cafe scene on the scripted model", () => {
     const said: { agent: string; beat: number; text: string }[] = [];
     const post = (event: SocietyEvent): void => {
       if (event.kind === "say") said.push({ agent: event.agent, beat: event.beat, text: event.text });
+      if (event.kind === "say") acts.push(event.agent + " " + (event.verb ?? "says") + " at " + (event.spot ? "the " + event.spot : event.where) + ": “" + event.text + "”");
       if (event.kind !== "act") return;
       acts.push(event.agent + " " + event.text);
       if ("go" in event && event.go) going.add(event.agent);

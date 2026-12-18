@@ -13,11 +13,7 @@ import { localModelsPort } from "./local-models.ts";
 import { noteInWorld, saleNote } from "./world-notes.ts";
 import { agentRunModel, modelRef, readProviders, runModel, type ProvidersState, type RunModel } from "./model-providers.ts";
 
-export interface AgentMind {
-  body: AgentBody;
-  rules: AgentRules;
-  voice: boolean;
-}
+export interface AgentMind { body: AgentBody; rules: AgentRules; voice: boolean }
 
 /** An agent's mind with its defaults filled in: a mechanical body on fixed rules, silent. */
 export const agentMind = (society: Society, person: Person): AgentMind =>
@@ -45,8 +41,10 @@ export interface MindEvent {
   agent?: string;
   text?: string;
   reason?: string;
-  /** Where a "say" line was said, by name. */
+  /** Where a "say" line was said, by name, and the spot in it; how it was said (says, shouts, whispers). */
   where?: string;
+  spot?: string;
+  verb?: string;
   body?: string;
   beat?: number;
   phase?: "running" | "idle";

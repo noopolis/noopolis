@@ -4,7 +4,7 @@
 import { readAgentModel, societyNetworks, type Person, type Society } from "@noopolis/model";
 import { innerRunModel, ownRunModel, type MindEvent } from "../shared/index.ts";
 
-export interface MindLine { tick?: number | undefined; agent: string; text: string; kind: string }
+export interface MindLine { time?: string; tick?: number | undefined; agent: string; text: string; kind: string }
 
 export interface MindRun {
   /** "running" while minds are awake, "idle" otherwise; empty when no agent has a mind. */
@@ -12,10 +12,11 @@ export interface MindRun {
   note: string;
   /** Set when the minds wake: who cannot think, and why. */
   warning: string;
+  thinking: readonly string[];
   lines: readonly MindLine[];
 }
 
-export const NO_MINDS: MindRun = { phase: "", note: "", warning: "", lines: [] };
+export const NO_MINDS: MindRun = { phase: "", note: "", warning: "", thinking: [], lines: [] };
 
 /** The warning for a wake: LLM agents without a model, and inner minds with no chat model at all. */
 export function wakeWarning(missing: readonly string[], quiet: readonly string[]): string {
@@ -29,13 +30,26 @@ const quote = (text: string | undefined): string => "“" + (text ?? "") + "”"
 
 /** The run after one event from the mind worker; `name` turns an agent id into its name. */
 export function applyMindEvent(run: MindRun, event: MindEvent, name: (id: string) => string, tick?: number): MindRun {
-  if (event.kind === "state") return { ...run, phase: event.phase === "idle" ? "idle" : "running", note: event.note ?? run.note };
+  if (event.kind === "inner") return run;
+  if (event.kind === "state") {
+    const phase = event.phase === "idle" ? "idle" : "running";
+    let thinking = run.thinking;
+    const thinker = event.note === "thinking" || event.note === "thought" ? event.agent : undefined;
+    if (thinker) {
+      const who = name(thinker);
+      thinking = thinking.filter(person => person !== who);
+      if (event.note === "thinking") thinking = [...thinking, who];
+    }
+    const note = thinker ? run.note : event.note ?? run.note;
+    return { ...run, phase, note, thinking: phase === "idle" ? [] : thinking };
+  }
   const who = name(event.agent ?? "");
+  const reason = event.reason ? " (" + event.reason + ")" : "";
   const text = event.kind === "council" ? "inner council: followed " + (event.council?.winner || "no one") + " (" + (event.council?.pushes.map((push) => push.part).join(", ") ?? "") + " spoke)"
     : event.kind === "voice" ? quote(event.text)
-      : event.kind === "say" ? "says at " + (event.where ?? "") + ": " + quote(event.text)
-        : (event.text ?? "") + (event.reason ? " (" + event.reason + ")" : "");
-  return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind, ...(tick !== undefined && { tick }) }].slice(-30) };
+      : event.kind === "say" ? (event.verb ?? "says") + " at " + (event.spot ? "the " + event.spot : event.where ?? "") + ": " + quote(event.text) + reason
+        : (event.text ?? "") + reason;
+  return { ...run, lines: [...run.lines, { agent: who, text, kind: event.kind, ...(event.time && { time: event.time }), ...(tick !== undefined && { tick }) }].slice(-30) };
 }
 
 /** What the running minds were woken on; empty when nobody runs. A model picked or set up in Settings > Providers, a
@@ -47,4 +61,16 @@ export function mindRunKey(project: Society, minded: readonly Person[], narrator
     project.teams.map((team) => [team.id, team.bundles ?? null]), minded.map((person) =>
       [person.id, person.mind, readAgentModel(person), ownRunModel(person)?.ref ?? "", innerRunModel(project, person)?.ref ?? "", person.soul ?? "", person.seed ?? "",
         person.items ?? null, person.bank ?? null])]) : "";
+}
+
+/** The run after the session went back to `tick` (a reset, a jump into the past): lines from later ticks are gone. */
+export function rewound(run: MindRun, tick: number): MindRun {
+  return { ...run, thinking: [], lines: tick === 0 ? [] : run.lines.filter((line) => line.tick !== undefined && line.tick <= tick) };
+}
+
+/** Who is thinking, in a few words, or nothing while no mind is. */
+export function thinkingText(names: readonly string[]): string {
+  if (!names.length) return "";
+  const who = names.length > 2 ? names[0] + " and " + (names.length - 1) + " others" : names.join(" and ");
+  return who + (names.length > 1 ? " are" : " is") + " thinking";
 }

@@ -6,7 +6,7 @@ import { Card, Note, Section, Stack } from "@noopolis/ui/react";
 import { civicEventOf, lawTick, civicRecording, civicRoles, lawWhen, ruleSentence, rulesInForce, type LawEvent, type Society } from "@noopolis/model";
 import { createMentionResolver, feedText, FeedText, isMentionPart, type FeedPart } from "../shared/index.ts";
 import type { SessionInput } from "../../simulation/live/index.ts";
-import { sessionPlayback, type FrameReply, type LogLine } from "./live-log.ts";
+import { readSession, type FrameReply, type LogLine } from "./live-log.ts";
 
 export interface LawEntry { tick: number; event: LawEvent }
 
@@ -85,9 +85,9 @@ export function LawPanel({ project, live, tick }: LawPanelProps): React.JSX.Elem
   async function open(file: File | undefined): Promise<void> {
     if (!file) return;
     try {
-      const text = sessionPlayback(new Uint8Array(await file.arrayBuffer()));
-      const entries = civicRecording(project, text);
-      const last = text.trimEnd().split("\n").length - 1;
+      const entries: LawEntry[] = [];
+      const ticks = await readSession(file, line => entries.push(...civicRecording(project, line)));
+      const last = Math.max(0, ticks - 1);
       setReplay({ name: file.name, entries, last });
       setScrub(last);
       setProblem("");
