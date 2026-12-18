@@ -106,6 +106,7 @@ void main(){
   float shadowVis=1.;
   bool room=indoor && roomCount>0;
   vec3 lit=room ? albedo*roomLight(vPoint,N) : sunShade(albedo,N,false,shadowVis);
+  if(indoor && !room && nightGlow>0.) lit*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
   if(!room && nightGlow>0.){
     lit+=albedo*(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
   }

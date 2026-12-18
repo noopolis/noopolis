@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, groundTerrainFragmentShader } from "./ground-shader.ts";
+import { paintingFragmentShader } from "./painting-shader.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 
@@ -20,6 +21,16 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("ancientModelSurface(ink,lightPoint,N)");
     expect(sceneFragmentShader).toContain("vec3 lamps=ancient ? vec3(.42,.33,.26)*(.58+.18*clamp(N.y,0.,1.))");
     expect(sceneFragmentShader).toContain("sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.))");
+    expect(sceneFragmentShader).toContain("if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));");
+    expect(paintingFragmentShader).toContain("if(indoor && !room && nightGlow>0.) lit*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));");
+  });
+
+  it("assigns negative indoorPass to enclosed interior models without altering outdoor or cutaway passes", () => {
+    const materials = new SceneMaterials();
+    expect(materials.model(false, "solid").uniforms["indoorPass"]?.value).toBe(0);
+    expect(materials.model(false, "solid", 1, true).uniforms["indoorPass"]?.value).toBe(1);
+    expect(materials.model(false, "solid", 1, "enclosed").uniforms["indoorPass"]?.value).toBe(-1);
+    materials.dispose();
   });
 
   it("selects the Campanian room before modern shelves and keeps closed boards opaque", () => {

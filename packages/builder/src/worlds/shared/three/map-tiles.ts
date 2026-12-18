@@ -45,8 +45,8 @@ export interface TileLevel {
   // The coarser level whose tile draws in place of its children here until all of them in view are built.
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
-  readonly floor: number;
-  readonly ceiling: number;
+  readonly floor: number; readonly ceiling: number;
+  readonly indoor?: boolean;
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
@@ -279,7 +279,7 @@ export class MapTiles {
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
-      const tile = new MapTile(level, column, row, data, 10, this.source.groundFloats ?? 7);
+      const tile = new MapTile(level, column, row, data, 10, this.source.groundFloats ?? 7, !!this.source.levels[level]!.indoor);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;

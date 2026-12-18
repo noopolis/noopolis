@@ -37,10 +37,12 @@ export class MapTile {
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
   readonly props: readonly TileProp[];
+  readonly indoor: boolean;
   private data: TileData | null;
-  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
+  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7, indoor = false) {
     [this.level, this.column, this.row] = [level, column, row];
     this.data = data;
+    this.indoor = indoor;
     this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;

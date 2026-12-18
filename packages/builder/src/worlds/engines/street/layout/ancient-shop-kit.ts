@@ -34,9 +34,9 @@ export function shrine(m: CitySolids,x: number,y: number,z: number,w: number): v
 // The street face lies at z. The return runs away from the visitor.
 export function thermopolium(m: CitySolids,z: number,detail: boolean,fourSided=false): void {
   const stone = fourSided ? "#ddd4ba" : "#b44129";
-  const run = (x: number,d: number,w: number,l: number): void => {
-    m.box(x,0,z+d,w,.89,l,stone);
-    m.box(x,.89,z+d,w+.025,.105,l+.025,marble);
+  const run = (x: number,d: number,w: number,l: number,pad=0,lift=0): void => {
+    m.box(x,0,z+d,w+pad,.89,l+pad,stone);
+    m.box(x,.89,z+d,w+.025+pad,.105+lift,l+.025+pad,marble);
   };
   if (!detail) {
     run(.32,.33,3,.66);
@@ -44,6 +44,9 @@ export function thermopolium(m: CitySolids,z: number,detail: boolean,fourSided=f
     if (fourSided) { run(.32,2.82,3,.64); run(-.84,1.2,.68,1.08); }
     return;
   }
+  run(.32,.33,3,.66,.004,.004);
+  run(1.48,1.58,.68,1.84,.003,.0035);
+  if (fourSided) { run(.32,2.82,3,.64,.004,.004); run(-.84,1.2,.68,1.08,.003,.0035); }
   const holes = [[-.78,.33],[-.04,.33],[.68,.33],[1.49,.79],[1.49,1.65]];
   if (fourSided) holes.push([-.83,1.11],[.38,2.83]);
   for (const [x,d] of holes) {
