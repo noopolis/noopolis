@@ -85,6 +85,11 @@ export const POMPEII_LANDMARK_IDS: readonly { id: string; name: string; builder:
   { id: "bakery-modestus", name: "Bakery of Modestus", builder: "pompeii/bakery-modestus" },
   { id: "fullonica-stephanus", name: "Fullonica of Stephanus", builder: "pompeii/fullonica-stephanus" },
   { id: "thermopolium-placidus", name: "Thermopolium of Vetutius Placidus", builder: "pompeii/thermopolium-placidus" },
+  { id: "temple-of-venus", name: "Temple of Venus", builder: "pompeii/temple-of-venus" },
+  { id: "central-baths", name: "Central Baths", builder: "pompeii/central-baths" },
+  { id: "palaestra-baths", name: "Balneae et palaestra", builder: "pompeii/palaestra-baths" },
+  { id: "samnite-palaestra", name: "Area et porticus of Vibius Vinicus", builder: "pompeii/samnite-palaestra" },
+  { id: "triangular-forum", name: "Triangular Forum", builder: "pompeii/triangular-forum" },
   ...POMPEII_GATE_SPECS.map((g) => ({ id: g.id, name: g.name, builder: "pompeii/city-gate" })),
 ];
 

@@ -96,6 +96,9 @@ export const PBMP_LANDMARKS: Readonly<Record<string, { name: string; use: Buildi
   "r1-i8-p9": { name: "Thermopolium of Vetutius Placidus", use: "shop", heightDm: 62, roof: "gabled" },
   "r9-i11-p2": { name: "Caupona of Asellina", use: "shop", heightDm: 60, roof: "gabled" },
   "r9-i4-p5": { name: "Central Baths", use: "civic", heightDm: 96, roof: "flat" },
+  "r8-i2-p23": { name: "Balneae et palaestra", use: "civic", heightDm: 92, roof: "hipped" },
+  "r8-i7-p29": { name: "Area et porticus of Vibius Vinicus", use: "civic", heightDm: 78, roof: "gabled" },
+  "r8-i7-p30": { name: "Triangular Forum", use: "civic", heightDm: 85, roof: "gabled" },
   "r5-i5-p3": { name: "House of the Gladiators", use: "civic", heightDm: 72, roof: "hipped" },
 };
 

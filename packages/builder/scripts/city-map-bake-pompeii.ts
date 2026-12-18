@@ -25,6 +25,7 @@ import {
 } from "./city-map-bake-pompeii-geo.ts";
 import { bakePompeiiTerrainAndHorizon } from "./city-map-bake-pompeii-terrain.ts";
 import { appendSuburbanGateWays } from "./city-map-bake-pompeii-ager.ts";
+import { centerWaysInCorridors } from "./city-map-bake-pompeii-ways.ts";
 
 const pbmpDir = new URL("../../../.local/pompeii-pbmp/", import.meta.url).pathname;
 const osmPath = new URL("../../../.local/osm/pompeii/raw.json", import.meta.url).pathname;
@@ -131,7 +132,8 @@ for (const spec of OSM_MONUMENT_SPECS) {
 const parcelRings: RingEntry[] = [];
 for (const p of props) {
   const ring = simplifyRing(projectLonLatRing(p.ring, proj), 0.14);
-  if (ring.length < 3 || Math.abs(ringArea2(ring)) < 1.2) continue;
+  // Keep small attested parcels down to ~4.6 m2 (e.g. VII.4.42 at 6.97 m2) while filtering sub-4 m2 slivers.
+  if (ring.length < 3 || Math.abs(ringArea2(ring)) < 0.8) continue;
   if (!insideRing(centroid(ring), outline)) continue;
   const open = OPEN_COVERS[p.id];
   if (open) {
@@ -146,7 +148,9 @@ for (const p of props) {
         }
       }
     }
-    continue;
+    // Emit Triangular Forum (r8-i7-p30) as both its open piazza cover and its colonnaded temple landmark;
+    // keep the Forum plaza (r7-i8-p1) open without a covering building shell.
+    if (p.id !== "r8-i7-p30") continue;
   }
   if (/^market garden/i.test(p.desc) && p.areaSqm > 600) {
     covers.push({ kind: "garden", rings: [ring] });
@@ -198,12 +202,27 @@ for (const g of POMPEII_GATE_SPECS) {
   const hw = marina ? marinaDepth / (2 * CITY_UNIT) : 2.6, hd = marina ? marinaWidth / (2 * CITY_UNIT) : 1.9;
   const advance = marina ? 9 / CITY_UNIT : 0;
   const cx = gx + ux * advance, cz = gz + uz * advance;
-  const ring = ensureCCW([
-    [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
-    [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
-    [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
-    [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
-  ]);
+  // Porta Marina spans Via Marina with a vaulted open carriage passage between two 1.2 m side bastions:
+  // emit an open-ended C-shaped ground footprint sharing the exact 34.3 m x 10.3 m outer corners so
+  // landmarkFrame() stays identical while Via Marina passes cleanly through the gate vault.
+  const wallT = 1.2 / CITY_UNIT, endT = 0.6 / CITY_UNIT;
+  const ring = marina
+    ? ensureCCW([
+      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+      [cx + ux * hw - vx * (hd - wallT), cz + uz * hw - vz * (hd - wallT)],
+      [cx - ux * (hw - endT) - vx * (hd - wallT), cz - uz * (hw - endT) - vz * (hd - wallT)],
+      [cx - ux * (hw - endT) + vx * (hd - wallT), cz - uz * (hw - endT) + vz * (hd - wallT)],
+      [cx + ux * hw + vx * (hd - wallT), cz + uz * hw + vz * (hd - wallT)],
+      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+    ])
+    : ensureCCW([
+      [cx - ux * hw - vx * hd, cz - uz * hw - vz * hd],
+      [cx + ux * hw - vx * hd, cz + uz * hw - vz * hd],
+      [cx + ux * hw + vx * hd, cz + uz * hw + vz * hd],
+      [cx - ux * hw + vx * hd, cz - uz * hw + vz * hd],
+    ]);
   buildings.push({ rings: [ring], use: "civic", roof: "flat", heightDm: 102, baseDm: 0, year: 79, name: g.name });
   recordLandmark(g.name, ring);
   pushBox(ring);
@@ -309,6 +328,11 @@ for (const el of osm.elements) {
   }
   flush();
 }
+const corridorSummary = centerWaysInCorridors(ways, ways.length, [...parcelRings, ...osmMonumentRings]);
+console.log(
+  `Corridor centering: adjusted ${corridorSummary.adjustedWays} ways ` +
+  `(${corridorSummary.movedVertices} vertices, ${corridorSummary.movedJunctions} junctions)`,
+);
 const widthSummary = applyMeasuredStreetWidths(ways, ways.length, parcelRings);
 console.log(
   `Street widths: ${widthSummary.measuredWayCount} ways measured from P-LOD (${widthSummary.measuredStreetNames.length} named streets), ` +
