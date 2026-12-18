@@ -71,13 +71,20 @@ export function paintTilePaintings(
   materials: SceneMaterials,
   emit: (geometry: BufferGeometry, material: Material) => void,
 ): void {
-  if (backdrop.paintings) materials.ensurePaintings(renderer, backdrop.paintings);
   let opaqueMat: ReturnType<SceneMaterials["painting"]> | null = null;
   let decalMat: ReturnType<SceneMaterials["painting"]> | null = null;
+  let ensured = false;
+  const ensure = (): void => {
+    if (!ensured && backdrop.paintings) {
+      ensured = true;
+      materials.ensurePaintings(renderer, backdrop.paintings);
+    }
+  };
   for (const { tile, fade = 1 } of backdrop.tiles) {
     if (!fade || !tile.paintings) continue;
     const ranges = tiles.get(tile)?.[3];
     if (!ranges) continue;
+    ensure();
     opaqueMat ??= materials.painting(false);
     emit(ranges.range(0, tile.paintings), materials.faded(opaqueMat, fade));
   }
@@ -85,6 +92,7 @@ export function paintTilePaintings(
     if (!fade || !tile.decals) continue;
     const ranges = tiles.get(tile)?.[4];
     if (!ranges) continue;
+    ensure();
     decalMat ??= materials.painting(true);
     emit(ranges.range(0, tile.decals), materials.faded(decalMat, fade));
   }
