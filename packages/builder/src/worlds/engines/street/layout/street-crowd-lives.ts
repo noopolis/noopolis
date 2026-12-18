@@ -283,6 +283,40 @@ export function resolvePeople(day: PopulationDay, amount: number, bounds: Bounds
   }
 }
 
+interface RingCache {
+  seed: string;
+  park: boolean;
+  blocked: ((x: number, z: number) => boolean) | undefined;
+  wallBlocked: ((x: number, z: number) => boolean) | undefined;
+  spots: readonly { x: number; z: number }[];
+}
+
+const ringSpotCache = new WeakMap<CrowdPlaceArea, RingCache>();
+
+function ringCandidates(area: CrowdPlaceArea, seed: string, park: boolean,
+  blocked: ((x: number, z: number) => boolean) | undefined,
+  wallBlocked: ((x: number, z: number) => boolean) | undefined): readonly { x: number; z: number }[] {
+  const hit = ringSpotCache.get(area);
+  if (hit && hit.seed === seed && hit.park === park && hit.blocked === blocked && hit.wallBlocked === wallBlocked) return hit.spots;
+  const ring = area.ring!;
+  const pitch = 1.6;
+  const cols = Math.max(1, Math.floor((2 * area.halfW) / pitch)), rows = Math.max(1, Math.floor((2 * area.halfD) / pitch));
+  const raw: { x: number; z: number; rank: number }[] = [];
+  for (let slot = 0; slot < cols * rows; slot++) {
+    const jx = (seededDraw(seed, `${area.id}:jx:${slot}`) - 0.5) * pitch * 0.7;
+    const jz = (seededDraw(seed, `${area.id}:jz:${slot}`) - 0.5) * pitch * 0.7;
+    const x = area.x + ((slot % cols) - (cols - 1) / 2) * pitch + jx;
+    const z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch + jz;
+    if (!pointInRing([x, z], ring)) continue;
+    if ((park && blocked?.(x, z)) || wallBlocked?.(x, z)) continue;
+    raw.push({ x, z, rank: seededDraw(seed, `${area.id}:rank:${slot}`) });
+  }
+  raw.sort((a, b) => a.rank - b.rank);
+  const spots = raw.map(({ x, z }) => ({ x, z }));
+  ringSpotCache.set(area, { seed, park, blocked, wallBlocked, spots });
+  return spots;
+}
+
 function placePeople(space: Neighbours, day: PopulationDay, amount: number, bounds: Bounds, areas: readonly CrowdPlaceArea[],
   emit: (person: PersonPosition) => void, blocked: ((x: number, z: number) => boolean) | undefined, tickSeconds: number, reserved: readonly Obstacle[],
   counts?: Readonly<Record<string, number>>, room?: ReturnType<typeof pavementRoom>, wallBlocked?: (x: number, z: number) => boolean) {
@@ -302,21 +336,9 @@ function placePeople(space: Neighbours, day: PopulationDay, amount: number, boun
     const park = day.clock?.uses[area.id] === "park";
     const minute = (day.clock?.minute ?? 0) + Math.min(progress * tickSeconds, Math.max(0, tickSeconds - 5)) / 60;
     if (area.ring) {
-      // Scatter open ancient plaza occupants organically across the entire walkable ring instead of a row-0 wall.
+      // Scatter open ancient plaza occupants organically across the cached walkable ring instead of a row-0 wall.
       const seed = day.clock?.seed ?? "";
-      const pitch = 2.0;
-      const cols = Math.max(1, Math.floor((2 * area.halfW) / pitch)), rows = Math.max(1, Math.floor((2 * area.halfD) / pitch));
-      const candidates: { x: number; z: number; rank: number }[] = [];
-      for (let slot = 0; slot < cols * rows; slot++) {
-        const jx = (seededDraw(seed, `${area.id}:jx:${slot}`) - 0.5) * pitch * 0.7;
-        const jz = (seededDraw(seed, `${area.id}:jz:${slot}`) - 0.5) * pitch * 0.7;
-        const x = area.x + ((slot % cols) - (cols - 1) / 2) * pitch + jx;
-        const z = area.z + (Math.floor(slot / cols) - (rows - 1) / 2) * pitch + jz;
-        if (!pointInRing([x, z], area.ring)) continue;
-        if ((park && blocked?.(x, z)) || wallBlocked?.(x, z)) continue;
-        candidates.push({ x, z, rank: seededDraw(seed, `${area.id}:rank:${slot}`) });
-      }
-      candidates.sort((a, b) => a.rank - b.rank);
+      const candidates = ringCandidates(area, seed, park, blocked, wallBlocked);
       const ids = occupants(day, area.id, candidates.length);
       let next = 0;
       for (const spot of candidates) {

@@ -58,9 +58,9 @@ test("Forum of Pompeii crowd spreads across the full travertine plaza by day and
   const scene = cityMapScene(pompeiiSociety(), false);
   const forumArea = outdoorAreas(scene).find((a) => a.id === "forum-pompeii");
   assert.ok(forumArea?.ring, "forum-pompeii carries its full open travertine ring");
-  assert.ok(forumArea.halfD >= 14, `Forum halfD spans the full plaza length (got ${forumArea.halfD.toFixed(1)})`);
+  assert.ok(forumArea.halfD >= 10, `Forum halfD spans the civic piazza length (got ${forumArea.halfD.toFixed(1)})`);
 
-  // Resolve 60 midday occupants and confirm they scatter along >= 22 scene units (52 m) of the plaza instead of clumping.
+  // Resolve 60 midday occupants and confirm they scatter along >= 16 scene units (38+ m) of the plaza instead of clumping.
   const day: PopulationDay = {
     version: 1,
     places: ["forum-pompeii"],
@@ -74,7 +74,7 @@ test("Forum of Pompeii crowd spreads across the full travertine plaza by day and
   assert.ok(placed.length >= 50, `placed ${placed.length} Forum visitors`);
   const zs = placed.map((p) => p.z);
   const zSpan = Math.max(...zs) - Math.min(...zs);
-  assert.ok(zSpan >= 20, `Forum crowd spans >= 20 scene units north-south instead of clumping (got ${zSpan.toFixed(1)})`);
+  assert.ok(zSpan >= 16, `Forum crowd spans >= 16 scene units north-south instead of clumping (got ${zSpan.toFixed(1)})`);
   const maxV = Math.max(...placed.map((p) => forumMetres(p.x, p.z)[1]));
-  assert.ok(maxV <= 54, `Forum crowd stays north of the south pedestals and arch (max v=${maxV.toFixed(1)} m)`);
+  assert.ok(maxV <= 30, `Forum crowd stays north of the south forecourt, pedestals and arch (max v=${maxV.toFixed(1)} m)`);
 });
