@@ -41,6 +41,7 @@ export interface TileLevel {
   // Canvas pixels per unit from which, and up to which, the level draws.
   readonly from: number;
   readonly until?: number;
+  readonly maxEyeY?: number;
   // The coarser level whose tile draws in place of its children here until all of them in view are built.
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
@@ -204,6 +205,7 @@ export class MapTiles {
           }
         }
       }
+      if (eye && level.maxEyeY !== undefined && (eye.eye[1] ?? 0) > level.maxEyeY) return;
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       levels.add(index);
