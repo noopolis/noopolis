@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { strFromU8, unzipSync } from "fflate";
 import { test } from "vitest";
 import { crcCombine, DeflateSpool, writeZip } from "./run-zip.ts";
@@ -33,6 +34,19 @@ test("a streamed ZIP64 archive reads back file for file, from text and from defl
   assert.equal(strFromU8(files["noopolis/session.jsonl"]!), "{\"head\":true}\n" + lines.join("") + "{\"tail\":true}\n");
   assert.equal(strFromU8(files["world/empty.json"]!), "");
   assert.equal(strFromU8(files["world-input/Simfile"]!), "name: tiny\n");
+});
+
+test("sealing across 4 MiB preserves the final deflate bytes with and without a following part", async () => {
+  // Deterministic noise compresses to just under 4 MiB until seal flushes the last 8,000 bytes.
+  const text = createHash("shake256", { outputLength: 4_070_000 }).digest("base64");
+  for (const tail of ["", "next part"]) {
+    const spool = new DeflateSpool();
+    spool.write(text.slice(0, -8000));
+    spool.write(text.slice(-8000));
+    const { bytes, pieces } = await zipped([{ path: "record", parts: tail ? [spool, tail] : [spool] }]);
+    assert.ok(pieces > 1, "compressed data crosses the piece boundary");
+    assert.ok(Buffer.from(text + tail).equals(unzipSync(bytes).record!));
+  }
 });
 
 test("checksums of two pieces combine into the checksum of both", async () => {

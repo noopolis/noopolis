@@ -63,11 +63,12 @@ export class DeflateSpool implements RecordSpool {
   #crc = 0;
   #sealed = false;
   constructor() {
-    this.#deflate = new Deflate({ level: 1 }, (data) => {
-      this.#pending.push(data);
-      this.#pendingSize += data.length;
-      if (this.#pendingSize >= PIECE) this.#keep();
-    });
+    this.#deflate = new Deflate({ level: 1 }, (data) => this.#append(data));
+  }
+  #append(data: Uint8Array): void {
+    this.#pending.push(data);
+    this.#pendingSize += data.length;
+    if (this.#pendingSize >= PIECE) this.#keep();
   }
   #keep(): void {
     if (this.#pendingSize) this.#blobs.push(new Blob(this.#pending as BlobPart[]));
@@ -93,7 +94,7 @@ export class DeflateSpool implements RecordSpool {
       this.#deflate.flush();
       const state: unknown = Reflect.get(this.#deflate, "s");
       const held = Number(state && typeof state === "object" ? Reflect.get(state, "r") : 0) || 0, bits = held & 7;
-      this.#pending.push(new Uint8Array([...(bits ? [held >> 3] : []), ...(bits === 0 || bits > 5 ? [0] : []), 0, 0, 0xff, 0xff]));
+      this.#append(new Uint8Array([...(bits ? [held >> 3] : []), ...(bits === 0 || bits > 5 ? [0] : []), 0, 0, 0xff, 0xff]));
     }
     this.#keep();
     const blobs = this.#blobs;
