@@ -82,6 +82,18 @@ test("zero attested Pompeii parcels are hidden by fortification walls or settle"
     const b = map.buildings.find((x) => x.name === name);
     assert.ok(b && !b.hidden, `attested parcel ${name} is present and visible`);
   }
+  const portaMarina = map.buildings.find((b) => b.name === "Porta Marina");
+  assert.ok(portaMarina && !portaMarina.hidden, "Porta Marina is present and visible");
+  const blockingWalls = map.buildings.filter((b) => {
+    if (b.hidden || b.use !== "ruin" || b.name) return false;
+    const [cx, cz] = b.centre;
+    return cx < portaMarina.centre[0] && cz > portaMarina.centre[1] - 12 && Math.hypot(cx - portaMarina.centre[0], cz - portaMarina.centre[1]) < 40;
+  });
+  assert.equal(
+    blockingWalls.length,
+    0,
+    `generated wall segments block the west approach to Porta Marina: ${blockingWalls.map((b) => `#${b.index}`).join(", ")}`,
+  );
 });
 
 test("labels, Via Marina extent, and P-LOD measured street widths are baked", () => {
