@@ -69,11 +69,11 @@ const seatedPose = (posture: Posture): boolean => posture === "seated" || postur
 function torso(mesh: MeshSink, cut: Cut, trim: number): void {
   if (!cut.top) return;
   if (cut.toga) {
-    // Drape ancient tunic shell clearly outside the GLB robot torso (+/-0.163 in X) so the chassis never pokes through.
+    // Drape ancient tunic shell clearly outside the GLB robot's rounded-box torso so corners never poke through.
     shell(mesh, "y", [
-      [-.004, .44, 0, .174, .198 * trim], [-.002, .525, 0, .184, .212 * trim],
-      [0, .649, 0, .186, .224 * trim], [-.004, .725, 0, .178, .214 * trim], [-.006, .775, 0, .112, .154 * trim],
-    ], cut.top, 12, .67);
+      [-.004, .44, 0, .188, .212 * trim], [-.002, .525, 0, .196, .222 * trim],
+      [0, .649, 0, .198, .226 * trim], [-.004, .725, 0, .192, .222 * trim], [-.006, .775, 0, .125, .165 * trim],
+    ], cut.top, 12, .5);
   } else {
     shell(mesh, "y", [
       [-.014, .44, 0, .128, .162 * trim], [-.008, .525, 0, .152, .19 * trim],
@@ -110,13 +110,14 @@ function sleeves(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void
 function standingLower(mesh: MeshSink, cut: Cut, trim: number): void {
   if (cut.skirt) {
     const hem = cut.hem ?? .25, flare = 1 + (.44 - hem) * .55;
-    const waistRx = cut.toga ? .176 : .13, waistX = cut.toga ? -.004 : -.016;
-    const midRx = cut.toga ? Math.max(.176, .13 * (1 + flare) / 2) : .13 * (1 + flare) / 2;
-    const hemRx = cut.toga ? Math.max(.182, .125 * flare) : .125 * flare;
+    const waistRx = cut.toga ? .19 : .13, waistX = cut.toga ? -.004 : -.016;
+    const waistRz = cut.toga ? .212 * trim : .19 * trim;
+    const midRx = cut.toga ? Math.max(.192, .13 * (1 + flare) / 2) : .13 * (1 + flare) / 2;
+    const hemRx = cut.toga ? Math.max(.196, .125 * flare) : .125 * flare;
     shell(mesh, "y", [
-      [waistX, hem, 0, hemRx, .19 * flare * trim], [waistX, (hem + .46) / 2, 0, midRx, .19 * trim],
-      [waistX, .47, 0, waistRx, .19 * trim],
-    ], cut.skirt, 12, .7);
+      [waistX, hem, 0, hemRx, .19 * flare * trim], [waistX, (hem + .46) / 2, 0, midRx, waistRz],
+      [waistX, .47, 0, waistRx, waistRz],
+    ], cut.skirt, 12, cut.toga ? .5 : .7);
   }
   if (cut.trousers) for (const side of [-1, 1]) {
     const z = side * .136 * (trim > 1 ? 1.13 : 1);
@@ -149,9 +150,9 @@ function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   if (!cut.toga) return;
   const zl = -.19 * trim, zr = .185 * trim;
   const drapeX = (sign: number, z: number, extra = 0): number => {
-    const u = Math.min(1, Math.abs(z) / (.225 * trim));
-    // Follow the torso's curved cross-section outside both the GLB chassis (+/-0.163) and tunic (+/-0.186).
-    const r = .196 - .016 * u * u + extra;
+    const u = Math.min(1, Math.abs(z) / (.226 * trim));
+    // Follow the squircle tunic outside both the GLB chassis corners and tunic (+/-0.198).
+    const r = .208 - .012 * u * u + extra;
     return sign * r;
   };
   for (const sign of [1, -1] as const) {
