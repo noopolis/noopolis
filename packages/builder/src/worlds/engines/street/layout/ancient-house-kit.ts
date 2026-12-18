@@ -15,6 +15,8 @@ export interface HouseFinish {
   storey?: number;
   rich?: boolean;
   plaster?: string;
+  // Interior doorway lintel height (metres); vaulted rooms like the Lupanar set this below the vault springing.
+  lintel?: number;
 }
 
 const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", dark = "#382723";
@@ -113,7 +115,7 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
     for (const [a,b] of cuts.sort((l,r) => l[0]-r[0])) {
       if (b<=from) continue;
       solid(from,a);
-      const lintel = base+(exterior ? 2.72 : 2.56);
+      const lintel = base+(exterior ? 2.72 : (finish.lintel ?? 2.56));
       if (exterior && !base) band(Math.max(a,from),b,-6.5,0,"#a19581");
       band(Math.max(a,from),b,lintel,top,paint);
       if (!exterior) band(Math.max(a,from),b,lintel,lintel+.14,wood,.012);

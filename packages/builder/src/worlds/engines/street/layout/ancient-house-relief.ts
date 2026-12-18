@@ -6,7 +6,7 @@ import { nearestOnRing } from "./city-map-plane.ts";
 
 const tuff = ["#928374","#958778","#837765"];
 const brick = ["#995641","#ae6650","#c47855"];
-export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
+export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean,doorHeight = 2.63): void {
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
     const {at,normal} = nearestOnRing([x,z],plan.plot);
@@ -17,21 +17,22 @@ export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
       m.box(a,y,b,width,h,d,paint,yaw);
     };
     m.tag(plan.id+"/"+id+"/jambs");
-    block(0,2.63,0,w+.68,.21,.36,"#774529");
-    block(0,2.84,0,w+.81,.095,.46,tuff[0]!);
+    block(0,doorHeight,0,w+.68,.21,.36,"#774529");
+    block(0,doorHeight+.21,0,w+.81,.095,.46,tuff[0]!);
+    const courses = Math.max(4,Math.round(doorHeight/.33)), leafH = Math.max(1.8,doorHeight-.14);
     for (const side of [-1,1]) {
       const u = (w/2+.24)*side;
-      block(u,0,0,.32,2.64,.32,"#746756");
-      for (let i=0;i<8;i++) {
-        const y = i*.33;
+      block(u,0,0,.32,doorHeight+.01,.32,"#746756");
+      for (let i=0;i<courses;i++) {
+        const y = i*(doorHeight/courses), stepH = doorHeight/courses;
         if (mixed && i%2) {
-          for (let j=0;j<4;j++) block(u,y+.082*j,0,.39,.069,.37,brick[(j+i)%3]!);
-        } else block(u,y,0,.38,.319,.36,tuff[(i+side+6)%tuff.length]!);
+          for (let j=0;j<4;j++) block(u,y+(stepH/4)*j,0,.39,stepH/4-.013,.37,brick[(j+i)%3]!);
+        } else block(u,y,0,.38,stepH-.011,.36,tuff[(i+side+6)%tuff.length]!);
       }
       if (w>2.3) continue;
       // Open leaves sit along the passage. Dark studs hold two rails against vertical planks.
-      for (let j=0;j<5;j++) block(side*(w*.5-.035),.05,.23+j*w*.095,.074,2.49,w*.09,"#885034");
-      for (const h of [.31,1.24,2.21]) {
+      for (let j=0;j<5;j++) block(side*(w*.5-.035),.05,.23+j*w*.095,.074,leafH,w*.09,"#885034");
+      for (const h of [.31,leafH*.5,leafH-.28]) {
         block(side*(w*.5-.089),h,.21+w*.2,.04,.125,w*.45,"#73432d");
         for (const d of [.27,.21+w*.37]) block(side*(w*.5-.12),h+.032,d,.03,.067,.067,"#bc8442");
       }

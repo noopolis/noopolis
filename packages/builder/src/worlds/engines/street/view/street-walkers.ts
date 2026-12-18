@@ -21,7 +21,7 @@ import type { StreetPose } from "../three/street-movement.ts";
 import { placeRiders } from "../layout/street-cycle-riders.ts";
 import { ROAD_Y } from "../layout/city-map-levels.ts";
 import type { StreetCut } from "./street-playback-types.ts";
-import { outdoorAreas, parkDog } from "./park-activity.ts";
+import { ancientWallBlock, outdoorAreas, parkDog } from "./park-activity.ts";
 import { populationVisuals } from "./street-walker-visuals.ts";
 import { hashId, MAX_VEHICLE_DOTS, ROAD_DOT_MODES, roadDotGroup, roadVehicleLod, vehicleCabinHalfLength } from "./street-vehicle-dots.ts";
 
@@ -115,6 +115,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
     : city.streetPaths?.roads.length ? city.streetPaths.roads
     : city.streetPaths?.road.edges.map(edge => ({ points: [edge.from, edge.to], halfWidth: 2.4 })) ?? [];
   const offCarriageway = carriagewayBlock(roads);
+  const wallBlocked = ancientWallBlock(city);
   let room: ReturnType<typeof pavementRoom> | undefined;
   let crowdIndex: CrowdWalkIndex | null = null;
   let dotCapacity = INITIAL_DOT_CAPACITY;
@@ -349,7 +350,7 @@ export function createStreetWalkers(city: StreetScene, project: Society): Street
           const group = groupCycle[hashId(id) % groupCycle.length] ?? "blue";
           const stride = person.stride ?? 0;
           pushWalker(spot(x, y, z, heading, stride), group, id, false, moving, undefined, 1, false, false, activity);
-        }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []));
+        }, offCarriageway, tickSeconds, reserved, crowd.at, room ??= pavementRoom(city.streetPaths?.walkways ?? []), wallBlocked);
       } else if (walkCrowd && (needStreets || (openArea && !outdoorIds.has(openArea.id) && (walkCrowd.at[openArea.id] ?? 0) > 0))) {
         const idx = getCrowdIndex(needStreets);
         const groundY = idx.polylines[0]?.points[1] ?? openArea?.y ?? 0.33;

@@ -11,6 +11,7 @@ import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
@@ -64,6 +65,11 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const serviceStops = service && staffStop
       ? { stand: [service.stand[0], stayY, service.stand[1]] as Point3, staff: [staffStop[0], stayY, staffStop[1]] as Point3 }
       : undefined;
+    const openRing = !site.building && place.kind === "park" && map.city === "pompeii"
+      ? (place.id === "forum-pompeii"
+        ? [forumPoint(-14.5, -16), forumPoint(9.5, -16), forumPoint(9.5, 68), forumPoint(-14.5, 68)]
+        : ring)
+      : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),
@@ -73,6 +79,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       entrance, anchor: (inLandmark && footprint && floorAnchor(footprint.frame, at)) || [at[0], top + .4, at[1]], unitSites: [],
       ...(finish && { finish }), ...(inLandmark && noRoofName && { unlettered: true }),
       ...(serviceStops && { serviceStops }),
+      ...(openRing && { openRing }),
       ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest, parkPaths: rest.map((at): [Point3, Point3] => [[stay[0], stayY, stay[1]], at]) }),
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);

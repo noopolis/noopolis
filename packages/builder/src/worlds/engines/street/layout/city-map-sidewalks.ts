@@ -278,8 +278,8 @@ export function buildSidewalkNetwork(
         const q = d.shifted[i]!, orig = d.points[i]!;
         if (!obstacles.inBuilding(q[0], q[1]) && !obstacles.inWater(q[0], q[1]) && !obstacles.inOtherRoad(q[0], q[1], d.wayIndex)) continue;
         const dx = q[0] - orig[0], dz = q[1] - orig[1], cur = Math.hypot(dx, dz) || 1;
-        const minOff = d.half + 0.22;
-        for (const frac of [0.85, 0.72, 0.6]) {
+        const minOff = d.half + (map?.hasTerrain ? 0.14 : 0.22);
+        for (const frac of map?.hasTerrain ? [0.85, 0.72, 0.6, 0.45, 0.3] : [0.85, 0.72, 0.6]) {
           const nextOff = Math.max(minOff, cur * frac);
           const cx = orig[0] + (dx / cur) * nextOff, cz = orig[1] + (dz / cur) * nextOff;
           if (!obstacles.inBuilding(cx, cz) && !obstacles.inWater(cx, cz) && !obstacles.inOtherRoad(cx, cz, d.wayIndex)) {

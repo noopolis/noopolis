@@ -1,4 +1,6 @@
 import type { TrafficPose } from "../../../shared/three/index.ts";
+import { cityMap } from "../layout/city-map-data.ts";
+import { SidewalkObstacles } from "../layout/city-map-sidewalk-obstacles.ts";
 import type { CrowdPlaceArea } from "../layout/street-crowd-index.ts";
 import type { StreetScene } from "../layout/street-scene.ts";
 
@@ -7,12 +9,35 @@ export function outdoorAreas(city: StreetScene): CrowdPlaceArea[] {
   for (const building of city.buildings.values()) {
     if (building.kind !== "park") continue;
     const y = building.stay?.[1] ?? building.entrance[1] ?? 0.33;
-    const halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
-    const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - building.x) <= halfW + 8 && Math.abs(seat.z - building.z) <= halfD + 8);
-    areas.push({ id: building.id, x: building.x, y, z: building.z, halfW, halfD,
+    let x = building.x, z = building.z;
+    let halfW = Math.max(2, building.shell.width * 0.42), halfD = Math.max(2, building.shell.depth * 0.42);
+    if (building.openRing && building.openRing.length >= 3) {
+      let l = Infinity, r = -Infinity, n = Infinity, f = -Infinity;
+      for (const [px, pz] of building.openRing) {
+        if (px < l) l = px;
+        if (px > r) r = px;
+        if (pz < n) n = pz;
+        if (pz > f) f = pz;
+      }
+      x = (l + r) / 2;
+      z = (n + f) / 2;
+      halfW = Math.max(2, (r - l) / 2);
+      halfD = Math.max(2, (f - n) / 2);
+    }
+    const seats = (city.bleachers ?? []).filter((seat) => Math.abs(seat.x - x) <= halfW + 8 && Math.abs(seat.z - z) <= halfD + 8);
+    areas.push({ id: building.id, x, y, z, halfW, halfD,
+      ...(building.openRing && { ring: building.openRing }),
       ...(building.parkBenches && { benches: building.parkBenches }), ...(seats.length ? { seats } : {}) });
   }
   return areas;
+}
+
+// Building-wall clearance predicate for sloped ancient streets so lateral sidewalk spread never embeds a walker in a facade.
+export function ancientWallBlock(city: StreetScene): ((x: number, z: number) => boolean) | undefined {
+  if (city.mapCity !== "pompeii") return undefined;
+  const map = cityMap("pompeii");
+  const obstacles = new SidewalkObstacles([], map);
+  return (x: number, z: number): boolean => obstacles.inBuilding(x, z);
 }
 
 // One of the two park benches has room beside it for a companion. The dog is

@@ -43,6 +43,8 @@ export interface CrowdPlaceArea {
   // Authored treads inside this square. A share of the standing crowd uses these instead of the plaza knots.
   readonly benches?: readonly { x: number; y: number; z: number; heading: number }[];
   readonly seats?: readonly { readonly x: number; readonly y: number; readonly z: number }[];
+  // Optional walkable polygon for tilted ancient squares so spots cover the full plaza instead of an axis box.
+  readonly ring?: readonly (readonly [number, number])[];
 }
 
 export interface CrowdWalkIndex {
