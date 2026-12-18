@@ -117,6 +117,28 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Sergia Valeria", stratum: "M", role: "Potter & Lampmaker", place: "subura-macellum", mode: "Walk", trait: "Inventive", civicRole: "civis", fountain: "forum-boarium" },
     { name: "Eros (Freedman)", stratum: "C", role: "Tiber Bridge Client", place: "theatre-marcellus", mode: "Walk", trait: "Curious", civicRole: "civis", patronHome: "domus-aurelii", baths: true },
   ] },
+
+  // --- Campus Martius & Via Lata (Regio IX & W. Regio VII) ---
+  { id: "insula-aracoeli", name: "Insula dell'Ara Coeli", district: "campus-martius", address: "Via Lata South 4", kind: "insula", members: [
+    { name: "Marcus Vipsanius Librarius", stratum: "M", role: "Saepta Bookseller", place: "cm-saepta-julia", mode: "Walk", trait: "Curious", civicRole: "civis", baths: true },
+    { name: "Vipsania Marcia", stratum: "M", role: "Fullery Overseer", place: "cm-fullonica", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "cm-circus-flaminius" },
+    { name: "Gaius Cossutius Marmorarius", stratum: "M", role: "Marble Sculptor", place: "cm-marble-yards", mode: "Walk", trait: "Inventive", civicRole: "civis", baths: true },
+  ] },
+  { id: "insula-giulio-romano", name: "Insula Via Giulio Romano", district: "campus-martius", address: "Vicus Pallacinae 12", kind: "insula", members: [
+    { name: "Titus Statilius Annonarius", stratum: "S", role: "Annona Grain Clerk", place: "cm-porticus-minucia", mode: "Walk", trait: "Methodical", civicRole: "aedile", baths: true },
+    { name: "Statilia Procula", stratum: "M", role: "Baths Attendant", place: "cm-thermae-agrippae", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
+    { name: "Drusus (Marble Carter)", stratum: "N", role: "Nocturnal Marble Carter", place: "cm-marble-yards", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
+  { id: "insula-via-lata", name: "Via Lata Courtyard Insula", district: "campus-martius", address: "Via Lata 42", kind: "insula", members: [
+    { name: "Quintus Caecilius Argentarius", stratum: "M", role: "Saepta Silversmith & Banker", place: "cm-saepta-julia", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Caecilia Faustina", stratum: "M", role: "Library Copyist", place: "cm-porticus-octaviae", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "cm-circus-flaminius" },
+    { name: "Publius Decimius", stratum: "M", role: "Theatre Stage Machinist", place: "cm-theatre-pompei", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["10:00", "18:30"] },
+  ] },
+  { id: "vicus-caprarius", name: "Vicus Caprarius Insula", district: "campus-martius", address: "Vicus Caprarius 7", kind: "insula", members: [
+    { name: "Aulus Didius Aquarius", stratum: "M", role: "Aqua Virgo Cistern Engineer", place: "cm-thermae-alexandrinae", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["08:30", "17:30"] },
+    { name: "Didia Sabina", stratum: "P", role: "Pantheon Aedituus", place: "cm-pantheon", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Lucius Volusius Horrearius", stratum: "M", role: "Regola Warehouse Steward", place: "cm-horrea-regola", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "15:30"] },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -125,6 +147,8 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-argileti", "insula-boaria", "Decimus Octavius Pistor draws his nightly grain sacks from Gaius Cornelius Horrearius at the Tiber granaries."],
   ["insula-patricia", "insula-transtiberina", "Sextus Rufrius and Lucius Sergius share the night fire watch across the Subura and Tiber bridges."],
   ["insula-suburana", "insula-iugaria", "Aulus Caecilius Fullo cleans the ceremonial togas of the Forum magistrates."],
+  ["insula-aracoeli", "insula-via-lata", "Marcus Vipsanius Librarius supplies manuscripts to Caecilia Faustina at the Porticus Octaviae libraries."],
+  ["insula-giulio-romano", "vicus-caprarius", "Titus Statilius Annonarius inspects grain deliveries from Lucius Volusius Horrearius at Horrea San Paolo."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {

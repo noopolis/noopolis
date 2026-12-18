@@ -83,7 +83,23 @@
     "insula-ludi": { "building": "Insula Ludi Magni" },
     "insula-tusca": { "building": "Insula Vici Tusci" },
     "insula-boaria": { "building": "Insula Fori Boarii" },
-    "insula-transtiberina": { "building": "Insula Transtiberina" }
+    "insula-transtiberina": { "building": "Insula Transtiberina" },
+    "cm-pantheon": { "building": "Pantheon" },
+    "cm-thermae-agrippae": { "building": "Thermae Agrippae" },
+    "cm-thermae-alexandrinae": { "building": "Thermae Alexandrinae" },
+    "cm-stadium-domitiani": { "building": "Stadium of Domitian" },
+    "cm-theatre-pompei": { "building": "Theatre of Pompey" },
+    "cm-saepta-julia": { "building": "Saepta Julia" },
+    "cm-porticus-octaviae": { "building": "Porticus Octaviae" },
+    "cm-porticus-minucia": { "building": "Porticus Minucia Frumentaria" },
+    "cm-fullonica": { "building": "Fullonica Teatro di Marcello" },
+    "cm-marble-yards": { "building": "Tor di Nona Marble Yards" },
+    "cm-horrea-regola": { "building": "Horrea San Paolo alla Regola" },
+    "cm-circus-flaminius": { "cover": "Circus Flaminius" },
+    "insula-aracoeli": { "building": "Insula dell'Ara Coeli" },
+    "insula-giulio-romano": { "building": "Insula Via Giulio Romano" },
+    "insula-via-lata": { "building": "Via Lata Courtyard Insula" },
+    "vicus-caprarius": { "building": "Vicus Caprarius Insula" }
   },
   "typologies": [
     {

@@ -113,11 +113,12 @@ function romanRoutine(home: RomanHousehold, r: RomanResident, index: number): Tr
   }
 
   const workEnd = r.shift ? minuteOf(r.shift[1]) : r.stratum === "S" || r.stratum === "C" ? 780 + stagger : 810 + stagger;
-  if (r.baths && r.place !== "rome-thermae" && workEnd <= 840) {
-    // Straight from morning business to the afternoon Baths of Trajan (hours 7 to 9), then home for cena.
+  const bathTarget = home.district === "campus-martius" ? (index % 2 === 0 ? "cm-thermae-alexandrinae" : "cm-thermae-agrippae") : "rome-thermae";
+  if (r.baths && r.place !== bathTarget && r.place !== "rome-thermae" && workEnd <= 840) {
+    // Straight from morning business to the afternoon thermae (hours 7 to 9), then home for cena.
     trips.push(
-      trip("afternoon-baths", r.place, "rome-thermae", workEnd, r.mode === "Boat" ? "Walk" : r.mode, 16),
-      trip("home-for-cena", "rome-thermae", home.id, 975 + stagger, r.mode === "Boat" ? "Walk" : r.mode, 16),
+      trip("afternoon-baths", r.place, bathTarget, workEnd, r.mode === "Boat" ? "Walk" : r.mode, 16),
+      trip("home-for-cena", bathTarget, home.id, 975 + stagger, r.mode === "Boat" ? "Walk" : r.mode, 16),
     );
   } else {
     trips.push(trip("home-return", r.place, home.id, workEnd, r.mode, 16));
@@ -163,7 +164,7 @@ export function romeSociety(): Society {
     teams: [], people: [], relations: [], outdoorPlaces: [],
     polities: [{ id: polityId, name: "Senatus Populusque Romanus" }],
     districts: romeDistricts.map(({ id, name }) => ({ id, name, polityId })),
-    prompt: "# Imperial Rome (AD 320)\n\nRome under Constantine I across Regiones III, IV, VIII, X and XI: Forum Romanum, Imperial Fora, Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges. Live by the Roman day: dawn salutatio and fountain water runs, morning courts and trade, afternoon thermae, evening cena, and night vigiles patrols.\n",
+    prompt: "# Imperial Rome (AD 320)\n\nRome under Constantine I across Regiones III, IV, VII, VIII, IX, X and XI: Forum Romanum, Imperial Fora, Campus Martius (Pantheon, Baths of Agrippa and Nero, Stadium of Domitian, Theatre of Pompey, Saepta Julia), Palatine, Colosseum, Circus Maximus, Capitoline, Subura and the Tiber bridges. Live by the Roman day: dawn salutatio and fountain water runs, morning courts and trade, afternoon thermae, evening cena, and night vigiles patrols.\n",
   };
   for (const d of romeDistricts) {
     s.teams.push(group(d.id, d.name, null, "gold", "Circle", `${d.description} Main ways: ${d.streets}.`,
