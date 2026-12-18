@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
 import { WAY_Y } from "../layout/city-map-levels.ts";
-import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
+import { buildHorizonDraw, buildHorizonDrawInSteps } from "./city-backdrop-horizon.ts";
 import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawClassicalStreetscapeDetail } from "./city-classical-detail.ts";
 import { DetailIndex } from "./city-detail-index.ts";
@@ -48,4 +48,21 @@ test("buildHorizonDraw produces finite 10-float terrain vertices and unit normal
     assert.ok(Number.isFinite(horizon!.structures![i]!) && Number.isFinite(horizon!.structures![i + 1]!) && Number.isFinite(horizon!.structures![i + 2]!),
       "finite horizon structure vertex");
   }
+});
+
+test("buildHorizonDrawInSteps yields across grid bands and caches the exact horizon payload", () => {
+  const base = cityMap("pompeii");
+  // Fresh wrapper map with the same horizon/terrain accessors so the WeakMap cache starts cold.
+  const fresh = Object.create(base) as typeof base;
+  const steps = buildHorizonDrawInSteps(fresh);
+  let yields = 0;
+  let next = steps.next();
+  while (!next.done) {
+    yields++;
+    next = steps.next();
+  }
+  assert.ok(next.value, "horizon built");
+  assert.ok(yields >= 8, `expected multiple yielded steps (got ${yields})`);
+  assert.equal(buildHorizonDraw(fresh), next.value, "subsequent calls reuse the cached horizon payload");
+  assert.deepEqual(next.value!.vertices, buildHorizonDraw(base)!.vertices);
 });

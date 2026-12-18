@@ -5,6 +5,7 @@ import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/mod
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
+import { buildHorizonDrawInSteps } from "./city-backdrop-horizon.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -50,6 +51,10 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
       ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })
       : backdrop;
     drawn.visits = mapVisits(map, drawn.mapSkip, (b) => shellPaint(b, map.city));
+    if (map.horizon) {
+      yield;
+      yield* buildHorizonDrawInSteps(map);
+    }
     yield;
     drawn.sheds = yield* trainShedBodiesInSteps(map);
     if (hasLandmarkNightEffects(map.city)) {

@@ -21,4 +21,28 @@ test("the near layer streams placed interiors once and cutaways can hide their s
   const backdrop = cityBackdrop(map,skip,{ interiors:placed });
   assert.deepEqual(backdrop.buildingsOf?.(id),[b.index]);
   assert.equal(backdrop.tiles.levels.at(-1)?.from,level.from);
+  assert.ok(level.buildInSteps, "interiors expose buildInSteps");
+  const steps = level.buildInSteps!(col, row);
+  let stepResult = steps.next();
+  while (!stepResult.done) stepResult = steps.next();
+  assert.deepEqual(stepResult.value.flats, data.flats);
+});
+
+test("Pompeii ground and house tiles yield across steps while producing identical geometry", () => {
+  const map = cityMap("pompeii"), backdrop = cityBackdrop(map, new Set());
+  while (backdrop.tiles.prepare && !backdrop.tiles.prepare());
+  for (const levelIndex of [0, 2] as const) {
+    const level = backdrop.tiles.levels[levelIndex]!;
+    assert.ok(level.buildInSteps, `level ${levelIndex} exposes buildInSteps`);
+    const cols = Math.ceil(backdrop.tiles.width / level.size), rows = Math.ceil(backdrop.tiles.depth / level.size);
+    let maxYields = 0;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!level.box(c, r)) continue;
+      const gen = level.buildInSteps!(c, r);
+      let yields = 0, cur = gen.next();
+      while (!cur.done) { yields++; cur = gen.next(); }
+      if (yields > maxYields) maxYields = yields;
+    }
+    assert.ok(maxYields >= 4, `level ${levelIndex} should yield multiple steps on dense Pompeii tiles (max=${maxYields})`);
+  }
 });

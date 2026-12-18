@@ -45,7 +45,7 @@ import { buildHorizonDraw } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
-import { drawGround } from "./city-ground.ts";
+import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
@@ -122,7 +122,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
       {
         size: GROUND_TILE, from: 0, floor: low, ceiling: groundCeiling,
         box: (column, row) => index.groundBoxes.get(index.keyAt(GROUND_TILE, column, row)) ?? null,
-        build: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
+        build: (column, row) => finishSteps(groundTile(map, index, index.keyAt(GROUND_TILE, column, row))),
+        buildInSteps: (column, row) => groundTile(map, index, index.keyAt(GROUND_TILE, column, row)),
       },
       {
         size: GROUND_TILE, from: 0, until: HOUSES_FROM, floor: low, ceiling: GROUND_Y + top,
@@ -205,7 +206,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   };
 }
 
-function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
+function* groundTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {
   const items = index.ground.get(key), sink = new BackdropSink(items?.rails.length ? 1 << 14 : 1 << 12, map.city);
   if (!items || !index.detail) return { flats: sink.result() };
   drawParapets(sink, items.ways.map((i) => map.ways[i]!), map.city, map, items.cover.map((i) => map.cover[i]!));
@@ -213,7 +214,9 @@ function groundTile(map: CityMap, index: BackdropIndex, key: number): TileData {
   drawQuayWalls(sink, map, items.water.map((i) => map.water[i]!));
   drawBridgeArches(sink, map, items.ways);
   drawBridgeStructures(sink, map, items.ways);
-  return { flats: sink.result(), props: sink.props, ...drawGround(map, index.detail, items, index.coverAt) };
+  yield;
+  const ground = yield* drawGroundInSteps(map, index.detail, items, index.coverAt);
+  return { flats: sink.result(), props: sink.props, ...ground };
 }
 
 function* blockTile(map: CityMap, index: BackdropIndex, key: number): WorkSteps<TileData> {

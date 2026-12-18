@@ -225,16 +225,16 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   const altbau = !!cityStreetscape(city)?.altbauFronts;
   const recordFlat = (index: number, fn: () => void): void => {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    fn();
-    walled.spans?.set(index, [flats, sink.floats / 6, facades, facades]);
+    fn(); walled.spans?.set(index, [flats, sink.floats / 6, facades, facades]);
   };
-  const plain = owned.filter((b) => {
-    const whole = map && landmarkOwner(map, b, outlineOf(b));
-    if (whole && map) { if (drawsLandmark(b, whole)) recordFlat(b.index, () => drawLandmark(sink, map, whole)); return false; }
-    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink,b,false)); return false; }
-    if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
-    return true;
-  });
+  const plain: MapBuilding[] = [];
+  for (let i = 0, special = 0; i < owned.length; i++) {
+    const b = owned[i]!, whole = map && landmarkOwner(map, b, outlineOf(b));
+    if (whole && map) { if (drawsLandmark(b, whole)) { recordFlat(b.index, () => drawLandmark(sink, map, whole)); if (++special % 2 === 0) yield; } continue; }
+    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink, b, false)); if (++special % 3 === 0) yield; continue; }
+    if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); if (++special % 2 === 0) yield; continue; }
+    plain.push(b);
+  }
   const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options.keepPartyWalls);
   const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
   for (const [i, s] of drawn.entries()) {

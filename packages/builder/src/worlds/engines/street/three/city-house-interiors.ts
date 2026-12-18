@@ -1,6 +1,7 @@
 // Short-range layer independent of street clutter. A 28.8 m cell owns a house by its centre,
 // but culling includes the whole footprint. Opening a place removes its interior by the same span.
-import type { TileLevel, TileSpan } from "../../../shared/three/index.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
+import type { TileData, TileLevel, TileSpan } from "../../../shared/three/index.ts";
 import type { MapBox, MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -22,18 +23,22 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
     cell.houses.push(b);
     cells.set(key,cell);
   }
+  function* buildInSteps(col: number, row: number): WorkSteps<TileData> {
+    const sink = new BackdropSink(8192), spans = new Map<number,TileSpan>();
+    const houses = cells.get(index.keyAt(size,col,row))?.houses ?? [];
+    for (let i = 0; i < houses.length; i++) {
+      const b = houses[i]!, first = sink.floats / 6;
+      drawPompeiiHouse(sink,b,true,index.map);
+      spans.set(b.index,[first,sink.floats / 6,0,0]);
+      if (i + 1 < houses.length) yield;
+    }
+    return { flats:sink.result(), spans };
+  }
   return {
     // Reject the whole layer from above. A large cell can reach the frustum even if all of its rooms are far away.
     size, from:36, floor:GROUND_Y, ceiling, maxEyeY:ceiling+2,
     box:(col,row) => cells.get(index.keyAt(size,col,row))?.box ?? null,
-    build(col,row) {
-      const sink = new BackdropSink(8192), spans = new Map<number,TileSpan>();
-      for (const b of cells.get(index.keyAt(size,col,row))?.houses ?? []) {
-        const first = sink.floats/6;
-        drawPompeiiHouse(sink,b,true,index.map);
-        spans.set(b.index,[first,sink.floats/6,0,0]);
-      }
-      return { flats:sink.result(), spans };
-    },
+    build: (col, row) => finishSteps(buildInSteps(col, row)),
+    buildInSteps,
   };
 }
