@@ -90,3 +90,12 @@
   outline: 1px dashed var(--surface-base);
   pointer-events: none;
 }
+
+/* Live coordinates can add rows under the cursor between drags. Keep the
+   readout transparent to map input, except when scrolling or copying. */
+.debug-pointer:not([data-pointer-url]):not(:focus-within) {
+  pointer-events: none;
+}
+.debug-pointer header, .debug-pointer textarea {
+  pointer-events: auto;
+}
