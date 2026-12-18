@@ -38,7 +38,7 @@ vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
     return paint * ancientRubble(p, b.rg - .5, 0., kind == ${id.reticulatum}., fp) / vec3(.59,.53,.45) * grain;
   }
   if (kind == ${id.latericium}.) {
-    vec4 bed = texture(ancientTile, p / vec2(1.10, .96));
+    vec4 bed = texture(ancientTile, p / vec2(.52, .58));
     vec3 brick = paint * (.78 + .39 * bed.b + wash + tooth);
     return mix(brick, vec3(.80,.71,.58) * grain, bed.a * .84);
   }
@@ -54,7 +54,7 @@ vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
     float patina = smoothstep(.58,.77,a.g + (b.r - .5) * .34);
     return mix(paint * (grain + .44 * smoothstep(.55,.74,b.g)), vec3(.22,.38,.31), patina * .86);
   }
-  if (kind == ${id.whiteMarble}. || kind == ${id.colouredMarble}.) {
+  if (kind == ${id.whiteMarble}. || kind == ${id.colouredMarble}. || kind == ${id.marbledStucco}.) {
     // Mineral bands and hairline veins share a fold, broken by crystal inclusions.
     vec2 q = vec2(.36*p.x + .21*p.y, .95*p.y - .59*p.x);
     float fold = texture(ancientTile, q * .39).g;
@@ -65,6 +65,7 @@ vec3 faceFinish(vec3 paint, float kind, vec2 p, float fp) {
     if (kind == ${id.whiteMarble}.)
       return paint * (1.014 - .115 * cloud - .235 * vein + .37 * tooth + .29 * wash);
     vec3 breccia = mix(paint * vec3(.60,.34,.26), paint * vec3(1.,.86,.63), cloud);
+    if (kind == ${id.marbledStucco}.) return mix(paint, breccia, .62) * grain;
     return mix(breccia, vec3(.93,.88,.79), vein) * (1. + .45 * tooth + .73 * wash);
   }
   // Dressed stone. Vesicles and inclusions are coarser in tuff than lava. Sarno limestone has voids

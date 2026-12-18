@@ -1,7 +1,7 @@
 // Named finishes are independent of pigment. A face can override its building's choice.
 export const ancientFinishId = {
   basalt: 1, sarno: 2, greyTuff: 3, yellowTuff: 4, incertum: 5, reticulatum: 6, latericium: 7,
-  whiteMarble: 8, colouredMarble: 9, plaster: 10, terracotta: 11, bronze: 12, timber: 13, limestone: 14,
+  whiteMarble: 8, colouredMarble: 9, plaster: 10, terracotta: 11, bronze: 12, timber: 13, limestone: 14, marbledStucco: 15,
 } as const;
 export type AncientFinish = keyof typeof ancientFinishId;
 export type AncientPalette = Readonly<Record<string, AncientFinish>>;

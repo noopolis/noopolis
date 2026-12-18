@@ -8,13 +8,13 @@ import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 describe("building finishes", () => {
   it("uses the mapped building to choose the surface before shading its pigment", () => {
     const m = citySolids();
-    for (const name of ["Forum Baths", "Temple of Apollo", "Building of Eumachia"]) {
+    for (const name of ["Forum Baths", "Temple of Apollo", "Building of Eumachia", "Basilica of Pompeii"]) {
       m.finishes = buildingFinishes("pompeii", name)?.palette;
       m.ground(0, 0, 1, 1, 0, C.travertine);
       m.ground(0, 0, 1, 1, 0, C.marbleShade);
     }
     expect(m.faces.map(f => f.paint.finish)).toEqual([
-      "limestone", "whiteMarble", "greyTuff", "whiteMarble", "limestone", "colouredMarble",
+      "limestone", "whiteMarble", "greyTuff", "whiteMarble", "limestone", "colouredMarble", "plaster", "marbledStucco",
     ]);
     for (const city of ["amsterdam", "rome", "athens"]) expect(buildingFinishes(city, "Temple of Apollo")).toBeUndefined();
   });

@@ -18,7 +18,9 @@ const civic: AncientPalette = {
 
 // Finish choices on reconstructed members, not a survey of surviving veneers. See ancient-materials.md.
 const pompeii: Record<string, BuildingFinishes> = {
-  "Basilica of Pompeii": { palette: { ...civic, [C.tuff]: "incertum", [C.travertine]: "plaster", [C.marbleShade]: "colouredMarble" } },
+  "Basilica of Pompeii": { palette: {
+    ...civic, [C.tuff]: "incertum", [C.travertine]: "plaster", [C.marble]: "plaster", [C.marbleShade]: "marbledStucco",
+  } },
   "Building of Eumachia": { palette: { ...civic, [C.marbleShade]: "colouredMarble" } },
   "Temple of Jupiter": { palette: { ...civic, [C.marbleShade]: "colouredMarble" } },
   "Temple of Apollo": { palette: { ...civic, [C.travertine]: "greyTuff" } },
