@@ -32,7 +32,7 @@
       "id": "transtiberim",
       "name": "Transtiberim and Tiber Island",
       "build_order": 2,
-      "detail_level": "master-list",
+      "detail_level": "complete",
       "regiones": [
         {"regio": "XIV", "name": "Transtiberim", "pleiades_id": "217953464", "lon": 12.46340, "lat": 41.89560}
       ],
