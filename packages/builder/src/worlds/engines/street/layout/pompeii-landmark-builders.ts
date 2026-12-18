@@ -27,6 +27,8 @@ import type { StreetRoom } from "./street-scene.ts";
 import { drawForumBaths, forumBathFixtures } from "./pompeii-landmark-baths.ts";
 import { fortuna, forumCourt, holitorium, municipalHall } from "./pompeii-landmark-courts.ts";
 import { pompeiiDistrictLandmarks } from "./pompeii-landmark-district.ts";
+import { drawPortaErcolano } from "./pompeii-gate-ercolano.ts";
+import { gateBounds, gateSkippedBuildings } from "./pompeii-gates-data.ts";
 import { drawMarina } from "./pompeii-landmark-square.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
 
@@ -322,14 +324,25 @@ const THERMOPOLIUM_PLACIDUS: MapLandmark = {
 };
 
 const CITY_GATE: MapLandmark = {
-  draw: (m, map, b) => b.name === "Porta Marina" ? drawMarina(m, map, b) : drawCityGate(m, map, b), top: GATE_TOP, noRoofName: true,
+  draw: (m, map, b) => {
+    if (b.name === "Porta Marina") return drawMarina(m, map, b);
+    if (b.name === "Porta di Ercolano") return drawPortaErcolano(m, map);
+    return drawCityGate(m, map, b);
+  },
+  skip: (map, b) => b.name === "Porta di Ercolano" ? gateSkippedBuildings(map, b) : [],
+  bounds: (_map, b) => b.name === "Porta di Ercolano" ? gateBounds(b) : b.box,
+  top: GATE_TOP,
+  noRoofName: true,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
+    const what = b.name === "Porta di Ercolano"
+      ? "Porta di Ercolano: triple-arched monumental Roman gate opening onto the Via dei Sepolcri"
+      : "Fortified Pompeian city gate with vaulted passage and watch bastions";
     return {
       floors: [[room("passage", "Vaulted Gate Passage"), room("reception", "Toll & Watch Bastion"), ...own.flat()]],
       spare: cycle([["storage", "Guard Chamber"], ["passage", "Rampart Walk"]]),
       storeys: 1, eave: 3.6, axis, hall: { width: Math.min(4, width * 0.5), through: b.centre },
-      finish: pompeiiWorkshopFinish, what: "Fortified Pompeian city gate with vaulted passage and watch bastions",
+      finish: pompeiiWorkshopFinish, what,
       fixtures: () => [],
     };
   },
