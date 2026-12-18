@@ -70,3 +70,59 @@ test("buildHorizonDrawInSteps yields across grid bands and caches the exact hori
   assert.equal(buildHorizonDraw(fresh), next.value, "alternate surveys leave the cached survey intact");
   assert.deepEqual(next.value!.vertices, buildHorizonDraw(base)!.vertices);
 });
+
+test("Pompeii horizon keeps a uniform land surface around city walls and aligns suburban roads without dipping underground", () => {
+  const map = cityMap("pompeii"), hz = map.horizon!;
+  const draw = buildHorizonDraw(map)!;
+  const v = draw.vertices, s = draw.structures!;
+  const [x0, x1, z0, z1] = hz.bounds, [ml, mr, mn, mf] = map.bounds;
+  const dx = (x1 - x0) / (hz.cols - 1), dz = (z1 - z0) / (hz.rows - 1);
+  const triAt = (x: number, z: number): { y: number; code: number } => {
+    const col = Math.max(0, Math.min(hz.cols - 2, Math.floor((x - x0) / dx)));
+    const row = Math.max(0, Math.min(hz.rows - 2, Math.floor((z - z0) / dz)));
+    const off = (row * (hz.cols - 1) + col) * 6 * 10;
+    for (const i of [off, off + 30]) {
+      const a = i, b = i + 10, c = i + 20;
+      const w = (p: number, q: number): number => (v[p]! - x) * (v[q + 2]! - z) - (v[q]! - x) * (v[p + 2]! - z);
+      const wa = w(b, c), wb = w(c, a), wc = w(a, b), sum = wa + wb + wc;
+      if (Math.min(wa / sum, wb / sum, wc / sum) >= -1e-4) {
+        return { y: (wa * v[a + 1]! + wb * v[b + 1]! + wc * v[c + 1]!) / sum, code: v[c + 6]! };
+      }
+    }
+    throw new Error(`no triangle at ${x},${z}`);
+  };
+  // No coarse flat-code sawtooth along the countryside border outside the walls.
+  const codes = new Set<number>();
+  for (let z = mf + 5; z <= mf + 120; z += 15) {
+    for (let x = ml + 20; x <= mr - 20; x += 25) codes.add(triAt(x, z).code);
+  }
+  assert.deepEqual([...codes], [0], "countryside border outside city bounds keeps one smooth land surface code");
+
+  // Every extra-mural carriageway vertex outside map.bounds stays above the triangulated horizon, and every gate road joins its map way.
+  const gateExits = map.ways.flatMap((way) => {
+    const pts = [way.points[0]!, way.points[way.points.length - 1]!];
+    return pts.filter(([x, z]) => Math.abs(x - ml) < 1 || Math.abs(x - mr) < 1 || Math.abs(z - mn) < 1 || Math.abs(z - mf) < 1)
+      .map((pt) => ({ pt, halfW: way.width * 0.5 }));
+  });
+  assert.ok(gateExits.length >= 7, "Pompeii map carries all seven gate road exits");
+  const minDist = gateExits.map(() => Infinity);
+  let roadVerts = 0, dips = 0;
+  for (let i = 0; i + 5 < s.length; i += 6) {
+    const x = s[i]!, y = s[i + 1]!, z = s[i + 2]!, r = s[i + 3]!, g = s[i + 4]!, b = s[i + 5]!;
+    if (Math.abs(r - 0x64 / 255) >= 0.01 || Math.abs(g - 0x60 / 255) >= 0.01 || Math.abs(b - 0x5c / 255) >= 0.01) continue;
+    roadVerts++;
+    for (let e = 0; e < gateExits.length; e++) {
+      const [ex, ez] = gateExits[e]!.pt;
+      const d = Math.hypot(x - ex, z - ez);
+      if (d < minDist[e]!) minDist[e] = d;
+    }
+    if (x < ml || x > mr || z < mn || z > mf) {
+      if (y < triAt(x, z).y) dips++;
+    }
+  }
+  assert.ok(roadVerts > 1000, "horizon includes subdivided suburban road carriageways");
+  assert.equal(dips, 0, "no suburban road carriageway vertex dips below the triangulated horizon");
+  for (let e = 0; e < gateExits.length; e++) {
+    assert.ok(minDist[e]! <= gateExits[e]!.halfW + 0.25, `gate exit ${e} aligned with suburban road (dist ${minDist[e]})`);
+  }
+});
