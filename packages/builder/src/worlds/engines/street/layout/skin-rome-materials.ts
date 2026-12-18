@@ -105,5 +105,27 @@ record(["Mausoleum of Hadrian", "Arcus Novus of Diocletian", "Arch of Claudius",
 record(["Fullonica Teatro di Marcello", "Tor di Nona Marble Yards", "Stabula Quattuor Factionum", "Horrea San Paolo alla Regola", "Horrea Santa Maria in Via Lata"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
 record(["Insula dell'Ara Coeli", "Insula Via Giulio Romano", "Via Lata Courtyard Insula", "Vicus Caprarius Insula"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
 
-/** Per-building material lookup for AD 320 Campus Martius monuments, workshops and flagship insulae. */
+// 16 Transtiberim (Regio XIV) and Insula Tiberina material profiles (materials-transtiberim.json).
+record(["Tiber Island Ship Prow"], "limestone", "limestone", "limestone", "limestone", "limestone");
+record(["Temple of Aesculapius", "Temple of Veiovis"], "limestone", "whiteMarble", "sectile", "whiteMarble", "colouredMarble");
+record(["Temple of Faunus"], "greyTuff", "limestone", "limestone", "limestone", "plaster");
+record(["Excubitorium Cohortis VII Vigilum"], "latericium", "latericium", "tesserae", "latericium", "plaster");
+record(["Coriaria Septimiana"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
+record(["Janiculum Watermills"], "latericium", "latericium", "basalt", "limestone", "cocciopesto");
+record(["Aqua Traiana"], "latericium", "latericium", "cocciopesto", "limestone", "limestone");
+record(["Sanctuary of the Syrian Gods"], "latericium", "plaster", "sectile", "whiteMarble", "colouredMarble");
+record(["Insula Santa Cecilia", "Transtiberim Commercial Insulae"], "latericium", "latericium", "cocciopesto", "limestone", "plaster");
+record(["Domus San Crisogono"], "latericium", "plaster", "sectile", "limestone", "colouredMarble");
+record(["Casa della Farnesina"], "reticulatum", "plaster", "tesserae", "whiteMarble", "plaster");
+record(["Cellae Vinariae Novae"], "latericium", "latericium", "cocciopesto", "limestone", "cocciopesto");
+record(["Naumachia Augusti"], "reticulatum", "reticulatum", "limestone", "limestone", "reticulatum");
+record(["Balnea Ampelidis"], "latericium", "plaster", "tesserae", "whiteMarble", "colouredMarble");
+record(["Porta Septimiana", "Porta Aurelia", "Porta Portuensis"], "latericium", "limestone", "basalt", "limestone", "limestone");
+record([
+  "Aurelian Wall North Bank", "Aurelian Wall Corsini Slope", "Aurelian Wall Janiculum North",
+  "Aurelian Wall Janiculum South", "Aurelian Wall Nemus Slope", "Aurelian Wall Portuensis West",
+  "Aurelian Wall Portuensis Tiber",
+], "latericium", "latericium", "limestone", "limestone", "latericium");
+
+/** Per-building material lookup for AD 320 Campus Martius and Transtiberim monuments, workshops and flagship insulae. */
 export const romeBuildings: ReadonlyMap<string, RomeBuildingFinishes> = buildings;

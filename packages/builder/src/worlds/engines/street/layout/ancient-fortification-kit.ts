@@ -3,7 +3,7 @@
 // projecting artillery towers every 29.6 m (100 Roman feet), arched travertine city gates flanked by semicircular
 // brick towers, and terrain-grounded aqueduct arcades carrying open water channels.
 import {
-  ancientPaint, citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type Material, type PlaceFrame,
+  ancientPaint, citySolids, illuminated, inFootprint, type CitySolids, type FloorFixtures, type PlaceFrame,
 } from "../../../shared/layout/index.ts";
 import { subRect, type AncientLook } from "./ancient-building-kit.ts";
 import { band, cap, edgesOf, landmarkBaseY, landmarkFrame, lathe, opening, prism } from "./city-landmark-kit.ts";

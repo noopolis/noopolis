@@ -25,6 +25,8 @@ export const romeDistricts: readonly RomeDistrict[] = [
     description: "Regiones X and XI: the Palatine imperial palaces, Circus Maximus, Theatre of Marcellus, Forum Boarium river port and Tiber Island." },
   { id: "campus-martius", name: "Campus Martius & Via Lata", streets: "Via Lata, Via Recta, Via Tecta, Pons Aelius and Vicus Pallacinae",
     description: "Regio IX and western Regio VII: Pantheon, Baths of Agrippa and Nero, Stadium of Domitian, Theatre of Pompey, Saepta Julia, Porticus Octaviae, workshops, marble yards and multi-storey brick insulae." },
+  { id: "transtiberim", name: "Regio XIV Transtiberim & Tiber Island", streets: "Via Aurelia, Via Portuensis, Vicus Censorius, Pons Aurelius and Pons Cestius",
+    description: "Regio XIV across the Tiber and Insula Tiberina: Temple of Aesculapius, Janiculum Watermills on the Aqua Traiana, Coriaria Septimiana tanneries, Cellae Vinariae wine cellars, Excubitorium of Cohort VII Vigiles, Syrian Sanctuary, Constantinian Titulus San Crisogono and the Aurelian Wall circuit." },
 ];
 
 const hours = (open: string, close: string): [number, number] => [minuteOf(open), minuteOf(close)];
@@ -160,6 +162,34 @@ export const romePlaces: readonly RomePlace[] = [
     affordances: [work(["04:30", "21:30"], "economic"), offer("store_goods", ["store_goods", "errands"], ["06:00", "17:00"], "economic")] },
   { id: "cm-circus-flaminius", name: "Circus Flaminius & Fountain", district: "campus-martius", use: "plaza", outdoor: true,
     description: "Open travertine esplanade ringed by temples and porticoes where triumphal processions muster beside the Tiber.",
+    affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
+  // Regio XIV: Transtiberim & Insula Tiberina
+  { id: "tr-temple-aesculapius", name: "Temple of Aesculapius", district: "transtiberim", use: "temple",
+    description: "White marble healing sanctuary on Insula Tiberina with flanking incubation porticoes, sacred well and standing cult statue.",
+    affordances: [offer("worship", ["worship", "care", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "tr-lucus-furrinae", name: "Sanctuary of the Syrian Gods", district: "transtiberim", use: "temple",
+    description: "Walled Janiculum hillside sanctuary of Jupiter Heliopolitanus, Atargatis, Chronos-Aion and the sacred spring of nymph Furrina.",
+    affordances: [offer("worship", ["worship", "social"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "tr-excubitorium", name: "Excubitorium Cohortis VII Vigilum", district: "transtiberim", use: "fire-station",
+    description: "Fire-watch guardhouse of Cohort VII of the Vigiles patrolling Transtiberim's riverfront warehouses and brick insulae after dark.",
+    affordances: [work(["00:00", "24:00"], "repressive"), offer("enforce", ["enforce", "errands"], ["00:00", "24:00"], "repressive")] },
+  { id: "tr-coriaria-septimiana", name: "Coriaria Septimiana", district: "transtiberim", use: "workshop",
+    description: "Severan guild tannery courtyard with circular cocciopesto soaking vats, scraping beams and leather-curing racks.",
+    affordances: [work(["06:00", "17:30"], "economic"), offer("shopping", ["shopping", "errands"], ["07:30", "17:00"], "economic")] },
+  { id: "tr-janiculum-watermills", name: "Janiculum Watermills", district: "transtiberim", use: "workshop",
+    description: "Water-powered flour mills on the Janiculum crest driven by the Aqua Traiana supplying milled wheat for AD 320 Rome.",
+    affordances: [work(["04:30", "19:30"], "economic"), offer("store_goods", ["store_goods", "errands"], ["06:00", "16:30"], "economic")] },
+  { id: "tr-cella-vinaria-nova", name: "Cellae Vinariae Novae", district: "transtiberim", use: "granary",
+    description: "Vaulted brick Tiber-bank wine warehouses holding sunken dolia defossa, oak barrels and Campanian amphorae offloaded from river barges.",
+    affordances: [work(["05:00", "20:00"], "economic"), offer("store_goods", ["store_goods", "shopping"], ["06:30", "17:30"], "economic")] },
+  { id: "tr-domus-san-crisogono", name: "Domus & Titulus San Crisogono", district: "transtiberim", use: "temple",
+    description: "Constantinian single-nave stuccoed brick assembly hall adapted from a Transtiberim domus beside Via Aurelia.",
+    affordances: [offer("worship", ["worship", "social", "care"], templeHours, "ideological"), work(templeHours, "ideological")] },
+  { id: "tr-balnea-ampelidis", name: "Balnea Ampelidis, Prisci et Dianae", district: "transtiberim", use: "baths",
+    description: "Transtiberim neighbourhood brick baths along Via Aurelia with marble Diana vestibule, frigidarium and domed caldarium.",
+    affordances: [work(["10:00", "20:00"], "economic"), offer("leisure", ["leisure", "social", "care"], bathHours, "economic")] },
+  { id: "tr-campus-codetanus", name: "Campus Codetanus & Fountain", district: "transtiberim", use: "plaza", outdoor: true,
+    description: "Open Transtiberim civic square and public Aqua Traiana fountain basin between Via Portuensis and the Nemus Caesarum.",
     affordances: [offer("social", ["social", "leisure"], ["06:00", "21:00"]), offer("errands", ["errands", "care"], ["05:30", "21:00"])] },
 ];
 

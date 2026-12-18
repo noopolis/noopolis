@@ -102,11 +102,11 @@ export function buildTranstiberimMonuments(proj: CityProjection): RawBuilding[] 
 
     // --- Aurelian Wall Transtiberim Janiculum Circuit (continuous 3.6 m brick curtain with 29.6 m towers) ---
     wallSegment(proj, wBankN[0], wBankN[1], wSeptimiana[0], wSeptimiana[1], 0, 14, "Aurelian Wall North Bank", "excavated"),
-    wallSegment(proj, wSeptimiana[0], wSeptimiana[1], wCorsini[0], wCorsini[1], 14, 2, "Aurelian Wall Corsini Slope", "excavated"),
-    wallSegment(proj, wCorsini[0], wCorsini[1], wAurelia[0], wAurelia[1], 2, 14, "Aurelian Wall Janiculum North", "excavated"),
-    wallSegment(proj, wAurelia[0], wAurelia[1], wSpada[0], wSpada[1], 14, 2, "Aurelian Wall Janiculum South", "excavated"),
-    wallSegment(proj, wSpada[0], wSpada[1], wNemusBend[0], wNemusBend[1], 2, 2, "Aurelian Wall Nemus Slope", "excavated"),
-    wallSegment(proj, wNemusBend[0], wNemusBend[1], wPortuensis[0], wPortuensis[1], 2, 16, "Aurelian Wall Portuensis West", "excavated"),
+    wallSegment(proj, wSeptimiana[0], wSeptimiana[1], wCorsini[0], wCorsini[1], 14, 1.1, "Aurelian Wall Corsini Slope", "excavated"),
+    wallSegment(proj, wCorsini[0], wCorsini[1], wAurelia[0], wAurelia[1], 1.1, 14, "Aurelian Wall Janiculum North", "excavated"),
+    wallSegment(proj, wAurelia[0], wAurelia[1], wSpada[0], wSpada[1], 14, 1.1, "Aurelian Wall Janiculum South", "excavated"),
+    wallSegment(proj, wSpada[0], wSpada[1], wNemusBend[0], wNemusBend[1], 1.1, 1.1, "Aurelian Wall Nemus Slope", "excavated"),
+    wallSegment(proj, wNemusBend[0], wNemusBend[1], wPortuensis[0], wPortuensis[1], 1.1, 16, "Aurelian Wall Portuensis West", "excavated"),
     wallSegment(proj, wPortuensis[0], wPortuensis[1], wBankS[0], wBankS[1], 16, 0, "Aurelian Wall Portuensis Tiber", "reconstructed"),
   ];
 }

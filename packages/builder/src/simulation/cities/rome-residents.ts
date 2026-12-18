@@ -140,6 +140,28 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Didia Sabina", stratum: "P", role: "Pantheon Aedituus", place: "cm-pantheon", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
     { name: "Lucius Volusius Horrearius", stratum: "M", role: "Regola Warehouse Steward", place: "cm-horrea-regola", mode: "Walk", trait: "Practical", civicRole: "civis", shift: ["06:00", "15:30"] },
   ] },
+
+  // --- Regio XIV Transtiberim & Tiber Island ---
+  { id: "insula-santa-cecilia", name: "Insula Santa Cecilia", district: "transtiberim", address: "Via Portuensis 14", kind: "insula", members: [
+    { name: "Quintus Turranius Coriarius", stratum: "M", role: "Master Tanner", place: "tr-coriaria-septimiana", mode: "Walk", trait: "Practical", civicRole: "civis", baths: true },
+    { name: "Turrania Rufina", stratum: "M", role: "Leather-Sole Cutter", place: "tr-coriaria-septimiana", mode: "Walk", trait: "Sociable", civicRole: "civis", fountain: "tr-campus-codetanus" },
+    { name: "Gaius Sulpicius Sebaciarius", stratum: "V", role: "Cohort VII Vigiles Torchman", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+  ] },
+  { id: "transtiberim-fur-insula", name: "Transtiberim Commercial Insulae", district: "transtiberim", address: "Via Aurelia 38", kind: "insula", members: [
+    { name: "Marcus Antonius Medicus", stratum: "P", role: "Healer of Aesculapius", place: "tr-temple-aesculapius", mode: "Walk", trait: "Patient", civicRole: "civis", baths: true },
+    { name: "Antonia Crispina", stratum: "P", role: "Titulus Deaconess", place: "tr-domus-san-crisogono", mode: "Walk", trait: "Curious", civicRole: "civis", fountain: "tr-campus-codetanus" },
+    { name: "Decimus Larcius Balneator", stratum: "M", role: "Neighbourhood Bath Keeper", place: "tr-balnea-ampelidis", mode: "Walk", trait: "Sociable", civicRole: "civis", shift: ["09:30", "19:00"] },
+  ] },
+  { id: "domus-farnesina", name: "Domus della Farnesina", district: "transtiberim", address: "Ripa Septimiana 3", kind: "domus", members: [
+    { name: "Lucius Arruntius Vinarius", stratum: "M", role: "Chief Wine Importer", place: "tr-cella-vinaria-nova", mode: "Horse", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Arruntia Paulina", stratum: "P", role: "Custodian of Furrina", place: "tr-lucus-furrinae", mode: "Walk", trait: "Observant", civicRole: "civis" },
+    { name: "Pamphilus (Cellar Freedman)", stratum: "F", role: "Dolia Cooper & Gauger", place: "tr-cella-vinaria-nova", mode: "Walk", trait: "Practical", civicRole: "civis", fountain: "tr-campus-codetanus" },
+  ] },
+  { id: "insula-portuensis", name: "Insula Portuensis", district: "transtiberim", address: "Via Portuensis 46", kind: "insula", members: [
+    { name: "Titus Vibius Molitor", stratum: "M", role: "Janiculum Master Miller", place: "tr-janiculum-watermills", mode: "Walk", trait: "Inventive", civicRole: "civis", shift: ["05:00", "14:30"], baths: true },
+    { name: "Vibia Tertia", stratum: "V", role: "Cohort VII Night Watch", place: "tr-excubitorium", mode: "Walk", trait: "Observant", civicRole: "vigil" },
+    { name: "Barates (Syrian Carter)", stratum: "N", role: "Night Flour & Wine Carter", place: "tr-janiculum-watermills", mode: "Cart", trait: "Practical", civicRole: "civis" },
+  ] },
 ];
 
 export const romeExtendedFamilies: readonly [string, string, string][] = [
@@ -150,6 +172,8 @@ export const romeExtendedFamilies: readonly [string, string, string][] = [
   ["insula-suburana", "insula-iugaria", "Aulus Caecilius Fullo cleans the ceremonial togas of the Forum magistrates."],
   ["insula-aracoeli", "insula-via-lata", "Marcus Vipsanius Librarius supplies manuscripts to Caecilia Faustina at the Porticus Octaviae libraries."],
   ["insula-giulio-romano", "vicus-caprarius", "Titus Statilius Annonarius inspects grain deliveries from Lucius Volusius Horrearius at Horrea San Paolo."],
+  ["insula-portuensis", "domus-farnesina", "Titus Vibius Molitor coordinates nightly flour and wine wagon runs through Porta Portuensis with Lucius Arruntius Vinarius."],
+  ["insula-santa-cecilia", "transtiberim-fur-insula", "Quintus Turranius Coriarius and Gaius Sulpicius Sebaciarius keep the Coriaria Septimiana vat yards safe from night fires."],
 ];
 
 export const romeInterests: Readonly<Record<string, [hobby: string, goal: string]>> = {
