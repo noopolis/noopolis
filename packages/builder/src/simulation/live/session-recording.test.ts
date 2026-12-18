@@ -108,3 +108,21 @@ test("the recorder answers a scan through its port", async () => {
   world?.close();
   recorder.dispose();
 });
+
+test("the recorder tracks contiguous spans across coarse-seek gaps and restores continuous history", () => {
+  const recorder = openSessionRecorder();
+  try {
+    for (let t = 0; t <= 10; t++) recorder.saw(t);
+    recorder.saw(500);
+    recorder.saw(501);
+    assert.equal(recorder.has(5), true);
+    assert.equal(recorder.has(250), false);
+    assert.equal(recorder.has(500), true);
+    assert.equal(recorder.has(501), true);
+    recorder.saw(120, 0);
+    assert.equal(recorder.has(60), true);
+    assert.equal(recorder.has(121), false);
+  } finally {
+    recorder.dispose();
+  }
+});

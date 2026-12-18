@@ -152,11 +152,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
     const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
+    const enclosedFlat = ghost ? solidFlat : materials.model(false, "solid", 1, "enclosed");
     for (const draw of draws) {
       const { tile, flats, facades, sections: cuts, fade = 1 } = draw;
       const held = ghost ? tileRanges(tile) : tiles.get(tile);
       if (!held || !fade) continue;
-      const flat = materials.faded(solidFlat, fade), wall = materials.faded(solidWall, fade);
+      const flat = materials.faded(tile.indoor ? enclosedFlat : solidFlat, fade), wall = materials.faded(solidWall, fade);
       const [plain, walls] = held;
       if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {

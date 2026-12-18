@@ -80,6 +80,19 @@ describe("cityLighting solar model", () => {
     assert.ok(sum > 0.05, "moon directional tint is non-zero");
     assert.ok(lit.moon!.color[2]! > lit.moon!.color[0]!, "moon light is cool blue");
     assert.ok(lit.gain[2]! > 0.5, "night gain picks up moon fill");
+
+    // Full moonlight must stay dimmer than daytime shadow ambient so moonlit nights and unshadowed interiors clearly darken.
+    const day = cityLighting({ minute: 13 * 60, light: 1 }, CLEAR, { ...AMSTERDAM, dayOfYear: doy });
+    const luma = (c: readonly number[]): number => 0.299 * c[0]! + 0.587 * c[1]! + 0.114 * c[2]!;
+    const dayShadowLuma = luma(day.sun!.ambient);
+    const nightAmbientLuma = luma(lit.sun!.ambient);
+    const nightPeakLuma = luma([
+      lit.sun!.ambient[0] + lit.moon!.color[0],
+      lit.sun!.ambient[1] + lit.moon!.color[1],
+      lit.sun!.ambient[2] + lit.moon!.color[2],
+    ]);
+    assert.ok(nightAmbientLuma < dayShadowLuma, "moonlit night ambient stays below daytime shadow");
+    assert.ok(nightPeakLuma < dayShadowLuma * 1.15, "peak unshadowed moonlight never approaches daytime sun");
   });
 
   test("omits moon light on a new moon night", () => {

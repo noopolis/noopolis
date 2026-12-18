@@ -13,6 +13,7 @@ test("the near layer streams placed interiors once and cutaways can hide their s
   const index = new BackdropIndex(map,skip), level = houseInteriors(index,placed);
   const col = Math.floor((b.centre[0]-index.left)/level.size), row = Math.floor((b.centre[1]-index.near)/level.size);
   assert.ok(level.maxEyeY && level.maxEyeY < map.groundOffset(-81.85,120.83)+60/2.4);
+  assert.equal(level.indoor, true);
   assert.ok(level.from > 30 && level.box(col,row));
   assert.ok(!houseInteriors(index).build(col,row).spans?.has(b.index));
   const data = level.build(col,row);

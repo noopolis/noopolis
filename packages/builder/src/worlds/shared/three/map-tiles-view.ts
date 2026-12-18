@@ -145,6 +145,19 @@ export class EyeTiles {
   }
 }
 
+export function visibleChildren(
+  view: AxisView, parentCol: number, parentRow: number, ratio: number, columns: number, rows: number,
+  start: number, floor: number, ceiling: number, boxOf: (key: number) => TileBox | null,
+): number[] {
+  const found: number[] = [];
+  for (let r = parentRow * ratio, re = Math.min(rows, r + ratio); r < re; r++)
+    for (let c = parentCol * ratio, ce = Math.min(columns, c + ratio); c < ce; c++) {
+      const key = start + r * columns + c, box = boxOf(key);
+      if (box && eyeTileDistance(view, box, floor, ceiling) !== undefined) found.push(key);
+    }
+  return found;
+}
+
 // The region of receivers used both to fit the shadow map and to find buildings outside the camera.
 export function shadowRegion(view: AxisView, ceiling: number, reach = Infinity) {
   let [cx0, , cz0] = screenToPlane(view, view.w * 0.5, view.h * 0.5, 0);

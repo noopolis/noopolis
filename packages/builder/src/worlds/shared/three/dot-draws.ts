@@ -15,8 +15,8 @@ attribute vec4 dotPosSize;
 attribute vec4 dotColorAlpha;
 attribute vec2 dotShapeRing;
 uniform mat4 projectionMatrix;
-uniform mat4 viewMatrix;
 uniform vec2 viewportCss;
+uniform vec3 viewFront;
 varying vec2 vLocalPx;
 varying float vRadiusPx;
 varying vec3 vColor;
@@ -25,14 +25,9 @@ varying vec2 vShapeRing;
 void main(){
   float r=dotPosSize.w*0.5;
   float pad=r+1.25;
-  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz,1.0);
-  vec2 px=corner*pad*2.0/max(viewportCss,vec2(1.0));
-  vec3 right=vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]);
-  vec3 look=vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2]);
-  float wppX=clip.w/max(abs(projectionMatrix[0][0]),0.0001);
-  float wppY=clip.w/max(abs(projectionMatrix[1][1]),0.0001);
-  vec3 world=dotPosSize.xyz+right*px.x*wppX+vec3(0.0,px.y*wppY,0.0)-look*0.04;
-  gl_Position=projectionMatrix*vec4(world,1.0);
+  vec4 clip=projectionMatrix*vec4(dotPosSize.xyz+viewFront*0.04,1.0);
+  vec2 ndc=corner*pad*2.0/max(viewportCss,vec2(1.0));
+  gl_Position=clip.w>0.0?vec4(clip.xy+ndc*clip.w,clip.z,clip.w):vec4(2.0,2.0,2.0,1.0);
   vLocalPx=corner*pad;
   vRadiusPx=r;
   vColor=dotColorAlpha.rgb;
@@ -123,6 +118,7 @@ export class DotDraws {
       fragmentShader: dotFragmentShader,
       uniforms: {
         viewportCss: { value: [1, 1] },
+        viewFront: { value: [0, 0, 1] },
         daylightGain: { value: [1, 1, 1] },
       },
       side: DoubleSide,
@@ -160,19 +156,21 @@ export class DotDraws {
     }
     const data = this.stream.array, step = DOT_INSTANCE_FLOATS;
     if (test) {
-      // The quad in dotVertexShader expands along world X and Y, offset
-      // by -.04 in Z. Account for both the pixel padding and camera yaw.
-      const p = view.perspective, scale = p?.focal ?? view.scale;
-      const sx = Math.max(Math.abs(view.right[0]) * scale, .00005 * view.w);
-      const sy = Math.max(Math.abs(view.down[1]) * scale, .00005 * view.h);
-      const f = view.front, src = dots.data;
+      // The quad expands in clip space along view.right and view.down, shifted 0.04 toward the viewer.
+      const p = view.perspective, scale = Math.max(p?.focal ?? view.scale, 1e-6);
+      const r = view.right, d = view.down, f = view.front, src = dots.data;
+      const ax = Math.abs(r[0]) + Math.abs(d[0]);
+      const ay = Math.abs(r[1]) + Math.abs(d[1]);
+      const az = Math.abs(r[2]) + Math.abs(d[2]);
+      const fx = f[0] * 0.04, fy = f[1] * 0.04, fz = f[2] * 0.04;
       count = 0;
       for (let i = 0; i < dots.count * step; i += step) {
-        const x = src[i]!, y = src[i+1]!, z = src[i+2]!;
-        const w = p ? (p.eye[0]!-x)*f[0] + (p.eye[1]!-y)*f[1] + (p.eye[2]!-z)*f[2] : 1;
-        const pad = (Math.abs(w) + .01) * (src[i+3]! * .5 + 1.25);
-        if (test.box(x,y,z-.04,pad/sx,pad/sy,0)) continue;
-        for (let j = 0; j < step; j++) data[count*step+j] = src[i+j]!;
+        const x = src[i]! + fx, y = src[i + 1]! + fy, z = src[i + 2]! + fz;
+        const w = p ? (p.eye[0]! - x) * f[0] + (p.eye[1]! - y) * f[1] + (p.eye[2]! - z) * f[2] : 1;
+        if (p && w <= 0) continue;
+        const radius = (Math.abs(w) + 0.01) * (src[i + 3]! * 0.5 + 1.25) / scale;
+        if (test.box(x, y, z, radius * ax, radius * ay, radius * az)) continue;
+        for (let j = 0; j < step; j++) data[count * step + j] = src[i + j]!;
         count++;
       }
       if (!count) return null;
@@ -184,6 +182,8 @@ export class DotDraws {
     this.geometry.instanceCount = count;
     const viewport = this.material.uniforms["viewportCss"];
     if (viewport) viewport.value = [view.w, view.h];
+    const viewFront = this.material.uniforms["viewFront"];
+    if (viewFront) viewFront.value = [...view.front];
     void reach;
     const gain = this.material.uniforms["daylightGain"];
     if (gain) gain.value = [...lighting.gain];

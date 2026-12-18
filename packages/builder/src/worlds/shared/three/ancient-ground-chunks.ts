@@ -81,10 +81,13 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
       vec3 soil = mix(vec3(.52,.43,.33), vec3(.70,.61,.49), dust);
       float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(.21, px);
       c = mix(c, soil, verge * .90);
-      if (slope < .06) {
-        float gritShadow = .05 * grit + .014 * (tMid.r - .5) + .80 * lowSun * aggregate;
-        return c * (1. + (.07 * mottle + gritShadow) * close);
-      }
+      float flatMottle = (1. - close) * (.14 * mottle - .04 * smoothstep(.42, .72, tBroad.g));
+      float gritShadow = .05 * grit + .014 * (tMid.r - .5) + .80 * lowSun * aggregate;
+      vec3 plainCol = c * (1. + flatMottle + (.07 * mottle + gritShadow) * close);
+      if (slope < .06) return plainCol;
+      float strata = sin(world.y * 6.4 + tMid.g * 4.2) * 0.5 + 0.5;
+      vec3 rockCol = c * vec3(0.96, 0.97, 0.99) * (0.86 + 0.22 * strata + 0.18 * grit * close) * (0.92 + 0.16 * mottle);
+      return mix(plainCol, rockCol, smoothstep(.06, .18, slope));
     }
     float rockMask = smoothstep(0.06, 0.28, slope);
     float strata = sin(world.y * (isRome ? 5.2 : 6.4) + tMid.g * 4.2) * 0.5 + 0.5;
