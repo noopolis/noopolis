@@ -156,13 +156,13 @@ bool lodHidden(){
 // Indoors (an opened floor, a body in a room): the daylight through the windows, soft, warm and even from wall to wall,
 // a little stronger on what faces the sun's side; after dusk the room's lamps. Never the sky's cold shadow, which the
 // storeys above would cast over the whole room. Needs the sun and daylight uniforms.
-const indoorChunk = `vec3 indoorLight(vec3 N){
+const indoorChunk = `vec3 indoorLight(vec3 N,bool ancient){
   vec3 outdoor=sunShadowParams.x<-0.5 ? daylightGain : sunAmbient+sunColor*clamp(sunDir.y*2.5,0.,1.)*.6;
   float day=clamp(dot(outdoor,vec3(.3,.59,.11))*1.3,0.,1.);
   vec3 window=normalize(vec3(sunDir.x,0.,sunDir.z)+vec3(0.,.45,0.));
   float facing=.74+.26*clamp(dot(N,window)*.5+.5,0.,1.), sky=.9+.1*N.y;
   vec3 daylight=vec3(1.05,.98,.89)*(.4+.66*day)*facing*sky;
-  vec3 lamps=vec3(1.,.8,.6)*(.62+.18*clamp(N.y,0.,1.));
+  vec3 lamps=ancient ? vec3(.42,.33,.26)*(.58+.18*clamp(N.y,0.,1.)) : vec3(1.,.8,.6)*(.62+.18*clamp(N.y,0.,1.));
   return mix(daylight,lamps,clamp(nightGlow,0.,1.));
 }`;
 
@@ -213,7 +213,7 @@ void main(){
     fragColor=vec4(skyTint(inkBase),atmospherePass==2 ? coverage : opacity);
     return;
   }
-  vec3 rawN=cross(dFdx(lightPoint),dFdy(lightPoint));
+  vec3 rawN=cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.);
   float lenN=length(rawN);
   vec3 N=lenN>1e-6 ? rawN/lenN : vec3(0.,1.,0.);
   // A smooth normal turns to the side the face shows, whatever way its model winds.
@@ -231,19 +231,25 @@ void main(){
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
     ink=faceFinish(ink,finish,uv,length(fwidth(uv)));
-    if(finish==${ancientFinishId.terracotta}.) ink=ancientModelSurface(ink,lightPoint,N);
+    if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
   }
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
 #endif
 #else
   vec3 ink=inkBase;
 #endif
+#if !defined(AUTHORED_SURFACE) && !defined(MODERN_ONLY)
+  bool ancientIndoor=ancientMaterial>.5;
+#else
+  bool ancientIndoor=false;
+#endif
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
-    : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
+    : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N,ancientIndoor) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
   vec3 emit=lampFlag>1.5 ? min(vec3(1.),inkBase*1.15) : LAMP_EMIT;
   // A lamp in a lit room glows a little by day too; glazing never does.
   vec3 c=mix(shaded,emit,step(0.5,lampFlag)*step(lampFlag,2.5)*(room ? max(nightGlow,.55) : nightGlow));
+  if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
   if(lampFlag<0.5 && indoorLit<0.5 && nightGlow>0.)
     c+=ink*(lampLight(lightAt(lightPoint))+responseLight(lightPoint))*nightGlow;
   if(lampFlag<0.5 && roomLampDir.y>0.1 && indoorLit>0.5){
@@ -265,7 +271,8 @@ void main(){
   // A window figure has the neon in front instead.
   if(smoothLit>0.5 && lampFlag<0.5 && !(roomLampDir.y>0.1 && indoorLit>0.5)){
     vec3 V=normalize(vec3(-viewAway.x*cos(viewTilt),sin(viewTilt),-viewAway.y*cos(viewTilt)));
-    vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V)*.22 : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient;
+    vec3 ambient=room ? roomLight(lightPoint,V)*.22 : indoorLit>0.5 ? indoorLight(V,ancientIndoor)*.22
+      : sunShadowParams.x<-0.5 ? daylightGain*.3 : sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.));
     c+=ink*ambient*(roomLampDir.y>0.1 ? 1.1 : .95)*max(dot(N,V),0.);
   }
   if(lampFlag<-.5){

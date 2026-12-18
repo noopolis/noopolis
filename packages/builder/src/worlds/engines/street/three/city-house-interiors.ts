@@ -36,7 +36,7 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
   }
   return {
     // Reject the whole layer from above. A large cell can reach the frustum even if all of its rooms are far away.
-    size, from:36, floor:GROUND_Y, ceiling, maxEyeY:ceiling+2,
+    size, from:36, floor:GROUND_Y, ceiling, maxEyeY:ceiling+2, indoor:true,
     box:(col,row) => cells.get(index.keyAt(size,col,row))?.box ?? null,
     build: (col, row) => finishSteps(buildInSteps(col, row)),
     buildInSteps,

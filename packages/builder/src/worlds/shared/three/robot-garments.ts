@@ -156,7 +156,7 @@ function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
     return sign * r;
   };
   for (const sign of [1, -1] as const) {
-    const light = sign > 0 ? 1 : .82;
+    const light = sign > 0 ? .84 : .72;
     const topL = zl - .01, topR = zl + .1, botL = zr - .04, botR = zr + .01;
     const steps = 4;
     for (let i = 0; i < steps; i++) {
@@ -174,7 +174,7 @@ function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
         quad(mesh, [
           [drapeX(sign, bA0, .003), yB0 - .005, bA0], [drapeX(sign, zB0, .003), yB0 + .004, zB0],
           [drapeX(sign, zB1, .003), yB1 + .004, zB1], [drapeX(sign, bA1, .003), yB1 - .005, bA1],
-        ], cut.border);
+        ], cut.border, light);
       }
     }
   }
@@ -183,7 +183,7 @@ function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   if (posture === "standing") {
     const z = zl - .085;
     quad(mesh, [[-.08, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.06, .34, z - .02]], cut.toga, .78);
-    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border);
+    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border, .78);
   }
 }
 

@@ -5,8 +5,10 @@ import type { HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 
 const tuff = ["#928374","#958778","#837765"];
+const yellowTuff = ["#aa8f73","#aa8f73","#958778","#aa8f73"];
 const brick = ["#995641","#ae6650","#c47855"];
 export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean,doorHeight = 2.63): void {
+  const pierStone = mixed ? yellowTuff : tuff;
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
     const {at,normal} = nearestOnRing([x,z],plan.plot);
@@ -18,16 +20,16 @@ export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean,doorHeig
     };
     m.tag(plan.id+"/"+id+"/jambs");
     block(0,doorHeight,0,w+.68,.21,.36,"#774529");
-    block(0,doorHeight+.21,0,w+.81,.095,.46,tuff[0]!);
+    block(0,doorHeight+.21,0,w+.81,.095,.46,pierStone[0]!);
     const courses = Math.max(4,Math.round(doorHeight/.33)), leafH = Math.max(1.8,doorHeight-.14);
     for (const side of [-1,1]) {
       const u = (w/2+.24)*side;
-      block(u,0,0,.32,doorHeight+.01,.32,"#746756");
+      block(u,0,0,.32,doorHeight+.01,.32,mixed ? "#aa8f73" : "#746756");
       for (let i=0;i<courses;i++) {
         const y = i*(doorHeight/courses), stepH = doorHeight/courses;
         if (mixed && i%2) {
           for (let j=0;j<4;j++) block(u,y+(stepH/4)*j,0,.39,stepH/4-.013,.37,brick[(j+i)%3]!);
-        } else block(u,y,0,.38,stepH-.011,.36,tuff[(i+side+6)%tuff.length]!);
+        } else block(u,y,0,.38,stepH-.011,.36,pierStone[(i+side+pierStone.length*2)%pierStone.length]!);
       }
       if (w>2.3) continue;
       // Open leaves sit along the passage. Dark studs hold two rails against vertical planks.

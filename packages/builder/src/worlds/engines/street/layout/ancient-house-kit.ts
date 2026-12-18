@@ -84,7 +84,8 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
       if (exterior) {
         if (!base) band(a,b,base-6.5,base+.05,"#a19581");
         band(a,b,base+(base ? 0 : .05),base+.84,"#ad5136");
-        band(a,b,base+.84,top,paint);
+        band(a,b,base+.84,base+.89,"#e8d2ac");
+        band(a,b,base+.89,top,paint);
         band(a,b,top-.25,top,wood,-.018);
       } else if (ornate && !finish.materials?.[key]) {
         band(a,b,base,base+.15,dark);
@@ -158,7 +159,7 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
         course(m,u,1.3,t,.178,.15,h-1.93,ivory,16);
         course(m,u,h-.63,t,.15,.23,.14,stone,16);
       } else {
-        course(m,u,.23,t,.189,.147,h-.72,ivory,6);
+        course(m,u,.23,t,.189,.147,h-.72,ivory,10);
       }
       m.box(u,h-.49,t,.46,.26,.46,ivory);
     }

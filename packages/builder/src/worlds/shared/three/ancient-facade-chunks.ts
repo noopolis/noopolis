@@ -23,8 +23,9 @@ vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float
   vec2 origin = fract(seed * vec2(.31, .53));
   vec4 t = texture(ancientTile, p * .33 + origin);
   vec4 sand = texture(ancientTile, p * 1.15 + origin);
-  float tooth = (sand.r - .5) * .145 + (t.r - .5) * .12;
-  float wash = (t.g - .5) * .19 + (sand.g - .5) * .12;
+  float broad = texture(ancientTile, p * .14 + origin).g - .5;
+  float tooth = (sand.r - .5) * .15 + (t.r - .5) * .125;
+  float wash = (t.g - .5) * .20 + (sand.g - .5) * .12 + broad * .18;
   float grain = 1. + wash + tooth;
   float material = rand(seed, 9., 7.);
   float up = p.y;
@@ -32,7 +33,7 @@ vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float
   bool exposed = style < .5 || style > 3.5 || material < .24;
   if (exposed) {
     vec3 stone = ancientRubble(p, sand.rg - .5, seed, material < .13 || material > .74, fp);
-    return mix(paint, stone * shade, .85) * grain;
+    return mix(paint, stone * shade, .86) * (.96 + .14 * (t.g - .5) + tooth);
   }
   // Limewash over masonry. The narrow fillet follows the top of the earth-pigment dado.
   float top = .42 + .12 * rand(seed, 13., 7.);
@@ -40,7 +41,7 @@ vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float
   float line = 1. - smoothstep(.005, .006 + fade, abs(up - top - .022));
   float dado = 1. - smoothstep(top - fade, top + fade, up + (sand.g - .5) * .012);
   vec3 pigment = material > .78 ? vec3(.78,.51,.21) : vec3(.66,.27,.19);
-  vec3 lime = mix(paint, vec3(.86,.80,.69) * shade, .62);
+  vec3 lime = mix(paint, vec3(.88,.82,.71) * shade, .62);
   vec3 wall = mix(lime, pigment * shade, max(dado, line * .73));
   float damp = 1. - smoothstep(.02, .10 + .18 * t.g, up);
   float eaves = smoothstep(roof - .24, roof, up);

@@ -2,7 +2,7 @@
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
 import type { CitySolids } from "../../../shared/layout/index.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
-import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
+import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { capitolArches } from "./pompeii-landmark-square.ts";
@@ -71,10 +71,10 @@ export function drawBasilica(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   boxAt(m, f, 0, base + 0.36, 0, len, 0.72, wid, C.tuff);
   boxAt(m, f, 0, base + 1.08, 0, len, wallH - 0.72, wid, C.plaster);
   for (const side of [-1, 1] as const) {
-    ancientColumnRow(m, f.at(-len * 0.45, side * (wid * 0.5 + 0.08)), f.at(len * 0.45, side * (wid * 0.5 + 0.08)), 12, base + 0.36, wallH, 0.16, "ionic", C.travertine, C.marble, f.yaw);
+    ancientColumnRow(m, f.at(-len * 0.45, side * (wid * 0.5 + 0.12)), f.at(len * 0.45, side * (wid * 0.5 + 0.12)), 12, base + 0.36, wallH, 0.21, "ionic", C.brick, C.travertine, f.yaw);
   }
   const eastSign = f.u[0] >= 0 ? 1 : -1;
-  ancientColumnRow(m, f.at(eastSign * (len * 0.49), -wid * 0.4), f.at(eastSign * (len * 0.49), wid * 0.4), 5, base + 0.36, wallH, 0.21, "ionic", C.marble, C.marbleShade, f.yaw);
+  ancientColumnRow(m, f.at(eastSign * (len * 0.49), -wid * 0.4), f.at(eastSign * (len * 0.49), wid * 0.4), 5, base + 0.36, wallH, 0.22, "ionic", C.marble, C.marbleShade, f.yaw);
   const eave = base + 0.36 + wallH;
   boxAt(m, f, 0, eave, 0, len + 0.36, 0.22, wid + 0.36, C.terracotta);
   boxAt(m, f, -eastSign * len * 0.04, eave + 0.22, 0, len * 0.84, clearH, wid * 0.58, C.plaster);
@@ -163,7 +163,7 @@ export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   for (let i = 0; i < 12; i++) {
     const a = (i * Math.PI * 2) / 12;
     const [cx, cz] = f.at(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86);
-    m.box(cx, base + 0.42, cz, 0.24, tH, 0.24, C.marble, a);
+    ancientColumn(m, cx, base + 0.42, cz, 0.13, tH, "tuscan", C.marble, C.marbleShade, a);
   }
   lathe(m, tx, tz, [[r * 1.08, base + 0.42 + tH], [r * 0.54, base + 0.42 + tH + 0.72], [0, base + 0.42 + tH + 1.32]], 12, C.terracotta);
   return base + tH + 1.85;

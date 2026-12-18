@@ -1,8 +1,7 @@
 // Runtime transcription of the 25 address records in scripts/pompeii-sources/forum-district-materials.json.
 // P-LOD (CC BY), OpenStreetMap contributors (ODbL), Mau, Ling, Adam and Dobbins (facts).
 // Each part represents one finish where the survey lists several. No placement comes from this table.
-import { ancientPaint, type AncientFinish, type AncientPalette } from "../../../shared/layout/index.ts";
-import type { BuildingFinishes } from "./ancient-finishes.ts";
+import { ancientPaint, type AncientFinish, type AncientPalette, type BuildingFinishes } from "../../../shared/layout/index.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 
 const pigments: Record<AncientFinish, string> = {
