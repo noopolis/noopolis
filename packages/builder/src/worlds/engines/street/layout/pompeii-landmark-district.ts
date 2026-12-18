@@ -1,6 +1,6 @@
 // Five additional district monumental landmarks of Pompeii AD 79 built on the shared ancient kits
 // (ancient-temple, ancient-baths, ancient-orders, ancient-frame) and seated on DEM terrain.
-import { citySolids, orientedBox, toPlan, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { citySolids, inFootprint, orientedBox, toPlan, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { bathRoom, type BathRoom } from "./ancient-baths.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
@@ -40,31 +40,57 @@ function basePlinth(m: CitySolids, map: CityMap, b: MapBuilding, pad = 0.12): nu
   return base + pad;
 }
 
+/** Finds a maximal axis-aligned rectangle [cu, cv, len, wid] strictly inside `ring` in frame `f` (with margin). */
+function inscribedRect(f: LandmarkFrame, ring: readonly Point2[], margin = 0.25): { cu: number; cv: number; len: number; wid: number } {
+  const nu = 24, nv = 24;
+  const us = Array.from({ length: nu }, (_, i) => -f.halfU + ((i + 0.5) / nu) * (2 * f.halfU));
+  const vs = Array.from({ length: nv }, (_, i) => -f.halfV + ((i + 0.5) / nv) * (2 * f.halfV));
+  const ok = Array.from({ length: nv }, (_, iv) => us.map((u) => inFootprint(f.at(u, vs[iv]!), [ring])));
+  let bestArea = 0, best: [number, number, number, number] = [0, nu - 1, 0, nv - 1];
+  for (let r0 = 0; r0 < nv; r0++) {
+    const colOk = new Array<boolean>(nu).fill(true);
+    for (let r1 = r0; r1 < nv; r1++) {
+      let run = 0;
+      for (let c = 0; c < nu; c++) {
+        colOk[c] = colOk[c]! && ok[r1]![c]!;
+        run = colOk[c] ? run + 1 : 0;
+        const area = run * (r1 - r0 + 1);
+        if (area > bestArea) { bestArea = area; best = [c - run + 1, c, r0, r1]; }
+      }
+    }
+  }
+  const [c0, c1, r0, r1] = best;
+  const u0 = us[c0]! + margin, u1 = us[c1]! - margin;
+  const v0 = vs[r0]! + margin, v1 = vs[r1]! - margin;
+  return { cu: (u0 + u1) / 2, cv: (v0 + v1) / 2, len: Math.max(2, u1 - u0), wid: Math.max(2, v1 - v0) };
+}
+
 /** Temple of Venus (VIII.1.3, P-LOD r8-i1-p3): terraced sanctuary above Porta Marina; superstructure restored for AD 79. */
 export function drawTempleOfVenus(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y = basePlinth(m, map, b, 0.14);
-  const len = f.halfU * 1.72, wid = f.halfV * 1.66, portH = 2.45, portD = 2.1;
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.35);
+  const portH = 2.45, portD = 2.1;
   // South faces the Bay of Naples (+z in scene coords).
   const southSign = f.u[1] >= 0 ? 1 : -1;
   // North, east and west Corinthian porticoes around the open sanctuary court; south edge stays an open sea terrace.
   for (const side of [-1, 1] as const) {
-    const vWall = side * (wid / 2 - 0.18), vRoof = side * (wid / 2 - portD / 2), vCol = side * (wid / 2 - portD + 0.22);
-    boxAt(m, f, 0, y, vWall, len, 0.55, 0.36, C.pompeianRed);
-    boxAt(m, f, 0, y + 0.55, vWall, len, portH - 0.55, 0.36, C.plaster);
-    boxAt(m, f, 0, y + portH, vRoof, len, 0.22, portD, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.44, vCol), f.at(len * 0.44, vCol), 12, y, portH, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
+    const vWall = cv + side * (wid / 2 - 0.18), vRoof = cv + side * (wid / 2 - portD / 2), vCol = cv + side * (wid / 2 - portD + 0.22);
+    boxAt(m, f, cu, y, vWall, len, 0.55, 0.36, C.pompeianRed);
+    boxAt(m, f, cu, y + 0.55, vWall, len, portH - 0.55, 0.36, C.plaster);
+    boxAt(m, f, cu, y + portH, vRoof, len, 0.22, portD, C.terracotta);
+    ancientColumnRow(m, f.at(cu - len * 0.44, vCol), f.at(cu + len * 0.44, vCol), 12, y, portH, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   }
-  const northU = -southSign * (len / 2 - 0.18);
-  boxAt(m, f, northU, y, 0, 0.36, 0.55, wid, C.pompeianRed);
-  boxAt(m, f, northU, y + 0.55, 0, 0.36, portH - 0.55, wid, C.plaster);
-  boxAt(m, f, -southSign * (len / 2 - portD / 2), y + portH, 0, portD, 0.22, wid, C.terracotta);
-  ancientColumnRow(m, f.at(-southSign * (len / 2 - portD + 0.22), -wid * 0.4), f.at(-southSign * (len / 2 - portD + 0.22), wid * 0.4),
+  const northU = cu - southSign * (len / 2 - 0.18);
+  boxAt(m, f, northU, y, cv, 0.36, 0.55, wid, C.pompeianRed);
+  boxAt(m, f, northU, y + 0.55, cv, 0.36, portH - 0.55, wid, C.plaster);
+  boxAt(m, f, cu - southSign * (len / 2 - portD / 2), y + portH, cv, portD, 0.22, wid, C.terracotta);
+  ancientColumnRow(m, f.at(cu - southSign * (len / 2 - portD + 0.22), cv - wid * 0.4), f.at(cu - southSign * (len / 2 - portD + 0.22), cv + wid * 0.4),
     10, y, portH, 0.15, "corinthian", C.marble, C.marbleShade, f.yaw);
   // Low travertine balustrade along the south cliff overlooking the sea.
-  boxAt(m, f, southSign * (len / 2 - 0.2), y, 0, 0.35, 0.42, wid * 0.94, C.travertine);
+  boxAt(m, f, cu + southSign * (len / 2 - 0.2), y, cv, 0.35, 0.42, wid * 0.94, C.travertine);
   // Central south-facing hexastyle Corinthian podium temple (ancientTemple runs +u from foot of stair to back of cella).
   const templeYaw = f.yaw + (southSign > 0 ? Math.PI : 0);
-  const foot = f.at(southSign * (len * 0.22), 0);
+  const foot = f.at(cu + southSign * (len * 0.22), cv);
   const tf = ancientFrame(m, foot, y, templeYaw);
   const top = ancientTemple(tf, {
     stair: 5.4, length: 26.5, width: 14.4, podium: 2.5, porch: 6.2, height: 7.2, order: "corinthian", columns: 6,
@@ -76,92 +102,94 @@ export function drawTempleOfVenus(m: CitySolids, map: CityMap, b: MapBuilding): 
 /** Central Baths (IX.4.5, P-LOD r9-i4-p5): Flavian palaestra, natatio and vaulted east bath suite (reconstructed roofs). */
 export function drawCentralBaths(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y = basePlinth(m, map, b);
-  const len = f.halfU * 1.9, wid = f.halfV * 1.88;
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.35);
   // +eastSign points toward the NE/E vaulted bath wing (spaces 8-13, 20); -eastSign is the SW palaestra (space 2).
   const eastSign = f.u[0] >= 0 ? 1 : -1;
-  const palU = -eastSign * len * 0.2, palLen = len * 0.54, palW = wid * 0.72;
-  boxAt(m, f, palU, y, 0, palLen, 0.04, palW, C.arenaSand);
+  const palU = cu - eastSign * len * 0.2, palLen = len * 0.54, palW = wid * 0.72;
+  boxAt(m, f, palU, y, cv, palLen, 0.04, palW, C.arenaSand);
   // Rectangular natatio swimming pool in the western palaestra court.
-  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.04, 0, palLen * 0.34, 0.14, palW * 0.38, C.marble);
-  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.16, 0, palLen * 0.29, 0.04, palW * 0.32, C.water);
+  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.04, cv, palLen * 0.34, 0.14, palW * 0.38, C.marble);
+  boxAt(m, f, palU - eastSign * palLen * 0.06, y + 0.16, cv, palLen * 0.29, 0.04, palW * 0.32, C.water);
   // Street-front taberna ranges on SW (Via Stabiana) and NW/SE flanks framing the palaestra portico.
-  const tabD = Math.min(2.6, wid * 0.13), tabH = 2.25;
-  boxAt(m, f, -eastSign * (len / 2 - tabD / 2), y, 0, tabD, tabH, wid * 0.94, C.brick);
-  boxAt(m, f, -eastSign * (len / 2 - tabD / 2), y + tabH, 0, tabD + 0.12, 0.22, wid * 0.96, C.terracotta);
+  const tabD = Math.min(2.2, wid * 0.13), tabH = 2.25;
+  boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y, cv, tabD, tabH, wid * 0.94, C.brick);
+  boxAt(m, f, cu - eastSign * (len / 2 - tabD / 2), y + tabH, cv, tabD + 0.1, 0.22, wid * 0.96, C.terracotta);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, palU, y, side * (wid / 2 - tabD / 2), palLen + tabD, tabH, tabD, C.ochre);
-    boxAt(m, f, palU, y + tabH, side * (wid / 2 - tabD / 2), palLen + tabD + 0.1, 0.22, tabD + 0.14, C.terracotta);
-    ancientColumnRow(m, f.at(palU - palLen * 0.42, side * (wid / 2 - tabD - 0.35)),
-      f.at(palU + palLen * 0.42, side * (wid / 2 - tabD - 0.35)), 9, y, tabH * 0.92, 0.14, "doric", C.travertine, C.marble, f.yaw);
+    boxAt(m, f, palU, y, cv + side * (wid / 2 - tabD / 2), palLen + tabD, tabH, tabD, C.ochre);
+    boxAt(m, f, palU, y + tabH, cv + side * (wid / 2 - tabD / 2), palLen + tabD + 0.08, 0.22, tabD + 0.1, C.terracotta);
+    ancientColumnRow(m, f.at(palU - palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)),
+      f.at(palU + palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)), 9, y, tabH * 0.92, 0.14, "doric", C.travertine, C.marble, f.yaw);
   }
   // East axial vaulted bath halls (spaces 8, 9, 10, 11 laconicum, 12/13 caldarium) and east service court (space 20).
-  const bathU = eastSign * len * 0.22, bathLen = len * 0.34, suiteH = 3.55;
-  boxAt(m, f, bathU, y, 0, bathLen, 0.65, wid * 0.86, C.brick);
-  boxAt(m, f, bathU, y + 0.65, 0, bathLen, suiteH - 0.65, wid * 0.86, C.plaster);
-  const top = pedRoof(m, f, bathU, y + suiteH, 0, bathLen + 0.12, 0.95, wid * 0.88, C.plaster);
+  const bathU = cu + eastSign * len * 0.22, bathLen = len * 0.34, suiteH = 3.55;
+  boxAt(m, f, bathU, y, cv, bathLen, 0.65, wid * 0.86, C.brick);
+  boxAt(m, f, bathU, y + 0.65, cv, bathLen, suiteH - 0.65, wid * 0.86, C.plaster);
+  const top = pedRoof(m, f, bathU, y + suiteH, cv, bathLen + 0.08, 0.95, wid * 0.88, C.plaster);
   // Domed circular laconicum (space 11) rising beside the tepidarium/caldarium.
-  const [lx, lz] = f.at(bathU + eastSign * bathLen * 0.34, -wid * 0.06);
-  const lr = Math.min(1.6, wid * 0.09);
+  const [lx, lz] = f.at(bathU + eastSign * bathLen * 0.32, cv - wid * 0.06);
+  const lr = Math.min(1.5, wid * 0.09);
   lathe(m, lx, lz, [[lr, y], [lr, y + 2.8], [lr * 0.9, y + 3.2], [lr * 0.52, y + 3.65], [0, y + 3.95]], 14, C.terracottaDark);
   // East perimeter wall enclosing service court (space 20).
-  boxAt(m, f, eastSign * (len / 2 - 0.22), y, 0, 0.42, 2.2, wid * 0.9, C.brick);
+  boxAt(m, f, cu + eastSign * (len / 2 - 0.22), y, cv, 0.42, 2.2, wid * 0.9, C.brick);
   return Math.max(top, y + 4.1);
 }
 
 /** Balneae et palaestra (VIII.2.23, P-LOD r8-i2-p23): southern cliff-terrace baths with colonnaded court and vaulted halls. */
 export function drawPalaestraBaths(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y = basePlinth(m, map, b);
-  const len = f.halfU * 1.88, wid = f.halfV * 1.86, portH = 2.15, bathH = 2.85;
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.3);
+  const portH = 2.15, bathH = 2.85;
   // North half (lower z) is the palaestra court (spaces f, fprime); south half (higher z) holds the cliff bath rooms (m, n, o).
   const southSign = f.u[1] >= 0 ? 1 : -1;
-  const courtU = -southSign * len * 0.22, courtLen = len * 0.46, portD = Math.min(1.5, wid * 0.16);
-  boxAt(m, f, courtU, y, 0, courtLen, 0.04, wid * 0.84, C.arenaSand);
+  const courtU = cu - southSign * len * 0.22, courtLen = len * 0.46, portD = Math.min(1.4, wid * 0.18);
+  boxAt(m, f, courtU, y, cv, courtLen, 0.04, wid * 0.84, C.arenaSand);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, courtU, y, side * (wid / 2 - 0.18), courtLen, portH, 0.36, C.plaster);
-    boxAt(m, f, courtU, y + portH, side * (wid / 2 - portD / 2), courtLen, 0.2, portD, C.terracotta);
-    ancientColumnRow(m, f.at(courtU - courtLen * 0.4, side * (wid / 2 - portD + 0.2)),
-      f.at(courtU + courtLen * 0.4, side * (wid / 2 - portD + 0.2)), 5, y, portH * 0.92, 0.13, "doric", C.limestone, C.marbleShade, f.yaw);
+    boxAt(m, f, courtU, y, cv + side * (wid / 2 - 0.18), courtLen, portH, 0.34, C.plaster);
+    boxAt(m, f, courtU, y + portH, cv + side * (wid / 2 - portD / 2), courtLen, 0.2, portD, C.terracotta);
+    ancientColumnRow(m, f.at(courtU - courtLen * 0.4, cv + side * (wid / 2 - portD + 0.2)),
+      f.at(courtU + courtLen * 0.4, cv + side * (wid / 2 - portD + 0.2)), 5, y, portH * 0.92, 0.13, "doric", C.limestone, C.marbleShade, f.yaw);
   }
-  boxAt(m, f, -southSign * (len / 2 - 0.18), y, 0, 0.36, portH, wid, C.plaster);
-  boxAt(m, f, -southSign * (len / 2 - portD / 2), y + portH, 0, portD, 0.2, wid, C.terracotta);
+  boxAt(m, f, cu - southSign * (len / 2 - 0.18), y, cv, 0.34, portH, wid, C.plaster);
+  boxAt(m, f, cu - southSign * (len / 2 - portD / 2), y + portH, cv, portD, 0.2, wid, C.terracotta);
   // Southern vaulted bath suite (spaces m, n, o, p).
-  const suiteU = southSign * len * 0.24, suiteLen = len * 0.48;
-  boxAt(m, f, suiteU, y, 0, suiteLen, 0.55, wid * 0.92, C.pompeianRed);
-  boxAt(m, f, suiteU, y + 0.55, 0, suiteLen, bathH - 0.55, wid * 0.92, C.ochre);
-  const top = pedRoof(m, f, suiteU, y + bathH, 0, suiteLen + 0.1, 0.72, wid * 0.94, C.plaster);
-  const [dx, dz] = f.at(suiteU, -wid * 0.18);
-  lathe(m, dx, dz, [[1.1, y + bathH], [0.95, y + bathH + 0.35], [0.55, y + bathH + 0.72], [0, y + bathH + 0.95]], 12, C.terracottaDark);
+  const suiteU = cu + southSign * len * 0.24, suiteLen = len * 0.48;
+  boxAt(m, f, suiteU, y, cv, suiteLen, 0.55, wid * 0.92, C.pompeianRed);
+  boxAt(m, f, suiteU, y + 0.55, cv, suiteLen, bathH - 0.55, wid * 0.92, C.ochre);
+  const top = pedRoof(m, f, suiteU, y + bathH, cv, suiteLen + 0.08, 0.72, wid * 0.94, C.plaster);
+  const [dx, dz] = f.at(suiteU, cv - wid * 0.16);
+  lathe(m, dx, dz, [[1.0, y + bathH], [0.86, y + bathH + 0.35], [0.5, y + bathH + 0.72], [0, y + bathH + 0.95]], 12, C.terracottaDark);
   return Math.max(top, y + bathH + 1.0);
 }
 
 /** Samnite Palaestra / Area et porticus of Vibius Vinicus (VIII.7.29, P-LOD r8-i7-p29): 3-sided Doric colonnade & west rooms. */
 export function drawSamnitePalaestra(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y = basePlinth(m, map, b);
-  const len = f.halfU * 1.9, wid = f.halfV * 1.88, portH = 2.05, portD = Math.min(1.45, wid * 0.2);
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.25);
+  const portH = 2.05, portD = Math.min(1.35, wid * 0.22);
   // West rooms (spaces 2-5) occupy the western ~4.5 m end (-westSign -> -x).
   const westSign = f.u[0] <= 0 ? 1 : -1;
-  const roomLen = Math.min(2.2, len * 0.22);
-  const yardU = -westSign * (roomLen * 0.48), yardLen = len - roomLen;
-  boxAt(m, f, yardU, y, 0, yardLen * 0.88, 0.04, wid * 0.78, C.arenaSand);
+  const roomLen = Math.min(2.1, len * 0.22);
+  const yardU = cu - westSign * (roomLen * 0.48), yardLen = len - roomLen;
+  boxAt(m, f, yardU, y, cv, yardLen * 0.88, 0.04, wid * 0.78, C.arenaSand);
   // Three-sided Doric portico around the athletic court (north, east, south).
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, yardU, y, side * (wid / 2 - 0.16), yardLen, portH, 0.32, C.plaster);
-    boxAt(m, f, yardU, y + portH, side * (wid / 2 - portD / 2), yardLen, 0.18, portD, C.terracotta);
-    ancientColumnRow(m, f.at(yardU - yardLen * 0.42, side * (wid / 2 - portD + 0.18)),
-      f.at(yardU + yardLen * 0.42, side * (wid / 2 - portD + 0.18)), 8, y, portH * 0.92, 0.12, "doric", C.limestone, C.marbleShade, f.yaw);
+    boxAt(m, f, yardU, y, cv + side * (wid / 2 - 0.16), yardLen, portH, 0.3, C.plaster);
+    boxAt(m, f, yardU, y + portH, cv + side * (wid / 2 - portD / 2), yardLen, 0.18, portD, C.terracotta);
+    ancientColumnRow(m, f.at(yardU - yardLen * 0.42, cv + side * (wid / 2 - portD + 0.18)),
+      f.at(yardU + yardLen * 0.42, cv + side * (wid / 2 - portD + 0.18)), 8, y, portH * 0.92, 0.12, "doric", C.limestone, C.marbleShade, f.yaw);
   }
-  const eastU = -westSign * (len / 2 - 0.16);
-  boxAt(m, f, eastU, y, 0, 0.32, portH, wid, C.plaster);
-  boxAt(m, f, -westSign * (len / 2 - portD / 2), y + portH, 0, portD, 0.18, wid, C.terracotta);
-  ancientColumnRow(m, f.at(-westSign * (len / 2 - portD + 0.18), -wid * 0.34),
-    f.at(-westSign * (len / 2 - portD + 0.18), wid * 0.34), 5, y, portH * 0.92, 0.12, "doric", C.limestone, C.marbleShade, f.yaw);
+  const eastU = cu - westSign * (len / 2 - 0.16);
+  boxAt(m, f, eastU, y, cv, 0.3, portH, wid, C.plaster);
+  boxAt(m, f, cu - westSign * (len / 2 - portD / 2), y + portH, cv, portD, 0.18, wid, C.terracotta);
+  ancientColumnRow(m, f.at(cu - westSign * (len / 2 - portD + 0.18), cv - wid * 0.34),
+    f.at(cu - westSign * (len / 2 - portD + 0.18), cv + wid * 0.34), 5, y, portH * 0.92, 0.12, "doric", C.limestone, C.marbleShade, f.yaw);
   // West dressing rooms and exedra (spaces 2-5).
-  const westU = westSign * (len / 2 - roomLen / 2);
-  boxAt(m, f, westU, y, 0, roomLen, 0.5, wid * 0.94, C.pompeianRed);
-  boxAt(m, f, westU, y + 0.5, 0, roomLen, portH + 0.1, wid * 0.94, C.plaster);
-  const top = pedRoof(m, f, westU, y + portH + 0.6, 0, roomLen + 0.12, 0.52, wid * 0.96, C.plaster);
+  const westU = cu + westSign * (len / 2 - roomLen / 2);
+  boxAt(m, f, westU, y, cv, roomLen, 0.5, wid * 0.94, C.pompeianRed);
+  boxAt(m, f, westU, y + 0.5, cv, roomLen, portH + 0.1, wid * 0.94, C.plaster);
+  const top = pedRoof(m, f, westU, y + portH + 0.6, cv, roomLen + 0.08, 0.52, wid * 0.96, C.plaster);
   // Stepped honorific podium on the south side of the yard.
-  const southV = (f.v[1] >= 0 ? 1 : -1) * (wid * 0.24);
+  const southV = cv + (f.v[1] >= 0 ? 1 : -1) * (wid * 0.24);
   boxAt(m, f, yardU, y + 0.04, southV, 1.35, 0.35, 0.85, C.travertine);
   boxAt(m, f, yardU, y + 0.39, southV, 0.85, 0.35, 0.55, C.marble);
   return top;
