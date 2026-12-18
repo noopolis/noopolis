@@ -8,6 +8,7 @@ import { streetSurvey } from "../layout/ancient-street-survey.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
+import { hasCityPaintings } from "../layout/ancient-paintings-registry.ts";
 import { cityDistrictAt, cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { hashOf, rgb, wallLight, type BackdropSink } from "./city-backdrop-sink.ts";
@@ -177,7 +178,7 @@ export function drawClassicalStreetscapeDetail(
         }
       }
 
-      if (cfg.electionNotices && busy && len >= 2.6) {
+      if (cfg.electionNotices && !hasCityPaintings(cityId) && busy && len >= 2.6) {
         for (const [t, k] of spots(line.at, i, 11, 3.5)) {
           const [at] = wayFrame(line, i, t);
           const side: 1 | -1 = (hashOf(n * 17 + k) & 1) === 0 ? 1 : -1;

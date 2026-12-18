@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, paintTilePaintings, paintingLayout, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
@@ -109,7 +109,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
+        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
+        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout)]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -286,6 +287,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
+      // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
+      if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
@@ -354,14 +357,12 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       ];
       for (const material of warmed) {
         const probe = fresh(new Mesh(empty, material));
-        programs.add(probe);
-        pendingUse.push(probe);
+        programs.add(probe); pendingUse.push(probe);
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
       const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
-      return Promise.all([renderer.compileAsync(programs, camera), textures])
-        .then(() => { programs.clear(); });
+      return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
       // One warmed program per step through an empty scissor box so uniforms read without stalling, then the shadow FBO.
@@ -381,7 +382,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
-    uploading: () => light.pending() || sun.pending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     dispose() {
       scene.clear();

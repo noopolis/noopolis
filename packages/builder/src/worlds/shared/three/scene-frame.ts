@@ -4,6 +4,7 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
+import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
@@ -161,6 +162,7 @@ export interface BackdropDraw {
   horizon?: HorizonDraw | null;
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
+  paintings?: PaintingAtlasSpec;
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.

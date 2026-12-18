@@ -15,6 +15,7 @@ import {
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
 } from "./ground-shader.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
+import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
@@ -97,6 +98,7 @@ export class SceneMaterials {
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
   private readonly surfaces = new ModelSurfaces();
+  private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
   private cityDefine: "ANCIENT_ONLY" | "MODERN_ONLY" | null = null;
@@ -219,14 +221,10 @@ export class SceneMaterials {
     }));
   }
 
-  // Stamps a ground-cutaway mask into the stencil buffer before backdropGround draws (1 = open hole, 0 = intact street).
   stencilMask(ref: 0 | 1): RawShaderMaterial {
     return this.cached("stencil/" + ref, () => {
       const m = this.create({ colorWrite: false, depthWrite: false, depthFunc: AlwaysDepth });
-      m.stencilWrite = true;
-      m.stencilFunc = AlwaysStencilFunc;
-      m.stencilRef = ref;
-      m.stencilZPass = ReplaceStencilOp;
+      m.stencilWrite = true; m.stencilFunc = AlwaysStencilFunc; m.stencilRef = ref; m.stencilZPass = ReplaceStencilOp;
       return m;
     });
   }
@@ -243,8 +241,8 @@ export class SceneMaterials {
   setSceneMode(ancient: boolean): void {
     const define = ancient ? "ANCIENT_ONLY" : "MODERN_ONLY";
     this.cityDefine = define;
-    for (const material of this.fixed.values()) {
-      if (!material.defines?.["AUTHORED_SURFACE"]) material.defines = { ...material.defines, [define]: 1 };
+    for (const [key, material] of this.fixed) {
+      if (!key.startsWith("painting/") && !material.defines?.["AUTHORED_SURFACE"]) material.defines = { ...material.defines, [define]: 1 };
     }
   }
   warmAncient(renderer: WebGLRenderer): void { renderer.initTexture(this.light.ancientTile.value ??= ancientTexture()); }
@@ -302,11 +300,7 @@ export class SceneMaterials {
     if (opacity !== undefined) this.set(material, { opacity });
     return material;
   }
-
-  // A district wash: blended at alpha over what is drawn, writing depth like the line drawn after it.
-  wash(alpha: number): RawShaderMaterial {
-    return this.blend(LessEqualDepth, false, alpha);
-  }
+  wash(alpha: number): RawShaderMaterial { return this.blend(LessEqualDepth, false, alpha); }
 
   // Weather: pass 1 draws solid particles (closed shells cull their back faces), pass 2 blends the rest
   // without writing depth. Weather carries its final colour, so its daylight gain stays neutral.
@@ -345,9 +339,15 @@ export class SceneMaterials {
     });
   }
 
+  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec): void { this.paintingSurfaces.ensure(renderer, spec); }
+  paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
+  painting(decal: boolean): RawShaderMaterial {
+    return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));
+  }
+
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
-    this.surfaces.dispose(); this.open.dispose();
+    this.surfaces.dispose(); this.paintingSurfaces.dispose(); this.open.dispose();
     this.light.ancientTile.value?.dispose(); this.light.ancientTile.value = null;
     this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }

@@ -47,6 +47,7 @@ import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
 import { drawGroundInSteps } from "./city-ground.ts";
 import { AMSTERDAM_GROUND, groundPalette, Layer } from "./city-ground-layers.ts";
+import { ancientPaintingLevels, ancientPaintingSpec } from "./city-paintings.ts";
 import { drawRailViaducts } from "./city-rail-viaduct.ts";
 
 export { shellPaint, skippedBuilding } from "./city-backdrop-buildings.ts";
@@ -113,6 +114,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   // Canals below their quays open at street level onto water drawn at its own depth (flat maps); the walls, hulls and
   // houseboats standing in it reach down to just under it.
   const water = waterLevel(map.city), low = Math.min(GROUND_Y, water - 0.05), sunken = !map.hasTerrain && water < WATER_Y ? { layer: Layer.water, lift: WATER_Y - water } : undefined;
+  const paintings = ancientPaintingSpec(map);
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
     ...(map.hasTerrain && { groundFloats: terrainGroundFloats }),
@@ -143,7 +145,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
         if (!index.detail) throw new Error("The backdrop's index is still being built");
         return index.detail;
       }, effectiveDetailCeiling, detailDressing(map, index, low, nearDetails)),
-      ...(map.city === "pompeii" ? [houseInteriors(index,options.interiors)] : []),
+      ...(map.city === "pompeii" ? [houseInteriors(index, options.interiors)] : []),
+      ...ancientPaintingLevels(map, index),
     ],
   };
   const land = new BackdropSink(1 << 10);
@@ -163,6 +166,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     } }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
+    ...(paintings && { paintings }),
     ...(map.horizon && { horizon: () => (builtHorizon === undefined ? (builtHorizon = buildHorizonDraw(map)) : builtHorizon) }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {

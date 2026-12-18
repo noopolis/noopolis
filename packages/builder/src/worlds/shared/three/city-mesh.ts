@@ -7,6 +7,7 @@ import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
 import type { AncientMaterial, HorizonDraw, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -85,6 +86,8 @@ export interface Backdrop {
   horizon?(): HorizonDraw | null;
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
   trees?(): TreeSource | null;
+  // Optional ancient wall/floor paintings & inscription atlas spec (streamed via tile paintings/decals buffers).
+  readonly paintings?: PaintingAtlasSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.

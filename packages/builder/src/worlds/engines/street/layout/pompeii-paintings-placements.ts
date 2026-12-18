@@ -1,0 +1,384 @@
+// Places Pompeii AD 79 inscriptions, Forum monument wall/floor schemes, House of the Faun mosaics,
+// and House of the Tragic Poet frescoes/mosaics (bound directly to real housekit surface IDs) onto CityMap.
+import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { paintHouseSolids } from "./ancient-paintings-house.ts";
+import {
+  makeFloorSurface, makeWallSurface, paintFloorSurface, paintInscriptionOnWall, paintWallSurface,
+} from "./ancient-paintings-kit.ts";
+import {
+  PaintingAtlasLayer, isSafeInscription,
+  type FloorPaintingKind, type InscriptionRecord, type PaintingAtlasLayerId,
+  type PaintingQuad, type PompeianStyle,
+} from "./ancient-paintings-types.ts";
+import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
+import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
+import { mapLandmark } from "./city-map-landmarks.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
+import { findCityById } from "./city-registry.ts";
+import { forumPoint } from "./pompeii-forum-frame.ts";
+import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
+import { pompeiiHouse } from "./pompeii-house-plan.ts";
+import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
+import { TRAGIC_POET_FLOOR_BINDINGS, TRAGIC_POET_WALL_BINDINGS } from "./pompeii-paintings-rooms.ts";
+
+export interface PlacedInscription {
+  readonly record: InscriptionRecord; readonly slotIndex: number; readonly buildingIndex: number;
+  readonly buildingName: string; readonly worldPos: readonly [number, number]; readonly quad: PaintingQuad;
+}
+export interface PlacedCityPaintings {
+  readonly quads: readonly PaintingQuad[]; readonly inscriptions: readonly PlacedInscription[]; readonly tragicPoetBuildingIndex: number | null;
+}
+interface WallSegment { a: Point2; b: Point2; normal: Point2; yBase: number; len: number; edgeIndex: number; indoor: boolean }
+
+const fullCache = new WeakMap<CityMap, PlacedCityPaintings>();
+const streetCache = new WeakMap<CityMap, readonly PaintingQuad[]>();
+const roomCache = new WeakMap<CityMap, readonly PaintingQuad[]>();
+
+function namedBuildings(map: CityMap): Map<string, MapBuilding> {
+  const byName = new Map<string, MapBuilding>();
+  for (const b of map.buildings) {
+    if (!b.hidden && !b.outline && b.name) byName.set(b.name.toLowerCase(), b);
+  }
+  return byName;
+}
+
+// Matches exact forumPoint frames from pompeii-landmark-forum.ts so paintings and notices sit flush on Forum walls.
+function forumLandmarkFrame(b: MapBuilding): LandmarkFrame {
+  if (b.name === "Basilica of Pompeii") {
+    return landmarkFrame([forumPoint(-91.6, 49.2), forumPoint(-26.6, 49.2), forumPoint(-26.6, 72.5), forumPoint(-91.6, 72.5)]);
+  }
+  if (b.name === "Building of Eumachia") {
+    return landmarkFrame([forumPoint(26.6, 6.6), forumPoint(89.4, 13.1), forumPoint(85.6, 50.7), forumPoint(22.8, 44.2)]);
+  }
+  if (b.name === "Macellum") {
+    return landmarkFrame([forumPoint(25, -71.7), forumPoint(74, -66.8), forumPoint(71, -36.8), forumPoint(22, -41.7)]);
+  }
+  return landmarkFrame(b.rings[0] ?? []);
+}
+
+function outerNormal(a: Point2, b: Point2, rings: readonly (readonly Point2[])[]): Point2 {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
+  let nx = dz / len, nz = -dx / len;
+  const mx = (a[0] + b[0]) * 0.5, mz = (a[1] + b[1]) * 0.5;
+  if (inFootprint([mx + nx * 0.12, mz + nz * 0.12], rings)) { nx = -nx; nz = -nz; }
+  return [nx, nz];
+}
+
+function directionBias(wallFace: string, normal: Point2): number {
+  const s = wallFace.toLowerCase();
+  let score = 0;
+  if (s.includes("south") || s.includes("abbondanza") || s.includes("terme")) score += normal[1] * 1.4;
+  if (s.includes("north") || s.includes("fortuna")) score += -normal[1] * 1.4;
+  if (s.includes("east") || s.includes("foro")) score += normal[0] * 1.2;
+  if (s.includes("west")) score += -normal[0] * 1.2;
+  return score;
+}
+
+function findBuildingForInscription(
+  map: CityMap, byName: ReadonlyMap<string, MapBuilding>, rec: InscriptionRecord, pt: Point2,
+): MapBuilding | undefined {
+  if (rec.buildingHint) {
+    const hit = byName.get(rec.buildingHint.toLowerCase());
+    if (hit) return hit;
+  }
+  const near = map.buildingsNear(pt[0], pt[1], 8).filter((b) => !b.hidden && !b.outline && (b.rings[0]?.length ?? 0) >= 3);
+  if (!near.length) return undefined;
+  const inside = near.find((b) => inFootprint(pt, b.rings));
+  if (inside) return inside;
+  return near.sort((a, b) => Math.hypot(a.centre[0] - pt[0], a.centre[1] - pt[1]) - Math.hypot(b.centre[0] - pt[0], b.centre[1] - pt[1]))[0];
+}
+
+function landmarkWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
+  const outer = b.rings[0] ?? [];
+  if (outer.length < 3) return [];
+  const f = forumLandmarkFrame(b);
+  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+  const base = landmarkBaseY(map, b) + (b.name === "Basilica of Pompeii" ? 0.74 : 0.16);
+  const c0 = f.at(-len * 0.5, -wid * 0.5), c1 = f.at(len * 0.5, -wid * 0.5);
+  const c2 = f.at(len * 0.5, wid * 0.5), c3 = f.at(-len * 0.5, wid * 0.5);
+  const corners: readonly Point2[] = [c0, c1, c2, c3];
+  const normals: readonly Point2[] = [[-f.v[0], -f.v[1]], [f.u[0], f.u[1]], [f.v[0], f.v[1]], [-f.u[0], -f.u[1]]];
+  return [0, 1, 2, 3].map((i) => {
+    const a = corners[i]!, p = corners[(i + 1) % 4]!;
+    return { a, b: p, normal: normals[i]!, yBase: base, len: Math.hypot(p[0] - a[0], p[1] - a[1]), edgeIndex: i, indoor: false };
+  });
+}
+
+function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] | null {
+  if (b.name !== "Casa col Cave canem") return null;
+  const plan = pompeiiHouse(b);
+  if (!plan) return null;
+  const mesh = pompeiiHouseMesh(plan, false), base = GROUND_Y + b.base + plan.sill;
+  const streetDoors = plan.doors.filter(([from]) => from === "street").map(([, , x, z, w]) => {
+    const p = housePoint(plan, b.base, [x, 0, z]);
+    return { x: p[0], z: p[2], half: (w * 0.5 + 0.58) / CITY_UNIT };
+  });
+  const out: WallSegment[] = [];
+  let edgeCounter = 0;
+  for (const [ownerId, owner] of mesh.owners) {
+    if (!ownerId.startsWith(`${plan.id}/wall/`)) continue;
+    for (const face of owner.faces) {
+      if (face.points.length !== 4) continue;
+      const ys = face.points.map((p) => p[1] ?? 0);
+      const yMin = Math.min(...ys), yMax = Math.max(...ys);
+      // Solid exterior pier band (y ~ 0.84..height) already cut around open street doorways by ancient-house-kit.
+      if (yMin < 0.72 || yMin > 0.96 || yMax < 2.2) continue;
+      const p0 = housePoint(plan, b.base, face.points[0]!), p1 = housePoint(plan, b.base, face.points[1]!);
+      let a: Point2 = [p0[0], p0[2]], p: Point2 = [p1[0], p1[2]];
+      let len = Math.hypot(p[0] - a[0], p[1] - a[1]);
+      if (len < 0.36) continue;
+      // Trim pier ends that tuck behind projecting tuff/brick doorway jambs so notices stay on clear plaster.
+      const ux = (p[0] - a[0]) / len, uz = (p[1] - a[1]) / len;
+      let t0 = 0, t1 = len;
+      for (const d of streetDoors) {
+        const proj = (d.x - a[0]) * ux + (d.z - a[1]) * uz;
+        const perp = Math.abs((d.x - a[0]) * -uz + (d.z - a[1]) * ux);
+        if (perp > 0.35) continue;
+        if (proj < len * 0.5) t0 = Math.max(t0, proj + d.half);
+        else t1 = Math.min(t1, proj - d.half);
+      }
+      if (t1 - t0 < 0.22) continue;
+      a = [a[0] + ux * t0, a[1] + uz * t0]; p = [p0[0] + ux * t1, p0[2] + uz * t1]; len = t1 - t0;
+      const normal = outerNormal(a, p, b.rings);
+      const blocked = [0.35, 1.15, 1.85].some((d) => {
+        const probe: Point2 = [(a[0] + p[0]) * 0.5 + normal[0] * d, (a[1] + p[1]) * 0.5 + normal[1] * d];
+        return map.buildingsNear(probe[0], probe[1], 1).some(
+          (o) => o !== b && !o.hidden && !o.outline && o.top > b.base + 0.8 && inFootprint(probe, o.rings),
+        );
+      });
+      if (blocked) continue;
+      out.push({ a, b: p, normal, yBase: base, len, edgeIndex: edgeCounter++, indoor: false });
+    }
+  }
+  return out.length ? out : null;
+}
+
+function buildingWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
+  if (mapLandmark(map, b)) return landmarkWallSegments(map, b);
+  const housePiers = houseExteriorWallSegments(map, b);
+  if (housePiers) return housePiers;
+  const outer = b.rings[0] ?? [];
+  const base = GROUND_Y + b.base;
+  const out: WallSegment[] = [];
+  for (let i = 0; i < outer.length; i++) {
+    const a = outer[i]!, p = outer[(i + 1) % outer.length]!;
+    const len = Math.hypot(p[0] - a[0], p[1] - a[1]);
+    if (len < 0.7) continue;
+    const normal = outerNormal(a, p, b.rings);
+    const probe: Point2 = [(a[0] + p[0]) * 0.5 + normal[0] * 0.35, (a[1] + p[1]) * 0.5 + normal[1] * 0.35];
+    const blocked = map.buildingsNear(probe[0], probe[1], 1).some(
+      (o) => o !== b && !o.hidden && !o.outline && o.top > b.base + 0.8 && inFootprint(probe, o.rings),
+    );
+    if (blocked) continue;
+    out.push({ a, b: p, normal, yBase: base, len, edgeIndex: i, indoor: false });
+  }
+  return out;
+}
+
+function pickWallSegment(segs: readonly WallSegment[], pt: Point2, wallFace: string): WallSegment | undefined {
+  let best: WallSegment | undefined, bestScore = -Infinity;
+  for (const seg of segs) {
+    if (seg.len < 0.22) continue;
+    const mx = (seg.a[0] + seg.b[0]) * 0.5, mz = (seg.a[1] + seg.b[1]) * 0.5;
+    const dist = Math.hypot(mx - pt[0], mz - pt[1]);
+    const score = directionBias(wallFace, seg.normal) * 2.1 + Math.min(0.95, seg.len * 0.14) - dist * 0.14;
+    if (score > bestScore) { bestScore = score; best = seg; }
+  }
+  return best;
+}
+
+function addFrameWall(
+  quads: PaintingQuad[], f: LandmarkFrame, u0: number, v0: number, u1: number, v1: number,
+  normalU: number, normalV: number, y0: number, y1: number,
+  surfaceId: string, address: string, style: PompeianStyle, buildingIndex: number,
+  tier: "street" | "room", indoor: boolean, insetArtwork?: PaintingAtlasLayerId,
+): void {
+  const a = f.at(u0, v0), b = f.at(u1, v1);
+  const nx = f.u[0] * normalU + f.v[0] * normalV, nz = f.u[1] * normalU + f.v[1] * normalV;
+  const nLen = Math.hypot(nx, nz) || 1;
+  const surf = makeWallSurface(surfaceId, a, b, [nx / nLen, nz / nLen], y0, y1, indoor, indoor ? 0.94 : 0.88);
+  if (!surf) return;
+  quads.push(...paintWallSurface(surf, {
+    surfaceId, address, style, ...(insetArtwork !== undefined && { insetArtwork }),
+    status: "excavated", source: "forum-district-materials.json / house-tragic-poet.json", notes: surfaceId,
+  }, buildingIndex, tier, POMPEII_EXCLUDED_ADDRESSES));
+}
+
+function addFrameFloor(
+  quads: PaintingQuad[], f: LandmarkFrame, cu: number, cv: number, y: number, w: number, d: number,
+  surfaceId: string, address: string, kind: FloorPaintingKind, buildingIndex: number,
+  tier: "street" | "room", indoor: boolean, emblema?: PaintingAtlasLayerId, emblemaScale?: number,
+): void {
+  const [cx, cz] = f.at(cu, cv);
+  const surf = makeFloorSurface(surfaceId, cx, cz, y, w, d, f.u, f.v, indoor);
+  if (!surf) return;
+  quads.push(...paintFloorSurface(surf, {
+    surfaceId, address, kind, ...(emblema !== undefined && { emblema, ...(emblemaScale !== undefined && { emblemaScale }) }),
+    status: "excavated", source: "forum-district-materials.json / house-tragic-poet.json", notes: surfaceId,
+  }, buildingIndex, tier, POMPEII_EXCLUDED_ADDRESSES));
+}
+
+/** Places attested wall styles and mosaic floors on Pompeii Forum landmarks (street tier). */
+function placeForumStreetPaintings(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): void {
+  const get = (name: string): MapBuilding | undefined => byName.get(name.toLowerCase());
+
+  // Basilica of Pompeii (VIII.1.1): First Style moulded stucco masonry blocks on perimeter walls.
+  const basilica = get("Basilica of Pompeii");
+  if (basilica?.rings[0]) {
+    const f = forumLandmarkFrame(basilica), base = landmarkBaseY(map, basilica) + 0.36;
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+    for (const side of [-1, 1] as const) {
+      addFrameWall(quads, f, -len * 0.44, side * wid * 0.5, len * 0.44, side * wid * 0.5, 0, side, base + 0.72, base + 3.25,
+        `r8-i1-p1/basilica/wall/${side > 0 ? 0 : 1}`, "VIII.1.1", "first", basilica.index, "street", false);
+    }
+  }
+
+  // Temple of Jupiter (VII.8.1a): Second Style architectural illusion on cella walls + opus sectile floor.
+  const jupiter = get("Temple of Jupiter");
+  if (jupiter?.rings[0]) {
+    const f = forumLandmarkFrame(jupiter), base = landmarkBaseY(map, jupiter);
+    const len = f.halfU * 1.96, wid = f.halfV * 1.96, southSign = f.u[1] >= 0 ? 1 : -1;
+    const podiumY = base + 1.28, cellaU = len * 0.50, cellaC = -southSign * (len * 0.19), cellaW = wid * 0.78;
+    for (const side of [-1, 1] as const) {
+      addFrameWall(quads, f, cellaC - cellaU * 0.48, side * cellaW * 0.5, cellaC + cellaU * 0.48, side * cellaW * 0.5,
+        0, side, podiumY + 0.04, podiumY + 3.1, `r7-i8-p1/jupiter/wall/${side > 0 ? 0 : 1}`, "VII.8.1a", "second", jupiter.index, "street", false);
+    }
+    addFrameWall(quads, f, cellaC + southSign * cellaU * 0.5, -cellaW * 0.46, cellaC + southSign * cellaU * 0.5, cellaW * 0.46,
+      southSign, 0, podiumY + 0.04, podiumY + 3.1, "r7-i8-p1/jupiter/wall/front", "VII.8.1a", "second", jupiter.index, "street", false);
+    addFrameFloor(quads, f, southSign * len * 0.18, 0, podiumY + 0.02, len * 0.24, wid * 0.76,
+      "r7-i8-p1/jupiter/floor", "VII.8.1a", "opus-sectile", jupiter.index, "street", false);
+  }
+
+  // Temple of Apollo (VII.7.32): Fourth Style portico walls + polychrome opus sectile temenos pavement.
+  const apollo = get("Temple of Apollo");
+  if (apollo?.rings[0]) {
+    const f = forumLandmarkFrame(apollo), base = landmarkBaseY(map, apollo) + 0.14;
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94;
+    for (const side of [-1, 1] as const) {
+      const innerV = side * (wid * 0.5 - 0.39);
+      addFrameWall(quads, f, -len * 0.44, innerV, len * 0.44, innerV, 0, -side, base + 0.04, base + 2.1,
+        `r7-i7-p32/apollo/portico/${side > 0 ? 0 : 1}`, "VII.7.32", "fourth-red-yellow", apollo.index, "street", false);
+    }
+    addFrameFloor(quads, f, 0, 0, base + 0.02, len * 0.55, wid * 0.52,
+      "r7-i7-p32/apollo/floor", "VII.7.32", "opus-sectile", apollo.index, "street", false);
+  }
+
+  // Building of Eumachia (VII.9.1): Third Style black (Boscotrecase) & cinnabar red interior portico walls.
+  const eumachia = get("Building of Eumachia");
+  if (eumachia?.rings[0]) {
+    const f = forumLandmarkFrame(eumachia), base = landmarkBaseY(map, eumachia) + 0.14;
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94, wing = Math.min(2.8, wid * 0.2);
+    for (const side of [-1, 1] as const) {
+      const innerV = side * (wid * 0.5 - wing);
+      addFrameWall(quads, f, -len * 0.38, innerV, len * 0.38, innerV, 0, -side, base + 0.04, base + 2.9,
+        `r7-i9-p1/eumachia/portico/${side > 0 ? 0 : 1}`, "VII.9.1", side > 0 ? "third-black" : "third-red", eumachia.index, "street", false);
+    }
+  }
+
+  // Macellum (VII.9.8): Fourth Style red/yellow panels + market still-life panels on open court portico walls.
+  const macellum = get("Macellum");
+  if (macellum?.rings[0]) {
+    const f = forumLandmarkFrame(macellum), base = landmarkBaseY(map, macellum) + 0.12;
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94, shopD = Math.min(2.4, wid * 0.18);
+    for (const side of [-1, 1] as const) {
+      const innerV = side * (wid * 0.5 - shopD);
+      addFrameWall(quads, f, -len * 0.36, innerV, len * 0.36, innerV, 0, -side, base + 0.04, base + 2.55,
+        `r7-i9-p8/macellum/portico/${side > 0 ? 0 : 1}`, "VII.9.8", "fourth-red-yellow", macellum.index, "street", false,
+        PaintingAtlasLayer.artworkStillLife);
+    }
+  }
+}
+
+/** Places room-tier mosaics and peristyle paintings in House of the Faun (VI.12.2). */
+function placeFaunRoomPaintings(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): void {
+  const faun = byName.get("house of the faun");
+  if (faun?.rings[0]) {
+    const f = landmarkFrame(faun.rings[0]), base = landmarkBaseY(map, faun) + 0.12;
+    const len = f.halfU * 1.94, wid = f.halfV * 1.94, southSign = f.u[1] >= 0 ? 1 : -1;
+    const periU = -southSign * len * 0.22, periLen = len * 0.48, periW = wid * 0.92, wingD = Math.min(2.0, periW * 0.16);
+    for (const side of [-1, 1] as const) {
+      const innerV = side * (periW * 0.5 - wingD);
+      addFrameWall(quads, f, periU - periLen * 0.44, innerV, periU + periLen * 0.44, innerV, 0, -side, base + 0.04, base + 2.35,
+        `r6-i12-p2/faun/peristyle/${side > 0 ? 0 : 1}`, "VI.12.2", "first", faun.index, "room", false);
+    }
+    const openU = southSign * len * 0.17;
+    addFrameFloor(quads, f, openU, wid * 0.15, base + 0.015, 2.2, 2.6,
+      "r6-i12-p2/faun/exedra37/alexander", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkAlexanderMosaic, 1);
+    addFrameFloor(quads, f, openU, -wid * 0.16, base + 0.015, 1.5, 2.2,
+      "r6-i12-p2/faun/exedra37/nile", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkNileMosaic, 1);
+    addFrameFloor(quads, f, southSign * len * 0.28, wid * 0.16, base + 0.015, 2.2, 2.2,
+      "r6-i12-p2/faun/tablinum/sectile", "VI.12.2", "opus-sectile", faun.index, "room", false);
+    addFrameFloor(quads, f, southSign * len * 0.37, -wid * 0.08, base + 0.015, 1.5, 1.5,
+      "r6-i12-p2/faun/atrium/masks", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkTheatreMasks, 1);
+  }
+}
+
+/** Binds House of the Tragic Poet (VI.8.3-5, r6-i8-p5) frescoes and mosaics onto its real housekit surface IDs. */
+function placeTragicPoetOnHouseKit(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): number | null {
+  const named = byName.get("casa col cave canem");
+  const poet = (named && pompeiiHouse(named)?.special === "poet" ? named : undefined) ?? map.buildings.find((b) => pompeiiHouse(b)?.special === "poet");
+  const plan = poet && pompeiiHouse(poet);
+  if (!poet || !plan) return null;
+  quads.push(...paintHouseSolids(
+    pompeiiHouseMesh(plan, true), TRAGIC_POET_WALL_BINDINGS, TRAGIC_POET_FLOOR_BINDINGS,
+    poet.index, POMPEII_EXCLUDED_ADDRESSES, (p) => housePoint(plan, poet.base, p), "room",
+  ));
+  return poet.index;
+}
+
+function placeInscriptions(
+  map: CityMap, byName: ReadonlyMap<string, MapBuilding>, filterTier?: "street" | "room",
+): { quads: PaintingQuad[]; inscriptions: PlacedInscription[] } {
+  const meta = findCityById("pompeii"), quads: PaintingQuad[] = [], inscriptions: PlacedInscription[] = [];
+  if (!meta) return { quads, inscriptions };
+  const segCache = new Map<number, WallSegment[]>();
+  const grouped = new Map<string, { seg: WallSegment; b: MapBuilding; items: { record: InscriptionRecord; slot: number }[] }>();
+  POMPEII_INSCRIPTIONS.forEach((record, slot) => {
+    const tier: "street" | "room" = record.kind === "graffito" && !record.district ? "room" : "street";
+    if ((filterTier && tier !== filterTier) || !isSafeInscription(record, POMPEII_EXCLUDED_ADDRESSES)) return;
+    const pt = meta.projection.point([record.lat, record.lon]), b = findBuildingForInscription(map, byName, record, pt);
+    if (!b) return;
+    const segs = segCache.get(b.index) ?? (segCache.set(b.index, buildingWallSegments(map, b)), segCache.get(b.index)!);
+    const seg = pickWallSegment(segs, pt, record.wallFace);
+    if (!seg) return;
+    const key = `${b.index}:${seg.edgeIndex}`, bucket = grouped.get(key) ?? { seg, b, items: [] };
+    bucket.items.push({ record, slot }); grouped.set(key, bucket);
+  });
+  for (const { seg, b, items } of grouped.values()) {
+    items.forEach(({ record, slot }, k) => {
+      const tier: "street" | "room" = record.kind === "graffito" && !record.district ? "room" : "street";
+      const quad = paintInscriptionOnWall(seg.a, seg.b, seg.normal, seg.yBase, record, slot, b.index, tier, seg.indoor,
+        POMPEII_EXCLUDED_ADDRESSES, (k + 1) / (items.length + 1), 0.036);
+      if (!quad) return;
+      quads.push(quad);
+      inscriptions.push({
+        record, slotIndex: slot, buildingIndex: b.index, buildingName: b.name ?? `${b.use}#${b.index}`,
+        worldPos: [(quad.corners[0][0] + quad.corners[2][0]) * 0.5, (quad.corners[0][2] + quad.corners[2][2]) * 0.5], quad,
+      });
+    });
+  }
+  return { quads, inscriptions };
+}
+
+/** Resolves only one LOD tier ("street" or "room") on demand so city boot avoids building interior meshes. */
+export function resolvePompeiiPaintingTier(map: CityMap, tier: "street" | "room"): readonly PaintingQuad[] {
+  const store = tier === "street" ? streetCache : roomCache, hit = store.get(map);
+  if (hit) return hit;
+  const byName = namedBuildings(map), { quads } = placeInscriptions(map, byName, tier);
+  if (tier === "street") placeForumStreetPaintings(map, byName, quads);
+  else { placeFaunRoomPaintings(map, byName, quads); placeTragicPoetOnHouseKit(map, byName, quads); }
+  store.set(map, quads);
+  return quads;
+}
+
+/** Resolves all Pompeii inscriptions, Forum monument styles, and housekit Tragic Poet rooms onto `map`. */
+export function resolvePompeiiPaintings(map: CityMap): PlacedCityPaintings {
+  const hit = fullCache.get(map);
+  if (hit) return hit;
+  const byName = namedBuildings(map), { quads, inscriptions } = placeInscriptions(map, byName);
+  placeForumStreetPaintings(map, byName, quads); placeFaunRoomPaintings(map, byName, quads);
+  const result: PlacedCityPaintings = { quads, inscriptions, tragicPoetBuildingIndex: placeTragicPoetOnHouseKit(map, byName, quads) };
+  fullCache.set(map, result);
+  return result;
+}
