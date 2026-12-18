@@ -6,7 +6,7 @@
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
 import { ancientFacadeChunk } from "./ancient-facade-chunks.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
-import { blockRoofChunk, facadeDetailChunk } from "./facade-detail-chunks.ts";
+import { blockRoofChunk, blockWindowChunk, facadeDetailChunk, windowFade, windowMean } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
 import { redRoomChunk, redTrimChunk, redTubeChunk } from "./red-door-chunks.ts";
@@ -246,6 +246,7 @@ ${redRoomChunk}
   if(sunShadowParams.x>=-0.5&&!door&&!classical&&shadowVis>.05){
     dayGlass+=sunColor*(.08+.18*sunGrade.y)*sunFace*shadowVis*(1.-nightGlow);
   }
+${blockWindowChunk}
   vec3 glass=mix(dayGlass,glow,lit||redLit?nightGlow:0.);
   vec3 trim=sunShadeWith((classical?(taberna?vec3(.82,.77,.67):vec3(.78,.71,.60)):house?vec3(.86,.84,.78):curtain?vec3(.24,.27,.31):vec3(.32,.31,.3))*shade,sunFace,shadowVis);
 ${redTrimChunk}
@@ -275,9 +276,7 @@ ${redTrimChunk}
     }
     if(arch&&!classical)pane*=1.-span(x,-.018,.018,wx);
   }
-  // Thin trim fades out first; once a window is under a pixel or two the wall shows its average glass instead.
-  // Foreshortened walls keep their windows longer: the box filter averages a storey's height, not its width.
-  float fine=(1.-smoothstep(.25,.6,wx))*(1.-smoothstep(.4,.9,wy)),cell=(1.-smoothstep(.4,.8,wx))*(1.-smoothstep(.9,1.4,wy));
+${windowFade}
   float window=shows?(arch?outer:span(x,-hw,hw,wx)*span(y,lo,hi,wy)):0.;
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
@@ -375,9 +374,7 @@ ${redTrimChunk}
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));
 ${redTubeChunk}
-  float cover=shows?2.*hw*(hi-lo)/(bay*h):0.;
-  vec3 mean=mix(dayGlass,redLit?glow:(classical?vec3(.95,.62,.26):vec3(1.,.8,.5))*share*1.3,nightGlow);
-  vec3 far=mix(base,mean,clamp(cover,0.,.6));
+${windowMean}
   vec3 colour=mix(far,detail,cell);
   // The pane opens onto the red room drawn behind it. The frame and the distant red read stay.
   if(redLit&&nightGlow>.4&&pane>.6&&max(tube,blackLight)*fine<.5) discard;
