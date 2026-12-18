@@ -8,9 +8,12 @@ import {
   drawBasilica, drawEumachia, drawMacellum, drawTempleOfApollo, drawTempleOfJupiter,
 } from "./pompeii-landmark-forum.ts";
 import {
-  AMPHITHEATRE_TOP, BATHS_TOP, ISIS_TOP, ODEON_TOP, PALAESTRA_TOP, QUADRIPORTICUS_TOP, THEATRE_TOP,
-  drawAmphitheatre, drawLargeTheatre, drawOdeon, drawPalaestraGrande, drawQuadriporticus, drawTempleOfIsis, drawThermae,
+  BATHS_TOP, ISIS_TOP, ODEON_TOP, PALAESTRA_TOP, QUADRIPORTICUS_TOP, THEATRE_TOP,
+  drawLargeTheatre, drawOdeon, drawPalaestraGrande, drawQuadriporticus, drawTempleOfIsis, drawThermae,
 } from "./pompeii-landmark-venues.ts";
+import {
+  AMPHITHEATRE_TOP, amphitheatreBounds, amphitheatreEntry, amphitheatreFixtures, drawAmphitheatre,
+} from "./pompeii-landmark-amphitheatre.ts";
 import {
   CASTELLUM_TOP, FAUN_TOP, GATE_TOP, WORKSHOP_TOP,
   drawBakery, drawCastellumAquae, drawCityGate, drawFullonica, drawHouseOfTheFaun, drawThermopolium,
@@ -141,14 +144,15 @@ const THERMAE: MapLandmark = {
 
 const AMPHITHEATRE: MapLandmark = {
   draw: drawAmphitheatre, top: AMPHITHEATRE_TOP, noRoofName: true,
+  entry: amphitheatreEntry, bounds: amphitheatreBounds,
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
       floors: [[room("meeting", "Arena Floor"), room("reception", "Spectator Cavea"), ...own.flat()]],
-      spare: cycle([["passage", "North Vomitorium"], ["passage", "South Vomitorium"], ["storage", "Gladiator Spoil Room"]]),
+      spare: cycle([["passage", "North Entrance Tunnel"], ["passage", "South Dogleg Tunnel"], ["passage", "Porta Libitinensis"], ["storage", "Gladiator Spoil Room"]]),
       storeys: 1, eave: 5.8, axis, hall: { width: Math.min(18, width * 0.55), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Amphitheatre of Pompeii: 20,000-seat stone arena for munera games",
-      fixtures: (frame) => arenaFixtures(frame, "Amphitheatre Arena"),
+      finish: pompeiiCivicFinish, what: "Amphitheatre of Pompeii (II.6.1): 135 x 104 m stone arena with 35 cavea rows and sunken floor",
+      fixtures: amphitheatreFixtures,
     };
   },
 };

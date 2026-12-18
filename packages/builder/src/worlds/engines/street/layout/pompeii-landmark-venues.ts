@@ -7,7 +7,7 @@ import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-export const AMPHITHEATRE_TOP = 7.4;
+export { AMPHITHEATRE_TOP, drawAmphitheatre } from "./pompeii-landmark-amphitheatre.ts";
 export const PALAESTRA_TOP = 3.6;
 export const THEATRE_TOP = 6.2;
 export const ODEON_TOP = 5.4;
@@ -29,70 +29,6 @@ const pedRoof = (m: CitySolids, f: LandmarkFrame, u: number, eave: number, v: nu
   ancientPedimentRoof(m, subRect(f, u - l / 2, u + l / 2, v - w / 2, v + w / 2), eave, rise, {
     roof: C.terracotta, rib: C.terracottaDark, gable, tympanum: C.travertine,
   });
-
-function ellipseWall(
-  m: CitySolids,
-  f: LandmarkFrame,
-  y0: number,
-  y1: number,
-  ru0: number,
-  rv0: number,
-  ru1: number,
-  rv1: number,
-  color: string,
-  segments = 32,
-): void {
-  for (let i = 0; i < segments; i++) {
-    const a0 = (i * Math.PI * 2) / segments, a1 = ((i + 1) * Math.PI * 2) / segments;
-    const p0 = pt3(f, Math.cos(a0) * ru0, y0, Math.sin(a0) * rv0);
-    const p1 = pt3(f, Math.cos(a1) * ru0, y0, Math.sin(a1) * rv0);
-    const q1 = pt3(f, Math.cos(a1) * ru1, y1, Math.sin(a1) * rv1);
-    const q0 = pt3(f, Math.cos(a0) * ru1, y1, Math.sin(a0) * rv1);
-    m.face([p0, p1, q1, q0], color, 0.82 + 0.18 * Math.cos(a0 - 0.8));
-  }
-}
-
-/** Amphitheatre of Pompeii (II.6.1): 135 m x 104 m oldest surviving stone Roman amphitheatre (~20,000 seats). */
-export function drawAmphitheatre(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
-  retainingPlinth(m, map, outer, base, C.tuff);
-  const ru = f.halfU * 0.96, rv = f.halfV * 0.96, wallH = 5.6, segs = 32;
-
-  ellipseWall(m, f, base, base + wallH, ru, rv, ru * 0.99, rv * 0.99, C.travertine, segs);
-  ellipseWall(m, f, base + wallH, base + wallH + 0.35, ru * 1.01, rv * 1.01, ru * 0.96, rv * 0.96, C.marble, segs);
-  for (let i = 0; i < segs; i++) {
-    const a0 = ((i + 0.2) * Math.PI * 2) / segs, a1 = ((i + 0.8) * Math.PI * 2) / segs;
-    m.face([
-      pt3(f, Math.cos(a0) * (ru + 0.08), base + 0.45, Math.sin(a0) * (rv + 0.08)),
-      pt3(f, Math.cos(a1) * (ru + 0.08), base + 0.45, Math.sin(a1) * (rv + 0.08)),
-      pt3(f, Math.cos(a1) * (ru + 0.08), base + wallH * 0.62, Math.sin(a1) * (rv + 0.08)),
-      pt3(f, Math.cos(a0) * (ru + 0.08), base + wallH * 0.62, Math.sin(a0) * (rv + 0.08)),
-    ], i % 4 === 0 ? C.shade : C.tuffDark, 0.84);
-  }
-  const tiers: readonly [number, number, string][] = [
-    [0.95, 5.6, C.limestone],
-    [0.78, 4.1, C.travertine],
-    [0.64, 2.5, C.limestone],
-    [0.52, 1.15, C.marbleShade],
-  ];
-  for (let t = 0; t + 1 < tiers.length; t++) {
-    const [r0, h0, col] = tiers[t]!, [r1, h1] = tiers[t + 1]!;
-    ellipseWall(m, f, base + h0, base + h1, ru * r0, rv * r0, ru * r1, rv * r1, col, segs);
-  }
-  ellipseWall(m, f, base + 1.15, base + 0.14, ru * 0.52, rv * 0.52, ru * 0.50, rv * 0.50, C.pompeianRed, segs);
-  m.oval(f.cx, base + 0.14, f.cz, ru * 0.51, rv * 0.51, C.arenaSand, segs);
-  // Iconic twin external double staircases on the west facade (attested in the AD 59 Riot fresco).
-  const westSign = f.v[0] <= 0 ? 1 : -1;
-  for (const uOff of [-ru * 0.42, ru * 0.42]) {
-    boxAt(m, f, uOff, base, westSign * (rv + 0.92), 4.2, wallH * 0.82, 1.5, C.tuff);
-    boxAt(m, f, uOff, base + wallH * 0.82, westSign * (rv + 0.92), 4.4, 0.22, 1.65, C.marble);
-  }
-  for (let i = 0; i < 16; i++) {
-    const a = (i * Math.PI * 2) / 16;
-    boxAt(m, f, Math.cos(a) * ru * 0.97, base + wallH + 0.35, Math.sin(a) * rv * 0.97, 0.16, 1.15, 0.16, C.timber);
-  }
-  return base + wallH + 1.55;
-}
 
 /** Palaestra Grande (II.7.9): vast 141 m x 130 m colonnaded exercise ground beside the Amphitheatre. */
 export function drawPalaestraGrande(m: CitySolids, map: CityMap, b: MapBuilding): number {
