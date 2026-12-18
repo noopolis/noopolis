@@ -20,8 +20,8 @@ export interface BakedTerrain {
   buildingBaseM(ring: readonly P[]): number;
 }
 
-const GRID_COLS = 96;
-const GRID_ROWS = 78;
+const GRID_COLS = 136;
+const GRID_ROWS = 148;
 /** Lowest dry ground above the river, so banks never sit awash. */
 const MIN_DRY_M = 2.4;
 

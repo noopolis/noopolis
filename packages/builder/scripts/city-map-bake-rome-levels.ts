@@ -61,6 +61,27 @@ export const AD320_ZONES: readonly GroundZone[] = [
     mode: "crest", levelM: 45.5, slope: 0.35, confidence: "B",
     source: "North summit at S. Maria in Aracoeli 39 m above the mean Tiber (Platner, Topography and Monuments of Ancient Rome, 1911) with the Tiber at about 6.5 m a.s.l.; the DTM has no ground points under the church and the Vittoriano",
   },
+  // Campus Martius alluvial valley floor (AD 320 levels 4 to 8 m below modern bare ground; zero SITAR data used).
+  {
+    id: "campus-martius-central", at: [41.8978, 12.4745], alongM: 520, acrossM: 640, bearingDeg: 10, featherM: 120,
+    mode: "cap", levelM: 12.2, capModernM: 20.5, confidence: "B",
+    source: "Excavated Hadrianic Pantheon forecourt (~12.0 m a.s.l.) and Domitianic Largo Argentina travertine (~11.0-11.9 m a.s.l.) in Lazio CTRN DTM vs 16-19 m modern fill; Aldrete (2007) and Claridge (2010) 4 to 8 m Campus Martius alluvial fill",
+  },
+  {
+    id: "campus-martius-north", at: [41.9052, 12.4768], alongM: 360, acrossM: 540, bearingDeg: 18, featherM: 120,
+    mode: "cap", levelM: 12.0, capModernM: 19.5, confidence: "B",
+    source: "Excavated Augustan Mausoleum piazza (~10.6 m a.s.l.) and Domitianic Horologium/Hadrianic Ara Pacis (~12.0 m a.s.l.) below 16.5-18.5 m modern Campus Martius fill (Aldrete 2007; Claridge 2010; Buchner 1982 facts)",
+  },
+  {
+    id: "campus-martius-south", at: [41.8932, 12.4775], alongM: 360, acrossM: 220, bearingDeg: -15, featherM: 90,
+    mode: "cap", levelM: 12.4, capModernM: 20.0, confidence: "B",
+    source: "Circus Flaminius, Porticus Octaviae and Theatre of Marcellus imperial walking level ~12-13 m a.s.l. below 16.5-19 m modern fill (Aldrete 2007; Claridge 2010)",
+  },
+  {
+    id: "piazza-venezia-via-lata", at: [41.8975, 12.4820], alongM: 160, acrossM: 340, bearingDeg: 14, featherM: 70,
+    mode: "cap", levelM: 14.2, capModernM: 21.5, confidence: "B",
+    source: "Hadrianic Via Lata and Athenaeum imperial floor ~5-6 m below modern 20 m Piazza Venezia level (Claridge 2010; Egidi 2010 facts)",
+  },
 ];
 
 /** Weight 1 inside the zone's ellipse, easing to 0 across its feather. */

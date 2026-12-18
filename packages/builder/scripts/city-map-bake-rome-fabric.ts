@@ -117,7 +117,15 @@ const URBAN_ZONES: readonly Zone[] = [
   // Quirinal / North Imperial Fora flanks.
   { id: "quirinal", bounds: [41.8957, 12.4808, 41.8980, 12.4879], bearingDeg: 32, kind: "insula" },
   // Campus Martius south of Via Lata, down to the left bank of the Tiber.
-  { id: "campus", bounds: [41.8915, 12.4740, 41.8978, 12.4816], bearingDeg: -22, kind: "insula" },
+  { id: "campus", bounds: [41.8915, 12.4715, 41.8978, 12.4818], bearingDeg: -20, kind: "insula" },
+  // Central & Western Campus Martius dense insulae around Stadium, Baths, Via Recta, Via Tecta and Via Lata.
+  { id: "campus-central-west", bounds: [41.8950, 12.4648, 41.9016, 12.4730], bearingDeg: -18, kind: "insula" },
+  { id: "campus-north-lata", bounds: [41.8978, 12.4730, 41.9052, 12.4822], bearingDeg: 10, kind: "insula" },
+  { id: "campus-north-maus", bounds: [41.9046, 12.4750, 41.9114, 12.4815], bearingDeg: 14, kind: "insula" },
+  // Eastern Via Lata / Quirinal slope domus & insulae north of Forum of Trajan.
+  { id: "via-lata-east", bounds: [41.8978, 12.4816, 41.9065, 12.4900], bearingDeg: 14, kind: "domus" },
+  // Transtiberim / Vatican western bank opposite Campus Martius bend.
+  { id: "vatican-bank", bounds: [41.8920, 12.4622, 41.9022, 12.4660], bearingDeg: -14, kind: "insula" },
   // Velabrum & Forum Boarium shops and river horrea.
   { id: "velabrum", bounds: [41.8893, 12.4810, 41.8917, 12.4846], bearingDeg: 16, kind: "insula" },
   { id: "portus", bounds: [41.8858, 12.4798, 41.8887, 12.4825], bearingDeg: 8, kind: "horrea" },

@@ -4,6 +4,7 @@
 import type { CityProjection } from "@noopolis/model";
 import { CITY_UNIT, type BuildingUse, type RoofShape } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { signedArea, type P } from "./city-map-geometry.ts";
+import { buildCampusMartiusMonuments } from "./city-map-bake-rome-campus-monuments.ts";
 
 export interface RawBuilding {
   rings: P[][];
@@ -135,11 +136,13 @@ export function buildMonuments(proj: CityProjection): RawBuilding[] {
     rect(41.88555, 12.4885, 88, 16, 28, "civic", "flat", 28, "Septizodium"), // Pleiades 705506085
     { rings: [circusRing(cmX, cmZ, 590, 134, 31)], use: "civic", roof: "flat", heightM: 22, year: 320, name: "Circus Maximus" },
     { rings: [theatreRing(tmX, tmZ, 65, -24, 18)], use: "civic", roof: "flat", heightM: 32, year: 320, name: "Theatre of Marcellus" },
-    court(41.8926, 12.4786, 86, 68, 11, -24, "civic", "hipped", 14, "Porticus Octaviae"),
+    court(41.89268, 12.47857, 112, 104, 11, -24, "civic", "hipped", 14, "Porticus Octaviae"),
     { rings: [ellipseRing(hercX, hercZ, 9.5, 9.5, 0, 16)], use: "church", roof: "dome", heightM: 13, year: 320, name: "Temple of Hercules Victor" },
     rect(41.8892, 12.4809, 20, 11, -18, "church", "gabled", 12, "Temple of Portunus"),
     rect(41.8874, 12.4808, 72, 34, 8, "works", "hipped", 13, "Horrea Portus Tiberini"),
     // Temple of Aesculapius on Tiber Island.
     rect(41.8904, 12.4780, 32, 18, 40, "church", "gabled", 13, "Temple of Aesculapius"),
+    // --- Campus Martius & Western Via Lata (Regio IX & W. Regio VII) ---
+    ...buildCampusMartiusMonuments(proj),
   ];
 }
