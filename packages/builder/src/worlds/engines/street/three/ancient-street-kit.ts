@@ -85,20 +85,27 @@ function basin(sink: BackdropSink, near: boolean, kind: AncientFixture): void {
 }
 
 function waterTower(sink: BackdropSink, near: boolean): void {
-  const brick = rgb("#a7674b"), lead = rgb("#586060");
+  const brick = rgb("#a7674b"), lead = rgb("#5e5d5a"), leadRim = rgb("#6c6a66"), recessedWater = rgb("#465052");
   block(sink, 0, -.33, 0, 1.19, .65, 1.19, lava);
   block(sink, 0, .32, 0, .99, 5.2, .99, brick);
   block(sink, 0, 5.52, 0, 1.24, .24, 1.24, lip);
-  block(sink, 0, 5.76, 0, 1.1, .67, 1.1, lead);
-  if (!near) return;
+  // Hollow-rimmed weathered lead reservoir (castellum secundarium) with dark recessed water inside, not a flush teal cap.
+  block(sink, 0, 5.76, 0, 1.1, .56, 1.1, lead);
+  if (!near) {
+    block(sink, 0, 6.32, 0, 1.14, .18, 1.14, leadRim);
+    return;
+  }
   for (let i = 1; i < 26; i++)
     block(sink, 0, .32 + i * .2, 0, 1.01, .024, 1.01, i % 5 ? rgb("#be8767") : lip);
   for (const x of [-.12, .12]) {
     block(sink, x, 0, -.55, .094, 6.18, .109, lead);
-    for (let i = 1; i < 6; i++) block(sink, x, i, -.55, .124, .06, .15, bronze);
+    for (let i = 1; i < 6; i++) block(sink, x, i, -.55, .124, .06, .15, dark);
   }
-  block(sink, 0, 6.43, 0, 1.16, .068, 1.16, bronze);
-  block(sink, 0, 6.498, 0, 1, .002, 1, water);
+  for (const side of [-1, 1]) {
+    block(sink, 0, 6.32, side * .52, 1.14, .18, .1, leadRim);
+    block(sink, side * .52, 6.32, 0, .1, .18, .94, leadRim);
+  }
+  block(sink, 0, 6.32, 0, .94, .015, .94, recessedWater);
 }
 
 function make(kind: AncientFixture, near: boolean): Float32Array {

@@ -53,8 +53,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
           () => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined));
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
-      if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id,site.building.index);
-      else drawDoor(mesh, face.at, face.normal, .31 + baseLift);
+      if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id, site.building.index);
+      else if (!(landmark && map.city === "pompeii")) drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;

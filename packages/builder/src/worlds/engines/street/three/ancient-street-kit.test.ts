@@ -188,3 +188,17 @@ test("walkers pass the Holconius basin and water tower along the kerb", () => {
     }
   }
 });
+
+test("water tower tank uses weathered lead with a recessed basin rather than a flush cyan-teal cap", () => {
+  const tower = ancientProp(map, "tower", 0, 0, 0, 0);
+  for (const buf of [tower.near, tower.far]) {
+    let topMaxY = -Infinity;
+    for (let i = 0; i < buf.length; i += 6) {
+      const y = buf[i + 1]!, r = buf[i + 3]!, g = buf[i + 4]!, b = buf[i + 5]!;
+      if (y > topMaxY) topMaxY = y;
+      // No bright cyan-teal tank surfaces anywhere on the water tower.
+      assert.ok(!(b - r > 0.08 && g - r > 0.08), `unexpected cyan-teal vertex rgb=(${r.toFixed(2)},${g.toFixed(2)},${b.toFixed(2)}) at y=${y.toFixed(2)}`);
+    }
+    assert.ok(topMaxY >= 6.49, "tower reaches full rim height");
+  }
+});
