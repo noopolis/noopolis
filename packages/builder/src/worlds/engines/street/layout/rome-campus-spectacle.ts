@@ -161,23 +161,51 @@ function drawRomanTheatre(
     }
   }
 
-  // Semicircular orchestra marble paving + 3-tier banked white marble cavea stepping down from rim to orchestra!
-  const orchCx = sMid[0] + inX * radius * 0.28, orchCz = sMid[1] + inZ * radius * 0.28;
+  // Hollowed-out stepped semicircular cavea bowl (6 concentric marble seating tiers with shaded travertine risers &
+  // terracotta summa cavea colonnade rim) dropping cleanly down into a polychrome marble semicircular orchestra!
+  const orchCx = sMid[0] + inX * radius * 0.26, orchCz = sMid[1] + inZ * radius * 0.26;
   const orchR = radius * 0.34;
-  m.oval(orchCx, y0 + m2u(0.25), orchCz, orchR, orchR, ancientPaint("sectile", L.marble), 18);
+  const giallo = ancientPaint("colouredMarble", S.gialloAntico);
+  const porphyry = ancientPaint("colouredMarble", S.porphyry);
+  m.oval(orchCx, y0 + m2u(0.28), orchCz, orchR, orchR, giallo, 18);
+  m.oval(orchCx, y0 + m2u(0.32), orchCz, orchR * 0.56, orchR * 0.56, porphyry, 14);
   const shrink = (k: number): Point2[] => outer.map(([x, z]) => [orchCx + (x - orchCx) * k, orchCz + (z - orchCz) * k]);
-  const rMid = shrink(0.68), rLow = shrink(0.38);
+  const tierFracs = [1.0, 0.9, 0.8, 0.69, 0.58, 0.47, 0.36] as const;
+  const tierYs = [h, h * 0.86, h * 0.7, h * 0.54, h * 0.38, h * 0.22, m2u(2.2)] as const;
+  const rings = tierFracs.map(shrink);
   for (let i = 0; i < outer.length; i++) {
     const j = (i + 1) % outer.length;
-    const o0 = outer[i]!, o1 = outer[j]!, m0 = rMid[i]!, m1 = rMid[j]!, l0 = rLow[i]!, l1 = rLow[j]!;
-    m.face([[o0[0], y0 + h - m2u(0.4), o0[1]], [o1[0], y0 + h - m2u(0.4), o1[1]], [m1[0], y0 + h * 0.52, m1[1]], [m0[0], y0 + h * 0.52, m0[1]]], marble, 0.92);
-    m.face([[m0[0], y0 + h * 0.52, m0[1]], [m1[0], y0 + h * 0.52, m1[1]], [l1[0], y0 + m2u(2.2), l1[1]], [l0[0], y0 + m2u(2.2), l0[1]]], L.trim, 0.86);
+    // Skip straight scaena back edge so seating bowl opens cleanly toward the stage!
+    const segLen = Math.hypot(outer[j]![0] - outer[i]![0], outer[j]![1] - outer[i]![1]);
+    if (segLen > radius * 0.85) continue;
+    // Outer terracotta-roofed summa cavea porticus collar crowning the cavea rim!
+    const o0 = rings[0]![i]!, o1 = rings[0]![j]!, r0 = rings[1]![i]!, r1 = rings[1]![j]!;
+    m.face([[o0[0], y0 + h, o0[1]], [o1[0], y0 + h, o1[1]], [r1[0], y0 + h + m2u(2.0), r1[1]], [r0[0], y0 + h + m2u(2.0), r0[1]]], roof, 0.94);
+    // Concentric stepped seating terraces (vertical shaded riser + horizontal marble/travertine seat tread).
+    for (let t = 1; t < rings.length - 1; t++) {
+      const a0 = rings[t]![i]!, a1 = rings[t]![j]!, b0 = rings[t + 1]![i]!, b1 = rings[t + 1]![j]!;
+      const yHi = y0 + tierYs[t]!, yLo = y0 + tierYs[t + 1]!;
+      // Dark vertical riser drop giving clear stepped amphitheatre relief from block & orbit altitude.
+      m.face([[a0[0], yHi, a0[1]], [a1[0], yHi, a1[1]], [a1[0], yLo, a1[1]], [a0[0], yLo, a0[1]]], t === 3 ? porphyry : trav, 0.62);
+      // Horizontal bench tread stepping inward.
+      m.face([[a0[0], yLo, a0[1]], [a1[0], yLo, a1[1]], [b1[0], yLo, b1[1]], [b0[0], yLo, b0[1]]], t % 2 === 0 ? L.trim : marble, 0.9);
+    }
+    // Inner marble orchestra podium parapet wall around the floor.
+    const l0 = rings.at(-1)![i]!, l1 = rings.at(-1)![j]!;
+    m.face([[l0[0], y0 + m2u(2.2), l0[1]], [l1[0], y0 + m2u(2.2), l1[1]], [l1[0], y0 + m2u(0.25), l1[1]], [l0[0], y0 + m2u(0.25), l0[1]]], marble, 0.72);
   }
 
-  // Monumental polychrome marble scaenae frons (stage wall + 3 recessed apses + two tiers of coloured marble columns + canopy).
+  // Monumental polychrome marble scaenae frons (wooden pulpitum stage, dark recessed apses, two tiers of coloured columns).
   const scX = sMid[0] + inX * m2u(4.2), scZ = sMid[1] + inZ * m2u(4.2);
   m.box(scX, y0, scZ, scaenaEdge.length * 0.92, h * 0.92, m2u(6.5), marble, stageYaw);
   m.box(scX, y0 + h * 0.92, scZ, scaenaEdge.length * 0.94, m2u(1.4), m2u(7.5), roof, stageYaw);
+  const deckX = sMid[0] + inX * m2u(11.0), deckZ = sMid[1] + inZ * m2u(11.0);
+  m.box(deckX, y0, deckZ, scaenaEdge.length * 0.78, m2u(1.9), m2u(7.5), ancientPaint("timber", L.timber), stageYaw);
+  for (const frac of [-0.28, 0, 0.28]) {
+    const nx = scX + scaenaEdge.u[0] * scaenaEdge.length * frac + inX * m2u(3.3);
+    const nz = scZ + scaenaEdge.u[1] * scaenaEdge.length * frac + inZ * m2u(3.3);
+    m.box(nx, y0 + m2u(1.9), nz, m2u(5.2), h * 0.56, m2u(1.1), L.dark, stageYaw);
+  }
   const pA: Point2 = [sMid[0] + inX * m2u(8.0) - scaenaEdge.u[0] * radius * 0.72, sMid[1] + inZ * m2u(8.0) - scaenaEdge.u[1] * radius * 0.72];
   const pB: Point2 = [sMid[0] + inX * m2u(8.0) + scaenaEdge.u[0] * radius * 0.72, sMid[1] + inZ * m2u(8.0) + scaenaEdge.u[1] * radius * 0.72];
   ancientColumnRow(m, pA, pB, opts.templeOfVenus ? 10 : 6, y0 + m2u(2.0), h * 0.42, m2u(0.44), "corinthian", stageCol, marble, stageYaw);
@@ -250,12 +278,23 @@ export function drawPorticusPompei(m: CitySolids, map: CityMap, b: MapBuilding):
     const o0 = outer[i]!, o1 = outer[j]!, n1 = inner[j]!, n0 = inner[i]!;
     m.face([[o0[0], roofTop, o0[1]], [o1[0], roofTop, o1[1]], [n1[0], pod + colH + m2u(0.9), n1[1]], [n0[0], pod + colH + m2u(0.9), n0[1]]], roof, 0.92);
   }
-  // Lush landscaped garden court: green plane-tree lawns, axial marble water channels & 14 Conquered Nations statues!
+  // Lush landscaped garden court: double rows of Mediterranean plane trees on green beds, axial marble water canal & 14 Nations!
+  const trunk = ancientPaint("timber", L.timber);
+  const leafDark = "#3f5f32", leafBright = "#587d44";
   for (const side of [-1, 1] as const) {
     const [gx, gz] = f.at(0, side * (f.halfV * 0.42));
     m.box(gx, pod, gz, (f.halfU - wing) * 1.72, m2u(0.28), m2u(18), L.foliage, f.yaw);
-    // 7 marble personified Nation statues along each flank of the colonnade (14 total, Pliny NH 36.41)!
+    // Double colonnade of shaded plane trees (Platanus orientalis, Propertius 2.32.13) flanking the water basin!
     for (let k = -3; k <= 3; k++) {
+      const tu = k * ((f.halfU - wing) * 0.23);
+      for (const tvOff of [-m2u(4.2), m2u(4.2)]) {
+        const [tx, tz] = f.at(tu, side * (f.halfV * 0.42) + tvOff);
+        lathe(m, tx, tz, [[m2u(0.42), pod + m2u(0.28)], [m2u(0.28), pod + m2u(4.4)]], 6, trunk);
+        lathe(m, tx, tz, [
+          [m2u(1.4), pod + m2u(3.8)], [m2u(3.4), pod + m2u(5.8)], [m2u(2.9), pod + m2u(8.2)], [m2u(0.4), pod + m2u(9.6)],
+        ], 7, (k & 1) === 0 ? leafDark : leafBright);
+      }
+      // 7 marble personified Nation statues along each flank of the colonnade (14 total, Pliny NH 36.41)!
       const su = k * ((f.halfU - wing) * 0.25);
       standingStatue(m, {
         at: f.at(su, side * (f.halfV - wing - m2u(3.2))), y: pod, yaw: f.yaw + (side > 0 ? -Math.PI / 2 : Math.PI / 2),

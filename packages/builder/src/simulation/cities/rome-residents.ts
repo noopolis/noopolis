@@ -133,6 +133,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Quintus Caecilius Agonothetes", stratum: "M", role: "Capitoline Games Steward", place: "cm-stadium-domitiani", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
     { name: "Caecilia Faustina", stratum: "M", role: "Library Copyist", place: "cm-porticus-octaviae", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "cm-circus-flaminius" },
     { name: "Publius Decimius", stratum: "M", role: "Theatre Stage Machinist", place: "cm-theatre-pompei", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["10:00", "18:30"] },
+    { name: "Gnaeus Domitius Architectus", stratum: "S", role: "Curator of Public Halls", place: "cm-basilica-neptuni", mode: "Walk", trait: "Methodical", civicRole: "aedile", baths: true },
   ] },
   { id: "vicus-caprarius", name: "Vicus Caprarius Insula", district: "campus-martius", address: "Vicus Caprarius 7", kind: "insula", members: [
     { name: "Aulus Didius Aquarius", stratum: "M", role: "Aqua Virgo Cistern Engineer", place: "cm-thermae-alexandrinae", mode: "Walk", trait: "Observant", civicRole: "civis", shift: ["08:30", "17:30"] },

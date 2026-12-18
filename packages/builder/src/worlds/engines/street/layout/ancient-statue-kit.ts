@@ -8,7 +8,9 @@ import { CITY_UNIT as M } from "./city-map-format.ts";
 import type { Point2 } from "./street-path-types.ts";
 
 export type StatuePose = "standing" | "armed" | "draped" | "athlete" | "orator" | "janus";
-export type StatueAttribute = "none" | "spear" | "shield" | "spear-shield" | "trident" | "lyre" | "patera" | "globe" | "sceptre" | "scroll";
+export type StatueAttribute =
+  | "none" | "spear" | "shield" | "spear-shield" | "trident" | "lyre" | "patera" | "globe" | "sceptre" | "scroll"
+  | "cornucopia-rudder";
 export type StatueHeadgear = "none" | "helmet" | "diadem" | "radiate" | "modius";
 
 export interface StandingStatueOptions {
@@ -75,12 +77,16 @@ export function standingStatue(m: CitySolids, opts: StandingStatueOptions): numb
   if (pose === "draped" || pose === "orator") {
     const [cx, cz] = f.at(0, 0);
     lathe(m, cx, cz, [
-      [0.24 * s / M, baseY + footY / M],
-      [0.2 * s / M, baseY + (footY + legH * 0.55) / M],
-      [0.23 * s / M, baseY + waistY / M],
-    ], 8, drape);
-    // Diagonal mantle fold across torso.
-    f.box(0.05 * s, 0.04 * s, waistY + 0.08 * s, 0.18 * s, 0.42 * s, torsoH * 0.85, drape);
+      [0.28 * s / M, baseY + footY / M],
+      [0.24 * s / M, baseY + (footY + legH * 0.45) / M],
+      [0.21 * s / M, baseY + (footY + legH * 0.85) / M],
+      [0.23 * s / M, baseY + (waistY + torsoH * 0.25) / M],
+      [0.19 * s / M, baseY + (waistY + torsoH * 0.72) / M],
+      [0.24 * s / M, baseY + shoulderY / M],
+    ], 10, drape);
+    // Sculpted himation mantle overfold wrapped diagonally across waist and left shoulder (statue-fortuna-draped.jpg).
+    f.box(0.06 * s, 0.02 * s, waistY - 0.12 * s, 0.24 * s, 0.44 * s, torsoH * 0.62, drape);
+    f.box(-0.08 * s, -0.14 * s, waistY + 0.06 * s, 0.14 * s, 0.26 * s, torsoH * 0.88, opts.body);
   } else {
     f.box(0.03 * s, -0.11 * s, footY, 0.15 * s, 0.15 * s, legH, opts.body);
     f.box(-0.04 * s, 0.12 * s, footY, 0.15 * s, 0.15 * s, legH, opts.body);
@@ -88,10 +94,8 @@ export function standingStatue(m: CitySolids, opts: StandingStatueOptions): numb
       // Short pleated military tunic skirt (pteruges) under cuirass.
       f.box(0, 0, waistY - 0.24 * s, 0.34 * s, 0.42 * s, 0.28 * s, drape);
     }
+    f.box(0, 0, waistY, 0.28 * s, 0.48 * s, torsoH, pose === "armed" ? drape : opts.body);
   }
-
-  // Torso / cuirass / peplos bodice.
-  f.box(0, 0, waistY, 0.28 * s, 0.48 * s, torsoH, pose === "armed" ? drape : opts.body);
   // Cloak drape behind left shoulder on heroic/orator/armed figures.
   if (pose !== "athlete") {
     f.box(-0.14 * s, -0.18 * s, waistY - 0.15 * s, 0.1 * s, 0.22 * s, torsoH + 0.12 * s, drape);
@@ -165,6 +169,19 @@ export function standingStatue(m: CitySolids, opts: StandingStatueOptions): numb
   if (attr === "scroll") {
     f.box(0.18 * s, -0.28 * s, waistY + 0.18 * s, 0.08 * s, 0.24 * s, 0.08 * s, accent);
   }
+  if (attr === "cornucopia-rudder") {
+    // Fortuna's steering rudder resting on a terrestrial globe in right hand + overflowing horn of plenty in left crook!
+    const [gx, gz] = f.at(0.16 * s, 0.34 * s);
+    lathe(m, gx, gz, [[0.04 * s / M, baseY + footY / M], [0.16 * s / M, baseY + (footY + 0.16 * s) / M], [0.04 * s / M, baseY + (footY + 0.32 * s) / M]], 8, accent);
+    f.box(0.16 * s, 0.34 * s, footY + 0.16 * s, 0.07 * s, 0.24 * s, legH * 0.96, accent);
+    const [cx2, cz2] = f.at(0.1 * s, -0.34 * s);
+    lathe(m, cx2, cz2, [
+      [0.04 * s / M, baseY + (waistY + 0.04 * s) / M],
+      [0.12 * s / M, baseY + (shoulderY - 0.04 * s) / M],
+      [0.19 * s / M, baseY + (headY + 0.18 * s) / M],
+      [0.08 * s / M, baseY + (headY + 0.3 * s) / M],
+    ], 8, accent);
+  }
   return baseY + (headY + headH + (opts.headgear && opts.headgear !== "none" ? 0.28 * s : 0)) / M;
 }
 
@@ -212,24 +229,59 @@ export function enthronedStatue(m: CitySolids, opts: EnthronedStatueOptions): nu
   return baseY + (headY + 0.62 * s) / M;
 }
 
-/** Colossal reclining river god (Nile or Tiber) on a marble water plinth with cornucopia and water urn. */
+/** Colossal sculpted reclining river god (Nile or Tiber, cf. Vatican Nile): stepped marble plinth, carved wave ledge,
+ *  bent draped legs, propped muscular torso, bearded laureate head, ribbed overturned water urn & overflowing cornucopia. */
 export function recliningRiverGod(
   m: CitySolids, at: Point2, y: number, yaw: number, lengthM: number, marble: Material, water: Material, accent: Material,
 ): number {
-  const s = lengthM / 3.1;
+  const s = lengthM / 3.2;
   const f = ancientFrame(m, at, y, yaw);
-  // Moulded marble plinth & water-basin ledge.
-  f.box(0, 0, 0, 3.3 * s, 1.45 * s, 0.65 * s, marble);
-  f.box(0, 0.66 * s, 0.05 * s, 3.1 * s, 0.22 * s, 0.45 * s, water);
-  // Reclining draped legs & hip (u from -1.2 to +0.4) and propped upper torso/head (u from +0.3 to +1.2).
-  f.box(-0.45 * s, 0, 0.65 * s, 1.75 * s, 0.72 * s, 0.56 * s, marble);
-  f.box(0.65 * s, -0.05 * s, 0.65 * s, 0.82 * s, 0.68 * s, 0.88 * s, marble);
-  // Overturned water urn under elbow + gilded/marble cornucopia.
-  f.box(1.12 * s, -0.08 * s, 0.65 * s, 0.48 * s, 0.46 * s, 0.46 * s, accent);
-  f.box(0.45 * s, 0.22 * s, 1.15 * s, 0.24 * s, 0.24 * s, 0.76 * s, accent);
-  const [hx, hz] = f.at(0.76 * s, 0);
-  lathe(m, hx, hz, [[0.14 * s / M, y + 1.52 * s / M], [0.19 * s / M, y + 1.72 * s / M], [0.04 * s / M, y + 1.92 * s / M]], 8, marble);
-  return y + 1.95 * s / M;
+  // Moulded two-step marble base + carved water-wave plinth + flowing water stream!
+  f.box(0, 0, 0, 3.6 * s, 1.65 * s, 0.28 * s, marble);
+  f.box(0, 0, 0.28 * s, 3.32 * s, 1.42 * s, 0.42 * s, marble);
+  f.box(0, 0.62 * s, 0.32 * s, 3.2 * s, 0.26 * s, 0.36 * s, water);
+  const plY = 0.7 * s;
+  // Reclining draped lower limbs: extended ankles, bent raised knee, folded mantle over thighs & hips!
+  f.box(-1.15 * s, 0.06 * s, plY, 0.85 * s, 0.56 * s, 0.34 * s, marble);
+  f.box(-0.48 * s, -0.04 * s, plY, 0.82 * s, 0.68 * s, 0.58 * s, marble);
+  f.box(-0.34 * s, 0.14 * s, plY + 0.42 * s, 0.44 * s, 0.32 * s, 0.38 * s, marble);
+  f.box(0.12 * s, -0.02 * s, plY, 0.66 * s, 0.68 * s, 0.54 * s, marble);
+  // Muscular propped upper torso, chest, broad shoulders & outstretched right arm resting across the thigh.
+  f.box(0.56 * s, -0.06 * s, plY + 0.18 * s, 0.58 * s, 0.72 * s, 0.78 * s, marble);
+  f.box(0.72 * s, -0.04 * s, plY + 0.72 * s, 0.44 * s, 0.78 * s, 0.32 * s, marble);
+  f.box(0.08 * s, 0.32 * s, plY + 0.66 * s, 0.88 * s, 0.18 * s, 0.18 * s, marble);
+  // Bent left supporting arm leaning onto the turned marble/gilt water urn & sphinx/she-wolf support!
+  f.box(0.98 * s, -0.28 * s, plY + 0.52 * s, 0.46 * s, 0.2 * s, 0.22 * s, marble);
+  const [ux, uz] = f.at(1.24 * s, -0.14 * s);
+  lathe(m, ux, uz, [
+    [0.16 * s / M, y + plY / M],
+    [0.34 * s / M, y + (plY + 0.28 * s) / M],
+    [0.28 * s / M, y + (plY + 0.52 * s) / M],
+    [0.18 * s / M, y + (plY + 0.64 * s) / M],
+  ], 10, accent);
+  // Pouring turquoise water ribbon spilling from urn mouth into the front basin.
+  f.box(1.26 * s, 0.28 * s, plY - 0.12 * s, 0.26 * s, 0.54 * s, 0.24 * s, water);
+  // Tall curved horn of plenty (cornucopia) crowned with gilded grain/fruit rising behind the left shoulder!
+  const [cx2, cz2] = f.at(0.96 * s, -0.34 * s);
+  lathe(m, cx2, cz2, [
+    [0.07 * s / M, y + (plY + 0.52 * s) / M],
+    [0.16 * s / M, y + (plY + 1.02 * s) / M],
+    [0.24 * s / M, y + (plY + 1.42 * s) / M],
+    [0.12 * s / M, y + (plY + 1.58 * s) / M],
+  ], 8, accent);
+  // Bearded classical head with flowing hair & reed crown looking out across the water canal!
+  const [hx, hz] = f.at(0.76 * s, 0.02 * s);
+  lathe(m, hx, hz, [
+    [0.12 * s / M, y + (plY + 0.98 * s) / M],
+    [0.21 * s / M, y + (plY + 1.18 * s) / M],
+    [0.22 * s / M, y + (plY + 1.38 * s) / M],
+    [0.16 * s / M, y + (plY + 1.52 * s) / M],
+    [0.04 * s / M, y + (plY + 1.58 * s) / M],
+  ], 10, marble);
+  // Flowing sculpted beard & reed garland.
+  f.box(0.76 * s, 0.18 * s, plY + 0.96 * s, 0.18 * s, 0.16 * s, 0.24 * s, marble);
+  f.box(0.76 * s, 0.02 * s, plY + 1.42 * s, 0.32 * s, 0.32 * s, 0.08 * s, accent);
+  return y + (plY + 1.65 * s) / M;
 }
 
 /** Bronze or marble equestrian statue (horse + armoured rider on inscribed pedestal, e.g. Turma Alexandri). */

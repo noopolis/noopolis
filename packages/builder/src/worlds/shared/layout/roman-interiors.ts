@@ -182,7 +182,7 @@ function atriumImpluvium(m: MeshSink, x: number, z: number): void {
 }
 
 function tricliniumCouches(m: MeshSink, x: number, z: number): void {
-  // Three dining lecti arranged in a U around a low marble mensa table.
+  // Three dining lecti arranged in a U around a marble mensa table, plus a pedimented household lararium wall shrine.
   m.box(x, .15, z + .05, 1.0, .44, .88, "#dfd5c0");
   m.box(x, .59, z + .05, 1.06, .08, .94, "#eee6d8");
   for (const [cx, cz, w, d] of [[x, z - .88, 1.85, .64], [x - 1.18, z + .1, .64, 1.65], [x + 1.18, z + .1, .64, 1.65]] as const) {
@@ -190,6 +190,14 @@ function tricliniumCouches(m: MeshSink, x: number, z: number): void {
     m.box(cx, .51, cz, w - .08, .14, d - .08, "#9c483d");
   }
   vessel(m, x + .22, .67, z + .05, [[0, .09], [.2, .14]], "#b97f4d", "#88683d");
+  // Household lararium shrine (altar pedestal, twin marble colonnettes, pediment & gilded Lares figurines) against back wall.
+  const lx = x - 1.38, lz = z - 1.18;
+  m.box(lx, .15, lz, .62, .78, .38, "#dfd5c0");
+  m.box(lx, .93, lz, .68, .08, .44, "#eee6d8");
+  for (const s of [-1, 1] as const) m.box(lx + s * .24, 1.01, lz, .07, .52, .07, "#ece4d4");
+  m.box(lx, 1.53, lz, .7, .12, .44, "#c47148");
+  m.box(lx - .09, 1.01, lz, .08, .28, .08, "#d2a246");
+  m.box(lx + .09, 1.01, lz, .08, .28, .08, "#d2a246");
 }
 
 function tablinumStudy(m: MeshSink, x: number, z: number): void {

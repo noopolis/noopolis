@@ -191,4 +191,18 @@ test("Round 2 plan, status honesty, Pantheon circular cutaway and Ara Coeli plin
   assert.equal(byName("Fullonica Teatro di Marcello").status, "reconstructed");
   assert.equal(byName("Porticus Europae").status, "guessed");
   assert.equal(byName("Saepta Julia").status, "attested_fur");
+
+  // 4. Item 3 interiors: Basilica Neptuni reachable, Marble Yards crane & zero desks, Porticus Octaviae no "Records room 1", Ara Coeli Floor 2 Triclinium & non-teal Roman bedding.
+  const basB = scene.buildings.get("cm-basilica-neptuni");
+  assert.ok(basB, "Basilica of Neptune is reachable as an anchored place");
+  const basFl = footprintFloor(basB as Parameters<typeof footprintFloor>[0], 0);
+  assert.ok(basFl.faces.length > 100, "Basilica of Neptune cutaway builds interior geometry");
+  const myFl = footprintFloor(scene.buildings.get("cm-marble-yards")! as Parameters<typeof footprintFloor>[0], 0);
+  assert.equal(myFl.partitions.length, 0);
+  assert.ok(myFl.labels.some((l) => /Polyspaston Treadwheel Crane/.test(l.name)));
+  const poFl = footprintFloor(scene.buildings.get("cm-porticus-octaviae")! as Parameters<typeof footprintFloor>[0], 0);
+  assert.ok(!poFl.labels.some((l) => /^Records room \d+$/.test(l.name)), "Porticus Octaviae has no generic Records room label");
+  const araFl2 = footprintFloor(scene.buildings.get("insula-aracoeli")! as Parameters<typeof footprintFloor>[0], 1);
+  assert.ok(araFl2.labels.some((l) => l.name === "Triclinium"), "Insula dell'Ara Coeli Floor 2 features piano nobile Triclinium");
+  assert.ok(!araFl2.faces.some((f) => f.paint.css === "#6f9e9c"), "Roman insula beds never use modern teal sheets");
 });

@@ -6,19 +6,20 @@ import { bodyScaleOf } from "@noopolis/model";
 
 export interface Bedding {
   depth: number; mattress: number; quilt: number; pillowInset: number; pillowDepth: number; pillowColor: string;
+  foldColor: string;
 }
-export const modernBedding: Bedding = { depth: 2.18, mattress: .40, quilt: .45, pillowInset: .72, pillowDepth: .42, pillowColor: "#fff0ce" };
-export const romanBedding: Bedding = { depth: 1.94, mattress: .76, quilt: .81, pillowInset: .55, pillowDepth: .32, pillowColor: "#e2c393" };
+export const modernBedding: Bedding = { depth: 2.18, mattress: .40, quilt: .45, pillowInset: .72, pillowDepth: .42, pillowColor: "#fff0ce", foldColor: "#6f9e9c" };
+export const romanBedding: Bedding = { depth: 1.94, mattress: .76, quilt: .81, pillowInset: .55, pillowDepth: .32, pillowColor: "#e2c393", foldColor: "#a4503d" };
 const foldThickness = .014;
 const sleeper = { width: .74, pillowToAntenna: .32, pillowToToes: .96 };
 
 // A berth belongs to its bedroom's original resident, even if they work in a different room by day.
 export function bedPillows(mesh: MeshSink, room: BedRoom, x: number, z: number, width: number, bedding: Bedding, kitted = false): Bed[] {
-  const { depth, mattress, quilt, pillowInset, pillowDepth, pillowColor } = bedding, pillowZ = z - pillowInset;
+  const { depth, mattress, quilt, pillowInset, pillowDepth, pillowColor, foldColor } = bedding, pillowZ = z - pillowInset;
   // The foot of the duvet stays on the bed when the last person gets up. The moving
   // cloth covers this fold as the sheet is drawn up over the sleepers.
   const fold = z + depth / 2 - .81;
-  mesh.box(x, quilt, fold + .405, width, foldThickness, .81, "#6f9e9c");
+  mesh.box(x, quilt, fold + .405, width, foldThickness, .81, foldColor);
   mesh.box(x, quilt + foldThickness, fold + .037, width, .005, .074, "#e6d9c6");
   const people = room.sleepers ?? room.people;
   const count = Math.max(1, people.length);

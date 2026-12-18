@@ -307,12 +307,50 @@ export function workshopInteriorFixtures(
     return [{ faces: m.faces, labels: [{ name: "Stepped Rinsing Vats", at: [cx, 0.9, cz] }, { name: "Wool Drying Rail", at: [cx, 1.1, cz - 0.85] }] }];
   }
   if (kind === "marble-yard") {
-    const mats = [P.marble, P.giallo, P.porphyry, P.granite] as const;
-    for (let i = 0; i < 4; i++) {
-      const bx = x0 + 0.9 + (i * Math.max(1, spanX - 1.4)) / 3;
-      if (fitsBox(frame.rings, bx, cz, 1.0, 0.8)) m.box(bx, FLOOR, cz, 0.92, 0.62, 0.64, mats[i]!);
+    // Full open imperial marble yard cutaway: stepped travertine Tiber quay, timber A-frame treadwheel crane
+    // (polyspaston) hoisting a marble block, two marmorarii carving sheds with sawhorses & tools, rough polychrome
+    // quarry blocks (porphyry, giallo antico, granite, Luna marble) and monolithic column drums on timber rollers.
+    const ring = frame.rings[0] ?? [];
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [rx, rz] of ring) { if (rx < minX) minX = rx; if (rx > maxX) maxX = rx; if (rz < minZ) minZ = rz; if (rz > maxZ) maxZ = rz; }
+    const yW = Math.max(4, maxX - minX - 0.6), yD = Math.max(3, maxZ - minZ - 0.6);
+    const ycx = (minX + maxX) * 0.5, ycz = (minZ + maxZ) * 0.5, quayZ = minZ + 1.1;
+    m.ground(ycx, ycz, yW, yD, FLOOR + 0.004, look.sand);
+    m.box(ycx, FLOOR, quayZ, yW, 0.34, 1.6, P.travertine);
+    for (let i = -3; i <= 3; i++) m.box(ycx + i * (yW * 0.13), FLOOR + 0.34, quayZ - 0.45, 0.32, 0.36, 0.32, P.bronze);
+    const crX = ycx - yW * 0.12, crZ = quayZ + 2.2;
+    for (const sx of [-1.1, 1.1]) m.box(crX + sx, FLOOR, crZ, 0.24, 5.2, 0.24, P.timber);
+    m.box(crX, FLOOR + 4.9, crZ, 2.7, 0.28, 0.28, P.timber);
+    m.box(crX, FLOOR + 5.1, crZ - 1.1, 0.26, 0.28, 3.4, P.timber);
+    lathe(m, crX + 1.45, crZ + 0.65, [[0.85, FLOOR + 0.2], [0.85, FLOOR + 1.25]], 12, P.timber);
+    m.box(crX, FLOOR + 1.5, crZ - 2.3, 0.08, 3.6, 0.08, P.linen);
+    m.box(crX, FLOOR + 0.9, crZ - 2.3, 1.25, 0.85, 0.92, P.marble);
+    const shedZ = maxZ - 2.2;
+    for (const sx of [ycx - yW * 0.28, ycx + yW * 0.26]) {
+      const sw = Math.min(7.2, yW * 0.34), sd = Math.min(3.4, yD * 0.26);
+      for (const px of [-sw * 0.44, 0, sw * 0.44]) for (const pz of [-sd * 0.42, sd * 0.42]) m.box(sx + px, FLOOR, shedZ + pz, 0.2, 2.1, 0.2, P.timber);
+      m.box(sx - sw * 0.22, FLOOR, shedZ, 1.65, 0.68, 0.82, P.timber);
+      m.box(sx - sw * 0.22, FLOOR + 0.68, shedZ, 1.35, 0.48, 0.66, P.marble);
+      m.box(sx + sw * 0.22, FLOOR, shedZ, 1.45, 0.68, 0.78, P.timber);
+      m.box(sx + sw * 0.22, FLOOR + 0.68, shedZ, 1.18, 0.44, 0.62, P.giallo);
+      m.box(sx, FLOOR, shedZ + sd * 0.2, 0.62, 0.42, 0.42, P.bronze);
     }
-    return [{ faces: m.faces, labels: [{ name: "Quarry-Marked Marble Blocks", at: [cx, 0.9, cz] }] }];
+    const mats = [P.marble, P.giallo, P.porphyry, P.granite, P.travertine] as const;
+    for (let row = 0; row < 2; row++) {
+      for (let col = 0; col < 5; col++) {
+        const bx = ycx - yW * 0.36 + col * (yW * 0.18), bz = ycz - 0.6 + row * 2.1;
+        if (Math.hypot(bx - crX, bz - crZ) < 2.6) continue;
+        const mat = mats[(row * 3 + col) % mats.length]!;
+        for (const dz of [-0.32, 0.32]) m.box(bx, FLOOR, bz + dz, 1.45, 0.12, 0.14, P.timber);
+        if ((row + col) % 3 === 0) lathe(m, bx, bz, [[0.44, FLOOR + 0.12], [0.44, FLOOR + 1.48]], 10, mat);
+        else m.box(bx, FLOOR + 0.12, bz, 1.55, 0.82 + ((row + col) % 2) * 0.32, 0.96, mat);
+      }
+    }
+    return [{ faces: m.faces, labels: [
+      { name: "Tiber Marble Quay & Bollards", at: [ycx, 0.9, quayZ] },
+      { name: "Polyspaston Treadwheel Crane", at: [crX, 2.4, crZ] },
+      { name: "Marmorarii Carving Sheds", at: [ycx, 1.2, shedZ] },
+    ] }];
   }
   if (kind === "horrea") {
     // Raised suspensurae grain bays, amphora rows & bronze modius measuring drum.

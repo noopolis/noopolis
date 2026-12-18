@@ -347,13 +347,15 @@ function insulaHome(typology: CityTypology, { storeys, cells }: FootprintGrid, b
   const ground: StreetRoom[] = [room("storage", "Taberna"), room("storage", "Thermopolium")];
   if (cap >= 3) ground.push(room("living", "Vestibulum"));
   floors.push(ground);
-  const cenaculum = (own: readonly StreetRoom[]): StreetRoom[] => {
-    const rooms: StreetRoom[] = [dressed(room("living", "Cenaculum"), { set: "front" })];
+  const cenaculum = (floor: number, own: readonly StreetRoom[]): StreetRoom[] => {
+    const livingName = floor === 1 ? "Triclinium" : "Cenaculum";
+    const rooms: StreetRoom[] = [dressed(room("living", livingName), { set: floor === 1 ? "dining" : "front" })];
     if (cap >= 3) rooms.push(dressed(room("kitchen", "Focus"), { set: "galley" }));
-    rooms.push(...(own.length ? own : [room("bedroom", "Cubiculum")]));
+    const renamed = own.map((r) => (r.name === "Bedroom" ? { ...r, name: "Cubiculum" } : r));
+    rooms.push(...(renamed.length ? renamed : [room("bedroom", "Cubiculum")]));
     return rooms;
   };
-  for (let f = 1; f < storeys; f++) floors.push(cenaculum(rest.splice(0, Math.max(1, cap - (cap >= 3 ? 2 : 1)))));
+  for (let f = 1; f < storeys; f++) floors.push(cenaculum(f, rest.splice(0, Math.max(1, cap - (cap >= 3 ? 2 : 1)))));
   if (rest.length) floors.at(-1)!.push(...rest);
   return {
     type: typology.id, floors, what: typology.what ?? "A multi-storey brick insula: ground tabernae with stacked cenacula apartments above",
