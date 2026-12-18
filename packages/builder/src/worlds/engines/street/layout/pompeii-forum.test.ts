@@ -157,3 +157,13 @@ test("the north and east approaches spread the climb beyond the baths and Macell
     assert.ok(rise * CITY_UNIT < .15, String([v, rise * CITY_UNIT]));
   }
 });
+
+test("the bath cutaway keeps its staff without labelling the suite as an office", () => {
+  const { map, b } = model("Forum Baths");
+  const staff = { type: "office", name: "Office 1", people: [] };
+  const named = { ...staff, name: "Praefurnium" };
+  const plan = mapLandmark(map, b)!.plan(map, b, [[staff, named]]);
+  assert.equal(plan.floors[0]![0]!.name, "Bath attendants");
+  assert.equal(plan.floors[0]![0]!.people, staff.people);
+  assert.equal(plan.floors[0]![1], named);
+});

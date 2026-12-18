@@ -357,7 +357,8 @@ export const pompeiiLandmarks: Readonly<Record<string, MapLandmark>> = {
   "pompeii/forum-baths": {
     ...THERMAE, draw: drawForumBaths,
     plan(map, b, own) {
-      return { ...THERMAE.plan(map, b, own), openFloors: [0], floors: [own.flat()], fill: false, fixtures: forumBathFixtures };
+      const staff = own.flat().map((r) => /^Office [0-9]+$/.test(r.name) ? { ...r, name: "Bath attendants" } : r);
+      return { ...THERMAE.plan(map, b, own), openFloors: [0], floors: [staff], fill: false, fixtures: forumBathFixtures };
     },
   },
   "pompeii/holitorium": civic(holitorium, "Vegetable market"),
