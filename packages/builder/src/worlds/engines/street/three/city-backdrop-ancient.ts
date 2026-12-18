@@ -6,7 +6,7 @@ import { hasHousePlot, pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 import { housePoint, pompeiiHouseMesh } from "../layout/pompeii-house-kit.ts";
 import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import type { TileSpan } from "../../../shared/three/index.ts";
+import { asMesh, type TileSpan } from "../../../shared/three/index.ts";
 import { ancientDomedHall, ancientPodiumTemple, ancientTholosTemple } from "../layout/ancient-building-kit.ts";
 import { ancientDomesticStyle, ancientLookFromColors, type AncientDomesticStyle } from "../layout/ancient-urban-kit.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
@@ -49,13 +49,10 @@ const hexOf = (c: Rgb): string =>
 export function drawPompeiiHouse(sink: BackdropSink,b: MapBuilding,detail: boolean): boolean {
   const plan = pompeiiHouse(b);
   if (!plan) return false;
+  // Use the shared mesh encoder so per-face material and lamp channels survive the tile handoff.
   const mesh = pompeiiHouseMesh(plan,detail);
-  for (const {points,paint} of mesh.faces) {
-    const [r,g,blue] = paint.rgb;
-    const rgb: Rgb = [r,g,paint.emissive ? -1-blue : blue];
-    const corners = points.map(p => housePoint(plan,b.base,p));
-    for (let j=2;j<corners.length;j++) sink.triangle(corners[0]!,corners[j-1]!,corners[j]!,rgb);
-  }
+  for (const face of mesh.faces) face.points = face.points.map(p => housePoint(plan,b.base,p));
+  sink.append(Float32Array.from(asMesh(mesh).vertices));
   return true;
 }
 

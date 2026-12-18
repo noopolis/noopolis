@@ -66,7 +66,10 @@ export function thermopolium(m: CitySolids,z: number,detail: boolean,fourSided=f
     jar(m,1.36,y+.255,d,.095,clay);
     jar(m,1.62,y+.255,d,.1,i%2 ? "#704d32" : gold);
   }
-  shrine(m,.35,1.13,z+4.22,1.04);
+  const rear = fourSided ? 4.99 : 4.61;
+  m.box(.35,0,z+rear,1.19,1.13,.53,"#a19581");
+  m.box(.35,.15,z+rear-.27,.98,.79,.023,stone);
+  shrine(m,.35,1.13,z+rear,1.04);
 }
 
 export function bakery(m: CitySolids,x: number,z: number,detail: boolean): void {

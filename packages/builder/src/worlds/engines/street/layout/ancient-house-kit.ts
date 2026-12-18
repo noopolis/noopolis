@@ -9,6 +9,7 @@ import type { Point3 } from "./street-path-types.ts";
 
 export interface HouseFinish {
   height: number;
+  finishes?: Readonly<Record<string,string>>;
   courts?: Record<string,Rect>;
   materials?: Readonly<Record<string,Material>>;
   storey?: number;
@@ -39,7 +40,7 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
     const solid = (a: number,b: number): void => {
       if (b-a < .001) return;
       if (exterior) {
-        if (!base) band(a,b,base-3,base+.05,stone);
+        if (!base) band(a,b,base-3,base+.05,"#a19581");
         band(a,b,base+(base ? 0 : .05),base+.84,"#ad5136");
         band(a,b,base+.84,top,paint);
         band(a,b,top-.25,top,wood,-.018);
@@ -84,6 +85,14 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
 function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: boolean): void {
   const x = (l+r)/2, z = (a+b)/2, w = r-l, d = b-a;
   m.box(x,.018,z,w,.045,d,garden ? "#65733e" : "#588b89");
+  if (rich && !garden) {
+    // Concentric rings on the water and the marble curb around the catch basin.
+    for (const radius of [.21,.34,.49]) course(m,x-.29,.065,z+.46,radius,radius+.014,.002,"#97b6aa",24);
+    for (let i=0;i<6;i++) {
+      const px = l+w*(i+.5)/6;
+      for (const sign of [-1,1]) m.box(px,.147,z+sign*d/2,w/6-.014,.02,.22,i%2 ? "#e5cfac" : ivory);
+    }
+  }
   for (const sign of [-1,1]) {
     const u = x+w*sign/2, v = z+d*sign/2;
     m.box(u,.012,z,.16,.135,d+.16,ivory);
@@ -99,7 +108,12 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
     }
     for (const t of [a,z,b]) {
       m.box(u,0,t,.48,.23,.48,stone);
-      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 12 : 6);
+      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 16 : 6);
+      if (rich) {
+        course(m,u,.23,t,.228,.2,.11,stone);
+        course(m,u,.34,t,.194,.181,.96,red);
+        course(m,u,h-.63,t,.15,.23,.14,stone);
+      }
       m.box(u,h-.49,t,.46,.26,.46,ivory);
     }
     if (rich) for (let i=1;i<=5;i++) {
@@ -118,6 +132,13 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
   }
   if (garden && rich) {
     m.box(x,.06,b-.36,1.58,.74,.72,stone);
+    for (const sign of [-1,1]) {
+      m.box(x+sign*w/4,h-.35,a,w/2,.11,.32,ivory);
+      const u = x+sign*w*.16;
+      course(m,u,.07,a,.194,.151,h-.56,ivory);
+      course(m,u,.07,a,.199,.19,1.18,red);
+      m.box(u,h-.49,a,.45,.26,.45,ivory);
+    }
     shrine(m,x,.8,b-.36,1.48);
   }
 }
@@ -153,7 +174,7 @@ function furnishings(m: CitySolids,room: HouseRoom,detail: boolean): void {
 }
 
 export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): CitySolids {
-  const m = citySolids(), h = finish.height;
+  const m = Object.assign(citySolids(),{ finishes:finish.finishes }), h = finish.height;
   const courts = plan.rooms.flatMap(r => {
     if (r.use !== "atrium" && r.use !== "peristyle") return [];
     const opening = finish.courts?.[r.id] ?? courtOpening(r);
@@ -177,6 +198,7 @@ export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): 
       const room = plan.rooms.find(r => r.id === id);
       if (room?.use !== "taberna" && room?.use !== "shop") continue;
       const {normal,at} = nearestOnRing([x,z],plan.plot);
+      m.tag(plan.id+"/"+id+"/threshold");
       shopThreshold(m,at[0],at[1],w,Math.atan2(normal[0],-normal[1]));
     }
     for (const {r,opening} of courts) {

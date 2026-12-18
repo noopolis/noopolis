@@ -1,4 +1,6 @@
 import { illuminated, type CitySolids, type Material } from "../../../shared/layout/index.ts";
+import { entryPiers, floorBorder, vault } from "./ancient-house-relief.ts";
+import { houseFinishes, poetFloors } from "./pompeii-house-finishes.ts";
 import { drawHouse } from "./ancient-house-kit.ts";
 import { course, jar, thermopolium } from "./ancient-shop-kit.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
@@ -8,6 +10,10 @@ import type { Point3 } from "./street-path-types.ts";
 
 const wood = "#774529", ivory = "#eee1c6", tuff = "#aa8f73";
 function poet(m: CitySolids,id: string): void {
+  for (const [room,x,z,w,d] of [["3",-.9,-3.69,5.62,8.29],["8",-1.82,3.04,4.27,3.45],["15",8.31,10.69,5.03,5.11]] as const) {
+    m.tag(id+"/"+room+"/border");
+    floorBorder(m,x,z,w,d);
+  }
   m.tag(id+"/1/cave-canem");
   m.ground(-.71,-14.14,1.31,1.71,.024,ivory);
   for (const sign of [-1,1]) {
@@ -79,9 +85,11 @@ function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
 
 export function pompeiiHouseMesh(plan: PompeiiHouse,detail: boolean,materials?: Readonly<Record<string,Material>>): CitySolids {
   const twoLevels = plan.special === "lupanar" || plan.special === "stair";
-  const m = drawHouse(plan,{ height:plan.height, courts:plan.courts, rich:plan.special === "poet",
-    ...(twoLevels && { storey:3.04 }), ...(materials && {materials}) },detail);
+  const m = drawHouse(plan,{ height:plan.height, courts:plan.courts, rich:plan.special === "poet", finishes:houseFinishes,
+    ...(twoLevels && { storey:3.04 }), materials:{ ...(plan.special === "poet" && poetFloors), ...materials } },detail);
+  if (detail && plan.special) entryPiers(m,plan,plan.special !== "poet");
   m.tag(plan.id+"/fixtures");
+  if (detail && plan.special === "lupanar") vault(m,-2.36,2.71,-.4,1.34,2.35,.58);
   if (plan.special === "poet" && detail) poet(m,plan.id);
   if (plan.special === "inn") thermopolium(m,-6.45,detail);
   if (plan.special === "philippus") thermopolium(m,-2.01,detail,true);
