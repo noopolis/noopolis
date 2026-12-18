@@ -3,7 +3,7 @@
 import type { Point2 } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
-/** Layer indices in the shared 20-layer 256x256 mipmapped ancient-paintings.ktx2 2D texture array. */
+/** Layer indices in the shared 24-layer 256x256 mipmapped ancient-paintings.ktx2 2D texture array. */
 export const PaintingAtlasLayer = {
   style1Incrustation: 0,
   style2Architectural: 1,
@@ -25,10 +25,14 @@ export const PaintingAtlasLayer = {
   artworkNileMosaic: 17,
   artworkTheatreMasks: 18,
   artworkStillLife: 19,
+  artworkIsisPorticoPriest: 20,
+  artworkIsisIoCanopus: 21,
+  artworkIsisNavigium: 22,
+  artworkIsisOsiris: 23,
 } as const;
 
 export type PaintingAtlasLayerId = (typeof PaintingAtlasLayer)[keyof typeof PaintingAtlasLayer];
-export const PAINTING_ATLAS_LAYERS = 20;
+export const PAINTING_ATLAS_LAYERS = 24;
 
 export type PompeianStyle =
   | "first"

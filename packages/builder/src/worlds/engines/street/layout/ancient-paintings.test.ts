@@ -42,6 +42,7 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(byId.get("CIL IV 117")!.buildingName).toBe("Temple of Fortuna Augusta");
     expect(byId.get("CIL IV 875")!.buildingName).toBe("Bakery of Modestus");
     expect(byId.get("CIL IV 2487")!.buildingName).toBe("Amphitheatre of Pompeii");
+    expect(byId.get("CIL X 846")!.buildingName).toBe("Temple of Isis");
 
     // Multiple inscriptions on the same wall (e.g. Basilica or Eumachia) must occupy distinct world centers.
     const eumachia1 = byId.get("CIL IV 113")!.worldPos;
@@ -141,14 +142,14 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
   });
 
   it("records a valid licence and credit for every shipped atlas layer and logs rejected images", () => {
-    expect(POMPEII_PAINTING_CREDITS).toHaveLength(20);
+    expect(POMPEII_PAINTING_CREDITS).toHaveLength(24);
     const seen = new Set<number>();
     for (const credit of POMPEII_PAINTING_CREDITS) {
       expect(seen.has(credit.layer)).toBe(false);
       seen.add(credit.layer);
       expect(isValidShippedCredit(credit), `Invalid credit on layer ${credit.layer}`).toBe(true);
     }
-    for (let layer = 0; layer < 20; layer++) expect(seen.has(layer)).toBe(true);
+    for (let layer = 0; layer < 24; layer++) expect(seen.has(layer)).toBe(true);
 
     const caveCanem = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkCaveCanem)!;
     expect(caveCanem.origin).toBe("repainted");

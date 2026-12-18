@@ -1,4 +1,4 @@
-// Verified licence and attribution manifest for all 20 layers shipped in ancient-paintings.ktx2,
+// Verified licence and attribution manifest for all 24 layers shipped in ancient-paintings.ktx2,
 // plus explicit rejection log for excluded or misfiled candidate images.
 // Derived painting asset ancient-paintings.ktx2 is licensed CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 import { PaintingAtlasLayer, type RejectedImageRecord, type ShippedImageCredit } from "./ancient-paintings-types.ts";
@@ -211,6 +211,50 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     licence: "Public domain",
     sourceUrl: "https://commons.wikimedia.org/wiki/File:Pompejanischer_Maler_um_70_001.jpg",
     notes: "Attested Pompeian Fourth Style still-life panel used in Macellum portico and Tragic Poet triclinium.",
+  },
+  {
+    layer: PaintingAtlasLayer.artworkIsisPorticoPriest,
+    id: "isis-portico-priest",
+    subject: "Roman fresco of priest of Isis wearing Anubis mask (MANN, Temple of Isis VIII.7.28 portico)",
+    origin: "open-image",
+    sourceFile: "isis-portico-priest.jpg",
+    author: "Gary Todd from Xinzheng, China",
+    licence: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_fresco_depicting_a_priest_of_Isis_with_the_mask_of_Anubis,_from_the_Temple_of_Isis,_Pompeii_(48453408466).jpg",
+    notes: "Attested Temple of Isis portico fresco; author-dedicated Public Domain Mark (FlickreviewR pass); museum frame cropped out.",
+  },
+  {
+    layer: PaintingAtlasLayer.artworkIsisIoCanopus,
+    id: "isis-io-canopus",
+    subject: "Io welcomed by Isis at Canopus fresco (MANN inv. 9558, Temple of Isis VIII.7.28 Ekklesiasterion)",
+    origin: "open-image",
+    sourceFile: "isis-io-canopus.jpg",
+    author: "Gary Todd from Xinzheng, China",
+    licence: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_fresco_of_Io_at_Canopus_received_by_Isis,_from_Temple_of_Isis,_Pompeii_(48453474946).jpg",
+    notes: "Attested Ekklesiasterion mythological panel (MANN inv. 9558); author-dedicated Public Domain Mark; museum frame cropped out.",
+  },
+  {
+    layer: PaintingAtlasLayer.artworkIsisNavigium,
+    id: "isis-sacrarium-navigium",
+    subject: "Navigium Isidis sacred bark with cobras and cista mystica (MANN inv. 8929, Temple of Isis VIII.7.28 Sacrarium)",
+    origin: "open-image",
+    sourceFile: "isis-sacrarium-navigium.jpg",
+    author: "Gary Todd from Xinzheng, China",
+    licence: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_fresco_from_the_Temple_of_Isis,_Pompeii_(48453495911).jpg",
+    notes: "Attested Sacrarium east/north wall fresco (MANN inv. 8929); author-dedicated Public Domain Mark; museum frame cropped out.",
+  },
+  {
+    layer: PaintingAtlasLayer.artworkIsisOsiris,
+    id: "isis-sacrarium-osiris",
+    subject: "Osiris-Serapis enthroned between cobras and persea tree (MANN inv. 8927, Temple of Isis VIII.7.28 Sacrarium)",
+    origin: "open-image",
+    sourceFile: "isis-sacrarium-osiris.jpg",
+    author: "Gary Todd from Xinzheng, China",
+    licence: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_fresco_from_the_Temple_of_Isis,_Pompeii_(48453492636).jpg",
+    notes: "Attested Sacrarium west wall fresco (MANN inv. 8927); author-dedicated Public Domain Mark; museum frame cropped out.",
   },
 ];
 
