@@ -12,6 +12,7 @@ import {
 } from "./ancient-paintings-types.ts";
 import { landmarkBaseY, landmarkFrame, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { CITY_UNIT } from "./city-map-format.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { findCityById } from "./city-registry.ts";
@@ -108,8 +109,11 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
   if (b.name !== "Casa col Cave canem") return null;
   const plan = pompeiiHouse(b);
   if (!plan) return null;
-  const mesh = pompeiiHouseMesh(plan, false);
-  const base = GROUND_Y + b.base + plan.sill;
+  const mesh = pompeiiHouseMesh(plan, false), base = GROUND_Y + b.base + plan.sill;
+  const streetDoors = plan.doors.filter(([from]) => from === "street").map(([, , x, z, w]) => {
+    const p = housePoint(plan, b.base, [x, 0, z]);
+    return { x: p[0], z: p[2], half: (w * 0.5 + 0.58) / CITY_UNIT };
+  });
   const out: WallSegment[] = [];
   let edgeCounter = 0;
   for (const [ownerId, owner] of mesh.owners) {
@@ -120,11 +124,22 @@ function houseExteriorWallSegments(map: CityMap, b: MapBuilding): WallSegment[] 
       const yMin = Math.min(...ys), yMax = Math.max(...ys);
       // Solid exterior pier band (y ~ 0.84..height) already cut around open street doorways by ancient-house-kit.
       if (yMin < 0.72 || yMin > 0.96 || yMax < 2.2) continue;
-      const p0 = housePoint(plan, b.base, face.points[0]!);
-      const p1 = housePoint(plan, b.base, face.points[1]!);
-      const a: Point2 = [p0[0], p0[2]], p: Point2 = [p1[0], p1[2]];
-      const len = Math.hypot(p[0] - a[0], p[1] - a[1]);
-      if (len < 0.38) continue;
+      const p0 = housePoint(plan, b.base, face.points[0]!), p1 = housePoint(plan, b.base, face.points[1]!);
+      let a: Point2 = [p0[0], p0[2]], p: Point2 = [p1[0], p1[2]];
+      let len = Math.hypot(p[0] - a[0], p[1] - a[1]);
+      if (len < 0.36) continue;
+      // Trim pier ends that tuck behind projecting tuff/brick doorway jambs so notices stay on clear plaster.
+      const ux = (p[0] - a[0]) / len, uz = (p[1] - a[1]) / len;
+      let t0 = 0, t1 = len;
+      for (const d of streetDoors) {
+        const proj = (d.x - a[0]) * ux + (d.z - a[1]) * uz;
+        const perp = Math.abs((d.x - a[0]) * -uz + (d.z - a[1]) * ux);
+        if (perp > 0.35) continue;
+        if (proj < len * 0.5) t0 = Math.max(t0, proj + d.half);
+        else t1 = Math.min(t1, proj - d.half);
+      }
+      if (t1 - t0 < 0.22) continue;
+      a = [a[0] + ux * t0, a[1] + uz * t0]; p = [p0[0] + ux * t1, p0[2] + uz * t1]; len = t1 - t0;
       const normal = outerNormal(a, p, b.rings);
       const blocked = [0.35, 1.15, 1.85].some((d) => {
         const probe: Point2 = [(a[0] + p[0]) * 0.5 + normal[0] * d, (a[1] + p[1]) * 0.5 + normal[1] * d];
@@ -164,7 +179,7 @@ function buildingWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
 function pickWallSegment(segs: readonly WallSegment[], pt: Point2, wallFace: string): WallSegment | undefined {
   let best: WallSegment | undefined, bestScore = -Infinity;
   for (const seg of segs) {
-    if (seg.len < 0.38) continue;
+    if (seg.len < 0.22) continue;
     const mx = (seg.a[0] + seg.b[0]) * 0.5, mz = (seg.a[1] + seg.b[1]) * 0.5;
     const dist = Math.hypot(mx - pt[0], mz - pt[1]);
     const score = directionBias(wallFace, seg.normal) * 2.1 + Math.min(0.95, seg.len * 0.14) - dist * 0.14;
@@ -302,58 +317,39 @@ function placeFaunRoomPaintings(map: CityMap, byName: ReadonlyMap<string, MapBui
 /** Binds House of the Tragic Poet (VI.8.3-5, r6-i8-p5) frescoes and mosaics onto its real housekit surface IDs. */
 function placeTragicPoetOnHouseKit(map: CityMap, byName: ReadonlyMap<string, MapBuilding>, quads: PaintingQuad[]): number | null {
   const named = byName.get("casa col cave canem");
-  const poet = (named && pompeiiHouse(named)?.special === "poet" ? named : undefined)
-    ?? map.buildings.find((b) => pompeiiHouse(b)?.special === "poet");
-  if (!poet) return null;
-  const plan = pompeiiHouse(poet);
-  if (!plan) return null;
-  const mesh = pompeiiHouseMesh(plan, true);
-  const bound = paintHouseSolids(
-    mesh,
-    TRAGIC_POET_WALL_BINDINGS,
-    TRAGIC_POET_FLOOR_BINDINGS,
-    poet.index,
-    POMPEII_EXCLUDED_ADDRESSES,
-    (p) => housePoint(plan, poet.base, p),
-    "room",
-  );
-  quads.push(...bound);
+  const poet = (named && pompeiiHouse(named)?.special === "poet" ? named : undefined) ?? map.buildings.find((b) => pompeiiHouse(b)?.special === "poet");
+  const plan = poet && pompeiiHouse(poet);
+  if (!poet || !plan) return null;
+  quads.push(...paintHouseSolids(
+    pompeiiHouseMesh(plan, true), TRAGIC_POET_WALL_BINDINGS, TRAGIC_POET_FLOOR_BINDINGS,
+    poet.index, POMPEII_EXCLUDED_ADDRESSES, (p) => housePoint(plan, poet.base, p), "room",
+  ));
   return poet.index;
 }
 
 function placeInscriptions(
   map: CityMap, byName: ReadonlyMap<string, MapBuilding>, filterTier?: "street" | "room",
 ): { quads: PaintingQuad[]; inscriptions: PlacedInscription[] } {
-  const meta = findCityById("pompeii");
-  const quads: PaintingQuad[] = [];
-  const inscriptions: PlacedInscription[] = [];
+  const meta = findCityById("pompeii"), quads: PaintingQuad[] = [], inscriptions: PlacedInscription[] = [];
   if (!meta) return { quads, inscriptions };
   const segCache = new Map<number, WallSegment[]>();
   const grouped = new Map<string, { seg: WallSegment; b: MapBuilding; items: { record: InscriptionRecord; slot: number }[] }>();
   POMPEII_INSCRIPTIONS.forEach((record, slot) => {
     const tier: "street" | "room" = record.kind === "graffito" && !record.district ? "room" : "street";
-    if (filterTier && tier !== filterTier) return;
-    if (!isSafeInscription(record, POMPEII_EXCLUDED_ADDRESSES)) return;
-    const pt = meta.projection.point([record.lat, record.lon]);
-    const b = findBuildingForInscription(map, byName, record, pt);
+    if ((filterTier && tier !== filterTier) || !isSafeInscription(record, POMPEII_EXCLUDED_ADDRESSES)) return;
+    const pt = meta.projection.point([record.lat, record.lon]), b = findBuildingForInscription(map, byName, record, pt);
     if (!b) return;
-    let segs = segCache.get(b.index);
-    if (!segs) segCache.set(b.index, (segs = buildingWallSegments(map, b)));
+    const segs = segCache.get(b.index) ?? (segCache.set(b.index, buildingWallSegments(map, b)), segCache.get(b.index)!);
     const seg = pickWallSegment(segs, pt, record.wallFace);
     if (!seg) return;
-    const key = `${b.index}:${seg.edgeIndex}`;
-    const bucket = grouped.get(key) ?? { seg, b, items: [] };
-    bucket.items.push({ record, slot });
-    grouped.set(key, bucket);
+    const key = `${b.index}:${seg.edgeIndex}`, bucket = grouped.get(key) ?? { seg, b, items: [] };
+    bucket.items.push({ record, slot }); grouped.set(key, bucket);
   });
   for (const { seg, b, items } of grouped.values()) {
     items.forEach(({ record, slot }, k) => {
-      const frac = (k + 1) / (items.length + 1);
       const tier: "street" | "room" = record.kind === "graffito" && !record.district ? "room" : "street";
-      const quad = paintInscriptionOnWall(
-        seg.a, seg.b, seg.normal, seg.yBase, record, slot, b.index, tier, seg.indoor,
-        POMPEII_EXCLUDED_ADDRESSES, frac, 0.036,
-      );
+      const quad = paintInscriptionOnWall(seg.a, seg.b, seg.normal, seg.yBase, record, slot, b.index, tier, seg.indoor,
+        POMPEII_EXCLUDED_ADDRESSES, (k + 1) / (items.length + 1), 0.036);
       if (!quad) return;
       quads.push(quad);
       inscriptions.push({
@@ -367,17 +363,11 @@ function placeInscriptions(
 
 /** Resolves only one LOD tier ("street" or "room") on demand so city boot avoids building interior meshes. */
 export function resolvePompeiiPaintingTier(map: CityMap, tier: "street" | "room"): readonly PaintingQuad[] {
-  const store = tier === "street" ? streetCache : roomCache;
-  const hit = store.get(map);
+  const store = tier === "street" ? streetCache : roomCache, hit = store.get(map);
   if (hit) return hit;
-  const byName = namedBuildings(map);
-  const { quads } = placeInscriptions(map, byName, tier);
-  if (tier === "street") {
-    placeForumStreetPaintings(map, byName, quads);
-  } else {
-    placeFaunRoomPaintings(map, byName, quads);
-    placeTragicPoetOnHouseKit(map, byName, quads);
-  }
+  const byName = namedBuildings(map), { quads } = placeInscriptions(map, byName, tier);
+  if (tier === "street") placeForumStreetPaintings(map, byName, quads);
+  else { placeFaunRoomPaintings(map, byName, quads); placeTragicPoetOnHouseKit(map, byName, quads); }
   store.set(map, quads);
   return quads;
 }
@@ -386,12 +376,9 @@ export function resolvePompeiiPaintingTier(map: CityMap, tier: "street" | "room"
 export function resolvePompeiiPaintings(map: CityMap): PlacedCityPaintings {
   const hit = fullCache.get(map);
   if (hit) return hit;
-  const byName = namedBuildings(map);
-  const { quads, inscriptions } = placeInscriptions(map, byName);
-  placeForumStreetPaintings(map, byName, quads);
-  placeFaunRoomPaintings(map, byName, quads);
-  const tragicPoetBuildingIndex = placeTragicPoetOnHouseKit(map, byName, quads);
-  const result: PlacedCityPaintings = { quads, inscriptions, tragicPoetBuildingIndex };
+  const byName = namedBuildings(map), { quads, inscriptions } = placeInscriptions(map, byName);
+  placeForumStreetPaintings(map, byName, quads); placeFaunRoomPaintings(map, byName, quads);
+  const result: PlacedCityPaintings = { quads, inscriptions, tragicPoetBuildingIndex: placeTragicPoetOnHouseKit(map, byName, quads) };
   fullCache.set(map, result);
   return result;
 }

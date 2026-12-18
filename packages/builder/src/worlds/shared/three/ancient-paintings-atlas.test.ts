@@ -80,4 +80,12 @@ describe("ancient paintings KTX2 atlas and lazy GPU surface manager", () => {
     expect(surfaces.uniforms.paintingArtReady.value).toBe(0);
     expect(surfaces.uniforms.paintingTextReady.value).toBe(0);
   });
+
+  it("emits paintTilePaintings after frame.base so opaque base places never overwrite alpha-blended decals", () => {
+    const rendererSrc = readFileSync(new URL("./scene-renderer.ts", import.meta.url), "utf8");
+    const baseDrawIdx = rendererSrc.indexOf("if (frame.base) layer(frame.base);");
+    const paintCallIdx = rendererSrc.indexOf("paintTilePaintings(renderer, frame.backdrop");
+    expect(baseDrawIdx).toBeGreaterThan(-1);
+    expect(paintCallIdx).toBeGreaterThan(baseDrawIdx);
+  });
 });

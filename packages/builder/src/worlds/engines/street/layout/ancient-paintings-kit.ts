@@ -255,7 +255,7 @@ export function paintInscriptionOnWall(
   if (!isSafeInscription(record, excludedAddresses)) return null;
   const dx = wallEnd[0] - wallStart[0], dz = wallEnd[1] - wallStart[1];
   const wallLen = Math.hypot(dx, dz);
-  if (wallLen < 0.36) return null;
+  if (wallLen < 0.22) return null;
   const isGraffito = record.kind === "graffito";
   const isSign = record.kind === "sign";
   // Authentic Pompeian scale in scene units (1 unit = 2.4 m): programmata ~1.7-2.2 m wide, graffiti ~1.2-1.5 m wide.

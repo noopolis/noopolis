@@ -277,7 +277,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
-        order.flush(); paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
+        order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view)) {
           if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
@@ -285,6 +285,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
+      // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
+      if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
@@ -369,10 +371,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         useBatch.clear();
         return false;
       }
-      if (!shadowPrepared) {
-        shadowPrepared = true;
-        sun.prepare();
-      }
+      if (!shadowPrepared) { shadowPrepared = true; sun.prepare(); }
       return true;
     },
     upload(vertices) {

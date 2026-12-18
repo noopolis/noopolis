@@ -158,6 +158,25 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(realBound.filter((q) => q.recordId.startsWith("r6-i8-p5/8/wall/6"))).toHaveLength(2);
     expect(realBound.filter((q) => q.recordId.startsWith("r6-i8-p5/15/wall/7"))).toHaveLength(4);
 
+    // Street notices on Tragic Poet exterior piers must stay clear of projecting doorway jambs.
+    const jambBoxes = [...realMesh.owners.entries()]
+      .filter(([oid]) => oid.endsWith("/jambs"))
+      .map(([, owner]) => {
+        const pts = owner.faces.flatMap((f) => f.points.map((p) => housePoint(plan, poet!.base, p)));
+        return {
+          minX: Math.min(...pts.map((p) => p[0])), maxX: Math.max(...pts.map((p) => p[0])),
+          minZ: Math.min(...pts.map((p) => p[2])), maxZ: Math.max(...pts.map((p) => p[2])),
+        };
+      });
+    const placed = resolveCityPaintings(pompeiiMap)!;
+    for (const id of ["CIL IV 230", "CIL IV 235"]) {
+      const ins = placed.inscriptions.find((i) => i.record.id === id);
+      expect(ins).toBeDefined();
+      for (const corner of ins!.quad.corners) {
+        expect(jambBoxes.some((j) => corner[0] >= j.minX && corner[0] <= j.maxX && corner[2] >= j.minZ && corner[2] <= j.maxZ)).toBe(false);
+      }
+    }
+
     // Also verify generic world-space applyPaintingsToSolids contract for synthetic house solids & Lupanar guard.
     const solids = citySolids();
     solids.tag("r6-i8-p5/1/cave-canem");
