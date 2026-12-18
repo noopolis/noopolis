@@ -21,13 +21,13 @@ export const sessionLength = (settings: Pick<SessionSettings, "ticks" | "passTic
   settings.passTicks ? undefined : settings.ticks;
 
 /**
- * The input that records a session's run for download: the ticks it has played, at most the session's length. An
- * open-ended session keeps its pass length, so the record plays the same passes, one Simfile world each.
+ * The input that records a session's run for download: a fixed-length session records its full length (`settings.ticks`,
+ * matching `Export` and `simfile run --local`), while an open-ended session keeps its pass length and records every tick
+ * it has played, one Simfile world per pass.
  */
 export function recordedInput(input: SessionInput, playedTicks: number): SessionInput {
-  const ticks = Math.max(1, Math.floor(playedTicks));
-  if (!input.settings.passTicks) return ticks >= input.settings.ticks ? input : { ...input, settings: { ...input.settings, ticks } };
-  return { ...input, settings: { ...input.settings, ticks } };
+  if (!input.settings.passTicks) return input;
+  return { ...input, settings: { ...input.settings, ticks: Math.max(1, Math.floor(playedTicks)) } };
 }
 
 // The state each edited section was last left in, from the start of a new pass.

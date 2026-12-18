@@ -149,7 +149,7 @@ test("clicking a street and a walkway changes their traffic in the editor, the d
   }
   const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
   await run("preview/play.mjs", "--verify", "--record", "--acts");
-  assert.deepEqual(await readFile(path.join(dir, "session.jsonl")), recording);
+  assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), recording.toString("utf8"));
   const { NOOPOLIS_LIVE_SPAWNFILE: spawn, NOOPOLIS_LIVE_SIMFILE: sim } = process.env;
   if (spawn && sim) {
     await run(spawn, "compile", ".", "--out", "cast");

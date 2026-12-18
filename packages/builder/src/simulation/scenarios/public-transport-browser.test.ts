@@ -109,7 +109,7 @@ test("a city can install a bus fleet, change rail, download its running day and 
   }
   const run = (...args: string[]) => promisify(execFile)(process.execPath, args, { cwd: dir });
   await run("preview/play.mjs", "--verify", "--record", "--acts");
-  assert.deepEqual(await readFile(path.join(dir, "session.jsonl")), day);
+  assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), day.toString("utf8"));
   const { NOOPOLIS_LIVE_SPAWNFILE: spawn, NOOPOLIS_LIVE_SIMFILE: sim } = process.env;
   if (spawn && sim) {
     await run(spawn, "compile", ".", "--out", "cast");

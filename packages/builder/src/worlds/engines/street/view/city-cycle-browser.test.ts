@@ -105,7 +105,7 @@ test("the offline editor keeps an older city's empty bus on the street across du
     await writeFile(local, contents);
   }
   await promisify(execFile)(process.execPath, ["preview/play.mjs", "--verify", "--record"], { cwd: dir });
-  assert.deepEqual(await readFile(path.join(dir, "session.jsonl")), expected);
+  assert.equal(await readFile(path.join(dir, "session.jsonl"), "utf8"), expected.toString("utf8"));
   const samples = expected.toString().trim().split("\n").map(row => (JSON.parse(row) as { sample: Sample }).sample);
   assert.ok(samples.some(s => s.bodies.some(b => b.id === id && b.passengers.length === 2)));
   assert.ok(samples.at(-1)?.bodies.some(b => b.id === id && b.lap >= 2 && !b.passengers.length));
