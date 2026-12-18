@@ -5,7 +5,10 @@ import settled from "@noopolis/registry/cities/pompeii/settled.json" with { type
 import { pointInRing } from "../../../shared/layout/index.ts";
 import { eachRingGroup, type CityMapFile } from "./city-map-format.ts";
 import { boxOf } from "./city-map-plane.ts";
-import type { CityMapFiles, PompeiiHouseFile, SettledMap } from "./city-map-settled.ts";
+import type { CityMapFiles, SettledMap } from "./city-map-settled.ts";
+
+type HousePlots = NonNullable<CityMapFiles["houses"]>;
+type HouseRow = HousePlots[string];
 
 // Bridges refined map.json parcel box keys to existing house-plots.json records until the combined rebake.
 function boxIoU(a: readonly [number, number, number, number], b: readonly [number, number, number, number]): number {
@@ -17,8 +20,8 @@ function boxIoU(a: readonly [number, number, number, number], b: readonly [numbe
   return ua > 0 ? inter / ua : 0;
 }
 
-function aliasHousePlots(rawHouses: Record<string, PompeiiHouseFile>, mapFile: CityMapFile): Record<string, PompeiiHouseFile> {
-  const out: Record<string, PompeiiHouseFile> = { ...rawHouses };
+function aliasHousePlots(rawHouses: HousePlots, mapFile: CityMapFile): HousePlots {
+  const out: Record<string, HouseRow> = { ...rawHouses };
   const used = new Set<string>();
   const unmatched: { key: string; box: [number, number, number, number]; outer: [number, number][] }[] = [];
   for (const rings of eachRingGroup(mapFile.buildings.rings)) {
@@ -56,7 +59,7 @@ function aliasHousePlots(rawHouses: Record<string, PompeiiHouseFile>, mapFile: C
 
 const mapFile = map as CityMapFile;
 export const files: CityMapFiles = {
-  houses: aliasHousePlots(houses as Record<string, PompeiiHouseFile>, mapFile),
+  houses: aliasHousePlots(houses as HousePlots, mapFile),
   map: mapFile,
   settled: settled as SettledMap,
 };
