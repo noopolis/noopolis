@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { logAt, pastTick, replyOfRecord, sayVoices } from "./live-replay.ts";
+import { logAt, pastTick, recordedPastTick, replyOfRecord, sayVoices } from "./live-replay.ts";
+import { openSessionRecorder } from "../../simulation/live/index.ts";
 
 test("a past minute is the latest tick its clock read it, now and ahead are not past", () => {
   // Live at tick 200, 08:00, a quarter minute a tick: 07:30 was 120 ticks back.
@@ -9,6 +10,25 @@ test("a past minute is the latest tick its clock read it, now and ahead are not 
   assert.equal(pastTick(481, 200, 480, 0.25), -1, "a minute ahead wraps to a day back, before the run began");
   assert.equal(pastTick(300, 200, 480, 0.25), -1, "before the run began");
   assert.equal(pastTick(1430, 100, 30, 1), 60, "across midnight");
+});
+
+test("seeking ahead after a coarse seek never hijacks the jump to an unrecorded past tick", () => {
+  // Pompeii opens at 06:15 (tick 0, 0.5 min/tick), coarse-seeks to 06:00 next day (tick 2850), steps to 2851 (06:00:30),
+  // then seeks to 07:00 (minute 420). pastTick wraps 23h back to tick 90, which was never recorded.
+  const recorder = openSessionRecorder();
+  try {
+    recorder.saw(0);
+    recorder.saw(2850);
+    recorder.saw(2851);
+    assert.equal(pastTick(420, 2851, 360.5, 0.5), 90);
+    assert.equal(recordedPastTick(420, 2851, 360.5, 0.5, (t) => recorder.has(t)), -1);
+    assert.equal(recordedPastTick(375, 2851, 360.5, 0.5, (t) => recorder.has(t)), -1, "opening pre-seek tick is not replayed");
+    // Stepped ticks after the coarse seek remain replayable.
+    for (let t = 2852; t <= 2900; t++) recorder.saw(t);
+    assert.equal(recordedPastTick(370, 2900, 385, 0.5, (t) => recorder.has(t)), 2870);
+  } finally {
+    recorder.dispose();
+  }
 });
 
 test("the log at a tick holds only what was said by then", () => {

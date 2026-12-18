@@ -7,3 +7,9 @@ export type AncientFinish = keyof typeof ancientFinishId;
 export type AncientPalette = Readonly<Record<string, AncientFinish | AncientPaint>>;
 export interface AncientPaint { hex: string; emissive: false; finish: AncientFinish }
 export const ancientPaint = (finish: AncientFinish, hex: string): AncientPaint => ({ finish, hex, emissive: false });
+export type AncientPart = "wall" | "facing" | "column" | "floor" | "roof" | "dado" | "trim" | "door" | "fitting";
+export interface BuildingFinishes {
+  palette: AncientPalette;
+  address?: string;
+  parts?: Readonly<Partial<Record<AncientPart, AncientPaint>>>;
+}

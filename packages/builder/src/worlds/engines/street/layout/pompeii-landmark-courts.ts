@@ -1,6 +1,6 @@
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import { ancientPaint, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { withBuildingFinishes } from "./ancient-finishes.ts";
-import { ancientColumnRow } from "./ancient-orders.ts";
+import { ancientColumn, ancientColumnRow } from "./ancient-orders.ts";
 import { ancientFrame } from "./ancient-frame.ts";
 import { ancientAltar, ancientTemple } from "./ancient-temple.ts";
 import { edgesOf, landmarkBaseY, prism, retainingPlinth, ridgeRoof } from "./city-landmark-kit.ts";
@@ -10,10 +10,10 @@ import { forumMetres, forumPoint, forumYaw } from "./pompeii-forum-frame.ts";
 import { mercuryArch, mensa, sidePortico, southPortico } from "./pompeii-landmark-square.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look } from "./skin-pompeii-landmarks.ts";
 
-function foundation(m: CitySolids, map: CityMap, b: MapBuilding) {
+function foundation(m: CitySolids, map: CityMap, b: MapBuilding, floorTop: Material = C.marbleShade) {
   const ring = b.rings[0]!, base = landmarkBaseY(map, b);
   retainingPlinth(m, map, ring, base, C.tuff);
-  prism(m, ring, base, base + .11, C.travertine, C.marbleShade);
+  prism(m, ring, base, base + .11, C.travertine, floorTop);
   return base + .11;
 }
 
@@ -65,29 +65,45 @@ export function fortuna(m: CitySolids, map: CityMap, b: MapBuilding) {
 }
 
 export function forumCourt(m: CitySolids, map: CityMap, b: MapBuilding) {
-  const y = foundation(m, map, b);
   const comitium = b.name === "Comitium", lares = b.name === "Sanctuary of the Public Lares";
+  const y = foundation(m, map, b, lares ? ancientPaint("sectile", C.marble) : C.marbleShade);
   const height = comitium ? 4.4 : 7.1;
   for (const { a, b: end, length } of edgesOf(b.rings[0]!)) {
     const [x, z] = a, [dx, dz] = end, [u, v] = forumMetres((x + dx) / 2, (z + dz) / 2);
     if (u < 22 || (comitium && v < 56)) continue;
     const yaw = Math.atan2(dz - z, dx - x);
     const wall = ancientFrame(m, [(x + dx) / 2, (z + dz) / 2], y, yaw);
-    wall.box(0, 0, 0, length * M, .48, height, lares ? C.brick : C.plaster);
+    if (lares) {
+      const spanM = length * M;
+      wall.box(0, 0, 0, spanM, .54, .38, C.marble);
+      wall.box(0, 0, .38, spanM, .52, 3.22, C.ochre);
+      wall.box(0, 0, 3.6, spanM, .58, .24, C.marble);
+      wall.box(0, 0, 3.84, spanM, .48, height - 3.84, C.brick);
+      const bays = Math.max(1, Math.round(spanM / 3.2));
+      for (let i = 1; i < bays; i++) {
+        wall.box((i / bays - .5) * spanM, 0, .38, .34, .58, 3.22, C.marble);
+      }
+    } else {
+      wall.box(0, 0, 0, length * M, .48, height, C.plaster);
+    }
     wall.box(0, 0, height, length * M, .66, .32, C.travertine);
   }
   const [x, z] = comitium ? [21.5, 63] : lares ? [17.6, -26.4] : [20.4, -3.8];
   const f = ancientFrame(m, forumPoint(x, z), y, forumYaw);
   const span = comitium ? 17 : lares ? 18 : 14;
   ancientColumnRow(m, f.at(0, -span / 2), f.at(0, span / 2), comitium ? 7 : 6,
-    y, height / M, .15, "corinthian", C.marble, C.marbleShade, forumYaw);
+    y, height / M, lares ? .18 : .16, "corinthian", C.marble, lares ? C.marble : C.marbleShade, forumYaw);
   f.box(0, 0, height, .86, span + .65, .57, C.marble);
   if (comitium) {
     withBuildingFinishes(m, map.city, "VII.8.1", () => sidePortico(m, map, false));
     for (let i = 0; i < 3; i++) f.box(11, 6.8 + i * .55, 0, 15, .55, (i + 1) * .28, C.tuff);
   } else if (lares) {
-    f.box(22.8, 0, 0, 3.8, 5.2, 1.2, C.marble);
-    for (const side of [-1, 1]) f.box(19.6, 2.72 * side, 0, .85, .85, 6.7, C.travertine);
+    f.box(22.8, 0, 0, 3.8, 5.2, .38, C.marble);
+    f.box(22.8, 0, .38, 3.6, 5.0, .82, C.ochre);
+    for (const side of [-1, 1]) {
+      const [cx, cz] = f.at(19.6, 2.72 * side);
+      ancientColumn(m, cx, y, cz, .36 / M, 6.7 / M, "corinthian", C.marble, C.marble, forumYaw);
+    }
     f.box(19.6, 0, 6.7, 1.1, 6.4, .57, C.marble);
   } else {
     ancientAltar(f, 9, 0, 0, look);

@@ -193,3 +193,30 @@ test("walkers pass the Holconius basin and water tower along the kerb", () => {
     }
   }
 });
+
+test("water tower tank uses weathered lead with a recessed basin rather than a flush cyan-teal cap", () => {
+  const tower = ancientProp(map, "tower", 0, 0, 0, 0);
+  for (const buf of [tower.near, tower.far]) {
+    let topMaxY = -Infinity;
+    for (let i = 0; i < buf.length; i += 6) {
+      const y = buf[i + 1]!, r = buf[i + 3]!, g = buf[i + 4]!, b = buf[i + 5]!;
+      if (y > topMaxY) topMaxY = y;
+      // No bright cyan-teal tank surfaces anywhere on the water tower.
+      assert.ok(!(b - r > 0.08 && g - r > 0.08), `unexpected cyan-teal vertex rgb=(${r.toFixed(2)},${g.toFixed(2)},${b.toFixed(2)}) at y=${y.toFixed(2)}`);
+    }
+    assert.ok(topMaxY >= 6.49, "tower reaches full rim height");
+  }
+});
+
+test("stepping stones use rounded multi-ring domed volcanic boulders and warm basalt paving palette", () => {
+  const step = ancientProp(map, "step", 0, 0, 0, 0).near;
+  const tris = step.length / 18;
+  // 12-sided x 4 bands (96 tris) + 12 domed crown tris = 108 tris, vs 56 for old 8-sided prism.
+  assert.ok(tris >= 96, `expected rounded boulder mesh, got ${tris} triangles`);
+  let maxY = -Infinity;
+  for (let i = 1; i < step.length; i += 6) maxY = Math.max(maxY, step[i]!);
+  assert.ok(maxY >= treadHeight + 0.015, `expected domed crown above ${treadHeight}, got ${maxY}`);
+  const basaltHex = cityById("pompeii").definition.palette!.ground.asphalt;
+  const r = parseInt(basaltHex.slice(1, 3), 16), b = parseInt(basaltHex.slice(5, 7), 16);
+  assert.ok(r > b, `expected warm Vesuvian basalt (R > B), got ${basaltHex}`);
+});

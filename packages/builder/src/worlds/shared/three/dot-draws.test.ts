@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
-import { InstancedBufferGeometry } from "three";
+import { InstancedBufferGeometry, type RawShaderMaterial } from "three";
 import { describe, it } from "vitest";
-import { DOT_INSTANCE_FLOATS, writeDotInstance } from "../layout/index.ts";
+import { DOT_INSTANCE_FLOATS, eyeCamera, writeDotInstance } from "../layout/index.ts";
 import { DotDraws } from "./dot-draws.ts";
+import { Occlusion } from "./occlusion.ts";
 import type { AxisView } from "./axis-camera.ts";
 
 const view: AxisView = {
@@ -31,6 +32,31 @@ describe("DotDraws", () => {
     assert.ok(mesh);
     assert.ok(mesh.geometry instanceof InstancedBufferGeometry);
     assert.equal(mesh.geometry.instanceCount, count);
+    draws.dispose();
+  });
+
+  it("expands markers in clip space and culls accurately when looking east or west (yaw = +-pi/2)", () => {
+    const draws = new DotDraws();
+    const eastView = eyeCamera([0, 2, 0], -Math.PI / 2, 0.08, 45, 1600, 1000);
+    const data = new Float32Array(DOT_INSTANCE_FLOATS * 2);
+    // Looking east (+X): wall at x = 5 blocks dot at x = 12, leaves dot at x = 3 visible.
+    writeDotInstance(data, 0, 12, 1.5, 0, "coral", 1, false);
+    writeDotInstance(data, DOT_INSTANCE_FLOATS, 3, 1.8, 0, "blue", 1, false);
+
+    const test = new Occlusion();
+    test.begin(eastView, 300);
+    test.wall(new Float32Array([5, -4, 0, 6, 5, 4, 0, 6]), 0);
+
+    const mesh = draws.prepare({ data, count: 2 }, eastView, 300, { gain: [1, 1, 1], glow: 0 }, test);
+    assert.ok(mesh);
+    assert.ok(mesh.geometry instanceof InstancedBufferGeometry);
+    assert.equal(mesh.geometry.instanceCount, 1);
+    assert.equal(mesh.geometry.getAttribute("dotPosSize").getX(0), 3);
+
+    const material = mesh.material as RawShaderMaterial;
+    assert.deepEqual(material.uniforms["viewFront"]?.value, [...eastView.front]);
+    assert.ok(!material.vertexShader.includes("projectionMatrix[0][0]"));
+    assert.ok(!material.vertexShader.includes("viewMatrix"));
     draws.dispose();
   });
 });

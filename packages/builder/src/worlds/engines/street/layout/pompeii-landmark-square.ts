@@ -27,7 +27,7 @@ function arch(m: CitySolids, map: CityMap, u: number, v: number, width: number, 
       box(x, side * depth / 2, .85, pier * .45, .13, spring - 1.4, C.ochre);
     }
   }
-  barrelVault(m, centre, forumYaw, base + spring / M, span, depth, base + crown / M, C.travertine, C.marbleShade);
+  barrelVault(m, centre, forumYaw, base + spring / M, span, depth, base + crown / M, C.travertine);
   box(0, 0, crown, width + .32, depth + .4, .29, C.marble);
   box(0, 0, crown + .29, width, depth, 1.25, C.travertine);
   box(0, 0, crown + 1.54, width + .43, depth + .45, .28, C.marble);
@@ -123,9 +123,10 @@ export function drawMarina(m: CitySolids, map: CityMap, b: MapBuilding) {
   const depth = marinaDepth, half = marinaWidth / 2, throat = 4;
   for (const side of [-1, 1]) box(side * (half + 3.95) / 2, 0, -2, half - 3.95, depth, 10.3, C.tuff);
   const portal = (u: number, v: number, width: number, d: number, spring: number) => {
-    barrelVault(m, at(u, v), yaw, ground + spring / M, width, d, ground + 8.3 / M, C.tuff, C.limestone);
+    barrelVault(m, at(u, v), yaw, ground + spring / M, width, d, ground + 8.3 / M, C.tuff);
   };
-  portal(0, throat / 2, 7.9, depth - throat, 3.9);
+  // Separate the uphill vault by 2 cm from the front double portals so spandrel planes never z-fight.
+  portal(0, throat / 2 + .01, 7.9, depth - throat - .02, 3.9);
   const front = (throat - depth) / 2;
   for (const [x, width] of [[-3.1, 1.7], [1.5, .9], [3.825, .25]] as const)
     box(x, front, -2, width, throat, 10.3, C.tuff);

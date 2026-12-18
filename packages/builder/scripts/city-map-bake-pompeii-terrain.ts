@@ -4,7 +4,7 @@
 //   9.52 km NNW, bearing 326.6 deg from centre; 1,900 m ASL per Cioni, Santacroce & Sbrana 1999, Bulletin of
 //   Volcanology 60:207-222, and Strabo Geography 5.4.8), plus the attested AD 79 Sarno River channel and Bay
 //   of Naples shoreline (Pescatore et al. 2001; Stefani & Di Maio 2003; Cinque & Irollo 2004).
-import { pompeiiTerrain } from "./pompeii-dtm.ts";
+import { pompeiiTerrain } from "./city-map-bake-pompeii-dtm.ts";
 import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { CITY_UNIT, insideRing, type CityProjection } from "@noopolis/model";

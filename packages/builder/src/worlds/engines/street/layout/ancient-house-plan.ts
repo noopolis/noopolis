@@ -165,7 +165,9 @@ export function courtOpening(room: HouseRoom): Rect | undefined {
   const w = Math.min(garden ? 3 : 1.2,(r-l)*.28), d = Math.min(garden ? 3 : 1.6,(f-n)*.28);
   for (const s of [1,.75,.5]) {
     const bounds: Rect = [x-w*s,x+w*s,z-d*s,z+d*s];
-    if (w*s > .48 && d*s > .48 && rectangle(bounds).every(p => pointInRing(p,room.ring))) return bounds;
+    const rect = rectangle(bounds);
+    if (w*s > .48 && d*s > .48 && rect.every(p => pointInRing(p,room.ring))
+        && !room.holes?.some(h => clipPolygonPieces(rect,h).some(p => ringArea(p) > 1e-5))) return bounds;
   }
   return undefined;
 }

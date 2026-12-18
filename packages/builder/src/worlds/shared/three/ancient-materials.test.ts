@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { facadeDetailedFragmentShader, facadeFragmentShader } from "./facade-shader.ts";
 import { groundDetailedFragmentShader, groundFragmentShader, groundTerrainFragmentShader } from "./ground-shader.ts";
+import { paintingFragmentShader } from "./painting-shader.ts";
 import { SceneMaterials } from "./scene-material.ts";
 import { sceneFragmentShader } from "./shader-chunks.ts";
 
@@ -18,6 +19,18 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("uniform float ancientMaterial;");
     expect(sceneFragmentShader).toContain("if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5)");
     expect(sceneFragmentShader).toContain("ancientModelSurface(ink,lightPoint,N)");
+    expect(sceneFragmentShader).toContain("vec3 lamps=ancient ? vec3(.42,.33,.26)*(.58+.18*clamp(N.y,0.,1.))");
+    expect(sceneFragmentShader).toContain("sunAmbient*mix(1.,.18,clamp(nightGlow,0.,1.))");
+    expect(sceneFragmentShader).toContain("if(indoorLit<-0.5 && lampFlag<0.5) c*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));");
+    expect(paintingFragmentShader).toContain("if(indoor && !room && nightGlow>0.) lit*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));");
+  });
+
+  it("assigns negative indoorPass to enclosed interior models without altering outdoor or cutaway passes", () => {
+    const materials = new SceneMaterials();
+    expect(materials.model(false, "solid").uniforms["indoorPass"]?.value).toBe(0);
+    expect(materials.model(false, "solid", 1, true).uniforms["indoorPass"]?.value).toBe(1);
+    expect(materials.model(false, "solid", 1, "enclosed").uniforms["indoorPass"]?.value).toBe(-1);
+    materials.dispose();
   });
 
   it("selects the Campanian room before modern shelves and keeps closed boards opaque", () => {
@@ -45,6 +58,40 @@ describe("ancient material shaders and lifecycle", () => {
     for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
       expect(src).toContain("sunSmoothGround=ancientMaterial>2.5&&px<.08;");
       expect(src).toContain("wx[i]*wy[j]*step(ref,depth)");
+    }
+  });
+
+  it("scales screen-space derivatives before crossing so close-up vertical faces keep true normals", () => {
+    expect(sceneFragmentShader).toContain("cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.)");
+    for (const src of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+      expect(src).toContain("cross(dFdx(point)*512.,dFdy(point)*512.)");
+    }
+    expect(groundFragmentShader).toContain("cross(dFdx(world)*512.,dFdy(world)*512.)");
+  });
+
+  it("draws Roman tegulae and imbrices on tagged terracotta and shallow Campanian roofs while keeping Rome/Athens terraces", () => {
+    expect(sceneFragmentShader).toContain("vec3 ancientRoofTiles(vec3 base, vec3 p, vec3 N)");
+    expect(sceneFragmentShader).toContain("ink=ancientRoofTiles(ink,lightPoint,N)");
+    expect(sceneFragmentShader).toContain("float imbrexCrest");
+    expect(sceneFragmentShader).toContain("if ((pitched && terracotta) || (ancientMaterial > 2.5 && N.y > 0.65 && terracotta))");
+    expect(sceneFragmentShader).toContain("if (N.y >= 0.992 && terracotta)");
+  });
+
+  it("keeps Nocera tuff warm, separates yellow tuff vittatum, multi-scale brick, polychrome marble and troweled plaster", () => {
+    expect(sceneFragmentShader).not.toContain("vec3(.89,.94,1.04)");
+    expect(sceneFragmentShader).toContain("vec3(1.07, 1.00, .89)");
+    expect(sceneFragmentShader).toContain("vec2(.26, .125)");
+    expect(sceneFragmentShader).toContain("float biped =");
+    expect(sceneFragmentShader).toContain("float kindIdx = mod(sc.x + 2. * sc.y, 4.)");
+    expect(sceneFragmentShader).toContain("float trowel =");
+    expect(sceneFragmentShader).toContain("float bandY = mod(p.y + seed * .19, .68)");
+  });
+
+  it("uses warm dusty Vesuvian basalt and softer abraded wheel ruts on Pompeii ground", () => {
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("mix(vec3(0.86, 0.83, 0.78), vec3(1.14, 1.07, 0.96)");
+      expect(src).toContain("stone *= 1.0 - .23 * trough * wear");
+      expect(src).not.toContain("(.25 * lip - .51 * trough)");
     }
   });
 

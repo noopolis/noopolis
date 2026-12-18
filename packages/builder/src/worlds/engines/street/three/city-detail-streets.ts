@@ -9,6 +9,7 @@ import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
 } from "../layout/city-map-format.ts";
 import type { MapWay } from "../layout/city-map-data.ts";
+import { subdivideLine } from "../layout/city-map-terrain.ts";
 import { CYCLE_LANE_WIDTH, SIDEWALK_WIDTH, wayHalfWidth, waySidewalkKerbs } from "../layout/city-map-way-width.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -17,7 +18,7 @@ import { type BackdropSink, type GroundSink, type Rgb } from "./city-backdrop-si
 import { terrainLayerLift } from "./city-backdrop-terrain.ts";
 import { block, edgeFace, lerp2, pieces } from "./city-detail-parts.ts";
 import { DRIVABLE, type DetailIndex, type Line, type TileItems } from "./city-detail-index.ts";
-import { FILLET_STEPS, filletArc, type CoreArm, type CornerFillet } from "./city-junction-cores.ts";
+import { FILLET_STEPS, filletArc, insideRing, type CoreArm, type CornerFillet } from "./city-junction-cores.ts";
 import { Layer, PAINT, type Look } from "./city-ground-layers.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { surfaceOf } from "../../../shared/three/index.ts";
@@ -169,9 +170,26 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
   const { half, y } = profile;
   const across = (x: number, z: number): boolean => {
     const road = index.nearestRoad(x, z, 4, n);
-    return !!road && road.distance < index.groundHalf(road.line, x, z) - 0.02;
+    if (road && road.distance < index.groundHalf(road.line, x, z) - 0.02) return true;
+    // Raised ancient kerbs also open across non-drivable paved alleys whose junction core road crosses the sidewalk edge.
+    return raised && index.junctionCores.near(x, x, z, z).some((c) => insideRing(c.road, x, z));
   };
   const topY = raised ? SIDEWALK_Y + 0.09 : SIDEWALK_Y;
+  const lift = terrainLayerLift(Layer.sidewalk);
+  const drawFace = (p0: Point2, p1: Point2): void => {
+    if (!index.map.hasTerrain) {
+      edgeFace(sink, [p0, p1], 0, y, topY, kerbFace);
+      return;
+    }
+    // Follow sloping terrain per endpoint (matching subdivideLine(..., 6) in city-ground-ways.ts) so kerbs never float.
+    const pts = subdivideLine([p0, p1], 6);
+    for (let k = 0; k + 1 < pts.length; k++) {
+      const q0 = pts[k]!, q1 = pts[k + 1]!;
+      const dh0 = index.map.groundOffset(q0[0], q0[1]) + lift;
+      const dh1 = index.map.groundOffset(q1[0], q1[1]) + lift;
+      edgeFace(sink, [q0, q1], 0, y + dh0 - 0.03, topY + dh0, kerbFace, y + dh1 - 0.03, topY + dh1);
+    }
+  };
   [1, -1].forEach((side, k) => {
     if (!profile.kerbs[k]) return;
     // On the ground's own kerb, where it tapers the way too.
@@ -179,23 +197,25 @@ function kerbFaces(sink: BackdropSink, index: DetailIndex, n: number, profile: W
     const ground = index.groundLine(n), points = ground?.points ?? line.points, starts = ground?.starts;
     const at = (d: number): number | number[] => (ground ? ground.halfs.map((h) => side * (h + d)) : side * (half + d));
     const [edge] = ribbonEdges(points, 0, at(0)), [outer] = ribbonEdges(points, 0, at(0.9)), [inner] = ribbonEdges(points, 0, at(-0.06));
+    const [probe] = raised ? ribbonEdges(points, 0, at(0.14)) : [edge];
     for (const s of segments) for (let i = starts ? starts[s]! : s, end = starts ? starts[s + 1]! : s + 1; i < end; i++) {
       const a = edge[i], b = edge[i + 1], o = outer[i] && outer[i + 1] && lerp2(outer[i]!, outer[i + 1]!, 0.5);
-      if (!a || !b || !o || !inner[i] || !inner[i + 1]) continue;
+      if (!a || !b || !o || !inner[i] || !inner[i + 1] || !probe[i] || !probe[i + 1]) continue;
       if (!profile.mapped && index.nearQuay(o[0], o[1], 0.9)) continue;
       const length = Math.hypot(b[0] - a[0], b[1] - a[1]), mid = lerp2(a, b, 0.5);
       // A kerb crosses another carriageway only where ways meet.
       const meets = index.meetsNear(mid[0], mid[1], length / 2 + half + 4);
-      for (const [t0, t1] of index.junctionCores.outside(inner[i]!, inner[i + 1]!, true)) {
+      const spanA = raised ? probe[i]! : inner[i]!, spanB = raised ? probe[i + 1]! : inner[i + 1]!;
+      for (const [t0, t1] of index.junctionCores.outside(spanA, spanB, raised ? "kerbed" : true)) {
         const count = meets ? Math.max(1, Math.ceil((length * (t1 - t0)) / KERB_PIECE)) : 1, at = (j: number): number => t0 + ((t1 - t0) * j) / count;
         let from = -1;
         for (let j = 0; j <= count; j++) {
-          const p = j < count ? lerp2(a, b, at(j + 0.5)) : null, open = !!p && (count === 1 || !across(p[0], p[1]));
+          const p = j < count ? lerp2(probe[i]!, probe[i + 1]!, at(j + 0.5)) : null, open = !!p && (count === 1 || !across(p[0], p[1]));
           if (open && from < 0) from = j;
           if (!open && from >= 0) {
             const p0 = lerp2(a, b, at(from)), p1 = lerp2(a, b, at(j));
-            const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + terrainLayerLift(Layer.sidewalk) : 0;
-            edgeFace(sink, [p0, p1], 0, y + dh, topY + dh, kerbFace);
+            const dh = index.map.hasTerrain ? index.map.groundOffset((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2) + lift : 0;
+            drawFace(p0, p1);
             if (raised) ancientKerbs(sink, index, index.ways[n]?.name, p0, p1, side);
             if (bollards) kerbBollards(sink, p0, p1, o, topY + dh, ...bollards, (x, z) => index.inBuilding(x, z));
             from = -1;
@@ -229,8 +249,14 @@ function kerbReturns(sink: BackdropSink, index: DetailIndex, items: TileItems, k
         const p = lerp2(arc[k]!, arc[k + 1]!, 0.5);
         // A return ends where another street's carriageway runs over it.
         if (index.onCarriageway(p[0], p[1], 0.05) || index.junctionCores.onRoad(p[0], p[1], core)) continue;
-        const dh = index.map.hasTerrain ? index.map.groundOffset(p[0], p[1]) + terrainLayerLift(Layer.sidewalk) : 0;
-        edgeFace(sink, arc, k, y + dh, topY + dh, kerbFace);
+        if (index.map.hasTerrain) {
+          const lift = terrainLayerLift(Layer.sidewalk);
+          const dh0 = index.map.groundOffset(arc[k]![0], arc[k]![1]) + lift;
+          const dh1 = index.map.groundOffset(arc[k + 1]![0], arc[k + 1]![1]) + lift;
+          edgeFace(sink, arc, k, y + dh0 - 0.03, topY + dh0, kerbFace, y + dh1 - 0.03, topY + dh1);
+        } else {
+          edgeFace(sink, arc, k, y, topY, kerbFace);
+        }
       }
     });
 }

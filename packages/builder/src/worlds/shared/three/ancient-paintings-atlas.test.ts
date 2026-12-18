@@ -95,4 +95,12 @@ describe("ancient paintings KTX2 atlas and lazy GPU surface manager", () => {
     expect(paintingFragmentShader).toContain("roomLight(vPoint,N)");
     expect(paintingFragmentShader).not.toContain("paintingIndoorLight");
   });
+
+  it("paints election notices onto feathered whitewash with wall-tooth blending rather than opaque rectangular placards", () => {
+    const atlasSrc = readFileSync(new URL("./ancient-inscriptions-atlas.ts", import.meta.url), "utf8");
+    expect(atlasSrc).toContain("createRadialGradient");
+    expect(atlasSrc).not.toContain("ctx.fillRect(");
+    expect(atlasSrc).not.toContain("ctx.strokeRect(");
+    expect(paintingFragmentShader).toContain("float wallTooth=");
+  });
 });

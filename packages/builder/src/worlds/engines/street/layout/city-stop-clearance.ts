@@ -26,18 +26,10 @@ export interface StopFootprint { halfU: number; backV: number; frontV: number }
 export interface PlacedStopBox extends StopFootprint { id?: string; center: Point2; facing: Point2 }
 export type ClearanceKind = "road" | "tram" | "rail" | "building" | "water" | "crossing" | "tree" | "stop" | "connector";
 
-export interface RoadSegment {
-  a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; half: number; kind: string;
-}
-export interface RailSegment {
-  a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; kind: "tram" | "rail";
-}
+export interface RoadSegment { a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; half: number; kind: string }
+export interface RailSegment { a: Point2; b: Point2; minX: number; maxX: number; minZ: number; maxZ: number; kind: "tram" | "rail" }
 export interface WaterEntry { box: MapBox; rings: MapRings; zRows?: Map<number, number[]> }
-export interface ClippedWater {
-  box: MapBox;
-  rings: MapRings;
-  edges: [Point2, Point2][];
-}
+export interface ClippedWater { box: MapBox; rings: MapRings; edges: [Point2, Point2][] }
 export interface LocalObstacles {
   roads: RoadSegment[];
   cycleways: RoadSegment[];
@@ -195,7 +187,7 @@ export class StopClearanceIndex {
       }
     }
     const buildings = this.map.buildingsNear(at[0], at[1], radius)
-      .filter((b) => !b.outline && !b.hidden && b.base < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3);
+      .filter((b) => !b.outline && !b.hidden && this.groundBase(b) < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3);
     const waters: ClippedWater[] = [];
     const wPad = radius + STOP_WATER_CLEARANCE + 0.5;
     for (const w of this.waters) {
@@ -270,7 +262,7 @@ export class StopClearanceIndex {
       if (hitTram && hitRail) break;
     }
     for (const b of this.map.buildingsNear(x, z, 2)) {
-      if (b.outline || b.hidden || b.base >= ELEVATED_CANOPY_BASE) continue;
+      if (b.outline || b.hidden || this.groundBase(b) >= ELEVATED_CANOPY_BASE) continue;
       const ring = b.rings[0];
       if (!ring || ring.length < 3) continue;
       if (inRings(b.rings, x, z) || distToRing(x, z, ring) < STOP_BUILDING_CLEARANCE + extraMargin) {
@@ -379,8 +371,9 @@ export class StopClearanceIndex {
       for (let cz = Math.floor(minZ / CELL), z1 = Math.floor(maxZ / CELL); cz <= z1; cz++) if (this.heavyRailCells.has(cellKey(cx, cz))) return true;
     return false;
   }
+  private groundBase(b: MapBuilding): number { return b.base - (this.map.hasTerrain ? this.map.groundOffset(b.centre[0], b.centre[1]) : 0); }
   inGroundBuilding(x: number, z: number): boolean {
-    for (const b of this.map.buildingsNear(x, z, 1)) if (!b.outline && !b.hidden && b.base < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
+    for (const b of this.map.buildingsNear(x, z, 1)) if (!b.outline && !b.hidden && this.groundBase(b) < ELEVATED_CANOPY_BASE && (b.rings[0]?.length ?? 0) >= 3 && inRings(b.rings, x, z)) return true;
     return false;
   }
   segmentHitsBuilding(a: Point2, b: Point2): boolean {

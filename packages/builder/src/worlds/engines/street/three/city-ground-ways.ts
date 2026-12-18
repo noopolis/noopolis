@@ -21,7 +21,7 @@ import { inside, lineOf, type DetailIndex } from "./city-detail-index.ts";
 import { KERB_WIDTH, SIDEWALK_WIDTH, SIDEWALK_Y, wayProfile } from "./city-detail-streets.ts";
 import { AMSTERDAM_GROUND, Layer, type GroundPalette, type Look } from "./city-ground-layers.ts";
 import { drawSmoothJunctions, type JunctionArm } from "./city-ground-junctions.ts";
-import type { JunctionCores } from "./city-junction-cores.ts";
+import { insideRing, type JunctionCores } from "./city-junction-cores.ts";
 import { drawnPoints, isCarriageway } from "../layout/city-way-drawn.ts";
 import { taperedLine, variableRibbonEdges, wayAdjustmentsInSteps, wayAdjustmentsOf, type WayAdjustment } from "./city-ground-tapers.ts";
 
@@ -164,6 +164,61 @@ function outsideCores(cores: JunctionCores, points: readonly Point2[], halfs: re
   return runs;
 }
 
+// The runs of a raised ancient sidewalk outside kerbed returns and any crossing carriageway, matching kerbFaces.
+function raisedSidewalkRuns(detail: DetailIndex, wayIndex: number, points: readonly Point2[], halfs: readonly number[], side: number,
+  maxHalf: number): { points: Point2[]; halfs: number[] }[] {
+  const [probe] = variableRibbonEdges(points, halfs, () => 0, (h) => side * (h + 0.14));
+  const runs: { points: Point2[]; halfs: number[] }[] = [];
+  let run: { points: Point2[]; halfs: number[] } | null = null;
+  const close = (): void => {
+    if (run && run.points.length > 1) runs.push(run);
+    run = null;
+  };
+  const at = (i: number, t: number): [Point2, number] =>
+    [[points[i]![0] + (points[i + 1]![0] - points[i]![0]) * t, points[i]![1] + (points[i + 1]![1] - points[i]![1]) * t],
+      halfs[i]! + (halfs[i + 1]! - halfs[i]!) * t];
+  const crosses = (x: number, z: number): boolean => {
+    const road = detail.nearestRoad(x, z, 4, wayIndex);
+    if (road && road.distance < detail.groundHalf(road.line, x, z) - 0.02) return true;
+    return detail.junctionCores.near(x, x, z, z).some((c) => insideRing(c.road, x, z));
+  };
+  const pushSpan = (i: number, t0: number, t1: number): void => {
+    if (!run || t0 > 0) {
+      close();
+      const [p, h] = at(i, t0);
+      run = { points: [p], halfs: [h] };
+    }
+    const [p, h] = at(i, t1);
+    run.points.push(p);
+    run.halfs.push(h);
+    if (t1 < 1) close();
+  };
+  for (let i = 0; i + 1 < points.length; i++) {
+    const a = probe[i]!, b = probe[i + 1]!;
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const meets = detail.meetsNear((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, len / 2 + maxHalf + 4);
+    const spans = detail.junctionCores.outside(a, b, "kerbed");
+    if (!spans.length) { close(); continue; }
+    for (const [s0, s1] of spans) {
+      const pieces = meets ? Math.max(1, Math.ceil((len * (s1 - s0)) / 0.4)) : 1;
+      const frac = (j: number): number => s0 + ((s1 - s0) * j) / pieces;
+      let from = -1;
+      for (let j = 0; j <= pieces; j++) {
+        const tm = j < pieces ? frac(j + 0.5) : -1;
+        const open = tm >= 0 && (pieces === 1 || !crosses(a[0] + (b[0] - a[0]) * tm, a[1] + (b[1] - a[1]) * tm));
+        if (open && from < 0) from = j;
+        if (!open && from >= 0) {
+          pushSpan(i, frac(from), frac(j));
+          from = -1;
+        }
+      }
+      if (from >= 0) pushSpan(i, frac(from), s1);
+    }
+  }
+  close();
+  return runs;
+}
+
 // The line without repeated points.
 const cleaned = (points: readonly Point2[]): Point2[] =>
   points.filter((p, i) => i === 0 || p[0] !== points[i - 1]![0] || p[1] !== points[i - 1]![1]);
@@ -233,12 +288,12 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
     const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
     // A raised crepido can cover the basalt even when the carriageway draws last.
-    // End the walk at the kerb returns, leaving the full road open between the treads.
+    // End the walk only at kerbed returns and crossing carriageways, matching kerbFaces and ancientKerbs.
     const trim = !bridge && palette.raisedSidewalks && palette.clinker.cartGauge;
     if (tapered || trim) {
       const points = tapered?.points ?? baseLine, halfs = tapered?.halfs ?? points.map(() => half);
-      // Sample 48 cm from the road, just behind the kerb. Its front edge cuts away the bed under angled blocks.
-      const runs = trim ? outsideCores(detail.junctionCores, points, halfs, [(h) => side * (h + 0.2)]) : [{ points, halfs }];
+      const wayIndex = detail.ways.indexOf(way);
+      const runs = trim ? raisedSidewalkRuns(detail, wayIndex, points, halfs, side, half) : [{ points, halfs }];
       // Where the street narrows the sidewalk widens, so its outer edge keeps to the building line.
       const outer = (h: number): number => Math.max(h, half) + SIDEWALK_WIDTH;
       for (const run of runs) {

@@ -183,7 +183,7 @@ void main(){
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
-${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
 #ifndef MODERN_ONLY
   if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
@@ -338,8 +338,12 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
         lit=canalWater(lit,p,vec2(waveDx,waveDz),px,shade,bank);
       }else{
-        // The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them.
-        vec3 fronts=mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w;
+        ${withNormals
+          ? "// Open horizon water reflects coastal sky mist rather than urban canal brick."
+          : "// The far quay's fronts, brick and leaves by turns along the water, lit as the day lights them."}
+        vec3 fronts=${withNormals
+          ? "mix(sunSkyTint,sunAmbient,.45)*(.85+.25*sunGrade.w)"
+          : "mix(vec3(.26,.17,.13),vec3(.13,.17,.11),smoothstep(.3,.7,noise(p*.07)))*(sunAmbient+sunColor*.5)*sunGrade.w"};
         lit=waterMirror(lit,world,vec2(waveDx,waveDz),viewAway,viewTilt,fronts);
       }
     }

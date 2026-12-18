@@ -88,8 +88,9 @@ export function pompeiiHouseMesh(plan: PompeiiHouse,detail: boolean,materials?: 
   const shade = [...plan.id].reduce((n,c) => n*31+c.charCodeAt(0),0) % 4;
   const plaster = plan.special ? "#e5c290" : ["#e5c290","#e2b474","#e8d2ac","#d6b398"][shade]!;
   const m = drawHouse(plan,{ height:plan.height, plaster, courts:plan.courts, rich:plan.special === "poet", finishes:houseFinishes,
-    ...(twoLevels && { storey:3.04 }), materials:{ ...(plan.special === "poet" && poetFloors), ...materials } },detail);
-  if (detail && plan.special) entryPiers(m,plan,plan.special !== "poet");
+    ...(twoLevels && { storey:3.04 }), ...(plan.special === "lupanar" && { lintel:2.12 }),
+    materials:{ ...(plan.special === "poet" && poetFloors), ...materials } },detail);
+  if (detail && plan.special) entryPiers(m,plan,plan.special !== "poet",plan.special === "lupanar" ? 2.16 : 2.63);
   m.tag(plan.id+"/fixtures");
   if (detail && plan.special === "lupanar") vault(m,-2.36,2.71,-.4,1.34,2.35,.58);
   if (plan.special === "poet" && detail) poet(m,plan.id);

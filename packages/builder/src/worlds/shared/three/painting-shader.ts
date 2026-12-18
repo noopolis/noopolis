@@ -97,7 +97,9 @@ void main(){
       sampleCol.a*=gFade;
     }else{
       float nFade=1.-smoothstep(.014,.052,fp);
-      sampleCol.a*=mix(.65,1.,nFade)*(1.-smoothstep(.05,.12,fp));
+      float wallTooth=.5+.5*sin(vPoint.x*34.+vPoint.y*21.)*sin(vPoint.z*31.-vPoint.y*27.);
+      sampleCol.rgb*=.92+.14*wallTooth;
+      sampleCol.a*=mix(.78,1.,wallTooth)*mix(.68,1.,nFade)*(1.-smoothstep(.05,.12,fp));
     }
     if(sampleCol.a<.03) discard;
   }
@@ -106,6 +108,7 @@ void main(){
   float shadowVis=1.;
   bool room=indoor && roomCount>0;
   vec3 lit=room ? albedo*roomLight(vPoint,N) : sunShade(albedo,N,false,shadowVis);
+  if(indoor && !room && nightGlow>0.) lit*=mix(vec3(1.),vec3(.48,.42,.36),clamp(nightGlow,0.,1.));
   if(!room && nightGlow>0.){
     lit+=albedo*(lampLight(lightAt(vPoint))+responseLight(vPoint))*nightGlow;
   }

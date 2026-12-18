@@ -2,15 +2,10 @@ import { cityProjection } from "@noopolis/model";
 import type { AncientLook } from "./ancient-orders.ts";
 import type { MapBuilding } from "./city-map-data.ts";
 import { cityById } from "./city-registry.ts";
-import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type AncientPalette } from "../../../shared/layout/index.ts";
+import { ancientPaint, inFootprint, type CitySolids, type Point2, type AncientFinish, type AncientPaint, type AncientPalette, type AncientPart, type BuildingFinishes } from "../../../shared/layout/index.ts";
 import { pompeiiBuildings, pompeiiFinishSites, pompeiiPalette } from "./skin-pompeii-materials.ts";
 
-export type AncientPart = "wall" | "facing" | "column" | "floor" | "roof" | "dado" | "trim" | "door" | "fitting";
-export interface BuildingFinishes {
-  palette: AncientPalette;
-  address?: string;
-  parts?: Readonly<Partial<Record<AncientPart, AncientPaint>>>;
-}
+export type { AncientPart, BuildingFinishes };
 
 export interface AncientFinishes {
   profile: 1 | 2 | 3;
