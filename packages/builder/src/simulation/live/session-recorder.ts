@@ -6,8 +6,10 @@ import { attachRecordingPort, readRecordingLine, type RecordedTick, type Recordi
 export interface SessionRecorder<T extends RecordedTick = RecordedTick> {
   /** Has a live world worker send its settled frames to the recording from now on. */
   connect(world: { postMessage(message: unknown, transfer: Transferable[]): void }, resume?: boolean, recording?: string): void;
-  /** Notes a tick the live run showed; one at or before the first starts the range again. */
-  saw(tick: number): void;
+  /** Notes a tick the live run showed; one at or before the first starts the range again. Optional `from` restores a continuous span. */
+  saw(tick: number, from?: number): void;
+  /** True when `tick` lies inside a recorded span (not inside an unrecorded coarse-seek gap). */
+  has(tick: number): boolean;
   /** The tick recorded at `tick` or the nearest before it; with `after`, the first one after it. */
   read(tick: number, after?: boolean): Promise<T | null>;
   /** What happened on up to `max` recorded ticks after `tick`, without their frames. */
@@ -46,6 +48,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
   const port = channel(), waiting = new Map<number, (line: string | null) => void>(), scans = new Map<number, (ticks: ScannedTick[]) => void>();
   if (project) port.send({ type: "open", project });
   let asked = 0, first = -1, last = -1;
+  let runs: [number, number][] = [];
   port.onReply(({ id, found, ticks }) => {
     if (ticks) scans.get(id)?.(ticks);
     else waiting.get(id)?.(found?.line ?? null);
@@ -58,9 +61,38 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
       world.postMessage({ type: "record-to", port: port1, resume }, [port1]);
       port.send({ type: "source", port: port2, project, recording }, [port2]);
     },
-    saw(tick) {
-      if (first < 0 || tick <= first) first = tick;
+    saw(tick, from) {
+      if (from !== undefined) {
+        const lo = Math.min(from, tick);
+        runs = [[lo, tick]];
+        first = lo;
+        last = tick;
+        return;
+      }
+      if (runs.length === 0 || tick <= first) {
+        runs = [[tick, tick]];
+        first = last = tick;
+        return;
+      }
+      if (tick <= last) {
+        runs = runs.filter(([a]) => a <= tick).map(([a, b]) => [a, Math.min(b, tick)]);
+        const tail = runs.at(-1);
+        if (!tail || tick > tail[1] + 1) runs.push([tick, tick]);
+        else if (tick === tail[1] + 1) tail[1] = tick;
+        last = tick;
+        return;
+      }
+      const tail = runs[runs.length - 1]!;
+      if (tick === last + 1) tail[1] = tick;
+      else if (runs.length === 1 && tail[0] === tail[1]) {
+        // Jumping away from an unstepped opening frame discards that lone pre-seek tick.
+        runs = [[tick, tick]];
+        first = tick;
+      } else runs.push([tick, tick]);
       last = tick;
+    },
+    has(tick) {
+      return runs.some(([a, b]) => tick >= a && tick <= b);
     },
     read(tick, after = false) {
       const id = ++asked;
@@ -77,7 +109,7 @@ export function openSessionRecorder<T extends RecordedTick = RecordedTick>(proje
       });
     },
     range: () => ({ first, last }),
-    reset() { first = last = -1; },
+    reset() { first = last = -1; runs = []; },
     dispose() {
       port.close();
       for (const resolve of waiting.values()) resolve(null);

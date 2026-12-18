@@ -18,6 +18,18 @@ export function pastTick(targetMinute: number, liveTick: number, liveMinute: num
   return back > 0 && back <= liveTick ? liveTick - back : -1;
 }
 
+/** The most recent recorded tick at or before the live one whose clock read `targetMinute`, or -1 if unrecorded or not past. */
+export function recordedPastTick(
+  targetMinute: number,
+  liveTick: number,
+  liveMinute: number,
+  minutesPerTick: number | undefined,
+  hasRecorded: (tick: number) => boolean,
+): number {
+  const wanted = pastTick(targetMinute, liveTick, liveMinute, minutesPerTick);
+  return wanted >= 0 && hasRecorded(wanted) ? wanted : -1;
+}
+
 /** The log as it read at `tick`. */
 export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => lines.filter((line) => line.tick <= tick).slice(-LOG_SHOWN);
 
@@ -147,8 +159,7 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       void savedRunValue<Voice[]>("mindFeed", [projectId, "voices", "history"]).then(saved => { if (saved) voices.current = saved; }).catch(() => {});
       log.current = lines;
       liveTick.current = tick;
-      store().saw(0);
-      store().saw(tick);
+      store().saw(tick, 0);
     },
     connect: (world, resume, recording) => store().connect(world, resume, recording),
     recorded: (tick) => store().read(tick),
@@ -170,9 +181,9 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
       recorder.current?.reset();
     },
     seekPast(targetMinute, tick, minute, minutesPerTick) {
-      const first = store().range().first, wanted = pastTick(targetMinute, tick, minute, minutesPerTick);
-      if (wanted < 0 || first < 0) return false;
-      goTo(Math.max(first, wanted));
+      const wanted = recordedPastTick(targetMinute, tick, minute, minutesPerTick, (at) => store().has(at));
+      if (wanted < 0) return false;
+      goTo(wanted);
       return true;
     },
     backToLive,
