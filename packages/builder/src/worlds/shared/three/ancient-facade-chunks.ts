@@ -1,5 +1,4 @@
-// GLSL3 helper chunks for Imperial Rome (AD 320, ancientMaterial == 1) and Classical Athens (c. 400 BC,
-// ancientMaterial == 2) wall and facade materials. Plain strings: no three.js import.
+// Walls for Rome (1), Athens (2) and Pompeii (3). See docs/cities/ancient-materials.md.
 // Sources:
 // - Rome AD 320 masonry: opus latericium / testaceum (3.5-5 cm thick flat Roman facing bricks with 1.5-2.5 cm
 //   pozzolana-lime mortar and periodic bipedales bonding courses), Constantinian opus vittatum mixtum (alternating
@@ -13,14 +12,64 @@
 //   assigned wall palette hue (terracotta -> brick/vittatum, buff/ochre -> lime plaster, pale stone -> ashlar).
 // - Exterior domestic pigment saturation in Classical Athens is poorly preserved; dado washes stay muted earth tones.
 
+import { ancientStoneChunk } from "./ancient-ground-chunks.ts";
+
 export const ancientFacadeChunk = `
-// Distance-filtered material surface for Imperial Rome (1) and Classical Athens (2) facades.
+// Offset IDs keep negative diagonal courses distinct in rand's unsigned input.
+float hash(vec2 p) { return rand(17., floor(p.x) + 4096., floor(p.y) + 4096.); }
+${ancientStoneChunk}
+
+vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float fp) {
+  vec2 origin = fract(seed * vec2(.31, .53));
+  vec4 t = texture(ancientTile, p * .33 + origin);
+  vec4 sand = texture(ancientTile, p * 1.15 + origin);
+  float tooth = (sand.r - .5) * .27 + (t.r - .5) * .23;
+  float wash = (t.g - .5) * .32 + (sand.g - .5) * .20;
+  float grain = 1. + wash + tooth;
+  float material = rand(seed, 9., 7.);
+  float up = p.y;
+  // Irregular lava and tuff rubble or small diamond-set tuff blocks in pale lime mortar.
+  bool exposed = style < .5 || style > 3.5 || material < .24;
+  if (exposed) {
+    vec2 id;
+    float edge, scale;
+    if (material < .13 || material > .74) {
+      scale = .04;
+      vec2 q = vec2(p.x + up, up - p.x) * (.707107 / scale) + (sand.rg - .5) * .11;
+      id = floor(q);
+      vec2 e = .5 - abs(fract(q) - .5);
+      edge = min(e.x, e.y) * scale;
+    } else {
+      scale = .107;
+      vec4 stone = ancientBasoli(p * vec2(.88, 1.20), scale);
+      id = stone.xy;
+      edge = stone.z;
+    }
+    float joint = 1. - smoothstep(.001, .005 + fp * .45, edge);
+    vec3 tuff = mix(vec3(.39,.34,.30), vec3(.73,.65,.53), hash(id + seed));
+    vec3 stone = mix(tuff, vec3(.80,.74,.64), joint * .88);
+    vec3 mean = vec3(.59,.53,.45);
+    return mix(paint, mix(mean, stone, 1. - smoothstep(.17, .7, fp / scale)) * shade, .85) * grain;
+  }
+  // Limewash over masonry. The narrow fillet follows the top of the earth-pigment dado.
+  float top = .42 + .12 * rand(seed, 13., 7.);
+  float fade = max(.004, fp * .5);
+  float line = 1. - smoothstep(.005, .006 + fade, abs(up - top - .022));
+  float dado = 1. - smoothstep(top - fade, top + fade, up + (sand.g - .5) * .012);
+  vec3 pigment = material > .78 ? vec3(.78,.51,.21) : vec3(.66,.27,.19);
+  vec3 lime = mix(paint, vec3(.86,.80,.69) * shade, .62);
+  vec3 wall = mix(lime, pigment * shade, max(dado, line * .73));
+  float damp = 1. - smoothstep(.02, .10 + .18 * t.g, up);
+  float eaves = smoothstep(roof - .24, roof, up);
+  return wall * grain * (1. - .27 * damp - .16 * eaves);
+}
 vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float style, float up, float roof) {
   float fp = max(footprint.x, footprint.y);
   float nearWall = 1.0 - smoothstep(0.06, 0.26, fp);
   float fineWall = 1.0 - smoothstep(0.025, 0.095, max(footprint.y, footprint.x * 0.45));
   if (nearWall <= 0.001) return paint;
 
+  if (ancientMaterial > 2.5) return mix(paint, pompeianWall(paint, p, seed, style, roof, fp), nearWall);
   bool isRome = ancientMaterial < 1.5;
   vec2 origin = fract(seed * vec2(0.31, 0.53));
   vec4 brickTex = texture(ancientTile, p / vec2(1.10, 0.96) + vec2(origin.x, 0.0));

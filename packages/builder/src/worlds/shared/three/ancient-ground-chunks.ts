@@ -1,5 +1,4 @@
-// GLSL3 helper chunks for Imperial Rome (AD 320, ancientMaterial == 1) and Classical Athens (c. 400 BC,
-// ancientMaterial == 2) ground and paving surfaces. Plain strings: no three.js import.
+// Ground and paving for Rome (1), Athens (2) and Pompeii (3). See docs/cities/ancient-materials.md.
 // Sources:
 // - Rome selce/basoli polygonal leucitite paving: 40-65 cm blocks (scaled to 0.30 u = 72 cm for street-view clarity),
 //   worn domed crowns, cart-rut polish and sandy pozzolana joints (Via Sacra / Forum Romanum excavations; LTUR).
@@ -14,7 +13,7 @@ uniform float ancientMaterial;
 uniform sampler2D ancientTile;
 `;
 
-export const ancientGroundChunk = `
+export const ancientStoneChunk = `
 // Domain-warped organic polygonal basalt (selce / basoli) with cell id, edge distance and crown dome factor.
 vec4 ancientBasoli(vec2 p, float s) {
   vec2 w = p + (texture(ancientTile, p * 0.42).rg - 0.5) * (s * 0.18);
@@ -36,9 +35,13 @@ vec4 ancientBasoli(vec2 p, float s) {
   return vec4(id, edge, dome);
 }
 
-// Period-accurate ground and paving surface for Imperial Rome (1) and Classical Athens (2).
-// Modern cities and Pompeii have ancientMaterial < 0.5 and never execute this path.
+`;
+
+export const ancientGroundChunk = `
+${ancientStoneChunk}
+// Modern cities bypass this path.
 vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 groundN) {
+  bool pompeii = ancientMaterial > 2.5;
   bool isRome = ancientMaterial < 1.5;
   vec4 tNear = texture(ancientTile, p * 0.95);
   vec4 tMid = texture(ancientTile, p * 0.24);
@@ -46,10 +49,20 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   float grit = tNear.r - 0.5;
   float mottle = (tMid.g - 0.5) * 0.65 + (tBroad.g - 0.5) * 0.35;
   float close = sharp(0.20, px);
+  // Coarse inclusions in lime, tuff and crushed tile stay visible beyond individual sand grains.
+  float aggregate = (tNear.g - 0.5) * 0.24 + (tMid.r - 0.5) * 0.20 + grit * 0.23;
+  if (pompeii) c *= 1.0 + aggregate * close;
 
   // Code 0: bare terrain & hillsides (Palatine/Capitoline tuff in Rome; Acropolis/Areopagus limestone in Athens).
   if (code < 0.5) {
     float slope = clamp(1.0 - groundN.y, 0.0, 1.0);
+    if (pompeii) {
+      // Dry, beaten volcanic earth between the paving and the buildings. Leave the far slopes green.
+      float dust = smoothstep(0.22, 0.78, n * 0.38 + tMid.g * 0.62);
+      vec3 soil = mix(vec3(0.48, 0.38, 0.29), vec3(0.75, 0.65, 0.50), dust);
+      float verge = (1.0 - smoothstep(0.04, 0.28, slope)) * sharp(1.8, px);
+      c = mix(c, soil * (1.0 + aggregate * close), verge * 0.88);
+    }
     float rockMask = smoothstep(0.06, 0.28, slope);
     float strata = sin(world.y * (isRome ? 5.2 : 6.4) + tMid.g * 4.2) * 0.5 + 0.5;
     float rockGrain = (0.86 + 0.22 * strata + 0.18 * grit * close) * (0.92 + 0.16 * mottle);
@@ -88,7 +101,7 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
 
   // Code 18: Roman polygonal volcanic basalt (selce / basoli) paving.
   if (code > 17.5 && code < 18.5) {
-    vec4 b = ancientBasoli(p, 0.30);
+    vec4 b = ancientBasoli(p, pompeii ? 0.245 : 0.30);
     float tone = hash(b.xy + 13.0);
     float tint = hash(b.xy * 1.9 + 31.0);
     float sStone = sharp(0.34, px);
@@ -96,15 +109,16 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     // Volcanic leucitite shifts from cool blue-slate to warm charcoal-brown across hand-fitted blocks.
     vec3 stoneTint = mix(vec3(0.88, 0.92, 1.03), vec3(1.06, 1.00, 0.92), tint * sStone);
     // Worn slightly-domed stone crowns catch subtle daylight; longitudinal traffic bands polish crowns darker.
-    float rut = smoothstep(0.42, 0.84, sin(u.y * 2.6 + tBroad.g * 1.8) * 0.5 + 0.5);
+    // Pompeii has actual pairs of ruts following the carriageway mesh.
+    float rut = pompeii ? 0.0 : smoothstep(0.42, 0.84, sin(u.y * 2.6 + tBroad.g * 1.8) * 0.5 + 0.5);
     float crown = mix(0.84, 1.12, b.w) * (1.0 - 0.08 * rut * sStone);
     vec3 stone = c * stoneTint * (0.72 + 0.42 * tone * sStone + 0.12 * mottle + 0.14 * grit * close) * crown;
     // Deep recessed joints packed with warm sandy pozzolana dust.
-    float groove = joint(b.z, 0.019, px) * sJoint;
-    float bevel = joint(b.z, 0.039, px) * sJoint;
+    float groove = joint(b.z, pompeii ? 0.006 : 0.019, px) * sJoint;
+    float bevel = joint(b.z, pompeii ? 0.020 : 0.039, px) * sJoint;
     stone *= 1.0 - 0.28 * (bevel - groove);
     vec3 dustJoint = vec3(0.58, 0.53, 0.45) * (0.90 + 0.20 * tNear.g);
-    return mix(stone, dustJoint, groove * 0.84);
+    return mix(stone, dustJoint, groove * (pompeii ? 0.48 : 0.84));
   }
 
   // Code 19: Monumental Roman travertine (lapis Tiburtinus) & Greek stone ashlar plaza flagstones.
@@ -119,7 +133,10 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     float pore = (tNear.r - 0.5) * close;
     vec3 slabTint = mix(vec3(0.95, 0.94, 0.92), vec3(1.05, 1.02, 0.96), warm * sSlab);
     vec3 stone = c * slabTint * (0.87 + 0.18 * tone * sSlab + 0.10 * vein * close + 0.09 * mottle + 0.09 * pore);
-    float seam = joint(b.z, 0.011, px) * sJoint;
+    if (pompeii) {
+      stone *= 1.0 + 0.21 * vein * close - 0.17 * smoothstep(0.29, 0.46, pore);
+    }
+    float seam = joint(b.z, pompeii ? 0.006 : 0.011, px) * sJoint;
     float lip = (joint(b.z, 0.022, px) - seam) * sJoint;
     stone *= 1.0 + 0.05 * lip;
     vec3 mortar = c * 0.62 + vec3(0.08, 0.07, 0.05);
@@ -129,6 +146,14 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   // Code 11, 12, 14: Travertine / Attic limestone kerbs (crepidines), coping and sidewalk flagstones.
   if ((code > 10.5 && code < 12.5) || (code > 13.5 && code < 14.5)) {
     bool isKerb = code < 12.5;
+    if (pompeii && !isKerb) {
+      // Tuff aggregate with patches of cocciopesto. Fragments of fired clay sit in a lime matrix.
+      float clay = smoothstep(0.32, 0.69, tBroad.g + 0.24 * mottle);
+      float chip = smoothstep(0.68, 0.91, tMid.r + 0.14 * grit) * sharp(0.09, px);
+      vec3 walk = c * mix(vec3(0.91, 0.90, 0.89), vec3(1.03, 0.76, 0.67), clay);
+      vec3 fleck = mix(vec3(0.88, 0.81, 0.69), vec3(0.61, 0.28, 0.17), clay);
+      return mix(walk * (0.95 + 0.27 * mottle), fleck, chip * 0.85);
+    }
     float cell = isKerb ? 0.38 : 0.28;
     vec3 b = isKerb
       ? vec3(floor(u.x / cell), 0.0, min(fract(u.x / cell), 1.0 - fract(u.x / cell)) * cell)

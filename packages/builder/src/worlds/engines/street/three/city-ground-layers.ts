@@ -314,6 +314,11 @@ export function groundPalette(city?: string): GroundPalette {
   const g = found?.definition.palette?.ground;
   if (!g) return AMSTERDAM_GROUND;
   const built = buildGroundPalette(g, found.definition.era === "ancient");
+  if (city === "pompeii") {
+    // Via Marina is closed to carts. Its lava paving continues to the limestone square.
+    built.pedestrian = built.clinker;
+    built.service = built.clinker;
+  }
   if (found.definition.streetscape?.portenoPavement) {
     built.sidewalk = look(g.sidewalk, Surface.vereda);
     built.footway = look(g.footway, Surface.vereda);

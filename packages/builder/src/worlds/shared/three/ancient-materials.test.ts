@@ -39,6 +39,10 @@ describe("ancient material shaders and lifecycle", () => {
     expect(ground.uniforms["ancientTile"]?.value).toBe(tile);
     expect(ground.uniforms["ancientMaterial"]?.value).toBe(2);
 
+    materials.setAncientMaterial(3);
+    expect(ground.uniforms["ancientTile"]?.value).toBe(tile);
+    expect(ground.uniforms["ancientMaterial"]?.value).toBe(3);
+
     materials.dispose();
     expect(ground.uniforms["ancientTile"]?.value).toBeNull();
   });

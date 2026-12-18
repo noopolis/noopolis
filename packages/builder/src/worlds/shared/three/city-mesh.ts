@@ -5,7 +5,7 @@ import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.t
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, StreetSurface, SunkenWater } from "./scene-frame.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -78,7 +78,7 @@ export interface Backdrop {
   readonly sunken?: SunkenWater;
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
-  readonly ancientMaterial?: 1 | 2;
+  readonly ancientMaterial?: AncientMaterial;
   readonly streetSurface?: StreetSurface;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
   horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;
