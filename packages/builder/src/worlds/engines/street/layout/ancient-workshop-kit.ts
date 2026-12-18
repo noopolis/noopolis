@@ -213,11 +213,11 @@ export function drawHorreaWarehouse(
       });
       // High narrow splayed ventilation slits on warehouse mezzanine (preventing theft while ventilating grain).
       opening(m, e, {
-        at, y: y0 + m2u(5.6), width: m2u(0.55), height: m2u(1.4), head: "flat", glass: look.dark, frame: P.travertine,
+        at, y: y0 + m2u(5.6), width: m2u(0.55), height: m2u(1.4), head: "square", glass: look.dark, frame: P.travertine,
       });
       if (upperFlats) {
         opening(m, e, {
-          at, y: y0 + horreaH + m2u(1.2), width: m2u(1.45), height: m2u(1.85), head: "flat",
+          at, y: y0 + horreaH + m2u(1.2), width: m2u(1.45), height: m2u(1.85), head: "square",
           glass: i % 3 === 0 ? illuminated(look.dark) : look.dark, frame: P.timber,
         });
       }
@@ -283,10 +283,12 @@ function fitsBox(rings: Rings, x: number, z: number, w: number, d: number): bool
   return [[0, 0], [-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]].every(([dx = 0, dz = 0]) => inFootprint([x + dx, z + dz], rings));
 }
 
+export type WorkshopKind = "fullonica" | "marble-yard" | "horrea" | "craft" | "stables";
+
 /** Workshop cutaway interior fixtures (fullonica vats, marble yard blocks/saw, horrea grain modius & amphorae,
  *  blacksmith forge/anvil, or luxury bookseller scroll racks & banker's counting table). */
 export function workshopInteriorFixtures(
-  frame: PlaceFrame, look: AncientLook, kind: "fullonica" | "marble-yard" | "horrea" | "craft" | "stables",
+  frame: PlaceFrame, look: AncientLook, kind: WorkshopKind,
 ): FloorFixtures[] {
   const P = workshopPaletteFrom(look);
   const [z0, z1] = frame.layout.hall, [x0, x1] = frame.layout.hallRun;

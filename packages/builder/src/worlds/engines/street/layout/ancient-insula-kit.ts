@@ -83,7 +83,7 @@ export function drawAncientInsula(
       // Square pergula (mezzanine sleeping loft) window above each taberna bay.
       opening(m, e, {
         at: mid, y: gTop - m2u(1.05), width: Math.min(m2u(1.4), bayLen * 0.45), height: m2u(0.75),
-        head: "flat", glass: i % 2 === 0 ? illuminated(look.dark) : look.dark, frame: trav,
+        head: "square", glass: i % 2 === 0 ? illuminated(look.dark) : look.dark, frame: trav,
       });
       // Inside every open front taberna: travertine threshold, masonry shop counter or stacked wine amphorae & warm lamp!
       if (ei % 2 === 0 || bays >= 3) {
@@ -139,7 +139,7 @@ export function drawAncientInsula(
           at, y: fy + fh * (fl === 1 ? 0.24 : 0.3),
           width: Math.min(m2u(fl === 1 ? 1.55 : 1.15), bayLen * (fl === 1 ? 0.52 : 0.4)),
           height: fh * (fl === 1 ? 0.58 : 0.48),
-          head: fl === 1 ? "round" : "flat",
+          head: fl === 1 ? "round" : "square",
           glass: lit ? illuminated(look.dark) : look.dark,
           frame: fl === 1 ? trav : timber,
           arcSteps: 4,
