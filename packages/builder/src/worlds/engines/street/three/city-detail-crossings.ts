@@ -2,6 +2,7 @@
 // the junction's mouths (city-junction-cores.ts): a zebra square across the arm it stands on, just past the kerb
 // returns and between the kerbs; signals a stop line across the lanes coming in on each arm they govern, behind the
 // arm's crossing, with a signal head on the kerb beside it. Away from junctions both stand where they are mapped.
+import { streetSurvey } from "../layout/pompeii-street-sites.ts";
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { cityDriveSide } from "../layout/city-traffic-config.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -129,6 +130,7 @@ function approachLanes(city: string, frame: CrossingFrame, u: number): [number, 
 
 /** A zebra across the road, or raised stepping stones for historical skins. */
 export function drawCrossing(sink: BackdropSink, ground: GroundSink, index: DetailIndex, at: Point2, d: DetailPalette): void {
+  if (streetSurvey(index.map)) return;
   const city = index.map.city, frame = crossingFrame(index, at, halfLength(d));
   if (!frame) return;
   const { centre: [cx, cz], along: [dx, dz], half, halfLen } = frame, yaw = Math.atan2(dz, dx);

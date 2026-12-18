@@ -4,6 +4,7 @@
 // - Masonry thermopolium / taberna L-shaped street counters with inset terracotta dolia (`shopCounters`);
 // - Red-ochre painted election notices (programmata) & painted shop signs on commercial walls (`electionNotices`).
 // Basalt paving, raised crepidines, stepping stones, awnings, balconies and peristyles come from shared main modules.
+import { streetSurvey } from "../layout/pompeii-street-sites.ts";
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
@@ -191,7 +192,7 @@ export function drawClassicalStreetscapeDetail(
         drawWheelRuts(sink, index, a, b, along, normal, profile.half, roadLift);
       }
 
-      if (cfg.streetFountains && (way.kind === "main" || way.kind === "street") && index.meetsNear(a[0], a[1], profile.half + 2.4)) {
+      if (cfg.streetFountains && !streetSurvey(index.map) && (way.kind === "main" || way.kind === "street") && index.meetsNear(a[0], a[1], profile.half + 2.4)) {
         const side: 1 | -1 = segSeed % 2 === 0 ? 1 : -1;
         const fOff = profile.half + SIDEWALK_WIDTH + 0.42;
         const fx = a[0] + along[0] * 1.1 + normal[0] * side * fOff;
