@@ -133,7 +133,7 @@ void main(){
   bool stucco=localFront?(seed>=128.&&seed<256.):(facadeMode>1.5&&facadeMode<2.5&&style>.5&&style<2.5);
   bool red=kind.z>.5;
   float along=max(face.x,0.),up=face.y,roof=face.z;
-  vec3 rawN=cross(dFdx(point),dFdy(point));
+  vec3 rawN=cross(dFdx(point)*512.,dFdy(point)*512.);
   float lenN=length(rawN);
   vec3 N=lenN>1e-6?rawN/lenN:vec3(0.,1.,0.);
   float shadowVis=1.;

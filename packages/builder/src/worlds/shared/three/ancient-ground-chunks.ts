@@ -24,9 +24,10 @@ float lavaHash(vec2 p) {
 vec4 ancientBasoli(vec2 p, float s) {
   vec2 w = p + (texture(ancientTile, p * 0.42).rg - 0.5) * (s * 0.18);
   if (ancientMaterial > 2.5) {
-    // Slow warp breaks up the grid. A much smaller grit displacement chips the edges.
-    vec2 warp = texture(ancientTile, p * .33).gr - .5;
-    w = p + warp * vec2(.14,.065) * s;
+    // Organic warp breaks grid regularity; finer chip warp gives hand-fitted Vesuvian lava boulders.
+    vec2 warp = texture(ancientTile, p * .31).gr - .5;
+    vec2 chip = texture(ancientTile, p * 1.38).rg - .5;
+    w = p + warp * vec2(.24, .18) * s + chip * .045 * s;
   }
   vec2 q = w / s, g = floor(q), f = fract(q);
   float d1 = 8.0, d2 = 8.0;
@@ -128,35 +129,41 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
   // Code 18: Roman polygonal volcanic basalt (selce / basoli) paving.
   if (code > 17.5 && code < 18.5) {
     vec4 b = ancientBasoli(p, pompeii ? 0.245 : 0.30);
-    if (pompeii) c = mix(c, vec3(.39,.385,.38) * (1. + aggregate), .60);
+    if (pompeii) c = mix(c, vec3(.47,.44,.40) * (1. + aggregate), .55);
     float tone = pompeii ? lavaHash(b.xy + 13.) : hash(b.xy + 13.0);
     float tint = pompeii ? lavaHash(b.xy * 1.9 + 31.) : hash(b.xy * 1.9 + 31.0);
     float sStone = sharp(0.34, px);
     float sJoint = sharp(0.26, px);
-    // Volcanic leucitite shifts from cool blue-slate to warm charcoal-brown across hand-fitted blocks.
-    vec3 stoneTint = mix(vec3(0.88, 0.92, 1.03), vec3(1.06, 1.00, 0.92), tint * sStone);
+    // Volcanic leucitite: warm dusty grey-brown Vesuvian lava in Pompeii; varied leucitite in Rome.
+    vec3 stoneTint = pompeii
+      ? mix(vec3(0.86, 0.83, 0.78), vec3(1.14, 1.07, 0.96), tint * sStone)
+      : mix(vec3(0.88, 0.92, 1.03), vec3(1.06, 1.00, 0.92), tint * sStone);
     // Worn slightly-domed stone crowns catch subtle daylight; longitudinal traffic bands polish crowns darker.
     // Pompeii has actual pairs of ruts following the carriageway mesh.
     float rut = pompeii ? 0.0 : smoothstep(0.42, 0.84, sin(u.y * 2.6 + tBroad.g * 1.8) * 0.5 + 0.5);
-    float crown = mix(0.84, 1.12, b.w) * (1.0 - 0.08 * rut * sStone);
-    vec3 stone = c * stoneTint * (0.72 + 0.42 * tone * sStone + 0.12 * mottle + 0.14 * grit * close) * crown;
+    float crown = mix(0.83, 1.13, b.w) * (1.0 - 0.08 * rut * sStone);
+    float pit = pompeii ? smoothstep(0.65, 0.86, tNear.r + 0.22 * (tMid.g - 0.5)) * close : 0.0;
+    float toneSpread = pompeii ? (0.68 + 0.48 * tone * sStone) : (0.72 + 0.42 * tone * sStone);
+    vec3 stone = c * stoneTint * (toneSpread + 0.14 * mottle + 0.16 * grit * close - 0.14 * pit) * crown;
     if (abs(wheelOffset) < 1.0) {
-      // A polished lip and a dark hollow across each crown. Leave recessed joints intact.
-      float x = abs(wheelOffset) - .5 + .052 * mottle;
-      float w = .045 + .027 * (tMid.g - .5);
-      float trough = 1. - smoothstep(w * .40, w, abs(x));
-      float lip = 1. - smoothstep(.003, .017, abs(x - w));
-      stone *= 1.0 + (.25 * lip - .51 * trough) * (.64 + .36 * b.w) * sharp(.12, px);
+      // Organic cart-abraded wheel grooves worn unevenly into basalt crowns (never painted stripes).
+      float x = abs(wheelOffset) - .5 + .064 * mottle + .018 * (tNear.g - .5);
+      float w = .074 + .034 * (tMid.g - .5);
+      float trough = 1. - smoothstep(w * .28, w, abs(x));
+      float lip = 1. - smoothstep(.008, .034, abs(abs(x) - w * .85));
+      float wear = (.40 + .60 * b.w) * (.55 + .45 * tone) * sharp(.14, px);
+      stone *= 1.0 - .23 * trough * wear;
+      stone = mix(stone, stone * 1.10 + vec3(.026, .023, .019), lip * wear * .42);
     }
     // Deep recessed joints packed with warm sandy pozzolana dust.
-    float groove = joint(b.z, pompeii ? 0.006 : 0.019, px) * sJoint;
-    float bevel = joint(b.z, pompeii ? 0.020 : 0.039, px) * sJoint;
-    stone *= 1.0 - 0.28 * (bevel - groove);
+    float groove = joint(b.z, pompeii ? 0.011 : 0.019, px) * sJoint;
+    float bevel = joint(b.z, pompeii ? 0.026 : 0.039, px) * sJoint;
+    stone *= 1.0 - 0.26 * (bevel - groove);
     vec3 dustJoint = vec3(0.58, 0.53, 0.45) * (0.90 + 0.20 * tNear.g);
     if (pompeii) {
-      // The abraded shoulders are lighter than the compacted grit at the bottom of the joint.
-      vec3 shoulder = stone + vec3(.065,.060,.055) * (bevel - groove);
-      return mix(shoulder, vec3(.135,.120,.105) + .09 * tNear.g, groove * .89);
+      // Abraded volcanic shoulders drop into dusty grey-tan pozzolana grit between blocks.
+      vec3 shoulder = stone + vec3(.055,.051,.045) * (bevel - groove);
+      return mix(shoulder, vec3(.30,.27,.23) + .12 * tNear.g, groove * .86);
     }
     return mix(stone, dustJoint, groove * .84);
   }

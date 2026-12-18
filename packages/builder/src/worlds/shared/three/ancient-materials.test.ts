@@ -61,6 +61,40 @@ describe("ancient material shaders and lifecycle", () => {
     }
   });
 
+  it("scales screen-space derivatives before crossing so close-up vertical faces keep true normals", () => {
+    expect(sceneFragmentShader).toContain("cross(dFdx(lightPoint)*512.,dFdy(lightPoint)*512.)");
+    for (const src of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+      expect(src).toContain("cross(dFdx(point)*512.,dFdy(point)*512.)");
+    }
+    expect(groundFragmentShader).toContain("cross(dFdx(world)*512.,dFdy(world)*512.)");
+  });
+
+  it("draws Roman tegulae and imbrices on tagged terracotta and shallow Campanian roofs while keeping Rome/Athens terraces", () => {
+    expect(sceneFragmentShader).toContain("vec3 ancientRoofTiles(vec3 base, vec3 p, vec3 N)");
+    expect(sceneFragmentShader).toContain("ink=ancientRoofTiles(ink,lightPoint,N)");
+    expect(sceneFragmentShader).toContain("float imbrexCrest");
+    expect(sceneFragmentShader).toContain("if ((pitched && terracotta) || (ancientMaterial > 2.5 && N.y > 0.65 && terracotta))");
+    expect(sceneFragmentShader).toContain("if (N.y >= 0.992 && terracotta)");
+  });
+
+  it("keeps Nocera tuff warm, separates yellow tuff vittatum, multi-scale brick, polychrome marble and troweled plaster", () => {
+    expect(sceneFragmentShader).not.toContain("vec3(.89,.94,1.04)");
+    expect(sceneFragmentShader).toContain("vec3(1.07, 1.00, .89)");
+    expect(sceneFragmentShader).toContain("vec2(.26, .125)");
+    expect(sceneFragmentShader).toContain("float biped =");
+    expect(sceneFragmentShader).toContain("float kindIdx = mod(sc.x + 2. * sc.y, 4.)");
+    expect(sceneFragmentShader).toContain("float trowel =");
+    expect(sceneFragmentShader).toContain("float bandY = mod(p.y + seed * .19, .68)");
+  });
+
+  it("uses warm dusty Vesuvian basalt and softer abraded wheel ruts on Pompeii ground", () => {
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("mix(vec3(0.86, 0.83, 0.78), vec3(1.14, 1.07, 0.96)");
+      expect(src).toContain("stone *= 1.0 - .23 * trough * wear");
+      expect(src).not.toContain("(.25 * lip - .51 * trough)");
+    }
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);
