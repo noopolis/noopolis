@@ -3308,8 +3308,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          14.484521,
-          40.749882
+          14.48451,
+          40.749878
         ]
       }
     },
@@ -3383,8 +3383,113 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          14.484949,
-          40.7488
+          14.485114,
+          40.748659
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "west-office",
+      "properties": {
+        "role": "landmark",
+        "name": "Western Municipal Hall"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.484999,
+          40.748572
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "east-office",
+      "properties": {
+        "role": "landmark",
+        "name": "Eastern Municipal Hall"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.485288,
+          40.748706
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "holitorium",
+      "properties": {
+        "role": "landmark",
+        "name": "Forum Holitorium"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.484318,
+          40.749641
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "genius-augusti",
+      "properties": {
+        "role": "landmark",
+        "name": "Temple of the Genius Augusti"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.485182,
+          40.749558
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "lares",
+      "properties": {
+        "role": "landmark",
+        "name": "Sanctuary of the Public Lares"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.485017,
+          40.749745
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "comitium",
+      "properties": {
+        "role": "landmark",
+        "name": "Comitium"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.485468,
+          40.748951
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "id": "fortuna",
+      "properties": {
+        "role": "landmark",
+        "name": "Temple of Fortuna Augusta"
+      },
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          14.484422,
+          40.750693
         ]
       }
     },
@@ -3593,8 +3698,8 @@
       "geometry": {
         "type": "Point",
         "coordinates": [
-          14.483073,
-          40.74847
+          14.483175,
+          40.748503
         ]
       }
     },

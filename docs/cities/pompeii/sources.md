@@ -11,7 +11,7 @@ This document records the open, citable sources behind the Pompeii AD 79 city wo
 
 2. **OpenStreetMap Archaeological Park of Pompeii**
    - Attribution: Map data (c) OpenStreetMap contributors (ODbL).
-   - Used for: excavated ancient street network (Via dell'Abbondanza, Via Stabiana, Via di Nola, Via della Fortuna, Via delle Terme, Via di Mercurio, Via Consolare, Via Marina including its western approach ramp, Via del Foro, Via di Nocera, vicoli), stepping-stone crossings, 7 principal city gates (Porta Marina, Porta Ercolano, Porta Vesuvio, Porta Nola, Porta Sarno, Porta Nocera, Porta Stabia), 11 standing wall towers (Torre II to XII; Torre I was overbuilt by Casa a tre piani VIII.2.39 by AD 79), and building outlines where PBMP lacked polygon geometry (Temple of Jupiter VII.8.1 normalized to its published 37 m x 17 m podium, Large Theatre, Odeon VIII.7.17, Castellum Aquae VI.16, Municipal Offices VIII.2.6-10). OSM coordinates are registered onto the P-LOD/PBMP survey frame with a citywide 2D affine fit over matched Fiorelli-addressed polygons, removing the ~4 m northward datum offset and slight east-west drift between OSM WGS84 and P-LOD. Street widths are measured directly from wall-to-wall gaps between opposing P-LOD parcel footprints where both sides are excavated, falling back to class defaults only for open plazas, extramural approaches, and projected unexcavated alleys.
+   - Used for: excavated ancient street network (Via dell'Abbondanza, Via Stabiana, Via di Nola, Via della Fortuna, Via delle Terme, Via di Mercurio, Via Consolare, Via Marina including its western approach ramp, Via del Foro, Via di Nocera, vicoli), stepping-stone crossings, 7 principal city gates (Porta Marina, Porta Ercolano, Porta Vesuvio, Porta Nola, Porta Sarno, Porta Nocera, Porta Stabia), 11 standing wall towers (Torre II to XII; Torre I was overbuilt by Casa a tre piani VIII.2.39 by AD 79), and building outlines where PBMP lacked polygon geometry (Temple of Jupiter VII.8.1 normalized to its published 37 m x 17 m podium, Large Theatre, Odeon VIII.7.17, Castellum Aquae VI.16). OSM coordinates are registered onto the P-LOD/PBMP survey frame with a citywide 2D affine fit over matched Fiorelli-addressed polygons, removing the ~4 m northward datum offset and slight east-west drift between OSM WGS84 and P-LOD. Street widths are measured directly from wall-to-wall gaps between opposing P-LOD parcel footprints where both sides are excavated, falling back to class defaults only for open plazas, extramural approaches, and projected unexcavated alleys.
 
 3. **Eschebach Urban Plan and Pleiades Gazetteer**
    - Hans Eschebach, *Die staedtebauliche Entwicklung des antiken Pompeji* (Heidelberg, 1970); Pleiades Place 433032 (`https://pleiades.stoa.org/places/433032`, CC-BY 3.0).
@@ -30,7 +30,7 @@ This document records the open, citable sources behind the Pompeii AD 79 city wo
 6. **Pre-Eruption Mount Vesuvius Profile, Ancient Coastline, Sarno River & Regional Elevation (DEM)**
    - Raffaello Cioni, Roberto Santacroce & Alessandro Sbrana, "Pyroclastic deposits as a guide for reconstructing the multi-stage evolution of the Somma-Vesuvius Caldera", *Bulletin of Volcanology* 60 (1999), 207-222 (Fig. 12: pre-AD 79 asymmetric single-cone Somma-Vesuvius edifice rising to ~1,900 m ASL); Roberto Santacroce et al. (2003); Haraldur Sigurdsson et al., *The Eruption of Vesuvius in A.D. 79* (1985); Strabo *Geography* 5.4.8; *Bacchus and Vesuvius* lararium fresco from the House of the Centenary (IX.8.6).
    - Paleogeography of the AD 79 Sarno plain and coastline: Tullio Pescatore et al. (2001), Grete Stefani & Giovanni Di Maio (2003), Aldo Cinque & Giuseppina Irollo (2004, "Il paleo-ambiente costiero di Pompei", *Il Quaternario*).
-   - Regional elevation: AWS Open Terrain Terrarium DEM tiles (z12 tiles `2212/1538..2213/1539`, Copernicus DEM / SRTM open elevation data), sampled at 1:1 scale for Pompeii's sloping volcanic lava spur (~10-45 m ASL inside the walls) and the 20 km x 19 km far horizon.
+   - Regional elevation: AWS Open Terrain Terrarium DEM tiles (z12 tiles `2212/1538..2213/1539`, EU-DEM / SRTM), sampled at 1:1 scale for the far horizon. Produced using Copernicus data and information funded by the European Union - EU-DEM layers. SRTM data courtesy of the U.S. Geological Survey.
    - Used for: pre-AD 79 Mount Vesuvius / Monte Somma at its exact measured place (`40.8225 N, 14.4265 E`, 9.52 km NNW, bearing 326.6 deg from centre; 9.49 km, bearing 328.8 deg from the Forum; Punta Nasone crest 9.95 km), 1,900 m ASL height with real DEM outer flank gullies and Strabo's flat-ish ash-rock summit; the AD 79 Bay of Naples shoreline (~750-950 m SW of Porta Marina); and the AD 79 Sarno River channel (~900-1,100 m south of the southern walls via Bottaro river port).
 
 ## Attested vs. Inferred
@@ -45,3 +45,25 @@ This document records the open, citable sources behind the Pompeii AD 79 city wo
 | House interiors (domus and tabernae) | Axial sequence (*fauces*, *atrium*, *impluvium*, *tablinum*, *triclinium*, *cubicula*, *culina*, *peristylium*) and masonry shop counters with *dolia*. | Standardized shared Roman room programs (`atrium-domus`, `insula`) fitted to each real parcel footprint and seeded deterministically. |
 | Mount Vesuvius, Sarno River & AD 79 coast | Measured distance (~9.5-10 km NNW, bearing ~327-329 deg), ~1,900 m pre-79 height (Cioni et al. 1999), AD 79 coastline (~750-950 m SW of Porta Marina) and Sarno River channel (~900-1,100 m S). | Rendered at true 1:1 world coordinates as a far regional horizon pass (never moved closer), blending real DEM flank relief with the reconstructed pre-79 upper cone above the Somma caldera rim. |
 | Society and daily rhythm | Roman hour structure (*prima hora* to *cena*), civic offices (*decuriones*, *duoviri*), guilds, trades, gladiators, cults, water fetching, *programmata*. | Specific household groupings, named daily trips and 60x simulation schedules synthesized from attested Pompeian families and workplaces. |
+
+## Ground inside the city
+
+Use [TINITALY 1.1](https://doi.org/10.13127/tinitaly/1.1), Tarquini et al. (2023), INGV, CC BY 4.0.
+Extract [tile w45095_s10](https://tinitaly.pi.ingv.it/Download_Area1_1.html) as
+`.local/dem/pompeii/w45095_s10.tif`. Set PYTHON to an interpreter with numpy, pyproj and tifffile.
+The Pompeii bake unprojects a grid spaced at most 10 m apart. The reader projects to EPSG:32632,
+samples bilinearly at pixel centres and rejects missing data. The bake stores decimetres above sea level.
+
+The modern DTM slopes across the excavated plaza. For a level reconstruction we use the median
+(26.0 m) of samples inside a 78 by 194 m rectangle aligned to urn:p-lod:id:r7-i8-p1,
+centred 3 m west and 5 m south of its minimum rectangle centre in the Forum frame.
+This includes the colonnade, adjoining thresholds and a sampling margin. A cubic blend
+returns to the DTM over 94 m north, 75 m across and 40 m south. These inferred
+distances distribute the rise beyond the baths and Macellum. A uniform 40 m blend left
+a 5.87 m retaining wall at the baths. The revised wall reaches 3.29 m. Modern fill in unexcavated areas
+remains uncertain. The far relief and Vesuvius use the original regional grid.
+
+P-LOD RDF attribution follows [the project's CC BY terms](https://p-lod.org/).
+The AWS [source credits](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)
+apply to the regional layer. GLO-30 and the old in-city surface tiles were rejected for
+local ground because they include above-ground features.
