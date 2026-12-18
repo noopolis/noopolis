@@ -1,3 +1,4 @@
+import { capitolArches } from "./pompeii-landmark-square.ts";
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
 import type { CitySolids } from "../../../shared/layout/index.ts";
@@ -52,14 +53,7 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
   const eave = base + podiumH + colH;
   boxAt(m, f, -southSign * len * 0.06, eave, 0, len * 0.82, 0.44, wid * 0.90, C.marble);
   const top = pedRoof(m, f, -southSign * len * 0.06, eave + 0.44, 0, len * 0.84, 1.42, wid * 0.92, C.marble);
-  // Flanking brick/marble honorific arches on either side of the Capitolium (Arch of Germanicus / Nero).
-  for (const side of [-1, 1] as const) {
-    const av = side * (wid * 0.64), au = -southSign * len * 0.14;
-    boxAt(m, f, au, base, av - 0.62, 1.12, 2.75, 0.52, C.marble);
-    boxAt(m, f, au, base, av + 0.62, 1.12, 2.75, 0.52, C.marble);
-    boxAt(m, f, au, base + 2.45, av, 1.22, 0.88, 1.88, C.travertine);
-    boxAt(m, f, au, base + 3.33, av, 1.32, 0.18, 2.02, C.marble);
-  }
+  capitolArches(m, map);
   return top;
 }
 
@@ -165,18 +159,4 @@ export function drawMacellum(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   }
   lathe(m, tx, tz, [[r * 1.08, base + 0.42 + tH], [r * 0.54, base + 0.42 + tH + 0.72], [0, base + 0.42 + tH + 1.32]], 12, C.terracotta);
   return base + tH + 1.85;
-}
-
-/** Curia of Pompeii (VIII.2.6-10): municipal council hall closing the south end of the Forum. */
-export function drawCuria(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
-  retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.92, wid = f.halfV * 1.92, h = 3.2;
-  boxAt(m, f, 0, base, 0, len + 0.2, 0.34, wid + 0.2, C.travertine);
-  boxAt(m, f, 0, base + 0.34, 0, len, 0.72, wid, C.ochre);
-  boxAt(m, f, 0, base + 1.06, 0, len, h - 0.72, wid, C.plaster);
-  const northSign = f.v[1] <= 0 ? 1 : -1;
-  ancientColumnRow(m, f.at(-len * 0.42, northSign * (wid * 0.5 + 0.32)), f.at(len * 0.42, northSign * (wid * 0.5 + 0.32)), 6, base + 0.34, h, 0.18, "corinthian", C.marble, C.marbleShade, f.yaw);
-  boxAt(m, f, 0, base + 0.34 + h, northSign * (wid * 0.24), len + 0.2, 0.24, wid * 0.72, C.marble);
-  return pedRoof(m, f, 0, base + 0.58 + h, 0, len + 0.2, 1.0, wid + 0.45, C.marble);
 }
