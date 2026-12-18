@@ -57,6 +57,7 @@ export * from "./robot-body-motion.ts";
 export * from "./robot-hardware.ts";
 export * from "./robot-measures.ts";
 export * from "./roman-interiors.ts";
+export * from "./roman-venue-programs.ts";
 export * from "./scene-camera.ts";
 export * from "./scene-light.ts";
 export * from "./street-bus-walk.ts";
