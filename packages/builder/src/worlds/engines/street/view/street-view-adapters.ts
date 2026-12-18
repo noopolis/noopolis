@@ -80,7 +80,7 @@ export function roomFocus(target: StreetBuilding, room: NavRoom): Bounds4 | unde
 // keeping tight near/far bounds at street level for depth precision and fast tile culling.
 export function captureEyeCamera(
   anchor: Point, yaw: number, tilt: number, fov: number, w: number, h: number,
-  bounds: Bounds4, height: number, terrainHeight?: (x: number, z: number) => number,
+  bounds: Readonly<Bounds4>, height: number, terrainHeight?: (x: number, z: number) => number,
 ): SceneCamera {
   const [ax = 0, ay = 0, az = 0] = anchor;
   const [l, r, n, f] = bounds;

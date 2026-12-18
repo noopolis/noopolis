@@ -102,7 +102,7 @@ test("Pompeii horizon keeps a uniform land surface around city walls and aligns 
   const gateExits = map.ways.flatMap((way) => {
     const pts = [way.points[0]!, way.points[way.points.length - 1]!];
     return pts.filter(([x, z]) => Math.abs(x - ml) < 1 || Math.abs(x - mr) < 1 || Math.abs(z - mn) < 1 || Math.abs(z - mf) < 1)
-      .map((pt) => ({ pt, halfW: way.width * 0.5 }));
+      .map((pt) => ({ pt, halfW: (way.width ?? 3) * 0.5 }));
   });
   assert.ok(gateExits.length >= 7, "Pompeii map carries all seven gate road exits");
   const minDist = gateExits.map(() => Infinity);
