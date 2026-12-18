@@ -1,3 +1,4 @@
+import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -18,7 +19,7 @@ import type { ScreenFront } from "../layout/city-map-screens.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
-import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
+import { drawPompeiiHouse, drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
@@ -228,6 +229,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   const plain = owned.filter((b) => {
     const whole = map && landmarkOwner(map, b, outlineOf(b));
     if (whole && map) { if (drawsLandmark(b, whole)) recordFlat(b.index, () => drawLandmark(sink, map, whole)); return false; }
+    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink,b,false)); return false; }
     if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
     return true;
   });

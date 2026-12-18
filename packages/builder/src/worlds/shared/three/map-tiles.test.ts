@@ -31,6 +31,19 @@ function settle(tiles: MapTiles, view: AxisView, frames = 50): number {
 }
 
 describe("MapTiles", () => {
+  it("omits interiors above their height limit even when a large cell crosses the near plane", () => {
+    const log: string[] = [];
+    const tiles = new MapTiles(square([level("room", 50, 1, log, 10, { maxEyeY: 6 })]));
+    const at = (y: number): AxisView => ({
+      ...plan(1, 0, 0), perspective: { eye: [55, y, 55], focal: 100, near: .1, far: 90 },
+    });
+    settle(tiles,at(30));
+    expect(log).toHaveLength(0);
+    settle(tiles,at(4));
+    expect(tiles.frame(at(4)).tiles.length).toBeGreaterThan(0);
+    expect(tiles.frame(at(30)).tiles).toHaveLength(0);
+  });
+
   it("draws a level only between its zooms", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("far", 50, 0, log, 10, { until: 4 }), level("near", 10, 4, log)]), { slice: 1e9 });
     settle(tiles, plan(2, 50, 50));
