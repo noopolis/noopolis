@@ -308,10 +308,11 @@ export function drawViaLataArch(m: CitySolids, map: CityMap, b: MapBuilding, aqu
   const pierH = m2u(10.5), atticH = m2u(4.2), topY = y0 + pierH + atticH;
   const mat = aqueductChannel ? trav : marble;
 
-  // Two monumental piers flanking a wide open roadway passage spanning Via Lata!
+  // Two monumental piers flanking a wide open roadway passage spanning Via Lata, grounded into the slope.
+  const yFoot = Math.min(y0, ...outer.map((p) => map.groundOffset(p[0], p[1]))) - m2u(0.4);
   for (const side of [-1, 1] as const) {
     const [px, pz] = f.at(side * f.halfU * 0.66, 0);
-    m.box(px, y0, pz, f.halfU * 0.66, pierH, f.halfV * 1.9, mat, f.yaw);
+    m.box(px, yFoot, pz, f.halfU * 0.66, y0 + pierH - yFoot, f.halfV * 1.9, mat, f.yaw);
   }
   const [ax, az] = f.at(0, 0);
   m.box(ax, y0 + pierH, az, f.halfU * 2.04, atticH, f.halfV * 1.95, marble, f.yaw);

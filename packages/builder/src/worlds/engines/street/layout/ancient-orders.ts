@@ -34,6 +34,8 @@ export interface AncientPedimentOptions {
   acroteria?: boolean;
   eaveOverhang?: number;
   gableOverhang?: number;
+  /** Run the gable ridge along the footprint's shorter axis (for wide shallow pronaos porticoes like the Pantheon). */
+  ridgeAlongShort?: boolean;
 }
 
 const m2u = (metres: number): number => metres / CITY_UNIT;
@@ -103,7 +105,16 @@ export function ancientPedimentRoof(
   rise: number,
   opts: AncientPedimentOptions,
 ): number {
-  const f = landmarkFrame(ring);
+  const raw = landmarkFrame(ring);
+  const f = opts.ridgeAlongShort
+    ? {
+      cx: raw.cx, cz: raw.cz,
+      u: raw.v, v: [-raw.u[0], -raw.u[1]] as Point2,
+      halfU: raw.halfV, halfV: raw.halfU,
+      yaw: raw.yaw + Math.PI / 2,
+      at: (u: number, v: number): Point2 => [raw.cx + raw.v[0] * u - raw.u[0] * v, raw.cz + raw.v[1] * u - raw.u[1] * v],
+    }
+    : raw;
   const eaveOver = opts.eaveOverhang ?? Math.min(m2u(0.75), f.halfV * 0.12);
   const gableOver = opts.gableOverhang ?? Math.min(m2u(0.6), f.halfU * 0.08);
   const recess = Math.min(m2u(0.65), f.halfU * 0.08);

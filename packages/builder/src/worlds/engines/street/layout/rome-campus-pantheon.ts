@@ -124,7 +124,7 @@ export function drawPantheon(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   prism(m, subRect(f, uLo, uHi, -interW * 1.02, interW * 1.02), podium, tier1, marble, marble);
   // Secondary higher marble pediment on intermediate block (famous Pantheon double-pediment silhouette!).
   ancientPedimentRoof(m, interRing, podium + m2u(26.2), m2u(6.4), {
-    roof: gilt, rib: gilt, gable: marble, tympanum: marble, gold: gilt,
+    roof: gilt, rib: gilt, gable: marble, tympanum: marble, gold: gilt, ridgeAlongShort: true,
   });
   // Monumental open cast-bronze double portal & arched transom grille.
   const doorU = interU1 + nSign * m2u(0.2);
@@ -166,7 +166,7 @@ export function drawPantheon(m: CitySolids, map: CityMap, b: MapBuilding): numbe
   const [fx, fz] = f.at(porchEndU + nSign * m2u(0.96), 0);
   m.box(fx, eave + m2u(1.0), fz, m2u(0.18), m2u(0.85), m2u(26), gilt, northYaw);
   ancientPedimentRoof(m, porchRing, eave + entabH, m2u(6.8), {
-    roof: gilt, rib: gilt, gable: marble, tympanum: marble, gold: gilt, acroteria: true,
+    roof: gilt, rib: gilt, gable: marble, tympanum: marble, gold: gilt, acroteria: true, ridgeAlongShort: true,
   });
   return domeTop + m2u(1.2);
 }
@@ -318,10 +318,11 @@ export function drawIseumCampense(m: CitySolids, map: CityMap, b: MapBuilding): 
 /** Pair of red Aswan granite Ramses II obelisks standing inside the Iseum Campense dromos. */
 export function drawIseumObelisks(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const L = ROME_MARBLE_LOOK, S = ROME_STONES;
-  const f = landmarkFrame(b.rings[0] ?? []), y0 = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), y0 = landmarkBaseY(map, b);
   const granite = ancientPaint("limestone", S.pinkGranite);
   const marble = ancientPaint("whiteMarble", L.marble);
   const gilt = ancientPaint("bronze", S.giltBronze);
+  retainingPlinth(m, map, outer, y0, marble);
   let top = y0;
   for (const side of [-1, 1] as const) {
     top = Math.max(top, egyptianObelisk(m, f.at(0, side * m2u(3.2)), y0, f.yaw, 6.4, granite, marble, gilt));

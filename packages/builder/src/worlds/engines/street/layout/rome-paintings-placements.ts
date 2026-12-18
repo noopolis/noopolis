@@ -76,8 +76,9 @@ export function resolveRomePaintings(map: CityMap): PlacedCityPaintings {
     if (!edge) continue;
     const y0 = landmarkBaseY(map, b);
     const midX = (edge.a[0] + edge.b[0]) * 0.5, midZ = (edge.a[1] + edge.b[1]) * 0.5;
+    const heightM = rec.id === "CIL_VI_896_PANTHEON" ? 13.8 : 1.2;
     const quad = paintInscriptionOnWall(
-      edge.a, edge.b, edge.normal, y0 + 1.2 / CITY_UNIT, rec, i, b.index, "street", false, excluded, 0.5, 0.04,
+      edge.a, edge.b, edge.normal, y0 + heightM / CITY_UNIT, rec, i, b.index, "street", false, excluded, 0.5, 0.04,
     );
     if (!quad) continue;
     quads.push(quad);

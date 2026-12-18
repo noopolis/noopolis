@@ -76,7 +76,9 @@ function makeLandmark(spec: LandmarkSpec): MapLandmark {
     noRoofName: true,
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
-      const baseRooms = [...own.flat(), ...spec.rooms.map(([t, n]) => room(t, n))];
+      const staffLabel = spec.rooms[0]?.[1] ?? "Attendants";
+      const renamedOwn = own.flat().map((r) => (/^Office [0-9]+$/.test(r.name) ? { ...r, name: staffLabel } : r));
+      const baseRooms = [...renamedOwn, ...spec.rooms.map(([t, n]) => room(t, n))];
       const floors: StreetRoom[][] = [baseRooms];
       for (let f = 1; f < storeys; f++) {
         floors.push([

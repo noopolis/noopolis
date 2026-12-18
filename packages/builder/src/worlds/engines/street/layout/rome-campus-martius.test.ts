@@ -121,4 +121,21 @@ test("Campus Martius finishes, inscriptions, statues and bespoke geometry stay a
   assert.ok((top - pantheonB.base) * CITY_UNIT >= 42, "Pantheon rises to 43 m");
   assert.ok(landmarkBuilders["rome/pantheon"], "rome/pantheon registered");
   assert.ok(mesh.faces.some((f) => f.paint.css.includes("217,167,62") || f.paint.css.includes("125,122,116") || ROME_STONES.giltBronze), "Pantheon carries attested bronze/granite tones");
+
+  // Every Rome landmark must sit solidly grounded on its lowest terrain corner (zero floating plinths or arches).
+  for (const b of map.buildings) {
+    if (b.hidden || !b.name || !b.rings[0]) continue;
+    const lm = mapLandmark(map, b);
+    if (!lm) continue;
+    const solids = citySolids();
+    lm.draw(solids, map, b);
+    let minY = Infinity;
+    for (const face of solids.faces) for (const pt of face.points) {
+      const py = pt[1];
+      if (py !== undefined && py < minY) minY = py;
+    }
+    const ringMin = Math.min(...b.rings[0].map((pt) => map.groundOffset(pt[0], pt[1])));
+    const gapM = (minY - ringMin) * CITY_UNIT;
+    assert.ok(gapM <= 0.35, `${b.name} floats ${gapM.toFixed(2)} m above lowest terrain corner`);
+  }
 });
