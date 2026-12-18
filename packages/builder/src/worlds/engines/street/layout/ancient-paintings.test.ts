@@ -57,6 +57,7 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     }
     const lupanarQuads = placed.quads.filter((q) => POMPEII_EXCLUDED_ADDRESSES.has(q.address.toUpperCase()));
     expect(lupanarQuads).toHaveLength(0);
+    expect(POMPEII_EXCLUDED_ADDRESSES.has("VII.4.42")).toBe(true);
 
     // Synthetic excluded / sexual inputs must be rejected or downgraded by the kit.
     const blockedRec: InscriptionRecord = {
