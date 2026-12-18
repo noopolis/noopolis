@@ -2,6 +2,7 @@
 // 48-unit tiles, each built on demand from the map parts it owns: platforms and rails, the kerbs' faces, then
 // furniture, barriers and quays as solids, the furniture of open red-light window rooms, and the paint on the roads in
 // the ground's top layer.
+import { drawAncientSites } from "./ancient-street-detail.ts";
 import { GROUND_Y, WATER_Y } from "../layout/city-map-levels.ts";
 import { hasStreetscapeDetail } from "../layout/city-streetscape.ts";
 import type { TileBox, TileLevel, TileSpan } from "../../../shared/three/index.ts";
@@ -49,6 +50,7 @@ export function cityDetail(index: () => DetailIndex, ceiling = CEILING, extra?: 
       drawDetailRails(sink, detail, items);
       drawDetailWays(sink, ground, detail, items);
       drawDetailFurniture(sink, ground, detail, items);
+      drawAncientSites(sink, detail, items);
       if (mapsWindowRooms(detail.map)) drawRedRoomFurniture(sink, detail.map, items.square);
       const spans = extra ? new Map<number, TileSpan>() : undefined;
       if (extra && spans) extra.draw(sink, column, row, spans);
