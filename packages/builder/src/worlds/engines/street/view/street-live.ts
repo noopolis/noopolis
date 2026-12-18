@@ -16,6 +16,7 @@ import { cityMapLoaded } from "../layout/city-map-data.ts";
 import { groundStreetPoses } from "./street-ground-poses.ts";
 import { GROUND_Y, ROAD_Y } from "../layout/city-map-levels.ts";
 import { appendRoadTrafficPoses, buildSessionRoadTraffic, type SessionTrafficInput, type ViewRoadTraffic } from "../layout/street-traffic-placement.ts";
+import { ancientStreetTraffic } from "../three/ancient-street-traffic.ts";
 import { parseLiftService } from "../layout/street-lift-service.ts";
 import { crowdClock } from "../layout/street-walk-pace.ts";
 import { createStreetRouter } from "../layout/street-paths.ts";
@@ -25,9 +26,7 @@ import { streetFleet } from "../layout/street-vehicles.ts";
 import { streetLampPools, type LampStream } from "../layout/street-lights.ts";
 import { waitingRiders } from "../layout/street-platform-crowd.ts";
 import { createPlatformFlows } from "./street-platform-flows.ts";
-import {
-  trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh,
-} from "../../../shared/three/index.ts";
+import { trafficInstances, type TrafficInstance, type TrafficPose, streetWeatherSurface, streetWeatherSurfaceInSteps, type CityMesh } from "../../../shared/three/index.ts";
 import { publicMode } from "../layout/street-transit-world.ts";
 import { drawScale, type StreetScene } from "../layout/street-scene.ts";
 import type { StreetCut } from "./street-playback-types.ts";
@@ -368,7 +367,7 @@ export function streetLive(canvas: HTMLCanvasElement, city: StreetScene, project
       const combined = prepared.robots.length || interior.length || stationRiders.length
         ? [...prepared.robots, ...prepared.vehicles, ...interior, ...props, ...stationRiders]
         : prepared.vehicles;
-      const transit = transitConsists(combined, city.mapCity, map, renderTick, looks);
+      const transit = transitConsists(ancientStreetTraffic(combined, map), city.mapCity, map, renderTick, looks);
       return {
         items: trafficInstances(transit.rest, architecture, city.vehicleModels, roadVehicles, looks).concat(transit.cars, trains, boatsAndBirds(map, renderTick * (layer.frame?.tickSeconds ?? 1), camera, prepared.robots),
           applause.instances((props) => trafficInstances(props, architecture, city.vehicleModels, roadVehicles, looks), overlay, camera)),

@@ -13,6 +13,14 @@ export interface TileProp {
   scale: number;
   yaw: number;
   widthScale?: number;
+  // Rigid masonry follows the local ground plane. Length and height scale independently.
+  masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number };
+  provenance?: {
+    source: string;
+    status: "excavated" | "reconstructed" | "guessed";
+    catalogue?: { id: string; status: string };
+    references?: readonly string[];
+  };
 }
 
 /** A linear projection reaches its extremes at the corners selected by the
@@ -135,6 +143,19 @@ export class EyeTiles {
     }
     return found.sort((a, b) => a[1] - b[1]).map(([key]) => key);
   }
+}
+
+export function visibleChildren(
+  view: AxisView, parentCol: number, parentRow: number, ratio: number, columns: number, rows: number,
+  start: number, floor: number, ceiling: number, boxOf: (key: number) => TileBox | null,
+): number[] {
+  const found: number[] = [];
+  for (let r = parentRow * ratio, re = Math.min(rows, r + ratio); r < re; r++)
+    for (let c = parentCol * ratio, ce = Math.min(columns, c + ratio); c < ce; c++) {
+      const key = start + r * columns + c, box = boxOf(key);
+      if (box && eyeTileDistance(view, box, floor, ceiling) !== undefined) found.push(key);
+    }
+  return found;
 }
 
 // The region of receivers used both to fit the shadow map and to find buildings outside the camera.

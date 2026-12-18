@@ -1,7 +1,12 @@
-import { openingDaylight, type Society } from "@noopolis/model";
+import { openingDaylight, sceneLayout, type Society } from "@noopolis/model";
 import { placeBounds, streetNavigation } from "../../../shared/layout/index.ts";
-import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame } from "../../../shared/three/index.ts";
-import type { WorkSteps } from "../../../core/index.ts";
+import { bodyCrowns, cutawayBuilder, preloadStreetKit, qualityProfile, renderRatio, robotBodyFrame, type WarmHints } from "../../../shared/three/index.ts";
+import { liveBodyLooks, type WorkSteps } from "../../../core/index.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { waterLevel } from "../layout/city-canal-level.ts";
+import { WATER_Y } from "../layout/city-map-levels.ts";
+import { findCityById } from "../layout/city-registry.ts";
+import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { streetFamily } from "../layout/street-dressing.ts";
 import type { DrawnStreetScene } from "../three/street-drawing.ts";
 import { loadSceneInSteps, scenePainter } from "../../../shared/view/index.ts";
@@ -46,6 +51,18 @@ function* openingFloor(city: DrawnStreetScene, project: Society, ui: StreetUi, s
   return { cut, visits, framePeople, openingMesh };
 }
 
+function warmHintsFor(project: Society): WarmHints | undefined {
+  const skin = sceneLayout(project);
+  const city = findCityById(skin);
+  if (!city) return undefined;
+  const terrain = Boolean(city.definition.terrain);
+  const sunken = !terrain && waterLevel(skin) < WATER_Y;
+  const ancientProfile = ancientFinishes(skin)?.profile ?? 0;
+  const classical = cityStreetscape(skin)?.buildingDressing === "classical-masonry";
+  const ancient = ancientProfile > 0 && classical ? true : ancientProfile === 0 && !classical ? false : undefined;
+  return { terrain, sunken, ...(ancient !== undefined ? { ancient } : {}), portrait: liveBodyLooks(project).hasPerson ?? false };
+}
+
 // Link the graphics programs while building the city. Plan the residents' floors as soon as its buildings exist.
 export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElement, scene: WorkSteps<DrawnStreetScene>,
   project: Society, ui: StreetUi, layoutReady?: Promise<unknown>) {
@@ -54,7 +71,7 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
   try {
     yield;
     painter.prepare(space.clientWidth, space.clientHeight, renderRatio());
-    const warm = painter.warm();
+    const warm = painter.warm(warmHintsFor(project));
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
     const navigation = streetNavigation(city, project);

@@ -1,5 +1,7 @@
 // 3D terrain mesh, subdivided cover polygons, arched bridge heights and hillside retaining substructures
 // for real-city maps that carry DEM elevation data (map.hasTerrain === true). Flat cities never invoke these.
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { CITY_UNIT, WAY_BRIDGE } from "../layout/city-map-format.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import type { CityMap, MapWay } from "../layout/city-map-data.ts";
@@ -88,6 +90,11 @@ function lerpVertex(a: SampledVertex, b: SampledVertex, t: number): SampledVerte
  * with edge-snapped transitions so adjacent resolutions join seamlessly without T-junction cracks.
  */
 export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP): void {
+  finishSteps(drawTerrainLandInSteps(sink, layer, map, box, look, step));
+}
+
+/** Adaptive smooth-shaded terrain land mesh built across yielded row bands so ground tiles respect frame slices. */
+export function* drawTerrainLandInSteps(sink: GroundSink, layer: number, map: CityMap, box: readonly [number, number, number, number], look: Look, step = BASE_STEP): WorkSteps<void> {
   const [bl, br, bn, bf] = map.bounds;
   const l = Math.max(bl, box[0]), r = Math.min(br, box[1]);
   const n = Math.max(bn, box[2]), f = Math.min(bf, box[3]);
@@ -156,9 +163,11 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
   const baseW = cols + 1;
   const baseVerts: SampledVertex[] = new Array(baseW * (rows + 1));
   for (let row = 0; row <= rows; row++) {
+    if (row > 0 && row % 8 === 0) yield;
     const z = n + row * dz;
     for (let col = 0; col <= cols; col++) baseVerts[row * baseW + col] = sample(l + col * dx, z);
   }
+  yield;
 
   const emitTri = (a: SampledVertex, b: SampledVertex, c: SampledVertex): void => {
     sink.vertex(layer, a.x, a.y, a.z, a.color, surface, a.normal);
@@ -171,6 +180,7 @@ export function drawTerrainLand(sink: GroundSink, layer: number, map: CityMap, b
   };
 
   for (let row = 0; row < rows; row++) {
+    if (row > 0 && row % 8 === 0) yield;
     for (let col = 0; col < cols; col++) {
       const idx = row * cols + col;
       const lvl = levels[idx]!;
@@ -286,7 +296,7 @@ export function drawBuildingPlinth(
   color: Rgb = PLINTH_STONE,
 ): void {
   if (!map.hasTerrain) return;
-  const bury = 0.7 / CITY_UNIT;
+  const bury = 0.7 / CITY_UNIT, finish = ancientFinishes(map.city)?.foundation;
   const outer = rings[0];
   if (!outer || outer.length < 3) return;
   for (let i = 0; i < outer.length; i++) {
@@ -302,7 +312,8 @@ export function drawBuildingPlinth(
       const loA = Math.min(ga, floor), loB = Math.min(gb, floor);
       const shade = 0.88 * wallLight(dz / len, -dx / len);
       const code = packFacade({ seed, style: FacadeStyle.blank, red: false, bay: 1, shade });
-      const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade, 0, 0, floor - Math.min(loA, loB), code);
+      const v = (p: Point2, y: number): void => facades.vertex(p[0], y, p[1], color, shade,
+        finish ? Math.hypot(p[0] - start[0], p[1] - start[1]) : 0, finish ? y - floor : 0, floor - Math.min(loA, loB), code, finish);
       v(a, loA); v(b, loB); v(b, floor);
       v(a, loA); v(b, floor); v(a, floor);
     }

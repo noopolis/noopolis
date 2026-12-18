@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, paintTilePaintings, paintingLayout, prepareObject, renderList, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { FloorBuffers } from "./floor-buffers.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
@@ -32,18 +32,21 @@ import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
+export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
+
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
-  // Link all programs before drawing, off the main thread where supported.
-  warm(): Promise<void>;
+  // Link programs before drawing, off the main thread where supported.
+  warm(hints?: WarmHints): Promise<void>;
   // Reads a small batch of warmed programs' uniforms (each program's first use), drawing nothing; true once all are done.
   use(): boolean;
-  // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
-  upload(vertices: Vertices): void;
+  // Puts a model's or horizon terrain's vertices on the GPU ahead of the first frame; warmAncient uploads the ancient masonry tile.
+  upload(vertices: Vertices, terrain?: boolean): void;
   uploadFloor(vertices: Vertices): boolean;
+  warmAncient(): void;
   // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
   uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
@@ -108,7 +111,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
+        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
+        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout)]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -150,13 +154,14 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
   // Backdrop tiles around their holes, solid, or (`ghost`) only the spans given, faint.
   function backdropTiles(draws: readonly TileDraw[], ghost = false, reflect?: typeof mirror): void {
     const solidFlat = ghost ? materials.ghost() : materials.model(false, "solid"), solidWall = materials.facade(ghost, detailedLook);
+    const enclosedFlat = ghost ? solidFlat : materials.model(false, "solid", 1, "enclosed");
     let block: typeof solidWall | undefined;
     for (const draw of draws) {
       const { tile, flats, facades, sections: cuts, fade = 1 } = draw;
       const held = ghost ? tileRanges(tile) : tiles.get(tile);
       if (!held || !fade) continue;
       const base = tile.mergedBlock ? block ??= materials.facade(ghost, detailedLook, true) : solidWall;
-      const flat = materials.faded(solidFlat, fade), wall = materials.faded(base, fade);
+      const flat = materials.faded(tile.indoor ? enclosedFlat : solidFlat, fade), wall = materials.faded(base, fade);
       const [plain, walls] = held;
       if (!ghost && order.active) order.before(visibility.casterBounds(tile, "flat"), !!cuts?.length || fade < 1);
       for (const { span: [a, b, c, d], height } of cuts ?? []) {
@@ -279,6 +284,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         }
       }
       if (frame.base) layer(frame.base);
+      // Paint frescoes and alpha-blended notices after opaque base places so base geometry never overwrites depthWrite:false decals.
+      if (frame.backdrop) paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
       if (frame.districts) districts(frame.districts, overlay);
       for (const batch of frame.traffic) moving(batch.alpha, batch.bodies);
       if (frame.dots && frame.dots.count > 0) {
@@ -328,49 +335,48 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
-    warm() {
+    warm(hints) {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
-        materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true), materials.surface("blend"),
-        materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
-        materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
-        ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
-        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
+      if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
+      const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
+      const warmed: Material[] = [
+        materials.model(false, "solid"), materials.model(true, "solid"), materials.model(false, "solid", 1, true), materials.surface("solid"),
+        ...(portrait ? [materials.surface("solid", 1, undefined, true), materials.surface("blend")] : []),
+        ...(terrain !== true ? [materials.ground(), ...(sunken ? [materials.groundHole(), materials.groundSunken()] : [])] : []),
+        ...(terrain !== false ? [materials.groundTerrain()] : []),
+        materials.facade(), materials.facade(false, false, true), sections.materials(materials.model(false, "solid"), 0)[1]!,
+        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
+      ];
+      for (const material of warmed) {
         const probe = fresh(new Mesh(empty, material));
-        programs.add(probe);
-        pendingUse.push(probe);
+        programs.add(probe); pendingUse.push(probe);
       }
       const dotProbe = dots.warmMesh();
       programs.add(dotProbe); pendingUse.push(dotProbe);
       const textures = materials.warmSurfaces(renderer).then(() => looks.warmTextures(renderLook()));
-      return Promise.all([renderer.compileAsync(programs, camera), textures])
-        .then(() => { programs.clear(); });
+      return Promise.all([renderer.compileAsync(programs, camera), textures]).then(() => { programs.clear(); });
     },
     use() {
-      // One warmed program per step through an empty scissor box: each reads its uniforms on first use,
-      // keeping every GPU round trip well below 50 ms even under heavy CPU contention; the shadow FBO
-      // allocates in one final step of its own.
+      // One warmed program per step through an empty scissor box so uniforms read without stalling, then the shadow FBO.
       const next = pendingUse.shift();
       if (next) {
         prime(next);
         return false;
       }
-      if (!shadowPrepared) {
-        shadowPrepared = true;
-        sun.prepare();
-      }
+      if (!shadowPrepared) { shadowPrepared = true; sun.prepare(); }
       return true;
     },
-    upload(vertices) {
-      // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
-      prime(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
+    upload(vertices, terrain = false) {
+      const geometry = terrain ? models.get(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats) : whole(vertices);
+      prime(fresh(new Mesh(geometry, terrain ? materials.groundTerrain(renderLook() === "detailed") : materials.model(false, "solid"))));
     },
     uploadFloor(vertices) {
       return floors.prepare(vertices, part => models.retain(part), part => this.upload(part));
     },
+    warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
-    uploading: () => light.pending() || sun.pending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     dispose() {
       scene.clear();

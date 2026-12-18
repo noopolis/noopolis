@@ -5,10 +5,10 @@ import { prepareStreetTexture } from "../three/index.ts";
 import type { Vec3, SceneCamera, MoonLight, SkyLight, SunLight } from "../layout/index.ts";
 import { frameWork, renderLook, type Steps } from "../../core/index.ts";
 import type {
-  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem,
+  BuildingSection, GpuMemory, AirSlot, Atmosphere, BodyBatch, BodyInstance, DistrictDraw, DotDraw, HorizonDraw, LayerDraw, SceneFrame, SceneLighting, Span, TileStats, DistrictScene, MeshLayer, OpenWindows, Overlay, SceneMesh, TrafficItem, WarmHints,
 } from "../three/index.ts";
 import {
-  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, vehicleFrame,
+  largeFloorFaces, visibleSpans, type BackdropFocus, drawTrafficOpacity, bodyBuildBudget, robotBodyFrame, robotDetailBudget, qualityProfile, sceneRenderer, terrainGroundFloats, vehicleFrame,
 } from "../three/index.ts";
 import { atmosphereOrder, bakeBones, packRig, trafficVisible } from "../layout/index.ts";
 import { citySoftwarePainter } from "./city-software-painter.ts";
@@ -44,13 +44,16 @@ export interface ScenePainter {
   // Sizes the drawing buffer ahead of the first paint (CSS pixels and the pixel ratio); draws nothing.
   prepare(width: number, height: number, ratio: number): void;
   // Compiles the programs the paints draw with; settles once they are linked (nothing to wait for without WebGL).
-  warm(): Promise<void> | void;
+  warm(hints?: WarmHints): Promise<void> | void;
   // First uses a small batch of warmed programs, drawing nothing; true once all are ready.
   use(): boolean;
   // Derives a model's vertex array and puts it on the GPU ahead of the first paint that draws it; draws nothing.
   load(mesh: SceneMesh): void;
   // Stages a large furnished floor across draws before its first visible frame.
   prepareFloor(mesh: SceneMesh): boolean;
+  // Uploads the ancient material tile and/or far horizon buffers ahead of the first paint.
+  warmAncient?(): void;
+  uploadHorizon?(horizon: HorizonDraw): void;
   // The backdrop's tiles: those held, and those in view still to build or its night light still to upload (draw again
   // while any are).
   tiles(): TileStats | null;
@@ -271,6 +274,11 @@ export function scenePainter(canvas: HTMLCanvasElement): ScenePainter {
       else return renderer.uploadFloor(vertices(mesh));
       return false;
     },
+    warmAncient: renderer.warmAncient,
+    uploadHorizon: (horizon) => {
+      if (horizon.vertices.length >= terrainGroundFloats * 3) renderer.upload(horizon.vertices, true);
+      if (horizon.structures && horizon.structures.length >= 18) renderer.upload(horizon.structures);
+    },
     // A night light still going up counts as backdrop work in view.
     tiles: () => {
       const stats = backdrop.stats();
@@ -295,6 +303,17 @@ export function* loadSceneInSteps(painter: ScenePainter, warm: Promise<void> | v
   while (!painter.use()) yield;
   yield;
   painter.load(mesh);
+  if (mesh.backdrop?.ancientMaterial) {
+    yield;
+    painter.warmAncient?.();
+  }
+  if (mesh.backdrop?.horizon) {
+    const horizon = mesh.backdrop.horizon();
+    if (horizon) {
+      yield;
+      painter.uploadHorizon?.(horizon);
+    }
+  }
   if (floor) while (!painter.prepareFloor(floor)) yield Promise.resolve();
   yield Promise.resolve();
 }

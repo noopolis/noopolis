@@ -42,6 +42,39 @@ float roomBox(vec3 ro,vec3 rd,vec3 lo,vec3 hi,out vec3 n){
 // A face lit by the room: tops brightest, fronts less, sides least.
 float faceLight(vec3 n){return n.y>.5?1.:(abs(n.z)>.5?.78:.6);}
 
+// Pompeian street openings. Follow the same view ray into the recess, before any modern furniture is picked.
+vec3 pompeianInterior(vec3 ro, vec3 rd, float hx, float h, bool shop, bool lit, vec3 warm) {
+  float side = (sign(rd.x)*hx-ro.x)/rd.x;
+  float floorHit = ((rd.y>0.?h:0.)-ro.y)/rd.y;
+  float back = -1.72/rd.z;
+  float hit = min(side,min(floorHit,back));
+  vec3 p = ro + hit * rd;
+  vec3 rc = mix(vec3(.54,.23,.15), vec3(.79,.68,.52), step(.45,p.y));
+  if (hit == floorHit) rc = rd.y>0. ? vec3(.29,.17,.10) : vec3(.53,.36,.25);
+  if (hit == side) rc *= .68;
+  if (shop) {
+    // A waist-high masonry counter and a pair of earthenware dolia let into its top.
+    vec3 n;
+    float counter = roomBox(ro,rd,vec3(-hx,0.,-.66),vec3(hx*.50,.42,-.22),n);
+    if (counter < hit) {
+      p = ro + counter * rd;
+      rc = vec3(.76,.64,.48) * faceLight(n);
+      if (n.y > .5) {
+        float r = length(vec2(abs(p.x+hx*.25)-hx*.36,p.z+.44));
+        rc = mix(vec3(.57,.25,.13),rc,smoothstep(.096,.105,r));
+        rc *= .29+.71*smoothstep(.064,.074,r);
+      } else {
+        rc *= .70 + .30 * step(.10,p.y);
+      }
+    }
+  }
+  float grain = texture(ancientTile, vec2(p.x+p.z,p.y)).r;
+  rc *= (.83+.34*grain) * (.52+.48*smoothstep(0.,.26,hx-abs(p.x)));
+  float lamp = 1./(1.+dot(p-vec3(0.,.72,-.65),p-vec3(0.,.72,-.65)));
+  vec3 night = lit ? rc * warm * (.36+lamp) : rc*.10+vec3(.025,.025,.04);
+  return mix(rc * (.18+.34/(1.-2.*p.z)), night, nightGlow);
+}
+
 vec3 interiorWindow(
   vec3 wallBase, vec3 dayGlass, vec3 warm, vec3 N, mat3 frame,
   float seed, float col, float k, float bay, float h, float style,
@@ -56,6 +89,13 @@ vec3 interiorWindow(
   vec2 pin=q-(vt.xy/vt.z)*recess;
   // The jamb, sill and lintel of the reveal.
   if(abs(pin.x)>hf.x||abs(pin.y)>hf.y)return wallBase*(pin.y<-hf.y?1.06:(pin.y>hf.y?.54:.72));
+  if (ancientMaterial > 2.5) {
+    vec3 rd = -vt;
+    rd.x = abs(rd.x)<1e-4 ? 1e-4 : rd.x;
+    rd.y = abs(rd.y)<1e-4 ? 1e-4 : rd.y;
+    bool shop = k<.5 && style>1.5 && style<2.5;
+    return pompeianInterior(vec3(pin.x,pin.y+(hi+lo)*.5,0.),rd,max(bay*.48,hf.x+.04),h,shop,lit,warm);
+  }
   float h2=rand(seed,col,k+19.),h3=rand(seed,col,k+43.),h4=rand(seed,col,k+67.);
   float kind=redLit?0.:roomKind(seed,col,k,style);
   bool berlin=facadeMode>1.5&&facadeMode<2.5,porteno=facadeMode>2.5,office=kind>3.5&&kind<4.5,shop=kind>4.5;

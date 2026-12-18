@@ -53,6 +53,8 @@ export interface StreetBuilding {
   // Parks only: the standing place, the gravel branches and their tips.
   stay?: Point3;
   rest?: Point3[];
+  // Open-front service places (thermopolium counters, lupanar): visitor stand and staff stop.
+  serviceStops?: { stand: Point3; staff: Point3 };
   parkBenches?: { x: number; y: number; z: number; heading: number }[];
   parkPaths?: [Point3, Point3][];
   roofSign?: StreetSign;
@@ -236,6 +238,7 @@ export type StreetScene<M extends CitySolids = CitySolids> = {
   mapCity?: string;
   mapArea?: MapArea;
   mapSkip?: ReadonlySet<number>;
+  mapInteriors?: ReadonlyMap<string, number>;
   // The credit a real map's data asks for, shown over the view.
   attribution?: string;
   // Vehicles that only decorate the map (trains through a station), moved by the clock alone.

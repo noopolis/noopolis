@@ -3,6 +3,8 @@
 import { inOneStep, type WorkSteps } from "../../core/index.ts";
 import type { TileProp } from "./map-tiles-view.ts";
 
+const PAINTING_FLOATS = 12;
+
 // The vertices a building takes in a tile: flats from, flats to, facades from, facades to.
 export type TileSpan = readonly [number, number, number, number];
 
@@ -16,6 +18,8 @@ export interface TileData {
   flats: Float32Array;
   facades?: Float32Array;
   ground?: Float32Array;
+  paintings?: Float32Array;
+  decals?: Float32Array;
   layers?: readonly number[];
   spans?: ReadonlyMap<number, TileSpan>;
 }
@@ -29,34 +33,46 @@ export class MapTile {
   readonly facades: number;
   readonly ground: number;
   readonly groundFloats: number;
+  readonly paintings: number;
+  readonly decals: number;
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
   readonly mergedBlock: boolean;
   readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
+  readonly indoor: boolean;
   private data: TileData | null;
-  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
+  constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7, indoor = false) {
     [this.level, this.column, this.row] = [level, column, row];
     this.mergedBlock = !!(data.block && data.facades?.length && data.flats.length);
     if (this.mergedBlock) data = mergeBlock(data, data.facades!);
     this.data = data;
     this.landmarks = data.landmarks ?? [];
+    this.indoor = indoor;
     this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
     this.groundFloats = groundFloats;
     this.ground = (data.ground?.length ?? 0) / groundFloats;
+    this.paintings = (data.paintings?.length ?? 0) / PAINTING_FLOATS;
+    this.decals = (data.decals?.length ?? 0) / PAINTING_FLOATS;
     this.layers = this.ground ? data.layers ?? [0, this.ground] : [];
     this.spans = data.spans?.size ? data.spans : null;
   }
-  get vertices(): number { return this.flats + this.facades + this.ground + this.props.length * 3; }
+  get vertices(): number { return this.flats + this.facades + this.ground + this.paintings + this.decals + this.props.length * 3; }
 
   // The vertex arrays, handed over once; null after.
-  take(): { flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null } | null {
+  take(): {
+    flats: Float32Array; facades: Float32Array | null; ground: Float32Array | null;
+    paintings: Float32Array | null; decals: Float32Array | null;
+  } | null {
     const data = this.data;
     this.data = null;
-    return data && { flats: data.flats, facades: data.facades?.length ? data.facades : null, ground: data.ground?.length ? data.ground : null };
+    return data && {
+      flats: data.flats, facades: data.facades?.length ? data.facades : null, ground: data.ground?.length ? data.ground : null,
+      paintings: data.paintings?.length ? data.paintings : null, decals: data.decals?.length ? data.decals : null,
+    };
   }
 }
 
@@ -160,11 +176,11 @@ export class Resident {
   private block?: TileData;
   private overview?: MapTile;
 
-  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity) {
+  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity, indoor = false) {
     this.used = frame;
     this.until = until;
     if (data.block && data.facades?.length && data.flats.length) this.block = data;
-    this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats);
+    this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats, indoor);
   }
 
   use(frame: number, distant: boolean, scale: number): MapTile {
@@ -172,7 +188,7 @@ export class Resident {
     const { tile } = this;
     if (!distant || scale >= this.until) return tile;
     if (this.block) {
-      this.overview = new MapTile(tile.level, tile.column, tile.row, this.block, 10, tile.groundFloats);
+      this.overview = new MapTile(tile.level, tile.column, tile.row, this.block, 10, tile.groundFloats, tile.indoor);
       delete this.block;
     }
     return this.overview ?? tile;

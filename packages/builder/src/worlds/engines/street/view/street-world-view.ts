@@ -1,8 +1,7 @@
 import { CITY_UNIT, cityHome, dressedArchitecture, sceneLayout } from "@noopolis/model";
 import { onLookChange, word, type MountSteps, type WorldDebug, type WorldMount, type WorldPoint, type WorldView } from "../../../core/index.ts";
 import {
-  cameraKey, eyeCamera, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout,
-  type Bounds4,
+  cameraKey, sceneCamera as cityCamera, type Point, type SceneCamera, placeBounds, metropolisFloor, type NavigatedDistrict, type NavRoom, zoomReadout, type Bounds4,
 } from "../../../shared/layout/index.ts";
 import { cameraFlight, framingPose, panKeeper, placeAt, roomLocator, streetToolbar, streetWorldLabels, onNamesChange } from "../../../shared/view/index.ts";
 import type { StreetBuilding, StreetDistrict, StreetSite } from "../layout/street-scene.ts";
@@ -21,7 +20,7 @@ import { describeScope, showScope } from "./street-scope-view.ts";
 import { frameStreetLandmark, navigateStreetMinimap, openStreetPlace, splitPlaceAnchor, visitFoundPlace } from "./street-station-view.ts";
 import { mountStreetMinimap } from "./street-minimap.ts";
 import { placeTip, streetTooltip } from "./street-tooltip.ts";
-import { actorId, actorPose, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
+import { actorId, actorPose, captureEyeCamera, floorCamera, labelInside, required, roomFocus, trackedVehicles } from "./street-view-adapters.ts";
 import type { ActorPose, FollowEntry, Landmark, StreetActions, StreetUi } from "./street-view-types.ts";
 import { bindStreetWorldInput } from "./street-world-input.ts";
 import { renderRatio } from "../../../shared/three/index.ts";
@@ -175,7 +174,7 @@ export function* streetWorldSteps({ canvas, project, ui: world, inspect, actions
   }
   function makeCamera(state: StreetUi, bounds: Bounds4, height: number, anchor: Point | null | undefined = state.cityAnchor): SceneCamera {
     const w = space.clientWidth, h = space.clientHeight;
-    if (state.captureFov && anchor) return eyeCamera(anchor, state.yaw, state.tilt, state.captureFov, w, h);
+    if (state.captureFov && anchor) return captureEyeCamera(anchor, state.yaw, state.tilt, state.captureFov, w, h, city.bounds, city.height, city.terrainHeight);
     if (!target) return cityCamera(bounds, height, state, w, h, state.cityPlan, anchor);
     return floorCamera(target, state === ui ? floors.cameraFloor(target, floorIndex()) : floorIndex(), bounds, height, state, w, h, anchor);
   }

@@ -1,11 +1,13 @@
 // The drawn form of city solids: the six-float vertex buffer (position and colour, a negative blue for lamps)
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
+import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
 import type { LiveLooks } from "../../core/index.ts";
 import type { LightMap, TileSource } from "./map-tiles.ts";
-import type { StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { AncientMaterial, HorizonDraw, StreetSurface, SunkenWater } from "./scene-frame.ts";
+import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeSource } from "./tree-field.ts";
 
 export { anchorsOnly, appendFloorMesh, illuminated, materialRgb, projectRobotBodies, selfLit } from "../layout/index.ts";
@@ -83,12 +85,14 @@ export interface Backdrop {
   readonly sunken?: SunkenWater;
   // Facade shader style mode (0 = default, 1 = classical Roman brick/stucco masonry with ground tabernae).
   readonly facadeMode?: number;
-  readonly ancientMaterial?: 1 | 2;
+  readonly ancientMaterial?: AncientMaterial;
   readonly streetSurface?: StreetSurface;
   // Optional far regional horizon terrain drawn before the city in its own depth pass.
-  horizon?(): { readonly vertices: Float32Array; readonly reach: number } | null;
+  horizon?(): HorizonDraw | null;
   // Its trees as instances, when it draws them so rather than in its tiles (tree-field.ts); built on first ask.
   trees?(): TreeSource | null;
+  // Optional ancient wall/floor paintings & inscription atlas spec (streamed via tile paintings/decals buffers).
+  readonly paintings?: PaintingAtlasSpec;
 }
 // The open floor of a building in the cutaway: its footprint (x, z), the floor's height, optional sub-regions for
 // multi-hall underground cutaways, and optionally a focused agent point.
@@ -112,10 +116,6 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
     if (!packed) offset = vertices.length;
     if (pack && !packed && done === 0 && !vertices.length) packed = new Float32Array(solids.vertexCount * 6);
     const target = packed ?? vertices;
-    const corner = (p: readonly number[], r: number, g: number, b: number): void => {
-      target[offset++] = p[0] ?? 0; target[offset++] = p[1] ?? 0; target[offset++] = p[2] ?? 0;
-      target[offset++] = r; target[offset++] = g; target[offset++] = b;
-    };
     const { faces } = solids, end = Math.min(faces.length, done + limit);
     for (; done < end; done++) {
       const face = faces[done];
@@ -129,24 +129,34 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         figures.set(figure, spans);
       }
       if (!faceCorners(points)) continue;
-      const [r, g, b] = face.paint.rgb;
+      const [red, g, b] = face.paint.rgb, r = finishInk(red, face.paint.finish);
       // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
       const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
       // A negative green marks a window's view out (an outlook), lit by the daylight outside.
       const green = face.paint.outlook ? -1 - g : g;
       const first = points[0];
       if (!first) continue;
+      // A fan of triangles from the first corner, written straight in without per-face closures.
+      const fx = first[0] ?? 0, fy = first[1] ?? 0, fz = first[2] ?? 0;
       const shade = face.paint.emissive || face.paint.outlook ? undefined : face.shade;
+      if (shade) {
+        const s0 = shade[0] ?? 1;
+        for (let i = 1; i + 1 < points.length; i++) {
+          const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
+          target[offset++] = fx; target[offset++] = fy; target[offset++] = fz;
+          target[offset++] = finishInk(red * s0, face.paint.finish); target[offset++] = g * s0; target[offset++] = blue * s0;
+          target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0;
+          target[offset++] = finishInk(red * s1, face.paint.finish); target[offset++] = g * s1; target[offset++] = blue * s1;
+          target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0;
+          target[offset++] = finishInk(red * s2, face.paint.finish); target[offset++] = g * s2; target[offset++] = blue * s2;
+        }
+        continue;
+      }
       for (let i = 1; i + 1 < points.length; i++) {
         const p1 = points[i]!, p2 = points[i + 1]!;
-        if (shade) {
-          const s0 = shade[0] ?? 1, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
-          corner(first, r * s0, g * s0, blue * s0);
-          corner(p1, r * s1, g * s1, blue * s1);
-          corner(p2, r * s2, g * s2, blue * s2);
-        } else {
-          corner(first, r, green, blue); corner(p1, r, green, blue); corner(p2, r, green, blue);
-        }
+        target[offset++] = fx; target[offset++] = fy; target[offset++] = fz; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
+        target[offset++] = p1[0] ?? 0; target[offset++] = p1[1] ?? 0; target[offset++] = p1[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
+        target[offset++] = p2[0] ?? 0; target[offset++] = p2[1] ?? 0; target[offset++] = p2[2] ?? 0; target[offset++] = r; target[offset++] = green; target[offset++] = blue;
       }
     }
     return done >= faces.length;

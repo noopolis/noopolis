@@ -74,6 +74,7 @@ export type LocatedBuilding = CutawayPlace & {
   // Parks only: the standing place, the gravel branches' tips and the side the gate faces.
   stay?: Point3;
   rest?: Point3[];
+  serviceStops?: { stand: Point3; staff: Point3 };
   side?: number;
 };
 export interface LocatedSite { id: string; kind: string; floor: number; members: readonly Person[]; building: LocatedBuilding }

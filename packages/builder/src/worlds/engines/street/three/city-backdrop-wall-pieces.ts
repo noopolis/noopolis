@@ -5,13 +5,13 @@ import type { RealRoofSide } from "./city-backdrop-real-roofs.ts";
 import { heightAt, type Shell as RoofLineShell } from "./city-backdrop-roof-line.ts";
 import { hashOf, wallLight, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { pieceOver, type RoofModel } from "../layout/city-map-roof-model.ts";
-import { inFootprint, type Point2 } from "../../../shared/layout/index.ts";
+import { inFootprint, type AncientFinish, type Point2 } from "../../../shared/layout/index.ts";
 import type { FacadeStyleId } from "../../../shared/three/index.ts";
 
 /** What of a backdrop building's shell its walls are drawn from. */
 export interface WallShell extends RoofLineShell {
   building: { index: number; rings: readonly (readonly Point2[])[] };
-  wall: Rgb; floor: number; band: number; seed: number; style: FacadeStyleId; area: number; plots?: (seed: number) => Rgb;
+  wall: Rgb; floor: number; band: number; seed: number; style: FacadeStyleId; area: number; plots?: (seed: number) => Rgb; wallFinish?: AncientFinish;
 }
 
 // The ground storey's height in units and how dark a wall's foot is; PLOT_PROBE is how far in from a wall the roof
@@ -41,7 +41,7 @@ export function piece(sink: FacadeSink, shell: WallShell, { a, wall, shade, roof
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
     sink.vertex(q[0], y, q[1], color, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
-      roof - shell.floor, wall.code);
+      roof - shell.floor, wall.code, shell.wallFinish);
   // A real roof's run brings its own roof line.
   const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
   // A tapered panel has just one triangle. Test its area at the buffer's precision.

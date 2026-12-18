@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneCamera, type AxisView } from "../layout/index.ts";
+import { eyeCamera, sceneCamera, type AxisView } from "../layout/index.ts";
 import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
 
 // A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.
@@ -31,6 +31,19 @@ function settle(tiles: MapTiles, view: AxisView, frames = 50): number {
 }
 
 describe("MapTiles", () => {
+  it("omits interiors above their height limit even when a large cell crosses the near plane", () => {
+    const log: string[] = [];
+    const tiles = new MapTiles(square([level("room", 50, 1, log, 10, { maxEyeY: 6 })]));
+    const at = (y: number): AxisView => ({
+      ...plan(1, 0, 0), perspective: { eye: [55, y, 55], focal: 100, near: .1, far: 90 },
+    });
+    settle(tiles,at(30));
+    expect(log).toHaveLength(0);
+    settle(tiles,at(4));
+    expect(tiles.frame(at(4)).tiles.length).toBeGreaterThan(0);
+    expect(tiles.frame(at(30)).tiles).toHaveLength(0);
+  });
+
   it("draws a level only between its zooms", () => {
     const log: string[] = [], tiles = new MapTiles(square([level("far", 50, 0, log, 10, { until: 4 }), level("near", 10, 4, log)]), { slice: 1e9 });
     settle(tiles, plan(2, 50, 50));
@@ -223,5 +236,19 @@ describe("MapTiles", () => {
     expect(drawn[0]?.vertices).toBe(10);
     expect(tiles.clear()).toEqual(expect.arrayContaining([...drawn]));
     expect(tiles.stats()).toMatchObject({ resident: 0, vertices: 0 });
+  });
+
+  it("replaces a coarse block tile when its finer house children are drawn in a deep perspective view", () => {
+    const log: string[] = [];
+    const source = square([level("block", 20, 0, log, 10, { until: 4 }), level("house", 10, 4, log, 10, { standIn: 0 })]);
+    const tiles = new MapTiles(source, { slice: 1e9 });
+    // Deep perspective camera whose far plane crosses the until/from boundary (focal/far < 4).
+    const eye = eyeCamera([50, 20, 115], 0, 0.25, 55, 800, 500, 400);
+    settle(tiles, eye);
+    const drawn = tiles.frame(eye).tiles;
+    const fineParents = new Set(drawn.filter((t) => t.level === 1).map((t) => `${Math.floor(t.column / 2)},${Math.floor(t.row / 2)}`));
+    const coarseDrawn = drawn.filter((t) => t.level === 0).map((t) => `${t.column},${t.row}`);
+    expect(fineParents.size).toBeGreaterThan(0);
+    for (const parent of coarseDrawn) expect(fineParents.has(parent)).toBe(false);
   });
 });

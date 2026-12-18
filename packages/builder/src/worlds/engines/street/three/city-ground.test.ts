@@ -5,6 +5,7 @@ import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../lay
 import { Surface, groundFloats, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
+import { junctionCores } from "./city-junction-cores.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 import { groundPalette, Layer } from "./city-ground-layers.ts";
 import { drawGround } from "./city-ground.ts";
@@ -115,6 +116,24 @@ describe("the Amsterdam ground", () => {
     expect(tiles).toBeGreaterThan(5);
     expect(checkedSteppedTile).toBe(true);
   });
+});
+
+it("leaves Pompeian cart paths open through the raised sidewalks at a four-way crossing", () => {
+  const ways = [street([[-8, 0], [0, 0], [8, 0]]), street([[0, -8], [0, 0], [0, 8]])];
+  const map = { ...mapOf(ways), city: "pompeii" }, palette = groundPalette(map.city);
+  const index = new DetailIndex(map), junctions = junctionsOf(ways, palette, map.city);
+  index.junctionCores = junctionCores(junctions, .75);
+  const { ground: vertices, layers } = drawGround(map, index, {
+    outline: false, water: [], cover: [], ways: [0, 1], rails: [], junctions, trees: [],
+  }, () => undefined);
+  // Only test the elevated geometry. Looking at the last triangle hides overlaid sidewalks.
+  const raised = { ground: vertices.slice(layers[Layer.sidewalk]! * groundFloats, layers[Layer.minor]! * groundFloats) };
+  for (const a of [-1.6, -1.1, 1.1, 1.6]) {
+    expect(surfaceAt(raised, .28, a)).toBeNull();
+    expect(surfaceAt(raised, a, -.28)).toBeNull();
+  }
+  expect(surfaceAt(raised, 4, 1.38)).toBe(Surface.slabs);
+  expect(surfaceAt(raised, 4, 1.08)).toBe(Surface.kerb);
 });
 
 it("leaves the Tiber open where the water polygon closes outside the city", () => {

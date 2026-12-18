@@ -12,7 +12,7 @@ import { rgb, type Rgb } from "./city-backdrop-sink.ts";
 import { terrainColorSpec, vertexTerrainColor } from "./city-backdrop-terrain.ts";
 import { HAZE, surveyWeight, waterSurface } from "./city-horizon-fade.ts";
 import { riverVertices } from "./city-horizon-river.ts";
-import { buildHorizonStructures } from "./city-backdrop-horizon-features.ts";
+import { buildHorizonStructuresInSteps } from "./city-backdrop-horizon-features.ts";
 
 const PLAIN_LOW: Rgb = rgb("#889158");
 const PLAIN_DRY: Rgb = rgb("#a99b6d");
@@ -126,26 +126,38 @@ function horizonStyleAt(
   return { color: mix(land, ROCK_TUFF, slope - 0.24), surface: surfaceOf(Surface.grass, 0) };
 }
 
-function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
+function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: number, z: number): number {
   const [x0, x1, z0, z1] = hz.bounds;
   const u = Math.max(0, Math.min(hz.cols - 1.0001, ((x - x0) / (x1 - x0)) * (hz.cols - 1)));
   const v = Math.max(0, Math.min(hz.rows - 1.0001, ((z - z0) / (z1 - z0)) * (hz.rows - 1)));
   const c0 = Math.floor(u), r0 = Math.floor(v), fx = u - c0, fz = v - r0;
   const i00 = r0 * hz.cols + c0;
-  const h00 = hz.heights[i00]!, h10 = hz.heights[i00 + 1]!;
-  const h01 = hz.heights[i00 + hz.cols]!, h11 = hz.heights[i00 + hz.cols + 1]!;
-  return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+  const h00 = heights[i00]!, h10 = heights[i00 + 1]!;
+  const h01 = heights[i00 + hz.cols]!, h11 = heights[i00 + hz.cols + 1]!;
+  if (Math.abs(h00 - h11) <= Math.abs(h10 - h01)) {
+    return fz >= fx
+      ? h00 + (h01 - h00) * fz + (h11 - h01) * fx
+      : h00 + (h10 - h00) * fx + (h11 - h10) * fz;
+  }
+  return fx + fz <= 1
+    ? h00 + (h10 - h00) * fx + (h01 - h00) * fz
+    : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
+
+const horizonCache = new WeakMap<CityMap, HorizonDraw>();
 
 /** Builds a cached HorizonDraw payload for maps that carry a far regional heightfield, or null otherwise. */
 export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | null {
-  return finishSteps(buildHorizonSteps(map, hz));
+  return finishSteps(buildHorizonDrawInSteps(map, hz));
 }
 
 // A regional mesh can contain a quarter million vertices. Share the opening frame budget
 // with tile indexing instead of blocking the first draw on the whole survey.
-export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<HorizonDraw | null> {
+export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSteps<HorizonDraw | null> {
   if (!hz || hz.cols < 2 || hz.rows < 2) return null;
+  // A synthetic plain or a caller's alternate survey must never replace the map's own mesh.
+  const cached = hz === map.horizon && horizonCache.get(map);
+  if (cached) return cached;
   const { cols, rows, bounds, biomes } = hz;
   const heights = hz.heights.slice();
   const [x0, x1, z0, z1] = bounds;
@@ -169,7 +181,10 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
         const t = distance / 90, blend = t * t * (3 - 2 * t);
         const h = map.groundOffset(cx, cz) - (distance < 2 ? .15 : 0);
         const i = r * cols + c;
-        heights[i] = h + (heights[i]! - h) * blend;
+        // Keep coarse triangles below the Forum terrace. Lower only posts whose entire
+        // triangle fan sits on the detailed map, preserving the join at the city edge.
+        const interior = map.city === "pompeii" && x - dx >= ml && x + dx <= mr && z - dz >= mn && z + dz <= mf;
+        heights[i] = interior ? Math.min(0, h) : h + (heights[i]! - h) * blend;
       }
     }
   }
@@ -232,13 +247,14 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
       const ez = z < mn ? mn - z : z > mf ? z - mf : 0;
       const edgeDist = Math.hypot(ex, ez);
       let color = styled.color;
-      let surface = styled.surface;
+      // Ground shader uses a flat surface code per triangle; keep all non-water land on landSurface so coarse
+      // horizon quads never split diagonally into sawtooth teeth around the city or across fields.
+      let surface = biome === 1 || biome === 2 ? styled.surface : landSurface;
       if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
         const t = edgeDist / 120;
         const blend = t * t * (3 - 2 * t);
         const local = vertexTerrainColor(heights[idx]!, [normals[idx * 3]!, ny, normals[idx * 3 + 2]!], spec, landColor);
         color = mix(local, styled.color, blend);
-        if (edgeDist < 32) surface = landSurface;
       }
       const weight = weights[idx]!;
       if (weight < 1) {
@@ -305,10 +321,16 @@ export function* buildHorizonSteps(map: CityMap, hz = map.horizon): WorkSteps<Ho
     surface.set(water, at);
   }
   yield;
-  const relief = { ...hz, heights };
+  const roadJoin = {
+    bounds: map.bounds,
+    ways: map.ways,
+    ...(map.hasTerrain && { groundOffset: map.groundOffset }),
+  };
   const structures = hz.features
-    ? buildHorizonStructures(hz.features, (x, z) => sampleHorizonHeight(relief, x, z))
+    ? yield* buildHorizonStructuresInSteps(hz.features, (x, z) => sampleTriangulatedHeight(hz, heights, x, z), roadJoin)
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
-  return { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };
+  if (hz === map.horizon) horizonCache.set(map, draw);
+  return draw;
 }

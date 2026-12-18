@@ -24,7 +24,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
-  vereda: 20, adoquines: 21,
+  vereda: 20, adoquines: 21, ruttedBasalt: 22,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -34,6 +34,9 @@ export function surfaceOf(surface: SurfaceId, angle = 0): number {
   return surface + Math.min(0.999, turn);
 }
 
+// Basalt is isotropic. Its angle slot can carry a signed offset, in multiples of the wheel gauge.
+export const ruttedBasalt = (across: number): number => Surface.ruttedBasalt + .5 + Math.max(-.499, Math.min(.499, across / 16));
+
 const buildGroundVertex = (withNormals: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
@@ -42,6 +45,7 @@ uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
 out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
+out float wheelOffset;
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
@@ -52,6 +56,12 @@ void main(){
   if(surface<0.){code=2.;waterCoverage=-surface;}` : ""}
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
+  wheelOffset=16.;
+  if(code==${Surface.ruttedBasalt}.){
+    code=${Surface.basalt}.;
+    wheelOffset=(fract(surface)-.5)*16.;
+    grain=vec2(1.,0.);
+  }
   albedo=color;
   world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
@@ -68,6 +78,7 @@ function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): str
   return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
+in float wheelOffset;
 flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
@@ -129,8 +140,12 @@ vec3 basoli(vec2 p,float s){
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
 ${ancientUniforms}
+#ifndef MODERN_ONLY
 ${ancientGroundChunk}
+#endif
+#ifndef ANCIENT_ONLY
 ${pavingChunk}
+#endif
 ${waterChunk}
 ${canalChunk}
 // What the water at p mirrors of the lamp heads and accent windows on its banks.
@@ -168,10 +183,13 @@ void main(){
   // Grain finer than a pixel is left out: it would only shimmer.
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
-${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world)*512.,dFdy(world)*512.);\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+#ifndef MODERN_ONLY
   if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
-  }else if(code<.5){
+  }else
+#endif
+  if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
     // The small waves drift on the water's clock; the swells under them hold still.
@@ -206,7 +224,9 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     waveDx+=wake.x;
     waveDz+=wake.y;
     c=mix(c*(.9+.16*shade),vec3(.8,.84,.82),min(wake.z,.6));
-  }else if(code<2.5){
+  }
+#ifndef ANCIENT_ONLY
+  else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));
     c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
   }else if(code<3.5){
@@ -295,9 +315,12 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     c*=.88+.20*tone*s1+.04*n+.03*(fine-.5);
     c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
+#endif
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
-  c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.
+  if(ancientMaterial<2.5)c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  sunSmoothGround=ancientMaterial>2.5&&px<.08;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){

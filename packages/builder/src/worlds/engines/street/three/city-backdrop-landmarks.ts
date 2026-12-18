@@ -2,7 +2,9 @@
 // (the Westerkerk and its tower) draws as its own model instead of plain walls. Its parts draw nothing of their own;
 // the tile that holds its first part draws the whole model, under that part's span, so the building a cutaway opens
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
-import { citySolids } from "../../../shared/layout/index.ts";
+import { finishInk } from "../../../shared/three/index.ts";
+import { buildingFinishes } from "../layout/ancient-finishes.ts";
+import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
@@ -21,20 +23,27 @@ export const drawsLandmark = (building: MapBuilding, whole: MapBuilding): boolea
 // Each landmark's triangles, built once per map: a tile built again finds them ready.
 const built = new WeakMap<MapBuilding, Float32Array>();
 
+// A material tag belongs to the whole triangle, including the cached models on streamed tiles.
+export function solidTriangles(m: CitySolids): Float32Array {
+  const out: number[] = [];
+  for (const { points, paint } of m.faces) {
+    const [r, g, b] = paint.rgb;
+    const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
+    for (let i = 1; i + 1 < points.length; i++)
+      for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, finishInk(r, paint.finish), g, blue);
+  }
+  return new Float32Array(out);
+}
+
 // A landmark's triangles, built the first time anything asks and kept (drawing one runs its whole builder: ten milliseconds
 // for the Berliner Dom's six thousand faces, more in a cold page).
 function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
   let triangles = built.get(whole);
   if (!triangles) {
-    const m = citySolids(), out: number[] = [];
+    const m = citySolids();
+    m.finishes = buildingFinishes(map.city, whole)?.palette;
     mapLandmark(map, whole)?.draw(m, map, whole);
-    for (const { points, paint } of m.faces) {
-      const [r, g, b] = paint.rgb;
-      const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
-      for (let i = 1; i + 1 < points.length; i++)
-        for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, r, g, blue);
-    }
-    built.set(whole, triangles = new Float32Array(out));
+    built.set(whole, triangles = solidTriangles(m));
   }
   return triangles;
 }

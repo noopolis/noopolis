@@ -26,6 +26,7 @@ import romeMap from "@noopolis/registry/cities/rome/map.json?url";
 import romeSettled from "@noopolis/registry/cities/rome/settled.json?url";
 import athensMap from "@noopolis/registry/cities/athens/map.json?url";
 import athensSettled from "@noopolis/registry/cities/athens/settled.json?url";
+import pompeiiHouses from "@noopolis/registry/cities/pompeii/house-plots.json?url";
 import pompeiiMap from "@noopolis/registry/cities/pompeii/map.json?url";
 import pompeiiSettled from "@noopolis/registry/cities/pompeii/settled.json?url";
 import evianMap from "@noopolis/registry/cities/evian/map.json?url";
@@ -56,7 +57,7 @@ import type { BakedCityTrafficFile } from "./city-traffic-format.ts";
 import type { CityTransitFile } from "./city-transit-format.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
-const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string; traffic?: string; roofs?: string }>> = {
+const assetUrls: Readonly<Record<string, { map: string; settled: string; transit?: string; traffic?: string; roofs?: string; houses?: string }>> = {
   amsterdam: { map: amsterdamMap, settled: amsterdamSettled, transit: amsterdamTransit, traffic: amsterdamTraffic, roofs: amsterdamRoofs },
   florence: { map: florenceMap, settled: florenceSettled, transit: florenceTransit, traffic: florenceTraffic },
   paris: { map: parisMap, settled: parisSettled, transit: parisTransit, traffic: parisTraffic },
@@ -64,7 +65,7 @@ const assetUrls: Readonly<Record<string, { map: string; settled: string; transit
   tokyo: { map: tokyoMap, settled: tokyoSettled, transit: tokyoTransit, traffic: tokyoTraffic },
   rome: { map: romeMap, settled: romeSettled },
   athens: { map: athensMap, settled: athensSettled },
-  pompeii: { map: pompeiiMap, settled: pompeiiSettled },
+  pompeii: { map: pompeiiMap, houses: pompeiiHouses, settled: pompeiiSettled },
   evian: { map: evianMap, settled: evianSettled },
   doral: { map: doralMap, settled: doralSettled },
   "new-york": { map: newYorkMap, settled: newYorkSettled, transit: newYorkTransit, traffic: newYorkTraffic },
@@ -118,10 +119,11 @@ export function loadCityMapFiles(id: string): Promise<CityMapFiles> {
         fetchJson<SettledMap>(urls.settled),
         urls.transit ? fetchJson<CityTransitFile>(urls.transit).catch(() => undefined) : Promise.resolve(undefined),
         urls.traffic ? fetchJson<BakedCityTrafficFile>(urls.traffic) : Promise.resolve(undefined),
+        urls.houses ? fetchJson<NonNullable<CityMapFiles["houses"]>>(urls.houses) : Promise.resolve(undefined),
         urls.roofs ? fetchJson<CityRoofsFile>(urls.roofs) : Promise.resolve(undefined),
       ]).then(
-        ([map, settled, transit, traffic, roofs]) => {
-          const files: CityMapFiles = { map, settled, ...(transit && { transit }), ...(traffic && { traffic }), ...(roofs && { roofs }) };
+        ([map, settled, transit, traffic, houses, roofs]) => {
+          const files: CityMapFiles = { map, settled, ...(transit && { transit }), ...(traffic && { traffic }), ...(houses && { houses }), ...(roofs && { roofs }) };
           loaded.set(id, files);
           return files;
         },

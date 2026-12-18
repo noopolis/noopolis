@@ -136,7 +136,7 @@ export function* drawBlocksInSteps(sink: BackdropSink, facades: FacadeSink, buil
         if (length < 1e-6) continue;
         const shade = light * wallLight(dz / length, -dx / length), { bay, code } = facadeWall(shell.style, seed, length, size, shade, false);
         const vertex = (p: Point2, y: number, roof: number): void =>
-          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, roof - floor, code);
+          facades.vertex(p[0], y, p[1], shell.wall, shade, Math.hypot(p[0] - a[0], p[1] - a[1]) / bay, y - floor, roof - floor, code, shell.wallFinish);
         // Up to the real roof's line where the building has one, else to its top.
         const points = model ? realRoofBreaks(model, a, b) : [a, b];
         for (let k = 0; k + 1 < points.length; k++) {

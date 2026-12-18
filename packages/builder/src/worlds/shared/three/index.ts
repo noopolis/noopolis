@@ -8,6 +8,7 @@ export * from "./city-sign-type.ts";
 export * from "./city-signs.ts";
 export * from "./city-weather-surface.ts";
 export * from "./facade-shader.ts";
+export { finishInk } from "./ancient-ink.ts";
 export { readRoofInk, RoofCover, roofInk, type RoofCoverId, type RoofLay } from "./roof-cover-chunks.ts";
 export { flockModel } from "./flock-model.ts";
 export { preloadBodyModels } from "./body-models.ts";
@@ -44,6 +45,7 @@ export * from "./vehicle-parts.ts";
 export { Surface } from "./ground-shader.ts";
 export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
-
 export { paintWithBodyBudget } from "./body-build-budget.ts";
 export { prepareStreetTexture } from "./street-texture.ts";
+export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
+export type { InscriptionAtlasEntry, PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";

@@ -1,9 +1,11 @@
-import type { TileDraw, Span } from "./scene-frame.ts";
+import type { BackdropDraw, TileDraw, Span } from "./scene-frame.ts";
 import type { ShadowCaster } from "./sun-shadow-pass.ts";
 import type { TileOrder } from "./tile-order.ts";
 import type { TileOcclusion } from "./tile-occlusion.ts";
 import { around, type VertexRanges } from "./vertex-ranges.ts";
 import type { SceneMaterials } from "./scene-material.ts";
+import type { MapTile } from "./map-tile.ts";
+export { paintingLayout } from "./painting-shader.ts";
 // Small pieces the scene renderer shares: the night light texture and objects drawn exactly as placed.
 import { ClampToEdgeWrapping, DataTexture, LinearFilter, RGBAFormat, UnsignedByteType, type BufferGeometry, type Camera, type Material, type Matrix4, type Object3D, Scene, type WebGLRenderer } from "three";
 import type { LightMap } from "./map-tiles.ts";
@@ -59,7 +61,42 @@ export class NightLight {
   }
 }
 
-export type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null];
+export type TileRanges = [VertexRanges, VertexRanges | null, VertexRanges | null, VertexRanges | null, VertexRanges | null];
+
+/** Lazily prepares painting atlases and emits opaque fresco/mosaic and alpha-blended inscription passes for visible tiles. */
+export function paintTilePaintings(
+  renderer: WebGLRenderer,
+  backdrop: BackdropDraw,
+  tiles: ReadonlyMap<MapTile, TileRanges | null>,
+  materials: SceneMaterials,
+  emit: (geometry: BufferGeometry, material: Material) => void,
+): void {
+  let opaqueMat: ReturnType<SceneMaterials["painting"]> | null = null;
+  let decalMat: ReturnType<SceneMaterials["painting"]> | null = null;
+  let ensured = false;
+  const ensure = (): void => {
+    if (!ensured && backdrop.paintings) {
+      ensured = true;
+      materials.ensurePaintings(renderer, backdrop.paintings);
+    }
+  };
+  for (const { tile, fade = 1 } of backdrop.tiles) {
+    if (!fade || !tile.paintings) continue;
+    const ranges = tiles.get(tile)?.[3];
+    if (!ranges) continue;
+    ensure();
+    opaqueMat ??= materials.painting(false);
+    emit(ranges.range(0, tile.paintings), materials.faded(opaqueMat, fade));
+  }
+  for (const { tile, fade = 1 } of backdrop.tiles) {
+    if (!fade || !tile.decals) continue;
+    const ranges = tiles.get(tile)?.[4];
+    if (!ranges) continue;
+    ensure();
+    decalMat ??= materials.painting(true);
+    emit(ranges.range(0, tile.decals), materials.faded(decalMat, fade));
+  }
+}
 
 // A building tile outside the camera needs only the solid spans in the depth pass.
 export function castTile(draw: TileDraw, [plain, walls]: TileRanges,

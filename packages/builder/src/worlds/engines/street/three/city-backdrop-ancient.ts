@@ -2,15 +2,21 @@
 // - houses tile level: non-landmark temples/domed halls, courtyard surfaces (Attic aule vs Roman viridarium), ridge caps.
 // - detail tile level (zoomed-in >= DETAIL_FROM only): Attic limestone socles, north pastas porches, wellheads & herms;
 //   Roman peristyles, travertine marcapiano bands, corbelled maeniana balconies, and terracotta taberna hoods.
+import { hasHousePlot, pompeiiHouse } from "../layout/pompeii-house-plan.ts";
+import { entranceSteps, streetRelief } from "../layout/ancient-house-relief.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { housePoint, pompeiiHouseMesh } from "../layout/pompeii-house-kit.ts";
 import { citySolids, inFootprint, ringArea } from "../../../shared/layout/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import type { TileSpan } from "../../../shared/three/index.ts";
+import { asMesh, type TileSpan } from "../../../shared/three/index.ts";
 import { ancientDomedHall, ancientPodiumTemple, ancientTholosTemple } from "../layout/ancient-building-kit.ts";
+import { modelPalette } from "../layout/ancient-finishes.ts";
+import { solidTriangles } from "./city-backdrop-landmarks.ts";
 import { ancientDomesticStyle, ancientLookFromColors, type AncientDomesticStyle } from "../layout/ancient-urban-kit.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
-import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Point3, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, triangulate, wallLight, type BackdropSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 
 export interface ClassicalShellView {
@@ -44,6 +50,23 @@ const monumentCache = new WeakMap<MapBuilding, Float32Array>();
 const hexOf = (c: Rgb): string =>
   "#" + c.map((v) => Math.max(0, Math.min(255, Math.round(v * 255))).toString(16).padStart(2, "0")).join("");
 
+export function drawPompeiiHouse(sink: BackdropSink,b: MapBuilding,detail: boolean,map?: CityMap): boolean {
+  const plan = pompeiiHouse(b);
+  if (!plan) return false;
+  // Use the shared mesh encoder so per-face material and lamp channels survive the tile handoff.
+  const mesh = pompeiiHouseMesh(plan,detail);
+  if (map && detail) {
+    entranceSteps(mesh,plan,(x,z) => (b.base+plan.sill-map.groundOffset(...plan.world(x,z)))*CITY_UNIT);
+    streetRelief(mesh,plan,plan.height,(x,z) => {
+      const probe = plan.world(x,z);
+      return !map.buildingsNear(...probe).some(other => other !== b && !other.hidden && !other.outline && inFootprint(probe,other.rings));
+    });
+  }
+  for (const face of mesh.faces) face.points = face.points.map(p => housePoint(plan,b.base,p));
+  sink.append(Float32Array.from(asMesh(mesh).vertices));
+  return true;
+}
+
 /** Whether a non-landmark classical-masonry building draws as a 3D classical temple or domed civic hall. */
 export function isClassicalMonument(b: MapBuilding): boolean {
   if ((b.rings[0]?.length ?? 0) < 3) return false;
@@ -57,29 +80,18 @@ export function drawClassicalMonument(sink: BackdropSink, map: CityMap, b: MapBu
     const pal = cityPalette(map.city);
     const seed = hashOf(b.index);
     const look = ancientLookFromColors(hexOf(pal.wallColor(b, seed)), hexOf(pal.roofColor(b, seed, true)), "#e2d7c2");
-    const m = citySolids(), out: number[] = [];
+    const m = citySolids();
+    m.finishes = modelPalette(map.city, b, look);
     if (b.use === "church") {
       if (b.roof === "dome") ancientTholosTemple(m, map, b, look);
       else ancientPodiumTemple(m, map, b, look);
     } else {
       ancientDomedHall(m, map, b, look);
     }
-    for (const { points, paint } of m.faces) {
-      const [r, g, bl] = paint.rgb;
-      const blue = paint.emissive ? (paint.selfLit ? -3 - bl : -1 - bl) : bl;
-      for (let i = 1; i + 1 < points.length; i++) {
-        for (const p of [points[0]!, points[i]!, points[i + 1]!]) {
-          out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, r, g, blue);
-        }
-      }
-    }
-    tris = new Float32Array(out);
+    tris = solidTriangles(m);
     monumentCache.set(b, tris);
   }
-  for (let i = 0; i < tris.length; i += 18) {
-    const pt = (k: number): Point3 => [tris[i + k]!, tris[i + k + 1]!, tris[i + k + 2]!];
-    sink.triangle(pt(0), pt(6), pt(12), [tris[i + 3]!, tris[i + 4]!, tris[i + 5]!]);
-  }
+  sink.append(tris);
 }
 
 /** Outward unit normal of footprint edge a->b, verified against building rings so projections never point inward. */
@@ -309,6 +321,7 @@ export function drawClassicalNearDetails(
     const outer = b.rings[0];
     if (!outer || outer.length < 3) continue;
     const start = sink.floats / 6;
+    if (map.city === "pompeii" && hasHousePlot(b)) continue;
     const seed = hashOf(b.index);
     const floorY = GROUND_Y + b.base;
     const height = b.top - b.base;

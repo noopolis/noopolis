@@ -1,4 +1,4 @@
-// Parsers and geometry helpers for baking Pompeii AD 79 from open PBMP / P-LOD (CC0 1.0)
+// Parsers and geometry helpers for baking Pompeii AD 79 from open PBMP / P-LOD (CC BY)
 // and OpenStreetMap (ODbL) extracts into packages/registry/cities/pompeii/.
 import { readFile } from "node:fs/promises";
 import { insideRing, type CityProjection, type LatLon } from "@noopolis/model";
@@ -13,6 +13,7 @@ export interface PbmpEntity {
   title: string;
   within: string;
   areaSqm: number;
+  components: P[][];
   ring: [number, number][]; // [lon, lat]
 }
 
@@ -68,6 +69,9 @@ export const REGIO_NAMES: Readonly<Record<string, { slug: string; name: string; 
 
 // Attested Pompeii landmarks mapped from PBMP property ids to canonical names and heights (in decimetres).
 export const PBMP_LANDMARKS: Readonly<Record<string, { name: string; use: BuildingUse; heightDm: number; roof: RoofShape }>> = {
+  "r8-i2-p3": { name: "Western Municipal Hall", use: "civic", heightDm: 100, roof: "gabled" },
+  "r8-i8-p10": { name: "Eastern Municipal Hall", use: "civic", heightDm: 100, roof: "gabled" },
+  "r7-i7-p29": { name: "Forum Holitorium", use: "civic", heightDm: 100, roof: "gabled" },
   "r7-i8-p1": { name: "Forum of Pompeii", use: "civic", heightDm: 95, roof: "flat" },
   "r8-i1-p1": { name: "Basilica of Pompeii", use: "civic", heightDm: 135, roof: "gabled" },
   "r7-i7-p32": { name: "Temple of Apollo", use: "church", heightDm: 120, roof: "gabled" },
@@ -123,11 +127,12 @@ export async function parsePbmpTtl(filePath: string): Promise<PbmpEntity[]> {
     const id = b.match(/^p-lod:(\S+)/)?.[1] ?? "";
     const label = b.match(/rdfs:label "([^"]+)"/)?.[1] ?? "";
     const desc = b.match(/p-lod:description "([^"]+)"/)?.[1] ?? "";
-    const title = b.match(/p-lod:plod-english-title "([^"]+)"/)?.[1] ?? "";
+    const title = (b.match(/p-lod:plod-english-title "([^"]+)"/)?.[1] ?? "").trim();
     const within = b.match(/p-lod:spatially-within p-lod:(\S+)/)?.[1] ?? "";
     const areaSqm = Number(b.match(/p-lod:surface-area ([0-9.e+-]+)/)?.[1] ?? 0);
     const geoBlock = b.match(/p-lod:geojson\s+([\s\S]*?)\s*(?:;|\.\s*$)/)?.[1];
     if (!geoBlock) continue;
+    const components: P[][] = [];
     let best: [number, number][] | undefined, bestArea = 0;
     for (const m of geoBlock.matchAll(/"((?:\\.|[^"])*)"/g)) {
       if (!m[1]) continue;
@@ -139,12 +144,13 @@ export async function parsePbmpTtl(filePath: string): Promise<PbmpEntity[]> {
           const outer = poly[0];
           if (!outer || outer.length < 3) continue;
           const ring = outer.map((c): [number, number] => [c[0] ?? 0, c[1] ?? 0]);
+          components.push(ring);
           const area = Math.abs(ringArea2(ring));
           if (area > bestArea) { best = ring; bestArea = area; }
         }
       } catch { /* skip malformed geometry */ }
     }
-    if (best) out.push({ id, label, desc, title, within, areaSqm, ring: best });
+    if (best) out.push({ id, label, desc, title, within, areaSqm, components, ring: best });
   }
   return out;
 }

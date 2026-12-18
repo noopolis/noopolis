@@ -1,5 +1,4 @@
-// GLSL3 helper chunks for Imperial Rome (AD 320, ancientMaterial == 1) and Classical Athens (c. 400 BC,
-// ancientMaterial == 2) wall and facade materials. Plain strings: no three.js import.
+// Walls for Rome (1), Athens (2) and Pompeii (3). See docs/cities/ancient-materials.md.
 // Sources:
 // - Rome AD 320 masonry: opus latericium / testaceum (3.5-5 cm thick flat Roman facing bricks with 1.5-2.5 cm
 //   pozzolana-lime mortar and periodic bipedales bonding courses), Constantinian opus vittatum mixtum (alternating
@@ -13,14 +12,49 @@
 //   assigned wall palette hue (terracotta -> brick/vittatum, buff/ochre -> lime plaster, pale stone -> ashlar).
 // - Exterior domestic pigment saturation in Classical Athens is poorly preserved; dado washes stay muted earth tones.
 
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
+
 export const ancientFacadeChunk = `
-// Distance-filtered material surface for Imperial Rome (1) and Classical Athens (2) facades.
+// Offset IDs keep negative diagonal courses distinct in rand's unsigned input.
+float hash(vec2 p) { return rand(17., floor(p.x) + 4096., floor(p.y) + 4096.); }
+${ancientFinishChunk}
+
+vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float fp) {
+  vec2 origin = fract(seed * vec2(.31, .53));
+  vec4 t = texture(ancientTile, p * .33 + origin);
+  vec4 sand = texture(ancientTile, p * 1.15 + origin);
+  float broad = texture(ancientTile, p * .14 + origin).g - .5;
+  float tooth = (sand.r - .5) * .15 + (t.r - .5) * .125;
+  float wash = (t.g - .5) * .20 + (sand.g - .5) * .12 + broad * .18;
+  float grain = 1. + wash + tooth;
+  float material = rand(seed, 9., 7.);
+  float up = p.y;
+  // Irregular lava and tuff rubble or small diamond-set tuff blocks in pale lime mortar.
+  bool exposed = style < .5 || style > 3.5 || material < .24;
+  if (exposed) {
+    vec3 stone = ancientRubble(p, sand.rg - .5, seed, material < .13 || material > .74, fp);
+    return mix(paint, stone * shade, .86) * (.96 + .14 * (t.g - .5) + tooth);
+  }
+  // Limewash over masonry. The narrow fillet follows the top of the earth-pigment dado.
+  float top = .42 + .12 * rand(seed, 13., 7.);
+  float fade = max(.004, fp * .5);
+  float line = 1. - smoothstep(.005, .006 + fade, abs(up - top - .022));
+  float dado = 1. - smoothstep(top - fade, top + fade, up + (sand.g - .5) * .012);
+  vec3 pigment = material > .78 ? vec3(.78,.51,.21) : vec3(.66,.27,.19);
+  vec3 lime = mix(paint, vec3(.88,.82,.71) * shade, .62);
+  vec3 wall = mix(lime, pigment * shade, max(dado, line * .73));
+  float damp = 1. - smoothstep(.02, .10 + .18 * t.g, up);
+  float eaves = smoothstep(roof - .24, roof, up);
+  return wall * grain * (1. - .27 * damp - .16 * eaves);
+}
 vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float style, float up, float roof) {
   float fp = max(footprint.x, footprint.y);
   float nearWall = 1.0 - smoothstep(0.06, 0.26, fp);
   float fineWall = 1.0 - smoothstep(0.025, 0.095, max(footprint.y, footprint.x * 0.45));
   if (nearWall <= 0.001) return paint;
 
+  if (finishKind > .5) return mix(paint, faceFinish(paint, finishKind, p, fp), nearWall);
+  if (ancientMaterial > 2.5) return mix(paint, pompeianWall(paint, p, seed, style, roof, fp), nearWall);
   bool isRome = ancientMaterial < 1.5;
   vec2 origin = fract(seed * vec2(0.31, 0.53));
   vec4 brickTex = texture(ancientTile, p / vec2(1.10, 0.96) + vec2(origin.x, 0.0));
@@ -135,4 +169,49 @@ vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float st
 
   return mix(paint, result, nearWall);
 }
+`;
+
+export const classicalOpeningsChunk = `
+  bool pompeii = ancientMaterial > 2.5;
+  if(classical){
+    if(pompeii && style < 3.5){
+      // Broad, lintelled tabernae below small high lights. Houses have mostly blind street walls.
+      if(k<.5){
+        taberna=style>1.5&&style<2.5;
+        door=!taberna&&rand(seed,col,91.)<.30;
+        lo=0.;hi=taberna?1.18:(door?1.04:0.);
+        hw=taberna?min(.50,.45*bay):min(.29,.34*bay);
+        shutterClosed=taberna&&rand(seed,col,31.)<.28;
+      }else{
+        hw=min(.15,.17*bay);lo=.50;hi=rand(seed,col,k+23.)<.54?.79:0.;
+      }
+    }else if(style<2.5){
+      // Classical multi-storey insula: wide arched street tabernae + smaller shuttered upper windows.
+      if(k<.5){
+        lo=0.;hi=1.32;hw=min(.43,.39*bay);taberna=true;arch=rand(seed,col,19.)<.82;
+        shutterClosed=rand(seed,col,31.)<.34;
+      }else{
+        hw=min(.16,.20*bay);lo=.28;hi=.86;arch=rand(seed,col,k+41.)<.18;
+        float wr=rand(seed,col,k+23.);
+        if(wr>.78){lo=1.;hi=0.;}
+        else{shutterClosed=wr<.24;shutterOpen=!shutterClosed&&wr<.68;}
+      }
+    }else if(style<3.5){
+      // Courtyard domus outer street wall: solid plastered/brick wall with framed timber fauces & sparse shuttered slits.
+      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.16;if(!door){lo=1.;hi=0.;}}
+      else{
+        hw=min(.13,.17*bay);lo=.50;hi=.88;
+        float dr=rand(seed,col,k+11.);
+        if(dr>.34){lo=1.;hi=0.;}
+        else{shutterClosed=dr<.14;shutterOpen=!shutterClosed;}
+      }
+    }else if(style<4.5){
+      hw=min(.36,.28*bay);lo=1.;hi=min(roof-1.,7.5);arch=true;
+    }else if(style<6.5){
+      // Warehouse: high narrow arched ventilation slits under relieving lintels.
+      hw=min(.14,.18*bay);lo=.52;hi=.96;arch=true;
+    }else{
+      hw=min(.20,.24*bay);lo=.28;hi=.88;
+    }
+
 `;

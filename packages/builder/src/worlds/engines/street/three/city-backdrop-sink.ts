@@ -2,8 +2,8 @@
 // earcut, the ten-float facade vertices of its walls and the seven-float ground vertices (ground-shader.ts) in
 // layers. Colours are 0 to 1, multiplied by a light factor the way city solids shade their faces.
 import { ShapeUtils, Vector2 } from "three";
-import { roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
-import type { Point2 } from "../../../shared/layout/index.ts";
+import { finishInk, roofInk, type RoofLay, type TileProp } from "../../../shared/three/index.ts";
+import type { AncientFinish, Point2 } from "../../../shared/layout/index.ts";
 
 export type Rgb = readonly [number, number, number];
 export type Point3 = readonly [number, number, number];
@@ -63,12 +63,12 @@ class Floats {
 
 // Ten-float facade vertices (facade-shader.ts): position, shaded colour, then along (bays), up, roof line and code.
 export class FacadeSink extends Floats {
-  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number): void {
+  vertex(x: number, y: number, z: number, [r, g, b]: Rgb, light: number, along: number, up: number, roof: number, code: number, finish?: AncientFinish): void {
     const i = this.reserve(10), d = this.data;
     d[i] = x;
     d[i + 1] = y;
     d[i + 2] = z;
-    d[i + 3] = Math.min(1, r * light);
+    d[i + 3] = finishInk(Math.min(1, r * light), finish);
     d[i + 4] = Math.min(1, g * light);
     d[i + 5] = Math.min(1, b * light);
     d[i + 6] = along;

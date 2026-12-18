@@ -1,5 +1,7 @@
+import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
+import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cabinFloor, houseboatPrism } from "../layout/city-canal-level.ts";
 import { roomColumns, windowRoomsByBuilding, type WindowRoom } from "../layout/city-map-window-rooms.ts";
@@ -7,10 +9,10 @@ import { cutAtColumns, inRedColumn } from "./city-backdrop-red-bays.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { ringArea, type AncientFinish, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
-import { hashOf, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { screenWalls } from "./city-backdrop-screens.ts";
@@ -18,7 +20,7 @@ import type { ScreenFront } from "../layout/city-map-screens.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import { drawPlatformRoof, resolveDataDrivenRoof, type PlatformRoof } from "./city-backdrop-roofs.ts";
 import { drawZakkyoBuildingDetails, modernFacadeStyle, zakkyoPitchedRoof, type ExposedEdge } from "./city-backdrop-zakkyo.ts";
-import { drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
+import { drawPompeiiHouse, drawClassicalBuildingDetails, drawClassicalMonument, isClassicalMonument } from "./city-backdrop-ancient.ts";
 import { drawAltbauFront, frontKind } from "./city-backdrop-altbau.ts";
 import { drawPortenoBuildingDetails, hasPortenoDressing, paintedFronts } from "./city-backdrop-porteno.ts";
 import { typologyOf } from "../layout/city-map-homes.ts";
@@ -50,7 +52,7 @@ interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
-  model?: RoofModel; covers?: RoofCovers;
+  model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   // A large building's walls under a stepped real roof: each run between two steps a plot of its own, in this colour.
   plots?: (seed: number) => Rgb;
   style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
@@ -67,7 +69,6 @@ const GABLE_AREA = 140;
 const PLOT_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
 const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = new Set(["pyramidal", "dome", "round"]);
-
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
 
 /** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
@@ -135,6 +136,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const kept = shells.get(building);
   if (kept && kept.outline === outline && kept.city === city && kept.maxTop === maxTop) return kept.shell;
   const shell = shellFor(building, outline, city, maxTop);
+  const facing = buildingFinishes(city, outline)?.parts?.facing;
+  if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -229,15 +232,16 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
   const altbau = !!cityStreetscape(city)?.altbauFronts;
   const recordFlat = (index: number, fn: () => void): void => {
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
-    fn();
-    walled.spans?.set(index, [flats, sink.floats / 6, facades, facades]);
+    fn(); walled.spans?.set(index, [flats, sink.floats / 6, facades, facades]);
   };
-  const plain = owned.filter((b) => {
-    const whole = map && landmarkOwner(map, b, outlineOf(b));
-    if (whole && map) { if (drawsLandmark(b, whole)) recordFlat(b.index, () => drawLandmark(sink, map, whole)); return false; }
-    if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); return false; }
-    return true;
-  });
+  const plain: MapBuilding[] = [];
+  for (let i = 0, special = 0; i < owned.length; i++) {
+    const b = owned[i]!, whole = map && landmarkOwner(map, b, outlineOf(b));
+    if (whole && map) { if (drawsLandmark(b, whole)) { recordFlat(b.index, () => drawLandmark(sink, map, whole)); if (++special % 2 === 0) yield; } continue; }
+    if (city === "pompeii" && pompeiiHouse(b)) { recordFlat(b.index, () => drawPompeiiHouse(sink, b, false)); if (++special % 3 === 0) yield; continue; }
+    if (classical && map && isClassicalMonument(b)) { recordFlat(b.index, () => drawClassicalMonument(sink, map, b)); if (++special % 2 === 0) yield; continue; }
+    plain.push(b);
+  }
   const { drawn, party } = yield* dressedShellsInSteps(plain, around, outlineOf, map, options.keepPartyWalls);
   const signatureRed = cityPalette(map?.city).signatureRedWindows, rooms = signatureRed && map ? windowRoomsByBuilding(map) : undefined;
   let work = 0;
@@ -247,7 +251,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const covered = walls(walled, s, party, signatureRed, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
@@ -292,7 +296,7 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
   rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
@@ -345,14 +349,12 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (exposed && ri === 0) {
         screen?.(a, b, i);
         if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
-        else if (!signatureRed && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+        else if (!omitNeon && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }
     }
   });
   return coveredOuter;
 }
-
-
 
 function* roof(sink: BackdropSink, facades: FacadeSink, shell: Shell, coveredOuter?: Uint8Array): WorkSteps<void> {
   const { model } = shell;

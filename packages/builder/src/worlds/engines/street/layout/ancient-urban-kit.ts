@@ -6,6 +6,7 @@ import {
 import { ancientColumn, ancientDomedHall, ancientPodiumTemple, ancientTholosTemple, type AncientLook } from "./ancient-building-kit.ts";
 import { facing, retainingPlinth } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { ancientFinishes } from "./ancient-finishes.ts";
 import { CITY_UNIT } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
 import { drawRidgeRoof, ridgeOver } from "./city-map-roofs.ts";
@@ -232,6 +233,7 @@ function drawClassicalFacade(
   const lift = map.hasTerrain ? GROUND_Y : 0;
   const base = piece.base + lift;
   const height = eave - base;
+  const campanian = ancientFinishes(map.city)?.profile === 3;
   const isCourtyard = piece.rings.length > 1;
   const isDomus = isCourtyard && b.use === "house";
   const isInsula = style === "roman" && !isCourtyard && (b.use === "house" || b.use === "shop") && height >= INSULA_MIN_H;
@@ -297,6 +299,16 @@ function drawClassicalFacade(
         if (y0 < party + 0.05 || y0 + h > eave + 0.05 || h < 0.45) continue;
         if (k === 0 && door && Math.hypot(at[0] - door[0], at[1] - door[1]) < 0.75) continue;
         const r = hash(seed, i * 31 + col, k);
+        if (campanian) {
+          if (k === 0 && b.use === "shop") {
+            trabeatedOpening(m, at, u, n, y0, y0 + Math.min(1.18, h * .85), Math.min(.50, .45 * bay),
+              look.stone, look.timber, look.dark, r < .28 ? look.shutter : undefined);
+          } else if (k > 0 && r < .54) {
+            const hw = Math.min(.15, .17 * bay);
+            trabeatedOpening(m, at, u, n, y0 + h * .42, y0 + h * .67, hw, look.timber, look.timber, look.dark, undefined);
+          }
+          continue;
+        }
         if (isDomus || (style === "attic" && b.use === "house")) {
           if (k === 0) continue;
           if (r > 0.36) continue;

@@ -1,14 +1,14 @@
 // Bakes Pompeii (AD 79) in-city DEM terrain (`terrain`) and true-scale regional far horizon (`horizon`):
-// - In-city terrain: real Copernicus/SRTM Terrarium DEM over Pompeii's sloping volcanic lava spur (~10 m ASL
-//   at Porta Stabia rising to ~43 m ASL at Porta Vesuvio / Castellum Aquae), datum = 0 m ASL.
+// - In-city terrain from INGV TINITALY 1.1. Regional relief from EU-DEM and SRTM.
 // - Far horizon: pre-AD 79 Mount Vesuvius / Monte Somma at its real measured place (40.8225 N, 14.4265 E;
 //   9.52 km NNW, bearing 326.6 deg from centre; 1,900 m ASL per Cioni, Santacroce & Sbrana 1999, Bulletin of
 //   Volcanology 60:207-222, and Strabo Geography 5.4.8), plus the attested AD 79 Sarno River channel and Bay
 //   of Naples shoreline (Pescatore et al. 2001; Stefani & Di Maio 2003; Cinque & Irollo 2004).
+import { pompeiiTerrain } from "./city-map-bake-pompeii-dtm.ts";
 import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { CITY_UNIT, insideRing, type CityProjection } from "@noopolis/model";
-import { encodeHorizon, encodeRun, encodeTerrain, type CityHorizonFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { encodeHorizon, encodeRun, type CityHorizonFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { bakePompeiiAgerFeatures } from "./city-map-bake-pompeii-ager.ts";
 
 interface DecodedPng { width: number; height: number; bpp: number; data: Uint8Array }
@@ -180,38 +180,6 @@ function coastXAtZ(z: number, coastPts: readonly (readonly [number, number])[]):
   return coastPts.at(-1)![0];
 }
 
-function bareEarthSmooth(grid: number[][]): number[][] {
-  const rows = grid.length, cols = grid[0]?.length ?? 0;
-  const pct = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      const vals: number[] = [];
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          vals.push(grid[Math.max(0, Math.min(rows - 1, r + dr))]![Math.max(0, Math.min(cols - 1, c + dc))]!);
-        }
-      }
-      vals.sort((a, b) => a - b);
-      pct[r]![c] = vals[3]!;
-    }
-  }
-  const out = Array.from({ length: rows }, () => new Array<number>(cols).fill(0));
-  for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
-      let sum = 0, wSum = 0;
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          const w = dr === 0 && dc === 0 ? 4 : dr === 0 || dc === 0 ? 2 : 1;
-          sum += pct[Math.max(0, Math.min(rows - 1, r + dr))]![Math.max(0, Math.min(cols - 1, c + dc))]! * w;
-          wSum += w;
-        }
-      }
-      out[r]![c] = sum / wSum;
-    }
-  }
-  return out;
-}
-
 export async function bakePompeiiTerrainAndHorizon(
   demDir: string,
   proj: CityProjection,
@@ -220,25 +188,7 @@ export async function bakePompeiiTerrainAndHorizon(
 ): Promise<{ terrain: { cols: number; rows: number; heights: number[] }; horizon: CityHorizonFile }> {
   const dem = await loadTerrariumDem(demDir, 12, [[2212, 1538], [2212, 1539], [2213, 1538], [2213, 1539]]);
 
-  // 1. In-city DEM terrain over cityBounds (datum = 0 m ASL; Pompeii lava spur ~10 m S to ~43 m N).
-  const [left, right, near, far] = cityBounds;
-  const tCols = 64, tRows = 52;
-  const rawCity = Array.from({ length: tRows }, (_, r) => {
-    const z = near + ((far - near) * r) / (tRows - 1);
-    return Array.from({ length: tCols }, (_, c) => {
-      const x = left + ((right - left) * c) / (tCols - 1);
-      const [lat, lon] = proj.unproject(x, z);
-      // Sample Copernicus/SRTM Terrarium DEM, clamped to attested archaeological lava spur range (8 m to 45 m ASL).
-      const raw = dem.elevationAt(lat, lon);
-      return Math.max(8, Math.min(45, raw));
-    });
-  });
-  const smoothCity = bareEarthSmooth(rawCity);
-  const cityDm: number[] = [];
-  for (let r = 0; r < tRows; r++) {
-    for (let c = 0; c < tCols; c++) cityDm.push(Math.round(smoothCity[r]![c]! * 10));
-  }
-  const terrain = encodeTerrain(tCols, tRows, cityDm);
+  const terrain = pompeiiTerrain(demDir, proj, cityBounds);
 
   // 2. Far regional horizon (true 1:1 world coordinates, ~16.8 km x 15.8 km, datum = 0 m ASL).
   const hBounds: readonly [number, number, number, number] = [-4600, 2400, -4900, 1700];

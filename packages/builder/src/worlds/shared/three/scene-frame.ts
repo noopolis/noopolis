@@ -4,6 +4,7 @@
 // meshes; the renderer only uploads and draws it.
 import type { AxisView, Vec3 } from "./axis-camera.ts";
 import type { LightMap, MapTile } from "./map-tiles.ts";
+import type { PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";
 import type { TreeFrame } from "./tree-field.ts";
 import type { BodyGait, Palette, SkyFrame, SkyLight, MoonLight, SunLight } from "../layout/index.ts";
 
@@ -139,6 +140,9 @@ export interface HorizonDraw {
   readonly reach: number;
 }
 
+// Roman, Attic and Pompeian materials share one texture.
+export type AncientMaterial = 1 | 2 | 3;
+
 // The backdrop's tiles in view, those dropped since the last frame, and the buildings drawn as ghosts after the
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
@@ -151,13 +155,14 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   sunken?: SunkenWater;
   facadeMode?: number;
-  ancientMaterial?: 1 | 2;
+  ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;
   horizon?: HorizonDraw | null;
   // The trees it draws as instances this frame (tree-field.ts).
   trees?: TreeFrame | null;
+  paintings?: PaintingAtlasSpec;
 }
 
 // Modern street finishes and the plane reflecting the mapped facades.

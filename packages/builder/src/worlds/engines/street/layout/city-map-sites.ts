@@ -22,7 +22,8 @@ const grounded = (map: CityMap, b: MapBuilding): boolean =>
   b.base - (map.hasTerrain ? map.groundOffset(b.centre[0], b.centre[1]) : 0) < 1;
 
 export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, descriptions: (place: CityPlace) => string,
-  mapArea?: MapArea, chosen: (place: CityPlace) => number | undefined = () => undefined): Map<string, MapSite> {
+  mapArea?: MapArea, chosen: (place: CityPlace) => number | undefined = () => undefined,
+  at: (place: CityPlace) => readonly [number, number] | undefined = () => undefined): Map<string, MapSite> {
   const sites = new Map<string, MapSite>(), taken = new Set<number>(), anchors = city.definition.anchors;
   // Inside the society's area, when it has one.
   const area = mapArea && areaRing(city, mapArea), within = (p: Point2): boolean => !area || insideArea(area, p);
@@ -77,14 +78,39 @@ export function mapSites(city: City, map: CityMap, places: Iterable<CityPlace>, 
   for (const place of list) {
     if (sites.has(place.id)) continue;
     const anchor = anchors[place.id];
-    if (anchor && "cover" in anchor) {
+    if (!anchor) continue;
+    if ("cover" in anchor) {
       const cover = covers.get(anchor.cover);
       if (cover && within(ringCentre(cover.rings[0] ?? []))) sites.set(place.id, { place, cover, ring: cover.rings[0] ?? [] });
       continue;
     }
-    const building = !anchor ? named.get(place.name) : "building" in anchor ? named.get(anchor.building)
+    const building = "building" in anchor ? named.get(anchor.building)
       : "at" in anchor ? standingOn(city.projection.point(anchor.at)) : byAddress(anchor.street, anchor.number);
     if (building && !taken.has(building.index)) claim(place, building);
+  }
+  // Real parcel coordinates (lat, lon) bind directly to the containing building, immune to building index shifts.
+  for (const place of list) {
+    if (sites.has(place.id)) continue;
+    const coords = at(place);
+    if (!coords) continue;
+    const building = standingOn(city.projection.point([coords[0], coords[1]]));
+    if (building) claim(place, building);
+  }
+  for (const place of list) {
+    if (sites.has(place.id)) continue;
+    const building = named.get(place.name);
+    if (building && !taken.has(building.index)) claim(place, building);
+  }
+  // When a parcel at `mapAt` is hidden or not yet baked, claim the nearest untaken building within 15 units (36 m).
+  for (const place of list) {
+    if (sites.has(place.id)) continue;
+    const coords = at(place);
+    if (!coords) continue;
+    const [x, z] = city.projection.point([coords[0], coords[1]]);
+    const near = map.buildingsNear(x, z, 15)
+      .filter((b) => !b.hidden && b.partOf === undefined && !b.outline && grounded(map, b) && !taken.has(b.index) && within(b.centre))
+      .sort((a, b) => Math.hypot(a.centre[0] - x, a.centre[1] - z) - Math.hypot(b.centre[0] - x, b.centre[1] - z) || a.index - b.index);
+    if (near[0]) claim(place, near[0]);
   }
   for (const place of list) {
     if (sites.has(place.id)) continue;

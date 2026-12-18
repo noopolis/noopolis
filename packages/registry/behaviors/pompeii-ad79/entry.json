@@ -2,7 +2,7 @@
   "kind": "behavior",
   "slug": "pompeii-ad79",
   "name": "Pompeii AD 79",
-  "description": "Ancient Pompeian urban movement: pedestrians rule the Forum and stepped lanes, supply carts and ox-wagons follow attested one-way streets and avoid blocked civic squares, and daily life follows Roman daylight hours.",
+  "description": "Ancient Pompeian urban movement: pedestrians rule the Forum and stepped lanes, supply carts and ox-wagons follow attested one-way streets and avoid blocked civic squares, and daily life spans Roman daylight hours plus modest night tavern, watch and freight traffic.",
   "version": "0.1.0",
   "order": 21,
   "tags": [

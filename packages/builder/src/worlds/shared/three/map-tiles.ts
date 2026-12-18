@@ -1,15 +1,9 @@
-// A real map around a scene, drawn as a quadtree of square tiles in levels of detail. Each level splits the map into
-// tiles of its own size (each a half or a quarter of the coarser one's, from the same corner) and draws between two
-// zooms; a level that stands in for a finer one draws its tile while any of that tile's children in view is still
-// missing, so the map never shows a hole. The painter keeps one MapTiles per source and asks it each frame for the
-// tiles in view: it culls tiles whose box leaves the canvas, builds the missing ones nearest the middle of the screen
-// first within a time slice, and keeps the built ones in a least-recently-drawn set under a vertex budget. Each
-// tile's vertex arrays go to the renderer once; the tiles it drops are handed back so the renderer frees their GPU
-// buffers at once. A source may stream its map in: a tile it cannot build yet is pending, and the coarser tile that
-// stands in for it draws until it can. No DOM and no three.js.
+// Real-map quadtree of square tiles in levels of detail (no DOM, no three.js).
+// Culls offscreen tiles, builds missing ones near center within a time slice, evicts LRU under a vertex budget,
+// and draws coarser stand-in tiles while finer children are pending or building.
 import type { AxisView, Vec3 } from "../layout/index.ts";
 import type { WorkSteps } from "../../core/index.ts";
-import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, type TileBox } from "./map-tiles-view.ts";
+import { casterView, castsIntoView, EyeTiles, parallelDistance, viewFootprint, visibleChildren, type TileBox } from "./map-tiles-view.ts";
 import { viewMeshShare } from "./impostor-view.ts";
 import { TileFades } from "./map-tiles-fade.ts";
 import { MapTile, Resident, TileBuilds, type TileData } from "./map-tile.ts";
@@ -41,11 +35,12 @@ export interface TileLevel {
   // Canvas pixels per unit from which, and up to which, the level draws.
   readonly from: number;
   readonly until?: number;
+  readonly maxEyeY?: number;
   // The coarser level whose tile draws in place of its children here until all of them in view are built.
   readonly standIn?: number;
   // The lowest and highest y anything in a tile reaches, for culling.
-  readonly floor: number;
-  readonly ceiling: number;
+  readonly floor: number; readonly ceiling: number;
+  readonly indoor?: boolean;
   // The ground a tile's drawing covers (its square and whatever overhangs it), or null when it draws nothing.
   box(column: number, row: number): TileBox | null;
   // The same drawing for the same tile every time, and optionally the same in steps, which the frames' slices share.
@@ -203,6 +198,7 @@ export class MapTiles {
           }
         }
       }
+      if (eye && level.maxEyeY !== undefined && (eye.eye[1] ?? 0) > level.maxEyeY) return;
       if (farthest < level.from || nearest >= (level.until ?? Infinity)) return;
       const visible = this.visible(index, view);
       levels.add(index);
@@ -219,28 +215,23 @@ export class MapTiles {
       // Children grouped by the parent tile that stands in for them, nearest first.
       const families = new Map<number, number[]>();
       for (const key of visible) {
-        const parent = this.parent(key, level.standIn);
-        const family = families.get(parent);
-        if (family) family.push(key);
-        else families.set(parent, [key]);
+        const parent = this.parent(key, level.standIn), family = families.get(parent);
+        if (family) family.push(key); else families.set(parent, [key]);
       }
-      for (const [parent, children] of families) {
+      for (const [parent, raw] of families) {
+        const prev = drawn.get(parent);
+        const children = eye && prev ? this.childrenOf(parent, index, level.standIn, view, raw) : raw;
+        for (const key of children) seen.add(key);
         const built = children.map(use);
         if (built.every(Boolean)) {
+          if (prev) { tiles.delete(prev); drawn.delete(parent); seen.delete(parent); }
           built.forEach((tile, i) => draw(children[i]!, tile));
           continue;
         }
         const stand = this.boxOf(parent) ? use(parent) : undefined;
         if (stand) draw(parent, stand);
-        else {
-          built.forEach((tile, i) => draw(children[i]!, tile));
-          if (this.boxOf(parent)) first.push(parent);
-        }
-        children.forEach((key, i) => {
-          if (built[i]) return;
-          if (this.isPending(key)) this.waiting++;
-          else later.push(key);
-        });
+        else { built.forEach((tile, i) => draw(children[i]!, tile)); if (this.boxOf(parent)) first.push(parent); }
+        children.forEach((key, i) => { if (!built[i]) { if (this.isPending(key)) this.waiting++; else later.push(key); } });
       }
     });
     // Camera tiles and their stand-ins take priority. Extra casters share the cache and build
@@ -281,7 +272,8 @@ export class MapTiles {
       const took = this.now() - began; this.worst = Math.max(this.worst, took);
       // A tile built in steps whose slice ran out goes on in the next frame.
       if (!data) { spent = true; this.waiting++; continue; }
-      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, this.source.levels[level]!.until);
+      const spec = this.source.levels[level]!;
+      const held = new Resident(level, column, row, data, this.source.groundFloats ?? 7, frame, spec.until, !!spec.indoor);
       this.typical = this.builds ? this.typical * .8 + took * .2 : took;
       this.builds++;
       made++;
@@ -355,9 +347,14 @@ export class MapTiles {
   // The key of the tile of level `to` holding a tile's middle.
   private parent(key: number, to: number): number {
     const from = Math.floor(key / LEVEL), place = key % LEVEL, { columns } = this.grids[from]!;
-    const size = this.source.levels[from]!.size, parent = this.source.levels[to]!.size;
-    const column = Math.floor((place % columns + 0.5) * size / parent), row = Math.floor((Math.floor(place / columns) + 0.5) * size / parent);
-    return to * LEVEL + row * this.grids[to]!.columns + column;
+    const ratio = this.source.levels[from]!.size / this.source.levels[to]!.size;
+    return to * LEVEL + Math.floor((Math.floor(place / columns) + 0.5) * ratio) * this.grids[to]!.columns + Math.floor((place % columns + 0.5) * ratio);
+  }
+  private childrenOf(parent: number, child: number, from: number, view: AxisView, fallback: number[]): number[] {
+    const { floor, ceiling, size } = this.source.levels[child]!, { columns, rows } = this.grids[child]!;
+    const place = parent % LEVEL, pCols = this.grids[from]!.columns, ratio = Math.max(1, Math.round(this.source.levels[from]!.size / size));
+    const found = visibleChildren(view, place % pCols, Math.floor(place / pCols), ratio, columns, rows, child * LEVEL, floor, ceiling, k => this.boxOf(k));
+    return found.length ? found : fallback;
   }
 
   private boxOf(key: number): TileBox | null {

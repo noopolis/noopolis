@@ -46,7 +46,9 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
     const city = drawn.mapCity, overview = cityOverview(city);
-    const backdrop = cityBackdrop(map, drawn.mapSkip, { framed: !!(overview || drawn.frame || drawn.mapArea) });
+    const backdrop = cityBackdrop(map, drawn.mapSkip, {
+      framed: !!(overview || drawn.frame || drawn.mapArea), interiors: drawn.mapInteriors,
+    });
     if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
     drawn.mesh.backdrop = overview
