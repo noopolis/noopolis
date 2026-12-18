@@ -97,6 +97,8 @@ export interface PlaceFrame {
   wells?: readonly OpenWell[] | undefined;
   // Floors laid out open: their rooms share one space, with no walls between them (a café round a tower's core).
   openFloors?: readonly number[] | undefined;
+  // When true, suppresses generic cutaway outer wall stubs (used by landmarks drawing their own doorway-split walls).
+  noStubs?: boolean | undefined;
   // Generic vertical links (lifts) serving subsets of floors in this building.
   lifts?: readonly VerticalLink[] | undefined;
   // Default destination floor for visitors/guests who are not assigned to a specific room (defaults to 0).

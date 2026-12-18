@@ -2,7 +2,7 @@
 import { orientedBox } from "../../../shared/layout/index.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { boxOf, type MapBuilding } from "./city-map-data.ts";
-import { room } from "./city-map-rooms.ts";
+import { romanStaffRooms, room } from "./city-map-rooms.ts";
 import {
   APOLLO_TOP, BASILICA_TOP, CURIA_TOP, EUMACHIA_TOP, JUPITER_TOP, MACELLUM_TOP,
   drawBasilica, drawEumachia, drawMacellum, drawTempleOfApollo, drawTempleOfJupiter,
@@ -46,7 +46,7 @@ const TEMPLE_OF_JUPITER: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("nave", "Cella of the Capitoline Triad"), ...own.flat()]],
+      floors: [[room("chapel", "Cella of the Capitoline Triad"), ...romanStaffRooms(own, "Priests' Chamber")]],
       spare: cycle([["chapel", "Pronaos"], ["storage", "Aerarium Vault"], ["chapel", "Juno Niche"], ["chapel", "Minerva Niche"]]),
       storeys: 1, eave: 5.5, axis, hall: { width: Math.min(8, width * 0.55), through: b.centre },
       finish: pompeiiCivicFinish, what: "Temple of Jupiter (Capitolium) presiding over the northern Forum",
@@ -60,7 +60,7 @@ const BASILICA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("council", "Tribunal"), room("meeting", "Central Nave"), ...own.flat()]],
+      floors: [[room("council", "Tribunal"), room("meeting", "Central Hall"), ...romanStaffRooms(own, "Tabularium")]],
       spare: cycle([["meeting", "North Aisle"], ["meeting", "South Aisle"], ["archive", "Legal Records"], ["reception", "Chalcidicum"]]),
       storeys: 1, eave: 5.2, axis, hall: { width: Math.min(10, width * 0.52), through: b.centre },
       finish: pompeiiCivicFinish, what: "Basilica of Pompeii: civic law court and commercial exchange",
@@ -74,7 +74,7 @@ const TEMPLE_OF_APOLLO: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("nave", "Cella of Apollo"), ...own.flat()]],
+      floors: [[room("chapel", "Cella of Apollo"), ...romanStaffRooms(own, "Priests' Chamber")]],
       spare: cycle([["chapel", "East Portico"], ["chapel", "West Portico"], ["storage", "Priests' Sacristy"]]),
       storeys: 1, eave: 4.5, axis, hall: { width: Math.min(8, width * 0.45), through: b.centre },
       finish: pompeiiCivicFinish, what: "Sanctuary and peripteral Temple of Apollo beside the Forum",
@@ -88,7 +88,7 @@ const EUMACHIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("meeting", "Fullers' Court"), room("reception", "Chalcidicum"), ...own.flat()]],
+      floors: [[room("meeting", "Fullers' Court"), room("reception", "Chalcidicum"), ...romanStaffRooms(own, "Guild Chamber")]],
       spare: cycle([["storage", "Cryptoporticus"], ["meeting", "Apse of Concordia"], ["shop-floor", "Wool Exchange"]]),
       storeys: 1, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
       finish: pompeiiCivicFinish, what: "Building of Eumachia: monumental hall of the fullers' guild",
@@ -102,7 +102,7 @@ const MACELLUM: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("shop-floor", "Tholos Fish Market"), room("shop-floor", "Forum Tabernae"), ...own.flat()]],
+      floors: [[room("shop-floor", "Tholos Fish Market"), room("shop-floor", "Forum Tabernae"), ...romanStaffRooms(own, "Market Chamber")]],
       spare: cycle([["shop-floor", "Meat & Produce Stall"], ["chapel", "Imperial Cult Shrine"], ["storage", "Provisions Store"]]),
       storeys: 1, eave: 3.8, axis, hall: { width: Math.min(9, width * 0.48), through: b.centre },
       finish: pompeiiCivicFinish, what: "Macellum: Pompeii's principal food market with central tholos",
@@ -116,8 +116,8 @@ const CURIA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("council", "Ordo Decurionum Hall"), room("archive", "Tabularium"), ...own.flat()]],
-      spare: cycle([["office", "Duoviri Office"], ["office", "Aediles' Desk"], ["archive", "Public Rolls"]]),
+      floors: [[room("council", "Ordo Decurionum Hall"), room("archive", "Tabularium"), ...romanStaffRooms(own, "Curia Chamber")]],
+      spare: cycle([["archive", "Duoviri Chamber"], ["archive", "Aediles' Tabularium"], ["archive", "Public Rolls"]]),
       storeys: 1, eave: 4.2, axis, hall: { width: Math.min(7, width * 0.52), through: b.centre },
       finish: pompeiiCivicFinish, what: "Curia of Pompeii: council chamber of the decuriones",
       fixtures: basilicaFixtures,
@@ -130,7 +130,7 @@ const THERMAE: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("living", "Palaestra"), room("bath", "Frigidarium"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...own.flat()]],
+      floors: [[room("living", "Palaestra"), room("bath", "Frigidarium"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...romanStaffRooms(own, "Bath Attendants")]],
       spare: cycle([["reception", "Apodyterium"], ["bath", "Women's Bath"], ["storage", "Praefurnium Furnace"]]),
       storeys: 1, eave: 4.0, axis, hall: { width: Math.min(9, width * 0.4), through: b.centre },
       finish: pompeiiBathsFinish, what: "Public Roman Thermae with palaestra, frigidarium, tepidarium and caldarium",
@@ -144,7 +144,7 @@ const AMPHITHEATRE: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("meeting", "Arena Floor"), room("reception", "Spectator Cavea"), ...own.flat()]],
+      floors: [[room("meeting", "Arena Floor"), room("reception", "Spectator Cavea"), ...romanStaffRooms(own, "Munera Chamber")]],
       spare: cycle([["passage", "North Vomitorium"], ["passage", "South Vomitorium"], ["storage", "Gladiator Spoil Room"]]),
       storeys: 1, eave: 5.8, axis, hall: { width: Math.min(18, width * 0.55), through: b.centre },
       finish: pompeiiCivicFinish, what: "Amphitheatre of Pompeii: 20,000-seat stone arena for munera games",
@@ -158,7 +158,7 @@ const PALAESTRA: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("living", "Exercise Yard"), room("bath", "Central Natatio"), ...own.flat()]],
+      floors: [[room("living", "Exercise Yard"), room("bath", "Central Natatio"), ...romanStaffRooms(own, "Palaestra Chamber")]],
       spare: cycle([["passage", "North Portico"], ["passage", "West Portico"], ["storage", "Athletic Gear Room"]]),
       storeys: 1, eave: 3.0, axis, hall: { width: Math.min(16, width * 0.5), through: b.centre },
       finish: pompeiiCivicFinish, what: "Palaestra Grande: colonnaded athletic ground with swimming pool",
@@ -172,7 +172,7 @@ const LARGE_THEATRE: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("meeting", "Orchestra & Stage"), room("reception", "Cavea Seating"), ...own.flat()]],
+      floors: [[room("meeting", "Orchestra & Stage"), room("reception", "Cavea Seating"), ...romanStaffRooms(own, "Theatre Chamber")]],
       spare: cycle([["storage", "Scaenae Frons Backstage"], ["passage", "Parodos Entry"]]),
       storeys: 1, eave: 4.8, axis, hall: { width: Math.min(14, width * 0.5), through: b.centre },
       finish: pompeiiCivicFinish, what: "Large Theatre of Pompeii: semicircular stone cavea and scaenae frons",
@@ -186,7 +186,7 @@ const ODEON: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("meeting", "Covered Auditorium"), ...own.flat()]],
+      floors: [[room("meeting", "Covered Auditorium"), ...romanStaffRooms(own, "Odeon Chamber")]],
       spare: cycle([["reception", "Marble Stage"], ["passage", "Acoustic Gallery"]]),
       storeys: 1, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.5), through: b.centre },
       finish: pompeiiCivicFinish, what: "Odeon (Theatrum Tectum): roofed acoustic theatre for music and poetry",
@@ -200,7 +200,7 @@ const QUADRIPORTICUS: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("living", "Training Courtyard"), room("workshop", "Armory & Practice"), ...own.flat()]],
+      floors: [[room("living", "Training Courtyard"), room("workshop", "Armory & Practice"), ...romanStaffRooms(own, "Barracks Chamber")]],
       spare: cycle([["bedroom", "Gladiator Cell"], ["kitchen", "Barracks Mess"], ["storage", "Weapons Rack"]]),
       storeys: 1, eave: 3.0, axis, hall: { width: Math.min(14, width * 0.52), through: b.centre },
       finish: pompeiiWorkshopFinish, what: "Quadriporticus of the Theatres (Ludus Gladiatorius barracks)",
@@ -269,7 +269,7 @@ const CASTELLUM_AQUAE: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("workshop", "Aqueduct Sluice Chamber"), ...own.flat()]],
+      floors: [[room("workshop", "Aqueduct Sluice Chamber"), ...romanStaffRooms(own, "Aquarius Chamber")]],
       spare: cycle([["storage", "Lead Pipe Valve Room"], ["storage", "Settling Basin"]]),
       storeys: 1, eave: 3.6, axis, hall: { width: Math.min(4, width * 0.55), through: b.centre },
       finish: pompeiiWorkshopFinish, what: "Castellum Aquae: Aqua Augusta water distributor feeding Pompeii's fountains",
@@ -283,7 +283,7 @@ const BAKERY_MODESTUS: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("workshop", "Mill Court"), room("kitchen", "Bread Oven"), room("shop-floor", "Loaf Counter"), ...own.flat()]],
+      floors: [[room("workshop", "Mill Court"), room("kitchen", "Bread Oven"), room("shop-floor", "Loaf Counter"), ...romanStaffRooms(own, "Pistrinum Chamber")]],
       spare: cycle([["storage", "Grain Store"], ["storage", "Mule Stall"], ["bedroom", "Baker's Quarters"]]),
       storeys: 1, eave: 2.9, axis, hall: { width: Math.min(6, width * 0.45), through: b.centre },
       finish: pompeiiWorkshopFinish, what: "Bakery of Modestus (VII.1.36): rotary lava mills and domed brick bread oven",
@@ -297,7 +297,7 @@ const FULLONICA_STEPHANUS: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("workshop", "Fulling & Rinsing Court"), room("shop-floor", "Cloth Press Front"), ...own.flat()]],
+      floors: [[room("workshop", "Fulling & Rinsing Court"), room("shop-floor", "Cloth Press Front"), ...romanStaffRooms(own, "Fullonica Chamber")]],
       spare: cycle([["storage", "Fuller's Earth Store"], ["living", "Atrium Basin"], ["bedroom", "Upper Drying Loft"]]),
       storeys: 1, eave: 3.0, axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
       finish: pompeiiWorkshopFinish, what: "Fullonica of Stephanus (I.6.7): cloth laundering basins and drying pergula",
@@ -311,7 +311,7 @@ const THERMOPOLIUM_PLACIDUS: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("shop-floor", "Thermopolium Dolia Counter"), room("kitchen", "Back Hearth"), ...own.flat()]],
+      floors: [[room("shop-floor", "Thermopolium Dolia Counter"), room("kitchen", "Back Hearth"), ...romanStaffRooms(own, "Taberna Chamber")]],
       spare: cycle([["living", "Rear Triclinium"], ["storage", "Wine Amphora Cellar"], ["bedroom", "Innkeeper's Room"]]),
       storeys: 1, eave: 2.9, axis, hall: { width: Math.min(5, width * 0.45), through: b.centre },
       finish: pompeiiInteriorFinishes["taberna-house"]!,
@@ -326,7 +326,7 @@ const CITY_GATE: MapLandmark = {
   plan(_map, b, own) {
     const { axis, width } = axisOf(b);
     return {
-      floors: [[room("passage", "Vaulted Gate Passage"), room("reception", "Toll & Watch Bastion"), ...own.flat()]],
+      floors: [[room("passage", "Vaulted Gate Passage"), room("reception", "Toll & Watch Bastion"), ...romanStaffRooms(own, "Gate Watch")]],
       spare: cycle([["storage", "Guard Chamber"], ["passage", "Rampart Walk"]]),
       storeys: 1, eave: 3.6, axis, hall: { width: Math.min(4, width * 0.5), through: b.centre },
       finish: pompeiiWorkshopFinish, what: "Fortified Pompeian city gate with vaulted passage and watch bastions",
@@ -340,7 +340,7 @@ function civic(draw: MapLandmark["draw"], name: string): MapLandmark {
     draw, top: 5.8, noRoofName: true, bounds: plazaBounds,
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
-      return { floors: [[room("meeting", name), ...own.flat()]], spare: cycle([["storage", "Store"]]),
+      return { floors: [[room("meeting", name), ...romanStaffRooms(own, "Civic Chamber")]], spare: cycle([["storage", "Store"]]),
         storeys: 1, eave: 3.2, axis, hall: { width: width * .4, through: b.centre },
         fill: false, openFloors: [0], finish: pompeiiCivicFinish, what: name, fixtures: () => [] };
     },

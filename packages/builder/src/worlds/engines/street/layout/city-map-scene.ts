@@ -12,7 +12,7 @@ import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
 import { forumPoint } from "./pompeii-forum-frame.ts";
-import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
+import { drawAncientDoor, drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
 import { hull, innerBox, ringCentre } from "./city-map-plane.ts";
 import { findCityById } from "./city-registry.ts";
 import { WAY_TUNNEL } from "./city-map-format.ts";
@@ -55,7 +55,8 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id, site.building.index);
-      else if (!(landmark && map.city === "pompeii")) drawDoor(mesh, face.at, face.normal, .31 + baseLift);
+      else if (map.city === "pompeii") { if (!landmark) drawAncientDoor(mesh, face.at, face.normal, .31 + baseLift); }
+      else drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;

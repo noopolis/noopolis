@@ -200,6 +200,35 @@ function romanDesks(area: Area, place: InteriorPlace, room: PlanRoom, grid: Roma
   return seats;
 }
 
+function romanQuarters({ m, w, back, front }: Area, room: PlanRoom): InteriorSeat[] {
+  const z = back + 1.05, width = Math.min(1.5, Math.max(1.0, w - 0.8));
+  for (const side of [-1, 1] as const) m.box(0, FLOOR, z + side * 0.72, width, 0.3, 0.14, TIMBER);
+  m.box(0, FLOOR + 0.3, z, width + 0.06, 0.14, 1.72, WOOD);
+  m.box(0, FLOOR + 0.44, z, width - 0.06, 0.12, 1.62, LINEN);
+  amphora(m, w / 2 - 0.42, front - 0.38, 0.9);
+  return room.people.map((p, k): InteriorSeat => {
+    const sx = (k - (room.people.length - 1) / 2) * 0.68, sz = Math.min(z + 1.25, front - 0.25);
+    return { p, x: sx, z: sz, at: [sx, 0, sz], aisleX: sx };
+  });
+}
+
+function romanKitchen({ m, w, back, front }: Area): void {
+  const z = back + 0.62, run = Math.min(2.2, Math.max(1.1, w - 0.8));
+  m.box(0, FLOOR, z, run, 0.56, 0.78, STONE);
+  m.box(0, FLOOR + 0.56, z - 0.28, run, 0.28, 0.18, TERRACOTTA);
+  m.oval(0, FLOOR + 0.57, z + 0.06, 0.36, 0.24, "#594b40", 10);
+  amphora(m, -w / 2 + 0.42, front - 0.38, 1.0);
+  amphora(m, w / 2 - 0.42, front - 0.38, 0.9);
+}
+
+function romanStandingSeats(area: Area, room: PlanRoom): InteriorSeat[] {
+  const { w, back, front } = area, cz = (back + front) * 0.5;
+  return room.people.map((p, k): InteriorSeat => {
+    const sx = Math.max(-w / 2 + 0.4, Math.min(w / 2 - 0.4, (k - (room.people.length - 1) / 2) * 0.72));
+    return { p, x: sx, z: cz, at: [sx, 0, cz], aisleX: sx };
+  });
+}
+
 /** Furnishes any non-home room in a classical Roman city with authentic period furnishings (zero modern desks/monitors). */
 export function furnishRomanPlanRoom(
   area: Area,
@@ -210,29 +239,41 @@ export function furnishRomanPlanRoom(
   const name = room.name ?? "";
   const key = name.toLowerCase();
   const seats: InteriorSeat[] = [];
+  if (room.type === "custom") {
+    return { label: name, seats: romanStandingSeats(area, room), beds: [] };
+  }
   if (room.type === "bath" || /caldarium|tepidarium|frigidarium|natatio|balneum/.test(key)) {
     romanBathRoom(area, name);
-  } else if (key.includes("palaestra")) {
+  } else if (key.includes("palaestra") || /exercise yard|training courtyard/.test(key)) {
     romanPalaestra(area);
-  } else if (room.type === "chapel" || key.includes("cella") || key.includes("sanctuary")) {
+  } else if (room.type === "chapel" || room.type === "nave" || /cella|sanctuary|shrine|purgatorium/.test(key)) {
     romanSanctuary(area);
+    if (room.people.length) seats.push(...romanStandingSeats(area, room));
   } else if (room.type === "council") {
     romanTribunal(area);
     if (room.people.length) seats.push(...romanDesks(area, place, room, grid));
   } else if (room.type === "tribunal" || room.type === "meeting") {
     romanTribunal(area);
     if (room.people.length) seats.push(...romanDesks(area, place, room, grid));
-  } else if (room.type === "reception" || room.type === "passage") {
+  } else if (room.type === "reception" || room.type === "passage" || room.type === "ticket-hall" || room.type === "waiting") {
     romanReception(area);
-  } else if (room.type === "breakroom") {
+    if (room.people.length) seats.push(...romanStandingSeats(area, room));
+  } else if (room.type === "breakroom" || room.type === "living") {
     romanBreakroom(area);
+    if (room.people.length) seats.push(...romanStandingSeats(area, room));
+  } else if (room.type === "bedroom") {
+    seats.push(...romanQuarters(area, room));
+  } else if (room.type === "kitchen") {
+    romanKitchen(area);
+    if (room.people.length) seats.push(...romanStandingSeats(area, room));
   } else if (room.type === "archive" || /archive|bibliotheca|rolls|tablets/.test(key)) {
     romanArchive(area);
   } else if (room.type === "cafe" || /thermopolium|popina|tavern/.test(key)) {
     romanThermopolium(area);
-  } else if (room.type === "storage" || room.type === "shop-floor" || room.type === "grocery" || room.type === "clinic" || room.type === "gym" || room.type === "cinema" || room.type === "ops") {
+  } else if (room.type === "storage" || room.type === "shop-floor" || room.type === "workshop" || room.type === "grocery" || room.type === "clinic" || room.type === "gym" || room.type === "cinema" || room.type === "ops") {
     const isStore = room.type === "storage" && !/taberna|shop|macellum|argentaria/.test(key);
     romanTaberna(area, isStore);
+    if (room.people.length) seats.push(...romanStandingSeats(area, room));
   } else {
     seats.push(...romanDesks(area, place, room, grid));
   }

@@ -60,6 +60,7 @@ export const mapLandmark = (map: CityMap, b: MapBuilding | undefined): MapLandma
 /** The outline a landmark's floors stand on: the union of its parts on the ground when its walls are their masses,
  *  else its mapped outline. */
 export function landmarkRings(map: CityMap, b: MapBuilding, landmark: MapLandmark): readonly (readonly Point2[])[] {
+  if (landmark.rings) return landmark.rings(map, b);
   if (!landmark.onParts || !b.parts?.length) return b.rings;
   let rings = unions.get(b);
   if (!rings) {

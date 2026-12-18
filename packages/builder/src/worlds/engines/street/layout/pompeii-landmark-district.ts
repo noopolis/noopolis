@@ -10,7 +10,7 @@ import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, ridgeRoof,
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import { GROUND_Y } from "./city-map-levels.ts";
-import { room } from "./city-map-rooms.ts";
+import { romanStaffRooms, room } from "./city-map-rooms.ts";
 import { arenaFixtures, templeFixtures, thermaeFixtures } from "./pompeii-landmark-interiors.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiBathsFinish, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -309,7 +309,7 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("nave", "Cella of Venus Pompeiana"), room("reception", "Sanctuary Terrace"), ...own.flat()]],
+        floors: [[room("chapel", "Cella of Venus Pompeiana"), room("reception", "Sanctuary Terrace"), ...romanStaffRooms(own, "Priests' Chamber")]],
         spare: cycle([["chapel", "West Portico"], ["chapel", "East Portico"], ["storage", "Sacristy"]]),
         storeys: 1, eave: 4.6, axis, hall: { width: Math.min(10, width * 0.45), through: b.centre },
         finish: pompeiiCivicFinish, what: "Temple of Venus (VIII.1.3): terraced sanctuary above Porta Marina",
@@ -322,7 +322,7 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Palaestra"), room("bath", "Frigidarium"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...own.flat()]],
+        floors: [[room("living", "Palaestra"), room("bath", "Frigidarium"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...romanStaffRooms(own, "Bath Attendants")]],
         spare: cycle([["bath", "Laconicum"], ["shop-floor", "Via Stabiana Taberna"], ["storage", "Praefurnium"]]),
         storeys: 1, eave: 4.2, axis, hall: { width: Math.min(10, width * 0.4), through: b.centre },
         finish: pompeiiBathsFinish, what: "Central Baths (IX.4.5): Flavian public thermae with palaestra, natatio and vaulted bath wing",
@@ -335,7 +335,7 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Exercise Court"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...own.flat()]],
+        floors: [[room("living", "Exercise Court"), room("bath", "Tepidarium"), room("bath", "Caldarium"), ...romanStaffRooms(own, "Bath Attendants")]],
         spare: cycle([["reception", "Apodyterium"], ["bath", "Frigidarium"], ["storage", "Hypocaust Service"]]),
         storeys: 1, eave: 3.6, axis, hall: { width: Math.min(7, width * 0.42), through: b.centre },
         finish: pompeiiBathsFinish, what: "Balneae et palaestra (VIII.2.23): terraced southern-ridge baths and palaestra",
@@ -348,7 +348,7 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("living", "Samnite Palaestra Yard"), room("meeting", "West Exedra"), ...own.flat()]],
+        floors: [[room("living", "Samnite Palaestra Yard"), room("meeting", "West Exedra"), ...romanStaffRooms(own, "Palaestra Chamber")]],
         spare: cycle([["passage", "North Doric Portico"], ["passage", "South Doric Portico"], ["storage", "Oiling Room"]]),
         storeys: 1, eave: 3.0, axis, hall: { width: Math.min(8, width * 0.5), through: b.centre },
         finish: pompeiiCivicFinish, what: "Area et porticus of Vibius Vinicus (VIII.7.29): Samnite Palaestra with Doric colonnade",
@@ -361,7 +361,7 @@ export const pompeiiDistrictLandmarks: Readonly<Record<string, MapLandmark>> = {
     plan(_map, b, own) {
       const { axis, width } = axisOf(b);
       return {
-        floors: [[room("nave", "Doric Temple of Athena"), room("reception", "Ionic Propylon"), ...own.flat()]],
+        floors: [[room("chapel", "Doric Temple of Athena"), room("reception", "Ionic Propylon"), ...romanStaffRooms(own, "Priests' Chamber")]],
         spare: cycle([["passage", "East Doric Portico"], ["passage", "West Doric Portico"], ["chapel", "Tholos Well-House"]]),
         storeys: 1, eave: 3.8, axis, hall: { width: Math.min(12, width * 0.42), through: b.centre },
         finish: pompeiiCivicFinish, what: "Triangular Forum / Acropoli pompeiana (VIII.7.30): colonnaded sanctuary around the Doric Temple",

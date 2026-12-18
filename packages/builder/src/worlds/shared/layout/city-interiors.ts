@@ -151,6 +151,22 @@ export function furnishRoom(m: MeshSink, place: InteriorPlace, room: PlanRoom, s
       seats.push({ p, x: sx, z: sz, at: [sx, 0, sz], aisleX: room.people.length > 1 ? sx : x + rw * .3,
         station: furnishing.station, child: room.child });
     });
+  } else if (roman) {
+    // Non-house Roman rooms never fall into modern kit fixtures, pews, desks or appliances.
+    if (room.people.length) {
+      const across = school ? 4 : 2, stride = school ? 1.65 : 2.35;
+      room.people.forEach((p, k) => {
+        const dx = x + ((k % across) - (across - 1) / 2) * stride;
+        const dz = z + (Math.floor(k / across) - 0.5) * 2.25 + 0.41;
+        m.tag(p.id);
+        const pose = romanWorkstation(m, dx, dz, place.use || "archive", p.role);
+        seats.push({ p, x: dx, z: dz - 0.74, at: [dx, 0, dz - 0.74], aisleX: dx + (Math.sign(x - dx) || 1) * stride / 2, ...pose });
+      });
+      m.tag(place.id);
+    } else {
+      m.box(x, .14, far + .72, Math.min(1.6, rw - .8), .72, .68, "#d4c7b0");
+      m.box(x, .86, far + .72, Math.min(1.7, rw - .7), .08, .74, "#eae2d2");
+    }
   } else if (room.type === "bedroom") {
     rug(m, x + 0.77, z + 0.38, 2.07, 2.52, textile(index + i + 2));
     beds.push(...bed(m, x - 0.59, z - 0.24, room, textile(index + i)));
