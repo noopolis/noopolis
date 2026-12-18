@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { citySolids } from "../../../shared/layout/index.ts";
 import { cityMap, type CityMap } from "./city-map-data.ts";
+import { paintHouseSolids } from "./ancient-paintings-house.ts";
 import {
   applyPaintingsToSolids, extractSurfacesFromSolids, inscriptionSlotUv,
   makeFloorSurface, makeWallSurface, paintFloorSurface, paintInscriptionOnWall, paintWallSurface,
 } from "./ancient-paintings-kit.ts";
+import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
+import { pompeiiHouse } from "./pompeii-house-plan.ts";
 import { cityPaintingsData, hasCityPaintings, resolveCityPaintings } from "./ancient-paintings-registry.ts";
 import {
   PaintingAtlasLayer, isSafeInscription, isSafePaintingText, isValidShippedCredit,
@@ -51,11 +54,7 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
       expect(isSafePaintingText(`${ins.record.text} ${ins.record.translation}`)).toBe(true);
     }
     const lupanarQuads = placed.quads.filter((q) => POMPEII_EXCLUDED_ADDRESSES.has(q.address.toUpperCase()));
-    expect(lupanarQuads.length).toBeGreaterThan(0);
-    for (const q of lupanarQuads) {
-      expect(q.layer).toBe(PaintingAtlasLayer.plasterNeutralDado);
-      expect(q.alphaBlend).toBe(false);
-    }
+    expect(lupanarQuads).toHaveLength(0);
 
     // Synthetic excluded / sexual inputs must be rejected or downgraded by the kit.
     const blockedRec: InscriptionRecord = {
@@ -131,40 +130,55 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(fr[2] * fu[0] - fr[0] * fu[2]).toBeGreaterThan(0);
   });
 
-  it("binds House of the Tragic Poet and Lupanar against stable housekit surface IDs", () => {
+  it("binds House of the Tragic Poet frescoes and mosaics directly onto real housekit surface IDs", () => {
     const tpRooms = POMPEII_PAINTINGS_DATA.roomMappings.filter((m) => m.plotId === "r6-i8-p5");
     expect(tpRooms).toHaveLength(20);
+    const poet = pompeiiMap.buildings.find((b) => pompeiiHouse(b)?.special === "poet");
+    expect(poet).toBeDefined();
+    const plan = pompeiiHouse(poet!)!;
+    const realMesh = pompeiiHouseMesh(plan, true);
+    const realBound = paintHouseSolids(
+      realMesh,
+      POMPEII_PAINTINGS_DATA.wallBindings,
+      POMPEII_PAINTINGS_DATA.floorBindings,
+      poet!.index,
+      POMPEII_EXCLUDED_ADDRESSES,
+      (p) => housePoint(plan, poet!.base, p),
+    );
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/1/cave-canem" && q.layer === PaintingAtlasLayer.artworkCaveCanem)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/3/wall/5#artwork" && q.layer === PaintingAtlasLayer.artworkZeusHera)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/3/wall/8#artwork" && q.layer === PaintingAtlasLayer.artworkAchillesBriseis)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/8/wall/6#artwork" && q.layer === PaintingAtlasLayer.artworkAdmetusAlcestis)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/8/floor#emblema" && q.layer === PaintingAtlasLayer.artworkChoregosMosaic)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/10/wall/17#artwork" && q.layer === PaintingAtlasLayer.artworkIphigenia)).toBe(true);
+    expect(realBound.some((q) => q.recordId === "r6-i8-p5/15/wall/7#artwork" && q.layer === PaintingAtlasLayer.artworkStillLife)).toBe(true);
+
+    // Also verify generic world-space applyPaintingsToSolids contract for synthetic house solids & Lupanar guard.
     const solids = citySolids();
     solids.tag("r6-i8-p5/1/cave-canem");
     solids.face([[0, 0, 0], [2, 0, 0], [2, 0, 2.5], [0, 0, 2.5]], "#d8ceb8");
-    solids.tag("r6-i8-p5/3/wall/0");
+    solids.tag("r6-i8-p5/3/wall/5");
     solids.face([[0, 0, 0], [4, 0, 0], [4, 2.2, 0], [0, 2.2, 0]], "#d8ceb8");
-    solids.tag("r6-i8-p5/3/wall/2");
-    solids.face([[0, 0, 0], [4, 0, 0], [4, 2.2, 0], [0, 2.2, 0]], "#d8ceb8");
-    solids.tag("r6-i8-p5/8/floor");
-    solids.face([[0, 0, 0], [3.2, 0, 0], [3.2, 0, 3.2], [0, 0, 3.2]], "#d8ceb8");
-    solids.tag("r6-i8-p5/10/wall/0");
+    solids.tag("r6-i8-p5/10/wall/17");
     solids.face([[0, 0, 0], [4, 0, 0], [4, 2.2, 0], [0, 2.2, 0]], "#d8ceb8");
     solids.tag("r7-i12-p18/a/wall/0");
     solids.face([[0, 0, 0], [2.5, 0, 0], [2.5, 2.0, 0], [0, 2.0, 0]], "#d8ceb8");
     solids.tag(null);
 
     const surfaces = extractSurfacesFromSolids(solids, [
-      "r6-i8-p5/1/cave-canem", "r6-i8-p5/3/wall/0", "r6-i8-p5/3/wall/2", "r6-i8-p5/8/floor", "r6-i8-p5/10/wall/0", "r7-i12-p18/a/wall/0",
+      "r6-i8-p5/1/cave-canem", "r6-i8-p5/3/wall/5", "r6-i8-p5/10/wall/17", "r7-i12-p18/a/wall/0",
     ], true);
-    expect(surfaces).toHaveLength(6);
+    expect(surfaces).toHaveLength(4);
 
     const bound = applyPaintingsToSolids(
       solids,
       POMPEII_PAINTINGS_DATA.wallBindings,
       POMPEII_PAINTINGS_DATA.floorBindings,
-      498,
+      poet!.index,
       POMPEII_EXCLUDED_ADDRESSES,
     );
     expect(bound.some((q) => q.layer === PaintingAtlasLayer.artworkCaveCanem)).toBe(true);
-    expect(bound.some((q) => q.layer === PaintingAtlasLayer.artworkAchillesBriseis)).toBe(true);
     expect(bound.some((q) => q.layer === PaintingAtlasLayer.artworkZeusHera)).toBe(true);
-    expect(bound.some((q) => q.layer === PaintingAtlasLayer.artworkChoregosMosaic)).toBe(true);
     expect(bound.some((q) => q.layer === PaintingAtlasLayer.artworkIphigenia)).toBe(true);
     const lupanarBound = bound.filter((q) => q.recordId.startsWith("r7-i12-p18/"));
     expect(lupanarBound).toHaveLength(1);

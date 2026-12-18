@@ -24,8 +24,8 @@ export function paintingMaterial(
     depthFunc: LessEqualDepth,
     transparent: false,
     polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
     ...(decal
       ? {
           blending: CustomBlending,

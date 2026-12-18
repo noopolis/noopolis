@@ -1,5 +1,6 @@
 // Reusable ancient wall and floor painting types, stable surface interface, and safety/licence guards.
 // Shared across ancient cities (Pompeii, Rome, Athens, later cities); per-city data stays separate.
+import type { Point2 } from "../../../shared/layout/index.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 /** Layer indices in the shared 20-layer 256x256 mipmapped ancient-paintings.ktx2 2D texture array. */
@@ -79,6 +80,9 @@ export interface FloorPaintingBinding {
   readonly kind: FloorPaintingKind;
   readonly emblema?: PaintingAtlasLayerId;
   readonly emblemaScale?: number;
+  // Optional local-metre center [x, z] and square side (metres) when binding onto housekit CitySolids.
+  readonly emblemaCenter?: readonly [number, number];
+  readonly emblemaSizeM?: number;
   readonly status: ProvenanceStatus;
   readonly source: string;
   readonly notes: string;
@@ -124,6 +128,8 @@ export interface PaintingQuad {
   readonly corners: readonly [Point3, Point3, Point3, Point3];
   readonly normal: Point3;
   readonly uv: readonly [number, number, number, number];
+  // Optional per-corner UVs for irregular surveyed floor triangles (when tl === tr, packs as one 3-vertex triangle).
+  readonly cornerUvs?: readonly [Point2, Point2, Point2, Point2];
   // Non-negative: KTX2 2D texture array layer. Negative: inscription atlas slot (-1 - slotIndex).
   readonly layer: number;
   readonly indoor: boolean;

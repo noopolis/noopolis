@@ -35,17 +35,22 @@ function quadBounds(q: PaintingQuad): readonly [number, number, number, number] 
 
 function packQuads(quads: readonly PaintingQuad[]): Float32Array | undefined {
   if (!quads.length) return undefined;
-  const out = new Float32Array(quads.length * 6 * paintingFloats);
+  let vertCount = 0;
+  for (const q of quads) vertCount += q.corners[2] === q.corners[3] ? 3 : 6;
+  const out = new Float32Array(vertCount * paintingFloats);
   let o = 0;
   for (const q of quads) {
     const [bl, br, tr, tl] = q.corners;
     const [nx, ny, nz] = q.normal;
     const [u0, vBot, u1, vTop] = q.uv;
+    const [c0, c1, c2, c3] = q.cornerUvs ?? [[u0, vBot], [u1, vBot], [u1, vTop], [u0, vTop]];
     const mode = packPaintingMode(q.indoor, q.alphaBlend, q.graffito, q.tiling);
-    const verts: readonly [readonly [number, number, number], number, number][] = [
-      [bl, u0, vBot], [br, u1, vBot], [tr, u1, vTop],
-      [bl, u0, vBot], [tr, u1, vTop], [tl, u0, vTop],
-    ];
+    const verts: readonly [readonly [number, number, number], number, number][] = tr === tl
+      ? [[bl, c0[0], c0[1]], [br, c1[0], c1[1]], [tr, c2[0], c2[1]]]
+      : [
+          [bl, c0[0], c0[1]], [br, c1[0], c1[1]], [tr, c2[0], c2[1]],
+          [bl, c0[0], c0[1]], [tr, c2[0], c2[1]], [tl, c3[0], c3[1]],
+        ];
     for (const [p, u, v] of verts) {
       out[o++] = p[0]; out[o++] = p[1]; out[o++] = p[2];
       out[o++] = nx; out[o++] = ny; out[o++] = nz;

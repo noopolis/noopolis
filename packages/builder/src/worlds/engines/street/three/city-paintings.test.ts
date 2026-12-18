@@ -47,8 +47,8 @@ describe("city-paintings streamed tile levels", () => {
     }
     expect(streetNonEmpty).toBeGreaterThan(0);
     expect(roomNonEmpty).toBeGreaterThan(0);
-    expect(streetFloats % (paintingFloats * 6)).toBe(0);
-    expect(roomFloats % (paintingFloats * 6)).toBe(0);
+    expect(streetFloats % (paintingFloats * 3)).toBe(0);
+    expect(roomFloats % (paintingFloats * 3)).toBe(0);
   });
 
   it("adds zero painting spec or tile levels for Rome and Amsterdam controls", () => {
