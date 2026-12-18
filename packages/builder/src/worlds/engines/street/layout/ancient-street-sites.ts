@@ -6,13 +6,18 @@ import { projectOnSegment } from "./city-map-plane.ts";
 import { wayHalfWidth } from "./city-map-way-width.ts";
 
 export interface StreetRecord {
+  // Original catalogue identity and assessment, separate from the position reconstructed below.
+  catalogue?: { id: string; status: "excavated" | "reconstructed" | "guessed" };
+  height?: number | undefined;
   source: string;
   status: "excavated" | "reconstructed" | "guessed";
-  kind: "crossing" | "lacus" | "small-lacus" | "tower" | "drain";
+  kind: "crossing" | "lacus" | "small-lacus" | "large-lacus" | "tower" | "drain";
   count?: 1 | 2 | 3 | 4;
   // Anchor on a named junction or a survey point. Offsets in metres, positive to the right.
   street: string;
   anchor: string | Point2;
+  // Building pins can sit farther from their outlet than street surveys. Metres.
+  reach?: number;
   toward: "north" | "east" | "south" | "west";
   along: number;
   across: number;
@@ -49,7 +54,7 @@ export function locateStreetSite(map: CityMap, record: StreetRecord): StreetSite
       const start = sign > 0 ? a : b;
       const hit = typeof anchor === "string" ? undefined : projectOnSegment(anchor, a, b);
       if (!hit && !junction.some(p => p[0] === start[0] && p[1] === start[1])) continue;
-      if ((hit?.distance ?? 0) >= distance || (hit && hit.distance > 5)) continue;
+      if ((hit?.distance ?? 0) >= distance || (hit && hit.distance * CITY_UNIT > (record.reach ?? 12))) continue;
       // Travel on the actual polyline. A junction can start with a short chamfer.
       let origin = hit?.at ?? start, left = along / CITY_UNIT, yaw = Math.atan2(sign * dz, sign * dx);
       for (let k = sign > 0 ? i : i - 1; left > 0 && points[k]; k += sign) {
@@ -67,7 +72,7 @@ export function locateStreetSite(map: CityMap, record: StreetRecord): StreetSite
       best = { ...record, at, yaw: kerb === -1 ? yaw + Math.PI : yaw, way };
     }
   }
-  return best && best.kind === "lacus" && typeof best.anchor !== "string" ? fitBasin(map, best) : best;
+  return best && best.kind.endsWith("lacus") && typeof best.anchor !== "string" ? fitBasin(map, best) : best;
 }
 
 // Three treads straddle two wheel slots. Split the middle tread on a four-stone crossing.
@@ -82,7 +87,7 @@ function fitBasin(map: CityMap, site: StreetSite): StreetSite {
   for (const shift of [0, .35, -.35, .7, -.7, 1.05, -1.05, 1.4, -1.4]) {
     const x = site.at[0] + c * shift / CITY_UNIT, z = site.at[1] + s * shift / CITY_UNIT;
     const buildings = map.buildingsNear(x, z, .46);
-    if (!buildings.some(b => !b.hidden && !b.outline && [-.75, 0, .75].some(u => [-.6, 0, .6].some(v =>
+    if (!buildings.some(b => !b.hidden && !b.outline && [-.8, 0, .8].some(u => [-.7, 0, .7].some(v =>
       inFootprint([x + (u * c - v * s) / CITY_UNIT, z + (u * s + v * c) / CITY_UNIT], b.rings)))))
       return { ...site, at: [x, z] };
   }

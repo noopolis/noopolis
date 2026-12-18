@@ -33,7 +33,7 @@ export function drawAncientSites(sink: BackdropSink, index: DetailIndex, items: 
       }
     } else {
       const y = kind === "drain" ? kerbLevel : WALK_Y + .084;
-      sink.props.push(ancientProp(map, kind, x, y + (map.hasTerrain ? terrainLayerLift(kind === "drain" ? Layer.kerb : Layer.sidewalk) : 0), z, yaw));
+      sink.props.push(ancientProp(map, kind, x, y + (map.hasTerrain ? terrainLayerLift(kind === "drain" ? Layer.kerb : Layer.sidewalk) : 0), z, yaw, 1, site.height));
     }
   }
 }

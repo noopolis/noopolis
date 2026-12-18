@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { cityById } from "../layout/city-registry.ts";
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
@@ -18,8 +20,8 @@ test("mapped junctions keep their documented arms and distinct OSM sources", () 
   const arms = (source: string) => rows.filter(site => site.source === source).map(site => [site.toward, site.count]);
   assert.deepEqual(arms("Rocchio 2020 D"), [["east", 3], ["north", 3], ["south", 4]]);
   assert.deepEqual(arms("Rocchio 2020 C"), [["north", 3], ["south", 3], ["west", 1], ["east", 1]]);
-  assert.equal(rows.length, 30);
-  assert.equal(survey.sites.length, 49);
+  assert.equal(rows.length, 31);
+  assert.equal(survey.sites.length, 51);
   for (const site of survey.sites) {
     assert.ok(site.source && site.status);
     if (typeof site.anchor === "string" && !site.along && !site.across) {
@@ -40,7 +42,7 @@ test("each mapped prop is owned by one detail tile and the actual treads clear b
     if (detail.box(c, r)) props.push(...detail.build(c, r).props ?? []);
   const kerb = ancientProp(map, "kerb", 0, 0, 0, 0).near;
   assert.ok(props.filter(p => p.near === kerb).length > 500);
-  assert.equal(props.filter(p => p.masonry && p.near !== kerb).length, 73 + 19);
+  assert.equal(props.filter(p => p.masonry && p.near !== kerb).length, 75 + 20);
   assert.equal(survey.gauge, 1.35);
   for (const site of survey.sites) {
     const [x, z] = site.at, c = Math.cos(site.yaw), s = Math.sin(site.yaw);
@@ -90,4 +92,54 @@ function traverse(site: StreetSite, cart: boolean, sign: number): void {
 test("walkers and carts traverse the southern Holconius row in both directions", () => {
   const site = rows.find(row => row.count === 4 && row.toward === "south")!;
   for (const sign of [-1, 1]) for (const cart of [false, true]) traverse(site, cart, sign);
+});
+
+interface Entry {
+  id: string;
+  source: string;
+  licence: string;
+  status: string;
+  district: boolean;
+  kind?: string;
+  subtype?: string;
+  lat: number;
+  lon: number;
+  stone_count?: number;
+  height_m?: number;
+  cart_gauge_m?: number;
+}
+
+test("every district crossing, fountain, distribution tower and visible street outlet matches its source", () => {
+  function entries(file: string, key: string): Entry[] {
+    const url = new URL("../../../../../scripts/pompeii-sources/street-furniture-" + file + ".json", import.meta.url);
+    const data = JSON.parse(readFileSync(url, "utf8")) as Record<string, Entry[]>;
+    return data[key]!.filter(s => s.district);
+  }
+  const crossings = entries("stepping-stones", "stepping_stones"), basins = entries("fountains", "fountains");
+  const fittings = entries("water-towers-drains-kerbs", "items").filter(record =>
+    record.kind === "water_tower" || ["kerb_drain_opening", "house_kerb_outlet", "bath_drain_outlet"].includes(record.subtype ?? ""));
+  assert.deepEqual([crossings.length, basins.length, fittings.length], [24, 10, 9]);
+  const all = [...crossings, ...basins, ...fittings];
+  const matched = survey.sites.filter(site => site.catalogue);
+  assert.deepEqual(matched.map(s => s.catalogue!.id).sort(), all.map(s => s.id).sort());
+  const { projection } = cityById("pompeii");
+  for (const record of all) {
+    const site = matched.find(s => s.catalogue!.id === record.id)!;
+    assert.ok(record.source && record.licence);
+    assert.equal(site.catalogue!.status, record.status);
+    if (record.stone_count) {
+      assert.equal(site.count, record.stone_count, record.id);
+      assert.equal(survey.gauge, record.cart_gauge_m, record.id);
+    } else if (record.kind === "water_tower") assert.equal(site.height, record.height_m);
+    else if (record.kind === "drain") assert.equal(site.kind, "drain");
+    else assert.ok(site.kind.endsWith("lacus"));
+    const [x, z] = projection.point([record.lat, record.lon]);
+    if (typeof site.anchor !== "string")
+      assert.ok(Math.hypot(site.anchor[0] - x, site.anchor[1] - z) * CITY_UNIT < .12, record.id);
+    if (site.source.startsWith("OSM node ") && record.source.startsWith("OSM node/"))
+      assert.ok(record.source.startsWith(site.source.replace("node ", "node/")), record.id);
+    // Allow the registration shift of the street grid and a few metres along a junction arm.
+    const delta = Math.hypot(site.at[0] - x, site.at[1] - z) * CITY_UNIT;
+    assert.ok(delta < (record.id === "drain-forum-baths-outlet" ? 22 : 12), record.id + ": " + delta);
+  }
 });

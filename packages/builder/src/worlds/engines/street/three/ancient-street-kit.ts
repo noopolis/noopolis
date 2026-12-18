@@ -6,9 +6,9 @@ import type { CityMap } from "../layout/city-map-data.ts";
 import { BackdropSink, rgb, type Point3, type Rgb } from "./city-backdrop-sink.ts";
 import { beam, block } from "./city-detail-parts.ts";
 
-export type AncientFixture = "step" | "half-step" | "kerb" | "drain" | "lacus" | "small-lacus" | "tower";
+export type AncientFixture = "step" | "half-step" | "kerb" | "drain" | "lacus" | "small-lacus" | "large-lacus" | "tower";
 export const treadHeight = .225;
-const models = new Map<AncientFixture, Pick<TileProp, "near" | "far">>();
+const models = new Map<string, Pick<TileProp, "near" | "far">>();
 const dark = rgb("#494448"), lava = rgb("#78716b"), lip = rgb("#aaa091"), voidInk = rgb("#251f20");
 const bronze = rgb("#527368"), water = rgb("#448888"), froth = rgb("#a4ccc0");
 
@@ -48,9 +48,10 @@ function drain(sink: BackdropSink, near: boolean): void {
   block(sink, 0, -.036, 0, .57, .086, .46, lip);
 }
 
-function basin(sink: BackdropSink, near: boolean, small: boolean): void {
-  const x = small ? .6 : .75, z = small ? .47 : .6, t = .135;
-  const stone = small ? lip : lava;
+function basin(sink: BackdropSink, near: boolean, kind: AncientFixture): void {
+  const small = kind === "small-lacus", large = kind === "large-lacus";
+  const x = small ? .6 : large ? .8 : .75, z = small ? .47 : large ? .7 : .6, t = .135;
+  const stone = lava;
   block(sink, 0, -.29, 0, 2 * x + .08, .39, 2 * z + .08, dark);
   if (near) {
     for (const side of [-1, 1]) {
@@ -100,24 +101,29 @@ function waterTower(sink: BackdropSink, near: boolean): void {
   block(sink, 0, 6.498, 0, 1, .002, 1, water);
 }
 
-function make(kind: AncientFixture, near: boolean): Float32Array {
+function make(kind: AncientFixture, near: boolean, height: number): Float32Array {
   const sink = new BackdropSink(1024);
   switch (kind) {
     case "step": slab(sink, 1.14, .94, false, near); break;
     case "half-step": slab(sink, 1.1, .42, false, near); break;
     case "kerb": slab(sink, 1, .34, true, near); break;
     case "drain": drain(sink, near); break;
-    case "lacus": case "small-lacus": basin(sink, near, kind === "small-lacus"); break;
+    case "lacus": case "small-lacus": case "large-lacus": basin(sink, near, kind); break;
     case "tower": waterTower(sink, near); break;
   }
-  return sink.result();
+  const model = sink.result();
+  const ratio = kind === "tower" ? height / 6.5 : kind === "large-lacus" ? .85 / .76 : 1;
+  if (ratio !== 1) for (let i = 1; i < model.length; i += 6)
+    if (model[i]! > 0) model[i] = model[i]! * ratio;
+  return model;
 }
 
-export function ancientProp(map: CityMap, kind: AncientFixture, x: number, y: number, z: number, yaw: number, length = 1): TileProp {
-  let model = models.get(kind);
+export function ancientProp(map: CityMap, kind: AncientFixture, x: number, y: number, z: number, yaw: number, length = 1, height = 6): TileProp {
+  const key = kind === "tower" ? kind + height : kind;
+  let model = models.get(key);
   if (!model) {
-    model = { near: make(kind, true), far: make(kind, false) };
-    models.set(kind, model);
+    model = { near: make(kind, true, height), far: make(kind, false, height) };
+    models.set(key, model);
   }
   const slope = (angle: number): number => {
     if (!map.hasTerrain || kind === "tower" || kind.endsWith("lacus")) return 0;

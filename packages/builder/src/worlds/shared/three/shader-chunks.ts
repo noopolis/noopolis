@@ -135,6 +135,7 @@ void sceneInk(vec3 color) {
   inkBase=base;
   bool leaf=trafficPass && itemRoom>7.5 && itemRoom<15.5 && color.b>.5;
   leafPoint=leaf ? vec4(position*itemAtScale.w,itemIdle.x) : vec4(0.);
+  if(trafficPass && itemRoom>15.5) leafPoint.w=-1.;
   lampFlag=leaf?-1.:view?3.:ownGlow?2.:(color.b<0.?1.:0.);
   roomLampDir=trafficPass && mod(itemRoom,2.)>0.5?normalize(vec3(itemTurnStep.x,0.55,itemTurnStep.y)):vec3(0.);
 }`;
@@ -220,6 +221,15 @@ void main(){
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
   vec3 ink=roofCover>.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
+  // Rigid street furniture. Mineral pits in lava and pale veins in limestone, fixed
+  // in world space across instance and LOD boundaries. Spare the water and bronze.
+  if(leafPoint.w<-.5 && ancientMaterial>.5 && ink.r>=ink.b){
+    vec2 uv=abs(N.y)>.65 ? lightPoint.xz : (abs(N.x)>abs(N.z) ? lightPoint.zy : lightPoint.xy);
+    vec2 grain=texture(ancientTile,uv*1.65).rg;
+    float vein=texture(ancientTile,uv*.45).g-.5;
+    float pores=1.-smoothstep(.19,.35,grain.r);
+    ink*=1.+.32*(grain.r-.5)+.28*vein-.32*pores;
+  }
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
     : indoorLit>0.5 && sunReceive>0.5 ? ink*indoorLight(N) : sunReceive>0.5 ? sunShade(ink,N,false,shadowVis) : ink*daylightGain;
