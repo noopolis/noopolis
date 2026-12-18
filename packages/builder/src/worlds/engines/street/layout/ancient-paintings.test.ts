@@ -3,7 +3,7 @@ import { citySolids } from "../../../shared/layout/index.ts";
 import { cityMap, type CityMap } from "./city-map-data.ts";
 import { paintHouseSolids } from "./ancient-paintings-house.ts";
 import {
-  applyPaintingsToSolids, extractSurfacesFromSolids, inscriptionSlotUv,
+  PAINTED_LAYER_OFFSET, applyPaintingsToSolids, extractSurfacesFromSolids, inscriptionSlotUv,
   makeFloorSurface, makeWallSurface, paintFloorSurface, paintInscriptionOnWall, paintWallSurface,
 } from "./ancient-paintings-kit.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
@@ -47,6 +47,55 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     const eumachia1 = byId.get("CIL IV 113")!.worldPos;
     const eumachia2 = byId.get("CIL IV 710")!.worldPos;
     expect(Math.hypot(eumachia1[0] - eumachia2[0], eumachia1[1] - eumachia2[1])).toBeGreaterThan(0.5);
+  });
+
+  it("orders painted layer offsets and places every Pompeii inscription strictly in front of overlapping wall frescoes", () => {
+    expect(PAINTED_LAYER_OFFSET.floorBase).toBeGreaterThan(0);
+    expect(PAINTED_LAYER_OFFSET.floorEmblema).toBeGreaterThan(PAINTED_LAYER_OFFSET.floorBase);
+    expect(PAINTED_LAYER_OFFSET.wallFresco).toBeGreaterThan(0);
+    expect(PAINTED_LAYER_OFFSET.wallInsetArtwork).toBeGreaterThan(PAINTED_LAYER_OFFSET.wallFresco);
+    expect(PAINTED_LAYER_OFFSET.wallInscription).toBeGreaterThan(PAINTED_LAYER_OFFSET.wallInsetArtwork);
+
+    // Even if a caller passes a lower wallOffset, inscriptions clamp to stay above wall frescoes and inset artworks.
+    const wall = makeWallSurface("synth/wall/0", [0, 0], [4, 0], [0, 1], 0, 3, false)!;
+    const [fresco, artwork] = paintWallSurface(wall, {
+      surfaceId: wall.surfaceId, address: "VIII.1.1", style: "first",
+      insetArtwork: PaintingAtlasLayer.artworkStillLife, status: "excavated", source: "test", notes: "order check",
+    }, 0, "street", POMPEII_EXCLUDED_ADDRESSES);
+    const insDefault = paintInscriptionOnWall([0, 0], [4, 0], [0, 1], 0, POMPEII_INSCRIPTIONS[0]!, 0, 0, "street", false, POMPEII_EXCLUDED_ADDRESSES)!;
+    const insClamped = paintInscriptionOnWall([0, 0], [4, 0], [0, 1], 0, POMPEII_INSCRIPTIONS[0]!, 0, 0, "street", false, POMPEII_EXCLUDED_ADDRESSES, 0.5, 0.01)!;
+    expect(artwork!.corners[0][2]).toBeGreaterThan(fresco!.corners[0][2]);
+    expect(insDefault.corners[0][2]).toBeGreaterThan(artwork!.corners[0][2]);
+    expect(insClamped.corners[0][2]).toBe(insDefault.corners[0][2]);
+
+    const placed = resolveCityPaintings(pompeiiMap)!;
+    const opaqueWalls = placed.quads.filter((q) => !q.alphaBlend && Math.abs(q.normal[1]) < 0.5);
+    let overlapCount = 0;
+    for (const ins of placed.inscriptions) {
+      const iq = ins.quad;
+      const ic = [0, 1, 2].map((axis) => iq.corners.reduce((sum, c) => sum + c[axis]!, 0) / iq.corners.length);
+      const iyMin = Math.min(...iq.corners.map((c) => c[1]));
+      const iyMax = Math.max(...iq.corners.map((c) => c[1]));
+      for (const wq of opaqueWalls) {
+        if (wq.buildingIndex !== iq.buildingIndex) continue;
+        const dotN = iq.normal[0] * wq.normal[0] + iq.normal[1] * wq.normal[1] + iq.normal[2] * wq.normal[2];
+        if (dotN < 0.95) continue;
+        const w0 = wq.corners[0]!, w1 = wq.corners[1]!;
+        const signedDist = (ic[0]! - w0[0]) * wq.normal[0] + (ic[1]! - w0[1]) * wq.normal[1] + (ic[2]! - w0[2]) * wq.normal[2];
+        if (Math.abs(signedDist) > 0.25) continue;
+        const wyMin = Math.min(...wq.corners.map((c) => c[1]));
+        const wyMax = Math.max(...wq.corners.map((c) => c[1]));
+        if (iyMax <= wyMin || iyMin >= wyMax) continue;
+        const tx = w1[0] - w0[0], tz = w1[2] - w0[2], tLen = Math.hypot(tx, tz) || 1;
+        const ux = tx / tLen, uz = tz / tLen;
+        const iProj = iq.corners.map((c) => (c[0] - w0[0]) * ux + (c[2] - w0[2]) * uz);
+        const wProj = wq.corners.map((c) => (c[0] - w0[0]) * ux + (c[2] - w0[2]) * uz);
+        if (Math.max(...iProj) <= Math.min(...wProj) || Math.min(...iProj) >= Math.max(...wProj)) continue;
+        overlapCount++;
+        expect(signedDist, `${ins.record.id} occluded behind ${wq.recordId}`).toBeGreaterThan(0.002);
+      }
+    }
+    expect(overlapCount).toBeGreaterThanOrEqual(8);
   });
 
   it("places zero sexual content and restricts Lupanar (VII.12.18-20) strictly to neutral plaster", () => {

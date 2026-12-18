@@ -140,16 +140,16 @@ function toga(mesh: MeshSink, cut: Cut, posture: Posture, trim: number): void {
   for (const x of [.172, -.162]) {
     const sign = Math.sign(x);
     quad(mesh, [[x, .79, zl - .02], [x, .79, zl + .1], [x + sign * .004, .5, zr], [x + sign * .004, .43, zr - .02],
-      [x, .6, zl - .02]], cut.toga, sign > 0 ? 1 : .8);
+      [x, .6, zl - .02]], cut.toga, sign > 0 ? .84 : .72);
     if (cut.border) quad(mesh, [[x + sign * .003, .795, zl + .06], [x + sign * .003, .795, zl + .1], [x + sign * .006, .5, zr],
-      [x + sign * .006, .53, zr - .03]], cut.border);
+      [x + sign * .006, .53, zr - .03]], cut.border, sign > 0 ? .84 : .72);
   }
   // Over the left shoulder; on a standing body the fold hangs down the arm and swings with it.
   shell(mesh, "y", [[-.006, .7, zl - .05, .12, .07], [-.01, .78, zl - .03, .11, .06]], cut.toga, 8, .76);
   if (posture === "standing") {
     const z = zl - .085;
     quad(mesh, [[-.07, .74, z], [.09, .74, z], [.11, .36, z - .02], [-.05, .34, z - .02]], cut.toga, .78);
-    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border);
+    if (cut.border) quad(mesh, [[.09, .74, z - .002], [.11, .74, z - .002], [.13, .36, z - .022], [.11, .36, z - .022]], cut.border, .78);
   }
 }
 

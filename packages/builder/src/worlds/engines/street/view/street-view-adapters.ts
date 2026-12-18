@@ -1,7 +1,7 @@
 // Where the street view meets shared types that are looser or stricter than the fields it reads: a pose as the
 // live layer reports it, a vehicle as the finder indexes it, the open floor as the labels take it and a room's plan.
 import type { Point, SceneCamera, FullWorldFloor, Bounds4, NavRoom } from "../../../shared/layout/index.ts";
-import { sceneCamera, roomBounds, levelHeightAt } from "../../../shared/layout/index.ts";
+import { eyeCamera, sceneCamera, roomBounds, levelHeightAt } from "../../../shared/layout/index.ts";
 import type { LabelInside } from "../../../shared/view/index.ts";
 import type { TrafficPose } from "../../../shared/three/index.ts";
 import type { TrackedVehicle } from "../layout/street-place-index.ts";
@@ -74,6 +74,25 @@ const isPlaced = (room: NavRoom): room is NavRoom & { x: number; z: number } =>
 // The ground a room takes in its building, or undefined when the building has no room plan.
 export function roomFocus(target: StreetBuilding, room: NavRoom): Bounds4 | undefined {
   return hasRoomPlan(target.plan) && isPlaced(room) ? roomBounds({ x: target.x, z: target.z, shell: target.shell, plan: target.plan }, room) : undefined;
+}
+
+// A capture perspective camera sized to cover the full city when elevated or outside the map,
+// keeping tight near/far bounds at street level for depth precision and fast tile culling.
+export function captureEyeCamera(
+  anchor: Point, yaw: number, tilt: number, fov: number, w: number, h: number,
+  bounds: Readonly<Bounds4>, height: number, terrainHeight?: (x: number, z: number) => number,
+): SceneCamera {
+  const [ax = 0, ay = 0, az = 0] = anchor;
+  const [l, r, n, f] = bounds;
+  const outside = ax < l || ax > r || az < n || az > f;
+  const altitude = ay - (terrainHeight ? terrainHeight(ax, az) : 0);
+  if (!outside && altitude <= 8) return eyeCamera(anchor, yaw, tilt, fov, w, h);
+  const dx = Math.max(Math.abs(ax - l), Math.abs(ax - r));
+  const dz = Math.max(Math.abs(az - n), Math.abs(az - f));
+  const dy = Math.max(Math.abs(ay), height);
+  const far = Math.max(240, Math.hypot(dx, dy, dz) + 40);
+  const near = altitude > 12 ? Math.min(2, Math.max(0.08, (altitude - 12) * 0.05)) : 0.08;
+  return eyeCamera(anchor, yaw, tilt, fov, w, h, far, near);
 }
 
 // A camera framing the floor of an open building: its box above and below the floor's height.

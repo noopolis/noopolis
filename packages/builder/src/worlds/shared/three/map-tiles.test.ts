@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sceneCamera, type AxisView } from "../layout/index.ts";
+import { eyeCamera, sceneCamera, type AxisView } from "../layout/index.ts";
 import { MapTiles, type TileLevel, type TileSource } from "./map-tiles.ts";
 
 // A level over a 100-unit square from the origin in tiles of `size`, each `vertices` vertices, logging its builds.
@@ -236,5 +236,19 @@ describe("MapTiles", () => {
     expect(drawn[0]?.vertices).toBe(10);
     expect(tiles.clear()).toEqual(expect.arrayContaining([...drawn]));
     expect(tiles.stats()).toMatchObject({ resident: 0, vertices: 0 });
+  });
+
+  it("replaces a coarse block tile when its finer house children are drawn in a deep perspective view", () => {
+    const log: string[] = [];
+    const source = square([level("block", 20, 0, log, 10, { until: 4 }), level("house", 10, 4, log, 10, { standIn: 0 })]);
+    const tiles = new MapTiles(source, { slice: 1e9 });
+    // Deep perspective camera whose far plane crosses the until/from boundary (focal/far < 4).
+    const eye = eyeCamera([50, 20, 115], 0, 0.25, 55, 800, 500, 400);
+    settle(tiles, eye);
+    const drawn = tiles.frame(eye).tiles;
+    const fineParents = new Set(drawn.filter((t) => t.level === 1).map((t) => `${Math.floor(t.column / 2)},${Math.floor(t.row / 2)}`));
+    const coarseDrawn = drawn.filter((t) => t.level === 0).map((t) => `${t.column},${t.row}`);
+    expect(fineParents.size).toBeGreaterThan(0);
+    for (const parent of coarseDrawn) expect(fineParents.has(parent)).toBe(false);
   });
 });

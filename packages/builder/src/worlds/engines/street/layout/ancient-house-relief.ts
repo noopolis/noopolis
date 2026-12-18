@@ -5,8 +5,10 @@ import type { HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 
 const tuff = ["#928374","#958778","#837765","#a19581"];
+const yellowTuff = ["#aa8f73","#aa8f73","#958778","#aa8f73"];
 const brick = ["#995641","#ae6650","#c47855"];
 export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
+  const pierStone = mixed ? yellowTuff : tuff;
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
     const {at,normal} = nearestOnRing([x,z],plan.plot);
@@ -18,15 +20,15 @@ export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
     };
     m.tag(plan.id+"/"+id+"/jambs");
     block(0,2.63,0,w+.68,.21,.36,"#774529");
-    block(0,2.84,0,w+.81,.095,.46,tuff[0]!);
+    block(0,2.84,0,w+.81,.095,.46,pierStone[0]!);
     for (const side of [-1,1]) {
       const u = (w/2+.24)*side;
-      block(u,0,0,.32,2.64,.32,"#746756");
+      block(u,0,0,.32,2.64,.32,mixed ? "#aa8f73" : "#746756");
       for (let i=0;i<8;i++) {
         const y = i*.33;
         if (mixed && i%2) {
           for (let j=0;j<4;j++) block(u,y+.082*j,0,.39,.069,.37,brick[(j+i)%3]!);
-        } else block(u,y,0,.38,.319,.36,tuff[(i+side+4)%4]!);
+        } else block(u,y,0,.38,.319,.36,pierStone[(i+side+4)%4]!);
       }
       if (w>2.3) continue;
       // Open leaves sit along the passage. Dark studs hold two rails against vertical planks.

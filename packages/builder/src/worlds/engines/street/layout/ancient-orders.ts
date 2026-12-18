@@ -45,7 +45,7 @@ export function subRect(f: LandmarkFrame, u0: number, u1: number, v0: number, v1
   return [f.at(u0, v0), f.at(u1, v0), f.at(u1, v1), f.at(u0, v1)];
 }
 
-/** Tapered classical column with order-specific base and capital (8-sided lathe shaft, lean vertex count). */
+/** Tapered classical column with round 10-sided shaft, flared echinus/bell capital and abacus. */
 export function ancientColumn(
   m: CitySolids,
   x: number,
@@ -58,18 +58,17 @@ export function ancientColumn(
   capColor: Material = shaft,
   yaw = 0,
 ): void {
-  const hasBase = order !== "doric";
-  const baseH = hasBase ? Math.min(r * 0.85, h * 0.08) : 0;
   const capH = order === "corinthian" ? Math.min(r * 1.55, h * 0.14) : Math.min(r * 1.1, h * 0.11);
+  const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
   const topY = y + h;
   const neckY = topY - capH;
-  const profile: [number, number][] = hasBase
-    ? [[r * 1.24, y], [r * 0.96, y + baseH], [r * 0.82, neckY], [r * (order === "corinthian" ? 1.22 : 1.08), topY - capH * 0.32]]
-    : [[r, y], [r * 0.8, neckY], [r * 1.1, topY - capH * 0.4]];
-  lathe(m, x, z, profile, 6, shaft);
-  const abH = order === "corinthian" ? capH * 0.32 : capH * 0.42;
-  const abW = order === "ionic" ? r * 2.45 : order === "corinthian" ? r * 2.4 : r * 2.2;
-  m.box(x, topY - abH, z, abW, abH, order === "ionic" ? r * 1.8 : abW, capColor, yaw);
+  const capTop = topY - abH;
+  const footR = order === "doric" ? r * 1.02 : r * 1.08;
+  const bellR = r * (order === "corinthian" ? 1.24 : order === "ionic" ? 1.1 : 1.12);
+  const profile: [number, number][] = [[footR, y], [r * 0.83, neckY], [bellR, capTop]];
+  lathe(m, x, z, profile, 10, shaft);
+  const abW = order === "ionic" ? r * 2.45 : order === "corinthian" ? r * 2.4 : r * 2.22;
+  m.box(x, capTop, z, abW, abH, order === "ionic" ? r * 1.82 : abW, capColor, yaw);
 }
 
 /** Evenly spaced row of freestanding classical columns from world point a to b. */

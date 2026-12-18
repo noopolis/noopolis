@@ -126,15 +126,22 @@ function horizonStyleAt(
   return { color: mix(land, ROCK_TUFF, slope - 0.24), surface: surfaceOf(Surface.grass, 0) };
 }
 
-function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
+function sampleTriangulatedHeight(hz: MapHorizon, heights: Float32Array, x: number, z: number): number {
   const [x0, x1, z0, z1] = hz.bounds;
   const u = Math.max(0, Math.min(hz.cols - 1.0001, ((x - x0) / (x1 - x0)) * (hz.cols - 1)));
   const v = Math.max(0, Math.min(hz.rows - 1.0001, ((z - z0) / (z1 - z0)) * (hz.rows - 1)));
   const c0 = Math.floor(u), r0 = Math.floor(v), fx = u - c0, fz = v - r0;
   const i00 = r0 * hz.cols + c0;
-  const h00 = hz.heights[i00]!, h10 = hz.heights[i00 + 1]!;
-  const h01 = hz.heights[i00 + hz.cols]!, h11 = hz.heights[i00 + hz.cols + 1]!;
-  return (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz;
+  const h00 = heights[i00]!, h10 = heights[i00 + 1]!;
+  const h01 = heights[i00 + hz.cols]!, h11 = heights[i00 + hz.cols + 1]!;
+  if (Math.abs(h00 - h11) <= Math.abs(h10 - h01)) {
+    return fz >= fx
+      ? h00 + (h01 - h00) * fz + (h11 - h01) * fx
+      : h00 + (h10 - h00) * fx + (h11 - h10) * fz;
+  }
+  return fx + fz <= 1
+    ? h00 + (h10 - h00) * fx + (h01 - h00) * fz
+    : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
 }
 
 const horizonCache = new WeakMap<CityMap, HorizonDraw>();
@@ -240,13 +247,14 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
       const ez = z < mn ? mn - z : z > mf ? z - mf : 0;
       const edgeDist = Math.hypot(ex, ez);
       let color = styled.color;
-      let surface = styled.surface;
+      // Ground shader uses a flat surface code per triangle; keep all non-water land on landSurface so coarse
+      // horizon quads never split diagonally into sawtooth teeth around the city or across fields.
+      let surface = biome === 1 || biome === 2 ? styled.surface : landSurface;
       if (biomes[idx] !== 1 && biomes[idx] !== 2 && edgeDist < 120) {
         const t = edgeDist / 120;
         const blend = t * t * (3 - 2 * t);
         const local = vertexTerrainColor(heights[idx]!, [normals[idx * 3]!, ny, normals[idx * 3 + 2]!], spec, landColor);
         color = mix(local, styled.color, blend);
-        if (edgeDist < 32) surface = landSurface;
       }
       const weight = weights[idx]!;
       if (weight < 1) {
@@ -313,9 +321,13 @@ export function* buildHorizonDrawInSteps(map: CityMap, hz = map.horizon): WorkSt
     surface.set(water, at);
   }
   yield;
-  const relief = { ...hz, heights };
+  const roadJoin = {
+    bounds: map.bounds,
+    ways: map.ways,
+    ...(map.hasTerrain && { groundOffset: map.groundOffset }),
+  };
   const structures = hz.features
-    ? yield* buildHorizonStructuresInSteps(hz.features, (x, z) => sampleHorizonHeight(relief, x, z))
+    ? yield* buildHorizonStructuresInSteps(hz.features, (x, z) => sampleTriangulatedHeight(hz, heights, x, z), roadJoin)
     : undefined;
   const reach = 2 * limit + Math.max(-x0, x1) + Math.max(-z0, z1) + GROUND_Y + maxH + 40;
   const draw = { vertices: surface, ...(structures && structures.length > 0 && { structures }), reach };

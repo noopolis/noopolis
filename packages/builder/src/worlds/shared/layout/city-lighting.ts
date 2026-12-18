@@ -202,18 +202,18 @@ export function cityLighting(daylight: DaylightLevel | null | undefined, weather
   const moonHue: Vec3 = [0.52, 0.58, 0.78];
   const moonAltBoost = mix(0.35, 1.0, smoothstep(4.0, 35.0, moonPos.elevation));
   const moonColor: Vec3 = [
-    moonHue[0] * moonPower * moonAltBoost * 1.55,
-    moonHue[1] * moonPower * moonAltBoost * 1.55,
-    moonHue[2] * moonPower * moonAltBoost * 1.55,
+    moonHue[0] * moonPower * moonAltBoost * 0.22,
+    moonHue[1] * moonPower * moonAltBoost * 0.22,
+    moonHue[2] * moonPower * moonAltBoost * 0.22,
   ];
   const moonShadowStrength = moonVisible ? moonPower * 0.4 * smoothstep(6.0, 28.0, moonPos.elevation) : 0;
   const sky = skyLight(el, pos.azimuth, moonPower, weather, sunContext.air), { mirror, high } = sky.tones;
   sun.skyTint = [mirror[0], mirror[1], mirror[2]];
   const byte = (c: Vec3): Vec3 => [c[0] * 255, c[1] * 255, c[2] * 255];
   const moonAmbientLift: Vec3 = [
-    moonColor[0] * 0.22,
-    moonColor[1] * 0.22,
-    moonColor[2] * 0.26,
+    moonColor[0] * 0.12,
+    moonColor[1] * 0.12,
+    moonColor[2] * 0.16,
   ];
   const ambientWithMoon: Vec3 = [
     ambient[0] + moonAmbientLift[0],
