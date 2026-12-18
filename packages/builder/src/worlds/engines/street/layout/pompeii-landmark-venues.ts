@@ -1,11 +1,12 @@
 // Bespoke spectacle, bath and sanctuary landmarks of Pompeii AD 79, built on the shared ancient orders &
 // landmark kits and seated cleanly on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
-import type { CitySolids } from "../../../shared/layout/index.ts";
+import { inFootprint, type CitySolids } from "../../../shared/layout/index.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
-import { landmarkBaseY, landmarkFrame, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
+import { edgesOf, landmarkBaseY, landmarkFrame, prism, retainingPlinth, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
+import { inscribedRect } from "./pompeii-landmark-district.ts";
 import { POMPEII_LM as C } from "./skin-pompeii-landmarks.ts";
-import type { Point3 } from "./street-path-types.ts";
+import type { Point2, Point3 } from "./street-path-types.ts";
 
 export const AMPHITHEATRE_TOP = 7.4;
 export const PALAESTRA_TOP = 3.6;
@@ -94,33 +95,105 @@ export function drawAmphitheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
   return base + wallH + 1.55;
 }
 
+function inwardWing(
+  m: CitySolids,
+  a: Point2,
+  b: Point2,
+  inN: Point2,
+  y: number,
+  h: number,
+  wallT: number,
+  wallCol: string,
+  portD?: number,
+  cols?: number,
+): void {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  if (len < 1) return;
+  const u: Point2 = [dx / len, dz / len];
+  const quad = (d0: number, d1: number): Point2[] => [
+    [a[0] + inN[0] * d0, a[1] + inN[1] * d0],
+    [b[0] + inN[0] * d0, b[1] + inN[1] * d0],
+    [b[0] + inN[0] * d1, b[1] + inN[1] * d1],
+    [a[0] + inN[0] * d1, a[1] + inN[1] * d1],
+  ];
+  prism(m, quad(0.02, 0.02 + wallT), y, y + h + (portD ? 0.45 : 0.6), wallCol, C.travertine);
+  if (!portD || !cols) return;
+  prism(m, quad(0.02, portD), y + h, y + h + 0.22, C.terracottaDark, C.terracotta);
+  const pad = Math.min(portD, len * 0.14);
+  const p0: Point2 = [a[0] + u[0] * pad + inN[0] * (portD - 0.22), a[1] + u[1] * pad + inN[1] * (portD - 0.22)];
+  const p1: Point2 = [b[0] - u[0] * pad + inN[0] * (portD - 0.22), b[1] - u[1] * pad + inN[1] * (portD - 0.22)];
+  ancientColumnRow(m, p0, p1, cols, y, h, 0.15, "ionic", C.marble, C.marbleShade);
+}
+
 /** Palaestra Grande (II.7.9): vast 141 m x 130 m colonnaded exercise ground beside the Amphitheatre. */
 export function drawPalaestraGrande(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.96, wid = f.halfV * 1.96, h = 2.45, portD = 2.4;
-  boxAt(m, f, 0, base, 0, len - 0.4, 0.08, wid - 0.4, C.garden);
-  for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.08, side * (wid / 2 - 0.22), len, h + 0.45, 0.44, C.tuff);
-    boxAt(m, f, 0, base + 0.08 + h, side * (wid / 2 - portD / 2), len, 0.22, portD, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.46, side * (wid / 2 - portD + 0.22)), f.at(len * 0.46, side * (wid / 2 - portD + 0.22)), 16, base + 0.08, h, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
+  prism(m, outer, base, base + 0.08, C.tuff, C.garden);
+  const y = base + 0.08, h = 2.45, portD = 2.4;
+  // Surveyed P-LOD perimeter runs: North, West (2 runs flanking west entrance), angled SE city wall, and blank East wall.
+  const runs: readonly { a: Point2; b: Point2; portico: boolean; cols: number }[] = [
+    { a: [150.9, -0.4], b: [188.0, -23.9], portico: true, cols: 16 },
+    { a: [179.9, 48.2], b: [169.1, 30.8], portico: true, cols: 8 },
+    { a: [164.2, 22.8], b: [151.1, 1.4], portico: true, cols: 9 },
+    { a: [208.0, 35.1], b: [182.6, 56.1], portico: true, cols: 12 },
+    { a: [188.6, -23.9], b: [219.4, 25.4], portico: false, cols: 0 },
+    { a: [219.4, 25.4], b: [208.3, 34.8], portico: false, cols: 0 },
+  ];
+  for (const run of runs) {
+    const dx = run.b[0] - run.a[0], dz = run.b[1] - run.a[1], len = Math.hypot(dx, dz);
+    let inN: Point2 = [-dz / len, dx / len];
+    const mid: Point2 = [(run.a[0] + run.b[0]) / 2, (run.a[1] + run.b[1]) / 2];
+    if (!inFootprint([mid[0] + inN[0] * 0.8, mid[1] + inN[1] * 0.8], [outer])) inN = [-inN[0], -inN[1]];
+    inwardWing(m, run.a, run.b, inN, y, h, run.portico ? 0.44 : 0.48, run.portico ? C.tuff : C.tuffDark, run.portico ? portD : undefined, run.cols);
   }
-  const westSign = f.u[0] <= 0 ? 1 : -1;
-  boxAt(m, f, westSign * (len / 2 - 0.22), base + 0.08, 0, 0.44, h + 0.45, wid, C.tuff);
-  boxAt(m, f, westSign * (len / 2 - portD / 2), base + 0.08 + h, 0, portD, 0.22, wid, C.terracotta);
-  ancientColumnRow(m, f.at(westSign * (len / 2 - portD + 0.22), -wid * 0.44), f.at(westSign * (len / 2 - portD + 0.22), wid * 0.44), 14, base + 0.08, h, 0.15, "ionic", C.marble, C.marbleShade, f.yaw);
-  boxAt(m, f, -westSign * (len / 2 - 0.24), base + 0.08, 0, 0.48, h + 0.6, wid, C.tuffDark);
-  return base + h + 0.8;
+  // Central open-air swimming pool (Natatio, OSM/surveyed basin inside the palaestra courtyard).
+  const natOuter: readonly Point2[] = [[177.5, 12.1], [188.9, 4.8], [193.8, 12.5], [182.4, 19.8]];
+  const natCx = (177.5 + 188.9 + 193.8 + 182.4) / 4, natCz = (12.1 + 4.8 + 12.5 + 19.8) / 4;
+  const natWater: Point2[] = natOuter.map(([x, z]) => [natCx + (x - natCx) * 0.9, natCz + (z - natCz) * 0.9]);
+  prism(m, natOuter, y, y + 0.16, C.marble, C.marbleShade);
+  prism(m, natWater, y + 0.16, y + 0.2, C.marbleShade, C.water);
+  return y + h + 0.72;
 }
 
 /** Large Theatre (VIII.7.20): 60 m semicircular marble cavea built into the southern hillside + tall scaenae frons. */
 export function drawLargeTheatre(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94;
-  const southSign = f.v[1] >= 0 ? 1 : -1;
-  const rMax = Math.min(len * 0.48, wid * 0.62), caveaH = 4.6, segs = 16;
-  const orgV = southSign * (wid * 0.18);
+  prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
+  const y = base + 0.12, caveaH = 4.6, segs = 16;
+  // Align scaenae frons to the actual straight SE stage edge of the surveyed footprint.
+  const edges = edgesOf(outer);
+  const se = edges.reduce((best, e) => (e.length > best.length ? e : best), edges[0]!);
+  const u = se.u, inN: Point2 = [-se.n[0], -se.n[1]];
+  const yaw = Math.atan2(u[1], u[0]);
+  const mid: Point2 = [(se.a[0] + se.b[0]) / 2, (se.a[1] + se.b[1]) / 2];
+  const atSE = (su: number, sv: number): Point2 => [mid[0] + u[0] * su + inN[0] * sv, mid[1] + u[1] * su + inN[1] * sv];
+  const ptSE = (su: number, py: number, sv: number): Point3 => { const [x, z] = atSE(su, sv); return [x, py, z]; };
+
+  // Scaenae frons backdrop wall and wooden pulpitum stage inset strictly along the straight SE edge.
+  const stageLen = se.length * 0.9;
+  const [fx, fz] = atSE(0, 0.85);
+  m.box(fx, y, fz, stageLen, caveaH + 0.45, 1.35, C.brick, yaw);
+  m.box(fx, y + caveaH + 0.45, fz, stageLen, 0.3, 1.45, C.terracotta, yaw);
+  const [sx, sz] = atSE(0, 2.55);
+  m.box(sx, y, sz, stageLen * 0.94, 0.65, 1.9, C.wood, yaw);
+
+  // Fit the semicircular marble orchestra & 4-tier cavea strictly inside the surveyed curved footprint.
+  const orgU = -2.2, orgV = 3.8;
+  const [ox, oz] = atSE(orgU, orgV);
+  const rayMax = (ang: number): number => {
+    const du = Math.cos(ang), dv = Math.sin(ang);
+    let lo = 0, hi = 18;
+    for (let k = 0; k < 12; k++) {
+      const r = (lo + hi) / 2;
+      if (inFootprint(atSE(orgU + du * r, orgV + dv * r), [outer])) lo = r;
+      else hi = r;
+    }
+    return Math.max(2.5, lo - 0.12);
+  };
+  let rMax = 14;
+  for (let i = 0; i <= segs; i++) rMax = Math.min(rMax, rayMax((i * Math.PI) / segs));
   const tiers: readonly [number, number, string][] = [
     [1.0, caveaH, C.travertine],
     [0.78, caveaH * 0.68, C.marble],
@@ -129,61 +202,55 @@ export function drawLargeTheatre(m: CitySolids, map: CityMap, b: MapBuilding): n
   ];
   for (let i = 0; i < segs; i++) {
     const a0 = (i * Math.PI) / segs, a1 = ((i + 1) * Math.PI) / segs;
-    const u0 = Math.cos(a0), v0 = -southSign * Math.sin(a0);
-    const u1 = Math.cos(a1), v1 = -southSign * Math.sin(a1);
+    const u0 = Math.cos(a0), v0 = Math.sin(a0), u1 = Math.cos(a1), v1 = Math.sin(a1);
     m.face([
-      pt3(f, u0 * rMax, base, orgV + v0 * rMax),
-      pt3(f, u1 * rMax, base, orgV + v1 * rMax),
-      pt3(f, u1 * rMax, base + caveaH, orgV + v1 * rMax),
-      pt3(f, u0 * rMax, base + caveaH, orgV + v0 * rMax),
+      ptSE(orgU + u0 * rMax, y, orgV + v0 * rMax),
+      ptSE(orgU + u1 * rMax, y, orgV + v1 * rMax),
+      ptSE(orgU + u1 * rMax, y + caveaH, orgV + v1 * rMax),
+      ptSE(orgU + u0 * rMax, y + caveaH, orgV + v0 * rMax),
     ], C.tuff, 0.85 + 0.12 * Math.cos(a0));
     for (let t = 0; t + 1 < tiers.length; t++) {
       const [r0, h0, col] = tiers[t]!, [r1, h1] = tiers[t + 1]!;
       m.face([
-        pt3(f, u0 * rMax * r0, base + h0, orgV + v0 * rMax * r0),
-        pt3(f, u1 * rMax * r0, base + h0, orgV + v1 * rMax * r0),
-        pt3(f, u1 * rMax * r1, base + h1, orgV + v1 * rMax * r1),
-        pt3(f, u0 * rMax * r1, base + h1, orgV + v0 * rMax * r1),
+        ptSE(orgU + u0 * rMax * r0, y + h0, orgV + v0 * rMax * r0),
+        ptSE(orgU + u1 * rMax * r0, y + h0, orgV + v1 * rMax * r0),
+        ptSE(orgU + u1 * rMax * r1, y + h1, orgV + v1 * rMax * r1),
+        ptSE(orgU + u0 * rMax * r1, y + h1, orgV + v0 * rMax * r1),
       ], col, 0.92 - t * 0.04);
     }
   }
-  const [ox, oz] = f.at(0, orgV);
-  m.oval(ox, base + 0.16, oz, rMax * 0.36, rMax * 0.32, C.marble, 14);
-  const stageV = orgV + southSign * (wid * 0.22);
-  boxAt(m, f, 0, base, stageV, len * 0.88, 0.65, 2.2, C.wood);
-  boxAt(m, f, 0, base, stageV + southSign * 1.4, len * 0.92, caveaH + 0.45, 1.45, C.brick);
-  boxAt(m, f, 0, base + caveaH + 0.45, stageV + southSign * 1.4, len * 0.94, 0.32, 1.7, C.terracotta);
-  return base + caveaH + 0.95;
+  m.oval(ox, y + 0.16, oz, rMax * 0.36, rMax * 0.32, C.marble, 14);
+  return y + caveaH + 0.85;
 }
 
 /** Odeon / Theatrum Tectum (VIII.7.17): 28 m x 28 m roofed acoustic theatre beside the Large Theatre. */
 export function drawOdeon(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
+  const outer = b.rings[0] ?? [], base = landmarkBaseY(map, b), h = 3.55;
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94, h = 3.55;
-  boxAt(m, f, 0, base, 0, len + 0.2, 0.3, wid + 0.2, C.tuff);
-  boxAt(m, f, 0, base + 0.3, 0, len, h, wid, C.plaster);
-  boxAt(m, f, 0, base + 0.3 + h, 0, len + 0.24, 0.22, wid + 0.24, C.marble);
-  return pedRoof(m, f, 0, base + 0.52 + h, 0, len + 0.2, 1.18, wid + 0.2, C.marbleShade);
+  prism(m, outer, base, base + 0.3, C.tuff);
+  prism(m, outer, base + 0.3, base + 0.3 + h, C.plaster, C.marble);
+  ridgeRoof(m, outer, base + 0.3 + h, 1.18, C.terracotta, C.marbleShade, C.terracottaDark);
+  return base + 0.3 + h + 1.18;
 }
 
 /** Quadriporticus of the Theatres (VIII.7.16): 74-column colonnaded courtyard converted into Gladiators' Barracks. */
 export function drawQuadriporticus(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94, h = 2.45, wing = Math.min(2.6, Math.min(len, wid) * 0.2);
-  boxAt(m, f, 0, base, 0, len - 0.3, 0.1, wid - 0.3, C.arenaSand);
+  prism(m, outer, base, base + 0.1, C.tuff, C.arenaSand);
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.25);
+  const y = base + 0.1, h = 2.45, wing = Math.min(2.4, Math.min(len, wid) * 0.2);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, 0, base + 0.1, side * (wid / 2 - wing / 2), len, h, wing, C.ochre);
-    boxAt(m, f, 0, base + 0.1 + h, side * (wid / 2 - wing / 2), len + 0.12, 0.22, wing + 0.18, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.42, side * (wid / 2 - wing - 0.16)), f.at(len * 0.42, side * (wid / 2 - wing - 0.16)), 12, base + 0.1, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu, y, cv + side * (wid / 2 - wing / 2), len, h, wing, C.ochre);
+    boxAt(m, f, cu, y + h, cv + side * (wid / 2 - wing / 2), len, 0.22, wing, C.terracotta);
+    ancientColumnRow(m, f.at(cu - len * 0.42, cv + side * (wid / 2 - wing - 0.16)), f.at(cu + len * 0.42, cv + side * (wid / 2 - wing - 0.16)), 12, y, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
   for (const end of [-1, 1] as const) {
-    boxAt(m, f, end * (len / 2 - wing / 2), base + 0.1, 0, wing, h, wid, C.ochre);
-    boxAt(m, f, end * (len / 2 - wing / 2), base + 0.1 + h, 0, wing + 0.18, 0.22, wid + 0.12, C.terracotta);
-    ancientColumnRow(m, f.at(end * (len / 2 - wing - 0.16), -wid * 0.38), f.at(end * (len / 2 - wing - 0.16), wid * 0.38), 8, base + 0.1, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu + end * (len / 2 - wing / 2), y, cv, wing, h, wid, C.ochre);
+    boxAt(m, f, cu + end * (len / 2 - wing / 2), y + h, cv, wing, 0.22, wid, C.terracotta);
+    ancientColumnRow(m, f.at(cu + end * (len / 2 - wing - 0.16), cv - wid * 0.38), f.at(cu + end * (len / 2 - wing - 0.16), cv + wid * 0.38), 8, y, h * 0.92, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
-  return base + h + 0.45;
+  return y + h + 0.35;
 }
 
 /** Temple of Isis (VIII.7.28): walled Pompeian-red stucco sanctuary with tetrastyle temple and purgatorium shrine. */
@@ -206,23 +273,24 @@ export function drawTempleOfIsis(m: CitySolids, map: CityMap, b: MapBuilding): n
   return top;
 }
 
-/** Stabian Baths (VII.1.8) & Forum Baths (VII.5.2): colonnaded palaestra, vaulted bath wing & frigidarium dome. */
+/** Generic Roman Thermae fallback: colonnaded palaestra, vaulted bath wing & frigidarium dome strictly inside footprint. */
 export function drawThermae(m: CitySolids, map: CityMap, b: MapBuilding): number {
   const outer = b.rings[0] ?? [], f = landmarkFrame(outer), base = landmarkBaseY(map, b);
   retainingPlinth(m, map, outer, base, C.tuff);
-  const len = f.halfU * 1.94, wid = f.halfV * 1.94, suiteH = 3.15;
-  boxAt(m, f, 0, base, 0, len, 0.12, wid, C.travertine);
-  boxAt(m, f, -len * 0.22, base + 0.12, 0, len * 0.46, 0.04, wid * 0.76, C.arenaSand);
+  prism(m, outer, base, base + 0.12, C.tuff, C.travertine);
+  const { cu, cv, len, wid } = inscribedRect(f, outer, 0.25);
+  const y = base + 0.12, suiteH = 3.15;
+  boxAt(m, f, cu - len * 0.22, y, cv, len * 0.46, 0.04, wid * 0.76, C.arenaSand);
   for (const side of [-1, 1] as const) {
-    boxAt(m, f, -len * 0.22, base + 0.12, side * (wid * 0.44), len * 0.52, 2.15, wid * 0.12, C.plaster);
-    boxAt(m, f, -len * 0.22, base + 2.27, side * (wid * 0.42), len * 0.54, 0.2, wid * 0.16, C.terracotta);
-    ancientColumnRow(m, f.at(-len * 0.44, side * (wid * 0.34)), f.at(-len * 0.02, side * (wid * 0.34)), 6, base + 0.12, 2.05, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
+    boxAt(m, f, cu - len * 0.22, y, cv + side * (wid * 0.44), len * 0.52, 2.15, wid * 0.12, C.plaster);
+    boxAt(m, f, cu - len * 0.22, y + 2.15, cv + side * (wid * 0.42), len * 0.52, 0.2, wid * 0.14, C.terracotta);
+    ancientColumnRow(m, f.at(cu - len * 0.44, cv + side * (wid * 0.34)), f.at(cu - len * 0.02, cv + side * (wid * 0.34)), 6, y, 2.05, 0.14, "doric", C.marble, C.marbleShade, f.yaw);
   }
-  boxAt(m, f, len * 0.24, base + 0.12, 0, len * 0.48, suiteH, wid * 0.94, C.ochre);
-  pedRoof(m, f, len * 0.24, base + 0.12 + suiteH, 0, len * 0.48, 0.92, wid * 0.94, C.plaster);
-  const [dx, dz] = f.at(len * 0.22, -wid * 0.16);
-  m.crown(dx, base + 0.12 + suiteH + 0.2, dz, Math.min(2.2, wid * 0.22), 1.35, C.terracottaDark);
-  boxAt(m, f, -len * 0.46, base + 0.12, 0, len * 0.1, 2.35, wid * 0.94, C.pompeianRed);
-  boxAt(m, f, -len * 0.46, base + 2.47, 0, len * 0.12, 0.2, wid * 0.96, C.terracotta);
-  return base + suiteH + 1.65;
+  boxAt(m, f, cu + len * 0.24, y, cv, len * 0.48, suiteH, wid * 0.94, C.ochre);
+  pedRoof(m, f, cu + len * 0.24, y + suiteH, cv, len * 0.48, 0.92, wid * 0.94, C.plaster);
+  const [dx, dz] = f.at(cu + len * 0.22, cv - wid * 0.16);
+  m.crown(dx, y + suiteH + 0.2, dz, Math.min(2.2, wid * 0.22), 1.35, C.terracottaDark);
+  boxAt(m, f, cu - len * 0.45, y, cv, len * 0.1, 2.35, wid * 0.94, C.pompeianRed);
+  boxAt(m, f, cu - len * 0.45, y + 2.35, cv, len * 0.1, 0.2, wid * 0.94, C.terracotta);
+  return y + suiteH + 1.55;
 }
