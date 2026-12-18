@@ -1,6 +1,6 @@
 // Streamed tile levels and atlas descriptor for the shared ancient wall & floor painting kit.
 // Cities without registered painting data (Rome, Amsterdam, modern cities) return empty levels with zero overhead.
-import { cityPaintingsData, hasCityPaintings, resolveCityPaintings } from "../layout/ancient-paintings-registry.ts";
+import { cityPaintingsData, hasCityPaintings, resolveCityPaintingTier } from "../layout/ancient-paintings-registry.ts";
 import type { PaintingQuad } from "../layout/ancient-paintings-types.ts";
 import type { CityMap } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -61,22 +61,10 @@ function packQuads(quads: readonly PaintingQuad[]): Float32Array | undefined {
   return out;
 }
 
-function makeTierLevel(
-  quads: readonly PaintingQuad[],
-  index: BackdropIndex,
-  tileSize: number,
-  from: number,
-  ceiling: number,
-): TileLevel | null {
-  if (!quads.length) return null;
+function bucketQuads(quads: readonly PaintingQuad[], index: BackdropIndex, tileSize: number): Map<string, PaintingBucket> {
   const buckets = new Map<string, PaintingBucket>();
-  let minY = Infinity, maxY = -Infinity;
   for (const q of quads) {
     const [x0, x1, z0, z1] = quadBounds(q);
-    for (const [, y] of q.corners) {
-      if (y < minY) minY = y;
-      if (y > maxY) maxY = y;
-    }
     const cx = (x0 + x1) * 0.5, cz = (z0 + z1) * 0.5;
     const col = Math.floor((cx - index.left) / tileSize);
     const row = Math.floor((cz - index.near) / tileSize);
@@ -94,17 +82,32 @@ function makeTierLevel(
     if (q.alphaBlend) bucket.decals.push(q);
     else bucket.opaque.push(q);
   }
+  return buckets;
+}
+
+/** Lazy tile level: resolves its painting tier only once the camera actually zooms into `from`. */
+function makeLazyTierLevel(
+  map: CityMap,
+  tier: "street" | "room",
+  index: BackdropIndex,
+  tileSize: number,
+  from: number,
+  ceiling: number,
+): TileLevel {
+  let buckets: Map<string, PaintingBucket> | null = null;
+  const ensure = (): Map<string, PaintingBucket> =>
+    (buckets ??= bucketQuads(resolveCityPaintingTier(map, tier), index, tileSize));
   return {
     size: tileSize,
     from,
-    floor: Math.min(GROUND_Y, minY - 0.1),
-    ceiling: Math.max(ceiling, maxY + 0.2),
+    floor: GROUND_Y,
+    ceiling: ceiling + 0.5,
     box(column: number, row: number): TileBox | null {
-      const bucket = buckets.get(`${column}:${row}`);
+      const bucket = ensure().get(`${column}:${row}`);
       return bucket ? [bucket.box[0], bucket.box[1], bucket.box[2], bucket.box[3]] : null;
     },
     build(column: number, row: number): TileData {
-      const bucket = buckets.get(`${column}:${row}`);
+      const bucket = ensure().get(`${column}:${row}`);
       if (!bucket) return { flats: EMPTY_FLATS };
       const paintings = packQuads(bucket.opaque);
       const decals = packQuads(bucket.decals);
@@ -131,18 +134,12 @@ export function ancientPaintingSpec(map: CityMap): PaintingAtlasSpec | undefined
   };
 }
 
-/** Builds streamed street-tier (48u) and room-tier (16u) painting tile levels for cities with registered paintings. */
+/** Builds lazy streamed street-tier (48u) and room-tier (16u) painting tile levels for cities with registered paintings. */
 export function ancientPaintingLevels(map: CityMap, index: BackdropIndex): TileLevel[] {
   if (!hasCityPaintings(map.city)) return [];
-  const placed = resolveCityPaintings(map);
-  if (!placed?.quads.length) return [];
-  const streetQuads = placed.quads.filter((q) => q.tier === "street");
-  const roomQuads = placed.quads.filter((q) => q.tier === "room");
   const ceiling = GROUND_Y + index.top + map.maxGroundOffset;
-  const levels: TileLevel[] = [];
-  const street = makeTierLevel(streetQuads, index, STREET_TILE, STREET_FROM, ceiling);
-  if (street) levels.push(street);
-  const room = makeTierLevel(roomQuads, index, ROOM_TILE, ROOM_FROM, ceiling);
-  if (room) levels.push(room);
-  return levels;
+  return [
+    makeLazyTierLevel(map, "street", index, STREET_TILE, STREET_FROM, ceiling),
+    makeLazyTierLevel(map, "room", index, ROOM_TILE, ROOM_FROM, ceiling),
+  ];
 }

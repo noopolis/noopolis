@@ -92,39 +92,32 @@ function drawRusticaLine(
   const rawW = chars.reduce((s, ch) => s + baseAdv * narrow(ch), 0);
   const scale = rawW > maxW ? maxW / rawW : 1;
   const gw = baseAdv * scale;
-  let pen = cx - (rawW * scale) * 0.5;
+  const startPen = cx - (rawW * scale) * 0.5;
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
-  for (let i = 0; i < chars.length; i++) {
-    const ch = chars[i]!;
-    const adv = gw * narrow(ch);
-    const strokes = RUSTICA[ch];
-    if (strokes) {
-      const wobbleY = (hash(seed * 97 + i * 13) - 0.5) * (graffito ? 2.4 : 1.1);
-      const tilt = graffito ? (hash(seed * 53 + i * 7) - 0.5) * 0.14 : -0.04;
-      const drawSet = (ox: number, oy: number, col: string, w: number): void => {
-        ctx.strokeStyle = col;
-        ctx.lineWidth = w;
-        ctx.beginPath();
+  const drawPass = (ox: number, oy: number, col: string, w: number): void => {
+    let pen = startPen;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = w;
+    ctx.beginPath();
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i]!;
+      const adv = gw * narrow(ch);
+      const strokes = RUSTICA[ch];
+      if (strokes) {
+        const wobbleY = (hash(seed * 97 + i * 13) - 0.5) * (graffito ? 2.4 : 1.1);
+        const tilt = graffito ? (hash(seed * 53 + i * 7) - 0.5) * 0.14 : -0.04;
         for (const [x0, y0, x1, y1] of strokes) {
-          const px0 = pen + adv * (0.12 + x0 * 0.76) + (1 - y0) * capH * tilt + ox;
-          const py0 = topY + y0 * capH + wobbleY + oy;
-          const px1 = pen + adv * (0.12 + x1 * 0.76) + (1 - y1) * capH * tilt + ox;
-          const py1 = topY + y1 * capH + wobbleY + oy;
-          ctx.moveTo(px0, py0);
-          ctx.lineTo(px1, py1);
+          ctx.moveTo(pen + adv * (0.12 + x0 * 0.76) + (1 - y0) * capH * tilt + ox, topY + y0 * capH + wobbleY + oy);
+          ctx.lineTo(pen + adv * (0.12 + x1 * 0.76) + (1 - y1) * capH * tilt + ox, topY + y1 * capH + wobbleY + oy);
         }
-        ctx.stroke();
-      };
-      if (graffito) {
-        drawSet(1.1, 1.1, "rgba(244, 236, 218, 0.54)", strokeW * 1.05);
-        drawSet(0, 0, color, strokeW);
-      } else {
-        drawSet(0, 0, color, strokeW);
       }
+      pen += adv;
     }
-    pen += adv;
-  }
+    ctx.stroke();
+  };
+  if (graffito) drawPass(1.1, 1.1, "rgba(244, 236, 218, 0.54)", strokeW * 1.05);
+  drawPass(0, 0, color, strokeW);
 }
 
 function paintSlot(ctx: CanvasRenderingContext2D, slot: number, entry: InscriptionAtlasEntry): void {

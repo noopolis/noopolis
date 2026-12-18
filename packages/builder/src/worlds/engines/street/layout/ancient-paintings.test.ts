@@ -35,6 +35,8 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(byId.get("CIL IV 113")!.buildingName).toBe("Building of Eumachia");
     expect(byId.get("CIL IV 1904")!.buildingName).toBe("Basilica of Pompeii");
     expect(byId.get("CIL IV 230")!.buildingName).toBe("Casa col Cave canem");
+    expect(byId.get("CIL IV 230")!.quad.normal[2]).toBeGreaterThan(0.75);
+    expect(byId.get("CIL IV 235")!.quad.normal[2]).toBeGreaterThan(0.75);
     expect(byId.get("CIL IV 119")!.buildingName).toBe("Forum Baths");
     expect(byId.get("CIL IV 183")!.buildingName).toBe("Macellum");
     expect(byId.get("CIL IV 117")!.buildingName).toBe("Temple of Fortuna Augusta");
@@ -152,6 +154,9 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(realBound.some((q) => q.recordId === "r6-i8-p5/8/floor#emblema" && q.layer === PaintingAtlasLayer.artworkChoregosMosaic)).toBe(true);
     expect(realBound.some((q) => q.recordId === "r6-i8-p5/10/wall/17#artwork" && q.layer === PaintingAtlasLayer.artworkIphigenia)).toBe(true);
     expect(realBound.some((q) => q.recordId === "r6-i8-p5/15/wall/7#artwork" && q.layer === PaintingAtlasLayer.artworkStillLife)).toBe(true);
+    // Inner panel filter must exclude the outer gold frame behind it (exactly 2 bays on wall/6, 4 bays on wall/7).
+    expect(realBound.filter((q) => q.recordId.startsWith("r6-i8-p5/8/wall/6"))).toHaveLength(2);
+    expect(realBound.filter((q) => q.recordId.startsWith("r6-i8-p5/15/wall/7"))).toHaveLength(4);
 
     // Also verify generic world-space applyPaintingsToSolids contract for synthetic house solids & Lupanar guard.
     const solids = citySolids();

@@ -55,7 +55,7 @@ function paintHouseWall(
   const excluded = excludedAddresses.has(addr) || !isSafePaintingText(`${binding.notes} ${binding.source}`);
   const style: PompeianStyle = excluded ? "neutral-dado" : binding.style;
 
-  // Prefer housekit's framed relief inner panels (y ~ 1.08..2.80 m) so 3D gold moldings and dadoes frame our frescoes.
+  // Select only housekit's inner framed panels (y = 1.08..2.80 m, h = 1.72 m), excluding the 1.04..2.84 m gold frame behind it.
   const framed: MeshFace[] = [];
   const plain: MeshFace[] = [];
   for (const f of faces) {
@@ -63,7 +63,7 @@ function paintHouseWall(
     const b = faceBounds(f);
     const h = b.maxY - b.minY;
     if (b.span < 0.45) continue;
-    if (b.minY >= 1.0 && b.maxY <= 2.88 && h >= 1.45 && h <= 1.85) framed.push(f);
+    if (b.minY >= 1.06 && b.maxY <= 2.82 && h >= 1.65 && h <= 1.76) framed.push(f);
     else if (b.minY <= 0.25 && b.maxY >= 2.2) plain.push(f);
   }
   const targets = framed.length ? framed : plain;

@@ -255,14 +255,14 @@ export function paintInscriptionOnWall(
   if (!isSafeInscription(record, excludedAddresses)) return null;
   const dx = wallEnd[0] - wallStart[0], dz = wallEnd[1] - wallStart[1];
   const wallLen = Math.hypot(dx, dz);
-  if (wallLen < 0.42) return null;
+  if (wallLen < 0.36) return null;
   const isGraffito = record.kind === "graffito";
   const isSign = record.kind === "sign";
   // Authentic Pompeian scale in scene units (1 unit = 2.4 m): programmata ~1.7-2.2 m wide, graffiti ~1.2-1.5 m wide.
   const targetW = isGraffito ? 0.62 : isSign ? 0.98 : 0.86;
-  const w = Math.min(wallLen * 0.82, targetW);
+  const w = Math.min(wallLen * 0.88, targetW);
   const h = w / (isGraffito ? 2.65 : isSign ? 2.45 : 2.75);
-  const margin = w * 0.52;
+  const margin = w * 0.51;
   const centerDist = Math.max(margin, Math.min(wallLen - margin, wallLen * fractionAlong));
   const ux = dx / wallLen, uz = dz / wallLen;
   // Orient left->right so text reads naturally when facing the wall from the `normal` side.
