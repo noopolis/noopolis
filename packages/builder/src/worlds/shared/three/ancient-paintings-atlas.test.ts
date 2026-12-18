@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { CompressedArrayTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, RGBA_BPTC_Format, type WebGLRenderer } from "three";
 import { describe, expect, it, vi } from "vitest";
-import { packPaintingMode, paintingFloats } from "./painting-shader.ts";
+import { packPaintingMode, paintingFloats, paintingFragmentShader } from "./painting-shader.ts";
 import { PaintingSurfaces, paintingMaterial } from "./painting-surfaces.ts";
 
 const loader = vi.hoisted(() => ({ loadAsync: vi.fn(), dispose: vi.fn() }));
@@ -87,5 +87,12 @@ describe("ancient paintings KTX2 atlas and lazy GPU surface manager", () => {
     const paintCallIdx = rendererSrc.indexOf("paintTilePaintings(renderer, frame.backdrop");
     expect(baseDrawIdx).toBeGreaterThan(-1);
     expect(paintCallIdx).toBeGreaterThan(baseDrawIdx);
+  });
+
+  it("lights paintings with scene sunShade, lightMap lamps, or roomLight without self-lit night floors", () => {
+    expect(paintingFragmentShader).toContain("sunShade(albedo,N,false,shadowVis)");
+    expect(paintingFragmentShader).toContain("lampLight(lightAt(vPoint))");
+    expect(paintingFragmentShader).toContain("roomLight(vPoint,N)");
+    expect(paintingFragmentShader).not.toContain("paintingIndoorLight");
   });
 });

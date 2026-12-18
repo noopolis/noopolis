@@ -169,6 +169,8 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
         };
       });
     const placed = resolveCityPaintings(pompeiiMap)!;
+    // Walk-in housekit floors and walls sit in sunShade/lightMap tiles; never mark them indoor-self-lit.
+    expect(placed.quads.every((q) => !q.indoor)).toBe(true);
     for (const id of ["CIL IV 230", "CIL IV 235"]) {
       const ins = placed.inscriptions.find((i) => i.record.id === id);
       expect(ins).toBeDefined();

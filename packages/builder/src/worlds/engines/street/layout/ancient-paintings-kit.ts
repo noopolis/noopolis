@@ -351,12 +351,13 @@ export function applyPaintingsToSolids(
   buildingIndex: number,
   excludedAddresses: ReadonlySet<string>,
   tier: "street" | "room" = "room",
+  indoor = false,
 ): PaintingQuad[] {
   const quads: PaintingQuad[] = [];
   const wallMap = new Map(wallBindings.map((b) => [b.surfaceId, b]));
   const floorMap = new Map(floorBindings.map((b) => [b.surfaceId, b]));
   const ids = [...wallMap.keys(), ...floorMap.keys()];
-  for (const surface of extractSurfacesFromSolids(solids, ids, tier === "room")) {
+  for (const surface of extractSurfacesFromSolids(solids, ids, indoor)) {
     const wb = wallMap.get(surface.surfaceId);
     if (wb && surface.kind === "wall") {
       quads.push(...paintWallSurface(surface, wb, buildingIndex, tier, excludedAddresses));
