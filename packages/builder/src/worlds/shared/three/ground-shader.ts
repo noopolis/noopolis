@@ -22,7 +22,7 @@ export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1
 export const Surface = {
   plain: 0, water: 1, grass: 2, bed: 3, woods: 4, gravel: 5, setts: 6, clinker: 7, asphalt: 8, cycle: 9, tiles: 10,
   kerb: 11, coping: 12, planks: 13, slabs: 14, pit: 15, paint: 16, steel: 17, basalt: 18, ashlar: 19,
-  vereda: 20, adoquines: 21,
+  vereda: 20, adoquines: 21, ruttedBasalt: 22,
 } as const;
 export type SurfaceId = (typeof Surface)[keyof typeof Surface];
 
@@ -32,6 +32,9 @@ export function surfaceOf(surface: SurfaceId, angle = 0): number {
   return surface + Math.min(0.999, turn);
 }
 
+// Basalt is isotropic. Its angle slot can carry a signed offset, in multiples of the wheel gauge.
+export const ruttedBasalt = (across: number): number => Surface.ruttedBasalt + .5 + Math.max(-.499, Math.min(.499, across / 16));
+
 const buildGroundVertex = (withNormals: boolean): string => `precision highp float;
 in vec3 position;
 in vec3 color;
@@ -40,6 +43,7 @@ uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
 out vec3 world;${withNormals ? "\nout vec3 vNormal;" : ""}
+out float wheelOffset;
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
@@ -48,6 +52,12 @@ void main(){
   code=floor(surface);
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
+  wheelOffset=16.;
+  if(code==${Surface.ruttedBasalt}.){
+    code=${Surface.basalt}.;
+    wheelOffset=(fract(surface)-.5)*16.;
+    grain=vec2(1.,0.);
+  }
   albedo=color;
   world=position;${withNormals ? "\n  vNormal=normal;" : ""}
   skyVertex(position);
@@ -64,6 +74,7 @@ function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): str
   return `precision highp float;
 in vec3 albedo;
 in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
+in float wheelOffset;
 flat in float code;
 flat in vec2 grain;
 uniform vec3 daylightGain;
@@ -294,6 +305,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   c=sampleGroundSurface(c,code,u,grain,obs,surfN,surfRough);` : ""}
+  sunSmoothGround=ancientMaterial>2.5&&px<.08;
   float shadowVis=1.;
   vec3 lit=sunShade(c,code>.5&&code<1.5?vec3(0.,1.,0.):groundN,true,shadowVis);
   ${detailed ? `if(obs>.001&&!(code>.5&&code<1.5)&&sunShadowParams.x>=-0.5){

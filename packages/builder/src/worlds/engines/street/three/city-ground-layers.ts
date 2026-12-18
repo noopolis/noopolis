@@ -3,7 +3,8 @@
 // cuts through the sidewalks it crosses, a kerb runs on round a corner over its neighbour's sidewalk, and two pieces
 // of one surface overlapping at a junction look like one, the shader drawing their bricks from the world position.
 import type { CityPaletteConfig } from "@noopolis/model";
-import type { CoverKind } from "../layout/city-map-format.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
+import { CITY_UNIT, type CoverKind } from "../layout/city-map-format.ts";
 import { findCityById } from "../layout/city-registry.ts";
 import { AMSTERDAM_WATER } from "../layout/skin-amsterdam.ts";
 import { PARIS_ROAD, PARIS_WALK, PARIS_WATER, PARIS_WATER_DEEP } from "../layout/skin-paris.ts";
@@ -24,7 +25,7 @@ export const Layer = {
 } as const;
 export const LAYERS = 13;
 
-export interface Look { color: Rgb; surface: SurfaceId }
+export interface Look { color: Rgb; surface: SurfaceId; cartGauge?: number }
 const look = (hex: string, surface: SurfaceId): Look => ({ color: rgb(hex), surface });
 
 export const LAND = look("#8b7f73", Surface.plain);
@@ -314,10 +315,16 @@ export function groundPalette(city?: string): GroundPalette {
   const g = found?.definition.palette?.ground;
   if (!g) return AMSTERDAM_GROUND;
   const built = buildGroundPalette(g, found.definition.era === "ancient");
-  if (city === "pompeii") {
+  const finishes = ancientFinishes(city);
+  if (finishes?.lavaFootStreets) {
     // Via Marina is closed to carts. Its lava paving continues to the limestone square.
     built.pedestrian = built.clinker;
     built.service = built.clinker;
+  }
+  if (finishes?.cartGaugeM && found.definition.streetscape?.wheelRuts) {
+    const cartGauge = finishes.cartGaugeM / CITY_UNIT;
+    built.asphalt = { ...built.asphalt, cartGauge };
+    built.clinker = { ...built.clinker, cartGauge };
   }
   if (found.definition.streetscape?.portenoPavement) {
     built.sidewalk = look(g.sidewalk, Surface.vereda);

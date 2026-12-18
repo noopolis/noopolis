@@ -2,6 +2,7 @@
 // detail tiles add to the ground's carriageways and sidewalks (city-ground-ways.ts): the lane lines and cycle
 // lane edges painted on the road, and the upright face of the kerb, left out where the kerb crosses another road.
 // Everything lies under where walkers (WALK_Y) and vehicles ride.
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { BRIDGE_Y, WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
 import {
   WAY_BRIDGE, WAY_CYCLE_LANE, WAY_ONEWAY, WAY_SIDEWALK_LEFT, WAY_SIDEWALK_RIGHT, type WayKind,
@@ -50,13 +51,14 @@ export const SIDEWALK_Y = WALK_Y - 0.001;
 
 
 /** How the detail draws a way: width, height, sidewalks, cycle lanes and lanes. */
-export function wayProfile(way: MapWay): WayProfile {
+export function wayProfile(way: MapWay, city?: string): WayProfile {
   const { kind, flags } = way, bridge = !!(flags & WAY_BRIDGE), oneway = !!(flags & WAY_ONEWAY), drivable = DRIVABLE.has(kind);
   const lanes = way.lanes ?? (kind === "main" ? 2 : kind === "busway" && !oneway ? 2 : 1);
   const cycle = drivable && flags & WAY_CYCLE_LANE ? CYCLE_LANE_WIDTH : 0;
   const half = wayHalfWidth(way), width = half * 2;
   const sides = flags & (WAY_SIDEWALK_LEFT | WAY_SIDEWALK_RIGHT), base = bridge ? BRIDGE_Y : WAY_Y;
-  const kerbs = waySidewalkKerbs(way);
+  const footStreet = city && !bridge && kind === "pedestrian" && way.name && ancientFinishes(city)?.lavaFootStreets?.includes(way.name);
+  const kerbs = footStreet ? [true, true] as const : waySidewalkKerbs(way);
   return { half, y: base + SURFACE + SURFACE_STEP * LIFT[kind], paint: base + PAINT_Y, kerbs, mapped: !!sides,
     cycle: width > 2 * cycle + 0.8 ? cycle : 0, lanes, oneway, drivable };
 }
@@ -236,9 +238,9 @@ export function drawDetailWays(sink: BackdropSink, ground: GroundSink, index: De
   const pal = cityPalette(index.map.city), noPaint = !!cityStreetscape(index.map.city)?.noRoadPaint;
   const paintElev = index.map.hasTerrain ? (x: number, z: number): number => index.map.groundOffset(x, z) + terrainLayerLift(Layer.paint) : undefined;
   for (const { line: n, segments } of items.ways) {
-    const way = index.ways[n]!, line = index.wayLines[n]!, profile = wayProfile(way);
+    const way = index.ways[n]!, line = index.wayLines[n]!, profile = wayProfile(way, index.map.city);
     if (way.kind === "steps") { clivusSteps(sink, index, way, line, segments, pal.detail.kerb); continue; }
-    if (!DRIVABLE.has(way.kind)) continue;
+    if (!profile.drivable && !profile.kerbs.some(Boolean)) continue;
     if (!noPaint) markings(ground, index, n, way, profile, line, segments, pal.ground.paint, paintElev);
     const bollards = linesKerbs(index.map.city, way.kind) && !(way.flags & WAY_BRIDGE) ? [pal.detail.bollard, pal.detail.bollardCap] as const : null;
     kerbFaces(sink, index, n, profile, line, segments, pal.detail.kerbFace, !!pal.ground.raisedSidewalks, bollards);

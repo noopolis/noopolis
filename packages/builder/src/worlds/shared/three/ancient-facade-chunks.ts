@@ -185,3 +185,48 @@ vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float st
   return mix(paint, result, nearWall);
 }
 `;
+
+export const classicalOpeningsChunk = `
+  bool pompeii = ancientMaterial > 2.5;
+  if(classical){
+    if(pompeii && style < 3.5){
+      // Broad, lintelled tabernae below small high lights. Houses have mostly blind street walls.
+      if(k<.5){
+        taberna=style>1.5&&style<2.5;
+        door=!taberna&&rand(seed,col,91.)<.30;
+        lo=0.;hi=taberna?1.18:(door?1.04:0.);
+        hw=taberna?min(.50,.45*bay):min(.29,.34*bay);
+        shutterClosed=taberna&&rand(seed,col,31.)<.28;
+      }else{
+        hw=min(.15,.17*bay);lo=.50;hi=rand(seed,col,k+23.)<.54?.79:0.;
+      }
+    }else if(style<2.5){
+      // Classical multi-storey insula: wide arched street tabernae + smaller shuttered upper windows.
+      if(k<.5){
+        lo=0.;hi=1.32;hw=min(.43,.39*bay);taberna=true;arch=rand(seed,col,19.)<.82;
+        shutterClosed=rand(seed,col,31.)<.34;
+      }else{
+        hw=min(.16,.20*bay);lo=.28;hi=.86;arch=rand(seed,col,k+41.)<.18;
+        float wr=rand(seed,col,k+23.);
+        if(wr>.78){lo=1.;hi=0.;}
+        else{shutterClosed=wr<.24;shutterOpen=!shutterClosed&&wr<.68;}
+      }
+    }else if(style<3.5){
+      // Courtyard domus outer street wall: solid plastered/brick wall with framed timber fauces & sparse shuttered slits.
+      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.16;if(!door){lo=1.;hi=0.;}}
+      else{
+        hw=min(.13,.17*bay);lo=.50;hi=.88;
+        float dr=rand(seed,col,k+11.);
+        if(dr>.34){lo=1.;hi=0.;}
+        else{shutterClosed=dr<.14;shutterOpen=!shutterClosed;}
+      }
+    }else if(style<4.5){
+      hw=min(.36,.28*bay);lo=1.;hi=min(roof-1.,7.5);arch=true;
+    }else if(style<6.5){
+      // Warehouse: high narrow arched ventilation slits under relieving lintels.
+      hw=min(.14,.18*bay);lo=.52;hi=.96;arch=true;
+    }else{
+      hw=min(.20,.24*bay);lo=.28;hi=.88;
+    }
+
+`;

@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { cityMap } from "../layout/city-map-data.ts";
-import { Surface } from "../../../shared/three/index.ts";
-import { groundPalette } from "./city-ground-layers.ts";
+import { CITY_UNIT } from "../layout/city-map-format.ts";
+import { DetailIndex } from "./city-detail-index.ts";
+import { GroundSink } from "./city-backdrop-sink.ts";
+import { drawGroundWays } from "./city-ground-ways.ts";
+import { groundPalette, Layer, LAYERS } from "./city-ground-layers.ts";
+import { Surface, terrainGroundFloats } from "../../../shared/three/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 
 describe("cityBackdrop ancientMaterial isolation", () => {
@@ -10,6 +14,29 @@ describe("cityBackdrop ancientMaterial isolation", () => {
     expect(cityBackdrop(cityMap("athens"), new Set()).ancientMaterial).toBe(2);
     expect(cityBackdrop(cityMap("amsterdam"), new Set()).ancientMaterial).toBeUndefined();
     expect(cityBackdrop(cityMap("pompeii"), new Set()).ancientMaterial).toBe(3);
+  });
+
+  it("cuts continuous 1.35 m tracks on road triangles and leaves the kerbed pedestrian approach untracked", () => {
+    const map = cityMap("pompeii"), index = new DetailIndex(map);
+    for (const kind of ["main", "street", "pedestrian"] as const) {
+      const sink = new GroundSink(LAYERS, 256, map.groundNormal);
+      const points = [[-108, 80], [-104, 80]] as [number, number][];
+      drawGroundWays(sink, index, [{ kind, flags: 0, name: "Via Marina", layer: 0, width: 2, points }],
+        () => undefined, groundPalette(map.city), map);
+      const { ground, layers } = sink.result();
+      const first = (layer: number): number => layers[layer]! * terrainGroundFloats;
+      const road = first(kind === "main" ? Layer.main : Layer.minor);
+      const code = ground[road + 6]!;
+      expect(Math.floor(code)).toBe(kind === "pedestrian" ? Surface.basalt : Surface.ruttedBasalt);
+      if (kind !== "pedestrian") {
+        const opposite = ground[road + 2 * terrainGroundFloats + 6]!;
+        expect(code + opposite).toBeCloseTo(2 * Surface.ruttedBasalt + 1);
+        expect(2 * CITY_UNIT / ((code - opposite) * 16)).toBeCloseTo(1.35, 3);
+      }
+      const lift = (i: number): number => ground[i + 1]! - map.groundOffset(ground[i]!, ground[i + 2]!);
+      expect(lift(first(Layer.sidewalk)) - lift(road)).toBeGreaterThan(.05);
+      expect(lift(first(Layer.kerb))).toBeGreaterThan(lift(first(Layer.sidewalk)));
+    }
   });
 
   it("uses basalt even on pedestrian streets, keeping pale slabs for squares", () => {

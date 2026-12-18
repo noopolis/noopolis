@@ -1,11 +1,11 @@
 // Generic classical/ancient streetscape details on 48-unit detail tiles (terrain-aware, zero city names):
-// - Twin carved cart wheel ruts (~1.35 m gauge) along basalt carriageways (`wheelRuts`);
+// Wheel ruts are part of the basalt road material (city-ground-ways.ts).
 // - Monolithic stone public street fountains (lacus) at street junctions (`streetFountains`);
 // - Masonry thermopolium / taberna L-shaped street counters with inset terracotta dolia (`shopCounters`);
 // - Red-ochre painted election notices (programmata) & painted shop signs on commercial walls (`electionNotices`).
 // Basalt paving, raised crepidines, stepping stones, awnings, balconies and peristyles come from shared main modules.
 import { WAY_BRIDGE } from "../layout/city-map-format.ts";
-import { WALK_Y, WAY_Y } from "../layout/city-map-levels.ts";
+import { WALK_Y } from "../layout/city-map-levels.ts";
 import { SIDEWALK_WIDTH } from "../layout/city-map-way-width.ts";
 import { cityDistrictAt, cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
@@ -16,7 +16,6 @@ import { wayFrame, wayProfile } from "./city-detail-streets.ts";
 import { Layer } from "./city-ground-layers.ts";
 import type { DetailIndex, TileItems } from "./city-detail-index.ts";
 
-const RUT_DARK = rgb("#2e2c31");
 const FOUNTAIN_STONE = rgb("#9e9484");
 const FOUNTAIN_CAP = rgb("#c8bda9");
 const FOUNTAIN_WATER = rgb("#4a7d7b");
@@ -30,52 +29,10 @@ const NOTICE_OCHRE = rgb("#b87b32");
 const NOTICE_BLACK = rgb("#3b3430");
 const SIGN_FRAME = rgb("#6b4a32");
 
-// Roman cart wheel gauge (~1.35 m -> 0.5625 scene units; half-gauge = 0.28 units).
-const RUT_HALF_GAUGE = 0.28;
-const RUT_HALF_WIDTH = 0.036;
 const RAISED_SIDEWALK_EXTRA = 0.085;
 
 function inBox(x: number, z: number, box: readonly [number, number, number, number], pad = 0.6): boolean {
   return x >= box[0] + pad && x <= box[1] - pad && z >= box[2] + pad && z <= box[3] - pad;
-}
-
-/** Twin carved basalt cart wheel ruts along a carriageway segment, terrain-seated and clear of junctions. */
-function drawWheelRuts(
-  sink: BackdropSink,
-  index: DetailIndex,
-  a: Point2,
-  b: Point2,
-  along: Point2,
-  normal: Point2,
-  half: number,
-  lift: number,
-): void {
-  const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-  if (len < 1.8 || half < 0.52) return;
-  const trim = Math.min(0.65, len * 0.18);
-  const ax = a[0] + along[0] * trim, az = a[1] + along[1] * trim;
-  const bx = b[0] - along[0] * trim, bz = b[1] - along[1] * trim;
-  const steps = Math.max(1, Math.ceil((len - trim * 2) / 3.5));
-  const yBase = WAY_Y + 0.015 + lift;
-  for (const side of [-1, 1] as const) {
-    const off = side * Math.min(RUT_HALF_GAUGE, half * 0.48);
-    for (let s = 0; s < steps; s++) {
-      const t0 = s / steps, t1 = (s + 1) / steps;
-      const p0x = ax + (bx - ax) * t0 + normal[0] * off, p0z = az + (bz - az) * t0 + normal[1] * off;
-      const p1x = ax + (bx - ax) * t1 + normal[0] * off, p1z = az + (bz - az) * t1 + normal[1] * off;
-      const y0 = yBase + index.map.groundOffset(p0x, p0z);
-      const y1 = yBase + index.map.groundOffset(p1x, p1z);
-      const nx = normal[0] * RUT_HALF_WIDTH, nz = normal[1] * RUT_HALF_WIDTH;
-      sink.quad(
-        [p0x - nx, y0, p0z - nz],
-        [p1x - nx, y1, p1z - nz],
-        [p1x + nx, y1, p1z + nz],
-        [p0x + nx, y0, p0z + nz],
-        RUT_DARK,
-        1,
-      );
-    }
-  }
 }
 
 /** Monolithic stone public street fountain (lacus) with rectangular basin, turquoise water and carved spout stele. */
@@ -152,7 +109,7 @@ function drawFacadeNoticeOrSign(sink: BackdropSink, at: Point2, along: Point2, o
   }
 }
 
-/** Draws enabled classical streetscape features (wheel ruts, fountains, shop counters, painted signs) for one tile. */
+/** Draws enabled classical streetscape features (fountains, shop counters, painted signs) for one tile. */
 export function drawClassicalStreetscapeDetail(
   sink: BackdropSink,
   index: DetailIndex,
@@ -160,9 +117,8 @@ export function drawClassicalStreetscapeDetail(
 ): void {
   const cityId = index.map.city;
   const cfg = cityStreetscape(cityId);
-  if (!cfg || !(cfg.wheelRuts || cfg.streetFountains || cfg.shopCounters || cfg.electionNotices)) return;
+  if (!cfg || !(cfg.streetFountains || cfg.shopCounters || cfg.electionNotices)) return;
   const hasTerrain = index.map.hasTerrain;
-  const roadLift = hasTerrain ? terrainLayerLift(Layer.main) : 0;
   const walkLift = (hasTerrain ? terrainLayerLift(Layer.sidewalk) : 0) + RAISED_SIDEWALK_EXTRA;
   const commercial = new Set(cfg.commercialDistricts ?? []);
   const box = items.box;
@@ -186,10 +142,6 @@ export function drawClassicalStreetscapeDetail(
       const segSeed = seedAt(mx, mz, n);
       const district = cityDistrictAt(cityId, mx, mz);
       const busy = way.kind === "main" || commercial.has(district);
-
-      if (cfg.wheelRuts && (way.kind === "main" || way.kind === "street")) {
-        drawWheelRuts(sink, index, a, b, along, normal, profile.half, roadLift);
-      }
 
       if (cfg.streetFountains && (way.kind === "main" || way.kind === "street") && index.meetsNear(a[0], a[1], profile.half + 2.4)) {
         const side: 1 | -1 = segSeed % 2 === 0 ? 1 : -1;

@@ -29,6 +29,7 @@ in highp vec4 sunShadowCoord;
 // bands, and softens what falls on it, so the shadow map's texels do not show as steps on a close-up body.
 float sunBiasScale=1.0;
 float sunShadowSoft=0.0;
+bool sunSmoothGround=false;
 float sunShadowAt(float ndl){
   if(sunShadowParams.x<0.5)return 1.0;
   highp vec3 sc=sunShadowCoord.xyz*0.5+0.5;
@@ -37,6 +38,22 @@ float sunShadowAt(float ndl){
   highp float ref=sc.z-bias;
   if(sunShadowParams.z<0.5){
     return mix(ref>texture(sunShadowMap,sc.xy).r?0.0:1.0,1.0,sunShadowSoft);
+  }
+  if(sunSmoothGround){
+    // Integrate a quadratic tent across three texels per axis. The weights move continuously
+    // through the texel centres, instead of moving a hard shadow in steps of a whole texel.
+    vec2 uv=sc.xy/sunShadowParams.y;
+    ivec2 centre=ivec2(floor(uv));
+    vec2 f=fract(uv);
+    vec2 left=.5*(1.-f)*(1.-f), right=.5*f*f;
+    vec3 wx=vec3(left.x,1.-left.x-right.x,right.x);
+    vec3 wy=vec3(left.y,1.-left.y-right.y,right.y);
+    float sum=0.;
+    for(int j=0;j<3;j++)for(int i=0;i<3;i++){
+      float depth=texelFetch(sunShadowMap,centre+ivec2(i-1,j-1),0).r;
+      sum+=wx[i]*wy[j]*step(ref,depth);
+    }
+    return sum;
   }
   highp float t=sunShadowParams.y*1.25;
   float vis=0.0;

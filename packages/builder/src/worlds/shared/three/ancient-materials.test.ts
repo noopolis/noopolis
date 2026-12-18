@@ -20,6 +20,23 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("ancientModelSurface(ink,lightPoint,N)");
   });
 
+  it("selects the Campanian room before modern shelves and keeps closed boards opaque", () => {
+    for (const src of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+      expect(src).toContain("if(pompeii && style < 3.5)");
+      expect(src).toContain("!(pompeii&&shutterClosed)");
+      const room = src.slice(src.indexOf("vec3 interiorWindow("));
+      expect(room.indexOf("return pompeianInterior(")).toBeGreaterThan(0);
+      expect(room.indexOf("return pompeianInterior(")).toBeLessThan(room.indexOf("roomKind("));
+    }
+  });
+
+  it("smooths high-quality shadows on near Campanian ground only", () => {
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("sunSmoothGround=ancientMaterial>2.5&&px<.08;");
+      expect(src).toContain("wx[i]*wy[j]*step(ref,depth)");
+    }
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);

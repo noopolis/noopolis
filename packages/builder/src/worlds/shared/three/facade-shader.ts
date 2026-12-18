@@ -4,7 +4,7 @@
 // roof line's height over that spot, and a packed code). Plain strings and numbers: no three.js import.
 
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
-import { ancientFacadeChunk } from "./ancient-facade-chunks.ts";
+import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
@@ -171,36 +171,7 @@ void main(){
   float col=floor(along),x=(fract(along)-.5)*bay,y=up-y0;
   float hw=min(.29,.34*bay),lo=.3,hi=1.12;
   bool door=false,arch=false,taberna=false,shutterClosed=false,shutterOpen=false;
-  if(classical){
-    if(style<2.5){
-      // Classical multi-storey insula: wide arched street tabernae + smaller shuttered upper windows.
-      if(k<.5){
-        lo=0.;hi=1.32;hw=min(.43,.39*bay);taberna=true;arch=rand(seed,col,19.)<.82;
-        shutterClosed=rand(seed,col,31.)<.34;
-      }else{
-        hw=min(.16,.20*bay);lo=.28;hi=.86;arch=rand(seed,col,k+41.)<.18;
-        float wr=rand(seed,col,k+23.);
-        if(wr>.78){lo=1.;hi=0.;}
-        else{shutterClosed=wr<.24;shutterOpen=!shutterClosed&&wr<.68;}
-      }
-    }else if(style<3.5){
-      // Courtyard domus outer street wall: solid plastered/brick wall with framed timber fauces & sparse shuttered slits.
-      if(k<.5){lo=0.;hi=1.24;hw=min(.26,.3*bay);door=rand(seed,col,91.)<.16;if(!door){lo=1.;hi=0.;}}
-      else{
-        hw=min(.13,.17*bay);lo=.50;hi=.88;
-        float dr=rand(seed,col,k+11.);
-        if(dr>.34){lo=1.;hi=0.;}
-        else{shutterClosed=dr<.14;shutterOpen=!shutterClosed;}
-      }
-    }else if(style<4.5){
-      hw=min(.36,.28*bay);lo=1.;hi=min(roof-1.,7.5);arch=true;
-    }else if(style<6.5){
-      // Warehouse: high narrow arched ventilation slits under relieving lintels.
-      hw=min(.14,.18*bay);lo=.52;hi=.96;arch=true;
-    }else{
-      hw=min(.20,.24*bay);lo=.28;hi=.88;
-    }
-  }else if(style<1.5){
+${classicalOpeningsChunk}  }else if(style<1.5){
     if(k<.5){lo=.5;hi=1.4;hw=min(.3,.36*bay);door=rand(seed,col,91.)<.28;}
   }else if(style<2.5){
     if(k<.5){lo=.16;hi=1.38;hw=.43*bay;}
@@ -252,6 +223,11 @@ ${redRoomChunk}
 ${redTrimChunk}
   vec3 wood=sunShadeWith((taberna?vec3(.38,.24,.15):vec3(.42,.27,.17))*(.88+.2*rand(seed,col,k+73.))*shade,sunFace,shadowVis);
   if(door)glass=sunShadeWith((classical?vec3(.28,.19,.12):vec3(.16,.2,.15))*shade,sunFace,shadowVis);
+  if(pompeii){
+    // Dark lintel, narrow jambs and boards slid across the opening, without projecting shutter leaves.
+    trim = mix(trim, wood, taberna ? step(hi - .065, y) : .90);
+    wood *= .96 + .1 * sin(x * 29.) - .28 * span(fract(x * 8.), 0., .045, wx * 8.);
+  }
   if(classical&&shutterClosed)glass=mix(wood,glass,taberna?step(hi-hw*.75,y):0.);
   float f=curtain&&!classical?.032:(classical?.048:.055);
   float outer=0.,pane=0.,clear=0.,sill=0.,shutterSide=0.; // clear: the pane without its glazing bars, all of which opens
@@ -266,7 +242,7 @@ ${redTrimChunk}
       pane*=(k<.5&&style>1.5)||redLit?1.:bars;
       sill=span(x,-hw-.05,hw+.05,wx)*span(y,lo-.07,lo,wy);
     }
-    if(classical&&!door&&!taberna){
+    if(classical&&!pompeii&&!door&&!taberna){
       // Travertine sill & lintel bar plus flanking hinged timber shutters.
       sill=max(span(x,-hw-.05,hw+.05,wx)*span(y,lo-.06,lo,wy),span(x,-hw-.05,hw+.05,wx)*span(y,hi,hi+.06,wy));
       if(shutterOpen&&!arch){
@@ -283,7 +259,7 @@ ${redTrimChunk}
   // The street lamps and accent windows below light the wall's foot.
   vec3 spill=(lampLight(lightAt(point))+responseLight(point))*nightGlow;
   vec3 base=color+wallAlbedo*spill;
-  if(classical){
+  if(classical&&!pompeii){
     // Subtle masonry course texture + travertine marcapiano stringcourses and rustic domus plinth.
     float brickBand=sin(up*18.+seed*3.1)*.022;
     base*=1.+brickBand*fine;
@@ -300,7 +276,7 @@ ${redTrimChunk}
     base*=mix(1.,contact,obs);
   }` : ""}
   // Near the eye, the room behind the pane (facade-interior-chunks.ts).
-  if(obs>.01&&shows&&!door&&pane>.01){
+  if(obs>.01&&shows&&!door&&pane>.01&&!(pompeii&&shutterClosed)){
     glass=interiorWindow(base,dayGlass,warm,N,wFrame,seed,col,k,bay,h,style,x,y,lo,hi,hw,f,lit,redLit,classical,tint,shadowVis,obs);
   }
   vec3 detail=base;
@@ -371,7 +347,7 @@ ${redTrimChunk}
       detail=mix(detail,orn*1.14,fine*max(key,hood*span(y,hi+.125,hi+.157,wy)));
     }
   }
-  if(house)detail=mix(detail,trim,span(up,roof-.14,roof+1.,wy)*fine);
+  if(house)detail=mix(detail,pompeii?wood:trim,span(up,roof-(pompeii?.055:.14),roof+1.,wy)*fine);
   detail=mix(detail,wood,shutterSide*fine);
   detail=mix(detail,trim,max(sill,outer)*fine);
   detail=mix(detail,glass,mix(window,pane,fine));

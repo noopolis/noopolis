@@ -113,6 +113,14 @@ vec3 ancientGround(vec3 c, float code, vec2 u, vec2 p, float px, float n, vec3 g
     float rut = pompeii ? 0.0 : smoothstep(0.42, 0.84, sin(u.y * 2.6 + tBroad.g * 1.8) * 0.5 + 0.5);
     float crown = mix(0.84, 1.12, b.w) * (1.0 - 0.08 * rut * sStone);
     vec3 stone = c * stoneTint * (0.72 + 0.42 * tone * sStone + 0.12 * mottle + 0.14 * grit * close) * crown;
+    if (abs(wheelOffset) < 1.0) {
+      // A polished lip and a dark hollow across each crown. Leave recessed joints intact.
+      float x = abs(wheelOffset) - .5 + .025 * mottle;
+      float w = .045 + .018 * (tMid.g - .5);
+      float trough = 1. - smoothstep(w * .40, w, abs(x));
+      float lip = 1. - smoothstep(.003, .017, abs(x - w));
+      stone *= 1.0 + (.31 * lip - .46 * trough) * sharp(.12, px);
+    }
     // Deep recessed joints packed with warm sandy pozzolana dust.
     float groove = joint(b.z, pompeii ? 0.006 : 0.019, px) * sJoint;
     float bevel = joint(b.z, pompeii ? 0.020 : 0.039, px) * sJoint;
