@@ -44,3 +44,5 @@ export * from "./vehicle-parts.ts";
 export { Surface } from "./ground-shader.ts";
 export { phonePicture } from "./phone-picture.ts";
 export * from "./window-leaves.ts";
+export { paintingFloats, paintingLayout, packPaintingMode } from "./painting-shader.ts";
+export type { InscriptionAtlasEntry, PaintingAtlasSpec } from "./ancient-inscriptions-atlas.ts";

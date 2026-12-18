@@ -77,11 +77,11 @@ export function makeWallSurface(
   const width = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const height = yTop - yBottom;
   if (width < 0.08 || height < 0.08) return null;
-  // Ensure counter-clockwise winding when viewed from `normal` side.
+  // Ensure counter-clockwise winding and left-to-right UVs when viewed from `normal` side.
   const dx = b[0] - a[0], dz = b[1] - a[1];
-  const crossY = dz * normal[0] - dx * normal[1];
-  const left = crossY >= 0 ? a : b;
-  const right = crossY >= 0 ? b : a;
+  const dotRight = dx * normal[1] - dz * normal[0];
+  const left = dotRight >= 0 ? a : b;
+  const right = dotRight >= 0 ? b : a;
   return {
     surfaceId,
     kind: "wall",
@@ -266,9 +266,9 @@ export function paintInscriptionOnWall(
   const centerDist = Math.max(margin, Math.min(wallLen - margin, wallLen * fractionAlong));
   const ux = dx / wallLen, uz = dz / wallLen;
   // Orient left->right so text reads naturally when facing the wall from the `normal` side.
-  const crossY = uz * normal[0] - ux * normal[1];
-  const rx = crossY >= 0 ? ux : -ux;
-  const rz = crossY >= 0 ? uz : -uz;
+  const dotRight = ux * normal[1] - uz * normal[0];
+  const rx = dotRight >= 0 ? ux : -ux;
+  const rz = dotRight >= 0 ? uz : -uz;
   const cx = wallStart[0] + ux * centerDist + normal[0] * wallOffset;
   const cz = wallStart[1] + uz * centerDist + normal[1] * wallOffset;
   // Eye/brush height above sidewalk or room floor (~1.25 m for graffiti, ~1.55 m for programmata & signs).

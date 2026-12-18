@@ -84,7 +84,7 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     origin: "procedural",
     author: "Noopolis procedural paintings kit",
     licence: "Original procedural",
-    notes: "Standard Pompeian street facade, shop, and neutral Lupanar plaster finish (zero erotic motifs).",
+    notes: "Standard Pompeian street facade, shop, and plain neutral Lupanar plaster finish.",
   },
   {
     layer: PaintingAtlasLayer.floorCocciopesto,

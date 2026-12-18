@@ -2,7 +2,7 @@
 // depth buffer. Ground layers draw top first. Fading covers lay down depth before blending so their
 // trim cannot show through a wall. A tile gives up its arrays after upload and its buffers on release.
 import { BufferGeometry, LineSegments, Matrix4, Mesh, Scene, type Material, type Object3D } from "three";
-import { castTile, fresh, NightLight, paintTile, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
+import { castTile, fresh, NightLight, paintTile, paintTilePaintings, paintingLayout, renderList, scissored, type TileRanges } from "./scene-renderer-parts.ts";
 import { CanalSurface } from "./canal-surface.ts";
 import { sceneSurfacePoint } from "./scene-surface-point.ts";
 import { AxisCamera, towardViewer, type AxisView, type Vec3 } from "./axis-camera.ts";
@@ -107,7 +107,8 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       const isTerrain = tile.groundFloats === terrainGroundFloats;
       const ground = data?.ground && !groundBatches.store(tile, data.ground) && topFirstGround(data.ground, tile.layers, tile.groundFloats);
       tiles.set(tile, (held = data && [load(data.flats, modelLayout), data.facades && load(data.facades, facadeLayout),
-        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null]));
+        ground ? load(ground, isTerrain ? terrainGroundLayout : groundLayout) : null,
+        data.paintings && load(data.paintings, paintingLayout), data.decals && load(data.decals, paintingLayout)]));
       if (held) uploadedTiles = true;
     }
     if (held && !tilesDrawn.has(tile)) {
@@ -276,7 +277,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropGround(frame.backdrop.tiles, !!frame.backdrop.hasTerrain, frame.backdrop.sunken);
         order.begin(frame.view, frame.reach, disableOcclusion || isPixel);
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
-        order.flush();
+        order.flush(); paintTilePaintings(renderer, frame.backdrop, tiles, materials, emit);
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
         for (const geometry of props.visible(frame.backdrop.tiles, frame.view)) {
           if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
@@ -381,7 +382,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       scissored(renderer, camera, probe);
     },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
-    uploading: () => light.pending() || sun.pending(),
+    uploading: () => light.pending() || sun.pending() || materials.paintingsPending(),
     memory: () => surface.memory(),
     dispose() {
       scene.clear();

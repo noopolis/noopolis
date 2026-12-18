@@ -117,6 +117,7 @@ export function backdropPainter(): BackdropPainter {
         ...(backdrop.facadeMode && { facadeMode: backdrop.facadeMode }),
         ...(backdrop.ancientMaterial && { ancientMaterial: backdrop.ancientMaterial }),
         ...(backdrop.horizon && { horizon: backdrop.horizon() }),
+        ...(backdrop.paintings && { paintings: backdrop.paintings }),
         ...(picked && { trees: picked }),
       };
     },

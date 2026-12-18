@@ -15,6 +15,7 @@ import {
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
 } from "./ground-shader.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
+import { paintingMaterial, PaintingSurfaces, type PaintingAtlasSpec } from "./painting-surfaces.ts";
 import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
 import { sunVertexChunk } from "./sun-chunks.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
@@ -96,6 +97,7 @@ export class SceneMaterials {
   private readonly blends: RawShaderMaterial[] = [];
   private usedBlends = 0;
   private readonly surfaces = new ModelSurfaces();
+  private readonly paintingSurfaces = new PaintingSurfaces();
   private readonly surfaceBlends: RawShaderMaterial[] = [];
   private usedSurfaces = 0;
   private readonly rooms = new WeakMap<Float32Array, RoomLight | null>();
@@ -297,11 +299,7 @@ export class SceneMaterials {
     if (opacity !== undefined) this.set(material, { opacity });
     return material;
   }
-
-  // A district wash: blended at alpha over what is drawn, writing depth like the line drawn after it.
-  wash(alpha: number): RawShaderMaterial {
-    return this.blend(LessEqualDepth, false, alpha);
-  }
+  wash(alpha: number): RawShaderMaterial { return this.blend(LessEqualDepth, false, alpha); }
 
   // Weather: pass 1 draws solid particles (closed shells cull their back faces), pass 2 blends the rest
   // without writing depth. Weather carries its final colour, so its daylight gain stays neutral.
@@ -341,15 +339,20 @@ export class SceneMaterials {
     });
   }
 
+  ensurePaintings(renderer: WebGLRenderer, spec: PaintingAtlasSpec): void { this.paintingSurfaces.ensure(renderer, spec); }
+  paintingsPending(): boolean { return this.paintingSurfaces.pending(); }
+  painting(decal: boolean): RawShaderMaterial {
+    return this.cached("painting/" + decal, () => paintingMaterial(decal, { daylightGain: this.gain, nightGlow: this.glow, ...this.sky, ...this.paintingSurfaces.uniforms }));
+  }
+
   dispose(): void {
     for (const material of [...this.fixed.values(), ...this.blends, ...this.surfaceBlends]) material.dispose();
     this.surfaces.dispose();
+    this.paintingSurfaces.dispose();
     this.open.dispose();
     this.light.ancientTile.value?.dispose();
     this.light.ancientTile.value = null;
-    this.surfaceBlends.length = 0;
-    this.fixed.clear();
-    this.blends.length = 0;
+    this.surfaceBlends.length = 0; this.fixed.clear(); this.blends.length = 0;
   }
 
   // A pooled blend material, handed out once per frame so each draw keeps its own opacity.

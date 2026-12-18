@@ -18,29 +18,13 @@ import {
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
 
 export interface PlacedInscription {
-  readonly record: InscriptionRecord;
-  readonly slotIndex: number;
-  readonly buildingIndex: number;
-  readonly buildingName: string;
-  readonly worldPos: readonly [number, number];
-  readonly quad: PaintingQuad;
+  readonly record: InscriptionRecord; readonly slotIndex: number; readonly buildingIndex: number;
+  readonly buildingName: string; readonly worldPos: readonly [number, number]; readonly quad: PaintingQuad;
 }
-
 export interface PlacedCityPaintings {
-  readonly quads: readonly PaintingQuad[];
-  readonly inscriptions: readonly PlacedInscription[];
-  readonly tragicPoetBuildingIndex: number | null;
+  readonly quads: readonly PaintingQuad[]; readonly inscriptions: readonly PlacedInscription[]; readonly tragicPoetBuildingIndex: number | null;
 }
-
-interface WallSegment {
-  a: Point2;
-  b: Point2;
-  normal: Point2;
-  yBase: number;
-  len: number;
-  edgeIndex: number;
-  indoor: boolean;
-}
+interface WallSegment { a: Point2; b: Point2; normal: Point2; yBase: number; len: number; edgeIndex: number; indoor: boolean }
 
 const cache = new WeakMap<CityMap, PlacedCityPaintings>();
 
@@ -80,7 +64,7 @@ function landmarkWallSegments(map: CityMap, b: MapBuilding): WallSegment[] {
   if (outer.length < 3) return [];
   const f = landmarkFrame(outer);
   const len = f.halfU * 1.94, wid = f.halfV * 1.94;
-  const base = landmarkBaseY(map, b) + 0.16;
+  const base = landmarkBaseY(map, b) + (b.name === "Basilica of Pompeii" ? 0.74 : 0.16);
   const c0 = f.at(-len * 0.5, -wid * 0.5), c1 = f.at(len * 0.5, -wid * 0.5);
   const c2 = f.at(len * 0.5, wid * 0.5), c3 = f.at(-len * 0.5, wid * 0.5);
   const corners: readonly Point2[] = [c0, c1, c2, c3];
@@ -236,14 +220,15 @@ function placeForumAndLandmarkPaintings(map: CityMap, quads: PaintingQuad[]): vo
       addFrameWall(quads, f, periU - periLen * 0.44, innerV, periU + periLen * 0.44, innerV, 0, -side, base + 0.04, base + 2.35,
         `r6-i12-p2/faun/peristyle/${side > 0 ? 0 : 1}`, "VI.12.2", "first", faun.index, "room", false);
     }
-    const midU = southSign * len * 0.04;
-    addFrameFloor(quads, f, midU - southSign * 0.9, 0, base + 0.04, 2.3, 2.9,
+    // Open atrium paving between the middle tablinum block (midU + 0.07*len) and front impluvium.
+    const openU = southSign * len * 0.17;
+    addFrameFloor(quads, f, openU, wid * 0.15, base + 0.015, 2.2, 2.6,
       "r6-i12-p2/faun/exedra37/alexander", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkAlexanderMosaic, 1);
-    addFrameFloor(quads, f, midU + southSign * 0.7, 0, base + 0.04, 1.4, 2.4,
+    addFrameFloor(quads, f, openU, -wid * 0.16, base + 0.015, 1.5, 2.2,
       "r6-i12-p2/faun/exedra37/nile", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkNileMosaic, 1);
-    addFrameFloor(quads, f, southSign * len * 0.16, wid * 0.14, base + 0.04, 2.2, 2.2,
+    addFrameFloor(quads, f, southSign * len * 0.28, wid * 0.16, base + 0.015, 2.2, 2.2,
       "r6-i12-p2/faun/tablinum/sectile", "VI.12.2", "opus-sectile", faun.index, "room", false);
-    addFrameFloor(quads, f, southSign * len * 0.22, -wid * 0.18, base + 0.04, 1.6, 1.6,
+    addFrameFloor(quads, f, southSign * len * 0.37, -wid * 0.08, base + 0.015, 1.5, 1.5,
       "r6-i12-p2/faun/atrium/masks", "VI.12.2", "emblema", faun.index, "room", false, PaintingAtlasLayer.artworkTheatreMasks, 1);
   }
 }
@@ -278,17 +263,27 @@ function placeTragicPoetRooms(map: CityMap, quads: PaintingQuad[]): number | nul
     { code: "10", u0: uStart + len * 0.62, u1: uStart + len * 0.84, v0: -wid * 0.44, v1: wid * 0.44, style: "fourth-red-yellow", floor: "mosaic-bw", eastArt: PaintingAtlasLayer.artworkIphigenia },
     { code: "15", u0: uStart + len * 0.84, u1: uStart + len * 0.98, v0: -wid * 0.38, v1: wid * 0.38, style: "fourth-yellow-white", floor: "mosaic-bw", northArt: PaintingAtlasLayer.artworkStillLife },
   ];
+  // Orient floors so mosaic text (Cave Canem, Choregos) reads right-side-up when entering south->north along nf.u.
+  const floorRight: Point2 = [-nf.u[1], nf.u[0]];
+  const floorBack: Point2 = [-nf.u[0], -nf.u[1]];
   for (const r of rooms) {
     const cu = (r.u0 + r.u1) * 0.5, cv = (r.v0 + r.v1) * 0.5, du = r.u1 - r.u0, dv = r.v1 - r.v0;
-    addFrameFloor(quads, nf, cu, cv, floorY, du, dv,
-      r.code === "1" ? "r6-i8-p5/1/cave-canem" : `r6-i8-p5/${r.code}/floor`, "VI.8.3-5",
-      r.floor, poet.index, "room", true, r.emblema, r.emblemaScale);
+    const [fx, fz] = nf.at(cu, cv);
+    const floorId = r.code === "1" ? "r6-i8-p5/1/cave-canem" : `r6-i8-p5/${r.code}/floor`;
+    const floorSurf = makeFloorSurface(floorId, fx, fz, floorY, dv, du, floorRight, floorBack, true);
+    if (floorSurf) {
+      quads.push(...paintFloorSurface(floorSurf, {
+        surfaceId: floorId, address: "VI.8.3-5", kind: r.floor,
+        ...(r.emblema !== undefined && { emblema: r.emblema, ...(r.emblemaScale !== undefined && { emblemaScale: r.emblemaScale }) }),
+        status: "excavated", source: "house-tragic-poet.json", notes: floorId,
+      }, poet.index, "room", POMPEII_EXCLUDED_ADDRESSES));
+    }
     // West wall (v0, facing +v) and East wall (v1, facing -v).
     addFrameWall(quads, nf, r.u0, r.v0, r.u1, r.v0, 0, 1, floorY, wallTop,
       `r6-i8-p5/${r.code}/wall/0`, "VI.8.3-5", r.style, poet.index, "room", true, r.westArt);
     addFrameWall(quads, nf, r.u0, r.v1, r.u1, r.v1, 0, -1, floorY, wallTop,
       `r6-i8-p5/${r.code}/wall/2`, "VI.8.3-5", r.style, poet.index, "room", true, r.eastArt);
-    // North back wall on Triclinium (room 15), south wall on Fauces (room 1), and doorway jamb wings between rooms.
+    // North back wall on Triclinium (room 15), south wall on Fauces (room 1), and watertight doorway jambs between rooms.
     if (r.code === "15") {
       addFrameWall(quads, nf, r.u1, r.v0, r.u1, r.v1, -1, 0, floorY, wallTop,
         `r6-i8-p5/${r.code}/wall/1`, "VI.8.3-5", r.style, poet.index, "room", true, r.northArt);
@@ -298,9 +293,9 @@ function placeTragicPoetRooms(map: CityMap, quads: PaintingQuad[]): number | nul
         `r6-i8-p5/${r.code}/wall/3`, "VI.8.3-5", "neutral-dado", poet.index, "room", true);
     }
     if (r.code === "3" || r.code === "10") {
-      const gap = wid * 0.20;
-      for (const uEdge of [r.u0, r.u1]) {
-        const nU = uEdge === r.u0 ? 1 : -1;
+      const southGap = r.code === "3" ? wid * 0.17 : wid * 0.30;
+      const northGap = r.code === "3" ? wid * 0.30 : wid * 0.38;
+      for (const [uEdge, gap, nU] of [[r.u0, southGap, 1], [r.u1, northGap, -1]] as const) {
         addFrameWall(quads, nf, uEdge, r.v0, uEdge, -gap, nU, 0, floorY, wallTop,
           `r6-i8-p5/${r.code}/wall/jamb-w-${nU}`, "VI.8.3-5", r.style, poet.index, "room", true);
         addFrameWall(quads, nf, uEdge, gap, uEdge, r.v1, nU, 0, floorY, wallTop,
@@ -375,12 +370,8 @@ export function resolvePompeiiPaintings(map: CityMap): PlacedCityPaintings {
         if (!quad) return;
         quads.push(quad);
         inscriptions.push({
-          record,
-          slotIndex: slot,
-          buildingIndex: b.index,
-          buildingName: b.name ?? `${b.use}#${b.index}`,
-          worldPos: [(quad.corners[0][0] + quad.corners[2][0]) * 0.5, (quad.corners[0][2] + quad.corners[2][2]) * 0.5],
-          quad,
+          record, slotIndex: slot, buildingIndex: b.index, buildingName: b.name ?? `${b.use}#${b.index}`,
+          worldPos: [(quad.corners[0][0] + quad.corners[2][0]) * 0.5, (quad.corners[0][2] + quad.corners[2][2]) * 0.5], quad,
         });
       });
     }
