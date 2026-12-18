@@ -39,7 +39,7 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 | `images-statues.json` | Verified PD/CC0/CC BY/CC BY-SA classical statue type reference images downloaded locally + rejected log | `id`, `kind`, `subject`, `target`, `local_file`, `commons_title`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
 | `images-materials-plans.json` | Verified PD/CC0/CC BY/CC BY-SA Roman materials, workshops, monuments, and Lanciani plate images + rejected log | Same image schema |
 | `licence-log.json` | Master audit of accepted open sources (including SITAR CC BY-SA 4.0 and Commons CC BY-SA 3.0/4.0), facts-only restricted sources, and rejects | `items[]`, `rejected[]` |
-| `verify-rome-sources.ts` | Standalone validation script checking schema, coords, licences, exclusions, 399-line cap, em dashes, and local images | Run via `node packages/builder/scripts/rome-sources/verify-rome-sources.ts` |
+| `../verify-rome-sources.ts` | Standalone validation script checking schema, coords, licences, exclusions, 399-line cap, em dashes, and local images | Run via `pnpm vitest run packages/builder/scripts/verify-rome-sources.test.ts` or `node packages/builder/scripts/verify-rome-sources.ts` |
 
 ## Credits and Licences
 

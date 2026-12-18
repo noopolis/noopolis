@@ -9,8 +9,8 @@ Machine-readable archaeological, spatial, sculptural, interior, workshop, materi
 - Real places only, true scale. Label reconstructed or guessed geometry and dimensions plainly.
 - Never include Google Earth, Google Maps, Google Street View, or Google 3D Tiles data.
 - Restricted sources (Stanford Digital Forma Urbis, Digital Augustan Rome, DARMC CC BY-NC-SA, museum portals) are facts-only: never copy their plans, vectors, images, or prose.
-- SITAR open geoservices are CC BY-SA 4.0: record metadata and layer inventory only here; do not mix SITAR geometry into non-SA map bakes without owner sign-off.
+- SITAR open geoservices (CC BY-SA 4.0) are owner-approved: derived Rome map assets carry CC BY-SA 4.0 with creator, source URL, licence link, and changes shipped in the build. Lanciani Public Domain plates remain the base for streets.
 - Nothing sexual: no explicit artworks referenced or downloaded.
-- Images must be strictly Public Domain, CC0, or CC BY (never CC BY-SA, CC BY-NC, or restricted museum photos). Binary images stay out of git under `.local-evidence/cities/rome/sources/images/` with `credits.csv`.
+- Images must be Public Domain, CC0, CC BY, or owner-approved CC BY-SA 3.0/4.0 (never CC BY-NC, ND, Google, or restricted museum photos). Binary images stay out of git under `.local-evidence/cities/rome/sources/images/` with `credits.csv` (including the `changes` column).
 - No em dashes anywhere in any file or commit.
-- Run `node packages/builder/scripts/rome-sources/verify-rome-sources.ts` after any edit.
+- Run `node packages/builder/scripts/verify-rome-sources.ts` or `pnpm vitest run packages/builder/scripts/verify-rome-sources.test.ts` after any edit.

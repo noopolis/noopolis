@@ -60,26 +60,18 @@ const ALLOWED_IMAGE_LICENCES = [
   /^cc\s*by-sa(\s*[0-9.]+)?$/i,
 ];
 
-const here = dirname(fileURLToPath(import.meta.url));
+const scriptPath = fileURLToPath(import.meta.url);
+const here = join(dirname(scriptPath), "rome-sources");
 const evidenceDir = resolve(here, "../../../../../.local-evidence/cities/rome/sources");
 const imageRoot = join(evidenceDir, "images");
 const creditsCsvPath = join(imageRoot, "credits.csv");
 
-const errors: string[] = [];
-const summary: Record<string, { total: number; cm: number }> = {};
-
-const creditedFiles = new Set<string>();
-if (existsSync(creditsCsvPath)) {
-  const rows = readFileSync(creditsCsvPath, "utf8").split(/\r?\n/).slice(1);
-  for (const row of rows) {
-    const trimmed = row.trim();
-    if (!trimmed) continue;
-    const fname = trimmed.split(",")[0]?.replace(/^"|"$/g, "");
-    if (fname) creditedFiles.add(fname);
-  }
+export interface RomeSourcesVerification {
+  errors: string[];
+  summary: Record<string, { total: number; cm: number }>;
 }
 
-function checkLineLimitAndEmDash(filePath: string, label: string): void {
+function checkLineLimitAndEmDash(filePath: string, label: string, errors: string[]): void {
   const raw = readFileSync(filePath, "utf8");
   const lines = raw.split("\n");
   if (lines.length > 399) {
@@ -90,7 +82,9 @@ function checkLineLimitAndEmDash(filePath: string, label: string): void {
   }
 }
 
-function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: boolean): void {
+function checkRecord(
+  file: string, idx: number, rec: BaseRecord, isImageFile: boolean, creditedFiles: Set<string>, errors: string[],
+): void {
   const loc = `${file}[${idx}]`;
   const hasCoords = typeof rec.lon === "number" && typeof rec.lat === "number";
   const hasPlace = Boolean(rec.address || rec.temple_or_place || rec.name || rec.subject);
@@ -153,62 +147,82 @@ function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: bo
   }
 }
 
-const allFiles = readdirSync(here).sort();
-for (const fname of allFiles) {
-  const full = join(here, fname);
-  if (fname === "CLAUDE.md") continue;
-  checkLineLimitAndEmDash(full, fname);
-  if (!fname.endsWith(".json")) continue;
-
-  const data = JSON.parse(readFileSync(full, "utf8")) as DatasetFile;
-  const isImageFile = fname.startsWith("images-");
-  const isLicenceLog = fname === "licence-log.json";
-  if (isLicenceLog) {
-    summary[fname] = {
-      total: (data.items?.length ?? 0) + (data.rejected?.length ?? 0),
-      cm: 0,
-    };
-    continue;
+export function verifyRomeSources(): RomeSourcesVerification {
+  const errors: string[] = [];
+  const summary: Record<string, { total: number; cm: number }> = {};
+  const creditedFiles = new Set<string>();
+  if (existsSync(creditsCsvPath)) {
+    const allRows = readFileSync(creditsCsvPath, "utf8").split(/\r?\n/).filter((r) => r.trim().length > 0);
+    const header = allRows[0] ?? "";
+    if (!header.split(",").map((c) => c.trim()).includes("changes")) {
+      errors.push("credits.csv: missing required 'changes' column");
+    }
+    for (const row of allRows.slice(1)) {
+      const fname = row.split(",")[0]?.replace(/^"|"$/g, "");
+      if (fname) creditedFiles.add(fname);
+    }
   }
-  const arrays: BaseRecord[][] = [
-    data.districts,
-    data.places,
-    data.buildings,
-    data.items,
-    data.images,
-  ].filter((a): a is BaseRecord[] => Array.isArray(a));
 
-  let total = 0;
-  let cm = 0;
-  for (const arr of arrays) {
-    arr.forEach((rec, i) => {
-      checkRecord(fname, i, rec, isImageFile);
-      total += 1;
-      if (rec.district === "campus-martius" || data.district === "campus-martius") cm += 1;
-    });
+  const allFiles = readdirSync(here).sort();
+  for (const fname of allFiles) {
+    const full = join(here, fname);
+    if (fname === "CLAUDE.md") continue;
+    checkLineLimitAndEmDash(full, fname, errors);
+    if (!fname.endsWith(".json")) continue;
+
+    const data = JSON.parse(readFileSync(full, "utf8")) as DatasetFile;
+    const isImageFile = fname.startsWith("images-");
+    const isLicenceLog = fname === "licence-log.json";
+    if (isLicenceLog) {
+      summary[fname] = {
+        total: (data.items?.length ?? 0) + (data.rejected?.length ?? 0),
+        cm: 0,
+      };
+      continue;
+    }
+    const arrays: BaseRecord[][] = [
+      data.districts,
+      data.places,
+      data.buildings,
+      data.items,
+      data.images,
+    ].filter((a): a is BaseRecord[] => Array.isArray(a));
+
+    let total = 0;
+    let cm = 0;
+    for (const arr of arrays) {
+      arr.forEach((rec, i) => {
+        checkRecord(fname, i, rec, isImageFile, creditedFiles, errors);
+        total += 1;
+        if (rec.district === "campus-martius" || data.district === "campus-martius") cm += 1;
+      });
+    }
+    summary[fname] = { total, cm };
   }
-  summary[fname] = { total, cm };
-}
 
-const externalReadme = join(evidenceDir, "README.md");
-if (existsSync(externalReadme)) {
-  const raw = readFileSync(externalReadme, "utf8");
-  if (raw.includes("\u2014")) {
-    errors.push("rome/sources/README.md: contains forbidden em dash");
+  const externalReadme = join(evidenceDir, "README.md");
+  if (existsSync(externalReadme)) {
+    const raw = readFileSync(externalReadme, "utf8");
+    if (raw.includes("\u2014")) {
+      errors.push("rome/sources/README.md: contains forbidden em dash");
+    }
   }
+  return { errors, summary };
 }
 
-console.log("Rome Sources Verification Summary:");
-let grandTotal = 0;
-for (const [k, v] of Object.entries(summary)) {
-  grandTotal += v.total;
-  console.log(`  ${k.padEnd(42)} total=${String(v.total).padStart(4)}  campus_martius=${String(v.cm).padStart(4)}`);
+if (process.argv[1] && resolve(process.argv[1]) === scriptPath) {
+  const { errors, summary } = verifyRomeSources();
+  console.log("Rome Sources Verification Summary:");
+  let grandTotal = 0;
+  for (const [k, v] of Object.entries(summary)) {
+    grandTotal += v.total;
+    console.log(`  ${k.padEnd(42)} total=${String(v.total).padStart(4)}  campus_martius=${String(v.cm).padStart(4)}`);
+  }
+  console.log(`  ${"GRAND TOTAL".padEnd(42)} total=${String(grandTotal).padStart(4)}`);
+  if (errors.length > 0) {
+    console.error(`\nFAILED with ${errors.length} error(s):`);
+    for (const e of errors) console.error(`  - ${e}`);
+    process.exit(1);
+  }
+  console.log("\nALL CHECKS PASSED (0 errors).");
 }
-console.log(`  ${"GRAND TOTAL".padEnd(42)} total=${String(grandTotal).padStart(4)}`);
-
-if (errors.length > 0) {
-  console.error(`\nFAILED with ${errors.length} error(s):`);
-  for (const e of errors) console.error(`  - ${e}`);
-  process.exit(1);
-}
-console.log("\nALL CHECKS PASSED (0 errors).");
