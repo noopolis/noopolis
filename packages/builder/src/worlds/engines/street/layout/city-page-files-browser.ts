@@ -7,17 +7,15 @@ import type { CityMapFiles } from "./city-map-settled.ts";
 
 interface OfflineCityHost { __noopolisCityMap?: (id: string) => string | null }
 
-// Even a ?url import is a request on the dev server. Keep each page lazy in the app and its workers.
-type Asset = () => Promise<string>;
-const urls = (found: Record<string, Asset>, pattern: RegExp): Map<string, Asset> =>
-  new Map(Object.entries(found).flatMap(([path, url]) => {
-    const match = pattern.exec(path);
-    return match ? [[match.slice(1).join("."), url] as const] : [];
-  }));
-const pageUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/pages/*.json", { query: "?url", import: "default" }),
-  /cities\/([^/]+)\/pages\/([^/]+)\.json$/);
-const overviewUrls = urls(import.meta.glob<string>("../../../../../../registry/cities/*/overview.json", { query: "?url", import: "default" }),
-  /cities\/([^/]+)\/overview\.json$/);
+// Paged city files are served from /cities/<id>/ in dev and copied to <dist>/cities/<id>/ by vite-city-maps.ts,
+// keeping hundreds of page JSON assets out of Rollup's chunk graph in both the app and its workers.
+const CITY_ID = /^[a-z0-9-]+$/, PAGE_KEY = /^[0-9]+-[0-9]+$/;
+
+export function cityAssetUrl(relative: string): string | null {
+  if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) return "/" + relative;
+  if (import.meta.url.startsWith("blob:")) return null;
+  return new URL("../" + relative, import.meta.url).href;
+}
 
 const isMainThread = (): boolean => !("importScripts" in globalThis) && "addEventListener" in globalThis;
 // Loads in flight, shared by whoever asks meanwhile; a loaded page is the caller's to keep or let go.
@@ -32,13 +30,14 @@ export function providePagedText(name: string, text: string): void {
 export const pagedText = (name: string): string | null =>
   given.get(name) ?? (globalThis as OfflineCityHost).__noopolisCityMap?.(name) ?? null;
 
-function load<T>(name: string, asset: Asset | undefined): Promise<T> {
+function load<T>(name: string, relative: string | null): Promise<T> {
   const known = pending.get(name);
   if (known) return known as Promise<T>;
   const text = pagedText(name);
+  const url = text === null && relative ? cityAssetUrl(relative) : null;
   const parse = (body: string): Promise<T> => isMainThread() ? parseJsonSliced<T>(body) : Promise.resolve(JSON.parse(body) as T);
-  const loading = (text !== null ? parse(text) : asset
-    ? asset().then((url) => fetch(url)).then((response) => {
+  const loading = (text !== null ? parse(text) : url
+    ? fetch(url).then((response) => {
       if (!response.ok) throw Error("Could not fetch " + name + " (" + response.status + ")");
       return response.text();
     }).then(parse)
@@ -49,5 +48,7 @@ function load<T>(name: string, asset: Asset | undefined): Promise<T> {
   return loading;
 }
 
-export const loadCityOverviewFile = (id: string): Promise<CityOverviewFile> => load(id + ".overview", overviewUrls.get(id));
-export const loadCityPageFiles = (id: string, key: string): Promise<CityMapFiles> => load(id + ".page." + key, pageUrls.get(id + "." + key));
+export const loadCityOverviewFile = (id: string): Promise<CityOverviewFile> =>
+  load(id + ".overview", CITY_ID.test(id) ? "cities/" + id + "/overview.json" : null);
+export const loadCityPageFiles = (id: string, key: string): Promise<CityMapFiles> =>
+  load(id + ".page." + key, CITY_ID.test(id) && PAGE_KEY.test(key) ? "cities/" + id + "/pages/" + key + ".json" : null);

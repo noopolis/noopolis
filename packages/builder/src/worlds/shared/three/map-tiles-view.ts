@@ -13,8 +13,10 @@ export interface TileProp {
   scale: number;
   yaw: number;
   widthScale?: number;
+  /** Optional owning map building index; hidden when that building opens in a cutaway or ghosts. */
+  building?: number;
   // Rigid masonry follows the local ground plane. Length and height scale independently.
-  masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number };
+  masonry?: { length: number; riseX: number; riseZ: number; heightScale?: number; keepFar?: boolean };
   provenance?: {
     source: string;
     status: "excavated" | "reconstructed" | "guessed";

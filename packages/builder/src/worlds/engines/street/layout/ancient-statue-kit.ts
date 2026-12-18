@@ -3,6 +3,9 @@
 // sphinxes, red-granite obelisks, and gilded quadrigae at true metric scale with material finishes.
 import { ancientPaint, type AncientFinish, type CitySolids, type Material } from "../../../shared/layout/index.ts";
 import { ancientFrame } from "./ancient-frame.ts";
+import {
+  enthronedStatueFar, equestrianFar, materialKey, queueStatueInstance, riverGodFar, sphinxFar, standingStatueFar,
+} from "./ancient-statue-instances.ts";
 import { lathe } from "./city-landmark-kit.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
 import type { Point2 } from "./street-path-types.ts";
@@ -14,32 +17,15 @@ export type StatueAttribute =
 export type StatueHeadgear = "none" | "helmet" | "diadem" | "radiate" | "modius";
 
 export interface StandingStatueOptions {
-  at: Point2;
-  y: number;
-  yaw: number;
-  heightM: number;
-  pose?: StatuePose;
-  attribute?: StatueAttribute;
-  headgear?: StatueHeadgear;
-  body: Material;
-  drapery?: Material;
-  accent?: Material;
-  pedestalH?: number;
-  pedestalStone?: Material;
+  at: Point2; y: number; yaw: number; heightM: number;
+  pose?: StatuePose; attribute?: StatueAttribute; headgear?: StatueHeadgear;
+  body: Material; drapery?: Material; accent?: Material; pedestalH?: number; pedestalStone?: Material;
 }
 
 export interface EnthronedStatueOptions {
-  at: Point2;
-  y: number;
-  yaw: number;
-  heightM: number;
-  body: Material;
-  drapery?: Material;
-  throne: Material;
-  accent?: Material;
-  headgear?: StatueHeadgear;
-  pedestalH?: number;
-  pedestalStone?: Material;
+  at: Point2; y: number; yaw: number; heightM: number;
+  body: Material; drapery?: Material; throne: Material; accent?: Material;
+  headgear?: StatueHeadgear; pedestalH?: number; pedestalStone?: Material;
 }
 
 export const statuePaint = (finish: AncientFinish, hex: string): Material => ancientPaint(finish, hex);
@@ -66,6 +52,12 @@ export function standingStatue(m: CitySolids, opts: StandingStatueOptions): numb
   const accent = opts.accent ?? opts.body;
   const pose = opts.pose ?? "standing";
   const attr = opts.attribute ?? "none";
+  const headTopY = baseY + (2.04 * s + (opts.headgear && opts.headgear !== "none" ? 0.28 * s : 0)) / M;
+  const key = `st|${pose}|${attr}|${opts.headgear ?? "none"}|${materialKey(opts.body)}|${materialKey(drape)}|${materialKey(accent)}`;
+  if (queueStatueInstance(m, key, opts.at, baseY, opts.yaw, s,
+    (t) => { standingStatue(t, { ...opts, at: [0, 0], y: 0, yaw: 0, heightM: 2.2, pedestalH: 0 }); },
+    (t) => { standingStatueFar(t, opts.body, drape, stone); },
+  )) return headTopY;
 
   // Plinth under feet.
   f.box(0, 0, 0, 0.62 * s, 0.56 * s, 0.1 * s, stone);
@@ -193,6 +185,11 @@ export function enthronedStatue(m: CitySolids, opts: EnthronedStatueOptions): nu
   const f = ancientFrame(m, opts.at, baseY, opts.yaw);
   const drape = opts.drapery ?? opts.body;
   const accent = opts.accent ?? opts.body;
+  const key = `en|${opts.headgear ?? "none"}|${materialKey(opts.body)}|${materialKey(drape)}|${materialKey(opts.throne)}|${materialKey(accent)}`;
+  if (queueStatueInstance(m, key, opts.at, baseY, opts.yaw, s,
+    (t) => { enthronedStatue(t, { ...opts, at: [0, 0], y: 0, yaw: 0, heightM: 2.6, pedestalH: 0 }); },
+    (t) => { enthronedStatueFar(t, opts.body, drape, opts.throne); },
+  )) return baseY + 2.52 * s / M;
 
   // Carved throne: seat block, high backrest, flanking armrests, footstool.
   f.box(-0.08 * s, 0, 0, 0.92 * s, 1.06 * s, 0.88 * s, opts.throne);
@@ -235,6 +232,11 @@ export function recliningRiverGod(
   m: CitySolids, at: Point2, y: number, yaw: number, lengthM: number, marble: Material, water: Material, accent: Material,
 ): number {
   const s = lengthM / 3.2;
+  const key = `rg|${materialKey(marble)}|${materialKey(water)}|${materialKey(accent)}`;
+  if (queueStatueInstance(m, key, at, y, yaw, s,
+    (t) => { recliningRiverGod(t, [0, 0], 0, 0, 3.2, marble, water, accent); },
+    (t) => { riverGodFar(t, marble, water, accent); },
+  )) return y + 2.35 * s / M;
   const f = ancientFrame(m, at, y, yaw);
   // Moulded two-step marble base + carved water-wave plinth + flowing water stream!
   f.box(0, 0, 0, 3.6 * s, 1.65 * s, 0.28 * s, marble);
@@ -289,6 +291,11 @@ export function equestrianStatue(
   m: CitySolids, at: Point2, y: number, yaw: number, scale: number, bronze: Material, pedestalStone: Material,
 ): number {
   const baseY = statuePedestal(m, at, y, yaw, 2.3 * scale, 1.15 * scale, 1.2 * scale, pedestalStone);
+  const key = `eq|${materialKey(bronze)}`;
+  if (queueStatueInstance(m, key, at, baseY, yaw, scale,
+    (t) => { equestrianStatue(t, [0, 0], 0, 0, 1, bronze, pedestalStone); },
+    (t) => { equestrianFar(t, bronze); },
+  )) return baseY + 2.6 * scale / M;
   const f = ancientFrame(m, at, baseY, yaw);
   const s = scale;
   // Horse legs, barrel, arched neck, head and tail.
@@ -310,6 +317,11 @@ export function equestrianStatue(
 /** Couchant Egyptian sphinx or sacred lion lining an Isiac dromos. */
 export function egyptianSphinx(m: CitySolids, at: Point2, y: number, yaw: number, lengthM: number, stone: Material, base: Material): number {
   const s = lengthM / 2.2;
+  const key = `sx|${materialKey(stone)}|${materialKey(base)}`;
+  if (queueStatueInstance(m, key, at, y, yaw, s,
+    (t) => { egyptianSphinx(t, [0, 0], 0, 0, 2.2, stone, base); },
+    (t) => { sphinxFar(t, stone, base); },
+  )) return y + 1.82 * s / M;
   const f = ancientFrame(m, at, y, yaw);
   f.box(0, 0, 0, 2.4 * s, 1.05 * s, 0.62 * s, base);
   f.box(-0.22 * s, 0, 0.62 * s, 1.45 * s, 0.72 * s, 0.62 * s, stone);

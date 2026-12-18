@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids, footprintFloor } from "../../../shared/layout/index.ts";
-import { romeSociety } from "../../../../simulation/cities/rome-society.ts";
+import { romeSociety } from "../../../../simulation/cities/index.ts";
 import { cityMapScene } from "./city-map-scene.ts";
 import { buildingFinishes } from "./ancient-finishes.ts";
 import { isSafeInscription, isValidShippedCredit } from "./ancient-paintings-types.ts";

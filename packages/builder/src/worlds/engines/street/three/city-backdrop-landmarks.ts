@@ -2,9 +2,9 @@
 // (the Westerkerk and its tower) draws as its own model instead of plain walls. Its parts draw nothing of their own;
 // the tile that holds its first part draws the whole model, under that part's span, so the building a cutaway opens
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
-import { finishInk } from "../../../shared/three/index.ts";
+import { finishInk, type TileProp } from "../../../shared/three/index.ts";
 import { buildingFinishes } from "../layout/ancient-finishes.ts";
-import { citySolids, type CitySolids } from "../../../shared/layout/index.ts";
+import { citySolids, type CitySolids, type SolidInstance } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { mapLandmark } from "../layout/city-map-landmarks.ts";
@@ -20,32 +20,94 @@ export function landmarkOwner(map: CityMap, building: MapBuilding, outline: MapB
 export const drawsLandmark = (building: MapBuilding, whole: MapBuilding): boolean =>
   whole.parts?.length ? whole.parts[0] === building.index : whole === building;
 
-// Each landmark's triangles, built once per map: a tile built again finds them ready.
-const built = new WeakMap<MapBuilding, Float32Array>();
+interface BuiltLandmark { readonly tris: Float32Array; readonly props: readonly TileProp[] }
+
+// Each landmark's triangles and instanced sub-models, built once per map: a tile built again finds them ready.
+const built = new WeakMap<MapBuilding, BuiltLandmark>();
+// Canonical GPU-instanced sub-model prototypes shared across all landmarks (e.g. repeated classical statues).
+const propModels = new Map<string, { readonly near: Float32Array; readonly far: Float32Array }>();
 
 // A material tag belongs to the whole triangle, including the cached models on streamed tiles.
-export function solidTriangles(m: CitySolids): Float32Array {
+export function solidTriangles(m: CitySolids, clampGround = true): Float32Array {
   const out: number[] = [];
   for (const { points, paint } of m.faces) {
     const [r, g, b] = paint.rgb;
     const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
     for (let i = 1; i + 1 < points.length; i++)
-      for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, finishInk(r, paint.finish), g, blue);
+      for (const p of [points[0]!, points[i]!, points[i + 1]!])
+        out.push(p[0] ?? 0, clampGround ? Math.max(GROUND_Y, p[1] ?? 0) : (p[1] ?? 0), p[2] ?? 0, finishInk(r, paint.finish), g, blue);
   }
   return new Float32Array(out);
 }
 
-// A landmark's triangles, built the first time anything asks and kept (drawing one runs its whole builder: ten milliseconds
-// for the Berliner Dom's six thousand faces, more in a cold page).
-function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
-  let triangles = built.get(whole);
-  if (!triangles) {
+function appendTransformed(out: number[], verts: Float32Array, inst: SolidInstance): void {
+  const c = Math.cos(inst.yaw), s = Math.sin(inst.yaw), k = inst.scale;
+  const [ax, ay, az] = inst.at;
+  for (let i = 0; i + 5 < verts.length; i += 6) {
+    const px = verts[i]! * k, py = verts[i + 1]! * k, pz = verts[i + 2]! * k;
+    out.push(ax + c * px - s * pz, Math.max(GROUND_Y, ay + py), az + s * px + c * pz, verts[i + 3]!, verts[i + 4]!, verts[i + 5]!);
+  }
+}
+
+function prototypeOf(inst: SolidInstance, finishes: CitySolids["finishes"]): { readonly near: Float32Array; readonly far: Float32Array } {
+  let pair = propModels.get(inst.key);
+  if (!pair) {
+    const nearM = citySolids();
+    nearM.finishes = finishes;
+    inst.buildNear(nearM);
+    const near = solidTriangles(nearM, false);
+    let far = near;
+    if (inst.buildFar) {
+      const farM = citySolids();
+      farM.finishes = finishes;
+      inst.buildFar(farM);
+      far = solidTriangles(farM, false);
+    }
+    pair = { near, far };
+    propModels.set(inst.key, pair);
+  }
+  return pair;
+}
+
+// A landmark's triangles and GPU-instanced repeated sub-models (count >= 2 in the landmark; 1-off sculptures bake
+// inline into the landmark's flat mesh so they never add an extra instanced draw call).
+function landmarkBuilt(map: CityMap, whole: MapBuilding): BuiltLandmark {
+  let entry = built.get(whole);
+  if (!entry) {
     const m = citySolids();
     m.finishes = buildingFinishes(map.city, whole)?.palette;
+    m.instances = [];
     mapLandmark(map, whole)?.draw(m, map, whole);
-    built.set(whole, triangles = solidTriangles(m));
+    const counts = new Map<string, number>();
+    for (const inst of m.instances) counts.set(inst.key, (counts.get(inst.key) ?? 0) + 1);
+    const props: TileProp[] = [];
+    const inline: number[] = [];
+    for (const inst of m.instances) {
+      const pair = prototypeOf(inst, m.finishes);
+      if ((counts.get(inst.key) ?? 0) >= 2) {
+        props.push({
+          ...pair,
+          at: inst.at,
+          scale: inst.scale,
+          yaw: inst.yaw,
+          building: whole.index,
+          masonry: { length: 1, riseX: 0, riseZ: 0, heightScale: 1, ...(inst.keepFar && { keepFar: true }) },
+        });
+      } else {
+        appendTransformed(inline, pair.near, inst);
+      }
+    }
+    const base = solidTriangles(m);
+    let tris = base;
+    if (inline.length) {
+      tris = new Float32Array(base.length + inline.length);
+      tris.set(base, 0);
+      tris.set(inline, base.length);
+    }
+    entry = { tris, props };
+    built.set(whole, entry);
   }
-  return triangles;
+  return entry;
 }
 
 /** One step of building the models of the map's landmarks before a tile asks for them, so the tile that holds one never
@@ -57,14 +119,16 @@ export function warmLandmarks(map: CityMap): () => boolean {
     while (next < wholes.length) {
       const whole = wholes[next++]!;
       if (built.has(whole)) continue;
-      landmarkTriangles(map, whole);
+      landmarkBuilt(map, whole);
       break;
     }
     return next >= wholes.length;
   };
 }
 
-/** Draws a landmark's model into the backdrop sink. */
+/** Draws a landmark's model and queues its GPU-instanced sub-models (e.g. repeated statues) into the backdrop sink. */
 export function drawLandmark(sink: BackdropSink, map: CityMap, whole: MapBuilding): void {
-  sink.append(landmarkTriangles(map, whole));
+  const entry = landmarkBuilt(map, whole);
+  sink.append(entry.tris);
+  for (const prop of entry.props) sink.props.push(prop);
 }

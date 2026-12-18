@@ -282,7 +282,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         backdropTiles(frame.backdrop.tiles, false, reflecting ? mirror : undefined);
         order.flush();
         trees.emit(renderer, frame.backdrop.trees, emit, casters);
-        for (const geometry of props.visible(frame.backdrop.tiles, frame.view)) {
+        for (const geometry of props.visible(frame.backdrop.tiles, frame.view, frame.backdrop.hidden)) {
           if (instances.visible(geometry)) emit(geometry, materials.model(true, "solid"));
           casters.push({ geometry, instanced: true, still: true });
         }
