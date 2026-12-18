@@ -72,7 +72,7 @@ const file: CityMapFile = {
   stops: { kind: [], name: [], points: [] },
   furniture: { kind: [], points: [] },
   barriers: { kind: [], points: [] },
-  horizon: await countryside("rome", 6),
+  horizon: await countryside("rome"),
   terrain: { cols: terrain.cols, rows: terrain.rows, heights: terrain.heights },
 };
 

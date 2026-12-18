@@ -39,3 +39,17 @@ The bank polygon is derived from these lines under ODbL. Simplify to 3 m, buffer
 then simplify to 1 m. The 12 m width and continuous water are illustrative. The modern covered channel
 is a proxy for the [seasonal ancient stream](https://www.hydriaproject.info/en/case-studies/tracking-ilissos-river-in-athens/setting).
 Its ancient confluence is uncertain. Only this mapped reach is shown.
+
+## Survey limits
+
+Rome is inland. The two depressions 6 m below its datum do not represent sea.
+Athens uses the largest connected patch touching the crop at or below sea level.
+Water in that patch is level at 44 m below the city datum.
+
+Pompeii uses the existing reconstructed AD 79 Sarno centreline and bed widths
+in the Pompeii terrain bake. The six controls follow the Bottaro course after
+Pescatore et al. (2001). Widths from 124 to 208 m are illustrative. The banks
+follow that line between posts. No new source or route was added.
+
+Towards the limits of each survey, relief, rivers and land cover fade into a
+neutral plain. The plain carries no measured terrain or coastline information.
