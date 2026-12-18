@@ -20,6 +20,34 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("ancientModelSurface(ink,lightPoint,N)");
   });
 
+  it("selects the Campanian room before modern shelves and keeps closed boards opaque", () => {
+    for (const src of [facadeFragmentShader, facadeDetailedFragmentShader]) {
+      expect(src).toContain("if(pompeii && style < 3.5)");
+      expect(src).toContain("!(pompeii&&shutterClosed)");
+      const room = src.slice(src.indexOf("vec3 interiorWindow("));
+      expect(room.indexOf("return pompeianInterior(")).toBeGreaterThan(0);
+      expect(room.indexOf("return pompeianInterior(")).toBeLessThan(room.indexOf("roomKind("));
+    }
+  });
+
+  it("skips modern surface layers and follows the signed gauge in both street programs", () => {
+    expect(facadeDetailedFragmentShader).toContain("ancientMaterial>2.5?albedo:sampleWallSurface(");
+    expect(groundDetailedFragmentShader).toContain("if(ancientMaterial<2.5)c=sampleGroundSurface");
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("lavaHash(cell + 71.29)");
+      expect(src).toContain("abs(wheelOffset) - .5");
+      expect(src).toContain("code == 19. ? .83 + .68 * lowSun : code == 14.");
+      expect(src).toContain("lowSun * aggregate");
+    }
+  });
+
+  it("smooths high-quality shadows on near Campanian ground only", () => {
+    for (const src of [groundFragmentShader, groundTerrainFragmentShader, groundDetailedFragmentShader]) {
+      expect(src).toContain("sunSmoothGround=ancientMaterial>2.5&&px<.08;");
+      expect(src).toContain("wx[i]*wy[j]*step(ref,depth)");
+    }
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);
@@ -38,6 +66,10 @@ describe("ancient material shaders and lifecycle", () => {
     materials.setAncientMaterial(2);
     expect(ground.uniforms["ancientTile"]?.value).toBe(tile);
     expect(ground.uniforms["ancientMaterial"]?.value).toBe(2);
+
+    materials.setAncientMaterial(3);
+    expect(ground.uniforms["ancientTile"]?.value).toBe(tile);
+    expect(ground.uniforms["ancientMaterial"]?.value).toBe(3);
 
     materials.dispose();
     expect(ground.uniforms["ancientTile"]?.value).toBeNull();

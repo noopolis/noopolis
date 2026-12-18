@@ -132,6 +132,8 @@ export function validateSociety(input: unknown): Society {
   for (const t of s.teams) {
     if (t.cityDistrict !== undefined && (!teamIds.has(t.cityDistrict) || t.cityDistrict === t.id)) fail();
     if (t.buildingUse !== undefined && (!str(t.buildingUse) || !Object.hasOwn(BUILDING_USES, t.buildingUse))) fail();
+    if (t.mapAt !== undefined && (!Array.isArray(t.mapAt) || t.mapAt.length !== 2 ||
+      !Number.isFinite(t.mapAt[0]) || Math.abs(t.mapAt[0]) > 90 || !Number.isFinite(t.mapAt[1]) || Math.abs(t.mapAt[1]) > 180)) fail();
   }
   if (s.projectType !== undefined && !["society", "organization", "team"].includes(s.projectType)) fail();
   if (s.projectType === "team" || s.projectType === "organization") {

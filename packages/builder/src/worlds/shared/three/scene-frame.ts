@@ -140,6 +140,9 @@ export interface HorizonDraw {
   readonly reach: number;
 }
 
+// Roman, Attic and Pompeian materials share one texture.
+export type AncientMaterial = 1 | 2 | 3;
+
 // The backdrop's tiles in view, those dropped since the last frame, and the buildings drawn as ghosts after the
 // scene: their spans of their tiles, faint, and their contours as line segments.
 export interface BackdropDraw {
@@ -152,7 +155,7 @@ export interface BackdropDraw {
   hasTerrain?: boolean;
   sunken?: SunkenWater;
   facadeMode?: number;
-  ancientMaterial?: 1 | 2;
+  ancientMaterial?: AncientMaterial;
   streetSurface?: StreetSurface;
   // The windows standing open this frame, whose panes the facade shader leaves out.
   openWindows?: OpenWindows | null;

@@ -1,6 +1,7 @@
 import { pompeiiHouse } from "../layout/pompeii-house-plan.ts";
 // Backdrop buildings: walls extruded from footprint edges, party walls cut down to what shows above neighbours,
 // flat roofs and gables. Walls use the facade shader; landmarks draw as their own models.
+import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
 import { cabinFloor, houseboatPrism } from "../layout/city-canal-level.ts";
 import { roomColumns, windowRoomsByBuilding, type WindowRoom } from "../layout/city-map-window-rooms.ts";
@@ -8,10 +9,10 @@ import { cutAtColumns, inRedColumn } from "./city-backdrop-red-bays.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { cityRailElevation } from "../layout/city-transit-elevation.ts";
 import { drawLandmark, drawsLandmark, landmarkOwner } from "./city-backdrop-landmarks.ts";
-import { ringArea, type Point2 } from "../../../shared/layout/index.ts";
+import { ringArea, type AncientFinish, type Point2 } from "../../../shared/layout/index.ts";
 import { PartyWalls } from "./city-backdrop-party.ts";
 import { blankWall, facadeStyle, facadeWall, type FacadeWall } from "./city-backdrop-facades.ts";
-import { hashOf, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
+import { hashOf, rgb, wallLight, type BackdropSink, type FacadeSink, type Rgb } from "./city-backdrop-sink.ts";
 import { cityPalette } from "./city-palettes.ts";
 import { drawNeonSigns } from "./city-backdrop-neon.ts";
 import { screenWalls } from "./city-backdrop-screens.ts";
@@ -50,7 +51,7 @@ interface Spire { x: number; z: number; eave: number; rise: number }
 export interface Shell {
   building: MapBuilding; floor: number; top: number; capped?: boolean; gable?: Gable; spire?: Spire; platform?: PlatformRoof; wall: Rgb; roof: Rgb; band: number;
   // Its real roof (from the city's 3D building model) and what each of its planes is laid with; it then has no gable.
-  model?: RoofModel; covers?: RoofCovers;
+  model?: RoofModel; covers?: RoofCovers; wallFinish?: AncientFinish;
   style: FacadeStyleId; seed: number; area: number; porteno?: boolean;
   // The mapped building whose parts overlap this one, or -1.
   group: number;
@@ -62,7 +63,6 @@ export type OutlineOf = (part: MapBuilding) => MapBuilding | undefined;
 const STOREY = 1.25, FOOT_SHADE = 0.72, GABLE_AREA = 140;
 // Mapped roof shapes a part draws as a ridge, and as a pyramid.
 const RIDGED = new Set(["gabled", "hipped", "gambrel", "mansard"]), POINTED = new Set(["pyramidal", "dome", "round"]);
-
 const pick = (colors: readonly Rgb[], seed: number): Rgb => colors[seed % colors.length]!;
 
 /** Whether the scene draws this building itself, or nothing does (an outline its parts draw, a hidden one). */
@@ -130,6 +130,8 @@ export function shellOf(building: MapBuilding, outline: MapBuilding = building, 
   const kept = shells.get(building);
   if (kept && kept.outline === outline && kept.city === city && kept.maxTop === maxTop) return kept.shell;
   const shell = shellFor(building, outline, city, maxTop);
+  const facing = buildingFinishes(city, outline)?.parts?.facing;
+  if (facing) { shell.wallFinish = facing.finish; shell.wall = rgb(facing.hex); }
   shells.set(building, { outline, city, maxTop, shell });
   return shell;
 }
@@ -240,7 +242,7 @@ export function* drawBuildingsInSteps(sink: BackdropSink, walled: WallSinks, own
     const flats = sink.floats / 6, facades = walled.facades.floats / 10;
     const exposed = dressing === "zakkyo" || (porteno && !cityStreetscape(city)?.portenoPavement) || altbau ? [] as ExposedEdge[] : undefined;
     const mine = rooms?.get(s.building.index);
-    const covered = walls(walled, s, party, signatureRed, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
+    const covered = walls(walled, s, party, signatureRed || classical, mine, exposed, screenWalls(sink, walled.screens?.get(s.building.index), s));
     if (mine) layRedRooms(sink, mine);
     if (map?.hasTerrain) drawBuildingPlinth(walled.facades, s.building.rings, s.floor, s.seed, map);
     else if (s.building.use === "houseboat") drawHull(sink, s.building.rings[0]!, s.seed, city);
@@ -283,7 +285,7 @@ export function shellPaint(building: MapBuilding, city = "amsterdam"): [wall: st
   return [hex(wall), hex(roof)];
 }
 
-function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, signatureRed: boolean,
+function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWalls<Shell>, omitNeon: boolean,
   rooms: readonly WindowRoom[] | undefined, exposedEdges?: ExposedEdge[], screen?: (a: Point2, b: Point2, edge: number) => void): Uint8Array | undefined {
   const light = 0.96 + (hashOf(shell.building.index + 1) % 9) / 100;
   const fronts = red.get(shell.building.index), reds = roomColumns(rooms);
@@ -334,13 +336,12 @@ function walls({ facades: sink, red }: WallSinks, shell: Shell, party: PartyWall
       if (exposed && ri === 0) {
         screen?.(a, b, i);
         if (exposedEdges) exposedEdges.push({ index: i, a, b, length });
-        else if (!signatureRed && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
+        else if (!omitNeon && !shell.porteno && fronts?.has(i)) drawNeonSigns(sink, a, b, shell.floor, shell.top, shell.building.index * 31 + i);
       }
     }
   });
   return coveredOuter;
 }
-
 
 // The footprint edge a wall piece lies on (from its corner `a`), its window layout and its light.
 interface Face { a: Point2; wall: FacadeWall; shade: number; roof?: readonly [number, number] }
@@ -364,7 +365,7 @@ function piece(sink: FacadeSink, shell: Shell, { a, wall, shade, roof }: Face, p
   const foot = (y: number): number => shade * (y < shell.band ? FOOT_SHADE : 1);
   const vertex = (q: Point2, y: number, light: number, roof: number): void =>
     sink.vertex(q[0], y, q[1], shell.wall, light, Math.hypot(q[0] - a[0], q[1] - a[1]) / wall.bay, y - shell.floor,
-      roof - shell.floor, wall.code);
+      roof - shell.floor, wall.code, shell.wallFinish);
   // A real roof's run brings its own roof line.
   const [roofP, roofR] = roof ?? [heightAt(shell, p[0], p[1]), heightAt(shell, r[0], r[1])];
   // A tapered panel has just one triangle. Test its area at the buffer's precision.

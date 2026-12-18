@@ -1,6 +1,6 @@
 import type { MapBox as Rect } from "./city-map-buildings.ts";
 import {
-  citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type CitySolids, type Material, type Point2,
+  citySolids, clipRing, earClip, illuminated, keyhole, ringArea, type AncientPalette, type CitySolids, type Material, type Point2,
 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
@@ -9,7 +9,7 @@ import type { Point3 } from "./street-path-types.ts";
 
 export interface HouseFinish {
   height: number;
-  finishes?: Readonly<Record<string,string>>;
+  finishes?: AncientPalette;
   courts?: Record<string,Rect>;
   materials?: Readonly<Record<string,Material>>;
   storey?: number;
@@ -204,7 +204,8 @@ function furnishings(m: CitySolids,room: HouseRoom,detail: boolean): void {
 }
 
 export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): CitySolids {
-  const m = Object.assign(citySolids(),{ finishes:finish.finishes }), h = finish.height;
+  const m = citySolids(), h = finish.height;
+  m.finishes = finish.finishes;
   const courts = plan.rooms.flatMap(r => {
     if (r.use !== "atrium" && r.use !== "peristyle") return [];
     const opening = finish.courts?.[r.id] ?? courtOpening(r);

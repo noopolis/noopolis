@@ -12,7 +12,7 @@ import { bridgeOffset, subdivideLine } from "../layout/city-map-terrain.ts";
 import { cityRoadNorms } from "../layout/city-traffic-config.ts";
 import { cityStreetscape } from "../layout/city-streetscape.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
-import { surfaceOf } from "../../../shared/three/index.ts";
+import { ruttedBasalt, surfaceOf } from "../../../shared/three/index.ts";
 import { deckWidth } from "../layout/city-map-way-width.ts";
 import { ribbonEdges } from "./city-backdrop-lines.ts";
 import type { GroundSink } from "./city-backdrop-sink.ts";
@@ -58,7 +58,7 @@ export function* junctionsInSteps(ways: readonly MapWay[], palette: GroundPalett
   for (const [index, way] of ways.entries()) {
     if (index % 400 === 399) yield;
     if (!isCarriageway(way)) continue;
-    const profile = wayProfile(way), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
+    const profile = wayProfile(way, cityId), points = way.points, layer = carriageLayer(way), look = looks[way.kind]!;
     const adj = adjustments.get(way);
     points.forEach((at, i) => {
       const key = (Math.round(at[0] * 10) + 131072) * 262144 + (Math.round(at[1] * 10) + 131072);
@@ -98,6 +98,18 @@ function emitRibbon(sink: GroundSink, layer: number, pts: readonly Point2[], lef
     if (a[0] === b[0] && a[1] === b[1]) continue;
     if (!keep(a, b)) continue;
     const l0 = left[i]!, l1 = left[i + 1]!, r1 = right[i + 1]!, r0 = right[i]!, surface = surfaceOf(look.surface, Math.atan2(b[1] - a[1], b[0] - a[0]));
+    if (look.cartGauge && !isBridge) {
+      // Interpolate the signed kerb distance in wheel gauges on the road triangles themselves.
+      // Mitres stretch a corner, so measure across the segment normal instead of along the mitre.
+      const dx = b[0] - a[0], dz = b[1] - a[1], scale = look.cartGauge * Math.hypot(dx, dz);
+      const put = (p: Point2, k: number): void => {
+        const c = pts[k]!, across = ((p[1] - c[1]) * dx - (p[0] - c[0]) * dz) / scale;
+        sink.vertex(layer, p[0], yAt(p, k), p[1], look.color, ruttedBasalt(across));
+      };
+      put(l0, i); put(l1, i + 1); put(r1, i + 1);
+      put(l0, i); put(r1, i + 1); put(r0, i);
+      continue;
+    }
     sink.quad(layer, [l0[0], yAt(l0, i), l0[1]], [l1[0], yAt(l1, i + 1), l1[1]], [r1[0], yAt(r1, i + 1), r1[1]], [r0[0], yAt(r0, i), r0[1]], look.color, surface);
   }
 }
@@ -160,7 +172,7 @@ const cleaned = (points: readonly Point2[]): Point2[] =>
  *  crosses as they are. */
 function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt: CoverAt, palette: GroundPalette,
   map?: CityMap, adj?: WayAdjustment): void {
-  const profile = wayProfile(way), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
+  const profile = wayProfile(way, detail.map.city), look = carriageLook(palette)[way.kind]!, { half, y } = profile;
   const drawn = drawnPoints(detail.map.ways, way), line = way.kind === "pedestrian" ? lineOf(drawn).points : [...drawn];
   if (line.length < 2) return;
   const bridge = !!(way.flags & WAY_BRIDGE);
@@ -211,6 +223,7 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     if (!profile.kerbs[n]) return;
     // Sidewalks the map does not give are left out where they would stand over a canal's quay.
     const keep = (a: Point2, b: Point2): boolean => {
+      if (!open(a, b)) return false;
       if (profile.mapped) return true;
       const dx = b[0] - a[0], dz = b[1] - a[1], length = Math.hypot(dx, dz) || 1, reach = side * (half + SIDEWALK_WIDTH);
       const x = (a[0] + b[0]) / 2 - (dz / length) * reach, z = (a[1] + b[1]) / 2 + (dx / length) * reach;
@@ -219,11 +232,19 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
     const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
     const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
-    if (tapered) {
+    // A raised crepido can cover the basalt even when the carriageway draws last.
+    // End the walk at the kerb returns, leaving the full road open between the treads.
+    const trim = !bridge && palette.raisedSidewalks && palette.clinker.cartGauge;
+    if (tapered || trim) {
+      const points = tapered?.points ?? baseLine, halfs = tapered?.halfs ?? points.map(() => half);
+      // Sample 48 cm from the road, just behind the kerb. Its front edge cuts away the bed under angled blocks.
+      const runs = trim ? outsideCores(detail.junctionCores, points, halfs, [(h) => side * (h + 0.2)]) : [{ points, halfs }];
       // Where the street narrows the sidewalk widens, so its outer edge keeps to the building line.
       const outer = (h: number): number => Math.max(h, half) + SIDEWALK_WIDTH;
-      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, (h) => (outer(h) - h) / 2, (h) => side * (outer(h) + h) / 2, walkY, palette.sidewalk, keep, map, bridge);
-      variableRibbon(sink, Layer.kerb, tapered.points, tapered.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
+      for (const run of runs) {
+        variableRibbon(sink, Layer.sidewalk, run.points, run.halfs, (h) => (outer(h) - h) / 2, (h) => side * (outer(h) + h) / 2, walkY, palette.sidewalk, keep, map, bridge);
+        variableRibbon(sink, Layer.kerb, run.points, run.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
+      }
     } else {
       ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
       ribbon(sink, Layer.kerb, line, kerbW / 2, side * (half + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);

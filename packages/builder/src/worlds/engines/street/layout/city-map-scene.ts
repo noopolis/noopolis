@@ -7,6 +7,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { homeSite } from "./city-map-home-shape.ts";
+import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { pompeiiHouse, servicePlace } from "./pompeii-house-plan.ts";
@@ -47,7 +48,9 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         inLandmark = true;
         yield;
         mesh.tag(place.id);
-        top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
+        const building = site.building;
+        top = withBuildingFinishes(mesh, map.city, building,
+          () => landmark.draw(mesh, map, building, place.kind === "house" ? place.id : undefined));
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
       if (!landmark && map.city === "pompeii" && pompeiiHouse(site.building)) interiors.set(place.id,site.building.index);
@@ -56,7 +59,11 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const [width, depth] = innerBox(ring, stay ?? centre);
     const at = stay ?? centre;
     const service = servicePlace(map.city,site.building,place.id);
+    const staffStop = service && site.building ? pompeiiHouse(site.building)?.place?.staff : undefined;
     const stayY = service ? shellBase + service.sill : WALK_Y + (stay && map.hasTerrain ? map.groundOffset(stay[0], stay[1]) + 0.06 : 0);
+    const serviceStops = service && staffStop
+      ? { stand: [service.stand[0], stayY, service.stand[1]] as Point3, staff: [staffStop[0], stayY, staffStop[1]] as Point3 }
+      : undefined;
     const building: StreetBuilding = {
       id: place.id, name: place.name, kind: place.kind, use: place.use, members: place.members,
       plan: footprint ? { ...plan, get floors() { return footprint.floors(); } } : plan, ...(footprint && { frame: footprint.frame, planning: footprint.planning }),
@@ -65,6 +72,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
       shell: { width, depth, base: shellBase, height: Math.max(1, top - shellBase), first, end: mesh.vertexCount },
       entrance, anchor: (inLandmark && footprint && floorAnchor(footprint.frame, at)) || [at[0], top + .4, at[1]], unitSites: [],
       ...(finish && { finish }), ...(inLandmark && noRoofName && { unlettered: true }),
+      ...(serviceStops && { serviceStops }),
       ...(stay && { stay: [stay[0], stayY, stay[1]] as Point3, rest, parkPaths: rest.map((at): [Point3, Point3] => [[stay[0], stayY, stay[1]], at]) }),
     };
     if (site.building && !noRoofName) dressing?.roofName(mesh, building);

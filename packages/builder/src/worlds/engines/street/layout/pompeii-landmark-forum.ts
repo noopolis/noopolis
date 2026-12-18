@@ -1,6 +1,7 @@
 // Bespoke Forum-district landmarks of Pompeii AD 79, built on the shared ancient orders & landmark kits
 // and seated on Pompeii's DEM terrain via landmarkBaseY + retainingPlinth.
 import type { CitySolids } from "../../../shared/layout/index.ts";
+import { withBuildingFinishes } from "./ancient-finishes.ts";
 import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
@@ -54,7 +55,7 @@ export function drawTempleOfJupiter(m: CitySolids, map: CityMap, b: MapBuilding)
   const eave = base + podiumH + colH;
   boxAt(m, f, -southSign * len * 0.06, eave, 0, len * 0.82, 0.44, wid * 0.90, C.marble);
   const top = pedRoof(m, f, -southSign * len * 0.06, eave + 0.44, 0, len * 0.84, 1.42, wid * 0.92, C.marble);
-  capitolArches(m, map);
+  withBuildingFinishes(m, map.city, "VII.8.arch-ne", () => capitolArches(m, map));
   return top;
 }
 

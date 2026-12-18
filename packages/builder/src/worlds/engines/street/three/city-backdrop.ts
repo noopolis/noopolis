@@ -25,6 +25,7 @@ import type { Backdrop, BuildingPrism, TileData, TileSpan, TileSource } from "..
 import { terrainGroundFloats } from "../../../shared/three/index.ts";
 import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { drawBuildingsInSteps, shellOf, type BuildingOptions } from "./city-backdrop-buildings.ts";
+import { ancientFinishes } from "../layout/ancient-finishes.ts";
 import { houseInteriors } from "./city-house-interiors.ts";
 import { drawClassicalNearDetails } from "./city-backdrop-ancient.ts";
 import { landmarkOwner, warmLandmarks } from "./city-backdrop-landmarks.ts";
@@ -87,7 +88,7 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   const detailCeiling = streetDetailCeiling(map);
   const streetscape = cityStreetscape(map.city), classical = streetscape?.buildingDressing === "classical-masonry";
   const facadeMode = classical ? 1 : streetscape?.altbauFronts ? 2 : streetscape?.balconies ? 3 : 0;
-  const ancientMaterial: 1 | 2 | undefined = map.city === "rome" ? 1 : map.city === "athens" ? 2 : undefined;
+  const ancientMaterial = ancientFinishes(map.city)?.profile;
   const buildingDetail = classical || streetscape?.portenoPavement;
   const effectiveDetailCeiling = buildingDetail ? GROUND_Y + top : detailCeiling;
   const nearDetails = buildingDetail

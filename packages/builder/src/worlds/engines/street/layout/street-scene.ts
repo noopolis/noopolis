@@ -53,6 +53,8 @@ export interface StreetBuilding {
   // Parks only: the standing place, the gravel branches and their tips.
   stay?: Point3;
   rest?: Point3[];
+  // Open-front service places (thermopolium counters, lupanar): visitor stand and staff stop.
+  serviceStops?: { stand: Point3; staff: Point3 };
   parkBenches?: { x: number; y: number; z: number; heading: number }[];
   parkPaths?: [Point3, Point3][];
   roofSign?: StreetSign;

@@ -1,6 +1,6 @@
 // Roof covers drawn by the scene shader on plain model triangles: clay pantiles, glazed black pantiles, slate, zinc
 // with standing seams and bitumen, laid in courses up each plane. A roof vertex carries its cover and its plane's lay
-// in its colour, two for each step over a channel's value (no other model colour reaches past one): the cover in red,
+// in its colour, two for each step over a channel's value (higher tags carry per-face finishes): the cover in red,
 // the way the plane rises in green (256 steps round) and how steeply in blue (32 steps a unit). So a backdrop tile's
 // roofs need no extra floats and no draw of their own, and every triangle of a plane lays its courses alike. The
 // courses fade to the plain colour where they would shrink under a few pixels. Plain strings and numbers: no three.js
@@ -24,10 +24,11 @@ export function roofInk([r, g, b]: readonly [number, number, number], { cover, g
 export function readRoofInk([r, g, b]: readonly [number, number, number]): [[number, number, number], RoofLay | undefined] {
   if (r < 1.5) return [[r, g, b], undefined];
   const cover = Math.floor(r / 2) as RoofCoverId, way = Math.floor(g / 2), steep = Math.floor(b / 2), angle = way / TURN * 2 * Math.PI;
+  if (cover > RoofCover.bitumen) return [[r - 2 * cover, g, b], undefined];
   return [[r - 2 * cover, g - 2 * way, b - 2 * steep], { cover, gx: Math.cos(angle) * steep / SLOPE, gz: Math.sin(angle) * steep / SLOPE }];
 }
 
-// Decoding in sceneInk (the vertex shader): `roofCover` 0 for every other model, `roofLay` the plane's rise along x and
+// Decoding in sceneInk (the vertex shader): `roofCover` higher tags for painted faces and 0 otherwise, `roofLay` the plane's rise along x and
 // z per unit.
 export const roofCoverInk = `flat out float roofCover;
 flat out vec2 roofLay;

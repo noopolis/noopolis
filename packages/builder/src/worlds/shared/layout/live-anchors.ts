@@ -96,6 +96,7 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   function guestArea(site: LocatedSite, room: LocatedRoom | null | undefined, id: string, checkMember = true,
     common = false): GuestArea | undefined {
     const building = site.building;
+    if (building.serviceStops) return;
     if (building.kind === "park") {
       let area = parks.get(building);
       if (!area) {
@@ -134,6 +135,18 @@ export function streetLocator(city: StreetCity, project: Society, resolve: Resol
   function indoors(site: LocatedSite, room: LocatedRoom | null | undefined, agentId: string, common = false): Anchor {
     const building = site.building,
       floors = building.plan.floors.length;
+    if (building.serviceStops) {
+      const { stand, staff } = building.serviceStops;
+      const memberIndex = site.members.findIndex((m) => m.id === agentId);
+      const isStaff = memberIndex >= 0;
+      const base = isStaff ? staff : stand, other = isStaff ? stand : staff;
+      const dx = other[0] - base[0], dz = other[2] - base[2], dist = Math.hypot(dx, dz) || 1;
+      const hash = [...agentId].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) & 0xffff, 0);
+      const slot = isStaff ? memberIndex : hash % 3;
+      const shift = (slot === 0 ? 0 : slot % 2 ? 1 : -1) * 0.12;
+      const at: Point3 = [base[0] + (-dz / dist) * shift, base[1], base[2] + (dx / dist) * shift];
+      return { siteId: building.id, at, door: building.stay ?? building.entrance, mode: "walk", heading: Math.atan2(dz, dx) };
+    }
     if (building.kind === "park") {
       const area = guestArea(site, room, agentId);
       const visit = area ? reserve(area, agentId) : undefined;

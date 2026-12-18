@@ -5,7 +5,7 @@ export type {
 export { dressingOf, plainDressing, transportKindOf, transportName, word } from "../core/index.ts";
 export { runWorldContractTests, type WorldContractFixture, type WorldContractReport } from "../core/index.ts";
 export { buildingLayout } from "../shared/layout/index.ts";
-export { buildingLocator, indoorWalkLength } from "../shared/layout/index.ts";
+export { buildingLocator, indoorWalkLength, streetLocator } from "../shared/layout/index.ts";
 export { cityLayout, cityPlaces, householdRole, householdSleep } from "../shared/layout/index.ts";
 export { PEDESTRIAN_SHAPE_OFFSET } from "../shared/layout/index.ts";
 export { indoorTripFraction, streetClearancePath } from "../shared/layout/index.ts";

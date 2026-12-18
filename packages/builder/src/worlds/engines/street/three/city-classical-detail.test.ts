@@ -1,4 +1,4 @@
-// Unit tests for generic classical streetscape details (wheel ruts, public fountains, shop counters, painted signs)
+// Unit tests for generic classical streetscape details (public fountains, shop counters, painted signs)
 // and far regional horizon mesh building.
 import assert from "node:assert/strict";
 import { test } from "vitest";
@@ -9,7 +9,7 @@ import { BackdropSink } from "./city-backdrop-sink.ts";
 import { drawClassicalStreetscapeDetail } from "./city-classical-detail.ts";
 import { DetailIndex } from "./city-detail-index.ts";
 
-test("classical streetscape detail emits wheel ruts, fountains, counters and painted signs seated on DEM terrain", () => {
+test("classical streetscape detail emits fountains, counters and painted signs seated on DEM terrain", () => {
   const map = cityMap("pompeii");
   const index = new DetailIndex(map);
   const sink = new BackdropSink(1 << 14);

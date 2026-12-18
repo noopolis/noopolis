@@ -19,6 +19,7 @@ export * from "./sky-radiance.ts";
 export * from "./city-parcels.ts";
 export * from "./city-sign-font.ts";
 export * from "./city-solids.ts";
+export * from "./ancient-paint.ts";
 export * from "./city-surfaces.ts";
 export * from "./city-venues.ts";
 export * from "./city-weather-field.ts";

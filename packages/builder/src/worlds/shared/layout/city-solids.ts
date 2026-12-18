@@ -1,6 +1,7 @@
 // The solid geometry of city and interior models: polygons with their colour, owner and figure, and no GPU
 // buffers. The live session reads it for clearance (waiting bays, stop shelters, lamps, visitor spaces);
 // three/city-mesh.ts turns the same faces into vertex buffers for drawing. Metres, with Y up.
+import { ancientFinishId, type AncientFinish, type AncientPaint, type AncientPalette } from "./ancient-paint.ts";
 import type { Point } from "./scene-camera.ts";
 import type { RobotHardware } from "./robot-hardware.ts";
 
@@ -8,8 +9,8 @@ import type { RobotHardware } from "./robot-hardware.ts";
 // what the glass shows of the world outside, lit by the daylight out there rather than the room's light.
 export interface Lamp { hex: string; emissive: true; selfLit?: true }
 export interface Outlook { hex: string; emissive: false; outlook: true }
-export type Material = string | Lamp | Outlook;
-export interface Paint { css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true; outlook?: true }
+export type Material = string | Lamp | Outlook | AncientPaint;
+export interface Paint { finish?: AncientFinish; css: string; rgb: [number, number, number]; emissive: boolean; selfLit?: true; outlook?: true }
 // One polygon: its corners, paint, the design id it belongs to and the agent figure it draws. `shade`, a light per
 // corner worked out ahead of time (room-light.ts), scales the paint at each corner.
 export interface MeshFace { points: Point[]; paint: Paint; owner: string | null; figure?: string; pavement?: boolean; shade?: readonly number[] }
@@ -51,6 +52,7 @@ export interface PlacedFixture { name: string; at: Point; heading: number; scale
 
 // Recorded faces, grouped by owner, and the robots furnished among them.
 export interface CitySolids extends MeshSink {
+  finishes?: AncientPalette | undefined;
   readonly faces: MeshFace[];
   owners: Map<string, MeshOwner>;
   robotBodies: SeatedBody[];
@@ -93,19 +95,23 @@ export const anchorsOnly: MeshSink = Object.freeze({
 });
 // Paints by kind and final colour: a face's light only scales its colour, so two lights that round to the same colour
 // share one paint, and the cache stays as small as the colours drawn rather than growing with every face.
-function pigment(material: Material, light: number): Paint {
+function pigment(material: Material, light: number, palette?: AncientPalette): Paint {
+  const assignment = typeof material === "string" ? palette?.[material] : undefined;
+  if (typeof assignment === "object") material = assignment;
   const hex = typeof material === "string" ? material : material.hex, emissive = typeof material !== "string" && material.emissive;
   const own = typeof material !== "string" && material.emissive && !!material.selfLit;
-  const view = typeof material !== "string" && !material.emissive;
+  const view = typeof material !== "string" && "outlook" in material;
+  const finish = typeof assignment === "string" ? assignment
+    : typeof material !== "string" && "finish" in material ? material.finish : undefined;
   let n = hexes.get(hex);
   if (n === undefined) hexes.set(hex, n = parseInt(hex.slice(1), 16));
   const scaled = (v: number): number => Math.min(255, Math.round(v * light));
   const r = scaled(n >> 16), g = scaled((n >> 8) & 255), b = scaled(n & 255);
-  const key = (own ? 3 : emissive ? 2 : view ? 1 : 0) * 16777216 + r * 65536 + g * 256 + b;
+  const key = (finish ? 3 + ancientFinishId[finish] : own ? 3 : emissive ? 2 : view ? 1 : 0) * 16777216 + r * 65536 + g * 256 + b;
   let paint = colors.get(key);
   if (!paint) {
     const css = "rgb(" + r + "," + g + "," + b + ")", rgb: [number, number, number] = [r / 255, g / 255, b / 255];
-    colors.set(key, (paint = own ? { css, rgb, emissive, selfLit: true } : view ? { css, rgb, emissive, outlook: true } : { css, rgb, emissive }));
+    colors.set(key, (paint = finish ? { css, rgb, emissive, finish } : own ? { css, rgb, emissive, selfLit: true } : view ? { css, rgb, emissive, outlook: true } : { css, rgb, emissive }));
   }
   return paint;
 }
@@ -140,7 +146,7 @@ export function citySolids(): CitySolids {
     body: string | null = null,
     corners = 0;
   function face(points: Point[], color: Material, light = 1, shade?: readonly number[]): void {
-    surface(points, pigment(color, light), owner, body, shade);
+    surface(points, pigment(color, light, solids.finishes), owner, body, shade);
   }
   // A figure is the standing or seated body of one agent. Its triangles can be left out of a draw.
   function surface(points: Point[], paint: Paint, id: string | null, figure?: string | null, shade?: readonly number[]): void {
@@ -230,7 +236,7 @@ export function citySolids(): CitySolids {
     }
   }
   const fixtures: PlacedFixture[] = [];
-  return {
+  const solids: CitySolids = {
     faces,
     owners,
     robotBodies: [],
@@ -255,4 +261,5 @@ export function citySolids(): CitySolids {
       fixtures.push(placed);
     },
   };
+  return solids;
 }

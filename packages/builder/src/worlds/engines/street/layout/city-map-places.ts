@@ -19,9 +19,10 @@ import { florenceIntonaco, florenceTerracotta, FLORENCE_PIETRA_FORTE, FLORENCE_P
 import { parisLimestone } from "./skin-paris.ts";
 import { streetscapePlaceLook, cityStreetscape } from "./city-streetscape.ts";
 import { cityPlaceLook } from "./city-place-looks.ts";
+import { modelPalette } from "./ancient-finishes.ts";
+import { ancientLookFromColors, drawAncientPlaceBuilding } from "./ancient-urban-kit.ts";
 import { pompeiiHouse } from "./pompeii-house-plan.ts";
 import { housePoint, pompeiiHouseMesh } from "./pompeii-house-kit.ts";
-import { drawAncientPlaceBuilding } from "./ancient-urban-kit.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import type { Point2 } from "./street-path-types.ts";
 
@@ -130,17 +131,20 @@ export function drawPlaceBuilding(m: CitySolids, map: CityMap, b: MapBuilding, i
     : florence ? florenceTerracotta(seed)
       : paris ? (b.use === "church" || b.use === "civic" ? "#4c5259" : "#677280")
         : (b.use === "church" ? "#3f4a4c" : slate);
-  if (cityStreetscape(map.city)?.buildingDressing === "classical-masonry") {
+  if (classical) {
     const plan = map.city === "pompeii" && pompeiiHouse(b);
     if (plan) {
       m.tag(id);
-      for (const face of pompeiiHouseMesh(plan,false).faces) {
-        m.surface(face.points.map(p => housePoint(plan,b.base,p)),face.paint,id);
+      for (const face of pompeiiHouseMesh(plan, false).faces) {
+        m.surface(face.points.map(p => housePoint(plan, b.base, p)), face.paint, id, face.figure, face.shade);
       }
-      return housePoint(plan,b.base,[0,plan.height+.38,0])[1];
+      return housePoint(plan, b.base, [0, plan.height + .38, 0])[1];
     }
-    const trim = customLook?.trim ?? "#d8ccb6";
-    return drawAncientPlaceBuilding(m, map, b, id, wall, roof, trim, seed, levels, door);
+    const trim = customLook?.trim ?? "#d8ccb6", previous = m.finishes;
+    m.finishes = modelPalette(map.city, b, ancientLookFromColors(wall, roof, trim));
+    try {
+      return drawAncientPlaceBuilding(m, map, b, id, wall, roof, trim, seed, levels, door);
+    } finally { m.finishes = previous; }
   }
   const lift = map.hasTerrain ? GROUND_Y : 0;
   let top = b.top + lift;

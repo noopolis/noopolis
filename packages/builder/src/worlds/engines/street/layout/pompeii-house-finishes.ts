@@ -1,3 +1,5 @@
+import type { AncientPalette } from "../../../shared/layout/index.ts";
+
 // Named material keys match the ancient finishes palette. Before a textured renderer is attached,
 // the same faces still carry the unlit source pigments, including the neutral plaster at VII.12.18.
 export const houseFinishes = {
@@ -13,7 +15,11 @@ export const houseFinishes = {
   "#b29479":"colouredMarble", "#807570":"colouredMarble", "#ac6d4c":"colouredMarble",
   "#73432d":"timber", "#774529":"timber", "#885034":"timber", "#b58555":"timber",
   "#716862":"basalt", "#ae722f":"bronze", "#bc8442":"bronze", "#a19581":"incertum",
-} as const;
+  "#d88654":"terracotta", "#713523":"terracotta", "#7f3928":"terracotta", "#965f35":"terracotta",
+  "#d59664":"terracotta", "#704d32":"terracotta", "#e9ad74":"terracotta", "#755e59":"colouredMarble",
+  "#e4b45c":"plaster", "#773326":"plaster", "#362829":"tesserae", "#ad753a":"bronze",
+  "#c6784b":"latericium", "#96634e":"latericium", "#746756":"greyTuff", "#958376":"basalt", "#a3988a":"basalt",
+} as const satisfies AncientPalette;
 
 // Reconstructed floor substrates. Individual mosaic panels can replace these through the same ID.
 const screed = new Set(["2a","2b","4","9","12","13","16","17"]);
