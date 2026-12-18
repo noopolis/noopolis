@@ -2,6 +2,7 @@
 // (walls, Eridanos, Panathenaic Way, Mint) are in athens-geography.ts, sources in docs/cities/athens/topography.md.
 // Writes packages/registry/cities/athens/map.json and settles it into settled.json.
 //   node --conditions=noopolis-source packages/builder/scripts/city-map-generate-athens.ts
+import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition, projectAreas } from "@noopolis/model";
 import {
@@ -19,7 +20,6 @@ import {
   STOA_ZEUS, WALL_COURSE, stoaZeusFootprint, yawOfBearing, type LatLon,
 } from "./athens-geography.ts";
 import { athensDemGrid, bareSurface, openGroundMask, type OpenGround, type RawSurface } from "./athens-terrain.ts";
-
 const dir = new URL("../../registry/cities/athens/", import.meta.url);
 const cityDef = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", dir), "utf8")), "athens");
 const projection = cityProjection(cityDef.map.origin);
@@ -28,7 +28,6 @@ const extent = areas.find((a) => a.role === "extent")!.ring;
 const pt = (lat: number, lon: number): Point2 => projection.point([lat, lon]);
 const line = (points: readonly LatLon[]): Point2[] => points.map(([lat, lon]) => pt(lat, lon));
 const lmAt = (id: string): Point2 => areas.find((a) => a.role === "landmark" && a.id === id)!.at;
-
 const buildings: RawBuilding[] = [];
 const water: Point2[][][] = [];
 const canals: { name?: string; points: Point2[] }[] = [];
@@ -59,7 +58,6 @@ const agoraSquare: Point2[] = [
   pt(37.97625, 23.72215), pt(37.97625, 23.72435), pt(37.9743, 23.72435), pt(37.9743, 23.72215),
 ];
 cover.push({ kind: "square", name: "Athenian Agora", rings: [ringArea(agoraSquare) >= 0 ? agoraSquare : agoraSquare.reverse()] });
-
 const hillGreens: readonly [Point2, number, number, number, CoverKind][] = [
   [pt(37.9715, 23.7263), m2u(175), m2u(96), -0.08, "trees"],
   [pt(37.9724, 23.7234), m2u(72), m2u(48), -0.15, "grass"],
@@ -102,7 +100,6 @@ const J = {
   northKyd: pt(37.9772, 23.7246),
   acharnianOut: pt(37.9796, 23.7254),
 };
-
 const addWay = (kind: RawWay["kind"], name: string | undefined, widthM: number, points: Point2[], bridge = false): void => {
   ways.push({ kind, ...(name && { name }), widthM, ...(bridge && { bridge }), points });
 };
@@ -386,6 +383,7 @@ const file: CityMapFile = {
   ways: { kind: wayKind, flags: wayFlags, layer: wayLayer, name: wayName, width: wayWidth, lanes: wayLanes, points: wayPts },
   rails: { kind: [], flags: [], points: [] }, trees: treePts, stops: { kind: [], name: [], points: [] },
   furniture: { kind: fKind, points: fPts }, barriers: { kind: barKind, points: barPts },
+  horizon: await countryside("athens", 44),
   terrain: terrain.encoded,
 };
 

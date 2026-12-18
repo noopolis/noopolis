@@ -39,7 +39,8 @@ import { drawParapets } from "./city-bridge-parapets.ts";
 import { drawBridgeArches, drawQuayWalls } from "./city-quay-walls.ts";
 import { BackdropSink, FacadeSink } from "./city-backdrop-sink.ts";
 import { drawTerrainFallbackLand } from "./city-backdrop-terrain.ts";
-import { horizonDrawSteps } from "./city-backdrop-horizon.ts";
+import { cityRange, plainHorizon } from "./city-range.ts";
+import { buildHorizonSteps } from "./city-backdrop-horizon.ts";
 import { cityDetail } from "./city-detail.ts";
 import { detailDressing } from "./city-detail-dressing.ts";
 import { TILE as DETAIL_TILE } from "./city-detail-index.ts";
@@ -60,8 +61,10 @@ export function streetDetailCeiling(map: CityMap): number {
     map.maxGroundOffset;
 }
 
+type BackdropOptions = BuildingOptions & { streamed?: boolean; framed?: boolean };
+
 /** The map's backdrop, leaving out the buildings in `skip` (and any outline's parts when the outline is in it). */
-export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BuildingOptions & { streamed?: boolean } = {}): Backdrop {
+export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: BackdropOptions = {}): Backdrop {
   const index = new BackdropIndex(map, skip, options.streamed);
   const prisms = new WeakMap<MapBuilding, BuildingPrism>();
   const wholeHouses = new WeakMap<MapBuilding, NonNullable<BuildingPrism["whole"]>>();
@@ -111,7 +114,9 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
   // Canals below their quays open at street level onto water drawn at its own depth (flat maps); the walls, hulls and
   // houseboats standing in it reach down to just under it.
   const water = waterLevel(map.city), low = Math.min(GROUND_Y, water - 0.05), sunken = !map.hasTerrain && water < WATER_Y ? { layer: Layer.water, lift: WATER_Y - water } : undefined;
-  let horizonWork = map.horizon && horizonDrawSteps(map);
+  const extent = options.streamed || options.framed ? undefined : cityRange(map.bounds);
+  const horizonSource = map.horizon ?? (extent && plainHorizon(extent));
+  let horizonWork = horizonSource && buildHorizonSteps(map, horizonSource);
   let horizon: HorizonDraw | null = null;
   const tiles: TileSource = {
     left: index.left, near: index.near, width: index.width, depth: index.depth,
@@ -170,7 +175,8 @@ export function cityBackdrop(map: CityMap, skip: ReadonlySet<number>, options: B
     } }),
     ...(facadeMode && { facadeMode }),
     ...(ancientMaterial && { ancientMaterial }),
-    ...(map.horizon && { horizon: () => horizon }),
+    ...(extent && { extent }),
+    ...(horizonSource && { horizon: () => horizon }),
     ...(map.trees.length && { trees: () => (trees === undefined ? (trees = cityTreeField(map)) : trees) }),
     nearbyBuildings: box => index.housesIn(box).map(b => {
       const known = prisms.get(b);

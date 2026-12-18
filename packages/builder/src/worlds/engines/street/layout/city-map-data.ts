@@ -36,6 +36,7 @@ export interface MapHorizon {
   readonly rows: number;
   readonly heights: Float32Array;
   readonly biomes: Uint8Array;
+  readonly river?: readonly Point2[];
   readonly features?: CityHorizonFeaturesFile;
 }
 export interface CityMap {
@@ -355,6 +356,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
       cols: file.horizon.cols,
       rows: file.horizon.rows,
       ...decodeHorizon(file.horizon),
+      ...(file.horizon.river && { river: runs(file.horizon.river)[0] ?? [] }),
       ...(file.horizon.features && { features: file.horizon.features }),
     }
     : undefined;

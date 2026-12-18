@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { cityById, cityIds } from "../layout/city-registry.ts";
 import { waterLevel } from "../layout/city-canal-level.ts";
 import { cityMap, boxOf, type CityMap, type MapCover, type MapWay } from "../layout/city-map-data.ts";
-import { Surface, groundFloats } from "../../../shared/three/index.ts";
+import { Surface, groundFloats, terrainGroundFloats } from "../../../shared/three/index.ts";
 import type { Point2 } from "../../../shared/layout/index.ts";
 import { cityBackdrop } from "./city-backdrop.ts";
 import { DetailIndex } from "./city-detail-index.ts";
@@ -115,4 +115,17 @@ describe("the Amsterdam ground", () => {
     expect(tiles).toBeGreaterThan(5);
     expect(checkedSteppedTile).toBe(true);
   });
+});
+
+it("leaves the Tiber open where the water polygon closes outside the city", () => {
+  const map = cityMap("rome"), [l, r, n, f] = map.bounds;
+  const { ground, layers } = drawGround(map, new DetailIndex(map), {
+    outline: false, water: [0], cover: [], ways: [], rails: [], junctions: [], trees: [],
+  }, coverLookup(map.cover));
+  const start = layers[Layer.quay]!, end = layers[Layer.quay + 1]!;
+  expect(end).toBeGreaterThan(start);
+  for (let i = start; i < end; i++) {
+    const x = ground[i * terrainGroundFloats]!, z = ground[i * terrainGroundFloats + 2]!;
+    expect(x >= l - 1 && x <= r + 1 && z >= n - 1 && z <= f + 1).toBe(true);
+  }
 });
