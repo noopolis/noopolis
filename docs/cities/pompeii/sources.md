@@ -58,7 +58,9 @@ The modern DTM slopes across the excavated plaza. For a level reconstruction we 
 (26.0 m) of samples inside a 78 by 194 m rectangle aligned to urn:p-lod:id:r7-i8-p1,
 centred 3 m west and 5 m south of its minimum rectangle centre in the Forum frame.
 This includes the colonnade, adjoining thresholds and a sampling margin. A cubic blend
-returns to the DTM over 40 m. This terrace is inferred. Modern fill in unexcavated areas
+returns to the DTM over 94 m north, 75 m across and 40 m south. These inferred
+distances distribute the rise beyond the baths and Macellum. A uniform 40 m blend left
+a 5.87 m retaining wall at the baths. The revised wall reaches 3.29 m. Modern fill in unexcavated areas
 remains uncertain. The far relief and Vesuvius use the original regional grid.
 
 P-LOD RDF attribution follows [the project's CC BY terms](https://p-lod.org/).

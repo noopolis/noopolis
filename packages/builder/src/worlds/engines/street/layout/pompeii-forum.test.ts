@@ -142,3 +142,18 @@ test("Fortuna faces west with four columns on the front, two flank pairs and a s
   }
   assert.ok(points.some((p) => p.u > 12 && p.u < 15 && p.v < -140 && p.h > 2.5));
 });
+
+test("the north and east approaches spread the climb beyond the baths and Macellum", () => {
+  const map = cityMap("pompeii");
+  for (const [name, max] of [["Forum Baths", 3.5], ["Macellum", 2.5], ["Temple of Fortuna Augusta", 2.1]] as const) {
+    const b = map.buildings.find((lot) => !lot.hidden && lot.name === name)!;
+    for (const p of b.rings[0]!) {
+      const wall = (b.base - map.groundOffset(...p)) * CITY_UNIT;
+      assert.ok(wall >= 0 && wall < max, name + " " + wall);
+    }
+  }
+  for (let v = -155; v < -80; v++) {
+    const rise = map.groundOffset(...forumPoint(6, v)) - map.groundOffset(...forumPoint(6, v + 1));
+    assert.ok(rise * CITY_UNIT < .15, String([v, rise * CITY_UNIT]));
+  }
+});

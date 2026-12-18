@@ -13,7 +13,11 @@ export function pompeiiTerrain(demDir: string, proj: CityProjection, bounds: rea
     const x = left + (i % cols) * (right - left) / (cols - 1);
     const z = near + Math.floor(i / cols) * (far - near) / (rows - 1);
     const [u, v] = forumMetres(x, z);
-    distance.push(Math.hypot(Math.max(0, Math.abs(u + 3) - 39), Math.max(0, Math.abs(v - 5) - 97)));
+    // The north approach climbs toward Via della Fortuna. Avoid concentrating the rise
+    // under the baths in one steep pitch. The other three sides are much closer to grade.
+    const across = Math.max(0, Math.abs(u + 3) - 39) / 75;
+    const along = Math.max(0, Math.abs(v - 5) - 97) / (v < 0 ? 94 : 40);
+    distance.push(Math.hypot(across, along));
     return proj.unproject(x, z);
   });
   const reader = fileURLToPath(new URL("./pompeii-dtm.py", import.meta.url));
@@ -24,7 +28,7 @@ export function pompeiiTerrain(demDir: string, proj: CityProjection, bounds: rea
   const court = samples.filter((_, i) => distance[i] === 0).sort((a, b) => a - b);
   const level = court[Math.floor(court.length / 2)]!;
   return encodeTerrain(cols, rows, samples.map((h, i) => {
-    const t = Math.min(1, distance[i]! / 40);
+    const t = Math.min(1, distance[i]!);
     return 10 * (level + (h - level) * t * t * (3 - 2 * t));
   }));
 }
