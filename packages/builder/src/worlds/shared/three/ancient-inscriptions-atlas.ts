@@ -129,31 +129,58 @@ function paintSlot(ctx: CanvasRenderingContext2D, slot: number, entry: Inscripti
   ctx.clip();
 
   if (entry.kind !== "graffito") {
-    // Weathered cream whitewash plaster album band with organic brush edges.
-    const padX = 8, padY = 6, bw = SLOT_W - padX * 2, bh = sh - padY * 2;
-    ctx.fillStyle = "rgba(235, 226, 206, 0.90)";
-    ctx.fillRect(ox + padX + 3, oy + padY + 3, bw - 6, bh - 6);
-    for (let s = 0; s < 14; s++) {
-      const sy = oy + padY + 2 + (s / 14) * (bh - 4);
-      const jL = hash(slot * 31 + s) * 8;
-      const jR = hash(slot * 47 + s) * 8;
-      ctx.fillStyle = s % 2 === 0 ? "rgba(240, 232, 214, 0.72)" : "rgba(222, 212, 190, 0.65)";
-      ctx.fillRect(ox + padX + jL, sy, bw - jL - jR, (bh / 14) + 2);
+    // Soft feathered hand-brushed limewash (album) smear directly on the wall (no sharp rectangular placard).
+    const cx = ox + SLOT_W * 0.5, cy = oy + sh * 0.5;
+    const rx = SLOT_W * 0.44, ry = sh * 0.42;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(1, ry / rx);
+    const wash = ctx.createRadialGradient(0, 0, rx * 0.14, 0, 0, rx);
+    wash.addColorStop(0, "rgba(232, 221, 198, 0.58)");
+    wash.addColorStop(0.58, "rgba(226, 214, 190, 0.36)");
+    wash.addColorStop(0.84, "rgba(218, 206, 182, 0.12)");
+    wash.addColorStop(1, "rgba(214, 202, 178, 0)");
+    ctx.fillStyle = wash;
+    ctx.beginPath();
+    ctx.arc(0, 0, rx, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Overlapping feathered horizontal bristle streaks so wall masonry/plaster shows organically at edges.
+    ctx.lineCap = "round";
+    for (let s = 0; s < 18; s++) {
+      const frac = (s + 0.5) / 18;
+      const distY = Math.abs(frac - 0.5) * 2;
+      const edgeFade = Math.max(0, 1 - distY * distY);
+      if (edgeFade < 0.08) continue;
+      const sy = oy + sh * (0.14 + frac * 0.72) + (hash(slot * 67 + s) - 0.5) * 3;
+      const span = SLOT_W * (0.38 + 0.36 * edgeFade) * (0.82 + 0.24 * hash(slot * 31 + s));
+      const shift = (hash(slot * 47 + s) - 0.5) * 18;
+      const alpha = (0.08 + 0.14 * edgeFade * hash(slot * 83 + s)).toFixed(3);
+      ctx.strokeStyle = s % 2 === 0 ? `rgba(236, 226, 204, ${alpha})` : `rgba(220, 209, 186, ${alpha})`;
+      ctx.lineWidth = 3.5 + hash(slot * 59 + s) * 4.5;
+      ctx.beginPath();
+      ctx.moveTo(cx - span * 0.5 + shift, sy);
+      ctx.lineTo(cx + span * 0.5 + shift, sy + (hash(slot * 23 + s) - 0.5) * 2.2);
+      ctx.stroke();
     }
-    if (entry.kind === "sign") {
-      ctx.strokeStyle = "rgba(148, 42, 30, 0.78)";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(ox + padX + 5, oy + padY + 5, bw - 10, bh - 10);
-    }
-    const lines = wrapLines(entry.text, entry.kind === "sign" ? 26 : 22, 3);
-    const ink = entry.paint === "black_dipinto" ? "rgba(38, 33, 29, 0.92)" : "rgba(148, 36, 26, 0.92)";
-    const sizes = lines.length === 1 ? [28] : lines.length === 2 ? [24, 17] : [21, 15, 13];
-    let y = oy + (lines.length === 1 ? 28 : lines.length === 2 ? 17 : 13);
+    const lines = wrapLines(entry.text, entry.kind === "sign" ? 24 : 20, 3);
+    const ink = entry.paint === "black_dipinto" ? "rgba(38, 32, 27, 0.90)" : "rgba(148, 32, 22, 0.92)";
+    const sizes = lines.length === 1 ? [32] : lines.length === 2 ? [26, 19] : [23, 17, 15];
+    const totalH = sizes.reduce((acc, h, idx) => acc + h + (idx > 0 ? 5 : 0), 0);
+    let y = cy - totalH * 0.5;
     lines.forEach((line, idx) => {
-      const capH = sizes[idx] ?? 14;
-      drawRusticaLine(ctx, line, ox + SLOT_W * 0.5, y, capH, SLOT_W - 28, ink, idx === 0 ? 2.6 : 1.9, false, slot * 11 + idx);
-      y += capH + 6;
+      const capH = sizes[idx] ?? 15;
+      drawRusticaLine(ctx, line, cx, y, capH, SLOT_W - 38, ink, idx === 0 ? 2.8 : 2.1, false, slot * 11 + idx);
+      y += capH + 5;
     });
+    if (entry.kind === "sign") {
+      ctx.strokeStyle = "rgba(148, 38, 26, 0.52)";
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(cx - SLOT_W * 0.30, y + 3);
+      ctx.lineTo(cx + SLOT_W * 0.30, y + 2.5);
+      ctx.stroke();
+    }
   } else {
     // Scratched graffiti: transparent background so plaster/stucco shows through, fine incised strokes.
     const lines = wrapLines(entry.text, 26, 3);

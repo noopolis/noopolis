@@ -97,7 +97,9 @@ void main(){
       sampleCol.a*=gFade;
     }else{
       float nFade=1.-smoothstep(.014,.052,fp);
-      sampleCol.a*=mix(.65,1.,nFade)*(1.-smoothstep(.05,.12,fp));
+      float wallTooth=.5+.5*sin(vPoint.x*34.+vPoint.y*21.)*sin(vPoint.z*31.-vPoint.y*27.);
+      sampleCol.rgb*=.92+.14*wallTooth;
+      sampleCol.a*=mix(.78,1.,wallTooth)*mix(.68,1.,nFade)*(1.-smoothstep(.05,.12,fp));
     }
     if(sampleCol.a<.03) discard;
   }

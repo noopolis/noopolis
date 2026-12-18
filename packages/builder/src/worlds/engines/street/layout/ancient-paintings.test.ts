@@ -47,6 +47,10 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     const eumachia1 = byId.get("CIL IV 113")!.worldPos;
     const eumachia2 = byId.get("CIL IV 710")!.worldPos;
     expect(Math.hypot(eumachia1[0] - eumachia2[0], eumachia1[1] - eumachia2[1])).toBeGreaterThan(0.5);
+
+    // Painted notices default to a flush wall offset (<= 0.015 units) so they read as paint on the wall.
+    const flushQuad = paintInscriptionOnWall([0, 0], [4, 0], [0, 1], 1, POMPEII_INSCRIPTIONS[9]!, 9, 0, "street", false, POMPEII_EXCLUDED_ADDRESSES)!;
+    expect(flushQuad.corners[0][2]).toBeLessThanOrEqual(0.015);
   });
 
   it("places zero sexual content and restricts Lupanar (VII.12.18-20) strictly to neutral plaster", () => {

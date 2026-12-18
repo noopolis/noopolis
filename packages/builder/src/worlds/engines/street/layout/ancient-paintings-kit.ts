@@ -250,7 +250,7 @@ export function paintInscriptionOnWall(
   indoor: boolean,
   excludedAddresses: ReadonlySet<string>,
   fractionAlong = 0.5,
-  wallOffset = 0.024,
+  wallOffset = 0.012,
 ): PaintingQuad | null {
   if (!isSafeInscription(record, excludedAddresses)) return null;
   const dx = wallEnd[0] - wallStart[0], dz = wallEnd[1] - wallStart[1];
@@ -258,10 +258,10 @@ export function paintInscriptionOnWall(
   if (wallLen < 0.22) return null;
   const isGraffito = record.kind === "graffito";
   const isSign = record.kind === "sign";
-  // Authentic Pompeian scale in scene units (1 unit = 2.4 m): programmata ~1.7-2.2 m wide, graffiti ~1.2-1.5 m wide.
-  const targetW = isGraffito ? 0.62 : isSign ? 0.98 : 0.86;
+  // Authentic Pompeian scale in scene units (1 unit = 2.4 m): programmata ~2.0-2.5 m wide painted on wall, graffiti ~1.5 m.
+  const targetW = isGraffito ? 0.62 : isSign ? 1.06 : 1.04;
   const w = Math.min(wallLen * 0.88, targetW);
-  const h = w / (isGraffito ? 2.65 : isSign ? 2.45 : 2.75);
+  const h = w / (isGraffito ? 2.65 : isSign ? 2.35 : 2.35);
   const margin = w * 0.51;
   const centerDist = Math.max(margin, Math.min(wallLen - margin, wallLen * fractionAlong));
   const ux = dx / wallLen, uz = dz / wallLen;
