@@ -232,11 +232,19 @@ function carriageway(sink: GroundSink, detail: DetailIndex, way: MapWay, coverAt
     const walkY = palette.raisedSidewalks ? SIDEWALK_Y + 0.085 : SIDEWALK_Y;
     const kerbW = palette.raisedSidewalks ? KERB_WIDTH * 1.85 : KERB_WIDTH;
     const kerbY = walkY + (palette.raisedSidewalks ? 0.004 : 0);
-    if (tapered) {
+    // A raised crepido can cover the basalt even when the carriageway draws last.
+    // End the walk at the kerb returns, leaving the full road open between the treads.
+    const trim = !bridge && palette.raisedSidewalks && palette.clinker.cartGauge;
+    if (tapered || trim) {
+      const points = tapered?.points ?? baseLine, halfs = tapered?.halfs ?? points.map(() => half);
+      // Sample 48 cm from the road, just behind the kerb. Its front edge cuts away the bed under angled blocks.
+      const runs = trim ? outsideCores(detail.junctionCores, points, halfs, [(h) => side * (h + 0.2)]) : [{ points, halfs }];
       // Where the street narrows the sidewalk widens, so its outer edge keeps to the building line.
       const outer = (h: number): number => Math.max(h, half) + SIDEWALK_WIDTH;
-      variableRibbon(sink, Layer.sidewalk, tapered.points, tapered.halfs, (h) => (outer(h) - h) / 2, (h) => side * (outer(h) + h) / 2, walkY, palette.sidewalk, keep, map, bridge);
-      variableRibbon(sink, Layer.kerb, tapered.points, tapered.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
+      for (const run of runs) {
+        variableRibbon(sink, Layer.sidewalk, run.points, run.halfs, (h) => (outer(h) - h) / 2, (h) => side * (outer(h) + h) / 2, walkY, palette.sidewalk, keep, map, bridge);
+        variableRibbon(sink, Layer.kerb, run.points, run.halfs, () => kerbW / 2, (h) => side * (h + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
+      }
     } else {
       ribbon(sink, Layer.sidewalk, line, SIDEWALK_WIDTH / 2, side * (half + SIDEWALK_WIDTH / 2), walkY, palette.sidewalk, keep, map, bridge);
       ribbon(sink, Layer.kerb, line, kerbW / 2, side * (half + kerbW / 2), kerbY, palette.kerb, keep, map, bridge);
