@@ -3,9 +3,12 @@
 // Derived asset ancient-paintings.ktx2 is licensed CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 import { LinearFilter, LinearMipmapLinearFilter, RepeatWrapping, type CompressedArrayTexture, type WebGLRenderer } from "three";
 import { KTX2Loader } from "three/examples/jsm/loaders/KTX2Loader.js";
-import { POMPEII_PAINTINGS_ATLAS_LICENCE } from "../../engines/street/layout/pompeii-paintings-credits.ts";
 
-export const ANCIENT_PAINTINGS_ATLAS_LICENCE = POMPEII_PAINTINGS_ATLAS_LICENCE;
+export const ANCIENT_PAINTINGS_ATLAS_LICENCE =
+  "ancient-paintings.ktx2 derived asset: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); " +
+  "layer 12 Achilles and Briseis by Sailko, CC BY-SA 3.0 " +
+  "(https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; " +
+  "changes: crop, KTX2 layer 12)";
 
 export async function loadAncientPaintingsAtlas(renderer: WebGLRenderer): Promise<CompressedArrayTexture> {
   const loader = new KTX2Loader().setWorkerLimit(1).detectSupport(renderer);
