@@ -379,7 +379,7 @@ for (const w of ways) {
 appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildings, trees, mapOsmPoint, viaMarinaWestEnd);
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file = encodePompeiiMapFile({
-  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM)",
+  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY, urn:p-lod:id:pompeii); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM); Paintings atlas (ancient-paintings.ktx2, CC BY-SA 3.0): Achilles and Briseis by Sailko, CC BY-SA 3.0 (https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; https://creativecommons.org/licenses/by-sa/3.0/; changes: crop, KTX2 layer 12)",
   outline, bounds, buildings, waters, covers, ways, trees, furniture, terrain, horizon,
 });
 

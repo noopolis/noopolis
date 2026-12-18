@@ -1,5 +1,7 @@
 // Bakes the 20-layer 256x256 mipmapped compressed ancient paintings KTX2 texture array
-// from verified Public Domain / CC0 / CC BY Wikimedia Commons images plus procedural Pompeian styles.
+// from verified Public Domain / CC0 / CC BY / CC BY-SA Wikimedia Commons images plus procedural Pompeian styles.
+// Derived asset packages/builder/src/worlds/shared/three/ancient-paintings.ktx2 is licensed CC BY-SA 3.0
+// (https://creativecommons.org/licenses/by-sa/3.0/) due to layer 12 (Sailko, CC BY-SA 3.0; changes: crop, KTX2 layer 12).
 // Usage: node --conditions=noopolis-source packages/builder/scripts/bake-ancient-paintings.ts
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -32,12 +34,12 @@ const outKtx2 = resolve(repoRoot, "packages/builder/src/worlds/shared/three/anci
 const previewArg = process.argv.find((a) => a.startsWith("--preview="))?.slice("--preview=".length);
 const previewDir = previewArg ? resolve(previewArg) : resolve(repoRoot, "../../.local-evidence/cities/pilot/paintings");
 
-// Verified Public Domain / CC0 / CC BY photos only. tragic-poet-cave-canem.jpg is excluded (misfiled Dutch sign).
-// tragic-poet-achilles-briseis.jpg (CC BY-SA 3.0 original relicensed CC BY 3.0) and tragic-poet-admetus-alcestis.jpg
-// (La Repubblica newspaper) were replaced by Gary Lee Todd's FlickreviewR-verified PD-author-FlickrPDM photos.
+// Verified Public Domain / CC0 / CC BY / CC BY-SA photos only. tragic-poet-cave-canem.jpg is excluded (misfiled Dutch sign).
+// Layer 12 uses Sailko's CC BY-SA 3.0 photo (changes: crop, KTX2 layer 12); tragic-poet-admetus-alcestis.jpg
+// (La Repubblica newspaper) was replaced by Gary Lee Todd's FlickreviewR-verified PD-author-FlickrPDM photo.
 const PHOTO_LAYERS: readonly PhotoLayer[] = [
   { index: 11, id: "artwork_iphigenia", file: "tragic-poet-iphigenia.jpg", crop: [0.055, 0.055, 0.89, 0.87], frame: "fresco" },
-  { index: 12, id: "artwork_achilles_briseis", file: "tragic-poet-achilles-briseis-pd.jpg", crop: [0.025, 0.10, 0.96, 0.78], frame: "fresco" },
+  { index: 12, id: "artwork_achilles_briseis", file: "tragic-poet-achilles-briseis.jpg", crop: [0.03, 0.03, 0.94, 0.94], frame: "fresco" },
   { index: 13, id: "artwork_zeus_hera", file: "tragic-poet-zeus-hera.jpg", crop: [0.05, 0.145, 0.90, 0.72], frame: "fresco" },
   { index: 14, id: "artwork_admetus_alcestis", file: "tragic-poet-admetus-alcestis-pd.jpg", crop: [0.095, 0.195, 0.82, 0.67], frame: "fresco" },
   { index: 15, id: "artwork_choregos_mosaic", file: "tragic-poet-choregos-mosaic.jpg", crop: [0.015, 0.015, 0.97, 0.97], frame: "mosaic" },

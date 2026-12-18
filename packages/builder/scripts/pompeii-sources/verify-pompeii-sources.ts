@@ -41,9 +41,9 @@ interface DatasetFile {
 
 const VALID_STATUS = new Set(["excavated", "reconstructed", "guessed"]);
 const FORBIDDEN_SOURCES = [/google\s*(earth|3d\s*tiles|maps|street\s*view)/i, /pompeiiinpictures/i];
-const FORBIDDEN_IMAGE_LICENCES = [/cc\s*by-sa/i, /cc\s*by-nc/i, /noncommercial/i, /all\s*rights\s*reserved/i, /restricted/i];
+const FORBIDDEN_IMAGE_LICENCES = [/cc\s*by-nc/i, /cc\s*by-nd/i, /noncommercial/i, /noderiv/i, /all\s*rights\s*reserved/i, /restricted/i];
 const FORBIDDEN_SEXUAL = [/\bpriapus\b/i, /\bphall(us|ic)\b/i, /\berotic\b/i, /\bpornograph/i, /\bpedic/i, /\bfellat/i, /\bfutuo\b/i, /\bfutu/i];
-const ALLOWED_IMAGE_LICENCES = [/public\s*domain/i, /^pd/i, /cc0/i, /cc\s*by(\s*[0-9.]+)?$/i];
+const ALLOWED_IMAGE_LICENCES = [/public\s*domain/i, /^pd/i, /cc0/i, /cc\s*by(?:-sa)?(\s*[0-9.]+)?$/i];
 
 const here = dirname(fileURLToPath(import.meta.url));
 const evidenceRoot = resolve(here, "../../../../../.local-evidence/cities/pilot/sources/images");
@@ -107,7 +107,7 @@ function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: bo
       }
     }
     if (!ALLOWED_IMAGE_LICENCES.some((ok) => ok.test(lic))) {
-      errors.push(`${loc}: image licence "${lic}" not in PD/CC0/CC BY allowlist`);
+      errors.push(`${loc}: image licence "${lic}" not in PD/CC0/CC BY/CC BY-SA allowlist`);
     }
     if (rec.local_file && existsSync(evidenceRoot)) {
       const fname = rec.local_file.split("/").pop() ?? "";

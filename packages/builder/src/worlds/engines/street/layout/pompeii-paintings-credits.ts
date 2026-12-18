@@ -1,6 +1,13 @@
 // Verified licence and attribution manifest for all 20 layers shipped in ancient-paintings.ktx2,
 // plus explicit rejection log for excluded or misfiled candidate images.
+// Derived painting asset ancient-paintings.ktx2 is licensed CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/).
 import { PaintingAtlasLayer, type RejectedImageRecord, type ShippedImageCredit } from "./ancient-paintings-types.ts";
+
+export const POMPEII_PAINTINGS_ATLAS_LICENCE =
+  "ancient-paintings.ktx2 derived asset: CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); " +
+  "layer 12 Achilles and Briseis by Sailko, CC BY-SA 3.0 " +
+  "(https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG; " +
+  "changes: crop, KTX2 layer 12)";
 
 export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
   {
@@ -120,11 +127,13 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     id: "tragic-poet-achilles-briseis",
     subject: "Achilles surrendering Briseis fresco (MANN inv. 9105, Tragic Poet Room 3)",
     origin: "open-image",
-    sourceFile: "tragic-poet-achilles-briseis-pd.jpg",
-    author: "Gary Todd from Xinzheng, China",
-    licence: "Public domain",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_Fresco_Briseis_taken_away_from_Achilles;_from_the_House_of_the_Tragic_Poet,_Pompeii_(48452499381).jpg",
-    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco (MANN inv. 9105); author-dedicated Public Domain Mark (PD-author-FlickrPDM, FlickreviewR pass); wooden museum frame cropped out.",
+    sourceFile: "tragic-poet-achilles-briseis.jpg",
+    author: "Sailko",
+    licence: "CC BY-SA 3.0",
+    licenceUrl: "https://creativecommons.org/licenses/by-sa/3.0/",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG",
+    changes: "crop, KTX2 layer 12",
+    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco (MANN inv. 9105); Sailko, CC BY-SA 3.0 (https://creativecommons.org/licenses/by-sa/3.0/); changes: crop, KTX2 layer 12. Derived painting asset ancient-paintings.ktx2 is CC BY-SA 3.0.",
   },
   {
     layer: PaintingAtlasLayer.artworkZeusHera,
@@ -211,10 +220,6 @@ export const POMPEII_PAINTING_REJECTED: readonly RejectedImageRecord[] = [
     reason: "Visual inspection revealed a misfiled modern Dutch beware-of-dog sign in Warder, Netherlands, not the Pompeii mosaic. Replaced with fresh repainted tessera mosaic.",
   },
   {
-    candidate: "tragic-poet-achilles-briseis.jpg (File:Achille, Patrocle, Briseis - Maison du poete tragique - Pompei.jpg)",
-    reason: "Crop relicensed CC BY 3.0 by another uploader from Sailko's CC BY-SA 3.0 original (File:Achille costretto a cedere briseide a ad agamennone, 9105, 01.JPG), so upstream photo is ShareAlike. Replaced with Gary Lee Todd's FlickreviewR-verified Public Domain Mark photograph (File:Roman Fresco Briseis taken away from Achilles; from the House of the Tragic Poet, Pompeii (48452499381).jpg).",
-  },
-  {
     candidate: "tragic-poet-admetus-alcestis.jpg (File:Affreschi romani - pompei - alcesti e admeto2.jpg)",
     reason: "Sourced from commercial newspaper napoli.repubblica.it with questionable PD-Art-100 provenance. Replaced with Gary Lee Todd's FlickreviewR-verified Public Domain Mark photograph (File:Roman Fresco Admetus and Alcestis, from House of the Tragic Poet, Pompeii (48452647967).jpg).",
   },
@@ -224,11 +229,11 @@ export const POMPEII_PAINTING_REJECTED: readonly RejectedImageRecord[] = [
   },
   {
     candidate: "House of the Vettii Priapus entrance fresco and cubiculum x' erotic panels",
-    reason: "Excluded by strict project policy (nothing sexual) and CC BY-SA licence on candidate upload.",
+    reason: "Excluded by strict project policy (nothing sexual).",
   },
   {
-    candidate: "Wikimedia CC BY-SA / CC BY-NC / Pompeii in Pictures / MANN catalogue uploads",
-    reason: "Disallowed licences (ShareAlike, NonCommercial, copyright or ministerial restriction).",
+    candidate: "Wikimedia CC BY-NC / CC BY-ND / Pompeii in Pictures / MANN catalogue uploads",
+    reason: "Disallowed licences (NonCommercial, NoDerivatives, copyright or ministerial restriction).",
   },
   {
     candidate: "Google Earth / Google Maps / Google Street View / Google 3D Tiles",

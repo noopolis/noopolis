@@ -13,7 +13,7 @@ import {
   PaintingAtlasLayer, isSafeInscription, isSafePaintingText, isValidShippedCredit,
   type InscriptionRecord,
 } from "./ancient-paintings-types.ts";
-import { POMPEII_PAINTING_CREDITS, POMPEII_PAINTING_REJECTED } from "./pompeii-paintings-credits.ts";
+import { POMPEII_PAINTINGS_ATLAS_LICENCE, POMPEII_PAINTING_CREDITS, POMPEII_PAINTING_REJECTED } from "./pompeii-paintings-credits.ts";
 import { POMPEII_EXCLUDED_ADDRESSES, POMPEII_INSCRIPTIONS } from "./pompeii-paintings-inscriptions.ts";
 import { POMPEII_PAINTINGS_DATA } from "./pompeii-paintings-rooms.ts";
 
@@ -105,13 +105,22 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(caveCanem.origin).toBe("repainted");
     expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("tragic-poet-cave-canem.jpg"))).toBe(true);
 
-    // Layer 12 (Achilles & Briseis) uses Gary Todd's Flickr Public Domain Mark photo, not the CC BY-SA-derived Sailko crop.
+    // Layer 12 (Achilles & Briseis) credits Sailko under CC BY-SA 3.0 with original Commons URL, licence link and changes.
     const achilles = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAchillesBriseis)!;
-    expect(achilles.author).toContain("Gary Todd");
-    expect(achilles.licence).toBe("Public domain");
-    expect(achilles.sourceUrl).toContain("48452499381");
-    expect(achilles.sourceUrl).not.toContain("Sailko");
-    expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("tragic-poet-achilles-briseis.jpg"))).toBe(true);
+    expect(achilles.author).toBe("Sailko");
+    expect(achilles.licence).toBe("CC BY-SA 3.0");
+    expect(achilles.licenceUrl).toBe("https://creativecommons.org/licenses/by-sa/3.0/");
+    expect(achilles.sourceUrl).toContain("File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG");
+    expect(achilles.changes).toContain("crop");
+    expect(achilles.changes).toContain("KTX2 layer 12");
+    expect(POMPEII_PAINTINGS_ATLAS_LICENCE).toContain("CC BY-SA 3.0");
+    expect(POMPEII_PAINTINGS_ATLAS_LICENCE).toContain("Sailko");
+    expect(pompeiiMap.attribution).toContain("Sailko, CC BY-SA 3.0");
+    expect(pompeiiMap.attribution).toContain("https://creativecommons.org/licenses/by-sa/3.0/");
+    expect(pompeiiMap.attribution).toContain("crop, KTX2 layer 12");
+    // NC and ND licences stay rejected.
+    expect(isValidShippedCredit({ ...achilles, licence: "CC BY-NC 4.0" })).toBe(false);
+    expect(isValidShippedCredit({ ...achilles, licence: "CC BY-ND 4.0" })).toBe(false);
 
     // Layer 14 (Admetus & Alcestis) uses Gary Todd's Flickr Public Domain Mark photo, not the newspaper upload.
     const admetus = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAdmetusAlcestis)!;
