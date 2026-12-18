@@ -267,13 +267,19 @@ export function appendSuburbanGateWays(
   ways: BakedWay[],
   buildings: BakedBuilding[],
   trees: P[],
+  mapGatePoint?: (p: P) => P,
+  viaMarinaWestEnd?: P,
 ): void {
   const [l, r, n, f] = bounds;
   const inBox = (p: Pt): boolean => p[0] > l + 4 && p[0] < r - 4 && p[1] > n + 4 && p[1] < f - 4;
   // First 7 ROAD_LINES are the 7 gate exits.
   for (let i = 0; i < 7; i++) {
     const road = ROAD_LINES[i]!;
-    const pts = road.pts.map(([lat, lon]) => proj.project(lat, lon));
+    const pts = road.pts.map(([lat, lon], idx) => {
+      const p: P = proj.project(lat, lon);
+      if (i === 6 && idx === 0 && viaMarinaWestEnd) return viaMarinaWestEnd;
+      return mapGatePoint ? mapGatePoint(p) : p;
+    });
     const seg: P[] = [];
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k]!, b = pts[k + 1]!;

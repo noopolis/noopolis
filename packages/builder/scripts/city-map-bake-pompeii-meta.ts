@@ -1,9 +1,15 @@
 // Static metadata, landmark definitions and city.json / areas.geo.json builders for the Pompeii AD 79 map bake.
 import { forumPoint } from "../src/worlds/engines/street/layout/pompeii-forum-frame.ts";
 import { CITY_UNIT } from "@noopolis/model";
-import type { BuildingUse, CoverKind, RoofShape } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import {
+  BUILDING_USES, CITY_MAP_VERSION, COVER_KINDS, FURNITURE_KINDS, ROOF_SHAPES, WAY_KINDS, encodeRun,
+  type BuildingUse, type CityHorizonFile, type CityMapFile, type CoverKind, type FurnitureKind, type RoofShape,
+} from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { orientedBox } from "../src/worlds/shared/layout/footprint-geometry.ts";
-import { REGIO_NAMES, ensureCCW, type P, type PbmpEntity } from "./city-map-bake-pompeii-data.ts";
+import {
+  POMPEII_ORIGIN, REGIO_NAMES, ensureCCW,
+  type BakedBuilding, type BakedWay, type P, type PbmpEntity,
+} from "./city-map-bake-pompeii-data.ts";
 
 export interface GateSpec {
   id: string;
@@ -29,12 +35,17 @@ export const OPEN_COVERS: Readonly<Record<string, { kind: CoverKind; name: strin
   "r2-i8-p6": { kind: "garden", name: "Garden of Hercules" },
 };
 
+// P-LOD properties whose first alphabetical plod-english-title is a historic misattribution of a neighbor.
+// VII.7.30 (Workshops beside Mensa Ponderaria) lists "Aedes of Apollo" first, a misidentification of VII.7.32.
+export const PBMP_LABEL_OVERRIDES: Readonly<Record<string, string>> = {
+  "r7-i7-p30": "VII.7.30",
+};
+
 export const OSM_MONUMENT_SPECS: readonly OsmMonumentSpec[] = [
   { match: /^Tempio di Giove/i, name: "Temple of Jupiter", use: "church", heightDm: 155, roof: "gabled" },
   { match: /^Teatro Grande/i, name: "Large Theatre", use: "civic", heightDm: 135, roof: "flat" },
   { match: /^Teatro Piccolo/i, name: "Odeon", use: "civic", heightDm: 118, roof: "hipped" },
   { match: /^Castellum Aquae$/i, name: "Castellum Aquae", use: "works", heightDm: 95, roof: "flat" },
-  { match: /^Panificio di Popidius Priscus/i, name: "Bakery of Popidius Priscus", use: "works", heightDm: 62, roof: "gabled" },
 ];
 
 export const POMPEII_GATE_SPECS: readonly GateSpec[] = [
@@ -128,4 +139,82 @@ export function normalizeOsmMonumentRing(name: string, ring: P[]): P[] {
     [mx + ux * halfL + vx * halfW, mz + uz * halfL + vz * halfW],
     [mx - ux * halfL + vx * halfW, mz - uz * halfL + vz * halfW],
   ]);
+}
+
+export interface PompeiiMapPayload {
+  attribution: string;
+  outline: readonly P[];
+  bounds: readonly [number, number, number, number];
+  buildings: readonly BakedBuilding[];
+  waters: readonly P[][][];
+  covers: readonly { kind: CoverKind; name?: string; rings: P[][] }[];
+  ways: readonly BakedWay[];
+  trees: readonly P[];
+  furniture: readonly { kind: FurnitureKind; at: P }[];
+  terrain: { cols: number; rows: number; heights: number[] };
+  horizon: CityHorizonFile;
+}
+
+/** Encodes the baked Pompeii geometry, terrain and horizon into a version-2 CityMapFile. */
+export function encodePompeiiMapFile(data: PompeiiMapPayload): CityMapFile {
+  const names: string[] = [];
+  const nameIndex = new Map<string, number>();
+  const nameOf = (s?: string): number => {
+    if (!s) return -1;
+    let id = nameIndex.get(s);
+    if (id === undefined) { id = names.length; names.push(s); nameIndex.set(s, id); }
+    return id;
+  };
+  const file: CityMapFile = {
+    version: CITY_MAP_VERSION,
+    attribution: data.attribution,
+    unit: CITY_UNIT,
+    origin: POMPEII_ORIGIN,
+    outline: [],
+    bounds: [...data.bounds],
+    names,
+    buildings: { rings: [], use: [], roof: [], height: [], base: [], year: [], named: [], outline: [], partOf: [] },
+    water: { rings: [] },
+    cover: { kind: [], name: [], rings: [] },
+    canals: { name: [], points: [] },
+    ways: { kind: [], flags: [], layer: [], name: [], width: [], lanes: [], points: [] },
+    rails: { kind: [], flags: [], points: [] },
+    trees: [],
+    stops: { kind: [], name: [], points: [] },
+    furniture: { kind: [], points: [] },
+    barriers: { kind: [], points: [] },
+    terrain: data.terrain,
+    horizon: data.horizon,
+  };
+  encodeRun(data.outline, file.outline);
+  data.buildings.forEach((b, idx) => {
+    file.buildings.rings.push(b.rings.length);
+    for (const r of b.rings) encodeRun(r, file.buildings.rings);
+    file.buildings.use.push(BUILDING_USES.indexOf(b.use));
+    file.buildings.roof.push(ROOF_SHAPES.indexOf(b.roof));
+    file.buildings.height.push(b.heightDm);
+    file.buildings.base.push(b.baseDm);
+    file.buildings.year.push(b.year);
+    if (b.name) file.buildings.named.push(idx, nameOf(b.name));
+  });
+  for (const w of data.waters) { file.water.rings.push(w.length); for (const r of w) encodeRun(r, file.water.rings); }
+  for (const c of data.covers) {
+    file.cover.kind.push(COVER_KINDS.indexOf(c.kind));
+    file.cover.name.push(nameOf(c.name));
+    file.cover.rings.push(c.rings.length);
+    for (const r of c.rings) encodeRun(r, file.cover.rings);
+  }
+  for (const w of data.ways) {
+    file.ways.kind.push(WAY_KINDS.indexOf(w.kind));
+    file.ways.flags.push(w.flags);
+    file.ways.layer.push(w.layer);
+    file.ways.name.push(nameOf(w.name));
+    file.ways.width.push(w.widthDm);
+    file.ways.lanes.push(w.lanes);
+    encodeRun(w.points, file.ways.points);
+  }
+  encodeRun(data.trees, file.trees);
+  for (const f of data.furniture) file.furniture.kind.push(FURNITURE_KINDS.indexOf(f.kind));
+  encodeRun(data.furniture.map((f) => f.at), file.furniture.points);
+  return file;
 }
