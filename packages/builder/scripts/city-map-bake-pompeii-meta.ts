@@ -5,11 +5,14 @@ import {
   BUILDING_USES, CITY_MAP_VERSION, COVER_KINDS, FURNITURE_KINDS, ROOF_SHAPES, WAY_KINDS, encodeRun,
   type BuildingUse, type CityHorizonFile, type CityMapFile, type CoverKind, type FurnitureKind, type RoofShape,
 } from "../src/worlds/engines/street/layout/city-map-format.ts";
-import { orientedBox } from "../src/worlds/shared/layout/footprint-geometry.ts";
+import { orientedBox, ringArea } from "../src/worlds/shared/layout/footprint-geometry.ts";
+import { footprintOverlap } from "../src/worlds/shared/layout/footprint-overlap.ts";
+import { orientRing, subtractPolygon } from "../src/worlds/engines/street/layout/city-map-clip.ts";
 import {
-  POMPEII_ORIGIN, REGIO_NAMES, ensureCCW,
+  POMPEII_ORIGIN, REGIO_NAMES, ensureCCW, simplifyRing,
   type BakedBuilding, type BakedWay, type P, type PbmpEntity,
 } from "./city-map-bake-pompeii-data.ts";
+import { boxesMeet, makeRingEntry, type RingEntry } from "./city-map-bake-pompeii-geo.ts";
 
 export interface GateSpec {
   id: string;
@@ -144,6 +147,43 @@ export function normalizeOsmMonumentRing(name: string, ring: P[]): P[] {
     [mx + ux * halfL + vx * halfW, mz + uz * halfL + vz * halfW],
     [mx - ux * halfL + vx * halfW, mz - uz * halfL + vz * halfW],
   ]);
+}
+
+/** Trims fallback OSM monument footprints clear of overlapping surveyed P-LOD parcels so P-LOD wins over OSM. */
+export function clipOsmMonumentsToParcels(
+  buildings: BakedBuilding[],
+  monumentCount: number,
+  parcels: readonly RingEntry[],
+  monumentRings: RingEntry[],
+  protectedRings: RingEntry[],
+  onClipped?: (name: string, ring: readonly P[]) => void,
+): number {
+  let clipped = 0;
+  for (let i = 0; i < monumentCount; i++) {
+    const b = buildings[i]!;
+    let ring = orientRing(b.rings[0]!, true);
+    let entry = makeRingEntry(ring);
+    const origArea = entry.area;
+    let changed = false;
+    for (const p of parcels) {
+      if (!boxesMeet(entry.box, p.box) || footprintOverlap([ring], [p.ring]) <= 0.05) continue;
+      const { pieces } = subtractPolygon(ring, orientRing(p.ring, true));
+      const best = pieces.sort((a, c) => ringArea(c) - ringArea(a))[0];
+      if (!best || ringArea(best) < origArea * 0.5) continue;
+      ring = best;
+      entry = makeRingEntry(ring);
+      changed = true;
+    }
+    if (!changed) continue;
+    const next = simplifyRing(ring, 0.04);
+    b.rings = [next];
+    const nextEntry = makeRingEntry(next);
+    monumentRings[i] = nextEntry;
+    protectedRings[i] = nextEntry;
+    if (b.name) onClipped?.(b.name, next);
+    clipped++;
+  }
+  return clipped;
 }
 
 export interface PompeiiMapPayload {

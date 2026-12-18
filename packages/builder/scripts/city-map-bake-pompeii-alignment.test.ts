@@ -152,6 +152,16 @@ test("citywide fixed landmarks stay inside footprints, parcel simplification hol
     if (hit) vdfClashes++;
   }
   assert.ok(vdfClashes <= 5, `Via del Foro clashes with ${vdfClashes} buildings (limit <= 5)`);
+
+  // Surveyed P-LOD parcels (e.g. Temple of Isis r8-i7-p28) win over fallback OSM monuments (Large Theatre)
+  // so settleBuildings never half-plane-chops the Sacrarium annex (space-14) or curved south corridor (space-13).
+  const isis = map.buildings.find((b) => !b.hidden && b.name === "Temple of Isis");
+  const theatre = map.buildings.find((b) => !b.hidden && b.name === "Large Theatre");
+  assert.ok(isis && theatre, "Temple of Isis and Large Theatre present");
+  assert.ok(isis.rings[0]!.length >= 15, `Temple of Isis outer ring has ${isis.rings[0]!.length} vertices (expected >= 15 P-LOD vertices)`);
+  assert.ok(inFootprint([-15.91, 91.10], isis.rings), "Temple of Isis ring covers Sacrarium Annex (space-14)");
+  assert.ok(inFootprint([-13.0, 89.8], isis.rings), "Temple of Isis ring covers South Corridor (space-13)");
+  assert.ok(footprintOverlap(isis.rings, theatre.rings) <= 0.05, "Temple of Isis and Large Theatre stay clear");
 });
 
 test("door routes from Stabian Baths and all society landmarks reach a real street", () => {

@@ -17,7 +17,7 @@ import {
 } from "./city-map-bake-pompeii-data.ts";
 import {
   OPEN_COVERS, OSM_MONUMENT_SPECS, PBMP_LABEL_OVERRIDES, POMPEII_GATE_SPECS,
-  buildPompeiiAreasGeoJson, encodePompeiiMapFile, normalizeOsmMonumentRing,
+  buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
 import {
   applyAffinePoint, applyAffineRing, applyMeasuredStreetWidths, dropIsolatedWallStubs,
@@ -115,6 +115,7 @@ for (const spec of OSM_MONUMENT_SPECS) {
   osmMonumentRings.push(entry);
   protectedRings.push(entry);
 }
+const osmMonumentCount = buildings.length;
 
 // The smaller component of r8-i2-p13 fits the middle hall between the two apsidal offices.
 {
@@ -170,6 +171,8 @@ for (const p of props) {
   if (p.id !== "r8-i7-p30") solidParcelRings.push(entry);
   protectedRings.push(entry);
 }
+const clippedMonuments = clipOsmMonumentsToParcels(buildings, osmMonumentCount, solidParcelRings, osmMonumentRings, protectedRings, recordLandmark);
+if (clippedMonuments) console.log(`OSM monuments clipped clear of surveyed P-LOD parcels: ${clippedMonuments}`);
 
 // 3. Palaestra Grande Natatio swimming pool as water + plane trees (Stabian Baths natatio is drawn at P-LOD space-d).
 for (const el of osm.elements) {
