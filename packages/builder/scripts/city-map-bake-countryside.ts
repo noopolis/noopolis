@@ -15,8 +15,8 @@ export async function countryside(city: string, datum: number): Promise<CityHori
     await readFile(new URL(`./${city}-countryside.json`, import.meta.url), "utf8"),
   ) as Survey;
   if (metres.length !== cols * rows || !metres.every(Number.isFinite)) throw Error("Incomplete regional survey");
-  // Use elevation bands for shading only. Do not populate the terrain with speculative structures.
-  const biomes = metres.map(h => h + datum <= 0 ? 1 : h > 180 ? 4 : h > 55 ? 3 : 0);
+  // Only the sea contour is classified. Land is shaded continuously from the measured heights.
+  const biomes = metres.map(h => h + datum <= 0 ? 1 : 0);
   const river: number[] = [];
   encodeRun(bank, river);
   return { ...encodeHorizon(bounds, cols, rows, metres, biomes), river };

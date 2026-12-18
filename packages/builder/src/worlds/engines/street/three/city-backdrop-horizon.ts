@@ -116,7 +116,12 @@ function horizonStyleAt(
     return { color: mix(field, ROCK_TUFF, rocky), surface: surfaceOf(Surface.grass, 0) };
   }
   if (hasFeatures) return centuriatedColor(x, z, false);
-  return { color: mix(PLAIN_LOW, PLAIN_DRY, 0.25 + 0.6 * n), surface: surfaceOf(Surface.grass, 0) };
+  // Ease into foothill colours over several survey cells. A hard height threshold
+  // would turn individual posts into a visible staircase at the widest zoom.
+  const plain = mix(PLAIN_LOW, PLAIN_DRY, 0.25 + 0.6 * n);
+  const hills = mix(SCRUB, WOODS, 0.25 + 0.55 * n);
+  const land = mix(plain, hills, (h - 6) / 42);
+  return { color: mix(land, ROCK_TUFF, slope - 0.24), surface: surfaceOf(Surface.grass, 0) };
 }
 
 function sampleHorizonHeight(hz: MapHorizon, x: number, z: number): number {
