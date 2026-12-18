@@ -12,8 +12,11 @@ import { nearestOnRing } from "../src/worlds/engines/street/layout/city-map-plan
 import { mapBuildingId, mapVisits } from "../src/worlds/engines/street/layout/city-map-visit.ts";
 import { wayHalfWidth } from "../src/worlds/engines/street/layout/city-map-way-width.ts";
 import { STABIAN_BATH_YAW } from "../src/worlds/engines/street/layout/pompeii-landmark-baths.ts";
+import { pompeiiHouse } from "../src/worlds/engines/street/layout/pompeii-house-plan.ts";
 import { pompeiiSociety } from "../src/simulation/cities/pompeii-society.ts";
-import { simplifyRing, type P } from "./city-map-bake-pompeii-data.ts";
+import { parseTtlString, simplifyRing, type P } from "./city-map-bake-pompeii-data.ts";
+import { makeRingEntry } from "./city-map-bake-pompeii-geo.ts";
+import { keepOsmTree } from "./city-map-bake-pompeii-meta.ts";
 
 const distSegPtM = (p: Point2, a: Point2, b: Point2): number => {
   const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz;
@@ -162,6 +165,31 @@ test("citywide fixed landmarks stay inside footprints, parcel simplification hol
   assert.ok(inFootprint([-15.91, 91.10], isis.rings), "Temple of Isis ring covers Sacrarium Annex (space-14)");
   assert.ok(inFootprint([-13.0, 89.8], isis.rings), "Temple of Isis ring covers South Corridor (space-13)");
   assert.ok(footprintOverlap(isis.rings, theatre.rings) <= 0.05, "Temple of Isis and Large Theatre stay clear");
+
+  // Turtle string literals unescape cleanly without truncating names, and Casa dei Ceii is intact.
+  assert.equal(parseTtlString('p-lod:plod-english-title "Casa dei \\"\\"Vei\\"\\"" ;', "p-lod:plod-english-title"), 'Casa dei ""Vei""');
+  const badNames = map.buildings.map((b) => b.name).filter((n): n is string => !!n && (n.includes("\\") || n.includes('"')));
+  assert.deepEqual(badNames, [], `truncated or escaped building names found: ${badNames.join(", ")}`);
+  assert.ok(map.buildings.some((b) => b.name === "Casa dei Ceii"), "Casa dei Ceii present in Pompeii map");
+
+  // OSM trees stay outside roofed buildings unless inside an open unroofed house garden.
+  const bldEntry = makeRingEntry([[0, 0], [10, 0], [10, 10], [0, 10]]);
+  const gardenEntry = makeRingEntry([[3, 3], [7, 3], [7, 7], [3, 7]]);
+  assert.equal(keepOsmTree([12, 5], [bldEntry], [gardenEntry]), true, "outdoor tree kept");
+  assert.equal(keepOsmTree([5, 5], [bldEntry], [gardenEntry]), true, "open garden tree kept");
+  assert.equal(keepOsmTree([1, 1], [bldEntry], [gardenEntry]), false, "roofed room tree dropped");
+  const roofTrees = map.trees.filter((pt) =>
+    visible.some((b) => {
+      if (b.name === "Palaestra Grande" || b.name === "Triangular Forum") return false;
+      if (pt[0] < b.box[0] || pt[0] > b.box[1] || pt[1] < b.box[2] || pt[1] > b.box[3] || !inFootprint(pt, b.rings)) return false;
+      const house = pompeiiHouse(b);
+      if (!house) return true;
+      return !house.rooms.some((r) => {
+        const open = (r.use as string) === "garden" || Boolean((r as { unroofed?: boolean }).unroofed);
+        return open && inFootprint(pt, [r.ring.map(([x, z]) => house.world(x, z))]);
+      });
+    }));
+  assert.equal(roofTrees.length, 0, `${roofTrees.length} trees stand inside roofed Pompeii buildings`);
 });
 
 test("door routes from Stabian Baths and all society landmarks reach a real street", () => {

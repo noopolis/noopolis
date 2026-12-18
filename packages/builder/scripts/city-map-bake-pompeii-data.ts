@@ -97,15 +97,27 @@ export const MAIN_ARTERIES = new Set([
   "Via del Vesuvio", "Via di Mercurio",
 ]);
 
+/** Parses a Turtle double-quoted string literal for `predicate`, properly unescaping `\"`, `\\` and `\uXXXX`. */
+export function parseTtlString(block: string, predicate: string): string {
+  const escaped = predicate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = block.match(new RegExp(`${escaped}\\s+"((?:\\\\.|[^"\\\\])*)"`));
+  if (!match?.[1]) return "";
+  try {
+    return (JSON.parse(`"${match[1]}"`) as string).replace(/\s+/g, " ").trim();
+  } catch {
+    return match[1].replace(/\\"/g, "\"").replace(/\\\\/g, "\\").replace(/\s+/g, " ").trim();
+  }
+}
+
 export async function parsePbmpTtl(filePath: string): Promise<PbmpEntity[]> {
   const txt = await readFile(filePath, "utf8");
   const blocks = txt.split(/\n(?=p-lod:)/).filter((b) => b.startsWith("p-lod:"));
   const out: PbmpEntity[] = [];
   for (const b of blocks) {
     const id = b.match(/^p-lod:(\S+)/)?.[1] ?? "";
-    const label = b.match(/rdfs:label "([^"]+)"/)?.[1] ?? "";
-    const desc = b.match(/p-lod:description "([^"]+)"/)?.[1] ?? "";
-    const title = (b.match(/p-lod:plod-english-title "([^"]+)"/)?.[1] ?? "").trim();
+    const label = parseTtlString(b, "rdfs:label");
+    const desc = parseTtlString(b, "p-lod:description");
+    const title = parseTtlString(b, "p-lod:plod-english-title");
     const within = b.match(/p-lod:spatially-within p-lod:(\S+)/)?.[1] ?? "";
     const areaSqm = Number(b.match(/p-lod:surface-area ([0-9.e+-]+)/)?.[1] ?? 0);
     const geoBlock = b.match(/p-lod:geojson\s+([\s\S]*?)\s*(?:;|\.\s*$)/)?.[1];

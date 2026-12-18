@@ -17,7 +17,8 @@ import {
 } from "./city-map-bake-pompeii-data.ts";
 import {
   OPEN_COVERS, OSM_MONUMENT_SPECS, PBMP_LABEL_OVERRIDES, POMPEII_GATE_SPECS,
-  buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, normalizeOsmMonumentRing,
+  buildPompeiiAreasGeoJson, clipOsmMonumentsToParcels, encodePompeiiMapFile, keepOsmTree,
+  loadOpenHouseGardens, normalizeOsmMonumentRing,
 } from "./city-map-bake-pompeii-meta.ts";
 import {
   applyAffinePoint, applyAffineRing, applyMeasuredStreetWidths, dropIsolatedWallStubs,
@@ -132,6 +133,7 @@ const osmMonumentCount = buildings.length;
 // 2. P-LOD / PBMP properties (surveyed AD 79 parcels) and open civic covers / market gardens.
 const parcelRings: RingEntry[] = [];
 const solidParcelRings: RingEntry[] = [];
+const propIdsByIndex = new Map<number, string>();
 for (const p of props) {
   const ring = simplifyRing(projectLonLatRing(p.ring, proj), 0.04);
   // Keep small attested parcels down to ~4.6 m2 (e.g. VII.4.42 at 6.97 m2) while filtering sub-4 m2 slivers.
@@ -163,6 +165,7 @@ for (const p of props) {
   if (!lm && overlapsAnyPolygon(ring, osmMonumentRings, 0.15, 0.25)) continue;
   const spec = lm ?? pbmpUseAndHeight(p);
   const name = PBMP_LABEL_OVERRIDES[p.id] ?? lm?.name ?? (p.title.length > 3 && p.areaSqm > 260 ? p.title : undefined);
+  propIdsByIndex.set(buildings.length, p.id);
   buildings.push({ rings: [ring], use: spec.use, roof: spec.roof, heightDm: spec.heightDm, baseDm: 0, year: 79, ...(name && { name }) });
   if (lm) recordLandmark(lm.name, ring);
   pushBox(ring);
@@ -349,12 +352,13 @@ ways.push(
   { kind: "pedestrian", flags: 0, layer: 0, name: "Forum of Pompeii", widthDm: 40, lanes: 1, points: [fW, fM, fE] },
 );
 
-// 7. Trees, stepping-stone crossings and oil-lamp / brazier street lights.
+// 7. Trees (kept clear of roofed buildings and rooms), stepping-stone crossings and street lights.
+const openHouseGardens = await loadOpenHouseGardens(buildings, propIdsByIndex, new URL("house-plots.json", outDir));
 for (const el of osm.elements) {
   if (el.type !== "node" || el.lon === undefined || el.lat === undefined) continue;
   const pt = mapOsmPoint(proj.point([el.lat, el.lon]));
   if (!insideRing(pt, outline)) continue;
-  if (el.tags?.["natural"] === "tree") trees.push(pt);
+  if (el.tags?.["natural"] === "tree" && keepOsmTree(pt, footwayBlockers, openHouseGardens)) trees.push(pt);
   if (el.tags?.["highway"] === "crossing") furniture.push({ kind: "crossing", at: pt });
 }
 for (const w of ways) {
