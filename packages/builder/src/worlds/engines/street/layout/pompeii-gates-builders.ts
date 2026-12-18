@@ -255,6 +255,7 @@ export function drawPortaNola(m: CitySolids, map: CityMap): number {
     // Reversed Porta Scea: short 14.8 m NW (+u) bastion tying to wall#1120; long 32.8 m SE (-u) bastion tying to wall#1125.
     leftBastion: [1.75, 5.05, 2.72, 17.6, 6.8],
     rightBastion: [-5.05, -1.75, 2.72, 35.6, 6.9],
+    leftTie: [4.85, 7.4, 15.0, 19.6, 6.8],
     rightTie: [-6.4, -5.07, 34.4, 38.6, 6.8],
     innerWings: [-6.4, 4.75, -4.75, 4.2],
     tombs: [AESQUILLIA_POLLA_SCHOLA],

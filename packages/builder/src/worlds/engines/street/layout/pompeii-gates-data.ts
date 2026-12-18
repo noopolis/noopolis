@@ -37,7 +37,7 @@ export const GATE_PALETTE: AncientPalette = {
   ...pompeiiPalette,
   [GATE_COLORS.incertum]: "incertum",
   [GATE_COLORS.yellowTuff]: "yellowTuff",
-  [GATE_COLORS.stucco]: "marbledStucco",
+  [GATE_COLORS.stucco]: "plaster",
 };
 
 /** Runs a gate builder with AD 79 masonry finishes (incertum, yellowTuff, greyTuff, sarno, latericium, stucco). */
@@ -280,7 +280,7 @@ export const ERCOLANO_TOMBS: readonly NecropolisTombSpec[] = [
   // NE side (right exiting gate, facing SSW toward Via dei Sepolcri)
   { label: "Tomb HGN01", centre: [-265.76, -42.64], widthM: 4.8, depthM: 3.2, heightM: 3.8, yawDeg: 22, shape: "altar" },
   { label: "Tomb of T. Terentius Felix", centre: [-270.34, -45.12], widthM: 5.0, depthM: 3.2, heightM: 4.1, yawDeg: 24, shape: "altar" },
-  { label: "Tomb HGN03", centre: [-272.36, -43.74], widthM: 4.4, depthM: 1.8, heightM: 1.5, yawDeg: 18, shape: "schola" },
+  { label: "Tomb HGN03", centre: [-272.05, -44.2], widthM: 4.4, depthM: 1.8, heightM: 1.5, yawDeg: 18, shape: "schola" },
   { label: "Tomb of Spurianus and Garland Tomb", centre: [-275.01, -46.16], widthM: 6.4, depthM: 4.8, heightM: 5.2, yawDeg: 24, shape: "aedicula" },
 ];
 

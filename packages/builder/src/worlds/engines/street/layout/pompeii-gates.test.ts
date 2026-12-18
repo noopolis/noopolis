@@ -76,9 +76,9 @@ test("Porta di Ercolano has a clear triple-arched plan, open central vantage cou
       `Ercolano approach tomb drawn: ${tomb.label}`);
   }
 
-  // Authentic opus vittatum mixtum + white stucco finishes present.
+  // Authentic opus vittatum mixtum + white lime stucco finishes present.
   const finishes = new Set(m.faces.map((face) => face.paint.finish));
-  for (const expected of ["incertum", "yellowTuff", "latericium", "marbledStucco", "limestone", "basalt"] as const) {
+  for (const expected of ["incertum", "yellowTuff", "latericium", "plaster", "limestone", "basalt"] as const) {
     assert.ok(finishes.has(expected), `Porta di Ercolano uses ${expected}`);
   }
 });
