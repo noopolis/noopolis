@@ -101,7 +101,15 @@ function inferDoors(plot: Point2[], rooms: HouseRoom[]): HouseDoor[] {
     doors.push(entry(r));
     linked.add(r.id);
   }
-  const joins = rooms.flatMap((a,i) => rooms.slice(i+1).map(b => contact(a,b)))
+  const bounds = rooms.map(r => boxOf(r.ring));
+  const joins = rooms.flatMap((a,i) => {
+    const [l,r,n,f] = bounds[i]!;
+    return rooms.slice(i+1).flatMap((b,j) => {
+      const [x,u,z,v] = bounds[i+1+j]!;
+      if (x>r+1.65 || u<l-1.65 || z>f+1.65 || v<n-1.65) return [];
+      return [contact(a,b)];
+    });
+  })
     .filter(c => c.cost < 1.65 && pointInRing([c.door[2],c.door[3]],plot)).sort((a,b) => a.cost-b.cost);
   while (linked.size < rooms.length) {
     const next = joins.find(({door:[a,b]}) => linked.has(a) !== linked.has(b));

@@ -27,7 +27,7 @@ export function houseInteriors(index: BackdropIndex,places?: ReadonlyMap<string,
       const sink = new BackdropSink(8192), spans = new Map<number,TileSpan>();
       for (const b of cells.get(index.keyAt(size,col,row))?.houses ?? []) {
         const first = sink.floats/6;
-        drawPompeiiHouse(sink,b,true);
+        drawPompeiiHouse(sink,b,true,index.map);
         spans.set(b.index,[first,sink.floats/6,0,0]);
       }
       return { flats:sink.result(), spans };

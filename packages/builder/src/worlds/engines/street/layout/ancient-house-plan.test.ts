@@ -96,3 +96,25 @@ test("resident destinations stand in the mapped shops, with separate staff posit
   assert.ok(plan.doors.some(([a,b]) => a === "landing" && b === "upper-a"));
   assert.ok(named("r7-i12-p20").plan.doors.some(([a,b]) => a === "street" && b === "g"));
 });
+
+test("furniture fits the irregular kitchen, dining room and mill rooms", () => {
+  for (const [id,room] of [["r6-i8-p5","13"],["r6-i8-p5","15"],["r7-i12-p13","d"],["r7-i2-p3","o"]] as const) {
+    const {plan} = named(id);
+    const floor = plan.rooms.find(r => r.id === room)!;
+    const fittings = pompeiiHouseMesh(plan,true).owners.get(id+"/"+room+"/fittings");
+    assert.ok(fittings?.faces.length,id+" "+room);
+    for (const face of fittings.faces) for (const [x,,z] of face.points) {
+      assert.ok(pointInRing([x!,z!],floor.ring),id+" fittings outside "+room);
+    }
+  }
+});
+
+test("the upper landing opens through both stair walls above the privy", () => {
+  const {plan} = named("r7-i12-p20");
+  assert.equal(plan.source,"survey");
+  const mesh = pompeiiHouseMesh(plan,true);
+  assert.ok(mesh.owners.has(plan.id+"/g/latrine"));
+  const head = [...mesh.owners].filter(([key]) => key.startsWith(plan.id+"/g/upper/wall/"))
+    .flatMap(([,owner]) => owner.faces).filter(f => f.points.every(p => p[1]!>=5.59));
+  assert.ok(head.length);
+});

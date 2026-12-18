@@ -41,10 +41,13 @@ const byProperty = new Map<string, Map<string, P[]>>();
 for (const s of await parsePbmpTtl(spaces)) {
   const [id, label] = s.id.split("-space-");
   if (!id || !label) continue;
-  const rooms = byProperty.get(id) ?? new Map<string, P[]>();
-  const ring = simplifyRing(projectLonLatRing(s.ring, projection), fixed[id] ? .025 : .095);
+  // The stair room is numbered with .18, but stands in the adjoining entrance parcel .20.
+  const owner = id === "r7-i12-p18" && label === "g" ? "r7-i12-p20" : id;
+  const rooms = byProperty.get(owner) ?? new Map<string, P[]>();
+  // Keep centimetres on clear floors. Only the cadastral key must snap to the map grid.
+  const ring = simplifyRing(s.ring.map(([lon,lat]) => projection.project(lat,lon)), fixed[id] ? .012 : .075);
   if (Math.abs(ringArea2(ring)) * CITY_UNIT ** 2 > .45) rooms.set(label, ring);
-  byProperty.set(id, rooms);
+  byProperty.set(owner, rooms);
 }
 const rows: string[] = [];
 let count = 0, named = 0;

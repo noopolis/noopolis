@@ -4,7 +4,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bakery, course, jar, shopThreshold, shrine } from "./ancient-shop-kit.ts";
-import { insidePoint, nearestOnRing } from "./city-map-plane.ts";
+import { boxOf, nearestOnRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 export interface HouseFinish {
@@ -74,6 +74,7 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
       if (b<=from) continue;
       solid(from,a);
       const lintel = base+(exterior ? 2.72 : 2.56);
+      if (exterior && !base) band(Math.max(a,from),b,-3,0,"#a19581");
       band(Math.max(a,from),b,lintel,top,paint);
       if (!exterior) band(Math.max(a,from),b,lintel,lintel+.14,wood,.012);
       from = b;
@@ -144,11 +145,26 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
 }
 
 function furnishings(m: CitySolids,room: HouseRoom,detail: boolean): void {
-  const [x,z] = insidePoint(room.ring);
-  const fits = (w: number,d: number): boolean =>
-    rectangle([x-w,x+w,z-d,z+d]).every(p => pointInRing(p,room.ring));
-  if (room.use === "bakery" && fits(1.37,1.75)) bakery(m,x,z,detail);
+  const [l,r,n,f] = boxOf(room.ring);
+  let x = 0, z = 0;
+  // A vertex mean favours the side with the most jambs. Try a central position and then nearby bays.
+  function fits(w: number,d: number): boolean {
+    if (r-l < 2*w || f-n < 2*d) return false;
+    for (const i of [.5,.25,.75,.05,.95]) for (const j of [.5,.25,.75,.05,.95]) {
+      x = l+w+(r-l-2*w)*i;
+      z = n+d+(f-n-2*d)*j;
+      if (rectangle([x-w,x+w,z-d,z+d]).every(p => pointInRing(p,room.ring))
+          && room.ring.every(([a,b]) => Math.abs(a-x)>=w || Math.abs(b-z)>=d)) return true;
+    }
+    return false;
+  }
+  if (room.use === "bakery" && fits(1.37,2.1)) bakery(m,x,z,detail);
   if (!detail) return;
+  if (room.use === "taberna" && r-l>2.65 && f-n>3.1 && fits(.92,.34)) {
+    m.box(x,0,z,1.78,.78,.59,wood);
+    m.box(x,.78,z,1.84,.07,.66,"#b58555");
+    jar(m,x+.56,.85,z,.13,"#b7653d");
+  }
   if (room.use === "cubiculum" && fits(.48,1)) {
     m.box(x,0,z,.91,.39,1.86,wood);
     m.box(x,.39,z,.91,.14,1.86,ivory);
@@ -214,10 +230,11 @@ export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): 
       m.tag(key+"/floor");
       paving(m,[room.ring],y+.012,finish.materials?.[key+"/floor"] ?? (finish.rich ? "#e5cfac" : "#af866c"));
       const stairs = room.use === "stairs" && finish.storey;
-      walls(m,room.ring,key,y,room.upper || stairs ? h : (finish.storey ?? h),doors,finish,false);
+      walls(m,room.ring,key,y,room.upper ? h : (finish.storey ?? h),stairs ? doors.filter(d => d[0] !== "landing") : doors,finish,false);
+      if (stairs) walls(m,room.ring,key+"/upper",stairs,h,doors.filter(d => d[0] === "landing"),finish,false);
       m.tag(key+"/fittings");
     }
-    if (!finish.storey) furnishings(m,room,detail);
+    if (!finish.storey && !(finish.rich && room.use === "taberna") && (detail || room.use === "bakery")) furnishings(m,room,detail);
   }
   return m;
 }

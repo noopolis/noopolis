@@ -51,10 +51,10 @@ function workplace(m: CitySolids,stair: boolean,detail: boolean): void {
   if (stair) {
     if (!detail) return;
     for (let i=0;i<8;i++) {
-      m.box(-4.84,0,.43+i*.42,.82,.19*(i+1),.42,wood);
-      m.box(-3.86,1.61+.19*i,3.37-i*.32,.84,.1,.32,wood);
+      m.box(-4.84,0,.39+i*.32,.8,.19*(i+1),.32,wood);
+      m.box(-3.86,1.61+.19*i,2.63-i*.24,.62,.1,.24,wood);
     }
-    m.box(-4.36,1.37,3.94,1.82,.15,.64,wood);
+    m.box(-4.36,1.37,2.68,1.82,.15,.24,wood);
     m.box(-3.87,2.89,.94,1.16,.15,.85,wood);
     m.tag("r7-i12-p20/g/latrine");
     m.box(-3.8,0,1.82,.81,.41,.58,tuff);

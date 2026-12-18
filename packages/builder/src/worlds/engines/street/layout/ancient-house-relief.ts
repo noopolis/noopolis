@@ -72,3 +72,19 @@ export function floorBorder(m: CitySolids,x: number,z: number,w: number,d: numbe
     }
   }
 }
+
+// The terrain seats a level house on the highest point of its plot. Bridge the drop at each entrance.
+export function entranceSteps(m: CitySolids,plan: HousePlan,drop: (x: number,z: number) => number): void {
+  for (const [from,id,x,z,w] of plan.doors) {
+    if (from !== "street") continue;
+    const {at,normal:[u,v]} = nearestOnRing([x,z],plan.plot);
+    const fall = drop(at[0]+u*.28,at[1]+v*.28);
+    if (fall < .1) continue;
+    const count = Math.ceil(fall/.19), tread = Math.min(.3,1.56/count);
+    m.tag(plan.id+"/"+id+"/steps");
+    for (let i=0;i<count;i++) {
+      const d = (i+.5)*tread, y = -fall*i/count;
+      m.box(at[0]+u*d,-fall-.25,at[1]+v*d,w+.12,y+fall+.25,tread+.008,tuff[i%4]!,Math.atan2(u,-v));
+    }
+  }
+}

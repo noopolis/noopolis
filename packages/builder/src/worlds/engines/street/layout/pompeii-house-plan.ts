@@ -65,7 +65,7 @@ export function pompeiiHouse(b: MapBuilding): PompeiiHouse | undefined {
     for (let i=0;i<xy.length;i+=2) ring.push([xy[i]!/100,xy[i+1]!/100]);
     rooms.push({ id:label, ring, use:uses[id]?.[label] ?? "room" });
   }
-  if (id === stair) rooms.push({ id:"g", ring:plot, use:"stairs" });
+
   if (!uses[id] && rooms.length) {
     const front = rooms.slice().sort((a,b) => boxOf(a.ring)[2]-boxOf(b.ring)[2])[0]!;
     front.use = b.use === "shop" || shops ? "taberna" : "fauces";
