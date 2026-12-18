@@ -105,10 +105,13 @@ describe("ancient paintings kit: Pompeii placements, safety, credits, and surfac
     expect(caveCanem.origin).toBe("repainted");
     expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("tragic-poet-cave-canem.jpg"))).toBe(true);
 
-    // Layer 12 (Achilles & Briseis) must credit Sailko under CC BY 3.0, never misrecorded as Public domain.
+    // Layer 12 (Achilles & Briseis) uses Gary Todd's Flickr Public Domain Mark photo, not the CC BY-SA-derived Sailko crop.
     const achilles = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAchillesBriseis)!;
-    expect(achilles.author).toBe("Sailko");
-    expect(achilles.licence).toBe("CC BY 3.0");
+    expect(achilles.author).toContain("Gary Todd");
+    expect(achilles.licence).toBe("Public domain");
+    expect(achilles.sourceUrl).toContain("48452499381");
+    expect(achilles.sourceUrl).not.toContain("Sailko");
+    expect(POMPEII_PAINTING_REJECTED.some((r) => r.candidate.includes("tragic-poet-achilles-briseis.jpg"))).toBe(true);
 
     // Layer 14 (Admetus & Alcestis) uses Gary Todd's Flickr Public Domain Mark photo, not the newspaper upload.
     const admetus = POMPEII_PAINTING_CREDITS.find((c) => c.layer === PaintingAtlasLayer.artworkAdmetusAlcestis)!;

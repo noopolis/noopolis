@@ -33,10 +33,11 @@ const previewArg = process.argv.find((a) => a.startsWith("--preview="))?.slice("
 const previewDir = previewArg ? resolve(previewArg) : resolve(repoRoot, "../../.local-evidence/cities/pilot/paintings");
 
 // Verified Public Domain / CC0 / CC BY photos only. tragic-poet-cave-canem.jpg is excluded (misfiled Dutch sign).
-// tragic-poet-admetus-alcestis.jpg (La Repubblica newspaper) was replaced by Gary Todd's PD-author-FlickrPDM photo.
+// tragic-poet-achilles-briseis.jpg (CC BY-SA 3.0 original relicensed CC BY 3.0) and tragic-poet-admetus-alcestis.jpg
+// (La Repubblica newspaper) were replaced by Gary Lee Todd's FlickreviewR-verified PD-author-FlickrPDM photos.
 const PHOTO_LAYERS: readonly PhotoLayer[] = [
   { index: 11, id: "artwork_iphigenia", file: "tragic-poet-iphigenia.jpg", crop: [0.055, 0.055, 0.89, 0.87], frame: "fresco" },
-  { index: 12, id: "artwork_achilles_briseis", file: "tragic-poet-achilles-briseis.jpg", crop: [0.03, 0.03, 0.94, 0.94], frame: "fresco" },
+  { index: 12, id: "artwork_achilles_briseis", file: "tragic-poet-achilles-briseis-pd.jpg", crop: [0.025, 0.10, 0.96, 0.78], frame: "fresco" },
   { index: 13, id: "artwork_zeus_hera", file: "tragic-poet-zeus-hera.jpg", crop: [0.05, 0.145, 0.90, 0.72], frame: "fresco" },
   { index: 14, id: "artwork_admetus_alcestis", file: "tragic-poet-admetus-alcestis-pd.jpg", crop: [0.095, 0.195, 0.82, 0.67], frame: "fresco" },
   { index: 15, id: "artwork_choregos_mosaic", file: "tragic-poet-choregos-mosaic.jpg", crop: [0.015, 0.015, 0.97, 0.97], frame: "mosaic" },

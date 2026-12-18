@@ -120,11 +120,11 @@ export const POMPEII_PAINTING_CREDITS: readonly ShippedImageCredit[] = [
     id: "tragic-poet-achilles-briseis",
     subject: "Achilles surrendering Briseis fresco (MANN inv. 9105, Tragic Poet Room 3)",
     origin: "open-image",
-    sourceFile: "tragic-poet-achilles-briseis.jpg",
-    author: "Sailko",
-    licence: "CC BY 3.0",
-    sourceUrl: "https://commons.wikimedia.org/wiki/File:Achille,_Patrocle,_Bris%C3%A9is_-_Maison_du_po%C3%A8te_tragique_-_Pomp%C3%A9i.jpg",
-    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco; photo by Sailko licensed CC BY 3.0 (artwork PD-Art/PD-old-100; cropped from File:Achille_costretto_a_cedere_briseide_a_ad_agamennone,_9105,_01.JPG).",
+    sourceFile: "tragic-poet-achilles-briseis-pd.jpg",
+    author: "Gary Todd from Xinzheng, China",
+    licence: "Public domain",
+    sourceUrl: "https://commons.wikimedia.org/wiki/File:Roman_Fresco_Briseis_taken_away_from_Achilles;_from_the_House_of_the_Tragic_Poet,_Pompeii_(48452499381).jpg",
+    notes: "Attested House of the Tragic Poet atrium Iliadic cycle fresco (MANN inv. 9105); author-dedicated Public Domain Mark (PD-author-FlickrPDM, FlickreviewR pass); wooden museum frame cropped out.",
   },
   {
     layer: PaintingAtlasLayer.artworkZeusHera,
@@ -209,6 +209,10 @@ export const POMPEII_PAINTING_REJECTED: readonly RejectedImageRecord[] = [
   {
     candidate: "tragic-poet-cave-canem.jpg (File:Cave Canem - Warder (43085574205).jpg)",
     reason: "Visual inspection revealed a misfiled modern Dutch beware-of-dog sign in Warder, Netherlands, not the Pompeii mosaic. Replaced with fresh repainted tessera mosaic.",
+  },
+  {
+    candidate: "tragic-poet-achilles-briseis.jpg (File:Achille, Patrocle, Briseis - Maison du poete tragique - Pompei.jpg)",
+    reason: "Crop relicensed CC BY 3.0 by another uploader from Sailko's CC BY-SA 3.0 original (File:Achille costretto a cedere briseide a ad agamennone, 9105, 01.JPG), so upstream photo is ShareAlike. Replaced with Gary Lee Todd's FlickreviewR-verified Public Domain Mark photograph (File:Roman Fresco Briseis taken away from Achilles; from the House of the Tragic Poet, Pompeii (48452499381).jpg).",
   },
   {
     candidate: "tragic-poet-admetus-alcestis.jpg (File:Affreschi romani - pompei - alcesti e admeto2.jpg)",
