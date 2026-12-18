@@ -156,7 +156,7 @@ function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover
 }
 const PACE = 800;
 
-// Maps each item, pausing every PACE items.
+// Maps each item, pausing every `pace` items.
 function* paced<T, U>(items: Iterable<T>, map: (item: T, index: number) => U, pace = PACE): Generator<void, U[], void> {
   const out: U[] = [];
   for (const item of items) {
@@ -262,6 +262,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
   for (const [key, list] of grid) grid.set(key, list.filter((building) => !building.hidden));
   const water = yield* paced(eachRingGroup(file.water.rings), (rings) => rings);
   const banks = water.map((rings) => ({ rings, box: boxOf(rings[0] ?? []) }));
+  yield; // Start the heavier square cuts in a fresh step.
   const cover = (yield* paced(eachRingGroup(file.cover.rings), (rings, i): MapCover[] => {
     const kind = COVER_KINDS[file.cover.kind[i] ?? 0] ?? "square", label = name(file.cover.name[i]);
     return (kind === "square" ? ringsOffWater(rings, banks) : [rings]).map((piece) => ({ kind, ...(label && { name: label }), rings: piece, box: boxOf(piece[0] ?? []) }));

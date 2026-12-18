@@ -3,7 +3,7 @@
 // Drawing is the costly part of a compile (every member hashes every category: 920,000 members in Paris), and it
 // depends only on the categories, the leaf, the seed and whether a planner exists. So the buckets of the last few
 // leaves are kept, and compiling a design again after an edit elsewhere draws nobody again.
-import { drawMemberTraitsPrepared, type DrawnMemberTraits, type PreparedCategory } from "./draws.ts";
+import { memberTraitDrawer, type DrawnMemberTraits, type PreparedCategory } from "./draws.ts";
 import type { ResolvedLeafGroup } from "./merge.ts";
 import type { PopulationActivity } from "./schema.ts";
 
@@ -67,14 +67,15 @@ export function memberBuckets(
 }
 
 function drawBuckets(prepared: readonly PreparedCategory[], leaf: ResolvedLeafGroup, seed: string, hasPlanner: boolean): Map<string, Bucket> {
-  const conditionalActivities = leaf.activities.filter((a) => a.when !== undefined);
-  const hasConditionals = conditionalActivities.length > 0;
+  const hasConditionals = leaf.activities.some((a) => a.when !== undefined);
   const allActivityIds = leaf.activities.map((a) => a.id);
   const buckets = new Map<string, Filling>();
   const modeVariants = new Map<string, number>();
 
-  for (let i = 0; i < leaf.count; i++) {
-    const drawn = drawMemberTraitsPrepared(prepared, leaf, i, seed);
+  const draw = memberTraitDrawer(prepared, leaf, seed);
+  const decisions = new WeakMap<DrawnMemberTraits, { bucket: Filling; likes: [string, number][] }>();
+
+  function decide(drawn: DrawnMemberTraits) {
     const usePlanner = hasPlanner && drawn.usePlanner === true;
     let activeIds = allActivityIds;
     const conditionalMatched: string[] = [];
@@ -111,13 +112,21 @@ function drawBuckets(prepared: readonly PreparedCategory[], leaf: ResolvedLeafGr
       };
       buckets.set(sig, bucket);
     }
+    const decision = { bucket, likes: Object.entries(drawn.likes) };
+    decisions.set(drawn, decision);
+    return decision;
+  }
+
+  for (let i = 0; i < leaf.count; i++) {
+    const drawn = draw(i);
+    const { bucket, likes } = decisions.get(drawn) ?? decide(drawn);
     bucket.count += 1;
     bucket.speedSum += drawn.walkSpeedMultiplier;
     if (drawn.marginMinutes !== undefined) {
       bucket.marginSum += drawn.marginMinutes;
       bucket.marginCount += 1;
     }
-    for (const [tag, bonus] of Object.entries(drawn.likes)) bucket.likesSum[tag] = (bucket.likesSum[tag] ?? 0) + bonus;
+    for (const [tag, bonus] of likes) bucket.likesSum[tag] = (bucket.likesSum[tag] ?? 0) + bonus;
     bucket.aversionSum += drawn.crowdAversion;
   }
   return buckets;

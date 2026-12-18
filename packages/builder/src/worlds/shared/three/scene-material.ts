@@ -15,58 +15,14 @@ import {
   groundTerrainFragmentShader, groundTerrainVertexShader, groundVertexShader,
 } from "./ground-shader.ts";
 import type { DetailedTextures } from "./detailed-textures.ts";
-import { sceneFragmentShader, sceneInkShader, skyVertexChunk, trafficAttributes } from "./shader-chunks.ts";
-import { sunVertexChunk } from "./sun-chunks.ts";
+import { sceneFragmentShader } from "./shader-chunks.ts";
+import { vertexShader } from "./scene-vertex.ts";
 import type { LayerDraw, OpenWindows, SceneLighting, WaterFrame } from "./scene-frame.ts";
 import { OpenWindowTexture } from "./open-window-texture.ts";
 import { ROOM_LIGHTS, roomLightOf, type RoomLight } from "./room-light.ts";
 import { WAKES } from "./water-chunks.ts";
 import { ModelSurfaces, surfaceFragment } from "./model-surfaces.ts";
 import { qualityProfile } from "./quality.ts";
-
-const vertexShader = `precision highp float;
-in vec3 position;
-in vec3 color;
-in float particleAlpha;
-in vec3 normal;
-#ifdef AUTHORED_SURFACE
-in vec4 surface;
-out vec4 finish;
-#endif
-uniform mat4 projectionMatrix;
-uniform mat4 modelMatrix;
-out float coverage;
-out vec3 lightPoint;
-// A close-up body model brings smooth vertex normals (look-smooth.ts); everything else is lit flat, face by face.
-out vec3 smoothNormal;
-flat out float smoothLit;
-flat out float indoorLit;
-flat out float isTraffic;
-uniform float indoorPass;
-${trafficAttributes}
-${sceneInkShader}
-${skyVertexChunk(true)}
-${sunVertexChunk()}
-void main(){
-  vec3 local=trafficPass?worldPoint(position):position;
-  vec4 world4=modelMatrix*vec4(local,1.0);
-  vec3 world=world4.xyz;
-  skyVertex(world);
-  sunVertex(world);
-  lightPoint=world;
-  // itemRoom: 1 a lamp-lit window figure, 2 smooth close-up normals, 4 a body indoors (traffic-models.ts), 8 a tree.
-  bool smoothed=trafficPass && mod(floor(itemRoom*.5),2.)>.5;
-  indoorLit=trafficPass ? mod(floor(itemRoom*.25),2.) : indoorPass;
-  isTraffic=trafficPass ? 1. : 0.;
-  smoothLit=smoothed?1.:0.;
-  smoothNormal=smoothed?mat3(modelMatrix)*(worldPoint(position+normal*.02)-local):vec3(0.);
-  coverage=particleAlpha;
-#ifdef AUTHORED_SURFACE
-  finish=surface;
-#endif
-  gl_Position=projectionMatrix*world4;
-  sceneInk(color);
-}`;
 
 // How strongly a ghost's faces and its contour show, and how they blend: over what is drawn, writing no depth.
 const GHOST_FILL = 0.09, GHOST_LINES = 0.22;
@@ -319,8 +275,9 @@ export class SceneMaterials {
 
   // Backdrop walls with their windows drawn by the shader, under the same daylight and night glow: solid, or faint
   // as a ghost.
-  facade(ghost = false, detailed = false): RawShaderMaterial {
-    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost, () => new RawShaderMaterial({
+  facade(ghost = false, detailed = false, block = false): RawShaderMaterial {
+    return this.cached((detailed ? "facade/detailed/" : "facade/") + ghost + (block ? "/block" : ""), () => new RawShaderMaterial({
+      defines: block ? { BLOCK_ROOFS: 1 } : {},
       vertexShader: facadeVertexShader, fragmentShader: detailed ? facadeDetailedFragmentShader : facadeFragmentShader, glslVersion: GLSL3,
       uniforms: {
         daylightGain: this.gain, nightGlow: this.glow, opacity: { value: ghost ? GHOST_FILL : 1 }, lodFade: { value: 1 },
@@ -328,6 +285,17 @@ export class SceneMaterials {
       },
       side: DoubleSide, depthFunc: LessEqualDepth, transparent: false, ...ghost ? GHOST_BLEND : { blending: NoBlending },
     }));
+  }
+
+  // Only a split batch needs per-instance dither. Near models keep the
+  // ordinary uniform tile fade, even when another batch uses cards.
+  split(source: RawShaderMaterial): RawShaderMaterial {
+    return this.cached(source.uuid + "/split", () => {
+      const material = source.clone();
+      material.uniforms = source.uniforms;
+      material.defines = { ...source.defines, INSTANCE_FADE: 1 };
+      return material;
+    });
   }
 
   // A solid model or facade material drawing a share of a crossfading tile's pixels (lodFade, shader-chunks.ts): the

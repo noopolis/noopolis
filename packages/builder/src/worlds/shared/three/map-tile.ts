@@ -10,6 +10,8 @@ export type TileSpan = readonly [number, number, number, number];
 // (facade-shader.ts), seven-float ground vertices (ground-shader.ts) in layers drawn one after another across every
 // tile (`layers` holds where each starts, then the end) and, by building, the vertices it takes.
 export interface TileData {
+  block?: boolean;
+  landmarks?: readonly { start: number; model: Float32Array }[];
   props?: readonly TileProp[];
   flats: Float32Array;
   facades?: Float32Array;
@@ -30,11 +32,16 @@ export class MapTile {
   // Where each ground layer starts, in vertices, then where the last ends.
   readonly layers: readonly number[];
   readonly spans: ReadonlyMap<number, TileSpan> | null;
+  readonly mergedBlock: boolean;
+  readonly landmarks: NonNullable<TileData["landmarks"]>;
   readonly props: readonly TileProp[];
   private data: TileData | null;
   constructor(level: number, column: number, row: number, data: TileData, facadeFloats = 10, groundFloats = 7) {
     [this.level, this.column, this.row] = [level, column, row];
+    this.mergedBlock = !!(data.block && data.facades?.length && data.flats.length);
+    if (this.mergedBlock) data = mergeBlock(data, data.facades!);
     this.data = data;
+    this.landmarks = data.landmarks ?? [];
     this.props = data.props ?? [];
     this.flats = data.flats.length / 6;
     this.facades = (data.facades?.length ?? 0) / facadeFloats;
@@ -111,4 +118,68 @@ export class TileBuilds {
 
   // Drops the builds under way, as when the map they read has changed.
   clear(): void { this.running.clear(); this.finished = undefined; this.partial = undefined; }
+}
+
+// A far block needs one draw, including its pitched roofs. Keep the baked wall colours and window
+// parameters, and mark roofs with a negative code for plain lighting. Each building remains one
+// contiguous span so cutaways, ghosts and shadow casters all see the same mesh.
+function mergeBlock(data: TileData, walls: Float32Array): TileData {
+  const count = data.flats.length / 6, merged = new Float32Array(count * 10 + walls.length);
+  const spans = new Map<number, TileSpan>();
+  let at = 0;
+  function append(a: number, b: number, c: number, d: number): void {
+    for (let i = a * 6; i < b * 6; i += 6) {
+      for (let j = 0; j < 6; j++) merged[at + j] = data.flats[i + j]!;
+      // At block scale the courses have faded out. roofInk packs the
+      // material and lay as even integers above the three colour channels.
+      if (merged[at + 3]! >= 1.5) {
+        for (let j = at + 3; j < at + 6; j++) merged[j] = merged[j]! % 2;
+      }
+      merged[at + 9] = -1;
+      at += 10;
+    }
+    merged.set(walls.subarray(c * 10, d * 10), at);
+    at += (d - c) * 10;
+  }
+  if (data.spans?.size) {
+    for (const [id, span] of data.spans) {
+      const start = at / 10;
+      append(...span);
+      spans.set(id, [0, 0, start, at / 10]);
+    }
+  } else append(0, count, 0, walls.length / 10);
+  return { ...data, flats: new Float32Array(0), facades: merged, spans };
+}
+
+// A pinned parent can stand in for missing houses at street scale. Keep its original
+// materials there and prepare the merged stream only on the first distant view.
+export class Resident {
+  readonly tile: MapTile;
+  used: number;
+  private readonly until: number;
+  private block?: TileData;
+  private overview?: MapTile;
+
+  constructor(level: number, column: number, row: number, data: TileData, groundFloats: number, frame: number, until = Infinity) {
+    this.used = frame;
+    this.until = until;
+    if (data.block && data.facades?.length && data.flats.length) this.block = data;
+    this.tile = new MapTile(level, column, row, this.block ? { ...data, block: false } : data, 10, groundFloats);
+  }
+
+  use(frame: number, distant: boolean, scale: number): MapTile {
+    this.used = frame;
+    const { tile } = this;
+    if (!distant || scale >= this.until) return tile;
+    if (this.block) {
+      this.overview = new MapTile(tile.level, tile.column, tile.row, this.block, 10, tile.groundFloats);
+      delete this.block;
+    }
+    return this.overview ?? tile;
+  }
+
+  release(released: MapTile[]): void {
+    released.push(this.tile);
+    if (this.overview) released.push(this.overview);
+  }
 }

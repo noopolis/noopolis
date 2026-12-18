@@ -18,6 +18,7 @@ test("drawLandmark draws Berliner Fernsehturm at 368 m and encodes warm lamps an
   const [x, z] = centreOf(tower.rings[0]!);
   const pavilion = new Set<number>(), deck = new Set<number>(), cafe = new Set<number>();
   const beacons = new Set([263, 289, 315, 341, 361, 367.4]);
+  let selfLitVerts = 0;
   // Locate each lit triangle by its centre. Subdividing a pane leaves its sector lit.
   for (let i = 0; i < data.length; i += 18) {
     maxY = Math.max(maxY, data[i + 1]!, data[i + 7]!, data[i + 13]!);
@@ -29,14 +30,23 @@ test("drawLandmark draws Berliner Fernsehturm at 368 m and encodes warm lamps an
     if (blue > -2.5) {
       assert.ok(metres < 8, "only pavilion windows use warm lamps");
       pavilion.add(Math.round(angle * 16) % 16);
-    } else if (metres > 255) {
-      for (const height of beacons) if (Math.abs(height - metres) < .5) beacons.delete(height);
-    } else if (metres > 202 && metres < 206) deck.add(Math.floor(angle * 24) % 24);
-    else if (metres > 206 && metres < 210) cafe.add(Math.floor(angle * 24) % 24);
-    else if (metres > 191.2 && metres < 222.8) assert.fail("steel must stay dark at " + metres + " m");
+    } else {
+      selfLitVerts += 3;
+      if (metres > 255) {
+        for (const height of beacons) if (Math.abs(height - metres) < .5) beacons.delete(height);
+      } else if (metres > 202 && metres < 210) {
+        for (let v = 0; v < 18; v += 6) {
+          const r = data[i + v + 3]!, g = data[i + v + 4]!, b = -3 - data[i + v + 5]!;
+          assert.ok(r > g && g > b && b > 0 && r * 1.15 < .9, "encoded warm amber pane below bloom");
+        }
+        if (metres < 206) deck.add(Math.floor(angle * 24) % 24);
+        else cafe.add(Math.floor(angle * 24) % 24);
+      } else if (metres > 191.2 && metres < 222.8) assert.fail("steel must stay dark at " + metres + " m");
+    }
   }
   assert.ok(Math.abs(maxY * CITY_UNIT - 368) < 2, "backdrop landmark reaches 368 m");
   for (const [name, lit, count] of [["pavilion", pavilion, 16], ["observation deck", deck, 24], ["restaurant", cafe, 24]] as const)
     for (let pane = 0; pane < count; pane++) assert.ok(lit.has(pane), name + " window " + pane + " is dark");
   assert.deepEqual([...beacons], [], "dark antenna beacons by height");
+  assert.ok(selfLitVerts > 500, "self-lit sphere and beacon vertices encoded in backdrop (" + selfLitVerts + ")");
 });

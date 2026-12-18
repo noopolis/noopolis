@@ -1,7 +1,7 @@
 // Pure TypeScript SHA-256 (FIPS 180-4) and deterministic unit draws in [0, 1).
 // Keeps @noopolis/model free of node:crypto so the same draws run in Node and browsers.
 
-const K = new Uint32Array([
+const K = new Int32Array([
   0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
   0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
   0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
@@ -16,7 +16,7 @@ const H0_0 = 0x6a09e667, H0_1 = 0xbb67ae85, H0_2 = 0x3c6ef372, H0_3 = 0xa54ff53a
 const H0_4 = 0x510e527f, H0_5 = 0x9b05688c, H0_6 = 0x1f83d9ab, H0_7 = 0x5be0cd19;
 const TWO_POW_53 = 2 ** 53;
 const encoder = new TextEncoder();
-const words = new Uint32Array(64);
+const words = new Int32Array(64);
 const hashState = new Uint32Array(8);
 
 const rotr = (value: number, bits: number): number => (value >>> bits) | (value << (32 - bits));
@@ -25,7 +25,6 @@ const rotr = (value: number, bits: number): number => (value >>> bits) | (value 
 // for the padding (and, for a stream prefix, for each suffix).
 interface KeyBuffer { bytes: Uint8Array; length: number }
 const oneShot: KeyBuffer = { bytes: new Uint8Array(256), length: 0 };
-const stream: KeyBuffer = { bytes: new Uint8Array(256), length: 0 };
 
 function reserve(buffer: KeyBuffer, bytes: number): void {
   if (bytes + 72 <= buffer.bytes.length) return;
@@ -59,28 +58,28 @@ function compress(bytes: Uint8Array, len: number): void {
   bytes[padded - 8] = high >>> 24; bytes[padded - 7] = high >>> 16; bytes[padded - 6] = high >>> 8; bytes[padded - 5] = high;
   bytes[padded - 4] = bitLen >>> 24; bytes[padded - 3] = bitLen >>> 16; bytes[padded - 2] = bitLen >>> 8; bytes[padded - 1] = bitLen;
 
-  let h0 = H0_0, h1 = H0_1, h2 = H0_2, h3 = H0_3, h4 = H0_4, h5 = H0_5, h6 = H0_6, h7 = H0_7;
+  let h0 = H0_0 | 0, h1 = H0_1 | 0, h2 = H0_2 | 0, h3 = H0_3 | 0, h4 = H0_4 | 0, h5 = H0_5 | 0, h6 = H0_6 | 0, h7 = H0_7 | 0;
   for (let offset = 0; offset < padded; offset += 64) {
     for (let i = 0, at = offset; i < 16; i++, at += 4) words[i] = (bytes[at]! << 24) | (bytes[at + 1]! << 16) | (bytes[at + 2]! << 8) | bytes[at + 3]!;
     for (let i = 16; i < 64; i++) {
       const w15 = words[i - 15]!, w2 = words[i - 2]!;
       const s0 = rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3);
       const s1 = rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10);
-      words[i] = (words[i - 16]! + s0 + words[i - 7]! + s1) >>> 0;
+      words[i] = (words[i - 16]! + s0 + words[i - 7]! + s1) | 0;
     }
     let a = h0, b = h1, c = h2, d = h3, e = h4, f = h5, g = h6, h = h7;
     for (let i = 0; i < 64; i++) {
       const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
       const ch = (e & f) ^ (~e & g);
-      const t1 = (h + s1 + ch + K[i]! + words[i]!) >>> 0;
+      const t1 = (h + s1 + ch + K[i]! + words[i]!) | 0;
       const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
       const maj = (a & b) ^ (a & c) ^ (b & c);
-      const t2 = (s0 + maj) >>> 0;
-      h = g; g = f; f = e; e = (d + t1) >>> 0;
-      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      const t2 = (s0 + maj) | 0;
+      h = g; g = f; f = e; e = (d + t1) | 0;
+      d = c; c = b; b = a; a = (t1 + t2) | 0;
     }
-    h0 = (h0 + a) >>> 0; h1 = (h1 + b) >>> 0; h2 = (h2 + c) >>> 0; h3 = (h3 + d) >>> 0;
-    h4 = (h4 + e) >>> 0; h5 = (h5 + f) >>> 0; h6 = (h6 + g) >>> 0; h7 = (h7 + h) >>> 0;
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0;
+    h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
   }
   hashState[0] = h0; hashState[1] = h1; hashState[2] = h2; hashState[3] = h3;
   hashState[4] = h4; hashState[5] = h5; hashState[6] = h6; hashState[7] = h7;
@@ -115,22 +114,24 @@ export function drawUnitForStream(key: string): number {
   return unit();
 }
 
-/** The UTF-8 bytes of a stream key's ending, for `drawUnitForSuffix`. */
+/** The UTF-8 bytes of a stream key's ending, for `memberStream`. */
 export const streamSuffix = (text: string): Uint8Array => encoder.encode(text);
 
-let prefixLength = 0;
-
-/** Sets the start the next `drawUnitForSuffix` keys share, so the draws of one member encode it once. */
-export function setStreamPrefix(prefix: string): void {
+/** Encode the group once, then change just the member index and the category bytes in place. */
+export function memberStream(prefix: string) {
+  const stream: KeyBuffer = { bytes: new Uint8Array(256), length: 0 };
   write(stream, prefix, 0);
-  prefixLength = stream.length;
-}
-
-/** `drawUnitForStream(prefix + suffix)` for the prefix last set, without building the key. */
-export function drawUnitForSuffix(suffix: Uint8Array): number {
-  const len = prefixLength + suffix.length;
-  reserve(stream, len);
-  stream.bytes.set(suffix, prefixLength);
-  compress(stream.bytes, len);
-  return unit();
+  const start = stream.length;
+  return {
+    select(index: number): void {
+      write(stream, String(index), start);
+    },
+    draw(suffix: Uint8Array): number {
+      const len = stream.length + suffix.length;
+      reserve(stream, len);
+      stream.bytes.set(suffix, stream.length);
+      compress(stream.bytes, len);
+      return unit();
+    },
+  };
 }
