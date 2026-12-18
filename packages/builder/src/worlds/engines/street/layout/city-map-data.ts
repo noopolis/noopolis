@@ -140,7 +140,7 @@ function liftTrainSheds(buildings: MapBuilding[]): void {
 
 // Large open platform canopies mapped as floating roofs (`building=roof`, `use=works`, thin elevated slab) over
 // railway platforms (such as Tokyo Station's platform sheds) become translucent station sheds above the contact wire.
-function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover[]): void {
+export function liftPlatformCanopies(buildings: MapBuilding[], cover: readonly MapCover[]): void {
   const platforms = cover.filter((c) => c.kind === "platform");
   if (!platforms.length) return;
   for (const b of buildings) {
@@ -185,8 +185,8 @@ function* readRoofs(roofs: CityRoofsFile, buildings: readonly MapBuilding[]): Ge
 }
 
 /** A city's map decoded at once, settled as `settling` says (scripts/city-map-settle.ts). */
-export function decodeCityMap(id: string, files: CityMapFiles, settling: Settling): CityMap {
-  const steps = decodeInSteps(id, files.map, settling, files.settled, files.roofs);
+export function decodeCityMap(id: string, files: CityMapFiles, settling: Settling, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void): CityMap {
+  const steps = decodeInSteps(id, files.map, settling, files.settled, files.roofs, onBeforeSettle);
   for (;;) {
     const next = steps.next();
     if (next.done) return next.value;
@@ -194,7 +194,7 @@ export function decodeCityMap(id: string, files: CityMapFiles, settling: Settlin
 }
 
 // The map decoded in steps a few hundred shapes long.
-function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile): Generator<void, CityMap, void> {
+function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept: SettledMap, roofs?: CityRoofsFile, onBeforeSettle?: (buildings: readonly MapBuilding[]) => void): Generator<void, CityMap, void> {
   const name = (index: number | undefined): string | undefined => index === undefined || index < 0 ? undefined : file.names[index];
   const metres = (decimetres: number): number => decimetres / 10 / CITY_UNIT;
   const named = new Map<number, string>();
@@ -253,6 +253,7 @@ function* decodeInSteps(id: string, file: CityMapFile, settling: Settling, kept:
     return found;
   };
   const cityMeta = findCityById(id);
+  onBeforeSettle?.(buildings);
   if (settling === "here" || (settling === "kept" && !applySettled(buildings, kept, file.buildings.rings.length))) {
     const landmarks = cityMeta?.definition.map.pages ? new Set(cityMeta.areas.filter(area =>
       area.role === "landmark" && cityMeta.definition.landmarks[area.id]).map(area => area.name)) : undefined;

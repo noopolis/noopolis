@@ -24,14 +24,23 @@ export interface SettledMap {
 }
 
 
+export type BuildingSnapshot = { [K in Field]?: MapBuilding[K] | undefined };
+
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) if (!sameValue(a[i], b[i])) return false;
+  return true;
+}
+
 /** The changes from the buildings as decoded (`before`) to the same buildings settled (`after`). */
-export function settledChanges(before: readonly MapBuilding[], after: readonly MapBuilding[], ringData: number): SettledMap {
+export function settledChanges(before: readonly BuildingSnapshot[], after: readonly MapBuilding[], ringData: number): SettledMap {
   const changes: SettledBuilding[] = [];
   after.forEach((building, index) => {
     const was = before[index];
     const change: SettledBuilding = { index };
     for (const field of FIELDS)
-      if (JSON.stringify(was?.[field]) !== JSON.stringify(building[field])) Object.assign(change, { [field]: building[field] ?? null });
+      if (!sameValue(was?.[field], building[field])) Object.assign(change, { [field]: building[field] ?? null });
     if (Object.keys(change).length > 1) changes.push(change);
   });
   return { buildings: after.length, ringData, changes };
