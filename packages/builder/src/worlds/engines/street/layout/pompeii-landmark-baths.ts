@@ -33,11 +33,15 @@ export function drawForumBaths(m: CitySolids, map: CityMap, b: MapBuilding) {
   retainingPlinth(m, map, outer, base, C.tuff);
   prism(m, outer, base, base + .12, C.tuff, C.travertine);
   const y = base + .12;
-  // Women's suite and service spaces, following the angled west edge of the insula.
+  // Women's suite and street perimeter along Via delle Terme: opus incertum base with golden yellow tuff
+  // (opus vittatum mixtum) courses and brick bonding band per forum-district-materials.json.
   const west = [[-45, -138], [-34, -105], [-28.8, -105.3], [-28, -132.4], [-28.2, -139], [-42, -138.4]] as const;
   const ring = west.map(([u, v]) => forumPoint(u, v)).reverse();
-  prism(m, ring, y, y + 2.45, C.plaster);
-  ridgeRoof(m, ring, y + 2.45, .68, C.terracotta, C.plaster, C.terracottaDark);
+  prism(m, ring, y, y + .72, C.tuff);
+  prism(m, ring, y + .72, y + 1.48, C.tuffDark);
+  prism(m, ring, y + 1.48, y + 1.68, C.brick);
+  prism(m, ring, y + 1.68, y + 2.45, C.tuffDark, C.travertine);
+  ridgeRoof(m, ring, y + 2.45, .68, C.terracotta, C.tuffDark, C.terracottaDark);
   for (const room of forumRooms) {
     const { at } = ancientFrame(m, room.centre, y, room.yaw);
     const w = room.width / 2, l = room.length / 2;

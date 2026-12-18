@@ -64,6 +64,16 @@ describe("ancient material shaders and lifecycle", () => {
     expect(sceneFragmentShader).toContain("if (N.y >= 0.992 && terracotta)");
   });
 
+  it("keeps Nocera tuff warm, separates yellow tuff vittatum, multi-scale brick, polychrome marble and troweled plaster", () => {
+    expect(sceneFragmentShader).not.toContain("vec3(.89,.94,1.04)");
+    expect(sceneFragmentShader).toContain("vec3(1.07, 1.00, .89)");
+    expect(sceneFragmentShader).toContain("vec2(.26, .125)");
+    expect(sceneFragmentShader).toContain("float biped =");
+    expect(sceneFragmentShader).toContain("float kindIdx = mod(sc.x + 2. * sc.y, 4.)");
+    expect(sceneFragmentShader).toContain("float trowel =");
+    expect(sceneFragmentShader).toContain("float bandY = mod(p.y + seed * .19, .68)");
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);

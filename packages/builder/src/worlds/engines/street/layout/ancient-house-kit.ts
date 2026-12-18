@@ -42,7 +42,8 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
       if (exterior) {
         if (!base) band(a,b,base-3,base+.05,"#a19581");
         band(a,b,base+(base ? 0 : .05),base+.84,"#ad5136");
-        band(a,b,base+.84,top,paint);
+        band(a,b,base+.84,base+.89,"#e8d2ac");
+        band(a,b,base+.89,top,paint);
         band(a,b,top-.25,top,wood,-.018);
       } else if (ornate && !finish.materials?.[key]) {
         band(a,b,base,base+.15,dark);

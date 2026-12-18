@@ -186,6 +186,11 @@ test("classical columns turn round shafts, Basilica uses brick columns and Lares
       assert.ok(finishes.has("sectile"), "Lares court floor uses opus sectile");
       assert.ok(finishes.has("whiteMarble"), "Lares keeps white Luna marble columns and trim");
     }],
+    ["Forum Baths", (finishes: Set<string | undefined>) => {
+      assert.ok(finishes.has("incertum"), "Forum Baths street wing shows opus incertum");
+      assert.ok(finishes.has("yellowTuff"), "Forum Baths street wing shows golden yellow tuff courses");
+      assert.ok(finishes.has("latericium"), "Forum Baths street wing includes brick bonding course");
+    }],
   ] as const) {
     const b = map.buildings.find((lot) => !lot.hidden && lot.name === name)!;
     const m = citySolids();
