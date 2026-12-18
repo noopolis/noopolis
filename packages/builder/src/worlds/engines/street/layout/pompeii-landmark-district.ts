@@ -1,14 +1,15 @@
 // Five additional district monumental landmarks of Pompeii AD 79 built on the shared ancient kits
 // (ancient-temple, ancient-baths, ancient-orders, ancient-frame) and seated on DEM terrain.
-import { citySolids, inFootprint, orientedBox, toPlan, type CitySolids, type FloorFixtures, type PlaceFrame } from "../../../shared/layout/index.ts";
+import { citySolids, inFootprint, orientedBox, toPlan, type CitySolids, type FloorFixtures, type Material, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { bathRoom, type BathRoom } from "./ancient-baths.ts";
 import { ancientFrame } from "./ancient-frame.ts";
-import { ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
+import { ancientColumn, ancientColumnRow, ancientPedimentRoof, subRect } from "./ancient-orders.ts";
 import { ancientAltar, ancientTemple } from "./ancient-temple.ts";
 import type { MapLandmark } from "./city-landmark-types.ts";
 import { landmarkBaseY, landmarkFrame, lathe, prism, retainingPlinth, ridgeRoof, type LandmarkFrame } from "./city-landmark-kit.ts";
 import type { CityMap, MapBuilding } from "./city-map-data.ts";
 import { CITY_UNIT as M } from "./city-map-format.ts";
+import { GROUND_Y } from "./city-map-levels.ts";
 import { room } from "./city-map-rooms.ts";
 import { arenaFixtures, templeFixtures, thermaeFixtures } from "./pompeii-landmark-interiors.ts";
 import { POMPEII_LM as C, POMPEII_LOOK as look, pompeiiBathsFinish, pompeiiCivicFinish } from "./skin-pompeii-landmarks.ts";
@@ -120,15 +121,17 @@ export function drawCentralBaths(m: CitySolids, map: CityMap, b: MapBuilding): n
     ancientColumnRow(m, f.at(palU - palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)),
       f.at(palU + palLen * 0.42, cv + side * (wid / 2 - tabD - 0.32)), 9, y, tabH * 0.92, 0.14, "doric", C.travertine, C.marble, f.yaw);
   }
-  // East axial vaulted bath halls (spaces 8, 9, 10, 11 laconicum, 12/13 caldarium) and east service court (space 20).
-  const bathU = cu + eastSign * len * 0.22, bathLen = len * 0.34, suiteH = 3.55;
+  // East axial vaulted bath halls (spaces 8, 9, 10, 12/13 caldarium) and detached domed laconicum rotunda (space 11).
+  const bathU = cu + eastSign * len * 0.17, bathLen = len * 0.30, suiteH = 3.55;
   boxAt(m, f, bathU, y, cv, bathLen, 0.65, wid * 0.86, C.brick);
   boxAt(m, f, bathU, y + 0.65, cv, bathLen, suiteH - 0.65, wid * 0.86, C.plaster);
   const top = pedRoof(m, f, bathU, y + suiteH, cv, bathLen + 0.08, 0.95, wid * 0.88, C.plaster);
-  // Domed circular laconicum (space 11) rising beside the tepidarium/caldarium.
-  const [lx, lz] = f.at(bathU + eastSign * bathLen * 0.32, cv - wid * 0.06);
-  const lr = Math.min(1.5, wid * 0.09);
-  lathe(m, lx, lz, [[lr, y], [lr, y + 2.8], [lr * 0.9, y + 3.2], [lr * 0.52, y + 3.65], [0, y + 3.95]], 14, C.terracottaDark);
+  // Domed circular laconicum (space 11) set in its own east bay strictly clear of the gabled bath roof.
+  const lr = Math.min(1.4, wid * 0.09);
+  const [lx, lz] = f.at(bathU + eastSign * (bathLen / 2 + lr + 0.32), cv - wid * 0.04);
+  lathe(m, lx, lz, [[lr, y], [lr, y + 0.65]], 14, C.brick);
+  lathe(m, lx, lz, [[lr, y + 0.65], [lr, y + 2.85]], 14, C.plaster);
+  lathe(m, lx, lz, [[lr * 1.04, y + 2.85], [lr * 0.9, y + 3.25], [lr * 0.52, y + 3.68], [0, y + 3.98]], 14, C.terracottaDark);
   // East perimeter wall enclosing service court (space 20).
   boxAt(m, f, cu + eastSign * (len / 2 - 0.22), y, cv, 0.42, 2.2, wid * 0.9, C.brick);
   return Math.max(top, y + 4.1);
@@ -151,13 +154,17 @@ export function drawPalaestraBaths(m: CitySolids, map: CityMap, b: MapBuilding):
   }
   boxAt(m, f, cu - southSign * (len / 2 - 0.18), y, cv, 0.34, portH, wid, C.plaster);
   boxAt(m, f, cu - southSign * (len / 2 - portD / 2), y + portH, cv, portD, 0.2, wid, C.terracotta);
-  // Southern vaulted bath suite (spaces m, n, o, p).
+  // Southern bath wing split into gabled tepidarium/caldarium hall and separate domed frigidarium rotunda (zero roof overlap).
   const suiteU = cu + southSign * len * 0.24, suiteLen = len * 0.48;
-  boxAt(m, f, suiteU, y, cv, suiteLen, 0.55, wid * 0.92, C.pompeianRed);
-  boxAt(m, f, suiteU, y + 0.55, cv, suiteLen, bathH - 0.55, wid * 0.92, C.ochre);
-  const top = pedRoof(m, f, suiteU, y + bathH, cv, suiteLen + 0.08, 0.72, wid * 0.94, C.plaster);
-  const [dx, dz] = f.at(suiteU, cv - wid * 0.16);
-  lathe(m, dx, dz, [[1.0, y + bathH], [0.86, y + bathH + 0.35], [0.5, y + bathH + 0.72], [0, y + bathH + 0.95]], 12, C.terracottaDark);
+  const hallW = wid * 0.58, hallV = cv - wid * 0.17;
+  boxAt(m, f, suiteU, y, hallV, suiteLen, 0.55, hallW, C.pompeianRed);
+  boxAt(m, f, suiteU, y + 0.55, hallV, suiteLen, bathH - 0.55, hallW, C.ochre);
+  const top = pedRoof(m, f, suiteU, y + bathH, hallV, suiteLen + 0.08, 0.72, hallW + 0.06, C.plaster);
+  const domeR = Math.min(1.05, wid * 0.145);
+  const [dx, dz] = f.at(suiteU, cv + wid * 0.31);
+  lathe(m, dx, dz, [[domeR, y], [domeR, y + 0.55]], 12, C.pompeianRed);
+  lathe(m, dx, dz, [[domeR, y + 0.55], [domeR, y + bathH]], 12, C.ochre);
+  lathe(m, dx, dz, [[domeR * 1.04, y + bathH], [domeR * 0.88, y + bathH + 0.36], [domeR * 0.5, y + bathH + 0.72], [0, y + bathH + 0.95]], 12, C.terracottaDark);
   return Math.max(top, y + bathH + 1.0);
 }
 
@@ -195,60 +202,85 @@ export function drawSamnitePalaestra(m: CitySolids, map: CityMap, b: MapBuilding
   return top;
 }
 
-function drawPorticoRun(m: CitySolids, a: Point2, b: Point2, insetDir: Point2, y: number, depth: number, h: number, cols: number): void {
-  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
-  if (len < 1) return;
-  const yaw = Math.atan2(dz, dx), mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
-  m.box(mx, y, mz, len, h, 0.28, C.tuff, yaw);
-  m.box(mx + insetDir[0] * (depth / 2), y + h, mz + insetDir[1] * (depth / 2), len, 0.2, depth, C.terracotta, yaw);
-  const c0: Point2 = [a[0] + dx * 0.05 + insetDir[0] * (depth - 0.18), a[1] + dz * 0.05 + insetDir[1] * (depth - 0.18)];
-  const c1: Point2 = [b[0] - dx * 0.05 + insetDir[0] * (depth - 0.18), b[1] - dz * 0.05 + insetDir[1] * (depth - 0.18)];
-  ancientColumnRow(m, c0, c1, cols, y, h * 0.94, 0.13, "doric", C.limestone, C.marbleShade, yaw);
+const grade = (map: CityMap, p: Point2): number => GROUND_Y + map.groundOffset(p[0], p[1]);
+
+function slopedPrism(
+  m: CitySolids, a: Point2, b: Point2, n: Point2, w0: number, w1: number,
+  yaLo: number, yaHi: number, ybLo: number, ybHi: number, col: Material,
+): void {
+  const a0: Point2 = [a[0] + n[0] * w0, a[1] + n[1] * w0], a1: Point2 = [a[0] + n[0] * w1, a[1] + n[1] * w1];
+  const b0: Point2 = [b[0] + n[0] * w0, b[1] + n[1] * w0], b1: Point2 = [b[0] + n[0] * w1, b[1] + n[1] * w1];
+  m.face([[a0[0], yaLo, a0[1]], [b0[0], ybLo, b0[1]], [b0[0], ybHi, b0[1]], [a0[0], yaHi, a0[1]]], col, 0.9);
+  m.face([[b1[0], ybLo, b1[1]], [a1[0], yaLo, a1[1]], [a1[0], yaHi, a1[1]], [b1[0], ybHi, b1[1]]], col, 0.84);
+  m.face([[a1[0], yaLo, a1[1]], [a0[0], yaLo, a0[1]], [a0[0], yaHi, a0[1]], [a1[0], yaHi, a1[1]]], col, 0.8);
+  m.face([[b0[0], ybLo, b0[1]], [b1[0], ybLo, b1[1]], [b1[0], ybHi, b1[1]], [b0[0], ybHi, b0[1]]], col, 0.8);
+  m.face([[a0[0], yaHi, a0[1]], [b0[0], ybHi, b0[1]], [b1[0], ybHi, b1[1]], [a1[0], yaHi, a1[1]]], col, 1);
 }
 
-/** Triangular Forum / Acropoli pompeiana (VIII.7.30, P-LOD r8-i7-p30): Ionic propylon, Doric porticoes, Doric temple & tholos. */
-export function drawTriangularForum(m: CitySolids, map: CityMap, b: MapBuilding): number {
-  const y = basePlinth(m, map, b, 0.12);
-  // Real P-LOD r8-i7-p30 triangle vertices in scene units (verified inside outer ring):
-  // North propylon apex (space 1) around (-33.14, 92.98); east flank to (-1.2, 132.2); west flank to (-35.2, 125.0).
+function drawPorticoRun(m: CitySolids, map: CityMap, a: Point2, b: Point2, insetDir: Point2, depth: number, h: number, cols: number): void {
+  const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz);
+  if (len < 1) return;
+  const yaw = Math.atan2(dz, dx), ya = grade(map, a), yb = grade(map, b);
+  slopedPrism(m, a, b, insetDir, -0.14, 0.14, ya - 0.45, ya + h, yb - 0.45, yb + h, C.tuff);
+  slopedPrism(m, a, b, insetDir, 0, depth, ya + h, ya + h + 0.2, yb + h, yb + h + 0.2, C.terracotta);
+  const c0: Point2 = [a[0] + dx * 0.05 + insetDir[0] * (depth - 0.18), a[1] + dz * 0.05 + insetDir[1] * (depth - 0.18)];
+  const c1: Point2 = [b[0] - dx * 0.05 + insetDir[0] * (depth - 0.18), b[1] - dz * 0.05 + insetDir[1] * (depth - 0.18)];
+  for (let i = 0; i < cols; i++) {
+    const t = cols > 1 ? i / (cols - 1) : 0.5;
+    const px = c0[0] + (c1[0] - c0[0]) * t, pz = c0[1] + (c1[1] - c0[1]) * t;
+    const cy = grade(map, [px, pz]), roofY = ya + (yb - ya) * (0.05 + 0.9 * t) + h;
+    ancientColumn(m, px, cy - 0.12, pz, 0.13, Math.max(0.8, roofY - cy + 0.12), "doric", C.limestone, C.marbleShade, yaw);
+  }
+}
+
+/** Triangular Forum / Acropoli pompeiana (VIII.7.30, P-LOD r8-i7-p30): terrain-seated outdoor sanctuary (no raised slab over walkers). */
+export function drawTriangularForum(m: CitySolids, map: CityMap): number {
+  // Real P-LOD r8-i7-p30 triangle vertices: north propylon (-33.1, 93.0), east flank to (-1.0, 132.0), west flank to (-35.1, 125.2).
+  // The baked Triangular Forum square cover paves the open plaza directly on terrain so outdoor residents walk at grade.
   const portH = 2.05, portD = 1.65;
-  // East Doric portico wing (inward normal points SW: (-0.8, 0.6)).
-  drawPorticoRun(m, [-30.6, 91.2], [-1.0, 132.0], [-0.8, 0.6], y, portD, portH, 20);
-  // West Doric portico wing (inward normal points E: (1, 0)).
-  drawPorticoRun(m, [-35.6, 96.4], [-35.1, 125.2], [1, 0], y, portD, portH, 12);
-  // Southern cliff overlook parapet (open to the Sarno plain and Bay of Naples).
+  drawPorticoRun(m, map, [-30.6, 91.2], [-1.0, 132.0], [-0.8, 0.6], portD, portH, 20);
+  drawPorticoRun(m, map, [-35.6, 96.4], [-35.1, 125.2], [1, 0], portD, portH, 12);
+  // Single terrain-following cliff overlook parapet along the southern escarpment (no overlapping retaining-plinth seam).
   for (const [p0, p1] of [[[-34.6, 127.0], [-20.0, 132.8]], [[-20.0, 132.8], [-3.2, 136.8]]] as const) {
     const dx = p1[0] - p0[0], dz = p1[1] - p0[1], len = Math.hypot(dx, dz);
-    m.box((p0[0] + p1[0]) / 2, y, (p0[1] + p1[1]) / 2, len, 0.44, 0.34, C.tuff, Math.atan2(dz, dx));
+    const n: Point2 = [-dz / len, dx / len], y0 = grade(map, p0), y1 = grade(map, p1);
+    slopedPrism(m, p0, p1, n, -0.17, 0.17, y0 - 0.9, y0 + 0.44, y1 - 0.9, y1 + 0.44, C.tuff);
   }
-  // North Ionic Propylon (space 1, six-column entrance portal facing NNW toward Via dei Teatri).
+  // North Ionic Propylon (space 1, six-column entrance portal facing NNW toward Via dei Teatri), seated at local grade.
+  const propAt: Point2 = [-33.3, 92.6], propY = grade(map, propAt);
   const propYaw = Math.atan2(90.6 - 94.0, -30.8 - (-36.6));
-  const prop = ancientFrame(m, [-33.3, 92.6], y, propYaw);
+  const prop = ancientFrame(m, propAt, propY, propYaw);
+  prop.box(0, 0, -0.85, 15.5, 4.4, 0.85, C.tuff);
   prop.box(0, 0, 0, 15.5, 4.4, 0.35, C.travertine);
-  ancientColumnRow(m, prop.at(-6.2, -1.6), prop.at(6.2, -1.6), 6, y + 0.35 / M, 4.9 / M, 0.16, "ionic", C.marble, C.marbleShade, propYaw);
+  ancientColumnRow(m, prop.at(-6.2, -1.6), prop.at(6.2, -1.6), 6, propY + 0.35 / M, 4.9 / M, 0.16, "ionic", C.marble, C.marbleShade, propYaw);
   prop.box(0, 0, 5.25, 15.8, 4.6, 0.65, C.marble);
-  ridgeRoof(m, [prop.at(-7.9, -2.3), prop.at(7.9, -2.3), prop.at(7.9, 2.3), prop.at(-7.9, 2.3)], y + 5.9 / M, 0.58, C.terracotta, C.marble, C.terracottaDark);
-  // Archaic Doric Temple of Athena / Hercules in the heart of the sanctuary (space 3), facing SE toward the tholos.
-  const templeYaw = Math.atan2(-1, -0.78); // +u goes NW from stair foot to rear cella; front faces SE
-  const tf = ancientFrame(m, [-17.4, 123.5], y, templeYaw);
+  ridgeRoof(m, [prop.at(-7.9, -2.3), prop.at(7.9, -2.3), prop.at(7.9, 2.3), prop.at(-7.9, 2.3)], propY + 5.9 / M, 0.58, C.terracotta, C.marble, C.terracottaDark);
+  // Archaic Doric Temple of Athena / Hercules (space 3), seated at courtyard terrain grade with subterranean podium skirt.
+  const templeAt: Point2 = [-17.4, 123.5], templeY = grade(map, templeAt);
+  const templeYaw = Math.atan2(-1, -0.78);
+  const tf = ancientFrame(m, templeAt, templeY, templeYaw);
+  tf.box(11.4, 0, -0.9, 22.8, 13.58, 0.92, look.stone);
   const top = ancientTemple(tf, {
     stair: 3.2, length: 22.8, width: 13.8, podium: 1.45, porch: 4.4, height: 5.2, order: "doric", columns: 6,
   }, look);
-  ancientAltar(tf, -3.8, 0, 0, look);
-  // Circular Doric tholos / puteal well-house (space 9) at (-9.6, 129.8).
-  const [tx, tz] = [-9.6, 129.8], tr = 1.45, th = 1.85;
-  lathe(m, tx, tz, [[tr, y], [tr, y + 0.25], [0, y + 0.25]], 12, C.travertine);
+  const altarAt = tf.at(-3.8, 0), altarF = ancientFrame(m, altarAt, grade(map, altarAt), templeYaw);
+  altarF.box(0, 0, -0.45, 1.35, 1.9, 0.47, C.travertine);
+  ancientAltar(altarF, 0, 0, 0, look);
+  // Circular Doric tholos / puteal well-house (space 9) at (-9.6, 129.8), seated at local grade.
+  const thAt: Point2 = [-9.6, 129.8], [tx, tz] = thAt, thY = grade(map, thAt), tr = 1.45, th = 1.85;
+  lathe(m, tx, tz, [[tr, thY - 0.4], [tr, thY + 0.25], [0, thY + 0.25]], 12, C.travertine);
   for (let i = 0; i < 8; i++) {
     const a = (i * Math.PI * 2) / 8;
-    m.box(tx + Math.cos(a) * tr * 0.82, y + 0.25, tz + Math.sin(a) * tr * 0.82, 0.18, th, 0.18, C.limestone, a);
+    m.box(tx + Math.cos(a) * tr * 0.82, thY + 0.25, tz + Math.sin(a) * tr * 0.82, 0.18, th, 0.18, C.limestone, a);
   }
-  lathe(m, tx, tz, [[tr * 1.06, y + 0.25 + th], [tr * 0.55, y + 0.68 + th], [0, y + 1.08 + th]], 12, C.terracotta);
-  // Semicircular marble schola bench (spaces 7/8) at (-14.2, 129.4).
+  lathe(m, tx, tz, [[tr * 1.06, thY + 0.25 + th], [tr * 0.55, thY + 0.68 + th], [0, thY + 1.08 + th]], 12, C.terracotta);
+  // Semicircular marble schola bench (spaces 7/8) at (-14.2, 129.4), seated at local grade.
+  const scY = grade(map, [-14.2, 129.4]);
   for (let i = 0; i < 5; i++) {
     const a = -0.7 + i * 0.35;
-    m.box(-14.2 + Math.cos(a) * 1.1, y, 129.4 + Math.sin(a) * 1.1, 0.36, 0.42, 0.62, C.marble, a);
+    m.box(-14.2 + Math.cos(a) * 1.1, scY - 0.3, 129.4 + Math.sin(a) * 1.1, 0.36, 0.72, 0.62, C.marble, a);
   }
-  return Math.max(top, y + 3.8);
+  return Math.max(top, propY + 3.8);
 }
 
 function bathFixturesFor(b: MapBuilding, scale: number): (frame: PlaceFrame) => FloorFixtures[] {
