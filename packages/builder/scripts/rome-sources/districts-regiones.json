@@ -1,0 +1,176 @@
+{
+  "kind": "districts-and-regiones",
+  "era": "AD 320 (Reign of Constantine I, inside the Aurelian Walls)",
+  "city_bbox_wgs84": {"lon_min": 12.4580, "lon_max": 12.5200, "lat_min": 41.8700, "lat_max": 41.9160},
+  "coord_frame": "WGS84 (Pleiades CC BY 3.0 / OSM ODbL 1.0)",
+  "source": "Pleiades Gazetteer (CC BY 3.0); Notitia Urbis Romae & Curiosum (4th c. AD, Public Domain); Lanciani Forma Urbis Romae (1893-1901, Public Domain)",
+  "licence": "CC BY 3.0 / Public Domain",
+  "district_build_order": ["campus-martius", "transtiberim", "aventine", "caelian", "esquiline", "quirinal", "central-core"],
+  "districts": [
+    {
+      "id": "campus-martius",
+      "name": "Campus Martius and Western Via Lata",
+      "build_order": 1,
+      "detail_level": "complete",
+      "regiones": [
+        {"regio": "IX", "name": "Circus Flaminius", "pleiades_id": "936873471", "lon": 12.47807, "lat": 41.89620},
+        {"regio": "VII-west", "name": "Via Lata (west edge along Via Flaminia)", "pleiades_id": "596666070", "lon": 12.48069, "lat": 41.90405}
+      ],
+      "lon": 12.4768,
+      "lat": 41.8986,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4640, "lon_max": 12.4838, "lat_min": 41.8908, "lat_max": 41.9120},
+      "boundary_notes": "Bounded west and north by the Tiber bend and Aurelian river wall from Porta Flaminia to Pons Fabricius; east by Via Lata (Via del Corso) and Capitoline west foot; south by Forum Holitorium and Theatre of Marcellus.",
+      "polygon_wgs84": [[12.4760, 41.9116], [12.4798, 41.9060], [12.4819, 41.9008], [12.4828, 41.8955], [12.4825, 41.8935], [12.4805, 41.8909], [12.4778, 41.8913], [12.4708, 41.8924], [12.4655, 41.8998], [12.4675, 41.9030], [12.4742, 41.9065], [12.4760, 41.9116]],
+      "lanciani_sheets": [1, 2, 7, 8, 9, 14, 15, 21, 22, 28],
+      "notitia_counts": {"regio_ix": {"vici": 35, "insulae": 2777, "domus": 140, "horrea": 25, "balnea": 63, "lacus": 120, "pistrina": 20, "perimeter_roman_ft": 32500}},
+      "source": "Pleiades 936873471, 422863; Notitia Urbis Romae Regio IX; Lanciani FUR Tavole 1,2,7,8,9,14,15,21,22,28",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "excavated"
+    },
+    {
+      "id": "transtiberim",
+      "name": "Transtiberim and Tiber Island",
+      "build_order": 2,
+      "detail_level": "master-list",
+      "regiones": [
+        {"regio": "XIV", "name": "Transtiberim", "pleiades_id": "217953464", "lon": 12.46340, "lat": 41.89560}
+      ],
+      "lon": 12.4705,
+      "lat": 41.8895,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4605, "lon_max": 12.4785, "lat_min": 41.8815, "lat_max": 41.8955},
+      "boundary_notes": "West bank of the Tiber enclosed by the Aurelian Wall wedge climbing to Porta Aurelia on the Janiculum (between Porta Septimiana in the north and Porta Portuensis in the south), plus Insula Tiberina.",
+      "polygon_wgs84": [[12.4676, 41.8923], [12.4712, 41.8924], [12.4782, 41.8911], [12.4793, 41.8893], [12.4785, 41.8860], [12.4740, 41.8839], [12.4655, 41.8845], [12.4615, 41.8884], [12.4642, 41.8910], [12.4676, 41.8923]],
+      "lanciani_sheets": [20, 21, 27, 28, 33, 34],
+      "notitia_counts": {"regio_xiv": {"vici": 78, "insulae": 4405, "domus": 150, "horrea": 22, "balnea": 86, "lacus": 180, "pistrina": 24, "perimeter_roman_ft": 33388}},
+      "source": "Pleiades 217953464, 771725842; Notitia Urbis Romae Regio XIV; Lanciani FUR Tavole 20,21,27,28,33,34",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "aventine",
+      "name": "Aventine, Emporium and Piscina Publica",
+      "build_order": 3,
+      "detail_level": "master-list",
+      "regiones": [
+        {"regio": "XIII", "name": "Aventinus", "pleiades_id": "372769291", "lon": 12.47959, "lat": 41.87991},
+        {"regio": "XII", "name": "Piscina Publica", "pleiades_id": "886355306", "lon": 12.49104, "lat": 41.87973}
+      ],
+      "lon": 12.4835,
+      "lat": 41.8805,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4720, "lon_max": 12.4975, "lat_min": 41.8725, "lat_max": 41.8868},
+      "boundary_notes": "South of Circus Maximus and Via Appia inside the Aurelian Walls from the Tiber Emporium / Testaccio / Porta Ostiensis east to Porta Ardeatina and Baths of Caracalla.",
+      "polygon_wgs84": [[12.4785, 41.8865], [12.4885, 41.8842], [12.4912, 41.8838], [12.4971, 41.8732], [12.4814, 41.8766], [12.4742, 41.8752], [12.4728, 41.8805], [12.4785, 41.8865]],
+      "lanciani_sheets": [34, 35, 39, 40, 41, 44, 45, 46],
+      "notitia_counts": {
+        "regio_xiii": {"vici": 17, "insulae": 2487, "domus": 130, "horrea": 35, "balnea": 60, "lacus": 88, "pistrina": 24, "perimeter_roman_ft": 18000},
+        "regio_xii": {"vici": 17, "insulae": 2487, "domus": 113, "horrea": 27, "balnea": 63, "lacus": 81, "pistrina": 20, "perimeter_roman_ft": 12000}
+      },
+      "source": "Pleiades 372769291, 886355306; Notitia Urbis Romae Regiones XII-XIII; Lanciani FUR Tavole 34,35,39-41,44-46",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "caelian",
+      "name": "Caelian Hill, Lateran and Porta Capena",
+      "build_order": 4,
+      "detail_level": "master-list",
+      "regiones": [
+        {"regio": "II", "name": "Caelimontium", "pleiades_id": "917389428", "lon": 12.49484, "lat": 41.88589},
+        {"regio": "I", "name": "Porta Capena", "pleiades_id": "307963010", "lon": 12.50510, "lat": 41.87231}
+      ],
+      "lon": 12.4995,
+      "lat": 41.8842,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4890, "lon_max": 12.5175, "lat_min": 41.8728, "lat_max": 41.8895},
+      "boundary_notes": "Caelian plateau from Temple of Divus Claudius east to the Lateran and Porta Asinaria, plus the Via Appia / Via Latina corridor south to Porta Metronia, Porta Latina, and Porta Appia.",
+      "polygon_wgs84": [[12.4905, 41.8888], [12.5090, 41.8885], [12.5087, 41.8857], [12.5025, 41.8765], [12.5015, 41.8735], [12.4971, 41.8732], [12.4910, 41.8840], [12.4905, 41.8888]],
+      "lanciani_sheets": [35, 36, 37, 41, 42, 43, 46],
+      "notitia_counts": {
+        "regio_ii": {"vici": 7, "insulae": 3600, "domus": 127, "horrea": 27, "balnea": 85, "lacus": 65, "pistrina": 15, "perimeter_roman_ft": 12200},
+        "regio_i": {"vici": 10, "insulae": 3250, "domus": 120, "horrea": 16, "balnea": 86, "lacus": 87, "pistrina": 20, "perimeter_roman_ft": 12219}
+      },
+      "source": "Pleiades 917389428, 307963010; Notitia Urbis Romae Regiones I-II; Lanciani FUR Tavole 35-37,41-43,46",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "esquiline",
+      "name": "Esquiline, Oppian, Subura and Sessorium",
+      "build_order": 5,
+      "detail_level": "master-list",
+      "regiones": [
+        {"regio": "V", "name": "Esquiliae", "pleiades_id": "406470991", "lon": 12.51294, "lat": 41.89078},
+        {"regio": "III", "name": "Isis et Serapis", "pleiades_id": "378562728", "lon": 12.49488, "lat": 41.89275},
+        {"regio": "IV", "name": "Templum Pacis", "pleiades_id": "523965218", "lon": 12.48835, "lat": 41.89191}
+      ],
+      "lon": 12.5015,
+      "lat": 41.8935,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4865, "lon_max": 12.5180, "lat_min": 41.8870, "lat_max": 41.9015},
+      "boundary_notes": "From Templum Pacis, Velia, Subura, Colosseum valley, and Oppian Hill east across the Cispius and Esquiline plateau to Porta Tiburtina, Porta Maggiore, and Palatium Sessorianum / Amphitheatrum Castrense.",
+      "polygon_wgs84": [[12.4868, 41.8950], [12.4955, 41.8995], [12.5103, 41.8975], [12.5152, 41.8914], [12.5155, 41.8876], [12.5087, 41.8872], [12.4905, 41.8888], [12.4870, 41.8915], [12.4868, 41.8950]],
+      "lanciani_sheets": [23, 24, 29, 30, 31, 32, 36, 37, 38],
+      "notitia_counts": {
+        "regio_v": {"vici": 15, "insulae": 3850, "domus": 180, "horrea": 22, "balnea": 75, "lacus": 74, "pistrina": 15, "perimeter_roman_ft": 15600},
+        "regio_iii": {"vici": 12, "insulae": 2757, "domus": 160, "horrea": 18, "balnea": 80, "lacus": 65, "pistrina": 16, "perimeter_roman_ft": 12350},
+        "regio_iv": {"vici": 8, "insulae": 2757, "domus": 88, "horrea": 18, "balnea": 75, "lacus": 78, "pistrina": 15, "perimeter_roman_ft": 13000}
+      },
+      "source": "Pleiades 406470991, 378562728, 523965218; Notitia Urbis Romae Regiones III-V; Lanciani FUR Tavole 23,24,29-32,36-38",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "quirinal",
+      "name": "Quirinal, Viminal, Pincian and Eastern Via Lata",
+      "build_order": 6,
+      "detail_level": "master-list",
+      "regiones": [
+        {"regio": "VI", "name": "Alta Semita", "pleiades_id": "75632296", "lon": 12.49295, "lat": 41.90322},
+        {"regio": "VII-east", "name": "Via Lata (east of Via Flaminia to Pincian)", "pleiades_id": "596666070", "lon": 12.48069, "lat": 41.90405}
+      ],
+      "lon": 12.4930,
+      "lat": 41.9035,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4795, "lon_max": 12.5105, "lat_min": 41.8960, "lat_max": 41.9138},
+      "boundary_notes": "East of Via Lata across the Pincian (Horti Lucullani), Quirinal (Alta Semita, Baths of Constantine, Temple of Serapis, Horti Sallustiani), Viminal (Baths of Diocletian), and Castra Praetoria inside the northern Aurelian Walls.",
+      "polygon_wgs84": [[12.4760, 41.9116], [12.4884, 41.9095], [12.4981, 41.9108], [12.5021, 41.9086], [12.5090, 41.9074], [12.5085, 41.9005], [12.4955, 41.8995], [12.4855, 41.8962], [12.4820, 41.9008], [12.4760, 41.9116]],
+      "lanciani_sheets": [2, 3, 4, 9, 10, 11, 16, 17, 18, 22, 23, 24],
+      "notitia_counts": {
+        "regio_vi": {"vici": 17, "insulae": 3403, "domus": 146, "horrea": 18, "balnea": 75, "lacus": 73, "pistrina": 16, "perimeter_roman_ft": 15700},
+        "regio_vii": {"vici": 15, "insulae": 3805, "domus": 120, "horrea": 25, "balnea": 75, "lacus": 76, "pistrina": 15, "perimeter_roman_ft": 15700}
+      },
+      "source": "Pleiades 75632296, 596666070; Notitia Urbis Romae Regiones VI-VII; Lanciani FUR Tavole 2-4,9-11,16-18,22-24",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "reconstructed"
+    },
+    {
+      "id": "central-core",
+      "name": "Forum Romanum, Capitoline, Imperial Fora, Palatine and Circus Maximus",
+      "build_order": 7,
+      "detail_level": "master-list-plus-existing-bake",
+      "regiones": [
+        {"regio": "VIII", "name": "Forum Romanum Magnum", "pleiades_id": "337325364", "lon": 12.48531, "lat": 41.89246},
+        {"regio": "X", "name": "Palatium", "pleiades_id": "298699921", "lon": 12.48610, "lat": 41.88833},
+        {"regio": "XI", "name": "Circus Maximus", "pleiades_id": "418516191", "lon": 12.48187, "lat": 41.88920}
+      ],
+      "lon": 12.4853,
+      "lat": 41.8910,
+      "coord_frame": "Pleiades/WGS84",
+      "bbox": {"lon_min": 12.4785, "lon_max": 12.4910, "lat_min": 41.8842, "lat_max": 41.8965},
+      "boundary_notes": "Monumental core already modeled in packages/builder/scripts/city-map-bake-rome-monuments.ts: Capitoline Hill, Forum Romanum, Imperial Fora, Palatine Hill, Velabrum, Forum Boarium, and Circus Maximus valley.",
+      "polygon_wgs84": [[12.4828, 41.8962], [12.4875, 41.8950], [12.4905, 41.8888], [12.4885, 41.8842], [12.4785, 41.8865], [12.4793, 41.8910], [12.4828, 41.8962]],
+      "lanciani_sheets": [22, 28, 29, 35],
+      "notitia_counts": {
+        "regio_viii": {"vici": 34, "insulae": 3480, "domus": 130, "horrea": 18, "balnea": 85, "lacus": 120, "pistrina": 20, "perimeter_roman_ft": 13067},
+        "regio_x": {"vici": 20, "insulae": 2642, "domus": 89, "horrea": 48, "balnea": 44, "lacus": 89, "pistrina": 20, "perimeter_roman_ft": 11510},
+        "regio_xi": {"vici": 19, "insulae": 2600, "domus": 89, "horrea": 16, "balnea": 15, "lacus": 20, "pistrina": 16, "perimeter_roman_ft": 11500}
+      },
+      "source": "Pleiades 337325364, 298699921, 418516191; Notitia Urbis Romae Regiones VIII,X,XI; Lanciani FUR Tavole 22,28,29,35",
+      "licence": "CC BY 3.0 / Public Domain",
+      "status": "excavated"
+    }
+  ]
+}
