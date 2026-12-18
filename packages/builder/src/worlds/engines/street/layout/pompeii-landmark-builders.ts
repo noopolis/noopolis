@@ -8,9 +8,12 @@ import {
   drawBasilica, drawEumachia, drawMacellum, drawTempleOfApollo, drawTempleOfJupiter,
 } from "./pompeii-landmark-forum.ts";
 import {
-  AMPHITHEATRE_TOP, BATHS_TOP, ISIS_TOP, ODEON_TOP, PALAESTRA_TOP, QUADRIPORTICUS_TOP, THEATRE_TOP,
-  drawAmphitheatre, drawLargeTheatre, drawOdeon, drawPalaestraGrande, drawQuadriporticus, drawTempleOfIsis, drawThermae,
+  AMPHITHEATRE_TOP, BATHS_TOP, ODEON_TOP, PALAESTRA_TOP, QUADRIPORTICUS_TOP, THEATRE_TOP,
+  drawAmphitheatre, drawLargeTheatre, drawOdeon, drawPalaestraGrande, drawQuadriporticus, drawThermae,
 } from "./pompeii-landmark-venues.ts";
+import {
+  ISIS_TOP, ISIS_YAW, drawTempleOfIsis, isisBounds, isisCutawayFixtures, isisEntry, isisOuterRing, isisPoint, pompeiiIsisFinish,
+} from "./pompeii-landmark-isis.ts";
 import {
   CASTELLUM_TOP, FAUN_TOP, GATE_TOP, WORKSHOP_TOP,
   drawBakery, drawCastellumAquae, drawCityGate, drawFullonica, drawHouseOfTheFaun, drawThermopolium,
@@ -210,15 +213,14 @@ const QUADRIPORTICUS: MapLandmark = {
 };
 
 const TEMPLE_OF_ISIS: MapLandmark = {
-  draw: drawTempleOfIsis, top: ISIS_TOP, noRoofName: true,
-  plan(_map, b, own) {
-    const { axis, width } = axisOf(b);
+  draw: drawTempleOfIsis, rings: () => [isisOuterRing()], bounds: () => isisBounds(), entry: () => isisEntry(), top: ISIS_TOP, noRoofName: true,
+  plan(_map, _b, own) {
+    const staff = romanStaffRooms(own, "Priests' Chamber").map((r) => ({ ...r, type: "custom", name: "" }));
     return {
-      floors: [[room("nave", "Sanctuary of Isis"), room("meeting", "Ekklesiasterion"), ...own.flat()]],
-      spare: cycle([["chapel", "Purgatorium"], ["storage", "Sacrarium"], ["bedroom", "Priests' Quarters"]]),
-      storeys: 1, eave: 3.8, axis, hall: { width: Math.min(7, width * 0.45), through: b.centre },
-      finish: pompeiiCivicFinish, what: "Temple of Isis: walled cult sanctuary rebuilt after the AD 62 earthquake",
-      fixtures: (frame) => templeFixtures(frame, "Isis"),
+      floors: [staff], spare: cycle([["custom", ""]]), storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 3.4,
+      axis: [Math.cos(ISIS_YAW), Math.sin(ISIS_YAW)], hall: { width: 5.5, through: isisPoint(0, 0) },
+      finish: pompeiiIsisFinish, what: "Temple of Isis (VIII.7.28): walled cult sanctuary rebuilt after the AD 62 earthquake",
+      fixtures: isisCutawayFixtures,
     };
   },
 };
