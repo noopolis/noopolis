@@ -217,7 +217,7 @@ const TEMPLE_OF_ISIS: MapLandmark = {
   plan(_map, _b, own) {
     const staff = romanStaffRooms(own, "Priests' Chamber").map((r) => ({ ...r, type: "custom", name: "" }));
     return {
-      floors: [staff], spare: cycle([["custom", ""]]), storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 3.4,
+      floors: [staff], spare: cycle([["custom", ""]]), storeys: 1, fill: false, openFloors: [0], noStubs: true, eave: 1.55,
       axis: [Math.cos(ISIS_YAW), Math.sin(ISIS_YAW)], hall: { width: 5.5, through: isisPoint(0, 0) },
       finish: pompeiiIsisFinish, what: "Temple of Isis (VIII.7.28): walled cult sanctuary rebuilt after the AD 62 earthquake",
       fixtures: isisCutawayFixtures,

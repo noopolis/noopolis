@@ -61,7 +61,7 @@ function makeContext(m: CitySolids, cutaway: boolean, toPt2: (uM: number, vM: nu
     },
     lamp: (uM: number, yM: number, vM: number): void => {
       const [x, z] = toPt2(uM, vM);
-      m.box(x, baseY + yM / M, z, 0.14 / M, 0.16 / M, 0.14 / M, ISIS_MAT.flame, yaw);
+      m.box(x, baseY + yM / M, z, 0.10 / M, 0.12 / M, 0.10 / M, ISIS_MAT.flame, yaw);
     },
   };
 }

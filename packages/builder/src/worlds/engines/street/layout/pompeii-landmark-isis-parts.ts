@@ -169,7 +169,7 @@ function drawWallSegment(ctx: IsisCtx, w: IsisWallDef, mid: number, len: number,
   put(baseYM, plinth, plinthMat);
   if (midTop > plinth) put(baseYM + plinth, midTop - plinth, mainMat);
   if (hM > midTop) put(baseYM + midTop, hM - midTop, ISIS_MAT.plaster);
-  if (!ctx.cutaway && w.kind === "perimeter") put(baseYM + hM - 0.16, 0.20, ISIS_MAT.limestone, 0.08);
+  if (!ctx.cutaway && w.kind === "perimeter") put(baseYM + hM - 0.34, 0.16, ISIS_MAT.limestone, 0.08);
 }
 
 function drawDoorJambs(ctx: IsisCtx, w: IsisWallDef, t: IsisThresholdDef, wallH: number): void {

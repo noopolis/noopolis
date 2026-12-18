@@ -186,7 +186,7 @@ describe("Temple of Isis (VIII.7.28) and Pompeii sacred/public authenticity guar
     solids.tag("temple-of-isis");
     drawTempleOfIsis(solids, map, isis);
 
-    const finishes = new Set(solids.faces.map((f) => f.paint.finish).filter((id): id is number => id !== undefined));
+    const finishes = new Set(solids.faces.map((f) => f.paint.finish).filter((id) => id !== undefined));
     // Must carry multiple distinct surface finishes (tuff, brick, plaster, marble, cocciopesto, tesserae, terracotta, timber, bronze, limestone).
     expect(finishes.size).toBeGreaterThanOrEqual(9);
 

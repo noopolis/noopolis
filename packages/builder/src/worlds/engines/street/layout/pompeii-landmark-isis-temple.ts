@@ -68,14 +68,25 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
   ctx.box(-4.52, py, 1.55, 1.28, 1.05, 0.56, ISIS_MAT.marble);
   ctx.box(-4.52, py + 1.05, 0, 1.34, 0.28, 3.74, ISIS_MAT.marble);
   ctx.box(-4.52, py + 1.33, 0, 1.40, 0.10, 3.82, ISIS_MAT.marbleShade);
+  // Sculpted Cult Statue of Isis (MANN inv. 976): draped marble chiton, connected raised right arm with bronze sistrum, solar-disk diadem
   const sy = py + 1.43;
-  ctx.box(-4.48, sy, 0, 0.62, 0.18, 0.62, ISIS_MAT.marble);
+  ctx.box(-4.48, sy, 0, 0.62, 0.16, 0.62, ISIS_MAT.marble);
   ctx.lathe(-4.48, 0, [
-    [0.24, sy + 0.18], [0.21, sy + 0.68], [0.23, sy + 1.02], [0.18, sy + 1.24], [0.10, sy + 1.34], [0.13, sy + 1.52], [0.02, sy + 1.62],
-  ], 10, ISIS_MAT.stuccoWhite);
-  ctx.box(-4.30, sy + 0.92, 0, 0.12, 0.22, 0.36, ISIS_MAT.gold);
-  ctx.box(-4.26, sy + 1.02, 0.26, 0.14, 0.34, 0.08, ISIS_MAT.bronze);
-  ctx.box(-4.48, sy + 1.58, 0, 0.18, 0.14, 0.18, ISIS_MAT.gold);
+    [0.24, sy + 0.16], [0.22, sy + 0.64], [0.19, sy + 0.94], [0.23, sy + 1.18], [0.13, sy + 1.28], [0.09, sy + 1.36],
+    [0.125, sy + 1.48], [0.10, sy + 1.58], [0.02, sy + 1.63],
+  ], 12, ISIS_MAT.stuccoWhite);
+  // Draped Isis-knot collar band & gilded waist girdle flush against the draped marble mantle
+  ctx.lathe(-4.48, 0, [[0.236, sy + 1.04], [0.236, sy + 1.15]], 12, ISIS_MAT.gold);
+  // Connected right shoulder, upper arm, raised forearm & bronze sistrum rattle (MANN inv. 976 pose)
+  ctx.box(-4.42, sy + 1.06, 0.21, 0.13, 0.14, 0.18, ISIS_MAT.stuccoWhite);
+  ctx.box(-4.34, sy + 1.08, 0.28, 0.14, 0.24, 0.11, ISIS_MAT.stuccoWhite);
+  ctx.box(-4.32, sy + 1.30, 0.28, 0.05, 0.18, 0.05, ISIS_MAT.bronze);
+  ctx.box(-4.32, sy + 1.44, 0.28, 0.09, 0.14, 0.08, ISIS_MAT.gold);
+  // Left forearm holding gilded ankh beside hip
+  ctx.box(-4.38, sy + 0.86, -0.21, 0.12, 0.22, 0.11, ISIS_MAT.stuccoWhite);
+  ctx.box(-4.34, sy + 0.72, -0.22, 0.06, 0.16, 0.08, ISIS_MAT.gold);
+  // Slender gilded Isis lunar-disk & horns crown
+  ctx.lathe(-4.48, 0, [[0.06, sy + 1.62], [0.08, sy + 1.70], [0.05, sy + 1.76]], 8, ISIS_MAT.gold);
 
   // 7. South side exterior priest stair (6 limestone steps climbing west-to-east to south cella doorway)
   for (let i = 0; i < 6; i++) {
@@ -100,8 +111,13 @@ export function drawRaisedTemple(ctx: IsisCtx): void {
     const roofRing: Point2[] = [ctx.pt2(-5.58, -3.26), ctx.pt2(1.58, -3.26), ctx.pt2(1.58, 3.26), ctx.pt2(-5.58, 3.26)];
     ancientPedimentRoof(ctx.m, roofRing, ctx.pt(0, ey + 0.66, 0)[1], 1.46 / M, {
       roof: ISIS_MAT.terracotta, rib: ISIS_MAT.terracottaDark, gable: ISIS_MAT.stuccoWhite,
-      tympanum: ISIS_MAT.marble, gold: ISIS_MAT.gold, acroteria: true,
+      tympanum: ISIS_MAT.marble, acroteria: false,
     });
+    // Refined marble palmette acroteria at front/rear pediment apex and corners
+    for (const u of [-5.58, 1.58]) {
+      ctx.box(u, ey + 2.10, 0, 0.24, 0.34, 0.34, ISIS_MAT.marble);
+      for (const s of [-1, 1] as const) ctx.box(u, ey + 0.66, s * 3.28, 0.22, 0.26, 0.22, ISIS_MAT.marble);
+    }
   }
 }
 
@@ -125,7 +141,9 @@ export function drawPurgatorium(ctx: IsisCtx): void {
   // Subterranean sacred Nile water basin (turquoise water clearly visible in cutaway & through open doorway)
   ctx.box(4.78, basinBase, 4.20, 1.12, 0.08, 1.92, ISIS_MAT.marbleShade);
   ctx.box(4.78, basinBase + 0.08, 4.20, 0.98, 0.05, 1.74, ISIS_MAT.water);
-  ctx.lamp(5.32, 0.56, 3.42);
+  // Bronze tripod lampstand seated on the Purgatorium landing beside the stair
+  ctx.box(5.32, 0.18, 3.48, 0.22, 0.44, 0.22, ISIS_MAT.bronze);
+  ctx.lamp(5.32, 0.64, 3.48);
   // Exterior stucco pilasters, pedimented north entry gable & miniature terracotta roof (lifted in cutaway)
   if (ctx.cutaway) return;
   for (const u of [4.18, 5.22, 6.32, 7.22]) ctx.box(u, 0.18, 2.86, 0.22, 2.85, 0.14, ISIS_MAT.marble);
@@ -134,7 +152,7 @@ export function drawPurgatorium(ctx: IsisCtx): void {
   const pRing: Point2[] = [ctx.pt2(3.96, 2.92), ctx.pt2(7.44, 2.92), ctx.pt2(7.44, 5.48), ctx.pt2(3.96, 5.48)];
   ancientPedimentRoof(ctx.m, pRing, ctx.pt(0, 3.03, 0)[1], 0.82 / M, {
     roof: ISIS_MAT.terracotta, rib: ISIS_MAT.terracottaDark, gable: ISIS_MAT.stuccoWhite,
-    tympanum: ISIS_MAT.marble, acroteria: true,
+    tympanum: ISIS_MAT.marble, acroteria: false,
   });
 }
 
