@@ -56,6 +56,14 @@ describe("ancient material shaders and lifecycle", () => {
     expect(groundFragmentShader).toContain("cross(dFdx(world)*512.,dFdy(world)*512.)");
   });
 
+  it("draws Roman tegulae and imbrices on tagged terracotta and shallow Campanian roofs while keeping Rome/Athens terraces", () => {
+    expect(sceneFragmentShader).toContain("vec3 ancientRoofTiles(vec3 base, vec3 p, vec3 N)");
+    expect(sceneFragmentShader).toContain("ink=ancientRoofTiles(ink,lightPoint,N)");
+    expect(sceneFragmentShader).toContain("float imbrexCrest");
+    expect(sceneFragmentShader).toContain("if ((pitched && terracotta) || (ancientMaterial > 2.5 && N.y > 0.65 && terracotta))");
+    expect(sceneFragmentShader).toContain("if (N.y >= 0.992 && terracotta)");
+  });
+
   it("allocates ancientTile lazily only when an ancient city profile is active and disposes it cleanly", () => {
     const materials = new SceneMaterials();
     const ground = materials.ground(false);

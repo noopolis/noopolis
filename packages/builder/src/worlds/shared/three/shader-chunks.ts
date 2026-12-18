@@ -231,7 +231,7 @@ void main(){
     vec3 n=abs(N);
     vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
     ink=faceFinish(ink,finish,uv,length(fwidth(uv)));
-    if(finish==${ancientFinishId.terracotta}.) ink=ancientModelSurface(ink,lightPoint,N);
+    if(finish==${ancientFinishId.terracotta}.) ink=ancientRoofTiles(ink,lightPoint,N);
   }
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
 #endif

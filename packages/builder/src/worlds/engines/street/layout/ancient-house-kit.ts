@@ -109,7 +109,7 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
     }
     for (const t of [a,z,b]) {
       m.box(u,0,t,.48,.23,.48,stone);
-      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 16 : 6);
+      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 16 : 10);
       if (rich) {
         course(m,u,.23,t,.228,.2,.11,stone);
         course(m,u,.34,t,.194,.181,.96,red);
