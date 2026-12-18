@@ -4,7 +4,7 @@ import { course } from "./ancient-shop-kit.ts";
 import type { HousePlan } from "./ancient-house-plan.ts";
 import { nearestOnRing } from "./city-map-plane.ts";
 
-const tuff = ["#928374","#958778","#837765","#a19581"];
+const tuff = ["#928374","#958778","#837765"];
 const brick = ["#995641","#ae6650","#c47855"];
 export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
   for (const [from,id,x,z,w] of plan.doors) {
@@ -26,7 +26,7 @@ export function entryPiers(m: CitySolids,plan: HousePlan,mixed: boolean): void {
         const y = i*.33;
         if (mixed && i%2) {
           for (let j=0;j<4;j++) block(u,y+.082*j,0,.39,.069,.37,brick[(j+i)%3]!);
-        } else block(u,y,0,.38,.319,.36,tuff[(i+side+4)%4]!);
+        } else block(u,y,0,.38,.319,.36,tuff[(i+side+6)%tuff.length]!);
       }
       if (w>2.3) continue;
       // Open leaves sit along the passage. Dark studs hold two rails against vertical planks.
@@ -73,18 +73,31 @@ export function floorBorder(m: CitySolids,x: number,z: number,w: number,d: numbe
   }
 }
 
-// The terrain seats a level house on the highest point of its plot. Bridge the drop at each entrance.
+// The terrain seats a level house on the highest point of its plot. Bridge the drop at each entrance
+// with stacked non-overlapping tuff slabs capped to leave the sidewalk clear.
 export function entranceSteps(m: CitySolids,plan: HousePlan,drop: (x: number,z: number) => number): void {
   for (const [from,id,x,z,w] of plan.doors) {
     if (from !== "street") continue;
     const {at,normal:[u,v]} = nearestOnRing([x,z],plan.plot);
     const fall = drop(at[0]+u*.28,at[1]+v*.28);
     if (fall < .1) continue;
-    const count = Math.ceil(fall/.19), tread = Math.min(.3,1.56/count);
+    const count = Math.min(12,Math.max(1,Math.ceil(fall/.2)));
+    const tread = Math.min(.26,.78/count);
+    const half = (w+.12)/2;
+    // Along-wall tangent paired with outward normal (u, v).
+    const tx = v, tz = -u;
+    const p = (s: number,d: number,y: number): [number,number,number] => [at[0]+tx*s+u*d,y,at[1]+tz*s+v*d];
     m.tag(plan.id+"/"+id+"/steps");
     for (let i=0;i<count;i++) {
-      const d = (i+.5)*tread, y = -fall*i/count;
-      m.box(at[0]+u*d,-fall-.25,at[1]+v*d,w+.12,y+fall+.25,tread+.008,tuff[i%4]!,Math.atan2(u,-v));
+      const yTop = -fall*i/count;
+      const yBot = i === count-1 ? -fall-.25 : -fall*(i+1)/count;
+      const dFront = (i+1)*tread;
+      const paint = tuff[i%tuff.length]!;
+      // Open-back slab (+0 face against wall omitted) avoids z-fighting against the opus incertum plinth.
+      m.face([p(-half,0,yTop),p(half,0,yTop),p(half,dFront,yTop),p(-half,dFront,yTop)],paint,1);
+      m.face([p(-half,dFront,yBot),p(half,dFront,yBot),p(half,dFront,yTop),p(-half,dFront,yTop)],paint,.85);
+      m.face([p(-half,0,yBot),p(-half,dFront,yBot),p(-half,dFront,yTop),p(-half,0,yTop)],paint,.73);
+      m.face([p(half,dFront,yBot),p(half,0,yBot),p(half,0,yTop),p(half,dFront,yTop)],paint,.9);
     }
   }
 }

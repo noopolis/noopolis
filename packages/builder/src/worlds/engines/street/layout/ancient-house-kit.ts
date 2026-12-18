@@ -4,7 +4,7 @@ import {
 } from "../../../shared/layout/index.ts";
 import { courtOpening, rectangle, type HouseDoor, type HousePlan, type HouseRoom } from "./ancient-house-plan.ts";
 import { bakery, course, jar, salesBench, sideBench, shopThreshold, shrine } from "./ancient-shop-kit.ts";
-import { boxOf, nearestOnRing } from "./city-map-plane.ts";
+import { boxOf, nearestOnRing, pointInRing } from "./city-map-plane.ts";
 import type { Point3 } from "./street-path-types.ts";
 
 export interface HouseFinish {
@@ -21,6 +21,46 @@ const stone = "#c9b191", wood = "#73432d", ivory = "#f4e3bf", red = "#9e3824", d
 const wallPoint = ([x,z]: Point2,y: number): Point3 => [x,y,z];
 function paving(m: CitySolids,rings: Point2[][],y: number,paint: Material): void {
   for (const tri of earClip(keyhole(rings))) m.face(tri.map(p => wallPoint(p,y)),paint);
+}
+
+const signedArea2 = (ring: readonly Point2[]): number =>
+  ring.reduce((sum, p, i) => { const q = ring[(i + 1) % ring.length]!; return sum + p[0] * q[1] - q[0] * p[1]; }, 0);
+const cross2 = (a: Point2, b: Point2, c: Point2): number =>
+  (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+const segCross = (a: Point2, b: Point2, c: Point2, d: Point2): boolean =>
+  cross2(a, b, c) * cross2(a, b, d) < -1e-12 && cross2(c, d, a) * cross2(c, d, b) < -1e-12;
+const inSector = (prev: Point2, v: Point2, next: Point2, t: Point2): boolean =>
+  cross2(prev, v, next) >= 0
+    ? cross2(prev, v, t) > 1e-10 && cross2(v, next, t) > 1e-10
+    : !(cross2(prev, v, t) <= -1e-10 && cross2(v, next, t) <= -1e-10);
+
+// Bridges multiple compluvium holes into the plot polygon using only interior-visible bridges, avoiding
+// self-crossing triangles when two openings sit inside the same house plot.
+function bridgeRoofHoles(outer: readonly Point2[], rawHoles: readonly (readonly Point2[])[]): Point2[] {
+  let merged: Point2[] = signedArea2(outer) >= 0 ? [...outer] : [...outer].reverse();
+  const holes = rawHoles.filter((h) => h.length >= 3)
+    .map((h) => (signedArea2(h) <= 0 ? [...h] : [...h].reverse()))
+    .sort((a, b) => Math.max(...b.map((p) => p[0])) - Math.max(...a.map((p) => p[0])));
+  for (const hole of holes) {
+    const start = hole.reduce((best, p, i) => (p[0] > hole[best]![0] ? i : best), 0);
+    const m = hole[start]!, hPrev = hole[(start + hole.length - 1) % hole.length]!, hNext = hole[(start + 1) % hole.length]!;
+    const allEdges: [Point2, Point2][] = [merged, ...holes].flatMap((ring) =>
+      ring.map((p, i): [Point2, Point2] => [p, ring[(i + 1) % ring.length]!]));
+    const order = merged.map((_, i) => i)
+      .sort((i, j) => Math.hypot(merged[i]![0] - m[0], merged[i]![1] - m[1]) - Math.hypot(merged[j]![0] - m[0], merged[j]![1] - m[1]));
+    const valid = (i: number): boolean => {
+      const v = merged[i]!, prev = merged[(i + merged.length - 1) % merged.length]!, next = merged[(i + 1) % merged.length]!;
+      if (!inSector(prev, v, next, m) || !inSector(hPrev, m, hNext, v)) return false;
+      if (allEdges.some(([c, d]) => segCross(m, v, c, d))) return false;
+      const mid: Point2 = [(m[0] + v[0]) / 2, (m[1] + v[1]) / 2];
+      return pointInRing(mid, outer) && holes.every((other) => !pointInRing(mid, other));
+    };
+    const at = order.find(valid) ?? order.find((i) => allEdges.every(([c, d]) => !segCross(m, merged[i]!, c, d)));
+    if (at === undefined) continue;
+    const around = [...hole.slice(start), ...hole.slice(0, start), m];
+    merged = [...merged.slice(0, at + 1), ...around, merged[at]!, ...merged.slice(at + 1)];
+  }
+  return merged;
 }
 
 function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,openings: HouseDoor[],
@@ -40,7 +80,7 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
     const solid = (a: number,b: number): void => {
       if (b-a < .001) return;
       if (exterior) {
-        if (!base) band(a,b,base-3,base+.05,"#a19581");
+        if (!base) band(a,b,base-6.5,base+.05,"#a19581");
         band(a,b,base+(base ? 0 : .05),base+.84,"#ad5136");
         band(a,b,base+.84,top,paint);
         band(a,b,top-.25,top,wood,-.018);
@@ -74,7 +114,7 @@ function walls(m: CitySolids,ring: Point2[],id: string,base: number,top: number,
       if (b<=from) continue;
       solid(from,a);
       const lintel = base+(exterior ? 2.72 : 2.56);
-      if (exterior && !base) band(Math.max(a,from),b,-3,0,"#a19581");
+      if (exterior && !base) band(Math.max(a,from),b,-6.5,0,"#a19581");
       band(Math.max(a,from),b,lintel,top,paint);
       if (!exterior) band(Math.max(a,from),b,lintel,lintel+.14,wood,.012);
       from = b;
@@ -109,11 +149,14 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
     }
     for (const t of [a,z,b]) {
       m.box(u,0,t,.48,.23,.48,stone);
-      course(m,u,.23,t,.189,.147,h-.72,ivory,rich ? 16 : 6);
       if (rich) {
-        course(m,u,.23,t,.228,.2,.11,stone);
-        course(m,u,.34,t,.194,.181,.96,red);
-        course(m,u,h-.63,t,.15,.23,.14,stone);
+        // Non-overlapping stacked 16-sided courses prevent sleeve-vs-shaft z-fighting on painted peristyle columns.
+        course(m,u,.23,t,.228,.2,.11,stone,16);
+        course(m,u,.34,t,.192,.178,.96,red,16);
+        course(m,u,1.3,t,.178,.15,h-1.93,ivory,16);
+        course(m,u,h-.63,t,.15,.23,.14,stone,16);
+      } else {
+        course(m,u,.23,t,.189,.147,h-.72,ivory,6);
       }
       m.box(u,h-.49,t,.46,.26,.46,ivory);
     }
@@ -133,11 +176,11 @@ function court(m: CitySolids,[l,r,a,b]: Rect, garden: boolean, h: number, rich: 
   }
   if (garden && rich) {
     m.box(x,.06,b-.36,1.58,.74,.72,stone);
+    m.box(x,h-.35,a,w,.11,.32,ivory);
     for (const sign of [-1,1]) {
-      m.box(x+sign*w/4,h-.35,a,w/2,.11,.32,ivory);
       const u = x+sign*w*.16;
-      course(m,u,.07,a,.194,.151,h-.56,ivory);
-      course(m,u,.07,a,.199,.19,1.18,red);
+      course(m,u,.07,a,.196,.181,1.18,red,16);
+      course(m,u,1.25,a,.181,.151,h-1.74,ivory,16);
       m.box(u,h-.49,a,.45,.26,.45,ivory);
     }
     shrine(m,x,.8,b-.36,1.48);
@@ -219,10 +262,18 @@ export function drawHouse(plan: HousePlan,finish: HouseFinish,detail: boolean): 
     if (finish.storey) walls(m,plan.plot,plan.id+"/upper",finish.storey,h+.38,external.filter(d => d[0] === "balcony" || d[0] === "landing"),finish,true);
     m.tag(plan.id+"/roof");
     const holes = courts.map(({opening}) => rectangle(opening));
-    for (const tri of earClip(keyhole([plan.plot,...holes]))) {
-      const roof = tri.map(p => wallPoint(p,h+(holes.some(r => r.includes(p)) ? 0 : .38)));
-      m.face(roof,"#b55d3b");
-      m.face(roof.map(([x,y,z]) => [x,y-.05,z]),wood,.81);
+    const deck = holes.length ? bridgeRoofHoles(plan.plot, holes) : plan.plot;
+    for (const tri of earClip(deck)) {
+      const top = tri.map(p => wallPoint(p, h + .38));
+      m.face(top, "#b55d3b");
+      m.face(top.map(([x, , z]): Point3 => [x, h, z]).reverse(), wood, .81);
+    }
+    for (const { opening: [l, r, n, f] } of courts) {
+      const rim: Point2[] = [[l, n], [r, n], [r, f], [l, f]];
+      for (let i = 0; i < 4; i++) {
+        const a = rim[i]!, b = rim[(i + 1) % 4]!;
+        m.face([wallPoint(b, h), wallPoint(a, h), wallPoint(a, h + .38), wallPoint(b, h + .38)], "#b55d3b", .84);
+      }
     }
   } else {
     for (const [,id,x,z,w] of external) {
