@@ -75,9 +75,9 @@ export function* prepareStreetOpening(canvas: HTMLCanvasElement, space: HTMLElem
     if (layoutReady) yield layoutReady;
     const city = yield* scene;
     const navigation = streetNavigation(city, project);
-    playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
-    yield;
     openingDaylight(project);
+    yield;
+    playback = streetLive(canvas, city, project, navigation.resolve, createStreetWalkers(city, project));
     yield;
     const floor = yield* openingFloor(city, project, ui, space);
     yield* loadSceneInSteps(painter, warm, city.mesh, floor.openingMesh);
