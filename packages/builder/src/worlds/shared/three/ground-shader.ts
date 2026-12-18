@@ -15,6 +15,8 @@ import { canalChunk, waterChunk } from "./water-chunks.ts";
 
 export const groundFloats = 7;
 export const groundLayout = [["position", 3], ["color", 3], ["surface", 1]] as const;
+// On terrain, negative surface values encode partial water coverage. The
+// tint interpolates in the mesh, and the reflection must fade with it.
 export const terrainGroundFloats = 10;
 export const terrainGroundLayout = [["position", 3], ["color", 3], ["surface", 1], ["normal", 3]] as const;
 
@@ -42,14 +44,16 @@ in float surface;${withNormals ? "\nin vec3 normal;" : ""}
 uniform mat4 projectionMatrix;
 uniform mat4 modelMatrix;
 out vec3 albedo;
-out vec3 world;${withNormals ? "\nout vec3 vNormal;" : ""}
+out vec3 world;${withNormals ? "\nout vec3 vNormal;\nout float waterCoverage;" : ""}
 out float wheelOffset;
 flat out float code;
 flat out vec2 grain;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
-  code=floor(surface);
+  code=floor(surface);${withNormals ? `
+  waterCoverage=code==1.?1.:0.;
+  if(surface<0.){code=2.;waterCoverage=-surface;}` : ""}
   float angle=fract(surface)*3.14159265;
   grain=vec2(cos(angle),sin(angle));
   wheelOffset=16.;
@@ -73,7 +77,7 @@ export const groundTerrainVertexShader = buildGroundVertex(true);
 function buildGroundFragmentShader(withNormals: boolean, detailed: boolean): string {
   return `precision highp float;
 in vec3 albedo;
-in vec3 world;${withNormals ? "\nin vec3 vNormal;" : ""}
+in vec3 world;${withNormals ? "\nin vec3 vNormal;\nin float waterCoverage;" : ""}
 in float wheelOffset;
 flat in float code;
 flat in vec2 grain;
@@ -314,7 +318,11 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     lit*=clamp(relief,.72,1.28);
   }` : ""}
   vec2 lamp=lightAt(world);
-  if(code>.5&&code<1.5){
+  if(code>.5&&code<1.5${withNormals ? "||waterCoverage>0." : ""}){${withNormals ? `
+    // Preserve the actual ground lighting under partial reflections. A
+    // replacement colour would disagree with the adjacent dry triangle.
+    vec3 dry=lit;
+    if(code!=1.) lit=sunShade(albedo*.98,vec3(0.,1.,0.),true,shadowVis);` : ""}
     if(sunShadowParams.x>=-0.5){
       if(streetFinish){
         float bank=1.-step(.5/255.,abs(albedo.g-quayGreen));
@@ -330,7 +338,8 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
       // Water takes none of the light the lamps throw on the ground: it stays dark and mirrors the lights themselves.
       lit+=lampLight(mirrored(p,px,world.y))*nightGlow;
       lamp=vec2(0.);
-    }
+    }${withNormals ? `
+    if(code!=1.) lit=mix(dry,lit,waterCoverage);` : ""}
   }
   lit+=c*(lampLight(lamp)+responseLight(world))*nightGlow;
   // Roll off strong glints and lamplight after lighting, retaining the colour of the stone.

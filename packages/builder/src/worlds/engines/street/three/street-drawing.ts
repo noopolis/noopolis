@@ -4,7 +4,7 @@ import type { CityMesh, TrafficItem } from "../../../shared/three/index.ts";
 import { societyOutfits, transportKindIds, transportKindOf } from "@noopolis/model";
 import type { CharacterDressing, FurnitureDressing, HouseType, NetworkDressing, PlaceDressings, Society, TransportDressing, TransportKindId, TransportNetwork, VehicleModel } from "@noopolis/model";
 import { liveBodyLooks, skins, finishSteps, type WorkSteps } from "../../../core/index.ts";
-import { cityBackdrop, shellPaint } from "./city-backdrop.ts";
+import { cityBackdropSteps, shellPaint } from "./city-backdrop.ts";
 import { collectLandmarkNightEffectsInSteps, type DrawnLandmarkEffect } from "./city-landmark-effects.ts";
 import { trainShedBodiesInSteps } from "./city-train-sheds.ts";
 import { cityMapFor } from "../layout/city-map-crop.ts";
@@ -22,6 +22,7 @@ import type { NeighborhoodLayout, StreetScene } from "../layout/street-scene.ts"
 // A real-map scene also carries the map buildings one may look into, its train sheds, and landmark night effects.
 export type DrawnStreetScene = StreetScene<CityMesh> & {
   visits?: MapVisits;
+  panBounds?: StreetScene["bounds"];
   sheds?: TrafficItem[];
   landmarkEffects?: DrawnLandmarkEffect[];
 };
@@ -44,7 +45,11 @@ function* drawnSceneSteps(scene: StreetScene): WorkSteps<DrawnStreetScene> {
   if (drawn.mapSkip && drawn.mapCity) {
     yield;
     const map = cityMapFor(drawn.mapCity, drawn.mapArea);
-    const city = drawn.mapCity, overview = cityOverview(city), backdrop = cityBackdrop(map, drawn.mapSkip, { interiors: drawn.mapInteriors });
+    const city = drawn.mapCity, overview = cityOverview(city);
+    const backdrop = yield* cityBackdropSteps(map, drawn.mapSkip, {
+      framed: !!(overview || drawn.frame || drawn.mapArea), interiors: drawn.mapInteriors,
+    });
+    if (backdrop.extent) drawn.panBounds = [...backdrop.extent];
     // A paged city's world sits on its working map, the rest of the city streamed in around it (city-paged-backdrop.ts).
     drawn.mesh.backdrop = overview
       ? pagedBackdrop(backdrop, map, { city, overview, working: workingPageKeys(city), loadPage: (key) => loadCityPage(city, key) })

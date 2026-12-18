@@ -8,7 +8,7 @@ import { pompeiiTerrain } from "./pompeii-dtm.ts";
 import { readFile } from "node:fs/promises";
 import { inflateSync } from "node:zlib";
 import { CITY_UNIT, insideRing, type CityProjection } from "@noopolis/model";
-import { encodeHorizon, type CityHorizonFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
+import { encodeHorizon, encodeRun, type CityHorizonFile } from "../src/worlds/engines/street/layout/city-map-format.ts";
 import { bakePompeiiAgerFeatures } from "./city-map-bake-pompeii-ager.ts";
 
 interface DecodedPng { width: number; height: number; bpp: number; data: Uint8Array }
@@ -146,6 +146,23 @@ const AD79_SARNO_LATLON: readonly (readonly [number, number])[] = [
   [40.7375, 14.4775],
 ];
 
+const sarnoHalfWidth = (t: number): number => 62 + 42 * t;
+
+// Use the same reconstructed channel and widening as the carved bed. The
+// width is finer than the regional grid, so render its two banks explicitly.
+export function sarnoBanks(proj: CityProjection): number[] {
+  const line = AD79_SARNO_LATLON.map(([lat, lon]) => proj.project(lat, lon));
+  const bank = (side: number) => line.map(([x, z], i): [number, number] => {
+    const a = line[Math.max(0, i - 1)]!, b = line[Math.min(line.length - 1, i + 1)]!;
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const scale = side * sarnoHalfWidth(i / (line.length - 1)) / (CITY_UNIT * Math.hypot(dx, dz));
+    return [x - dz * scale, z + dx * scale];
+  });
+  const result: number[] = [];
+  encodeRun([...bank(1), ...bank(-1).reverse()], result);
+  return result;
+}
+
 // Pre-AD 79 Mount Vesuvius / Monte Somma summit (Cioni, Santacroce & Sbrana 1999, Fig. 12: ~1,900 m ASL).
 export const VESUVIUS_PRE79_LAT = 40.8225;
 export const VESUVIUS_PRE79_LON = 14.4265;
@@ -245,7 +262,7 @@ export async function bakePompeiiTerrainAndHorizon(
 
       // Carve the attested AD 79 Sarno River channel & lagoon across the southern plain to the Bay of Naples estuary.
       const { dist: dRivU, tNorm: rivT } = distToPolyline(x, z, sarnoPts);
-      const rivHalfM = 62 + 42 * rivT; // continuous ~124 m channel widening to ~208 m at the navigable AD 79 estuary
+      const rivHalfM = sarnoHalfWidth(rivT); // continuous ~124 m channel widening to ~208 m at the navigable AD 79 estuary
       const dRivM = dRivU * CITY_UNIT;
       let isRiver = false;
       if (dRivM < rivHalfM * 2.4 && distVesM > 5600) {
@@ -287,6 +304,6 @@ export async function bakePompeiiTerrainAndHorizon(
     return !insideRing([x, z], outline) && distToRing(x, z, outline) > 10;
   };
   const features = bakePompeiiAgerFeatures(proj, isBuildableLand);
-  const horizon: CityHorizonFile = { ...encodeHorizon(hBounds, hCols, hRows, metres, biomes), features };
+  const horizon: CityHorizonFile = { ...encodeHorizon(hBounds, hCols, hRows, metres, biomes), features, river: sarnoBanks(proj) };
   return { terrain, horizon };
 }

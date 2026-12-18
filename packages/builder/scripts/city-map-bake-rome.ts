@@ -1,6 +1,7 @@
 // Deterministically bakes Imperial Rome (AD 320) into packages/registry/cities/rome/map.json and settled.json
 // using the exact CityMapFile format shared by all real-city worlds. Run:
 //   node --conditions=noopolis-source packages/builder/scripts/city-map-bake-rome.ts
+import { countryside } from "./city-map-bake-countryside.ts";
 import { readFile, writeFile } from "node:fs/promises";
 import { cityProjection, parseCityAreas, parseCityDefinition } from "@noopolis/model";
 import {
@@ -71,6 +72,7 @@ const file: CityMapFile = {
   stops: { kind: [], name: [], points: [] },
   furniture: { kind: [], points: [] },
   barriers: { kind: [], points: [] },
+  horizon: await countryside("rome"),
   terrain: { cols: terrain.cols, rows: terrain.rows, heights: terrain.heights },
 };
 

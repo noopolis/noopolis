@@ -115,6 +115,8 @@ export interface CityHorizonFile {
   heights: number[];
   // RLE pairs [value, count, ...]: 0=plain, 1=sea, 2=river, 3=foothill/vineyard, 4=forest/scrub, 5=rock/ash, 6=cliff.
   biomes: number[];
+  // Surveyed or reconstructed river polygon, one encoded run, draped over the regional heightfield.
+  river?: number[];
   // Optional rural/suburban countryside features (roads, centuriated parcels, villas, tombs, port, orchards).
   features?: CityHorizonFeaturesFile;
 }
