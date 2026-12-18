@@ -212,6 +212,15 @@ export function buildHorizonDraw(map: CityMap, hz = map.horizon): HorizonDraw | 
         color = mix(local, styled.color, blend);
         if (edgeDist < 32) surface = landSurface;
       }
+      // Stop individual field colours before the outer triangles stretch over kilometres.
+      if (hasFeatures && biomes[idx] !== 1) {
+        const cells = Math.min(c, r, cols - 1 - c, rows - 1 - r);
+        if (cells < 6) {
+          const t = cells / 6;
+          color = mix(PLAIN_LOW, color, t * t * (3 - 2 * t));
+          if (!cells) surface = Surface.grass;
+        }
+      }
       const o = idx * 4;
       colors[o] = color[0];
       colors[o + 1] = color[1];

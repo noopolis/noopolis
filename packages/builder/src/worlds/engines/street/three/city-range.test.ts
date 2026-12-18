@@ -51,3 +51,14 @@ test("Amsterdam keeps its existing bounds and pays for no horizon pass", () => {
   assert.equal(backdrop.extent, undefined);
   assert.equal(backdrop.horizon, undefined);
 });
+
+test("fields taper to one plain before the mesh extends beyond Pompeii", () => {
+  const map = cityMap("pompeii");
+  const vertices = cityBackdrop(map, new Set()).horizon!()!.vertices;
+  const [, east, , south] = map.horizon!.bounds;
+  const colours = new Set<string>();
+  for (let i = 0; i < vertices.length; i += terrainGroundFloats) {
+    if (vertices[i + 2] === south && vertices[i]! > 0 && vertices[i]! <= east) colours.add(vertices.subarray(i + 3, i + 6).join());
+  }
+  assert.equal(colours.size, 1, "individual fields would stretch into long stripes");
+});
