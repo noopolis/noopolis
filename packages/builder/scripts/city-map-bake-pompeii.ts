@@ -1,4 +1,4 @@
-// Bakes Pompeii (AD 79) from local PBMP / P-LOD (CC0 1.0) and OpenStreetMap (ODbL) extracts into:
+// Bakes Pompeii (AD 79) from local PBMP / P-LOD (CC BY) and OpenStreetMap (ODbL) extracts into:
 //   packages/registry/cities/pompeii/{areas.geo.json,city.json,map.json,settled.json}
 // Run: node --conditions=noopolis-source packages/builder/scripts/city-map-bake-pompeii.ts
 import { mkdir, writeFile } from "node:fs/promises";
@@ -340,7 +340,7 @@ appendSuburbanGateWays(proj, bounds, (p) => insideRing(p, outline), ways, buildi
 const { terrain, horizon } = await bakePompeiiTerrainAndHorizon(demDir, proj, bounds, outline);
 const file: CityMapFile = {
   version: CITY_MAP_VERSION,
-  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC0 1.0); Gazetteer: Pleiades (CC-BY 3.0); Elevation: AWS Open Terrain / Copernicus DEM",
+  attribution: "Map data © OpenStreetMap contributors (ODbL); Pompeii GIS: PBMP / P-LOD (CC BY); Gazetteer: Pleiades (CC-BY 3.0); Elevation: TINITALY 1.1 (Tarquini et al. 2023, CC BY 4.0), AWS Terrain Tiles (EU-DEM / SRTM)",
   unit: CITY_UNIT,
   origin: POMPEII_ORIGIN,
   outline: [],

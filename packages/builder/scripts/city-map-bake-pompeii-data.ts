@@ -1,4 +1,4 @@
-// Parsers and geometry helpers for baking Pompeii AD 79 from open PBMP / P-LOD (CC0 1.0)
+// Parsers and geometry helpers for baking Pompeii AD 79 from open PBMP / P-LOD (CC BY)
 // and OpenStreetMap (ODbL) extracts into packages/registry/cities/pompeii/.
 import { readFile } from "node:fs/promises";
 import { insideRing, type CityProjection, type LatLon } from "@noopolis/model";
