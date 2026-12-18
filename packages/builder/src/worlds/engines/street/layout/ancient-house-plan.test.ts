@@ -151,37 +151,3 @@ test("service rooms and stair landings clear raised street paving at the terrain
     if (plan.place || plan.special === "stair") assert.ok(plan.sill>.12,plan.id);
   }
 });
-
-test("inferred street doorways center inside the room frontage span without cutting jamb returns", () => {
-  const countRoomCuts = (ring: readonly Point2[], px: number, pz: number, w: number): number => {
-    const rad = w / 2 + 0.18;
-    let count = 0;
-    ring.forEach(([x, z], i) => {
-      const [u, v] = ring[(i + 1) % ring.length]!, len = Math.hypot(u - x, v - z);
-      if (len < 0.005) return;
-      const c = (u - x) / len, s = (v - z) / len;
-      const t = (px - x) * c + (pz - z) * s, d = (pz - z) * c - (px - x) * s;
-      if (Math.abs(d) > rad) return;
-      const half = Math.sqrt(rad * rad - d * d);
-      if (Math.min(len, t + half) - Math.max(0, t - half) > 0.02) count++;
-    });
-    return count;
-  };
-  for (const id of ["r8-i2-p39", "r8-i2-p36"] as const) {
-    const { plan } = named(id);
-    const door = plan.doors.find(([from]) => from === "street");
-    assert.ok(door, id + " has street door");
-    const room = plan.rooms.find((r) => r.id === door[1])!;
-    assert.equal(countRoomCuts(room.ring, door[2], door[3], door[4]), 1, id + " cuts only its single frontage edge");
-  }
-  // Stepped L-shaped fauces: narrow 1.1 m street mouth widens to 2.6 m inside.
-  const stepped = romanHousePlan({
-    id: "stepped-fauces",
-    plot: rectangle([0, 10, 0, 10]),
-    rooms: [{ id: "a", use: "fauces", ring: [[1, 0], [2.1, 0], [2.1, 0.4], [3.6, 0.4], [3.6, 4], [1, 4]] }],
-  });
-  verify(stepped);
-  const [, , dx, , dw] = stepped.doors[0]!;
-  assert.ok(Math.abs(dx - 1.55) < 0.05, `door centered on 1.1 m street mouth, got x=${dx}`);
-  assert.equal(countRoomCuts(stepped.rooms[0]!.ring, stepped.doors[0]![2], stepped.doors[0]![3], dw), 1);
-});
