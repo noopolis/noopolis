@@ -136,8 +136,12 @@ vec3 basoli(vec2 p,float s){
 float sharp(float cell,float pixel){return 1.-smoothstep(.25*cell,.9*cell,pixel);}
 ${streetUniforms}
 ${ancientUniforms}
+#ifndef MODERN_ONLY
 ${ancientGroundChunk}
+#endif
+#ifndef ANCIENT_ONLY
 ${pavingChunk}
+#endif
 ${waterChunk}
 ${canalChunk}
 // What the water at p mirrors of the lamp heads and accent windows on its banks.
@@ -176,9 +180,12 @@ void main(){
   float n=noise(p*1.7),fine=px<.06?mix(noise(p*23.),.5,smoothstep(.02,.06,px)):.5;
   float waveDx=0.,waveDz=0.,shade=.5;
 ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal/lenN:vec3(0.,1.,0.);" : "  vec3 rawN=cross(dFdx(world),dFdy(world));\n  float lenN=length(rawN);\n  vec3 groundN=lenN>1e-6?(rawN.y<0.?-rawN:rawN)/lenN:vec3(0.,1.,0.);"}
+#ifndef MODERN_ONLY
   if(ancientMaterial>.5&&!(code>.5&&code<1.5)){
     c=ancientGround(c,code,u,p,px,n,groundN);
-  }else if(code<.5){
+  }else
+#endif
+  if(code<.5){
     c*=.94+.08*n+.04*fine;
   }else if(code<1.5){
     // The small waves drift on the water's clock; the swells under them hold still.
@@ -213,7 +220,9 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     waveDx+=wake.x;
     waveDz+=wake.y;
     c=mix(c*(.9+.16*shade),vec3(.8,.84,.82),min(wake.z,.6));
-  }else if(code<2.5){
+  }
+#ifndef ANCIENT_ONLY
+  else if(code<2.5){
     float blades=noise(vec2(u.x*40.,u.y*6.));
     c*=.84+.22*n+.1*(fine-.5)+.08*(blades-.5)*sharp(.05,px);
   }else if(code<3.5){
@@ -302,6 +311,7 @@ ${withNormals ? "  float lenN=length(vNormal);\n  vec3 groundN=lenN>1e-6?vNormal
     c*=.88+.20*tone*s1+.04*n+.03*(fine-.5);
     c*=1.-.42*joint(b.z,.016,px)*sharp(.58,px);
   }
+#endif
   ${detailed ? `float obs=1.-smoothstep(.08,.30,px);
   vec3 surfN=vec3(0.,1.,0.);float surfRough=.85;
   // Generic sett and brick normal maps would emboss a second, rectangular grid across the lava.

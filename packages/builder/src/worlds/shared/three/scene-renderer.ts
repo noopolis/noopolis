@@ -30,18 +30,20 @@ import { LookPipeline } from "./look-pipeline.ts";
 import { MoonDisc } from "./moon-disc.ts";
 import { noteFrame } from "./quality.ts";
 
+export interface WarmHints { readonly terrain?: boolean; readonly sunken?: boolean; readonly ancient?: boolean; readonly portrait?: boolean }
+
 export interface SceneRenderer {
   paint(frame: SceneFrame, disableOcclusion?: boolean): void;
   surfaceAt(view: AxisView, x: number, y: number): Vec3 | null;
   // Sizes the drawing buffer (CSS pixels and the pixel ratio) without drawing.
   prepare(width: number, height: number, ratio: number): void;
-  // Compiles every program a frame may draw with; settles once they are linked. Where the browser links off the main
-  // thread (KHR_parallel_shader_compile) no frame then waits on a link. Draws nothing.
-  warm(): Promise<void>;
+  // Compiles every program this scene draws with; settles once they are linked. Draws nothing.
+  warm(hints?: WarmHints): Promise<void>;
   // Reads a small batch of warmed programs' uniforms (each program's first use), drawing nothing; true once all are done.
   use(): boolean;
-  // Puts a model's vertices on the GPU ahead of the first frame that draws it, drawing nothing on the canvas.
-  upload(vertices: Vertices): void;
+  // Puts a model's or horizon terrain's vertices on the GPU ahead of the first frame; warmAncient uploads the ancient masonry tile.
+  upload(vertices: Vertices, terrain?: boolean): void;
+  warmAncient(): void;
   // Whether the backdrop's night light is still going up to the GPU, a band of rows a frame: draw again while it is.
   uploading(): boolean;
   // GPU geometries and textures still held; zero after dispose.
@@ -337,15 +339,20 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
     },
     surfaceAt: (view, x, y) => sceneSurfacePoint(renderer, camera, list.slice(0, surfaceCount), view, x, y),
     prepare(width, height, ratio) { surface.resize(width, height, ratio); },
-    warm() {
+    warm(hints) {
       programs.clear(); pendingUse.length = 0;
       shadowPrepared = false;
-      for (const material of [materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
-        materials.model(true, "solid", 1, false, true), materials.surface("solid", 1, undefined, true), materials.surface("blend"),
-        materials.model(false, "depth"), materials.model(true, "depth"), materials.model(false, "blend"), materials.model(true, "blend"),
-        materials.ground(), materials.groundHole(), materials.groundSunken(), materials.groundTerrain(), materials.facade(), materials.weather(1), materials.weather(2),
-        ...sections.materials(materials.model(false, "solid"), 0), ...sections.materials(materials.facade(), 0),
-        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials)]) {
+      if (hints?.ancient !== undefined) materials.setSceneMode(hints.ancient);
+      const terrain = hints?.terrain, sunken = hints?.sunken ?? true, portrait = hints?.portrait ?? true;
+      const warmed: Material[] = [
+        materials.model(false, "solid"), materials.model(true, "solid"), materials.surface("solid"),
+        ...(portrait ? [materials.surface("solid", 1, undefined, true), materials.surface("blend")] : []),
+        ...(terrain !== true ? [materials.ground(), ...(sunken ? [materials.groundHole(), materials.groundSunken()] : [])] : []),
+        ...(terrain !== false ? [materials.groundTerrain()] : []),
+        materials.facade(), sections.materials(materials.model(false, "solid"), 0)[1]!,
+        trees.colour, trees.depth, ...sky.materials(), ...sun.materials(), ...moon.materials(), ...looks.warmMaterials(renderLook(), materials),
+      ];
+      for (const material of warmed) {
         const probe = fresh(new Mesh(empty, material));
         programs.add(probe);
         pendingUse.push(probe);
@@ -357,29 +364,22 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
         .then(() => { programs.clear(); });
     },
     use() {
-      // One warmed program per step through an empty scissor box: each reads its uniforms on first use,
-      // keeping every GPU round trip well below 50 ms even under heavy CPU contention; the shadow FBO
-      // allocates in one final step of its own.
+      // One warmed program per step through an empty scissor box so uniforms read without stalling, then the shadow FBO.
       const next = pendingUse.shift();
       if (next) {
-        useBatch.clear();
-        useBatch.add(next);
-        scissored(renderer, camera, useBatch);
-        useBatch.clear();
+        useBatch.clear(); useBatch.add(next); scissored(renderer, camera, useBatch); useBatch.clear();
         return false;
       }
-      if (!shadowPrepared) {
-        shadowPrepared = true;
-        sun.prepare();
-      }
+      if (!shadowPrepared) { shadowPrepared = true; sun.prepare(); }
       return true;
     },
-    upload(vertices) {
-      // Drawn once through an empty scissor box, which colours no pixel: three uploads a buffer the first time it draws it.
+    upload(vertices, terrain = false) {
       const probe = new Scene();
-      probe.add(fresh(new Mesh(whole(vertices), materials.model(false, "solid"))));
+      const geometry = terrain ? model(vertices, terrainGroundLayout).range(0, vertices.length / terrainGroundFloats) : whole(vertices);
+      probe.add(fresh(new Mesh(geometry, terrain ? materials.groundTerrain(renderLook() === "detailed") : materials.model(false, "solid"))));
       scissored(renderer, camera, probe);
     },
+    warmAncient() { materials.warmAncient(renderer); },
     // A band the last frame did not take up (it sampled no night light) or a shadow pass deferred off a tile-upload frame waits for the next frame.
     uploading: () => light.pending() || sun.pending(),
     memory: () => surface.memory(),
@@ -388,8 +388,7 @@ export function sceneRenderer(canvas: HTMLCanvasElement): SceneRenderer | null {
       for (const ranges of models.values()) ranges.release();
       models.clear();
       for (const tile of [...tiles.keys()]) dropTile(tile);
-      light.dispose();
-      idle.clear();
+      light.dispose(); idle.clear();
       for (const part of [bodies, dots, weather, sky, sun, moon, looks, canal, materials, sections, trees, props, groundBatches, empty]) part.dispose();
       programs.clear(); useBatch.clear(); pendingUse.length = 0;
       surface.dispose(scene);
