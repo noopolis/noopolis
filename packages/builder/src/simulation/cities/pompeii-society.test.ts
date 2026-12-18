@@ -26,6 +26,7 @@ const REQUIRED_FORUM_PLACE_IDS = [
   "vii-4-1-fortuna-augusta",
   "viii-1-3-temple-of-venus",
   "vii-12-18-lupanar",
+  "vii-5-17-thermopolium",
   "vii-9-33-thermopolium",
   "vii-2-33-thermopolium",
   "vii-2-20-bakery-priscus",

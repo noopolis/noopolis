@@ -18,7 +18,7 @@ const channels: Record<string, string> = {
 };
 
 const middaySpots: Record<string, string> = {
-  "regio-vii": "vii-9-33-thermopolium",
+  "regio-vii": "vii-5-17-thermopolium",
   "regio-viii": "vii-13-24-taberna-sabinus",
   "regio-vi": "vii-2-33-thermopolium",
   "regio-i": "thermopolium-placidus",
@@ -27,15 +27,15 @@ const middaySpots: Record<string, string> = {
 };
 const bathVenues = ["stabian-baths", "forum-baths", "palaestra-grande", "amphitheatre"] as const;
 const eveningVenues = [
-  "vii-9-33-thermopolium", "vii-2-33-thermopolium", "vii-12-15-caupona-paris",
+  "vii-5-17-thermopolium", "vii-9-33-thermopolium", "vii-2-33-thermopolium", "vii-12-15-caupona-paris",
   "vii-1-45-hospitium-sittius", "vii-13-24-taberna-sabinus", "vii-11-11-hospitium",
   "ix-2-25-caupona-thyrsus", "forum-pompeii", "thermopolium-placidus", "caupona-asellina",
 ] as const;
-const watchCheckpoints = ["forum-pompeii", "vii-13-24-taberna-sabinus", "vii-9-33-thermopolium", "vii-12-15-caupona-paris"] as const;
+const watchCheckpoints = ["forum-pompeii", "vii-5-17-thermopolium", "vii-13-24-taberna-sabinus", "vii-9-33-thermopolium"] as const;
 const fountainStops = ["castellum-aquae", "stabian-baths", "forum-baths", "fullonica-stephanus"] as const;
 const marketStops = [
-  "macellum", "vii-7-29-forum-holitorium", "building-of-eumachia", "vii-9-33-thermopolium",
-  "vii-2-33-thermopolium", "vii-9-55-fish-taberna", "vii-4-20-wine-taberna", "forum-pompeii",
+  "macellum", "vii-7-29-forum-holitorium", "building-of-eumachia", "vii-5-17-thermopolium",
+  "vii-9-33-thermopolium", "vii-2-33-thermopolium", "vii-9-55-fish-taberna", "vii-4-20-wine-taberna", "forum-pompeii",
 ] as const;
 const deliveryStops = [
   "bakery-modestus", "vii-2-20-bakery-priscus", "vii-2-3-bakery-proculus", "vii-12-13-bakery-sabinus",

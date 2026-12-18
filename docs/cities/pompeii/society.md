@@ -42,6 +42,7 @@ Place IDs for all added buildings encode the Fiorelli P-LOD address so they rema
 | `viii-3-32-comitium` | Comitium | VIII.3.32 | `urn:p-lod:id:r8-i3-p32` | Attested voting enclosure |
 | `viii-1-3-temple-of-venus` | Temple of Venus | VIII.1.3 | `urn:p-lod:id:r8-i1-p3` | Attested sanctuary (under repair in AD 79); binds near precinct until plan lane unhides parcel |
 | `vii-12-18-lupanar` | Lupanar of Africanus and Victor | VII.12.18 | `urn:p-lod:id:r7-i12-p18` | Attested building and managers (*CIL* IV 2258a); represented strictly as a staffed commercial workplace with no sexual content |
+| `vii-5-17-thermopolium` | Forum Baths Thermopolium | VII.5.17 | `urn:p-lod:id:r7-i5-p17` | Excavated entertainment/bar parcel beside the Forum Baths (aligned with housekit lane place ID) |
 | `vii-9-33-thermopolium` | Thermopolium by the Macellum | VII.9.33 | `urn:p-lod:id:r7-i9-p33` | Excavated shop/entertainment parcel (*Casa del Re di Prussia*); bar operation **modeled** from counter/type |
 | `vii-2-33-thermopolium` | Marble-Counter Thermopolium | VII.2.33 | `urn:p-lod:id:r7-i2-p33` | Excavated marble-counter food bar (*Bottega con poggiuolo di marmi*) |
 | `vii-12-15-caupona-paris` | Caupona and Hospitium of Paris | VII.12.15 | `urn:p-lod:id:r7-i12-p15` | Attested P-LOD title (`Caupona et hospitium of Paris`) |

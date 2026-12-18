@@ -106,7 +106,7 @@ export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
     address: "Via delle Terme, VII.6.3", plodUrn: "urn:p-lod:id:r7-i6-p3", mapAt: [40.750087, 14.483380],
     members: [
       ["Quintus", "A", "Priest of Apollo", "temple-of-apollo", "Walk", "Temple devotee", ["06:30", "15:30"]],
-      ["Tullia", "A", "Lamp-Oil Maker", "vii-4-24-oil-press", "Walk", "Household steward", ["06:45", "15:30"]],
+      ["Tullia", "A", "Thermopolium Keeper", "vii-5-17-thermopolium", "Walk", "Wine judge", ["13:30", "22:35"], "evening"],
       ["Felix", "A", "Forum Night Watchman", "vii-7-28-forum-watch", "Walk", "Night watchman", ["19:15", "23:35"], "night-watch"],
     ],
   },
