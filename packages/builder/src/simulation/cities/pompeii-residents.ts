@@ -1,33 +1,11 @@
 // Thirty-two Pompeian households (98 residents) bound to excavated P-LOD addresses across
 // Regiones I, II, V/VI, VII, VIII and IX: nineteen inside the Forum pilot district and thirteen
 // across the wider city. Attested vs modeled names are documented in docs/cities/pompeii/society.md.
-import { pompeiiForumHouseholds } from "./pompeii-residents-forum.ts";
-
-export type Stage = "A" | "E" | "S" | "C"; // Adult, Elder, Youth/Apprentice, Child
-export type ShiftKind = "day" | "evening" | "night-watch" | "night-carter";
-
-export type PompeiiResident = readonly [
-  given: string,
-  stage: Stage,
-  role: string,
-  place: string,
-  mode: "Walk" | "Cart" | "Horse",
-  trait: string,
-  shift?: readonly [string, string],
-  shiftKind?: ShiftKind,
-];
-
-export interface PompeiiHousehold {
-  id: string;
-  title?: string;
-  surname: string;
-  district: string;
-  address: string;
-  plodUrn: string;
-  mapAt: readonly [number, number];
-  salutatio?: true;
-  members: readonly PompeiiResident[];
-}
+import {
+  pompeiiForumHouseholds,
+  type PompeiiHousehold, type PompeiiResident, type ShiftKind, type Stage,
+} from "./pompeii-residents-forum.ts";
+export type { PompeiiHousehold, PompeiiResident, ShiftKind, Stage };
 
 export const pompeiiInterests: Readonly<Record<string, readonly [hobby: string, goal: string]>> = {
   "Forum orator": ["debating colonial decrees under the Forum colonnade", "win backing for the next aedile vote"],

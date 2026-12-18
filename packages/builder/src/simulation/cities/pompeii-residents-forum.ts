@@ -1,7 +1,32 @@
 // Nineteen Forum-district households (58 residents) bound to real excavated P-LOD addresses
 // inside lon 14.4822..14.4884, lat 40.7479..40.7512. Attested vs modeled names are documented
 // in docs/cities/pompeii/society.md.
-import type { PompeiiHousehold } from "./pompeii-residents.ts";
+
+export type Stage = "A" | "E" | "S" | "C"; // Adult, Elder, Youth/Apprentice, Child
+export type ShiftKind = "day" | "evening" | "night-watch" | "night-carter";
+
+export type PompeiiResident = readonly [
+  given: string,
+  stage: Stage,
+  role: string,
+  place: string,
+  mode: "Walk" | "Cart" | "Horse",
+  trait: string,
+  shift?: readonly [string, string],
+  shiftKind?: ShiftKind,
+];
+
+export interface PompeiiHousehold {
+  id: string;
+  title?: string;
+  surname: string;
+  district: string;
+  address: string;
+  plodUrn: string;
+  mapAt: readonly [number, number];
+  salutatio?: true;
+  members: readonly PompeiiResident[];
+}
 
 export const pompeiiForumHouseholds: readonly PompeiiHousehold[] = [
   {
