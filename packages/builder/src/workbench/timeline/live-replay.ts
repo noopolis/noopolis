@@ -6,7 +6,7 @@
 import * as React from "react";
 import { savedRunValue, putRunValue, openSessionRecorder, type ScannedTick, type SessionRecorder } from "../../simulation/live/index.ts";
 import { onMindEvent, setReplayTick, showProfileReplay } from "../shared/index.ts";
-import type { FrameReply, LogLine } from "./live-log.ts";
+import { keepFeed, type FrameReply, type LogLine } from "./live-log.ts";
 import { wallTicks } from "./events/index.ts";
 
 const LOG_KEPT = 4000, VOICES_KEPT = 2000, LOG_SHOWN = 80, VOICE_SHOWN_MS = 12000;
@@ -19,7 +19,7 @@ export function pastTick(targetMinute: number, liveTick: number, liveMinute: num
 }
 
 /** The log as it read at `tick`. */
-export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => lines.filter((line) => line.tick <= tick).slice(-LOG_SHOWN);
+export const logAt = (lines: readonly LogLine[], tick: number): LogLine[] => keepFeed(lines.filter((line) => line.tick <= tick), LOG_SHOWN);
 
 /** What a live tick keeps in the recording. */
 export type RecordedTick = Pick<FrameReply, "frame" | "simTime" | "localMinute" | "events" | "messages" | "actResults"> & { recording?: string | undefined };
@@ -155,11 +155,17 @@ export function useLiveReplay(projectId: string, stepMs: number, playing: boolea
     scan: (tick, max) => store().scan(tick, max),
     record(data, lines) {
       const tick = data.frame.tick;
-      if (tick <= liveTick.current && log.current.length) log.current = log.current.filter((line) => line.tick < tick);
+      if (tick <= liveTick.current) {
+        log.current = log.current.filter((line) => line.tick < tick);
+        if (voices.current.length) {
+          voices.current = voices.current.filter(voice => voice.tick < tick);
+          void putRunValue("mindFeed", [projectId, "voices", "history"], voices.current).catch(() => {});
+        }
+      }
       liveTick.current = tick;
       wallTicks(project.current).note(Date.now(), tick);
       log.current.push(...lines);
-      if (log.current.length > LOG_KEPT) log.current.splice(0, log.current.length - LOG_KEPT);
+      if (log.current.length > LOG_KEPT) log.current = keepFeed(log.current, LOG_KEPT);
       store().saw(tick);
     },
     reset() {

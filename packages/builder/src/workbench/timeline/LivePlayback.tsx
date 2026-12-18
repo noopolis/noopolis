@@ -13,7 +13,7 @@ import { TimelineHistory, type TimelineSnapshot } from "./timeline-history.ts";
 import { stepIntervalMs, targetTickForTime, weatherTiming } from "./live-speed.ts";
 import { SpeedMeter } from "./live-speed-meter.ts";
 import { attachComposedWorld, composedWorld, enrichLiveFrame, mindRunFiles, recordLiveFrame, resumeProfiles, trackLayer, wornAtTick } from "../shared/index.ts";
-import { applySessionEdits, eventLines, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
+import { applySessionEdits, eventLines, keepFeed, frameTime, hasSession, inputFor, messageOf, replyOf, startSessionRecording, timeText, weatherText, type FrameReply, type LogLine, type PreparedInput } from "./live-log.ts";
 import { captureMode, useCaptureFrames } from "./capture-lighting.ts";
 import { useMindBridge, useSteeredProject } from "./mind-bridge.ts";
 import { useCivicSession } from "./civic-feed.ts";
@@ -148,8 +148,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
   // A composed run (or a sealed run opened for replay) draws the world: its frames replace the worker's, which waits.
   const composedMode = React.useSyncExternalStore(composedWorld.subscribe, () => composedWorld.get().mode);
   const composedActive = composedMode !== "idle";
-  // Each agent's mind wakes while the session plays and holds still while it is paused.
-  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed, !!output && restored.current);
+  const minds = useProfileMinds(project, running && visible && !!output && !error && !composedActive && !replayed, !!output && restored.current, output?.frame.tick);
   const showRef = React.useRef(show);
   showRef.current = show;
   React.useEffect(() => {
@@ -193,6 +192,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
       worker.current = opened;
       const receive = (event: MessageEvent, handedOver = false): void => {
         const data = replyOf(event);
+        if (data.type === "applied-acts") return;
         if (data.type === "road-error") {
           panelRef.current?.querySelector("#orbit")?.dispatchEvent(new CustomEvent("noopolis-road-error", { detail: data }));
           return;
@@ -247,7 +247,7 @@ export function LivePlayback({ project, revision, target, handle, persist, activ
         }
         const timeline = checkpoint?.timeline ?? timelineHistory.current.record(data.frame, data.localMinute, data.events, input);
         setTimelineSnap(timeline);
-        setEntries(replay.log().slice(-80));
+        setEntries(keepFeed(replay.log()));
         setLaws(lawHistory.current);
         if (!checkpoint) recordLiveFrame(data, design, input);
         edits.current = checkpoint?.edits ?? continuationEdits(resetLog || handedOver ? [] : edits.current, handedOver ? undefined : data.continuation, tick, input.settings.passTicks);
