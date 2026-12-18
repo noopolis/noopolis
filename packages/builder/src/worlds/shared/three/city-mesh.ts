@@ -1,5 +1,6 @@
 // The drawn form of city solids: the six-float vertex buffer (position and colour, a negative blue for lamps)
 // and the vertex spans of each agent figure. Layout records the faces; this file only derives the buffers.
+import { finishInk } from "./ancient-ink.ts";
 import { citySolids, faceCorners } from "../layout/index.ts";
 import type { BodyGait, CitySolids, AxisView, MeshSkin } from "../layout/index.ts";
 import type { OutfitId } from "@noopolis/model";
@@ -114,7 +115,7 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         figures.set(figure, spans);
       }
       if (!faceCorners(points)) continue;
-      const [r, g, b] = face.paint.rgb;
+      const [red, g, b] = face.paint.rgb, r = finishInk(red, face.paint.finish);
       // A negative blue carries the lamp flag in the existing six-float vertex (-1 - b warm lamp, -3 - b self-coloured glow).
       const blue = face.paint.emissive ? (face.paint.selfLit ? -3 - b : -1 - b) : b;
       // A negative green marks a window's view out (an outlook), lit by the daylight outside.
@@ -128,9 +129,9 @@ export function asMesh<T extends CitySolids>(solids: T): T & CityMesh {
         for (let i = 1; i + 1 < points.length; i++) {
           const p1 = points[i]!, p2 = points[i + 1]!, s1 = shade[i] ?? 1, s2 = shade[i + 1] ?? 1;
           vertices.push(
-            fx, fy, fz, r * s0, g * s0, blue * s0,
-            p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, r * s1, g * s1, blue * s1,
-            p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, r * s2, g * s2, blue * s2,
+            fx, fy, fz, finishInk(red * s0, face.paint.finish), g * s0, blue * s0,
+            p1[0] ?? 0, p1[1] ?? 0, p1[2] ?? 0, finishInk(red * s1, face.paint.finish), g * s1, blue * s1,
+            p2[0] ?? 0, p2[1] ?? 0, p2[2] ?? 0, finishInk(red * s2, face.paint.finish), g * s2, blue * s2,
           );
         }
         continue;

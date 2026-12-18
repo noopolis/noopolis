@@ -12,12 +12,12 @@
 //   assigned wall palette hue (terracotta -> brick/vittatum, buff/ochre -> lime plaster, pale stone -> ashlar).
 // - Exterior domestic pigment saturation in Classical Athens is poorly preserved; dado washes stay muted earth tones.
 
-import { ancientStoneChunk } from "./ancient-ground-chunks.ts";
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
 
 export const ancientFacadeChunk = `
 // Offset IDs keep negative diagonal courses distinct in rand's unsigned input.
 float hash(vec2 p) { return rand(17., floor(p.x) + 4096., floor(p.y) + 4096.); }
-${ancientStoneChunk}
+${ancientFinishChunk}
 
 vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float fp) {
   vec2 origin = fract(seed * vec2(.31, .53));
@@ -31,25 +31,8 @@ vec3 pompeianWall(vec3 paint, vec2 p, float seed, float style, float roof, float
   // Irregular lava and tuff rubble or small diamond-set tuff blocks in pale lime mortar.
   bool exposed = style < .5 || style > 3.5 || material < .24;
   if (exposed) {
-    vec2 id;
-    float edge, scale;
-    if (material < .13 || material > .74) {
-      scale = .04;
-      vec2 q = vec2(p.x + up, up - p.x) * (.707107 / scale) + (sand.rg - .5) * .11;
-      id = floor(q);
-      vec2 e = .5 - abs(fract(q) - .5);
-      edge = min(e.x, e.y) * scale;
-    } else {
-      scale = .107;
-      vec4 stone = ancientBasoli(p * vec2(.88, 1.20), scale);
-      id = stone.xy;
-      edge = stone.z;
-    }
-    float joint = 1. - smoothstep(.001, .005 + fp * .45, edge);
-    vec3 tuff = mix(vec3(.39,.34,.30), vec3(.73,.65,.53), hash(id + seed));
-    vec3 stone = mix(tuff, vec3(.80,.74,.64), joint * .88);
-    vec3 mean = vec3(.59,.53,.45);
-    return mix(paint, mix(mean, stone, 1. - smoothstep(.17, .7, fp / scale)) * shade, .85) * grain;
+    vec3 stone = ancientRubble(p, sand.rg - .5, seed, material < .13 || material > .74, fp);
+    return mix(paint, stone * shade, .85) * grain;
   }
   // Limewash over masonry. The narrow fillet follows the top of the earth-pigment dado.
   float top = .42 + .12 * rand(seed, 13., 7.);
@@ -69,6 +52,7 @@ vec3 ancientWallSurface(vec3 paint, vec2 p, vec2 footprint, float seed, float st
   float fineWall = 1.0 - smoothstep(0.025, 0.095, max(footprint.y, footprint.x * 0.45));
   if (nearWall <= 0.001) return paint;
 
+  if (finishKind > .5) return mix(paint, faceFinish(paint, finishKind, p, fp), nearWall);
   if (ancientMaterial > 2.5) return mix(paint, pompeianWall(paint, p, seed, style, roof, fp), nearWall);
   bool isRome = ancientMaterial < 1.5;
   vec2 origin = fract(seed * vec2(0.31, 0.53));

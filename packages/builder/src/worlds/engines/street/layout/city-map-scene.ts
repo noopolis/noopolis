@@ -7,6 +7,7 @@ import { finishSteps, type WorkSteps } from "../../../core/index.ts";
 import { citySolids, type PlaceFrame } from "../../../shared/layout/index.ts";
 import { cityMapLayout } from "./city-map-layout.ts";
 import { homeSite } from "./city-map-home-shape.ts";
+import { buildingFinishes } from "./ancient-finishes.ts";
 import { mapLandmark } from "./city-map-landmarks.ts";
 import { GROUND_Y, PEOPLE_SCALE, RESIDENT_SCALE, WALK_Y } from "./city-map-levels.ts";
 import { drawDoor, drawOpenGround, drawPlaceBuilding } from "./city-map-places.ts";
@@ -40,6 +41,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
     const shellBase = .34 + baseLift;
     let top = 1.2 + baseLift, noRoofName = ancientCity, inLandmark = false;
     if (site.building) {
+      mesh.finishes = buildingFinishes(map.city, site.building.name)?.palette;
       const landmark = mapLandmark(map, site.building);
       if (landmark) {
         inLandmark = true;
@@ -48,6 +50,7 @@ export function* cityMapSceneInSteps(project: Society, furniture = true, include
         top = landmark.draw(mesh, map, site.building, place.kind === "house" ? place.id : undefined);
         noRoofName = ancientCity || !!landmark.noRoofName;
       } else top = drawPlaceBuilding(mesh, map, site.building, place.id, footprint?.levels, face.at, place.kind === "house");
+      mesh.finishes = undefined;
       drawDoor(mesh, face.at, face.normal, .31 + baseLift);
     } else drawOpenGround(mesh, ring, place.id, site.cover?.kind === "garden" ? "#93bd7f" : "#c2b8a4", map);
     const [width, depth] = innerBox(ring, stay ?? centre);

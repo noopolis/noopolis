@@ -2,6 +2,8 @@
 // (the Westerkerk and its tower) draws as its own model instead of plain walls. Its parts draw nothing of their own;
 // the tile that holds its first part draws the whole model, under that part's span, so the building a cutaway opens
 // leaves with it. The model's faces go in as flat triangles, their light already in their colour, its foot on the ground.
+import { finishInk } from "../../../shared/three/index.ts";
+import { buildingFinishes } from "../layout/ancient-finishes.ts";
 import { citySolids } from "../../../shared/layout/index.ts";
 import type { CityMap, MapBuilding } from "../layout/city-map-data.ts";
 import { GROUND_Y } from "../layout/city-map-levels.ts";
@@ -27,12 +29,13 @@ function landmarkTriangles(map: CityMap, whole: MapBuilding): Float32Array {
   let triangles = built.get(whole);
   if (!triangles) {
     const m = citySolids(), out: number[] = [];
+    m.finishes = buildingFinishes(map.city, whole.name)?.palette;
     mapLandmark(map, whole)?.draw(m, map, whole);
     for (const { points, paint } of m.faces) {
       const [r, g, b] = paint.rgb;
       const blue = paint.emissive ? (paint.selfLit ? -3 - b : -1 - b) : b;
       for (let i = 1; i + 1 < points.length; i++)
-        for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, r, g, blue);
+        for (const p of [points[0]!, points[i]!, points[i + 1]!]) out.push(p[0] ?? 0, Math.max(GROUND_Y, p[1] ?? 0), p[2] ?? 0, finishInk(r, paint.finish), g, blue);
     }
     built.set(whole, triangles = new Float32Array(out));
   }

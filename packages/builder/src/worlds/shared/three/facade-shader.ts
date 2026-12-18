@@ -5,6 +5,7 @@
 
 import { lamplight, RED_DOOR, RED_DOOR_HALF } from "../layout/index.ts";
 import { ancientFacadeChunk, classicalOpeningsChunk } from "./ancient-facade-chunks.ts";
+import { FINISH_OFFSET } from "./ancient-ink.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { facadeDetailChunk } from "./facade-detail-chunks.ts";
 import { facadeInteriorChunk } from "./facade-interior-chunks.ts";
@@ -67,6 +68,7 @@ out vec3 point;
 out vec3 face;
 flat out vec4 kind;
 flat out float shade;
+flat out float finishKind;
 ${skyVertexChunk(true)}
 ${sunVertexChunk()}
 void main(){
@@ -76,8 +78,10 @@ void main(){
   float style=mod(code,8.);code=floor(code/8.);
   shade=${glsl(SHADE_MIN)}+${glsl(SHADE_STEP)}*mod(code,16.);
   kind=vec4(floor(code/16.),style,red,bay);
-  wall=color*daylightGain;
-  albedo=color;
+  float tag=floor(color.r*.5);
+  finishKind=max(0.,tag-${FINISH_OFFSET}.);
+  albedo=vec3(color.r-2.*tag,color.gb);
+  wall=albedo*daylightGain;
   point=position;
   face=facade.xyz;
   skyVertex(position);
@@ -99,6 +103,7 @@ uniform float cutHeight;
 in vec3 face;
 flat in vec4 kind;
 flat in float shade;
+flat in float finishKind;
 uniform vec3 daylightGain;
 uniform float nightGlow;
 uniform float opacity;

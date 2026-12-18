@@ -2,6 +2,9 @@
 // move, lamps glow, sun lights and shadows fall, and weather blends consistently. Plain strings: no three.js import.
 
 import { bodyGaitShader, bodyIdleShader, bodySkinShader, lamplight, SKY_COLS, SKY_ROWS, solidAlpha, vehicleRigShader } from "../layout/index.ts";
+import { FINISH_OFFSET } from "./ancient-ink.ts";
+import { ancientFinishChunk } from "./ancient-finish-chunks.ts";
+import { ancientFinishId } from "../layout/ancient-paint.ts";
 import { ancientUniforms } from "./ancient-ground-chunks.ts";
 import { ancientSurfaceChunk } from "./ancient-surface-chunks.ts";
 import { lightChunk } from "./light-chunks.ts";
@@ -194,6 +197,8 @@ ${lodFadeChunk}
 ${roofCoverChunk}
 ${ancientUniforms}
 ${ancientSurfaceChunk}
+float hash(vec2 p){return roofHash(p);}
+${ancientFinishChunk}
 void main(){
 #ifdef STOREY_CUT
   if (lightPoint.y > cutHeight) discard;
@@ -215,7 +220,14 @@ void main(){
   }
   float shadowVis=1.;
   if(smoothLit>0.5){ sunBiasScale=4.; sunShadowSoft=.6; }
-  vec3 ink=roofCover>.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+  float finish=roofCover-${FINISH_OFFSET}.;
+  vec3 ink=roofCover>.5 && finish<.5 ? roofSurface(inkBase,lightPoint,roofCover) : inkBase;
+  if(ancientMaterial>.5 && finish>.5) {
+    vec3 n=abs(N);
+    vec2 uv=n.y>max(n.x,n.z)?lightPoint.xz:vec2(n.x>n.z?lightPoint.z:lightPoint.x,lightPoint.y);
+    ink=faceFinish(ink,finish,uv,length(fwidth(uv)));
+    if(finish==${ancientFinishId.terracotta}.) ink=ancientModelSurface(ink,lightPoint,N);
+  }
   if(ancientMaterial>.5 && isTraffic<.5 && lampFlag<.5 && indoorLit<.5 && roofCover<.5) ink=ancientModelSurface(ink,lightPoint,N);
   bool room=indoorLit>0.5 && sunReceive>0.5 && roomCount>0;
   vec3 shaded=lampFlag>2.5 ? ink*outlookLight() : room ? ink*roomLight(lightPoint,N)
