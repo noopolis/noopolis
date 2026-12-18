@@ -1,10 +1,10 @@
 {
   "kind": "statue-reference-images",
-  "policy": "Strictly Public Domain, CC0, or CC BY reference images verified on Wikimedia Commons. Zero CC BY-SA/NC, zero Google, zero explicit works.",
-  "source": "Wikimedia Commons (verified PD / CC0 / CC BY)",
-  "licence": "Public Domain / CC0 / CC BY 2.0-4.0",
-  "count_clean": 15,
-  "count_rejected": 7,
+  "policy": "Public Domain, CC0, CC BY, or owner-approved CC BY-SA 3.0/4.0 reference images verified on Wikimedia Commons. Zero CC BY-NC, zero Google, zero explicit works.",
+  "source": "Wikimedia Commons (verified PD / CC0 / CC BY / CC BY-SA)",
+  "licence": "Public Domain / CC0 / CC BY 2.0-4.0 / CC BY-SA 3.0-4.0",
+  "count_clean": 20,
+  "count_rejected": 2,
   "images": [
     {
       "id": "statue-mars-ultor",
@@ -260,36 +260,70 @@
       "checked_date": "2026-12-18",
       "source": "Wikimedia Commons (File:Lupa Capitolina, Rome.jpg)",
       "status": "excavated"
+    },
+    {
+      "id": "statue-marcus-aurelius-equestrian", "kind": "statue",
+      "subject": "Equestrian bronze statue of Marcus Aurelius (Musei Capitolini)", "target": "Column of Marcus Aurelius / Imperial Equestrian Type",
+      "location": "Campus Martius & Capitoline", "address": "Column of Marcus Aurelius / Imperial Equestrian Type",
+      "local_file": ".local-evidence/cities/rome/sources/images/statue-marcus-aurelius-equestrian.jpg",
+      "commons_title": "File:0 Marcus Aurelius Exedra - Palazzo dei Conservatori - Musei Capitolini (1).jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3A0_Marcus_Aurelius_Exedra_-_Palazzo_dei_Conservatori_-_Musei_Capitolini_(1).jpg",
+      "author": "Jean-Pol GRANDMONT", "licence": "CC BY-SA 3.0", "licence_url": "https://creativecommons.org/licenses/by-sa/3.0",
+      "changes": "Reference photo stored locally (1280px thumb) to inform procedural equestrian statue proportions; not pixel-baked.",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Jean-Pol GRANDMONT)", "status": "excavated"
+    },
+    {
+      "id": "statue-quirinal-dioscuri", "kind": "statue",
+      "subject": "Colossal Dioscuri Horse Tamers (Quirinal / Baths of Constantine)", "target": "Quirinal Dioscuri / Classical Heroic Type",
+      "location": "Quirinal Hill (Regio VI)", "address": "Quirinal Dioscuri / Classical Heroic Type",
+      "local_file": ".local-evidence/cities/rome/sources/images/statue-quirinal-dioscuri.jpg",
+      "commons_title": "File:Fontana del Quirinale (Rome) - Statues of Dioscuri (cropped).jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3AFontana_del_Quirinale_(Rome)_-_Statues_of_Dioscuri_(cropped).jpg",
+      "author": "Monticiano", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Reference photo stored locally (1280px thumb) to inform heroic horse-tamer proportions; not pixel-baked.",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Monticiano)", "status": "excavated"
+    },
+    {
+      "id": "statue-athena-giustiniani", "kind": "statue",
+      "subject": "Athena Giustiniani (Vatican Museums, found near Temple of Minerva Chalcidica)", "target": "Temple of Minerva Chalcidica",
+      "location": "Campus Martius (Regio IX)", "address": "Temple of Minerva Chalcidica",
+      "local_file": ".local-evidence/cities/rome/sources/images/statue-athena-giustiniani.jpg",
+      "commons_title": "File:Athena Giustiniani, Vatican Museums.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3AAthena_Giustiniani%2C_Vatican_Museums.jpg",
+      "author": "Justin Benttinen", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Reference photo stored locally (1280px thumb) to inform procedural Minerva statue proportions; not pixel-baked.",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Justin Benttinen)", "status": "excavated"
+    },
+    {
+      "id": "statue-asclepius-altes", "kind": "statue",
+      "subject": "Standing Asclepius with serpent staff (Altes Museum classical type)", "target": "Temple of Aesculapius (Tiber Island)",
+      "location": "Insula Tiberina (Regio XIV)", "address": "Temple of Aesculapius (Tiber Island)",
+      "local_file": ".local-evidence/cities/rome/sources/images/statue-asclepius-altes.jpg",
+      "commons_title": "File:Asclepius-Rotunda of Altes Museum.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3AAsclepius-Rotunda_of_Altes_Museum.jpg",
+      "author": "Yair Haklai", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Reference photo stored locally (1280px thumb) to inform procedural Asclepius cult statue proportions; not pixel-baked.",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Yair Haklai)", "status": "excavated"
+    },
+    {
+      "id": "statue-nile-vatican", "kind": "statue",
+      "subject": "Colossal reclining Nile River God (Vatican Inv. 2300, from Iseum Campense)", "target": "Iseum and Serapeum Campense",
+      "location": "Campus Martius (Regio IX)", "address": "Iseum and Serapeum Campense",
+      "local_file": ".local-evidence/cities/rome/sources/images/statue-nile-vatican.jpg",
+      "commons_title": "File:The Nile, inv. 2300 - Braccio Nuovo, Museo Chiaramonti - Vatican Museums - DSC00913.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3AThe_Nile%2C_inv._2300_-_Braccio_Nuovo%2C_Museo_Chiaramonti_-_Vatican_Museums_-_DSC00913.jpg",
+      "author": "Daderot", "licence": "Public domain",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Daderot)", "status": "excavated"
     }
   ],
   "rejected": [
-    {
-      "candidate": "File:Athena Giustiniani, Vatican Museums.jpg",
-      "reason": "Licensed CC BY-SA 4.0 (ShareAlike disallowed). Replaced by PD File:Bust Minerva MNRenaissance E.Cl.476.jpg."
-    },
-    {
-      "candidate": "File:Colossus of Constantine.jpg / File:Colossal statue of Constantine - Palazzo dei Conservatori.jpg",
-      "reason": "Licensed CC BY-SA 4.0 (ShareAlike disallowed). Replaced by CC BY 2.0 File:Colossus of Constantine Pieces (6804205253).jpg."
-    },
-    {
-      "candidate": "File:Fontana del Quirinale (Rome) - Statues of Dioscuri (cropped).jpg",
-      "reason": "Licensed CC BY-SA 4.0 (ShareAlike disallowed)."
-    },
-    {
-      "candidate": "File:Asclepius-Rotunda of Altes Museum.jpg",
-      "reason": "Licensed CC BY-SA 4.0 (ShareAlike disallowed)."
-    },
-    {
-      "candidate": "File:Mithra sacrifiant le Taureau-005.JPG",
-      "reason": "Licensed CC BY-SA 3.0 (ShareAlike disallowed). Replaced by PD File:Fresque Mithraeum Marino.jpg."
-    },
     {
       "candidate": "File:Aphrodite Genetrix Musei Capitolini MC1078.jpg",
       "reason": "Excluded conservatively under strict non-explicit sculpture policy (semi-draped marble type); classical Venus Genetrix type documented textually only."
     },
     {
       "candidate": "Musei Capitolini / Vatican / MANN official museum portal photos",
-      "reason": "Copyrighted or Italian Cultural Heritage Code restricted (d.lgs. 42/2004 art. 107-108); used only verified PD/CC0/CC BY Commons files."
+      "reason": "Copyrighted or Italian Cultural Heritage Code restricted (d.lgs. 42/2004 art. 107-108); used only verified PD/CC0/CC BY/CC BY-SA Commons files."
     }
   ]
 }

@@ -4,9 +4,7 @@ Code: `packages/builder/scripts/city-map-bake-rome-streets.ts`. A street has an 
 attest that name on that line. Every other street is a plausible link with no name. Confidence: A sure, B likely,
 C conjecture. Ground and river are in [terrain.md](terrain.md).
 
-Main sources: [Pleiades](https://pleiades.stoa.org/downloads) (CC BY) for points; Platner and Ashby,
-*A Topographical Dictionary of Ancient Rome* (1929, [LacusCurtius](https://penelope.uchicago.edu/Thayer/E/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/_Texts/PLATOP));
-LTUR (Steinby, 1993-2000); Lanciani, *Forma Urbis Romae* (1893-1901).
+Main sources: [Lanciani, *Forma Urbis Romae*](https://commons.wikimedia.org/wiki/Category:Forma_Urbis_Romae_by_Edizioni_Quasar) (1893-1901, Public Domain) as the base for streets; [Pleiades](https://pleiades.stoa.org/downloads) (CC BY 3.0) for points; [SITAR Open Geoservices](https://www.archeositarproject.it/open-data/) `sitar:forma_urbis` ([CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)) for Severan Marble Plan fragment cross-checks (2,014 features in Campus Martius); Platner and Ashby, *A Topographical Dictionary of Ancient Rome* (1929, [LacusCurtius](https://penelope.uchicago.edu/Thayer/E/Gazetteer/Places/Europe/Italy/Lazio/Roma/Rome/_Texts/PLATOP)); LTUR (Steinby, 1993-2000).
 
 ## Named streets
 
@@ -30,6 +28,9 @@ LTUR (Steinby, 1993-2000); Lanciani, *Forma Urbis Romae* (1893-1901).
 | Via Appia | From Porta Capena (Pleiades 41.8840, 12.4910) | A |
 | Via Ostiensis | South under the Aventine by the river | B |
 | Via Aurelia | West from Pons Aemilius along Via della Lungaretta | B |
+| Via Recta | East-west from Via Lata past Baths of Nero to the Tiber (Lanciani PD) | A |
+| Via Tecta | Covered portico street linking Circus Flaminius toward the western Tiber bend (Lanciani PD) | B |
+| Vicus Pallacinae | South-east link from the Circus Flaminius and Balbus area toward Via Lata (Lanciani PD) | B |
 
 ## Bridges
 
@@ -42,6 +43,8 @@ each end on dry ground.
 | Pons Cestius | 41.89005, 12.47729 | A |
 | Pons Aemilius | 41.88934, 12.47937 | A |
 | Pons Sublicius | 41.8862, 12.4787 | C, timber bridge, site argued |
+| Pons Aelius | 41.9018, 12.4664 | A, Hadrianic travertine bridge to Mausoleum of Hadrian |
+| Pons Neronianus | 41.9011, 12.4648 | B, ruined river piers in AD 320 |
 
 ## Removed or renamed
 
@@ -98,12 +101,13 @@ The Circus north road now meets the Circus at its north-east bend, between the S
 1. Smaller offsets of 20 to 31 m from Pleiades points (Temple of Jupiter, Juno Moneta, Basilica Ulpia, Venus
    Genetrix, Templum Pacis, Theatre of Marcellus). These are within the spread between a Pleiades point and a
    building's centre, so they were left.
-2. Missing monuments: Baths of Constantine, Theatre of Pompey, Theatre of Balbus, Largo Argentina temples, Servian wall
-   and its gates (only Porta Capena is placed, as a node).
-3. The Septizodium's facade line and the Baths of Trajan's main block need a measured plan (Forma Urbis fragments via
-   SITAR, once the share-alike question is settled).
-4. The Circus Flaminius: its site is argued; it is left out.
-5. Campus Martius and Transtiberim street grids: only a few lines are known.
+2. Campus Martius monuments (Theatre of Pompey, Porticus Pompei, Theatre and Crypta of Balbus, Largo Argentina temples
+   A to D, Pantheon, Baths of Agrippa and Nero, Stadium of Domitian, Saepta Julia, Porticus Octaviae and Minucia,
+   Circus Flaminius) are now placed and cross-checked against SITAR `sitar:forma_urbis` (CC BY-SA 4.0). Outer districts
+   (Baths of Constantine, Baths of Diocletian, Baths of Caracalla, Aurelian Wall circuit, Transtiberim) follow next.
+3. The Septizodium's facade line and the Baths of Trajan's main block can now be refined directly from SITAR
+   `sitar:forma_urbis` fragments (CC BY-SA 4.0) in the Central Core / Esquiline passes.
+4. Transtiberim street grid outside the Campus Martius: pending the Regio XIV build.
 
 Society text no longer names removed streets: homes use Via Aurelia, Caput Africae (a Regio II locality near the
 Ludus Magnus, Platner) or a plain description, and the night windows drop Via Triumphalis.

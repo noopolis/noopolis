@@ -19,7 +19,7 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 | File | Contents | Key Fields |
 |---|---|---|
 | `districts-regiones.json` | 7 builder districts mapped to the 14 Augustan *Regiones*, build order, WGS84 bounds/polygons, Lanciani sheet index, and 4th c. *Notitia* counts | `id`, `name`, `build_order`, `regiones`, `bbox`, `polygon_wgs84`, `lanciani_sheets`, `notitia_counts`, `source`, `licence`, `status` |
-| `plans-open-sources.json` | Audited open plan/spatial sources (Pleiades, Lanciani 46 sheets, OSM, Lazio CTRN DTM, TINITALY, Wikidata, SITAR CC BY-SA conditional) plus rejected list | `id`, `name`, `url`, `licence_url`, `coverage`, `plan_types`, `usable_directly`, `caveats`, `licence`, `status` |
+| `plans-open-sources.json` | Audited open plan/spatial sources (Pleiades, Lanciani 46 sheets, OSM, Lazio CTRN DTM, TINITALY, Wikidata, SITAR CC BY-SA 4.0) plus rejected list | `id`, `name`, `url`, `licence_url`, `coverage`, `plan_types`, `usable_directly`, `caveats`, `licence`, `status` |
 | `places-aurelian-walls.json` | Aurelian Wall circuit (AD 320 Maxentian phase), Servian remnants, and 17 principal gates/posterns | `id`, `name`, `regio`, `district`, `type`, `lon`, `lat`, `coord_frame`, `footprint_source`, `dimensions_m`, `date_fit_ad320`, `source`, `licence`, `status` |
 | `places-campus-martius.json` | Complete master list of 62 Campus Martius & western Via Lata monuments, temples, baths, theatres, porticoes, insulae, horrea, workshops, bridges, and streets | Same place schema as `places-aurelian-walls.json` |
 | `places-transtiberim.json` | Master list of 26 Transtiberim & Tiber Island places (Regio XIV) | Same place schema |
@@ -36,9 +36,9 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 | `statues-campus-martius.json` | 26 attested deity cult statues and public monuments in Campus Martius (Pantheon, Largo Argentina, Apollo Sosianus, Porticus Octaviae, Pompey, Iseum, Hadrianeum, Columns) | `id`, `deity_or_figure`, `temple_or_place`, `lon`, `lat`, `classical_type`, `placement`, `material`, `size_m`, `source`, `licence`, `status` |
 | `statues-forum-capitoline-palatine.json` | 26 attested cult statues and public monuments in Forum, Capitoline, Imperial Fora, Palatine, and Forum Boarium | Same statue schema |
 | `statues-outer-districts.json` | 20 attested cult statues and public monuments across Transtiberim, Aventine, Caelian, Esquiline, and Quirinal | Same statue schema |
-| `images-statues.json` | Verified PD/CC0/CC BY classical statue type reference images downloaded locally + rejected log | `id`, `kind`, `subject`, `target`, `local_file`, `commons_title`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
-| `images-materials-plans.json` | Verified PD/CC0/CC BY Roman materials, workshops, monuments, and Lanciani plate images + rejected log | Same image schema |
-| `licence-log.json` | Master audit of accepted open sources, conditional CC BY-SA SITAR notice, facts-only restricted sources, and rejects | `items[]`, `rejected[]` |
+| `images-statues.json` | Verified PD/CC0/CC BY/CC BY-SA classical statue type reference images downloaded locally + rejected log | `id`, `kind`, `subject`, `target`, `local_file`, `commons_title`, `url`, `author`, `licence`, `licence_page_checked`, `status`; plus `rejected` |
+| `images-materials-plans.json` | Verified PD/CC0/CC BY/CC BY-SA Roman materials, workshops, monuments, and Lanciani plate images + rejected log | Same image schema |
+| `licence-log.json` | Master audit of accepted open sources (including SITAR CC BY-SA 4.0 and Commons CC BY-SA 3.0/4.0), facts-only restricted sources, and rejects | `items[]`, `rejected[]` |
 | `verify-rome-sources.ts` | Standalone validation script checking schema, coords, licences, exclusions, 399-line cap, em dashes, and local images | Run via `node packages/builder/scripts/rome-sources/verify-rome-sources.ts` |
 
 ## Credits and Licences
@@ -48,6 +48,6 @@ Campus Martius (Regio IX Circus Flaminius plus western Regio VII Via Lata) is co
 - **OpenStreetMap**: (c) OpenStreetMap contributors, ODbL 1.0 (coordinates only).
 - **Regione Lazio CTRN 5 m DTM & INGV TINITALY 1.1**: CC BY 4.0.
 - **Primary Ancient Texts (*Notitia*, *Curiosum*, Pliny, Vitruvius, Strabo, Cassius Dio, Suetonius, Martial, Juvenal, CIL VI) & Platner and Ashby (1929)**: Public Domain.
-- **SITAR Open Geoservices**: CC BY-SA 4.0 (metadata and layer counts audited only; geometry excluded from non-SA bakes pending owner share-alike approval).
-- **Wikimedia Commons Reference Images**: Strictly Public Domain, CC0 1.0, or CC BY 2.0-4.0, stored out of git under `.local-evidence/cities/rome/sources/images/` with `credits.csv`.
-- **Rejected**: Google Earth / Google Maps / Google 3D Tiles, Stanford Digital Forma Urbis (restricted copyright; facts only), Digital Augustan Rome (copyrighted / Google Maps API / AD 14), DARMC (CC BY-NC-SA 4.0 / HTTP 403), Italian ministerial museum catalogues, CC BY-SA/NC images, and all explicit/sexual works.
+- **SITAR Open Geoservices (Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma, `https://www.archeositarproject.it/open-data/`)**: CC BY-SA 4.0 (`https://creativecommons.org/licenses/by-sa/4.0/`). Owner approved ShareAlike on 2026-12-18; used for AD 320 Campus Martius / Via Lata floor medians (`sitar:v_st_archaeo_part_altimetry`) and Severan Marble Plan cross-checks (`sitar:forma_urbis`). Derived `packages/registry/cities/rome/map.json` carries CC BY-SA 4.0 with full credit and changes in its `attribution` field; Lanciani PD plates remain the base for streets.
+- **Wikimedia Commons Reference Images**: Public Domain, CC0 1.0, CC BY 2.0-4.0, or owner-approved CC BY-SA 3.0-4.0 (39 images), stored out of git under `.local-evidence/cities/rome/sources/images/` with `credits.csv`.
+- **Rejected**: Google Earth / Google Maps / Google 3D Tiles, Stanford Digital Forma Urbis (restricted copyright; facts only), Digital Augustan Rome (copyrighted / Google Maps API / AD 14), DARMC (CC BY-NC-SA 4.0 / HTTP 403), Italian ministerial museum catalogues, CC BY-NC images, and all explicit/sexual works.

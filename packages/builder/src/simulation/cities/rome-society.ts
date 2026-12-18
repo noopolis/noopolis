@@ -217,8 +217,9 @@ export function romeSociety(): Society {
         type: "Works with", note: `Colleagues at ${placeName}.` });
     }
   }
+  const occupied = new Set(s.people.flatMap((p) => p.teamIds));
   for (const district of s.teams.filter((t) => !t.parentId)) {
-    districtRooms(district, s.teams.filter((t) => t.parentId === district.id));
+    districtRooms(district, s.teams.filter((t) => t.parentId === district.id && occupied.has(t.id)));
   }
 
   // Senate of Rome civic order & ADICO rulebook (Lex Iulia Municipalis, Twelve Tables, Forum weights, aqueduct fountains).

@@ -130,7 +130,7 @@ export const romeHouseholds: readonly RomanHousehold[] = [
     { name: "Drusus (Marble Carter)", stratum: "N", role: "Nocturnal Marble Carter", place: "cm-marble-yards", mode: "Cart", trait: "Practical", civicRole: "civis" },
   ] },
   { id: "insula-via-lata", name: "Via Lata Courtyard Insula", district: "campus-martius", address: "Via Lata 42", kind: "insula", members: [
-    { name: "Quintus Caecilius Argentarius", stratum: "M", role: "Saepta Silversmith & Banker", place: "cm-saepta-julia", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
+    { name: "Quintus Caecilius Agonothetes", stratum: "M", role: "Capitoline Games Steward", place: "cm-stadium-domitiani", mode: "Walk", trait: "Methodical", civicRole: "civis", baths: true },
     { name: "Caecilia Faustina", stratum: "M", role: "Library Copyist", place: "cm-porticus-octaviae", mode: "Walk", trait: "Patient", civicRole: "civis", fountain: "cm-circus-flaminius" },
     { name: "Publius Decimius", stratum: "M", role: "Theatre Stage Machinist", place: "cm-theatre-pompei", mode: "Walk", trait: "Playful", civicRole: "civis", shift: ["10:00", "18:30"] },
   ] },

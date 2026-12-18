@@ -36,7 +36,6 @@ interface DatasetFile {
 const VALID_STATUS = new Set(["excavated", "attested_fur", "reconstructed", "guessed"]);
 const FORBIDDEN_SOURCES = [/google\s*(earth|3d\s*tiles|maps|street\s*view)/i];
 const FORBIDDEN_IMAGE_LICENCES = [
-  /cc\s*by-sa/i,
   /cc\s*by-nc/i,
   /noncommercial/i,
   /all\s*rights\s*reserved/i,
@@ -58,6 +57,7 @@ const ALLOWED_IMAGE_LICENCES = [
   /^pd$/i,
   /^cc0(\s*1\.0)?$/i,
   /^cc\s*by(\s*[0-9.]+)?$/i,
+  /^cc\s*by-sa(\s*[0-9.]+)?$/i,
 ];
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -136,7 +136,7 @@ function checkRecord(file: string, idx: number, rec: BaseRecord, isImageFile: bo
       }
     }
     if (!ALLOWED_IMAGE_LICENCES.some((ok) => ok.test(lic))) {
-      errors.push(`${loc}: image licence "${lic}" not in PD/CC0/CC BY allowlist`);
+      errors.push(`${loc}: image licence "${lic}" not in PD/CC0/CC BY/CC BY-SA allowlist`);
     }
     if (!rec.local_file) {
       errors.push(`${loc}: missing local_file`);

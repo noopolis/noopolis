@@ -1,10 +1,10 @@
 {
   "kind": "material-and-plan-reference-images",
-  "policy": "Strictly Public Domain, CC0, or CC BY reference images for Roman building materials, workshops, monuments, and Lanciani/Dehio plans verified on Wikimedia Commons.",
-  "source": "Wikimedia Commons (verified PD / CC0 / CC BY)",
-  "licence": "Public Domain / CC0 / CC BY 2.0-4.0",
-  "count_clean": 18,
-  "count_rejected": 4,
+  "policy": "Public Domain, CC0, CC BY, or owner-approved CC BY-SA 3.0/4.0 reference images for Roman building materials, workshops, monuments, and Lanciani/Dehio plans verified on Wikimedia Commons.",
+  "source": "Wikimedia Commons (verified PD / CC0 / CC BY / CC BY-SA)",
+  "licence": "Public Domain / CC0 / CC BY 2.0-4.0 / CC BY-SA 3.0-4.0",
+  "count_clean": 19,
+  "count_rejected": 3,
   "images": [
     {
       "id": "plan-lanciani-synopsis",
@@ -311,16 +311,23 @@
       "checked_date": "2026-12-18",
       "source": "Wikimedia Commons (File:Isola Tiberina, Rome (24824736817).jpg)",
       "status": "excavated"
+    },
+    {
+      "id": "mat-ara-pacis-tellus", "kind": "material-ref",
+      "subject": "Ara Pacis Augustae sculpted Luna marble Tellus relief panel", "target": "Ara Pacis Augustae",
+      "location": "Campus Martius (Regio IX)", "address": "Ara Pacis Augustae",
+      "local_file": ".local-evidence/cities/rome/sources/images/mat-ara-pacis-tellus.jpg",
+      "commons_title": "File:Ara Pacis, Tellus panel.jpg",
+      "url": "https://commons.wikimedia.org/wiki/File%3AAra_Pacis%2C_Tellus_panel.jpg",
+      "author": "Joel Bellviure", "licence": "CC BY-SA 4.0", "licence_url": "https://creativecommons.org/licenses/by-sa/4.0",
+      "changes": "Reference photo stored locally (1280px thumb) to inform Ara Pacis carved marble frieze proportions; not pixel-baked.",
+      "checked_date": "2026-12-18", "source": "Wikimedia Commons (Joel Bellviure)", "status": "excavated"
     }
   ],
   "rejected": [
     {
       "candidate": "File:Giovanni Paolo Panini - Interior of the Pantheon, Rome - Google Art Project.jpg",
       "reason": "Rejected under zero-Google hard limit (Google Art Project upload). Replaced by PD 1853 photo and Dehio floor plan."
-    },
-    {
-      "candidate": "File:Ara Pacis, Tellus panel.jpg / File:Ara Pacis (SW).jpg / File:Ara Pacis relieve 11.JPG",
-      "reason": "Licensed CC BY-SA 3.0/4.0 (ShareAlike disallowed)."
     },
     {
       "candidate": "Stanford Digital Forma Urbis fragment photographs (formaurbis.stanford.edu)",

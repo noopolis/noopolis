@@ -7,7 +7,7 @@ import {
   MAX_WORLD_UTF8_BYTES, applyBlueprint, compileProject, isHousehold, minuteOf, utf8ByteLength, validTrip, validateSociety,
   type ProjectFiles, type Society,
 } from "@noopolis/model";
-import { liveSessionFiles } from "../live/index.ts";
+import { engineModule, liveSessionFiles, prepareSession, type LiveSession, type SessionInput } from "../live/index.ts";
 import { romeSociety } from "./rome-society.ts";
 
 const districtNames = {
@@ -102,4 +102,18 @@ test("Rome compiles cleanly to a Simfile under 1 MB with zero warnings and reloc
   validateSociety(onCity);
   assert.equal(onCity.people.length, rome.people.length);
   assert.equal(onCity.teams.length, rome.teams.length);
+});
+
+test("Rome live session opens cleanly in the simulation engine (no invalid Spawnfile manifest)", { timeout: 60000 }, async () => {
+  const rome = validateSociety(romeSociety());
+  const { createSession } = await import("data:text/javascript;base64," + Buffer.from(engineModule()).toString("base64")) as {
+    createSession(input: SessionInput): LiveSession;
+  };
+  for (const crowd of [false, true]) {
+    const prep = prepareSession(rome, crowd);
+    assert.ok(prep.input, `crowd=${String(crowd)} prepared SessionInput`);
+    const session = createSession(prep.input);
+    const first = session.step();
+    assert.equal(first.frame.tick, 0, `crowd=${String(crowd)} opens at tick 0`);
+  }
 });

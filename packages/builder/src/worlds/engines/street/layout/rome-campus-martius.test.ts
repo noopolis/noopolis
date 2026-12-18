@@ -3,7 +3,6 @@
 // safe CIL VI inscriptions, statues, multi-storey insulae, workshops and authentic cutaway interiors.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { test } from "vitest";
 import { CITY_UNIT } from "@noopolis/model";
 import { citySolids } from "../../../shared/layout/index.ts";
@@ -25,8 +24,8 @@ interface SourcePlace {
 }
 
 test("all 62 Campus Martius source places and 2 plan insulae are present in the baked Rome map", () => {
-  const sourcePath = resolve(process.cwd(), "scripts/rome-sources/places-campus-martius.json");
-  const source = JSON.parse(readFileSync(sourcePath, "utf8")) as { places: SourcePlace[] };
+  const sourceUrl = new URL("../../../../../scripts/rome-sources/places-campus-martius.json", import.meta.url);
+  const source = JSON.parse(readFileSync(sourceUrl, "utf8")) as { places: SourcePlace[] };
   assert.equal(source.places.length, 62);
 
   const city = cityById("rome");
@@ -85,6 +84,11 @@ test("Campus Martius AD 320 terrain sits 4 to 8 m below modern bare ground (11.5
     const h = elevAsl(lat, lon);
     assert.ok(h >= 11.2 && h <= 15.2, `${site} AD 320 level expected 11.2-15.2 m a.s.l., got ${h.toFixed(2)} m`);
   }
+  assert.match(map.attribution, /Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma/);
+  assert.match(map.attribution, /https:\/\/www\.archeositarproject\.it\/open-data\//);
+  assert.match(map.attribution, /CC BY-SA 4\.0/);
+  assert.match(map.attribution, /https:\/\/creativecommons\.org\/licenses\/by-sa\/4\.0\//);
+  assert.match(map.attribution, /changes:/i);
 });
 
 test("Campus Martius finishes, inscriptions, statues and bespoke geometry stay accurate and safe", () => {

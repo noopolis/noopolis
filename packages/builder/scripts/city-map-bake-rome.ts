@@ -17,7 +17,8 @@ import { buildCovers, buildWays } from "./city-map-bake-rome-streets.ts";
 import { buildTiber } from "./city-map-bake-rome-tiber.ts";
 import { buildRomeTerrain } from "./city-map-bake-rome-terrain.ts";
 
-const ATTRIBUTION = "Imperial Rome AD 320 after Gismondi and Lanciani: Pleiades (CC BY), LTUR, Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0)";
+const ATTRIBUTION =
+  "Imperial Rome AD 320 (derived map CC BY-SA 4.0): Pleiades (CC BY 3.0), Lanciani Forma Urbis Romae 1893-1901 (Public Domain), Regione Lazio CTRN DTM 2002-2003 (CC BY 4.0), SITAR Open Geoservices by Soprintendenza Speciale Archeologia Belle Arti e Paesaggio di Roma (https://www.archeositarproject.it/open-data/, CC BY-SA 4.0 https://creativecommons.org/licenses/by-sa/4.0/; changes: AD 320 Campus Martius and Via Lata floor medians calibrated and Severan Marble Plan footprints cross-checked)";
 
 const folder = new URL("../../registry/cities/rome/", import.meta.url);
 const city = parseCityDefinition(JSON.parse(await readFile(new URL("city.json", folder), "utf8")), "rome");
